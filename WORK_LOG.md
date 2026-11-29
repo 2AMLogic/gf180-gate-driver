@@ -8,6 +8,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 - [2026-08](work_log/WORK_LOG_2026-08.md)
 
+### 2026-11-29
+
+- **PR #611**: chore: resync installed Loom surfaces
+
 ### 2026-11-24
 
 - **PR #608**: docs: replace generator's stale walkthrough with README pointer; refresh provenance pin
