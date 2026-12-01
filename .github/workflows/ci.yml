@@ -360,7 +360,6 @@ jobs:
         # here with the reason it is not (#620). Deliberately NOT run:
         #   test-guard-mcp-tools.sh: needs a built loom-daemon; this runner has none.
         #   test-hook-wiring.sh: settings.json wires each PreToolUse guard directly (#621).
-        #   test-roll-pause.sh: pinned guard-background-subagents.sh lacks the deferral (#622).
         #   test-guard-secret-scan.sh: 4/8 until #616 ports the scan block; that PR wires it.
         #   test-guard-installed-file-writes.sh: 52/75 until #617 lands; that PR wires it.
         run: |
