@@ -29,7 +29,11 @@ copy, so this byte comparison is also what pins the shared module (and, through
 it, ``harness/corners.py``'s five MOS bundles) against the committed requests.
 Issue #556 added a fourth, ``sim/uvlo-reference-study/klt/gen_startup_requests.py``
 (the DR-0024 gate-3 startup grid), over the same shared scaffolding, so the same
-pinning covers its twelve committed request files.
+pinning covers its twelve committed request files. Issue #624 closed the last
+gap: that generator also emits the four trip requests beside them (the #412 /
+#457 / #555 studies' hand-copied ``request-*trip*.json``) from the trip
+generator's own ``trip()``, which it loads by path, so every committed request
+file under ``sim/*/klt/`` is generator-backed and pinned here.
 
 Issue #560 added the two post-layout drive generators (nominal and 6 V stretch
 requests for the no-RC and RC extracted DUTs of both drive facets) and, with
@@ -63,6 +67,7 @@ SIM = pathlib.Path(__file__).resolve().parent
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
 UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
 UVLO_RECORDS = SIM / "uvlo-trip-verification" / "records"
+STARTUP_KLT = SIM / "uvlo-reference-study" / "klt"
 
 # Scripts copied into every sandbox, relative to sim/. All are copied every
 # time: pex/gen_pex_requests.py imports the core generator from its parent
@@ -136,6 +141,13 @@ GENERATORS = (
                 "deadinit-5v0",
                 "deadinit-2v0-nokick",
             )
+        ) + (
+            # The reference studies' trip requests, emitted from the trip
+            # generator's trip() since issue #624.
+            "uvlo-reference-study/klt/request-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
         ),
     ),
     (
@@ -179,7 +191,9 @@ def _mirror_generators(tmp: pathlib.Path) -> None:
     The whole harness package, so a generator that starts importing another
     harness module fails on its own merits rather than on a short copy list;
     every generator script at its real relative path (pex/gen_pex_requests.py
-    imports the core generator from its parent directory); and the non-script
+    imports the core generator from its parent directory;
+    uvlo-reference-study/klt/gen_startup_requests.py loads the trip generator
+    from its sibling testbench's klt/ by path, issue #624); and the non-script
     generator inputs (the oxide-safety facet's tb.json).
     """
     shutil.copytree(
@@ -311,6 +325,12 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
     far bigger dependency than the four numbers are worth (issue #441 step 2).
     This is the equality check that stands in for that import -- read off the
     committed requests, which are what the sign-off grader actually sees.
+
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` (issue #556) grades the
+    DR-0024 startup grid against the same ratified falling-trip floor, lockout
+    level and OUT-low proxy; since issue #624 it binds them from the trip
+    generator rather than re-typing them, and its ramp and hold requests are
+    read here the same way.
     """
 
     @classmethod
@@ -318,6 +338,12 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
         cls.script = _load_run_uvlo_trip()
         cls.trip = json.loads((UVLO_KLT / "request-trip.json").read_text())
         cls.response = json.loads((UVLO_KLT / "request-response.json").read_text())
+        cls.startup_ramp = json.loads(
+            (STARTUP_KLT / "request-startup-ramp-slow.json").read_text()
+        )
+        cls.startup_hold = json.loads(
+            (STARTUP_KLT / "request-startup-hold-2v0.json").read_text()
+        )
 
     @staticmethod
     def _measurement(request, name):
@@ -363,6 +389,38 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
     def test_temperature_axis_matches_run_uvlo_trip(self) -> None:
         for request in (self.trip, self.response):
             self.assertEqual(request["corners"]["temperature_c"], self.script.TEMPS)
+
+    def test_startup_ramp_and_hold_restate_run_uvlo_trip(self) -> None:
+        """The DR-0024 startup grid grades against the same ratified numbers.
+
+        Read off a slow ramp (release crossing graded against the falling-trip
+        window floor, its WHEN thresholds at the lockout level) and a stuck
+        2.0 V rail (asserted state graded against the lockout level and the
+        OUT-low proxy): gen_startup_requests.py's release floor, lockout
+        level, OUT-low proxy and temperature axis are the ones
+        run_uvlo_trip.py scores with.
+        """
+        lockout = f"v(lockout)={self.script.LOCKOUT_ABS_THRESHOLD_V:g}"
+        self.assertEqual(
+            self._measurement(self.startup_ramp, "release_v")["limits"],
+            {"min": self.script.FALLING_RANGE[0]},
+        )
+        for name in ("release_v", "assert_v"):
+            self.assertIn(
+                lockout, self._measurement(self.startup_ramp, name)["spice"]
+            )
+        self.assertEqual(
+            self._measurement(self.startup_hold, "lockout_min")["limits"],
+            {"min": self.script.LOCKOUT_ABS_THRESHOLD_V},
+        )
+        self.assertEqual(
+            self._measurement(self.startup_hold, "out_max")["limits"],
+            {"max": self.script.OUT_LOW_PROXY_V},
+        )
+        for request in (self.startup_ramp, self.startup_hold):
+            self.assertEqual(
+                request["corners"]["temperature_c"], self.script.TEMPS
+            )
 
 
 class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
