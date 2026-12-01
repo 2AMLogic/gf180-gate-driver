@@ -31,6 +31,7 @@
 hooks/guard-background-subagents.sh
 hooks/guard-destructive-generic.sh
 hooks/guard-destructive.sh
+# The next two hooks also carry the upstream #7995 installed-file write check (#617).
 hooks/guard-loom-workflow.sh
 hooks/guard-worktree-paths.sh
 #
@@ -57,6 +58,10 @@ hooks/tests/test-guard-loom-workspace.sh
 hooks/tests/test-guard-worktree-paths.sh
 hooks/tests/test-methodology-inject.sh
 hooks/tests/test-skill-router.sh
+#
+# Issue #617 adapts the real-checkout identity assertion for a consumer install.
+# Unpin once the upstream suite covers both source and consumer layouts.
+hooks/tests/test-guard-installed-file-writes.sh
 #
 # WHY docs/guard-hooks.md is pinned (fleet-resync unblock, 2026-09-29)
 # --------------------------------------------------------------------
