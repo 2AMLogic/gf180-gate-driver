@@ -367,6 +367,7 @@ jobs:
           bash .loom/hooks/tests/test-guard-sql-ddl-jq-prose.sh
           bash .loom/hooks/tests/test-guard-force-push-literal-masking.sh
           bash .loom/hooks/tests/test-guard-readonly-fastpath-pipe.sh
+          bash .loom/hooks/tests/test-hook-wiring.sh
 
   signoff:
     name: Signoff manifest freshness (klt signoff)
