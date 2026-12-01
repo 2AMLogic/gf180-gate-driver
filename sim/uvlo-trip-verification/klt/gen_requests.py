@@ -22,7 +22,9 @@ harness's own corners.CORNERS (issue #441). The bounds below stay literals --
 klt wants plain numbers and importing run_uvlo_trip.py would drag the whole
 harness into a PDK-free generator -- but sim/test_gen_requests.py now asserts
 they still equal run_uvlo_trip.py's, and that this generator still reproduces
-its committed request bytes.
+its committed request bytes. The trip request itself is shared the other way:
+../../uvlo-reference-study/klt/gen_startup_requests.py loads this file by path
+and re-emits trip() over each candidate's body (issue #624).
 """
 import json
 import sys
@@ -43,6 +45,10 @@ LOCKOUT_LEVEL_V = 1.5
 # the two differ by at most ~1 ns against a 500 ns bound.
 RESPONSE_TRIG_V = 3.6
 OUT_LOW_V = 0.5
+# DR-0001 Decision 4 corner ranges, as the graded `limits` dicts of the trip
+# request: run_uvlo_trip.py's FALLING_RANGE / RISING_RANGE.
+FALLING_LIMITS = {"min": 3.3, "max": 3.9}
+RISING_LIMITS = {"min": 3.6, "max": 4.2}
 
 
 def base(netlist, analysis, measurements, supply_v=None):
@@ -55,7 +61,9 @@ def base(netlist, analysis, measurements, supply_v=None):
     return klt_request.envelope(netlist, corners, analysis, measurements)
 
 
-def trip():
+def trip(netlist="body-trip.spice"):
+    """The hysteresis-ramp request over ``netlist`` (the sign-off UVLO DUT by
+    default; the reference-study generator passes each candidate's body)."""
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     meas = [
         {
@@ -64,7 +72,7 @@ def trip():
             "spec_row": "uvlo",
             # lockout rises through the level on the way down, after the 20 us peak
             "spice": f".meas tran falling_trip_v FIND v(VDD_DRV) WHEN {lvl} RISE=1 TD=20u",
-            "limits": {"min": 3.3, "max": 3.9},
+            "limits": dict(FALLING_LIMITS),
         },
         {
             "name": "rising_trip_v",
@@ -72,7 +80,7 @@ def trip():
             "spec_row": "uvlo",
             # lockout falls through the level as VDD_DRV climbs past the release point
             "spice": f".meas tran rising_trip_v FIND v(VDD_DRV) WHEN {lvl} FALL=1",
-            "limits": {"min": 3.6, "max": 4.2},
+            "limits": dict(RISING_LIMITS),
         },
         # Reported, not graded: 0001 Decision 4 gives hysteresis a typical value
         # (300 mV) and no ratified worst-case range.
@@ -82,7 +90,7 @@ def trip():
             "spice": ".meas tran hysteresis_v PARAM='rising_trip_v-falling_trip_v'",
         },
     ]
-    return base("body-trip.spice", {"kind": "tran", "args": "10n 40u"}, meas)
+    return base(netlist, {"kind": "tran", "args": "10n 40u"}, meas)
 
 
 def response():
