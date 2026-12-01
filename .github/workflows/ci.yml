@@ -367,6 +367,8 @@ jobs:
           bash .loom/hooks/tests/test-guard-sql-ddl-jq-prose.sh
           bash .loom/hooks/tests/test-guard-force-push-literal-masking.sh
           bash .loom/hooks/tests/test-guard-readonly-fastpath-pipe.sh
+          # test-guard-installed-file-writes.sh is deliberately NOT run here: 23 of its 75 cases fail against the pinned guard forks (#7995 block absent) -- tracked in #617.
+          bash .loom/hooks/tests/test-guard-secret-scan.sh
 
   signoff:
     name: Signoff manifest freshness (klt signoff)
