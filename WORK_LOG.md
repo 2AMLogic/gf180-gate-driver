@@ -8,6 +8,15 @@ Maintained automatically by the Guide role's document maintenance phase.
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 - [2026-08](work_log/WORK_LOG_2026-08.md)
 
+## Entries
+
+### 2026-12-01
+
+- **PR #629**: refactor(sim): emit the reference-study trip requests from the trip generator
+- **PR #623**: ci: wire the passing pinned hook suites and name the excluded ones
+- **Issue #624** (closed): Deduplicate UVLO reference-study klt requests and clean up gen_startup_requests.py
+- **Issue #620** (closed): 10 pinned .loom/hooks/tests suites are not in the ci.yml hook step — a resync that drops a local fix in them fails silently
+
 ### 2026-11-29
 
 - **PR #611**: chore: resync installed Loom surfaces
