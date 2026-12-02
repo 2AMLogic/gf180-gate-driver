@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-02
 
+- **PR #655**: refactor(sim): share mismatch record counts and reference reporting
+- **Issue #654** (closed): Consolidate mismatch record-body scaffolding and pass-through wrappers onto sim/harness/campaign.py
 - **PR #649**: refactor(sim): share drive timing and peak-current measurements
 - **PR #648**: refactor: share signoff report persistence, LVS request builder and ERC parser seam
 - **PR #646**: Bump Repo Skills 0.26.1 -> 0.27.3
