@@ -568,6 +568,112 @@ class EvidenceWriterTests(unittest.TestCase):
             )
             self.assertEqual(len(list((Path(tmp) / "rec").iterdir())), 3)
 
+    # -- the `ronw` runner's own log writer (issue #634) --------------------
+    #
+    # `write_outcome_logs` assumes a `Testbench` and a supply rail, so the
+    # device-level `ronw` runner keeps its own banner -- but its writes go
+    # through the same `campaign.write_log`. This writer had no unit test: its
+    # bytes were only ever checked by being committed. Pin the filenames and
+    # the exact bytes so a rerouted write or a reformatted banner cannot land
+    # in the evidence tree looking like a new measurement.
+
+    RONW_RECORD = "20260102-030405-abcdef0"
+    #: The per-log banner's one varying block, for the baseline and the
+    #: seed-A control; the worst draw's block is spelled out where it is used.
+    RONW_BASELINE_BLOCK = (
+        "* mismatch  : none -- plain deck (sw_stat_mismatch=0 by the "
+        "gf180mcu design.ngspice default). This is negative-control leg "
+        "1: the zero-sigma control logged alongside it must match this "
+        "run exactly.\n"
+    )
+    RONW_CONTROL_BLOCK = (
+        "* mismatch  : sw_stat_mismatch=0 (sample 0), sw_stat_global=0\n"
+        "* seed      : 11\n"
+    )
+
+    def _ronw_outcome(self, module, *, converged):
+        """A `ronw` `PointOutcome` at the grid's first point (`tt`, -40 C),
+        every leg's raw output distinct so a log written from the wrong leg
+        shows. `converged=False`: every draw failed, so there is no worst."""
+        corner, temp = module.GRID[0]
+        point = module.DevicePoint(corner=corner, temp_c=temp)
+
+        def leg(sample, seed, value):
+            status = "failed" if value is None else "ok"
+            return (MismatchSample(sample=sample, seed=seed), PointResult(
+                point=point, status=status,
+                measurements={"ronw_n06_3.6": value} if value is not None else {},
+                seconds=0.0, message="" if value is not None else "aborted",
+                output=f"raw: sample {sample} seed {seed}\n" if value is not None else "aborted\n",
+            ))
+
+        baseline = PointResult(
+            point=point, status="ok", measurements={"ronw_n06_3.6": 2.0}, seconds=0.0,
+            message="", output="raw: baseline\n",
+        )
+        draws = (
+            [leg(1, 101, 2.1), leg(2, 102, 2.3), leg(3, 103, 2.2)]
+            if converged else [leg(1, 101, None), leg(2, 102, None)]
+        )
+        return module.PointOutcome(
+            point, baseline, [leg(CONTROL_SAMPLE, 11, 2.0), leg(CONTROL_SAMPLE, 12, 2.0)], draws
+        )
+
+    def _write_ronw_logs(self, *, converged):
+        """`write_logs` over `_ronw_outcome`, as `{filename: text-on-disk}`."""
+        module = fixture.load_ronw()
+        outcome = self._ronw_outcome(module, converged=converged)
+        with tempfile.TemporaryDirectory() as tmp:
+            module.write_logs(Path(tmp), self.RONW_RECORD, _STAMP, _PDK, _NGSPICE, outcome)
+            return {
+                path.name: path.read_text(encoding="utf-8")
+                for path in (Path(tmp) / self.RONW_RECORD).iterdir()
+            }
+
+    def _ronw_banner(self, corner_id, block):
+        return (
+            "* ====================================================================\n"
+            f"* record-id : {self.RONW_RECORD}\n"
+            "* testbench : tb_low_side_power_switch.spice "
+            "(sim/low-side-power-switch, reused verbatim)\n"
+            f"* corner    : {corner_id}\n"
+            "* supply    : n/a (no supply rail in this device-level testbench)\n"
+            f"{block}"
+            f"* pdk       : {_PDK.variant} ({_PDK.path})\n"
+            f"* ngspice   : {_NGSPICE}\n"
+            "* run (UTC) : 2026-01-02T03:04:05Z\n"
+            "* ====================================================================\n"
+        )
+
+    def test_ronw_write_logs_writes_the_baseline_control_and_worst_draw(self):
+        logs = self._write_ronw_logs(converged=True)
+        # Exactly three: the seed-B control is byte-identical to seed-A and
+        # only the CSV sidecar carries both seeds. The worst draw is singled
+        # out on the primary row (`ronw_n06_3.6`), here sample 2.
+        self.assertEqual(logs, {
+            "tt_-40c_nosupply.log":
+                self._ronw_banner("tt_-40c_nosupply", self.RONW_BASELINE_BLOCK)
+                + "raw: baseline\n",
+            "tt_mc0000_-40c_nosupply.log":
+                self._ronw_banner("tt_mc0000_-40c_nosupply", self.RONW_CONTROL_BLOCK)
+                + "raw: sample 0 seed 11\n",
+            "tt_mc0002_-40c_nosupply.log":
+                self._ronw_banner(
+                    "tt_mc0002_-40c_nosupply",
+                    "* mismatch  : sw_stat_mismatch=1 (sample 2), sw_stat_global=0\n"
+                    "* seed      : 102\n",
+                ) + "raw: sample 2 seed 102\n",
+        })
+
+    def test_ronw_write_logs_without_a_worst_draw_skips_it(self):
+        logs = self._write_ronw_logs(converged=False)
+        converged = self._write_ronw_logs(converged=True)
+        self.assertEqual(sorted(logs), ["tt_-40c_nosupply.log", "tt_mc0000_-40c_nosupply.log"])
+        # ... and the two legs that do exist are byte-identical to a
+        # converged point's: no "no worst draw" wording creeps in.
+        for name, text in logs.items():
+            self.assertEqual(text, converged[name], name)
+
 
 class RecordBodyGoldenTests(unittest.TestCase):
     """The mismatch runners' `build_record_body` output is pinned byte for byte

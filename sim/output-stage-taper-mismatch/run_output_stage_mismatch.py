@@ -52,7 +52,6 @@ sys.path.insert(0, str(HERE.parent))
 
 from harness import campaign  # noqa: E402
 from harness import corners as harness_corners  # noqa: E402
-from harness import montecarlo as mc_mod  # noqa: E402
 from harness import script_helpers  # noqa: E402
 
 REPO_ROOT = HERE.parents[1]
