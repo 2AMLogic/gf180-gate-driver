@@ -262,25 +262,26 @@ class PointOutcome(campaign.PointOutcome):
 # Evidence artefacts
 #
 # The CSV sidecar (every draw's seed + measurements) is the shared
-# `campaign.write_sample_csv` -- see main(). Only the per-log provenance
-# banner below is genuinely this campaign's own: it has no `Testbench`/DUT
-# to name and no supply rail, unlike `campaign.baseline_log_header`/
-# `log_header`, which assume both.
+# `campaign.write_sample_csv` -- see main(). The per-log provenance banner
+# below is this campaign's own only in what it says: no `Testbench`/DUT to
+# name and no supply rail, unlike `campaign.baseline_log_header`/
+# `log_header`, which assume both. Its frame is the shared
+# `report.log_banner`.
 # --------------------------------------------------------------------------
 
 
 def _header(record: str, stamp, pdk, ngspice, corner_id: str, extra: str) -> str:
-    return (
-        "* ====================================================================\n"
-        f"* record-id : {record}\n"
-        f"* testbench : {DECK_PATH.name} (sim/{SOURCE_EXPERIMENT}, reused verbatim)\n"
-        f"* corner    : {corner_id}\n"
-        "* supply    : n/a (no supply rail in this device-level testbench)\n"
-        f"{extra}"
-        f"* pdk       : {pdk.variant} ({pdk.path})\n"
-        f"* ngspice   : {ngspice}\n"
-        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
-        "* ====================================================================\n"
+    return harness_report.log_banner(
+        record=record,
+        testbench=f"{DECK_PATH.name} (sim/{SOURCE_EXPERIMENT}, reused verbatim)",
+        body=(
+            f"* corner    : {corner_id}\n"
+            "* supply    : n/a (no supply rail in this device-level testbench)\n"
+            f"{extra}"
+        ),
+        pdk=pdk,
+        ngspice=ngspice,
+        stamp=stamp,
     )
 
 
@@ -309,9 +310,7 @@ def write_logs(corners_dir: Path, record: str, stamp, pdk, ngspice, outcome: Poi
             corners_dir, record, cid,
             _header(
                 record, stamp, pdk, ngspice, cid,
-                f"* mismatch  : sw_stat_mismatch={1 if mc.enabled else 0} "
-                f"(sample {mc.sample}), sw_stat_global=0\n"
-                f"* seed      : {mc.seed}\n",
+                campaign.draw_mismatch_lines(mc),
             ),
             result.output,
         )

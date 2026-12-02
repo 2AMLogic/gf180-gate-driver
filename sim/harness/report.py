@@ -444,15 +444,26 @@ def build_record(
     }
 
 
-def _fmt(value) -> str:
-    """Human-readable scalar for the Markdown record."""
+def sigfig(value, digits: int = 6) -> str:
+    """A measurement for a record table: `n/a`, or `digits` significant figures.
+
+    Floats outside ``[1e-3, 1e5)`` (zero excepted) go to scientific notation;
+    everything else to general. The one implementation of the rule every
+    record table and console line renders through: ``_fmt`` here, and
+    ``campaign.sigfig``, which re-exports this function (issue #640).
+    """
     if value is None:
         return "n/a"
     if isinstance(value, float):
         if value != 0 and (abs(value) < 1e-3 or abs(value) >= 1e5):
-            return f"{value:.6e}"
-        return f"{value:.6g}"
+            return f"{value:.{digits}e}"
+        return f"{value:.{digits}g}"
     return str(value)
+
+
+def _fmt(value) -> str:
+    """Human-readable scalar for the Markdown record."""
+    return sigfig(value, 6)
 
 
 class RecordExists(RuntimeError):
@@ -744,6 +755,37 @@ def render_record(record: dict, experiment: str) -> str:
 # --------------------------------------------------------------------------
 
 
+def log_banner(
+    *,
+    record: str,
+    testbench: str,
+    body: str,
+    pdk: Pdk,
+    ngspice: str,
+    stamp: _dt.datetime,
+) -> str:
+    """The provenance frame every committed corner log opens with.
+
+    The opening bar, ``record-id`` and ``testbench`` lines, then ``body`` --
+    the caller-supplied middle lines that differ per flavour -- then ``pdk``,
+    ``ngspice``, the UTC run stamp and the closing bar, maintained once so the
+    device (:func:`device_log_header`), testbench (``campaign._log_banner``)
+    and deck-only (``run_ronw_mismatch._header``) flavours cannot drift apart
+    (issue #640). ``body`` is inserted verbatim; every line in it must be
+    newline-terminated.
+    """
+    return (
+        "* ====================================================================\n"
+        f"* record-id : {record}\n"
+        f"* testbench : {testbench}\n"
+        f"{body}"
+        f"* pdk       : {pdk.variant} ({pdk.path})\n"
+        f"* ngspice   : {ngspice}\n"
+        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
+        "* ====================================================================\n"
+    )
+
+
 def device_log_header(
     pdk: Pdk,
     deck: Path,
@@ -759,17 +801,17 @@ def device_log_header(
     supply rail to sweep -- the same fact ``corners.device_corner_id`` spells
     ``nosupply`` in the corner-id.
     """
-    return (
-        "* ====================================================================\n"
-        f"* record-id : {record}\n"
-        f"* testbench : {deck.name}\n"
-        f"* corner    : {section}\n"
-        f"* temp      : {temp_c:g} C\n"
-        "* supply    : n/a (no supply rail in this device-level testbench)\n"
-        f"* pdk       : {pdk.variant} ({pdk.path})\n"
-        f"* ngspice   : {ngspice}\n"
-        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
-        "* ====================================================================\n"
+    return log_banner(
+        record=record,
+        testbench=deck.name,
+        body=(
+            f"* corner    : {section}\n"
+            f"* temp      : {temp_c:g} C\n"
+            "* supply    : n/a (no supply rail in this device-level testbench)\n"
+        ),
+        pdk=pdk,
+        ngspice=ngspice,
+        stamp=stamp,
     )
 
 
