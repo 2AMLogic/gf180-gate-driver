@@ -75,8 +75,8 @@ def uvlo_probes():
     vdrv_at_in_high, mid-way through IN's first high pulse, decision record
     0001 Decision 5 evidence: FIND-based, so they never go missing at a
     UVLO-locked corner. Flat extracted name v(x3_lockout) in place of the
-    schematic's v(x3.lockout). Key order matches the sibling's ``add()``
-    (name, unit, form, limits) so the emitted bytes are unchanged.
+    schematic's v(x3.lockout). Fields follow the committed request order
+    (name, unit, spice, limits).
     """
     return [
         {
