@@ -114,3 +114,31 @@ def store_or_exit(stage: Path, *, repo_root: Path, bench: str, rid: str,
     except StoreError as exc:
         print(es.not_stored_message(exc, stage, subject="SIGNOFF OUTPUT"), file=sys.stderr)
         raise SystemExit(EXIT_NOT_STORED) from None
+
+
+def store_report(report, *, stage: Path, repo_root: Path, bench: str, rid: str,
+                 reports_dir: Path, suffix: str, store_envelope: bool = False,
+                 put=None) -> tuple[Path, Path]:
+    """Stage a klt report's text twin, store it, and place its JSON envelope.
+
+    Returns ``(manifest, json_path)``. The fail-closed ordering lives here once:
+
+    * ``store_envelope=True`` (negative controls, ``--store-envelope``): the JSON
+      is staged next to the text twin *before* :func:`store_or_exit`, so both are
+      stored and ``reports_dir`` is never touched.
+    * ``store_envelope=False``: only the text twin is stored; the committed JSON
+      envelope is written under ``reports_dir`` strictly *after* the store
+      succeeded, so a failed store (``EXIT_NOT_STORED``) commits nothing.
+    """
+    (stage / f"{rid}.{suffix}.txt").write_text(report.text)
+    json_path = (stage if store_envelope else reports_dir) / f"{rid}.{suffix}.json"
+    if store_envelope:
+        json_path.write_text(report.json)
+    manifest = store_or_exit(
+        stage, repo_root=repo_root, bench=bench, rid=rid,
+        name_prefix=str(reports_dir.relative_to(repo_root)), put=put,
+    )
+    if not store_envelope:
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(report.json)
+    return manifest, json_path

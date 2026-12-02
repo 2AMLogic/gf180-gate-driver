@@ -37,10 +37,11 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 # The runners are plain scripts, not a package: put each of their
 # directories on sys.path (as the scripts themselves do for layout/common)
 # and import the modules under their file names.
-for _sub in ("lvs", "drc"):
+for _sub in ("lvs", "drc", "erc"):
     sys.path.insert(0, str(_REPO_ROOT / "layout" / _sub))
 
 import run_drc  # noqa: E402  (paths set above)
+import run_erc  # noqa: E402
 import run_lvs  # noqa: E402
 import run_pex_extract  # noqa: E402
 
@@ -120,12 +121,17 @@ class RunnerKltPlumbingTest(unittest.TestCase):
     def test_run_drc_flag_optional(self):
         self.assertIsNone(run_drc.build_parser().parse_args(["x.gds"]).klt)
 
+    def test_run_erc_flag_reaches_parser(self):
+        args = run_erc.build_parser().parse_args(["x.gds", "--klt", "/x/klt"])
+        self.assertEqual(args.klt, "/x/klt")
+
+    def test_run_erc_flag_optional(self):
+        self.assertIsNone(run_erc.build_parser().parse_args(["x.gds"]).klt)
+
     def test_help_text_matches_run_erc(self):
-        # AC: same help text as run_erc.py:71-74, the pre-existing holder.
-        # run_erc builds its parser inline in main(), so the expected string
-        # is pinned as the literal copied from it -- a change there should
-        # move this constant with it.
-        reference = "path to the klt binary (default: 'klt' on PATH)"
+        # run_erc.py is the pre-existing holder of the help text; read it
+        # from its parser so a change there moves every runner's expectation.
+        reference = _klt_help(run_erc.build_parser())
         for parser, name in (
             (run_lvs.build_parser(), "run_lvs"),
             (run_pex_extract.build_parser(), "run_pex_extract"),
