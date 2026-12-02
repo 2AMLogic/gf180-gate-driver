@@ -61,6 +61,42 @@ class SignoffStore(unittest.TestCase):
         self.assertEqual(cm.exception.code, ss.EXIT_NOT_STORED)
         self.assertFalse(self.mpath.exists())
 
+    def _report(self):
+        class R:
+            text = "text twin\n"
+            json = '{"status": "ok"}\n'
+        return R()
+
+    def store_report_run(self, envelope, **kw):
+        reports_dir = self.root / "layout/lvs/reports/blk"
+        return reports_dir, ss.store_report(
+            self._report(), stage=self.stage, repo_root=self.root, bench=self.bench,
+            rid=self.rid, reports_dir=reports_dir, suffix="lvs",
+            store_envelope=envelope, put=self.put(**kw))
+
+    def test_store_report_commits_json_only_after_store(self):
+        reports_dir, (manifest, json_path) = self.store_report_run(False)
+        self.assertEqual(manifest, self.mpath)
+        self.assertEqual(json_path, reports_dir / f"{self.rid}.lvs.json")
+        self.assertEqual(json_path.read_text(), '{"status": "ok"}\n')
+        names = [e["name"] for e in json.loads(manifest.read_text())["entries"]]
+        self.assertNotIn(f"layout/lvs/reports/blk/{self.rid}.lvs.json", names)
+        self.assertIn(f"layout/lvs/reports/blk/{self.rid}.lvs.txt", names)
+
+    def test_store_report_failure_leaves_reports_dir_untouched(self):
+        reports_dir = self.root / "layout/lvs/reports/blk"
+        with self.assertRaises(SystemExit) as cm:
+            self.store_report_run(False, fail="broker_unreachable")
+        self.assertEqual(cm.exception.code, ss.EXIT_NOT_STORED)
+        self.assertFalse(reports_dir.exists())
+
+    def test_store_report_envelope_is_staged_and_stored(self):
+        reports_dir, (manifest, json_path) = self.store_report_run(True)
+        self.assertEqual(json_path, self.stage / f"{self.rid}.lvs.json")
+        self.assertFalse(reports_dir.exists())
+        names = [e["name"] for e in json.loads(manifest.read_text())["entries"]]
+        self.assertIn(f"layout/lvs/reports/blk/{self.rid}.lvs.json", names)
+
     def test_manifest_guard_is_shared_not_copied(self):
         """A dangling symlink at the manifest path is refused *before* any put.
 

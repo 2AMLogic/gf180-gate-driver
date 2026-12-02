@@ -162,11 +162,9 @@ def _grade_arm(
         print(f"error: klt erc failed on the '{arm}' arm", file=sys.stderr)
         raise ControlError(arm) from None
 
-    (stage / f"{record_id}.erc.json").write_text(report.json)
-    (stage / f"{record_id}.erc.txt").write_text(report.text)
-    signoff_store.store_or_exit(
-        stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
-        name_prefix=str(reports_dir.relative_to(REPO_ROOT)),
+    signoff_store.store_report(
+        report, stage=stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
+        reports_dir=reports_dir, suffix="erc", store_envelope=True,
     )
     return record_id, report.payload
 

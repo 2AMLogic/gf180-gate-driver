@@ -23,7 +23,6 @@ from __future__ import annotations
 import contextlib
 import inspect
 import io
-import json
 import shlex
 import subprocess
 import sys

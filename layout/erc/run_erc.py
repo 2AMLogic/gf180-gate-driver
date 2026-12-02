@@ -54,7 +54,7 @@ REPORTS_ROOT = Path(__file__).resolve().parent / "reports"
 DEFAULT_SPEC = REPO_ROOT / "layout" / "erc-supply-spec.json"
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("gds", type=Path, help="path to the GDS/OASIS file to check")
     parser.add_argument(
@@ -72,7 +72,11 @@ def main() -> int:
         "--klt",
         help="path to the klt binary (default: 'klt' on PATH)",
     )
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
 
     klt = klt_env.require_klt(args.klt)
     signoff_store.preflight_or_exit(REPO_ROOT)
@@ -106,14 +110,10 @@ def main() -> int:
     # The text twin is stored; the json envelope is what the tier report cites
     # from the tree, so it is committed -- but only after the store succeeded.
     stage = signoff_store.stage_dir(REPO_ROOT, bench, record_id)
-    (stage / f"{record_id}.erc.txt").write_text(report.text)
-    manifest = signoff_store.store_or_exit(
-        stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
-        name_prefix=str(reports_dir.relative_to(REPO_ROOT)),
+    manifest, json_path = signoff_store.store_report(
+        report, stage=stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
+        reports_dir=reports_dir, suffix="erc",
     )
-    reports_dir.mkdir(parents=True, exist_ok=True)
-    json_path = reports_dir / f"{record_id}.erc.json"
-    json_path.write_text(report.json)
 
     payload = report.payload
     print(f"record id        : {record_id}")
