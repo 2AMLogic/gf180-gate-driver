@@ -1186,6 +1186,57 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
 
 
 class RecordSectionHelperTests(unittest.TestCase):
+    def test_statistical_convention_counts_actual_draws_and_completes_reference(self):
+        outcomes = [_outcome([5.1, 5.2], statuses=["ok", "failed"]), _outcome([5.3])]
+        line, drawn, converged = campaign.statistical_convention_line(
+            outcomes, n_samples=2, base_seed=73, source_experiment="source",
+            reference_record="ref", dash="—", detail="Per-draw detail.",
+            reference_suffix="'s raw value.",
+        )
+        self.assertEqual((drawn, converged), (3, 2))
+        self.assertIn("N = 2 independent draws per PVT point, 2 PVT point(s), 3 mismatch samples", line)
+        self.assertIn("1 of 3 draws did not converge and is excluded", line)
+        self.assertIn("3 σ corner pull**; Per-draw detail. `sw_stat_global = 0`", line)
+        self.assertIn("`seed = 73 + point_index", line)
+        self.assertTrue(line.endswith("`sim/source/records/ref.md`'s raw value."))
+
+    def test_run_budget_includes_two_controls_and_a_baseline_per_point(self):
+        self.assertEqual(
+            campaign.run_budget_line(3, 4, 100, scope="full grid", dash="—"),
+            "  - 3 PVT point(s) (full grid), each carrying 4 Monte Carlo mismatch draws "
+            "plus 2 zero-sigma controls and 1 plain-deck baseline — 21 ngspice runs, 1.7 min wall.",
+        )
+
+    def test_netlist_provenance_includes_both_hashes_and_runner_detail(self):
+        self.assertEqual(
+            campaign.netlist_provenance_line(
+                fixture.TB, source_experiment="source", reference_record="ref",
+                dash="--", detail=", with the same stimulus.",
+            ),
+            f"- **Netlist provenance**: design -- DUT `design/fake.spice` (sha256 `{'d' * 64}`), "
+            f"driven by `sim/source/testbench/fake_tb.spice` (sha256 `{'n' * 64}`) -- "
+            "byte-for-byte the testbench and netlist that produced `ref`, loaded through its own "
+            "`tb.json` rather than copied, with the same stimulus.",
+        )
+
+    def test_verdict_control_tail_distinguishes_measured_and_skipped_references(self):
+        for ok, delta, note, reference in (
+            (True, 2.7e-6, " Partial coverage.", "Measured 3 µV. Partial coverage."),
+            (False, 0.0, "", "Measured 0 µV."),
+            (True, None, " Skipped.", "Skipped."),
+        ):
+            with self.subTest(control_ok=ok, delta=delta):
+                self.assertEqual(
+                    campaign.verdict_control_tail(
+                        control_ok=ok, worst_ref_delta=delta,
+                        residual_clause="Measured {residual}.", ref_note=note,
+                    ),
+                    "The three-leg deterministic negative control holds at "
+                    f"{'every' if ok else '**not every**'} PVT point (baseline = seed-A control "
+                    f"= seed-B control, bit-for-bit, on every measurement). {reference} "
+                    "No ratified bound is amended by this record.",
+                )
+
     def test_dropped_note_pluralises_and_reports_none(self):
         self.assertEqual(campaign.dropped_note(10, 10, "--"), " All 10 draws converged; none is excluded.")
         one = campaign.dropped_note(10, 9, "--")

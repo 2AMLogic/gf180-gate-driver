@@ -936,12 +936,35 @@ def point_sigma_summary(
     return f"{min(sigmas) * 1e6:.0f}–{max(sigmas) * 1e6:.0f} µV"
 
 
+def netlist_provenance_line(
+    tb: Testbench, *, source_experiment: str, reference_record: str, dash: str, detail: str
+) -> str:
+    """Identify the DUT and reused testbench, followed by the runner's provenance detail."""
+    return (
+        f"- **Netlist provenance**: {tb.dut_provenance_class} {dash} DUT "
+        f"`{tb.dut_path}` (sha256 `{tb.dut_sha256}`), driven by "
+        f"`sim/{source_experiment}/testbench/{tb.netlist.name}` (sha256 "
+        f"`{tb.netlist_sha256}`) {dash} byte-for-byte the testbench and netlist "
+        f"that produced `{reference_record}`, loaded through its own "
+        f"`tb.json` rather than copied{detail}"
+    )
+
+
 def pvt_axes_lines(process_corners, temperatures_c) -> list[str]:
     """The `Process:` / `Temperature:` lines of a record's corner-matrix block."""
     return [
         "  - Process: " + ", ".join(process_corners),
         "  - Temperature: " + ", ".join(f"{t:g} °C" for t in temperatures_c),
     ]
+
+
+def run_budget_line(n_points: int, n_samples: int, wall: float, *, scope: str, dash: str) -> str:
+    """Count the requested draws, two controls and one baseline for each PVT point."""
+    return (
+        f"  - {n_points} PVT point(s) ({scope}), each carrying {n_samples} Monte Carlo "
+        f"mismatch draws plus 2 zero-sigma controls and 1 plain-deck baseline {dash} "
+        f"{n_points * (n_samples + 3)} ngspice runs, {wall / 60:.1f} min wall."
+    )
 
 
 def dropped_note(drawn: int, converged: int, dash: str) -> str:
@@ -958,45 +981,31 @@ def dropped_note(drawn: int, converged: int, dash: str) -> str:
     )
 
 
-def convention_head(
+def statistical_convention_line(
+    outcomes: Sequence[PointOutcome],
+    *,
     n_samples: int,
-    n_points: int,
-    drawn: int,
-    dropped_note: str,
+    base_seed: int,
+    source_experiment: str,
+    reference_record: str,
     dash: str,
-) -> str:
-    """The opening of every mismatch record's `Statistical convention` bullet:
-    the Monte Carlo framing and the gf180mcu `.lib fets_mm` per-instance
-    mismatch model it draws from, through the 1 σ (not a 3 σ corner pull)
-    clause. That model description is a PDK fact, not an experiment fact, so
-    it is shared; the per-experiment prose that follows -- which device
-    families carry β mismatch, which node's σ is reported -- stays with the
-    runner, as does the `convention_tail` that closes the bullet."""
-    return (
+    detail: str,
+    reference_suffix: str = ".",
+) -> tuple[str, int, int]:
+    """Return the convention bullet, actual draws and converged draws for the verdict."""
+    drawn = sum(len(outcome.samples) for outcome in outcomes)
+    converged = sum(len(outcome.ok) for outcome in outcomes)
+    line = (
         f"- **Statistical convention**: Monte Carlo **local device mismatch** "
         f"(intra-die), N = {n_samples} independent draws per PVT point, "
-        f"{n_points} PVT point(s), {drawn} mismatch samples "
-        f"total.{dropped_note} Distribution source: the gf180mcu PDK's own "
+        f"{len(outcomes)} PVT point(s), {drawn} mismatch samples "
+        f"total.{dropped_note(drawn, converged, dash)} Distribution source: the gf180mcu PDK's own "
         f"`.lib fets_mm` per-instance mismatch model "
         f"(`delvto = mis_vth·sw_stat_mismatch`, "
         f"`mulu0 = 1 − mis_k·sw_stat_mismatch`, with `mis_vth`/`mis_k` drawn "
         f"from `agauss(0, σ, 1)` and σ scaled Pelgrom-style by "
         f"1/√(W_eff·L_eff)) {dash} i.e. **1 σ per-device draws, not a "
-        f"3 σ corner pull**;"
-    )
-
-
-def convention_tail(
-    base_seed: int,
-    source_experiment: str,
-    reference_record: str,
-    dash: str,
-    reference_suffix: str = ".",
-) -> str:
-    """The seed convention and negative-control description that closes every
-    mismatch record's `Statistical convention` bullet, from `sw_stat_global`
-    onwards. `reference_suffix` completes the final sentence."""
-    return (
+        f"3 σ corner pull**; {detail} "
         f"`sw_stat_global = 0` throughout, so the deterministic `.LIB` "
         f"process corner remains the sole global-skew axis and is not "
         f"double-counted. Seeds are deterministic: "
@@ -1010,6 +1019,7 @@ def convention_tail(
         f"compared against the committed corner-matrix record "
         f"`sim/{source_experiment}/records/{reference_record}.md`{reference_suffix}"
     )
+    return line, drawn, converged
 
 
 def control_table_rows(
@@ -1209,6 +1219,23 @@ def verdict_for(within: bool, control_ok: bool, reference_ok: bool = True) -> st
     return "PASS" if (within and control_ok and reference_ok) else "FAIL"
 
 
+def verdict_control_tail(
+    *, control_ok: bool, worst_ref_delta: float | None, residual_clause: str, ref_note: str
+) -> str:
+    """Format the control verdict. Expand `{residual}` in the runner's sentence
+    only when a reference was compared, including for an exact (0 µV) match."""
+    if worst_ref_delta is None:
+        reference = ref_note.lstrip()
+    else:
+        reference = residual_clause.format(residual=f"{worst_ref_delta * 1e6:.0f} µV") + ref_note
+    return (
+        "The three-leg deterministic negative control holds at "
+        f"{'every' if control_ok else '**not every**'} PVT point "
+        "(baseline = seed-A control = seed-B control, bit-for-bit, on every measurement). "
+        f"{reference} No ratified bound is amended by this record."
+    )
+
+
 def error_verdict_line(dash: str) -> str:
     return f"  - **Overall: ERROR** {dash} no Monte Carlo sample completed."
 
@@ -1268,8 +1295,6 @@ __all__ = [
     "RunContext",
     "baseline_log_header",
     "control_table_rows",
-    "convention_head",
-    "convention_tail",
     "distribution_table_rows",
     "dropped_note",
     "draw_mismatch_lines",
@@ -1278,6 +1303,7 @@ __all__ = [
     "links_lines",
     "log_header",
     "mv",
+    "netlist_provenance_line",
     "non_converged_section",
     "point_sigma_summary",
     "pvt_axes_lines",
@@ -1285,12 +1311,15 @@ __all__ = [
     "reference_coverage_note",
     "commit_run",
     "finish_run",
+    "run_budget_line",
     "run_device_main",
     "run_device_point_campaign",
     "run_mismatch_main",
     "run_point_campaign",
     "start_run",
+    "statistical_convention_line",
     "trailer_lines",
+    "verdict_control_tail",
     "verdict_for",
     "write_log",
     "write_outcome_logs",

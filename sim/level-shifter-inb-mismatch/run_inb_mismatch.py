@@ -173,31 +173,25 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "replacing) the process-corner matrix in "
         f"`sim/{SOURCE_EXPERIMENT}/records/{REFERENCE_RECORD}.md`"
     )
-    add(
-        f"- **Netlist provenance**: {tb.dut_provenance_class} -- DUT "
-        f"`{tb.dut_path}` (sha256 `{tb.dut_sha256}`), driven by "
-        f"`sim/{SOURCE_EXPERIMENT}/testbench/{tb.netlist.name}` (sha256 "
-        f"`{tb.netlist_sha256}`) -- byte-for-byte the testbench and netlist "
-        f"that produced `{REFERENCE_RECORD}`, loaded through its own "
-        "`tb.json` rather than copied. One measurement key is added at "
-        f"compose time beyond the manifest's own set: `{CLAIM_MEASUREMENT}` "
-        f"aliases `{INB_ALIAS_EXPR}` -- an already-computed `meas tran` result "
-        "this testbench's own `tb.json` `analyses` list already defines "
-        "(`dq6 = |v(inb)-v(gnd_logic)|`, `meas tran mq6 max dq6`) -- so no "
-        "new SPICE expression, netlist edit, or `tb.json` change is involved; "
-        "see the module docstring."
-    )
+    add(campaign.netlist_provenance_line(
+        tb, source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="--",
+        detail=(
+            ". One measurement key is added at compose time beyond the manifest's own set: "
+            f"`{CLAIM_MEASUREMENT}` aliases `{INB_ALIAS_EXPR}` -- an already-computed `meas tran` "
+            "result this testbench's own `tb.json` `analyses` list already defines "
+            "(`dq6 = |v(inb)-v(gnd_logic)|`, `meas tran mq6 max dq6`) -- so no "
+            "new SPICE expression, netlist edit, or `tb.json` change is involved; "
+            "see the module docstring."
+        ),
+    ))
     add("- **Corner matrix run**:")
     lines.extend(campaign.pvt_axes_lines(PROCESS_CORNERS, TEMPERATURES_C))
     add(f"  - Supply (vlogic, nominal 3.30 V): {CLAIM_SUPPLIES['vlogic']:.2f} V (+10 % tolerance point)")
     add(f"  - Supply (vdrv, nominal 5.00 V): {CLAIM_SUPPLIES['vdrv']:.2f} V (tied +10 % point)")
-    add(
-        f"  - {len(outcomes)} PVT point(s) (process × temperature at the "
-        f"vlogic3p63v-vdrv5p50v tied supply point), each carrying {n_samples} "
-        f"Monte Carlo mismatch draws plus 2 zero-sigma controls and 1 "
-        f"plain-deck baseline -- {len(outcomes) * (n_samples + 3)} ngspice "
-        f"runs, {wall / 60:.1f} min wall."
-    )
+    add(campaign.run_budget_line(
+        len(outcomes), n_samples, wall,
+        scope="process × temperature at the vlogic3p63v-vdrv5p50v tied supply point", dash="--",
+    ))
     add(
         "  - **Subset of the mandated PVT matrix.** Gaps: vlogic: missing "
         "2.97 V, 3.30 V; vdrv: missing 4.50 V, 5.00 V, 6.00 V."
@@ -215,27 +209,20 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "points with no exception to characterize would not change any "
         "claim made here."
     )
-    drawn = sum(len(o.samples) for o in outcomes)
-    converged = sum(len(o.ok) for o in outcomes)
-    dropped_note = campaign.dropped_note(drawn, converged, "--")
-    add(
-        campaign.convention_head(n_samples, len(outcomes), drawn, dropped_note, "--")
-        + " `nfet_03v3`/`pfet_03v3` (the pre-driver "
-        "inverter's own thin-oxide devices) carry both threshold *and* β "
-        "mismatch (`par_k` 0.007008 / 0.002833) per decision record 0017 -- "
-        "the fuller mismatch model this repo's thick-oxide 5 V/6 V families "
-        "do not all get. The reported σ below is the sample standard "
-        "deviation of `inb`'s measured peak over the draws, and the "
-        "reported worst case is the observed maximum, not a fitted "
-        "quantile. "
-        + campaign.convention_tail(
-            BASE_SEED,
-            SOURCE_EXPERIMENT,
-            REFERENCE_RECORD,
-            "--",
-            "'s own raw `mq6` value at each corner.",
-        )
+    convention, drawn, converged = campaign.statistical_convention_line(
+        outcomes, n_samples=n_samples, base_seed=BASE_SEED,
+        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="--",
+        detail=(
+            "`nfet_03v3`/`pfet_03v3` (the pre-driver inverter's own thin-oxide devices) "
+            "carry both threshold *and* β mismatch (`par_k` 0.007008 / 0.002833) per "
+            "decision record 0017 -- the fuller mismatch model this repo's thick-oxide "
+            "5 V/6 V families do not all get. The reported σ below is the sample standard "
+            "deviation of `inb`'s measured peak over the draws, and the reported worst "
+            "case is the observed maximum, not a fitted quantile."
+        ),
+        reference_suffix="'s own raw `mq6` value at each corner.",
     )
+    add(convention)
     add("- **Result**:")
     add("")
 
@@ -325,18 +312,14 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"`spec/gate-driver.md` §5 Exception 1's ratified "
             f"≤ {EXCEPTION1_BOUND_V * 1000:.0f} mV bound "
             f"with {_mv(EXCEPTION1_BOUND_V - over_rail)} mV of the bound "
-            f"still unspent. The three-leg deterministic negative control "
-            f"holds at {'every' if control_ok else '**not every**'} PVT "
-            f"point (baseline = seed-A control = seed-B control, "
-            f"bit-for-bit, on every measurement). "
-            + (
-                f"Against the **committed** corner-matrix record's own raw "
-                f"`mq6` value the same control differs by up to "
-                f"{worst_ref_delta * 1e6:.0f} µV.{ref_note}"
-                if worst_ref_delta is not None
-                else ref_note.lstrip()
+            f"still unspent. "
+            + campaign.verdict_control_tail(
+                control_ok=control_ok, worst_ref_delta=worst_ref_delta, ref_note=ref_note,
+                residual_clause=(
+                    "Against the **committed** corner-matrix record's own raw `mq6` value "
+                    "the same control differs by up to {residual}."
+                ),
             )
-            + " No ratified bound is amended by this record."
         )
     add("")
 
@@ -406,10 +389,6 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
 # --------------------------------------------------------------------------
 
 
-def _progress_detail(result) -> str:
-    return script_helpers.claim_progress_detail(result, CLAIM_MEASUREMENT)
-
-
 def _alias_claim_measurement(tb) -> None:
     # Compose-time-only measurement alias -- see the module docstring. Not a
     # tb.json edit: this mutates the in-memory Testbench.measure dict this
@@ -432,7 +411,7 @@ def main(argv=None) -> int:
         build_points=build_points,
         build_record_body=build_record_body,
         smoke_corner_id="ss_125c_vlogic3p63v-vdrv5p50v",
-        progress_detail=_progress_detail,
+        progress_detail=lambda r: script_helpers.claim_progress_detail(r, CLAIM_MEASUREMENT),
         corner_width=45,
         worst_sample=lambda outcome: outcome.worst(CLAIM_MEASUREMENT),
         testbench_note=f" + {CLAIM_MEASUREMENT} alias",
