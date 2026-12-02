@@ -180,8 +180,13 @@ class StubRunner:
         return results
 
 
-class RunPointCampaignTests(unittest.TestCase):
-    """The ratified three-leg negative control + derived-seed draw structure."""
+class _StubRunnerCase(unittest.TestCase):
+    """Installs `StubRunner` over `runner.run_point`/`run_samples` for one test.
+
+    Every class that drives the Testbench-based campaign driver stops it at
+    the same boundary, so the patch/restore pair is wired once here; a
+    subclass reads `self.stub` for the calls the driver made.
+    """
 
     def setUp(self):
         self.stub = StubRunner()
@@ -192,6 +197,10 @@ class RunPointCampaignTests(unittest.TestCase):
 
     def _restore(self):
         harness_runner.run_point, harness_runner.run_samples = self._saved
+
+
+class RunPointCampaignTests(_StubRunnerCase):
+    """The ratified three-leg negative control + derived-seed draw structure."""
 
     def _run(self, index=3, n_samples=4, outcome_cls=campaign.PointOutcome):
         seen = []
@@ -317,7 +326,7 @@ class RunDevicePointCampaignTests(unittest.TestCase):
         )
 
 
-class SharedSeedPolicyTests(unittest.TestCase):
+class SharedSeedPolicyTests(_StubRunnerCase):
     """Both drivers derive one PVT point's seeds from a single shared plan
     (issue #578): whichever execution layer ran the point, a record must be
     able to reproduce any draw it cites from the same `base_seed`, `index`
@@ -325,16 +334,6 @@ class SharedSeedPolicyTests(unittest.TestCase):
     pin -- it exercises the one argument the module default hides."""
 
     OFFSET = 123_456  # deliberately not campaign.CONTROL_SEED_OFFSET
-
-    def setUp(self):
-        self.stub = StubRunner()
-        self._saved = (harness_runner.run_point, harness_runner.run_samples)
-        harness_runner.run_point = self.stub.run_point
-        harness_runner.run_samples = self.stub.run_samples
-        self.addCleanup(self._restore)
-
-    def _restore(self):
-        harness_runner.run_point, harness_runner.run_samples = self._saved
 
     def test_both_drivers_seed_a_point_identically(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1143,7 +1142,56 @@ class RecordSectionHelperTests(unittest.TestCase):
         self.assertIn("None -- all 1 mismatch draws completed", "\n".join(none))
 
 
-class RunEnvelopeTests(unittest.TestCase):
+class _PatchedEnvCase(unittest.TestCase):
+    """Shared fixture for the driver tests: a scratch repo root, the
+    outside-world stubs every driver head touches, and the recorders the
+    assertions read back.
+
+    `RunEnvelopeTests`, `RunDeviceMainTests` and `CliDisclosureTests` all stop
+    their driver at the same boundary -- PDK/ngspice discovery, the
+    evidence-store entry points, git provenance and the record-id mint -- so
+    the patch/restore wiring, the fake git provenance and the commit recorder
+    live here once. A subclass builds its layout off `self.root`, then hands
+    `_patch` the `(module, name, replacement)` entries it needs. `dirty` is
+    read when the fake is *called*, so a test can flip it first.
+    """
+
+    RECORD = "20260102-030405-abc1234"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.dirty = False
+        self.preflighted = []
+        self.committed = []
+
+    def _patch(self, patches):
+        """Swap each ``(module, name, replacement)``; restored on cleanup."""
+        for module, name, replacement in patches:
+            saved = getattr(module, name)
+            setattr(module, name, replacement)
+            self.addCleanup(setattr, module, name, saved)
+
+    def _fake_git(self, repo_root):
+        return {
+            "commit": "abc1234" + "0" * 33, "short": "abc1234",
+            "branch": "main", "dirty": self.dirty,
+        }
+
+    def _record_commit(
+        self, stage, *, repo_root, bench, rid, record_text, record_path
+    ):
+        """Stands in for `evidence_store.commit_run_or_exit`. A subclass that
+        patches it in defines `MANIFEST`, the path this hands back."""
+        self.committed.append({
+            "stage": stage, "repo_root": repo_root, "bench": bench,
+            "rid": rid, "record_text": record_text, "record_path": record_path,
+        })
+        return self.MANIFEST
+
+
+class RunEnvelopeTests(_PatchedEnvCase):
     """The shared run envelope: `campaign.start_run` / `finish_run` (issue #483).
 
     The head and tail every recorded run's `main()` shares: the
@@ -1155,46 +1203,22 @@ class RunEnvelopeTests(unittest.TestCase):
     stubs it.
     """
 
-    RECORD = "20260102-030405-abc1234"
     MANIFEST = Path("sim/.evidence/manifests/fake-envelope/fake.json")
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        super().setUp()
         self.here = self.root / "sim" / "fake-envelope"
         (self.here / "records").mkdir(parents=True)
         self.stage = self.root / "stage"
         self.stage.mkdir()
-
-        self.dirty = False
-        self.preflighted = []
-        self.committed = []
-
-        def _commit(stage, *, repo_root, bench, rid, record_text, record_path):
-            self.committed.append({
-                "stage": stage, "repo_root": repo_root, "bench": bench,
-                "rid": rid, "record_text": record_text, "record_path": record_path,
-            })
-            return self.MANIFEST
-
-        def _git(repo_root):
-            return {
-                "commit": "abc1234" + "0" * 33, "short": "abc1234",
-                "branch": "main", "dirty": self.dirty,
-            }
-
-        for module, name, replacement in (
+        self._patch((
             (campaign.harness_pdk, "find_pdk", lambda: _PDK),
             (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
             (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
-            (campaign.evidence_store, "commit_run_or_exit", _commit),
-            (campaign.report, "git_provenance", _git),
+            (campaign.evidence_store, "commit_run_or_exit", self._record_commit),
+            (campaign.report, "git_provenance", self._fake_git),
             (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
-        ):
-            saved = getattr(module, name)
-            setattr(module, name, replacement)
-            self.addCleanup(setattr, module, name, saved)
+        ))
 
     def _start(self, *argv, **kwargs):
         buf = io.StringIO()
@@ -1290,7 +1314,7 @@ class RunEnvelopeTests(unittest.TestCase):
         self.assertNotIn("anomalies", out)
 
 
-class RunDeviceMainTests(unittest.TestCase):
+class RunDeviceMainTests(_PatchedEnvCase):
     """The device-characterization runners' shared `main()` (issue #450).
 
     `sim/device-mv-fet`, `sim/low-side-power-switch` and
@@ -1308,13 +1332,10 @@ class RunDeviceMainTests(unittest.TestCase):
     `run_low_side_power_switch.py`.
     """
 
-    RECORD = "20260102-030405-abc1234"
     MANIFEST = Path("sim/.evidence/manifests/fake-device/fake.json")
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        super().setUp()
         self.here = self.root / "sim" / "fake-device"
         (self.here / "records").mkdir(parents=True)
         self.stage = self.root / "stage"
@@ -1322,39 +1343,15 @@ class RunDeviceMainTests(unittest.TestCase):
         self.deck = self.here / "testbench" / "tb_fake.spice"
         self.deck.parent.mkdir(parents=True)
         self.deck.write_text("* fake device deck\n.end\n", encoding="utf-8")
-
-        self.dirty = False
-        self.preflighted = []
-        self.committed = []
-
-        def _stage_dir(repo_root, bench, rid):
-            return self.stage
-
-        def _commit(stage, *, repo_root, bench, rid, record_text, record_path):
-            self.committed.append({
-                "stage": stage, "repo_root": repo_root, "bench": bench,
-                "rid": rid, "record_text": record_text, "record_path": record_path,
-            })
-            return self.MANIFEST
-
-        def _git(repo_root):
-            return {
-                "commit": "abc1234" + "0" * 33, "short": "abc1234",
-                "branch": "main", "dirty": self.dirty,
-            }
-
-        for module, name, replacement in (
+        self._patch((
             (campaign.harness_pdk, "find_pdk", lambda: _PDK),
             (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
             (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
-            (campaign.evidence_store, "stage_dir", _stage_dir),
-            (campaign.evidence_store, "commit_run_or_exit", _commit),
-            (campaign.report, "git_provenance", _git),
+            (campaign.evidence_store, "stage_dir", lambda *a, **k: self.stage),
+            (campaign.evidence_store, "commit_run_or_exit", self._record_commit),
+            (campaign.report, "git_provenance", self._fake_git),
             (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
-        ):
-            saved = getattr(module, name)
-            setattr(module, name, replacement)
-            self.addCleanup(setattr, module, name, saved)
+        ))
 
     def _run(self, **overrides):
         """Drive `run_device_main` over a 2x2 grid; return what it did."""
@@ -1567,7 +1564,7 @@ class RunnerHookSmokeTests(unittest.TestCase):
         )
 
 
-class CliDisclosureTests(unittest.TestCase):
+class CliDisclosureTests(_PatchedEnvCase):
     """`run_corners.py` discloses a dirty input tree like the envelope (#541).
 
     `harness/cli.py` does not sit on the envelope (measured, issue #541: its
@@ -1579,21 +1576,9 @@ class CliDisclosureTests(unittest.TestCase):
     and returns -- so the assertion only sees what the head printed.
     """
 
-    RECORD = "20260102-030405-abc1234"
-
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        super().setUp()
         (self.root / "records").mkdir()
-        self.dirty = False
-        self.preflighted = []
-
-        def _git(repo_root):
-            return {
-                "commit": "abc1234" + "0" * 33, "short": "abc1234",
-                "branch": "main", "dirty": self.dirty,
-            }
 
         fake_tb = SimpleNamespace(
             corners=["tt"], temperatures_c=[27.0],
@@ -1605,22 +1590,19 @@ class CliDisclosureTests(unittest.TestCase):
         def _run_grid(*args, **kwargs):
             raise harness_runner.NgspiceMissing("stub: no ngspice in this test")
 
-        for module, name, replacement in (
+        self._patch((
             (harness_cli, "_resolve_tb_path", lambda argument: self.root / "tb"),
             (harness_cli.tb_mod, "load", lambda *a, **k: fake_tb),
             (harness_cli, "find_pdk", lambda: SimpleNamespace()),
             (harness_cli.runner, "ngspice_version", lambda: "ngspice stub"),
             (harness_cli.report, "matrix_conformance",
              lambda tb, points: {"full": True, "missing": []}),
-            (harness_cli.report, "git_provenance", _git),
+            (harness_cli.report, "git_provenance", self._fake_git),
             (harness_cli.report, "allocate_record_id", lambda *a, **k: self.RECORD),
             (harness_cli.evidence_store, "preflight_or_exit", self.preflighted.append),
             (harness_cli.evidence_store, "stage_dir", lambda *a, **k: self.root / "stage"),
             (harness_cli.runner, "run_grid", _run_grid),
-        ):
-            saved = getattr(module, name)
-            setattr(module, name, replacement)
-            self.addCleanup(setattr, module, name, saved)
+        ))
 
     def _run(self, *extra):
         buf, err = io.StringIO(), io.StringIO()

@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -330,6 +331,41 @@ def run_point(
     )
 
 
+def _run_ordered(
+    items: list,
+    run_one: Callable[..., PointResult],
+    *,
+    jobs: int = 1,
+    on_result: Callable[[PointResult], None] | None = None,
+) -> list[PointResult]:
+    """Run ``run_one(item)`` over every item; results come back in input order.
+
+    The one ordered-parallel loop behind :func:`run_grid` and
+    :func:`run_samples` (issue #638): sequential when ``jobs <= 1``, else on
+    a ``ThreadPoolExecutor`` of ``jobs`` workers. ``pool.map`` yields in
+    input order (not completion order), so the result list stays
+    index-aligned with ``items`` however the threads interleave -- a Monte
+    Carlo record's seed table must not depend on scheduling. ``on_result``
+    fires once per item as it completes, for a caller's progress line.
+
+    ``run_point`` never raises for a simulation failure (it returns a
+    failed/error :class:`PointResult`), so anything ``run_one`` raises
+    propagates; a ``None`` it returns is dropped to keep the return type.
+    """
+    def _tracked(item):
+        result = run_one(item)
+        if on_result is not None:
+            on_result(result)
+        return result
+
+    if jobs <= 1:
+        results = [_tracked(item) for item in items]
+    else:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            results = list(pool.map(_tracked, items))
+    return [r for r in results if r is not None]
+
+
 def run_grid(
     tb: Testbench,
     pdk: Pdk,
@@ -341,24 +377,11 @@ def run_grid(
     log_dir: Path | None = None,
 ) -> list[PointResult]:
     """Run every PVT point; results come back in grid order regardless of jobs."""
-    results: list[PointResult | None] = [None] * len(points)
 
-    def _one(index_point):
-        index, point = index_point
-        result = run_point(tb, pdk, point, workdir, timeout_s=timeout_s, log_dir=log_dir)
-        results[index] = result
-        if on_result is not None:
-            on_result(result)
-        return result
+    def _one(point):
+        return run_point(tb, pdk, point, workdir, timeout_s=timeout_s, log_dir=log_dir)
 
-    if jobs <= 1:
-        for item in enumerate(points):
-            _one(item)
-    else:
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            list(pool.map(_one, enumerate(points)))
-
-    return [r for r in results if r is not None]
+    return _run_ordered(points, _one, jobs=jobs, on_result=on_result)
 
 
 def run_samples(
@@ -388,30 +411,12 @@ def run_samples(
     ``corner_id`` (and hence the scratch deck/log filenames) is unique per
     sample.
     """
-    results: list[PointResult | None] = [None] * len(samples)
 
-    def _one(item):
-        index, (point, mc) = item
-        result = run_point(
-            tb,
-            pdk,
-            point,
-            workdir,
-            timeout_s=timeout_s,
-            log_dir=None,
-            mc=mc,
-            keep_output=True,
+    def _one(sample):
+        point, mc = sample
+        return run_point(
+            tb, pdk, point, workdir,
+            timeout_s=timeout_s, log_dir=None, mc=mc, keep_output=True,
         )
-        results[index] = result
-        if on_result is not None:
-            on_result(result)
-        return result
 
-    if jobs <= 1:
-        for item in enumerate(samples):
-            _one(item)
-    else:
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            list(pool.map(_one, enumerate(samples)))
-
-    return [r for r in results if r is not None]
+    return _run_ordered(samples, _one, jobs=jobs, on_result=on_result)

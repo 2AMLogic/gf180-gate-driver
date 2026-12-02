@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Regression tests for ``sim/harness/runner.py``'s deck composition.
+"""Regression tests for ``sim/harness/runner.py``: deck composition and the
+ordered batch loops.
 
     python3 sim/test_harness_runner.py     # or: python3 -m unittest ...
 
@@ -43,12 +44,27 @@ first but rejected after a full 60-point PVT grid run aborted
 ("timestep too small") on 7 points it did not on a single-point test; these
 tests pin the ``1e-4`` default staying in place, and that a manifest
 override is honored rather than double-set.
+
+Why ``RunGridTests`` / ``RunSamplesTests`` exist (issue #638)
+-------------------------------------------------------------
+
+``run_grid`` and ``run_samples`` carried two copies of the same
+ordered-parallel loop -- pre-allocated result list, ``jobs <= 1`` sequential
+vs. ``ThreadPoolExecutor`` + ``pool.map``, an ``on_result`` callback per
+item -- differing only in the ``run_point`` keyword arguments. They now
+share one private helper; these tests pin the contract the helper must keep
+for each side: results in *input* order (not completion order) and one
+``on_result`` per item whether ``jobs`` is 1 or more, plus the ``run_point``
+arguments each wrapper passes -- ``log_dir`` for the grid, ``mc`` /
+``keep_output=True`` / ``log_dir=None`` for the campaign. ``run_point`` is
+stubbed, so like the rest of this suite they need no ngspice.
 """
 
 from __future__ import annotations
 
 import sys
 import tempfile
+import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -58,6 +74,7 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 
 from harness import report  # noqa: E402
+from harness import runner as harness_runner  # noqa: E402
 from harness.corners import CORNERS, PvtPoint, Rail  # noqa: E402
 from harness.evidence_lint import parse_corner_id  # noqa: E402
 from harness.montecarlo import (  # noqa: E402
@@ -361,6 +378,148 @@ class MonteCarloSampleTests(unittest.TestCase):
         self.assertEqual(labelled.corner.sections, CORNERS["ss"].sections)
         self.assertEqual(labelled.temp_c, point.temp_c)
         self.assertEqual(labelled.supplies, point.supplies)
+
+
+class _RunPointStubbed(unittest.TestCase):
+    """Swaps a recording stub in for ``runner.run_point`` for one test.
+
+    ``run_grid``/``run_samples`` look ``run_point`` up on their module at
+    call time, so replacing the attribute drives either batch loop with no
+    ngspice. A subclass fills ``self.tags`` -- one distinct value per item,
+    in input order -- and implements ``_tag`` to read an item's tag back off
+    its ``run_point`` arguments. The stub answers with a ``PointResult``
+    carrying ``vout = tag`` and sleeps longer for earlier tags, so under
+    ``jobs > 1`` the last item finishes first: a loop that kept completion
+    order instead of input order would hand its results back reversed.
+    """
+
+    #: Sleep gap between neighbouring tags; a stubbed batch of ``n`` items
+    #: finishes in ``n * _STEP_S``.
+    _STEP_S = 0.004
+
+    def setUp(self):
+        self.tags = []
+        self.calls = []
+        self.seen = []
+        saved = harness_runner.run_point
+        harness_runner.run_point = self._run_point
+        self.addCleanup(setattr, harness_runner, "run_point", saved)
+
+    def _tag(self, point, kwargs):
+        raise NotImplementedError
+
+    def _run_point(self, tb, pdk, point, workdir, **kwargs):
+        tag = self._tag(point, kwargs)
+        self.calls.append((point, kwargs))
+        time.sleep(self._STEP_S * (len(self.tags) - self.tags.index(tag)))
+        return PointResult(point=point, status="ok", measurements={"vout": tag})
+
+    def assert_input_order_and_callbacks(self, results):
+        self.assertEqual([r.measurements["vout"] for r in results], self.tags)
+        # One on_result per item, each handed the very result returned --
+        # never a copy, never the same one twice.
+        self.assertEqual(
+            sorted(r.measurements["vout"] for r in self.seen), sorted(self.tags)
+        )
+        self.assertEqual({id(r) for r in self.seen}, {id(r) for r in results})
+        self.assertEqual(len(self.calls), len(self.tags))
+
+
+class RunGridTests(_RunPointStubbed):
+    """``run_grid``: results in grid order, one ``on_result`` per point."""
+
+    def setUp(self):
+        super().setUp()
+        self.tags = [-40.0, 27.0, 125.0]
+        self.points = [
+            PvtPoint(corner=CORNERS["tt"], temp_c=temp, supplies={"vdrv": 5.0})
+            for temp in self.tags
+        ]
+
+    def _tag(self, point, kwargs):
+        return point.temp_c
+
+    def _run(self, jobs):
+        return harness_runner.run_grid(
+            _TB, _PDK, self.points, Path("scratch"), jobs=jobs,
+            on_result=self.seen.append,
+        )
+
+    def test_sequential_results_follow_grid_order(self):
+        results = self._run(jobs=1)
+        self.assert_input_order_and_callbacks(results)
+        self.assertEqual([r.point for r in results], self.points)
+
+    def test_parallel_results_follow_grid_order_not_completion_order(self):
+        self.assert_input_order_and_callbacks(self._run(jobs=3))
+
+    def test_on_result_is_optional(self):
+        results = harness_runner.run_grid(_TB, _PDK, self.points, Path("scratch"))
+        self.assertEqual([r.measurements["vout"] for r in results], self.tags)
+
+    def test_every_point_runs_through_run_point_with_the_grid_arguments(self):
+        # The plain grid hands run_point the evidence log_dir and the
+        # timeout, nothing more -- selecting a mismatch draw and keeping the
+        # raw text are run_samples's deliberate differences.
+        log_dir = Path("evidence") / "corners" / "record"
+        harness_runner.run_grid(
+            _TB, _PDK, self.points, Path("scratch"), jobs=1,
+            timeout_s=7, log_dir=log_dir,
+        )
+        self.assertEqual([point for point, _kwargs in self.calls], self.points)
+        for _point, kwargs in self.calls:
+            self.assertEqual(kwargs, {"timeout_s": 7, "log_dir": log_dir})
+
+
+class RunSamplesTests(_RunPointStubbed):
+    """``run_samples``: results in input order, one ``on_result`` per draw."""
+
+    def setUp(self):
+        super().setUp()
+        self.tags = [1, 2, 3, 4, 5]
+        self.samples = [
+            (mc_point(_POINT, mc), mc)
+            for mc in (MismatchSample(sample=s, seed=1000 + s) for s in self.tags)
+        ]
+
+    def _tag(self, point, kwargs):
+        return kwargs["mc"].sample
+
+    def _run(self, jobs):
+        return harness_runner.run_samples(
+            _TB, _PDK, self.samples, Path("scratch"), jobs=jobs,
+            on_result=self.seen.append,
+        )
+
+    def test_sequential_results_follow_input_order(self):
+        results = self._run(jobs=1)
+        self.assert_input_order_and_callbacks(results)
+        self.assertEqual(
+            [r.point for r in results], [point for point, _mc in self.samples]
+        )
+
+    def test_parallel_results_follow_input_order_not_completion_order(self):
+        self.assert_input_order_and_callbacks(self._run(jobs=3))
+
+    def test_on_result_is_optional(self):
+        results = harness_runner.run_samples(_TB, _PDK, self.samples, Path("scratch"))
+        self.assertEqual([r.measurements["vout"] for r in results], self.tags)
+
+    def test_every_draw_runs_through_run_point_with_the_campaign_arguments(self):
+        # The campaign's two deliberate differences from the grid (see
+        # run_samples's docstring): the raw text comes back on the result,
+        # and logs stay in the scratch workdir rather than the evidence tree.
+        harness_runner.run_samples(
+            _TB, _PDK, self.samples, Path("scratch"), jobs=1, timeout_s=7
+        )
+        self.assertEqual(len(self.calls), len(self.samples))
+        for (point, kwargs), (labelled, mc) in zip(self.calls, self.samples):
+            self.assertIs(point, labelled)
+            self.assertIs(kwargs["mc"], mc)
+            self.assertEqual(
+                kwargs,
+                {"timeout_s": 7, "log_dir": None, "mc": mc, "keep_output": True},
+            )
 
 
 if __name__ == "__main__":
