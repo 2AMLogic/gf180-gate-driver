@@ -271,30 +271,48 @@ def check(repo: str, rev: str) -> int:
 
 
 def _http_parts(url: str, what: str):
-    parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.hostname \
-            or parts.username is not None or parts.password is not None:
-        # Never echo the URL: a presigned one is a credential.
-        raise ToolError(f"{what} is not a plain http(s) URL")
+    """``urlsplit`` of a plain http(s) URL: no credentials, a host, a
+    well-formed host and port. Anything else raises :class:`ToolError`
+    naming ``what`` -- never the URL, because a presigned one is a
+    credential."""
+    try:
+        parts = urlsplit(url)
+        # Reading ``port`` validates it: a non-numeric or out-of-range port
+        # raises ValueError here, so http.client never rejects the netloc
+        # with that text in its message.
+        parts.port
+        plain = (parts.scheme in ("http", "https") and bool(parts.hostname)
+                 and parts.username is None and parts.password is None)
+    except ValueError:
+        plain = False
+    if not plain:
+        raise ToolError(f"{what} is not a plain http(s) URL") from None
     return parts
 
 
-def _conn(parts, timeout):
+def _conn(parts, timeout, what: str):
     cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
-    return cls(parts.netloc, timeout=timeout)
+    try:
+        return cls(parts.netloc, timeout=timeout)
+    except http.client.HTTPException:
+        # InvalidURL quotes the offending text (a host http.client will not
+        # take), which may be part of a presigned URL.
+        raise ToolError(f"{what} is not a plain http(s) URL") from None
 
 
 class Broker:
     """``POST <base>/v1/<op>`` with a JSON body. Holds no credential: the broker
-    identifies callers by network identity."""
+    identifies callers by network identity. ``timeout`` bounds each call's
+    connection, so a preflight probe can refuse faster than a CI verify."""
 
-    def __init__(self, base: str):
+    def __init__(self, base: str, timeout: float = BROKER_TIMEOUT_S):
         self.parts = _http_parts(base, f"${ENV_BROKER}")
         if self.parts.query or self.parts.fragment:
             raise ToolError(f"${ENV_BROKER} must not carry a query or fragment")
+        self.timeout = timeout
 
     def call(self, op: str, body: dict) -> tuple[int, dict]:
-        conn = _conn(self.parts, BROKER_TIMEOUT_S)
+        conn = _conn(self.parts, self.timeout, f"${ENV_BROKER}")
         try:
             conn.request("POST", self.parts.path.rstrip("/") + "/v1/" + op,
                          body=json.dumps(body).encode(),
@@ -303,7 +321,7 @@ class Broker:
             resp = conn.getresponse()
             status, raw = resp.status, resp.read(MAX_BROKER_BODY)
         except (OSError, http.client.HTTPException) as exc:
-            raise ToolError(f"cannot reach the artifact broker ({type(exc).__name__}); "
+            raise ToolError(f"artifact broker unreachable ({type(exc).__name__}); "
                             "failing closed") from None
         finally:
             conn.close()
@@ -327,7 +345,7 @@ def _fetch_hash(url: str) -> tuple[str, int]:
     never named in any message."""
     parts = _http_parts(url, "the presigned URL")
     target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
-    conn = _conn(parts, TRANSFER_TIMEOUT_S)
+    conn = _conn(parts, TRANSFER_TIMEOUT_S, "the presigned URL")
     h = hashlib.sha256()
     n = 0
     try:
