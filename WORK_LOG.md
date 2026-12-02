@@ -11,6 +11,17 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-02
+
+- **PR #641**: refactor(sim): share one log-banner frame, sigfig formatter and distribution-table loop across the harness and mismatch runners
+- **PR #639**: refactor(sim): share one ordered batch loop, campaign leg skeleton, log banner and test fixtures
+- **PR #637**: fix: share one fail-closed broker HTTP client and refuse malformed broker URLs
+- **PR #635**: refactor(sim): route ronw's log writer through campaign.write_log and dedupe the record-body fixture (issue #634)
+- **Issue #640** (closed): Share provenance log-banner frame, sigfig formatter, and single-node distribution table across sim/harness and mismatch runners
+- **Issue #638** (closed): Deduplicate harness runner batch loops, campaign leg/banner helpers, and campaign test fixtures
+- **Issue #636** (closed): Share check_artifact_manifests.py's Broker client with evidence_store.probe_broker and deduplicate lint-test scaffolding
+- **Issue #634** (closed): Simplify mismatch-campaign log writing, fixture builders, and unused imports
+
 ### 2026-12-01
 
 - **PR #630**: ci: enforce the .loom/hooks/tests wired/excluded partition in the lint job
