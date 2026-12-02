@@ -285,46 +285,35 @@ def _header(record: str, stamp, pdk, ngspice, corner_id: str, extra: str) -> str
 
 
 def write_logs(corners_dir: Path, record: str, stamp, pdk, ngspice, outcome: PointOutcome) -> None:
-    corners_dir_r = corners_dir / record
-    corners_dir_r.mkdir(parents=True, exist_ok=True)
-
-    (corners_dir_r / f"{outcome.corner_id}.log").write_text(
+    campaign.write_log(
+        corners_dir, record, outcome.corner_id,
         _header(
             record, stamp, pdk, ngspice, outcome.corner_id,
             "* mismatch  : none -- plain deck (sw_stat_mismatch=0 by the "
             "gf180mcu design.ngspice default). This is negative-control leg "
             "1: the zero-sigma control logged alongside it must match this "
             "run exactly.\n",
-        )
-        + outcome.baseline.output,
-        encoding="utf-8",
+        ),
+        outcome.baseline.output,
     )
-
-    if outcome.controls:
-        mc, result = outcome.controls[0]
-        cid = mc_mod.mc_point(outcome.point, mc).corner_id
-        (corners_dir_r / f"{cid}.log").write_text(
-            _header(
-                record, stamp, pdk, ngspice, cid,
-                f"* mismatch  : sw_stat_mismatch=0 (sample {mc.sample}), "
-                f"sw_stat_global=0\n* seed      : {mc.seed}\n",
-            )
-            + result.output,
-            encoding="utf-8",
-        )
-
+    # The seed-A control (seed-B is byte-identical; the CSV carries both
+    # seeds) and the worst draw on the primary row -- the same two logs
+    # `campaign.write_outcome_logs` keeps for a Testbench campaign.
+    draws = list(outcome.controls[:1])
     worst = outcome.worst(f"ronw_{PRIMARY_DEV}_{PRIMARY_VGS:g}")
     if worst is not None:
-        mc, result = worst
+        draws.append(worst)
+    for mc, result in draws:
         cid = mc_mod.mc_point(outcome.point, mc).corner_id
-        (corners_dir_r / f"{cid}.log").write_text(
+        campaign.write_log(
+            corners_dir, record, cid,
             _header(
                 record, stamp, pdk, ngspice, cid,
-                f"* mismatch  : sw_stat_mismatch=1 (sample {mc.sample}), "
-                f"sw_stat_global=0\n* seed      : {mc.seed}\n",
-            )
-            + result.output,
-            encoding="utf-8",
+                f"* mismatch  : sw_stat_mismatch={1 if mc.enabled else 0} "
+                f"(sample {mc.sample}), sw_stat_global=0\n"
+                f"* seed      : {mc.seed}\n",
+            ),
+            result.output,
         )
 
 
