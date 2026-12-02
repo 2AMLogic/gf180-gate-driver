@@ -390,31 +390,25 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
         "directly; no `design/` schematic, no extracted layout."
     )
     add("- **Corner matrix run**:")
-    add(f"  - Process: {', '.join(CORNER_NAMES)}")
-    add("  - Temperature: " + ", ".join(f"{t:g} °C" for t in TEMPS))
+    lines.extend(campaign.pvt_axes_lines(CORNER_NAMES, TEMPS))
     add(
         "  - Supply: **not applicable** -- every DUT is a bare transistor or "
         "diode biased from ideal sources, same `nosupply` convention as the "
         "reference record; the cell-referenced `Vgs` axis (3.6/4.2/5.0 V) is "
         "swept as an explicit gate-bias point, not a supply tolerance."
     )
-    add(
-        f"  - {len(outcomes)} PVT point(s) (full 5 process × 3 temperature "
-        f"grid, no narrowing), each carrying {n_samples} Monte Carlo "
-        f"mismatch draws plus 2 zero-sigma controls and 1 plain-deck "
-        f"baseline -- {len(outcomes) * (n_samples + 3)} ngspice runs, "
-        f"{wall / 60:.1f} min wall."
+    add(campaign.run_budget_line(
+        len(outcomes), n_samples, wall, scope="full 5 process × 3 temperature grid, no narrowing", dash="--",
+    ))
+    convention, drawn, converged = campaign.statistical_convention_line(
+        outcomes, n_samples=n_samples, base_seed=BASE_SEED,
+        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="--",
+        detail=(
+            "reported σ is the sample standard deviation over the draws, reported worst case "
+            "is the observed maximum, not a fitted quantile."
+        ),
     )
-    drawn = sum(len(o.samples) for o in outcomes)
-    converged = sum(len(o.ok) for o in outcomes)
-    dropped_note = campaign.dropped_note(drawn, converged, "--")
-    add(
-        campaign.convention_head(n_samples, len(outcomes), drawn, dropped_note, "--")
-        + " reported σ is the "
-        "sample standard deviation over the draws, reported worst case is "
-        "the observed maximum, not a fitted quantile. "
-        + campaign.convention_tail(BASE_SEED, SOURCE_EXPERIMENT, REFERENCE_RECORD, "--")
-    )
+    add(convention)
     add("- **Result**:")
     add("")
 
