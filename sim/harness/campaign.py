@@ -166,6 +166,50 @@ def _point_seed_plan(
     return controls, draws
 
 
+def _run_point_legs(
+    point,
+    run_one,
+    run_draws,
+    progress,
+    *,
+    base_seed: int,
+    index: int,
+    n_samples: int,
+    outcome_cls: type[PointOutcome] = PointOutcome,
+    control_seed_offset: int = CONTROL_SEED_OFFSET,
+) -> PointOutcome:
+    """The three-leg skeleton `run_point_campaign` and
+    `run_device_point_campaign` share (decision record 0017).
+
+    Leg 1 is the plain `mc=None` baseline, leg 2 the two differently-seeded
+    zero-sigma controls, leg 3 the N derived-seed draws -- every seed from
+    `_point_seed_plan`, so a record reproduces any draw it cites without
+    knowing which execution layer ran the point. Only the *ways to run a
+    sample* differ between the two drivers, so they are what is
+    parameterized: `run_one(mc)` runs the baseline (`mc=None`) or one
+    control, and `run_draws(draws, progress)` runs the draw leg, reporting
+    each result to `progress` as it completes and returning `(mc, result)`
+    pairs in `draws` order.
+
+    The controls always go through `run_one` one at a time: they share a
+    corner-id by construction (both are sample 0), so a bad run must not
+    collide with the other's scratch deck/log names, and the second must be
+    a genuine independent re-parse.
+    """
+    baseline = run_one(None)
+    progress(baseline)
+
+    controls, draws = _point_seed_plan(base_seed, index, n_samples, control_seed_offset)
+
+    control_results = []
+    for control in controls:
+        result = run_one(control)
+        control_results.append((control, result))
+        progress(result)
+
+    return outcome_cls(point, baseline, control_results, run_draws(draws, progress))
+
+
 def run_point_campaign(
     tb: Testbench,
     pdk: Pdk,
@@ -188,39 +232,36 @@ def run_point_campaign(
     renumber it. `outcome_cls` lets a campaign carry its own
     :class:`PointOutcome` subclass through unchanged.
     """
-    # Leg 1: the plain harness deck (mc=None) -- byte-identical to what
-    # sim/run_corners.py generates -- re-run here so the control has a
-    # same-machine, same-ngspice reference to be exact against.
-    baseline = harness_runner.run_point(
-        tb, pdk, point, workdir / "baseline", keep_output=True
-    )
-    progress(baseline)
 
-    controls, draws = _point_seed_plan(
-        base_seed, index, n_samples, control_seed_offset
-    )
-
-    control_results = []
-    for control in controls:
-        # The two controls share a corner-id by construction (both are sample
-        # 0); run them one at a time so the scratch deck/log names cannot
-        # collide, and so the second is a genuine independent re-parse.
-        result = harness_runner.run_point(
+    def _run_one(mc):
+        if mc is None:
+            # Leg 1: the plain harness deck (mc=None) -- byte-identical to
+            # what sim/run_corners.py generates -- re-run here so the control
+            # has a same-machine, same-ngspice reference to be exact against.
+            return harness_runner.run_point(
+                tb, pdk, point, workdir / "baseline", keep_output=True
+            )
+        return harness_runner.run_point(
             tb,
             pdk,
-            mc_mod.mc_point(point, control),
-            workdir / f"ctrl-seed{control.seed}",
-            mc=control,
+            mc_mod.mc_point(point, mc),
+            workdir / f"ctrl-seed{mc.seed}",
+            mc=mc,
             keep_output=True,
         )
-        control_results.append((control, result))
-        progress(result)
 
-    pairs = [(mc_mod.mc_point(point, draw), draw) for draw in draws]
-    results = harness_runner.run_samples(
-        tb, pdk, pairs, workdir, jobs=jobs, on_result=progress
+    def _run_draws(draws, progress):
+        pairs = [(mc_mod.mc_point(point, draw), draw) for draw in draws]
+        results = harness_runner.run_samples(
+            tb, pdk, pairs, workdir, jobs=jobs, on_result=progress
+        )
+        return list(zip(draws, results))
+
+    return _run_point_legs(
+        point, _run_one, _run_draws, progress,
+        base_seed=base_seed, index=index, n_samples=n_samples,
+        outcome_cls=outcome_cls, control_seed_offset=control_seed_offset,
     )
-    return outcome_cls(point, baseline, control_results, list(zip(draws, results)))
 
 
 def run_device_point_campaign(
@@ -254,37 +295,27 @@ def run_device_point_campaign(
     this function never reads any of its other fields -- so a `PvtPoint` and
     a device-level equivalent (no supply rail) both work unchanged.
     """
-    baseline = run_sample(None)
-    progress(baseline)
 
-    controls, draws = _point_seed_plan(
-        base_seed, index, n_samples, control_seed_offset
+    def _run_draws(draws, progress):
+        def _do(mc: mc_mod.MismatchSample):
+            result = run_sample(mc)
+            progress(result)
+            return (mc, result)
+
+        if jobs > 1:
+            # ThreadPoolExecutor.map returns results in input order (not
+            # completion order), so the draw list stays index-aligned with its
+            # seeds regardless of how the threads actually interleave -- the same
+            # determinism guarantee run_samples gives the Testbench-based path.
+            with ThreadPoolExecutor(max_workers=jobs) as pool:
+                return list(pool.map(_do, draws))
+        return [_do(mc) for mc in draws]
+
+    return _run_point_legs(
+        point, run_sample, _run_draws, progress,
+        base_seed=base_seed, index=index, n_samples=n_samples,
+        outcome_cls=outcome_cls, control_seed_offset=control_seed_offset,
     )
-
-    control_results = []
-    for control in controls:
-        # Same reasoning as run_point_campaign: one at a time, so a bad run
-        # cannot collide with the other's scratch state.
-        result = run_sample(control)
-        control_results.append((control, result))
-        progress(result)
-
-    def _do(mc: mc_mod.MismatchSample):
-        result = run_sample(mc)
-        progress(result)
-        return (mc, result)
-
-    if jobs > 1:
-        # ThreadPoolExecutor.map returns results in input order (not
-        # completion order), so the draw list stays index-aligned with its
-        # seeds regardless of how the threads actually interleave -- the same
-        # determinism guarantee run_samples gives the Testbench-based path.
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            sample_results = list(pool.map(_do, draws))
-    else:
-        sample_results = [_do(mc) for mc in draws]
-
-    return outcome_cls(point, baseline, control_results, sample_results)
 
 
 # --------------------------------------------------------------------------
@@ -340,6 +371,41 @@ def write_log(
     return report.write_corner_log(corners_dir, record, corner_id, header, text)
 
 
+def _log_banner(
+    pdk: Pdk,
+    tb: Testbench,
+    point: PvtPoint,
+    record: str,
+    stamp,
+    ngspice: str,
+    *,
+    source_experiment: str,
+    body: str,
+) -> str:
+    """The provenance frame every committed mismatch log opens with.
+
+    The `Testbench`-side counterpart of `run_ronw_mismatch.py`'s `_header`
+    (which has no testbench or DUT to name): the opening bar, record-id,
+    testbench, DUT and corner lines, then ``body`` -- the lines that differ
+    per leg -- then pdk, ngspice, the UTC run stamp and the closing bar,
+    maintained once so `baseline_log_header` and `log_header` cannot drift
+    apart. ``body`` is the whole `* mismatch  : ...` block, every line
+    newline-terminated.
+    """
+    return (
+        "* ====================================================================\n"
+        f"* record-id : {record}\n"
+        f"* testbench : sim/{source_experiment}/testbench/{tb.netlist.name}\n"
+        f"* dut       : {tb.dut_path} ({tb.dut_provenance_class})\n"
+        f"* corner    : {point.corner_id}\n"
+        f"{body}"
+        f"* pdk       : {pdk.variant} ({pdk.path})\n"
+        f"* ngspice   : {ngspice}\n"
+        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
+        "* ====================================================================\n"
+    )
+
+
 def baseline_log_header(
     pdk: Pdk,
     tb: Testbench,
@@ -357,19 +423,14 @@ def baseline_log_header(
     lines, for a campaign that wants to say more about what the leg is for.
     """
     notes = "".join(f"*             {line}\n" for line in extra_note_lines)
-    return (
-        "* ====================================================================\n"
-        f"* record-id : {record}\n"
-        f"* testbench : sim/{source_experiment}/testbench/{tb.netlist.name}\n"
-        f"* dut       : {tb.dut_path} ({tb.dut_provenance_class})\n"
-        f"* corner    : {point.corner_id}\n"
-        "* mismatch  : none -- plain harness deck (runner.compose_deck(mc=None)),\n"
-        "*             byte-identical to what sim/run_corners.py generates.\n"
-        f"{notes}"
-        f"* pdk       : {pdk.variant} ({pdk.path})\n"
-        f"* ngspice   : {ngspice}\n"
-        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
-        "* ====================================================================\n"
+    return _log_banner(
+        pdk, tb, point, record, stamp, ngspice,
+        source_experiment=source_experiment,
+        body=(
+            "* mismatch  : none -- plain harness deck (runner.compose_deck(mc=None)),\n"
+            "*             byte-identical to what sim/run_corners.py generates.\n"
+            f"{notes}"
+        ),
     )
 
 
@@ -385,19 +446,14 @@ def log_header(
     source_experiment: str,
 ) -> str:
     """Provenance banner for one Monte Carlo draw's (or control's) log."""
-    return (
-        "* ====================================================================\n"
-        f"* record-id : {record}\n"
-        f"* testbench : sim/{source_experiment}/testbench/{tb.netlist.name}\n"
-        f"* dut       : {tb.dut_path} ({tb.dut_provenance_class})\n"
-        f"* corner    : {point.corner_id}\n"
-        f"* mismatch  : sw_stat_mismatch={1 if mc.enabled else 0} "
-        f"(sample {mc.sample}), sw_stat_global=0\n"
-        f"* seed      : {mc.seed}\n"
-        f"* pdk       : {pdk.variant} ({pdk.path})\n"
-        f"* ngspice   : {ngspice}\n"
-        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
-        "* ====================================================================\n"
+    return _log_banner(
+        pdk, tb, point, record, stamp, ngspice,
+        source_experiment=source_experiment,
+        body=(
+            f"* mismatch  : sw_stat_mismatch={1 if mc.enabled else 0} "
+            f"(sample {mc.sample}), sw_stat_global=0\n"
+            f"* seed      : {mc.seed}\n"
+        ),
     )
 
 
