@@ -23,6 +23,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from harness import evidence_lint as el  # noqa: E402
 from harness import evidence_store as es  # noqa: E402
 
 REPO = "owner/repo"
@@ -261,6 +262,16 @@ class Preflight(unittest.TestCase):
                      probe=lambda base, repo: seen.append((base, repo)))
         self.assertEqual(seen, [("http://broker.invalid", REPO)])
 
+    def test_malformed_broker_url_fails_closed_through_the_real_probe(self):
+        # The default probe, not an injected one: preflight_or_exit reports a
+        # StoreError as EXIT_NOT_STORED, so a malformed $KLT_ARTIFACT_BROKER
+        # must be one -- never a ValueError / InvalidURL that escapes it.
+        for base in ("http://127.0.0.1:notaport", "http://127.0.0.1:99999",
+                     "http://[::1"):
+            with self.subTest(base), self.assertRaises(es.StoreError):
+                es.preflight(Path("."), env={es.ENV_BROKER: base, es.ENV_REPO: REPO},
+                             which=self.which, run=self.run_ok)
+
 
 class KltSchemeProbe(unittest.TestCase):
     """``check_klt_uri_scheme``: klt has no commit in its version, so the
@@ -376,9 +387,28 @@ class Probe(unittest.TestCase):
         with self.assertRaisesRegex(es.StoreError, "unreachable"):
             es.probe_broker(f"http://127.0.0.1:{port}", REPO, timeout=5)
 
-    def test_url_with_credentials_refused(self):
-        with self.assertRaises(es.StoreError):
-            es.probe_broker("http://u:p@127.0.0.1:1", REPO)
+    def test_non_plain_broker_url_refused(self):
+        for base in ("http://u:p@127.0.0.1:1", "https://u@127.0.0.1:1",
+                     "http://127.0.0.1:1?x=1", "http://127.0.0.1:1#f",
+                     "ftp://127.0.0.1:1", "http://"):
+            with self.subTest(base), self.assertRaises(es.StoreError):
+                es.probe_broker(base, REPO)
+
+    def test_malformed_broker_url_fails_closed_without_echoing_it(self):
+        # A non-numeric port or an unterminated IPv6 host used to escape as
+        # http.client.InvalidURL / ValueError -- the first quoting the port
+        # text -- past preflight_or_exit's StoreError handler. The one shared
+        # broker client refuses them, naming neither the URL nor a part.
+        for label, base in (("non-numeric port", "http://127.0.0.1:notaport"),
+                            ("port out of range", "http://127.0.0.1:99999"),
+                            ("secret-bearing port", "http://127.0.0.1:SECRET_PORT"),
+                            ("signed port", "http://127.0.0.1:+80"),
+                            ("unterminated IPv6 host", "http://[::1")):
+            with self.subTest(label):
+                with self.assertRaises(es.StoreError) as cm:
+                    es.probe_broker(base, REPO)
+                self.assertNotIn(base, str(cm.exception))
+                self.assertNotIn("SECRET", str(cm.exception))
 
 
 class RunHelpers(unittest.TestCase):
@@ -451,36 +481,40 @@ class RunHelpers(unittest.TestCase):
         self.assertEqual(cm.exception.code, es.EXIT_NOT_STORED)
 
 
-class ManifestBackedLint(unittest.TestCase):
-    """``evidence_lint`` accepts a record whose bytes live in the store."""
+class LintBase(unittest.TestCase):
+    """What the two ``evidence_lint`` suites below share: a throwaway repo
+    root with ``sim/b/records/`` made, records written on the field list
+    ``evidence_lint`` itself enforces, and one ``lint()`` over it."""
 
-    RID = "20261022-000000-abc1234"
-    FIELDS = ("Record ID", "Claim", "Netlist provenance", "Corner matrix run",
-              "Statistical convention", "Result", "Links", "Timestamp / author",
-              "Supersedes")
+    FIELDS = el.REQUIRED_FIELDS
 
     def setUp(self):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         self.root = Path(td.name).resolve()
+        self.records = self.root / "sim/b/records"
+        self.records.mkdir(parents=True)
+
+    def lint(self):
+        paths, _ = el.list_evidence_paths(self.root)
+        return el.check_experiments(self.root, el.collect_experiments(paths))
+
+
+class ManifestBackedLint(LintBase):
+    """``evidence_lint`` accepts a record whose bytes live in the store."""
+
+    RID = "20261022-000000-abc1234"
 
     def record(self, rid, supersedes="(none)"):
-        rec = self.root / "sim/b/records"
-        rec.mkdir(parents=True, exist_ok=True)
         lines = [f"- **{f}**: {rid if f == 'Record ID' else supersedes if f == 'Supersedes' else 'x'}"
                  for f in self.FIELDS]
-        (rec / f"{rid}.md").write_text("\n".join(lines) + "\n")
+        (self.records / f"{rid}.md").write_text("\n".join(lines) + "\n")
 
     def manifest(self, rid, names):
         m = self.root / "manifests/artifacts"
         m.mkdir(parents=True, exist_ok=True)
         (m / f"b-{rid}.manifest.json").write_text(json.dumps(
             {"schema_version": 1, "entries": [{"name": n} for n in names]}))
-
-    def lint(self):
-        from harness import evidence_lint as el
-        paths, _ = el.list_evidence_paths(self.root)
-        return el.check_experiments(self.root, el.collect_experiments(paths))
 
     def names(self, rid, logs=("typical_27c_nosupply.log",), snapshot=True):
         out = [f"sim/b/corners/{rid}/{n}" for n in logs]
@@ -520,7 +554,7 @@ class ManifestBackedLint(unittest.TestCase):
         self.assertTrue(any("unreadable manifest" in str(p) for p in self.lint()))
 
 
-class EnvelopeBackedLint(unittest.TestCase):
+class EnvelopeBackedLint(LintBase):
     """``evidence_lint`` validates a record through its cited klt envelope.
 
     Issue #559's batch route: a record citing
@@ -535,16 +569,6 @@ class EnvelopeBackedLint(unittest.TestCase):
     RID = "20261121-000000-abc1234"
     DUT = "layout/lvs/gate_driver_core.extracted.spice"
     DUT_SHA = "21fe85db36867ddd40a254a3a960998e9d4830f707cd4079b7891bf33be7ffca"
-    FIELDS = ("Record ID", "Claim", "Netlist provenance", "Corner matrix run",
-              "Statistical convention", "Result", "Links", "Timestamp / author",
-              "Supersedes")
-
-    def setUp(self):
-        td = tempfile.TemporaryDirectory()
-        self.addCleanup(td.cleanup)
-        self.root = Path(td.name).resolve()
-        self.records = self.root / "sim/b/records"
-        self.records.mkdir(parents=True)
 
     def record(self, provenance=None, links_extra=""):
         fields = {
@@ -575,11 +599,6 @@ class EnvelopeBackedLint(unittest.TestCase):
             },
         }
         (env / "env.json").write_text(json.dumps(doc))
-
-    def lint(self):
-        from harness import evidence_lint as el
-        paths, _ = el.list_evidence_paths(self.root)
-        return el.check_experiments(self.root, el.collect_experiments(paths))
 
     def test_envelope_backed_record_lints_clean_without_snapshot_or_logs(self):
         self.record()

@@ -39,7 +39,6 @@ Stdlib only.
 from __future__ import annotations
 
 import hashlib
-import http.client
 import importlib.util
 import json
 import os
@@ -50,7 +49,6 @@ import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
-from urllib.parse import urlsplit
 
 ENV_BROKER = "KLT_ARTIFACT_BROKER"
 ENV_REPO = "KLT_ARTIFACT_REPO"
@@ -119,33 +117,20 @@ def _repo_name(repo_root: Path, env, run) -> str:
 def probe_broker(base: str, repo: str, timeout: float = PROBE_TIMEOUT_S) -> None:
     """One ``stat`` of the empty digest: proves the broker is reachable and
     admits this caller for ``repo`` before any simulation time is spent. A
-    ``200`` (present or not) or ``404`` passes; anything else raises."""
-    parts = urlsplit(base)
-    if parts.scheme not in ("http", "https") or not parts.hostname \
-            or parts.username is not None or parts.password is not None \
-            or parts.query or parts.fragment:
-        raise StoreError(f"${ENV_BROKER} is not a plain http(s) base URL")
-    cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
-    conn = cls(parts.netloc, timeout=timeout)
-    body = {"kind": "evidence", "repo": repo, "sha256": _EMPTY_SHA256}
+    ``200`` (present or not) or ``404`` passes; anything else raises.
+
+    Goes through the CI checker's ``Broker`` (:func:`_manifest_checker`), the
+    one broker HTTP client, so the writer's preflight and ``verify`` fail
+    closed on the same malformed ``$KLT_ARTIFACT_BROKER`` values."""
+    checker = _manifest_checker()
     try:
-        conn.request("POST", parts.path.rstrip("/") + "/v1/stat",
-                     body=json.dumps(body).encode(),
-                     headers={"Content-Type": "application/json",
-                              "Accept": "application/json"})
-        resp = conn.getresponse()
-        status, raw = resp.status, resp.read(64 << 10)
-    except (OSError, http.client.HTTPException) as exc:
-        raise StoreError(f"artifact broker unreachable ({type(exc).__name__})") from None
-    finally:
-        conn.close()
+        status, payload = checker.Broker(base, timeout=timeout).call(
+            "stat", {"kind": "evidence", "repo": repo, "sha256": _EMPTY_SHA256})
+    except checker.ToolError as exc:
+        raise StoreError(str(exc)) from None
     if status in (200, 404):
         return
-    try:
-        payload = json.loads(raw)
-    except ValueError:
-        payload = {}
-    err = payload.get("error") if isinstance(payload, dict) else None
+    err = payload.get("error")
     raise StoreError(f"artifact broker refused this caller (HTTP {status}"
                      f"{': ' + err if isinstance(err, str) else ''})")
 
@@ -239,32 +224,39 @@ def _klt_error(stderr: str) -> str:
         return lines[-1][:300] if lines else "no diagnostic"
 
 
-_schema_checker = None
+_checker = None
 
 
-def _manifest_problems(manifest) -> list[str]:
-    """``manifest_problems`` from ``scripts/check_artifact_manifests.py``.
+def _manifest_checker():
+    """The ``scripts/check_artifact_manifests.py`` module, loaded by its path
+    (once) and cached.
 
-    One schema rule for both entry points (issue #562): the writer refuses to
-    install a manifest this repository's own CI would reject -- a duplicate
-    name, a missing or malformed producer, a uri that is not
-    ``artifact:<key>``, a non-canonical name. The checker owns the rule and
-    the writer loads it from its path (the harness is not importable from the
-    script, nor the script from the harness, without this), so the two cannot
+    The writer shares two things with CI from that one module: the manifest
+    schema rule (:func:`_manifest_problems`, issue #562) and the broker HTTP
+    client (:func:`probe_broker`, issue #636). The checker owns both and the
+    writer loads it from its path (the harness is not importable from the
+    script, nor the script from the harness, without this), so neither can
     drift apart again. Fail closed: a checker that cannot be loaded is a
     refusal to store, never a skipped validation.
     """
-    global _schema_checker
-    if _schema_checker is None:
+    global _checker
+    if _checker is None:
         path = Path(__file__).resolve().parents[2] / "scripts" / "check_artifact_manifests.py"
         try:
             spec = importlib.util.spec_from_file_location("check_artifact_manifests", path)
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
         except OSError as exc:
-            raise StoreError(f"cannot load the manifest schema checker: {exc}") from None
-        _schema_checker = module
-    return _schema_checker.manifest_problems(manifest)
+            raise StoreError(f"cannot load the manifest checker: {exc}") from None
+        _checker = module
+    return _checker
+
+
+def _manifest_problems(manifest) -> list[str]:
+    """``manifest_problems`` from the shared checker (issue #562): one schema
+    rule for both entry points, so the writer refuses to install a manifest
+    this repository's own CI would reject."""
+    return _manifest_checker().manifest_problems(manifest)
 
 
 def put_files(files: list[tuple[Path, str]], repo_root: Path, *,
