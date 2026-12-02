@@ -45,7 +45,6 @@ from __future__ import annotations
 
 import math
 import re
-import statistics
 import sys
 from pathlib import Path
 
@@ -284,27 +283,13 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "| MC max (V) | worst over_rail (mV) | Δ vs control (mV) | vs ≤ 40 mV bound |"
     )
     add("  |---|---|---|---|---|---|---|---|---|---|")
-    worst_overall = None
-    for outcome in outcomes:
-        values = outcome.values(CLAIM_MEASUREMENT)
-        control = outcome.control_value(CLAIM_MEASUREMENT)
-        used = f"{len(values)}/{len(outcome.samples)}"
-        if not values:
-            add(f"  | `{outcome.corner_id}` | {used} | {campaign.sigfig(control)} | no data | | | | | | |")
-            continue
-        mean = statistics.fmean(values)
-        sigma = statistics.stdev(values) if len(values) > 1 else 0.0
-        lo, hi = min(values), max(values)
-        over_rail = hi - VDD_LOGIC_V
-        delta = hi - control if control is not None else None
-        within = over_rail <= EXCEPTION1_BOUND_V
-        if worst_overall is None or hi > worst_overall[1]:
-            worst_overall = (outcome, hi, over_rail)
-        add(
-            f"  | `{outcome.corner_id}` | {used} | {campaign.sigfig(control)} | {campaign.sigfig(mean)} | "
-            f"{sigma * 1e3:.4f} | {campaign.sigfig(lo)} | {campaign.sigfig(hi)} | {_mv(over_rail)} | "
-            f"{_mv(delta)} | {'PASS' if within else '**FAIL**'} |"
-        )
+    rows, worst_overall = campaign.distribution_table_rows(
+        outcomes,
+        CLAIM_MEASUREMENT,
+        metric_of=lambda hi: hi - VDD_LOGIC_V,
+        within_of=lambda over_rail: over_rail <= EXCEPTION1_BOUND_V,
+    )
+    lines.extend(rows)
     add("")
 
     lines.extend(

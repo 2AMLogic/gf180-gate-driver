@@ -48,6 +48,7 @@ import mismatch_body_fixture as fixture  # noqa: E402
 from harness import campaign  # noqa: E402
 from harness import cli as harness_cli  # noqa: E402
 from harness import corners as corners_mod  # noqa: E402
+from harness import report as harness_report  # noqa: E402
 from harness import runner as harness_runner  # noqa: E402
 from harness.corners import CORNERS, PvtPoint, Rail  # noqa: E402
 from harness.montecarlo import CONTROL_SAMPLE, MismatchSample, sample_seed  # noqa: E402
@@ -439,6 +440,30 @@ class FormatterTests(unittest.TestCase):
         self.assertEqual(campaign.mv(-0.00266), "-2.660")
         self.assertEqual(campaign.mv(None), "n/a")
 
+    def test_campaign_sigfig_is_the_report_formatter_re_exported(self):
+        # One implementation (issue #640): `campaign` re-exports `report.sigfig`
+        # rather than carrying a second copy of the same formatting rule.
+        self.assertIs(campaign.sigfig, harness_report.sigfig)
+        self.assertIn("sigfig", campaign.__all__)
+
+    def test_report_fmt_is_sigfig_at_six_digits(self):
+        # `report._fmt` used to hardcode the 6-digit branch; it must now
+        # delegate, and keep every byte `report.py`/`cli.py` ever printed.
+        for value in (None, 6.002661234, 1.2345e-06, 0.0, -0.0025, 123456.7,
+                      42, "vout", 5.5, 1e5, 999.999):
+            with self.subTest(value=value):
+                self.assertEqual(harness_report._fmt(value), harness_report.sigfig(value))
+                self.assertEqual(harness_report._fmt(value), harness_report.sigfig(value, 6))
+
+    def test_report_sigfig_matches_the_former_campaign_copy(self):
+        # The literal strings the old `campaign.sigfig` tests pinned.
+        self.assertEqual(harness_report.sigfig(6.002661234), "6.00266")
+        self.assertEqual(harness_report.sigfig(6.002661234, 10), "6.002661234")
+        self.assertEqual(harness_report.sigfig(1.2345e-06), "1.234500e-06")
+        self.assertEqual(harness_report.sigfig(None), "n/a")
+        self.assertEqual(harness_report.sigfig(1.5e5), "1.500000e+05")
+        self.assertEqual(harness_report.sigfig(7), "7")
+
 
 class LogHeaderTests(unittest.TestCase):
     """The provenance banner prepended to every committed corner log."""
@@ -499,6 +524,125 @@ class LogHeaderTests(unittest.TestCase):
             f"* mismatch  : sw_stat_mismatch=0 (sample {CONTROL_SAMPLE}), "
             "sw_stat_global=0\n",
             header,
+        )
+
+    def test_draw_mismatch_lines_record_the_switch_the_sample_and_the_seed(self):
+        # The two-line MC draw block both `campaign.log_header` and the ronw
+        # runner's `write_logs` prepend, maintained once (issue #640).
+        self.assertEqual(
+            campaign.draw_mismatch_lines(MismatchSample(sample=7, seed=12345)),
+            "* mismatch  : sw_stat_mismatch=1 (sample 7), sw_stat_global=0\n"
+            "* seed      : 12345\n",
+        )
+        self.assertEqual(
+            campaign.draw_mismatch_lines(MismatchSample(sample=CONTROL_SAMPLE, seed=9)),
+            f"* mismatch  : sw_stat_mismatch=0 (sample {CONTROL_SAMPLE}), "
+            "sw_stat_global=0\n"
+            "* seed      : 9\n",
+        )
+        self.assertIn("draw_mismatch_lines", campaign.__all__)
+
+
+class LogBannerTests(unittest.TestCase):
+    """`report.log_banner` is the one provenance frame every committed corner
+    log opens with (issue #640): `report.device_log_header`,
+    `campaign._log_banner` and the ronw runner's `_header` all render through
+    it, so the record-id / testbench / pdk / ngspice / UTC stamp lines cannot
+    drift apart between the device, testbench and deck-only flavours.
+    """
+
+    def test_frame_is_exact(self):
+        self.assertEqual(
+            harness_report.log_banner(
+                record="20260102-030405-abcdef0",
+                testbench="fake_tb.spice",
+                body="* corner    : tt_27c\n* temp      : 27 C\n",
+                pdk=_PDK,
+                ngspice="ngspice-46",
+                stamp=_STAMP,
+            ),
+            "* ====================================================================\n"
+            "* record-id : 20260102-030405-abcdef0\n"
+            "* testbench : fake_tb.spice\n"
+            "* corner    : tt_27c\n"
+            "* temp      : 27 C\n"
+            "* pdk       : gf180mcuD (/nonexistent/gf180mcuD)\n"
+            "* ngspice   : ngspice-46\n"
+            "* run (UTC) : 2026-01-02T03:04:05Z\n"
+            "* ====================================================================\n",
+        )
+
+    def test_frame_closes_cleanly_over_an_empty_body(self):
+        header = harness_report.log_banner(
+            record="r", testbench="t", body="", pdk=_PDK, ngspice="n", stamp=_STAMP,
+        )
+        self.assertEqual(
+            header.splitlines(),
+            [
+                "* ====================================================================",
+                "* record-id : r",
+                "* testbench : t",
+                "* pdk       : gf180mcuD (/nonexistent/gf180mcuD)",
+                "* ngspice   : n",
+                "* run (UTC) : 2026-01-02T03:04:05Z",
+                "* ====================================================================",
+            ],
+        )
+
+    def test_device_log_header_is_the_frame_with_the_device_body(self):
+        deck = SIM_DIR / "fake-experiment" / "testbench" / "fake_tb.spice"
+        header = harness_report.device_log_header(
+            _PDK, deck, "tt", 27.0, "20260102-030405-abcdef0", _STAMP, "ngspice-46",
+        )
+        self.assertEqual(
+            header,
+            harness_report.log_banner(
+                record="20260102-030405-abcdef0",
+                testbench="fake_tb.spice",
+                body=(
+                    "* corner    : tt\n"
+                    "* temp      : 27 C\n"
+                    "* supply    : n/a (no supply rail in this device-level testbench)\n"
+                ),
+                pdk=_PDK,
+                ngspice="ngspice-46",
+                stamp=_STAMP,
+            ),
+        )
+        # ... and still the exact bytes `run_device_main` has always written.
+        self.assertEqual(
+            header,
+            "* ====================================================================\n"
+            "* record-id : 20260102-030405-abcdef0\n"
+            "* testbench : fake_tb.spice\n"
+            "* corner    : tt\n"
+            "* temp      : 27 C\n"
+            "* supply    : n/a (no supply rail in this device-level testbench)\n"
+            "* pdk       : gf180mcuD (/nonexistent/gf180mcuD)\n"
+            "* ngspice   : ngspice-46\n"
+            "* run (UTC) : 2026-01-02T03:04:05Z\n"
+            "* ====================================================================\n",
+        )
+
+    def test_campaign_banner_is_the_frame_with_the_testbench_body(self):
+        banner = campaign._log_banner(
+            _PDK, _TB, _POINT, "20260102-030405-abcdef0", _STAMP, "ngspice-46",
+            source_experiment="fake-experiment", body="* mismatch  : x\n",
+        )
+        self.assertEqual(
+            banner,
+            harness_report.log_banner(
+                record="20260102-030405-abcdef0",
+                testbench="sim/fake-experiment/testbench/fake_tb.spice",
+                body=(
+                    f"* dut       : {_TB.dut_path} ({_TB.dut_provenance_class})\n"
+                    "* corner    : tt_27c_vdrv5p00v\n"
+                    "* mismatch  : x\n"
+                ),
+                pdk=_PDK,
+                ngspice="ngspice-46",
+                stamp=_STAMP,
+            ),
         )
 
 
@@ -1108,6 +1252,85 @@ class RecordSectionHelperTests(unittest.TestCase):
         )
         self.assertIn("| 0.123457 |", rows[0])
         self.assertIn("| +1.234 |", rows[0])
+
+    def test_distribution_table_rows_pins_the_ten_column_row(self):
+        # The `IN_DRV` flavour (issue #640): metric = ceiling - peak, bound is
+        # a floor on the margin. Every cell byte-identical to the loop the
+        # indrv and inb runners each used to carry.
+        outcome = _outcome([5.1, 5.3, 5.2], control=5.0)
+        rows, worst = campaign.distribution_table_rows(
+            [outcome], "vout",
+            metric_of=lambda hi: 6.0 - hi,
+            within_of=lambda metric: metric >= -0.01,
+        )
+        self.assertEqual(rows, [
+            "  | `tt_27c_vdrv5p00v` | 3/3 | 5 | 5.2 | 100.0000 | 5.1 | 5.3 "
+            "| +700.000 | +300.000 | PASS |"
+        ])
+        self.assertIs(worst[0], outcome)
+        self.assertEqual(worst[1], 5.3)
+        self.assertAlmostEqual(worst[2], 0.7)
+
+    def test_distribution_table_rows_honours_a_bound_that_fails(self):
+        rows, worst = campaign.distribution_table_rows(
+            [_outcome([5.99, 5.5])], "vout",
+            metric_of=lambda hi: 6.0 - hi,
+            within_of=lambda metric: metric >= 0.05,
+        )
+        self.assertIn("| **FAIL** |", rows[0])
+        self.assertAlmostEqual(worst[2], 0.01)
+
+    def test_distribution_table_rows_over_rail_flavour_passes_a_ceiling_bound(self):
+        # The `inb` flavour: metric = peak - rail, bound is a ceiling.
+        rows, worst = campaign.distribution_table_rows(
+            [_outcome([3.31, 3.32], control=3.3)], "vout",
+            metric_of=lambda hi: hi - 3.3,
+            within_of=lambda metric: metric <= 0.04,
+        )
+        self.assertIn("| PASS |", rows[0])
+        self.assertIn("| 2/2 | 3.3 | 3.315 | 7.0711 | 3.31 | 3.32 | +20.000 | +20.000 | PASS |", rows[0])
+        self.assertAlmostEqual(worst[2], 3.32 - 3.3)
+
+    def test_distribution_table_rows_reports_a_no_data_point(self):
+        empty = _outcome([], control=5.0)
+        rows, worst = campaign.distribution_table_rows(
+            [empty], "vout", metric_of=lambda hi: 6.0 - hi, within_of=lambda m: True,
+        )
+        self.assertEqual(
+            rows, ["  | `tt_27c_vdrv5p00v` | 0/0 | 5 | no data | | | | | | |"]
+        )
+        # A point with nothing to measure is never the worst draw.
+        self.assertIsNone(worst)
+
+    def test_distribution_table_rows_counts_only_converged_draws(self):
+        # One of two draws did not converge: it is excluded from every
+        # statistic and disclosed by the `draws used` cell, never dropped.
+        rows, worst = campaign.distribution_table_rows(
+            [_outcome([5.1, 5.9], statuses=["ok", "failed"])], "vout",
+            metric_of=lambda hi: 6.0 - hi, within_of=lambda m: True,
+        )
+        self.assertIn("| 1/2 | 5 | 5.1 | 0.0000 | 5.1 | 5.1 |", rows[0])
+        self.assertEqual(worst[1], 5.1)
+
+    def test_distribution_table_rows_selects_the_highest_peak_across_points(self):
+        low = _outcome([5.1, 5.2])
+        high = _outcome([5.8, 5.9])
+        rows, worst = campaign.distribution_table_rows(
+            [low, high], "vout", metric_of=lambda hi: 6.0 - hi, within_of=lambda m: True,
+        )
+        self.assertEqual(len(rows), 2)
+        self.assertIs(worst[0], high)
+        self.assertEqual(worst[1], 5.9)
+
+    def test_distribution_table_rows_with_no_outcomes_has_no_worst(self):
+        rows, worst = campaign.distribution_table_rows(
+            [], "vout", metric_of=lambda hi: hi, within_of=lambda m: True
+        )
+        self.assertEqual(rows, [])
+        self.assertIsNone(worst)
+
+    def test_distribution_table_rows_is_exported(self):
+        self.assertIn("distribution_table_rows", campaign.__all__)
 
     def test_reference_coverage_note_is_silent_only_when_complete(self):
         self.assertEqual(campaign.reference_coverage_note("rec", 3, 3, "--"), "")

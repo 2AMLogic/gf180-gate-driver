@@ -60,6 +60,7 @@ from . import runner as harness_runner
 from . import testbench as tb_mod
 from .corners import PvtPoint
 from .pdk import Pdk
+from .report import sigfig
 from .testbench import Testbench
 
 #: Offset of the second zero-sigma control's seed from the first. Two
@@ -385,24 +386,23 @@ def _log_banner(
     """The provenance frame every committed mismatch log opens with.
 
     The `Testbench`-side counterpart of `run_ronw_mismatch.py`'s `_header`
-    (which has no testbench or DUT to name): the opening bar, record-id,
-    testbench, DUT and corner lines, then ``body`` -- the lines that differ
-    per leg -- then pdk, ngspice, the UTC run stamp and the closing bar,
-    maintained once so `baseline_log_header` and `log_header` cannot drift
-    apart. ``body`` is the whole `* mismatch  : ...` block, every line
+    (which has no testbench or DUT to name): the DUT and corner lines, then
+    ``body`` -- the lines that differ per leg -- wrapped in the shared
+    `report.log_banner` frame so `baseline_log_header` and `log_header` cannot
+    drift apart. ``body`` is the whole `* mismatch  : ...` block, every line
     newline-terminated.
     """
-    return (
-        "* ====================================================================\n"
-        f"* record-id : {record}\n"
-        f"* testbench : sim/{source_experiment}/testbench/{tb.netlist.name}\n"
-        f"* dut       : {tb.dut_path} ({tb.dut_provenance_class})\n"
-        f"* corner    : {point.corner_id}\n"
-        f"{body}"
-        f"* pdk       : {pdk.variant} ({pdk.path})\n"
-        f"* ngspice   : {ngspice}\n"
-        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
-        "* ====================================================================\n"
+    return report.log_banner(
+        record=record,
+        testbench=f"sim/{source_experiment}/testbench/{tb.netlist.name}",
+        body=(
+            f"* dut       : {tb.dut_path} ({tb.dut_provenance_class})\n"
+            f"* corner    : {point.corner_id}\n"
+            f"{body}"
+        ),
+        pdk=pdk,
+        ngspice=ngspice,
+        stamp=stamp,
     )
 
 
@@ -434,6 +434,21 @@ def baseline_log_header(
     )
 
 
+def draw_mismatch_lines(mc: mc_mod.MismatchSample) -> str:
+    """The two-line Monte Carlo draw block of a provenance banner.
+
+    The mismatch switch (and which sample it is), then the seed. Shared by
+    :func:`log_header` here and by the deck-only ronw runner's ``write_logs``,
+    neither of which keeps a private copy (issue #640). Every line
+    newline-terminated.
+    """
+    return (
+        f"* mismatch  : sw_stat_mismatch={1 if mc.enabled else 0} "
+        f"(sample {mc.sample}), sw_stat_global=0\n"
+        f"* seed      : {mc.seed}\n"
+    )
+
+
 def log_header(
     pdk: Pdk,
     tb: Testbench,
@@ -449,11 +464,7 @@ def log_header(
     return _log_banner(
         pdk, tb, point, record, stamp, ngspice,
         source_experiment=source_experiment,
-        body=(
-            f"* mismatch  : sw_stat_mismatch={1 if mc.enabled else 0} "
-            f"(sample {mc.sample}), sw_stat_global=0\n"
-            f"* seed      : {mc.seed}\n"
-        ),
+        body=draw_mismatch_lines(mc),
     )
 
 
@@ -900,17 +911,6 @@ def run_device_main(
 # --------------------------------------------------------------------------
 
 
-def sigfig(value, digits: int = 6) -> str:
-    """A measurement for a record table: `n/a`, or `digits` significant figures."""
-    if value is None:
-        return "n/a"
-    if isinstance(value, float):
-        if value != 0 and (abs(value) < 1e-3 or abs(value) >= 1e5):
-            return f"{value:.{digits}e}"
-        return f"{value:.{digits}g}"
-    return str(value)
-
-
 def mv(value: float | None) -> str:
     """Volts as a millivolt string, the unit every §5 bound is stated in."""
     return "n/a" if value is None else f"{value * 1e3:+.3f}"
@@ -1062,6 +1062,54 @@ def control_table_rows(
             f"| {'n/a' if delta is None else format(delta * 1e6, delta_fmt)} |"
         )
     return rows, control_ok, worst_ref_delta, compared
+
+
+def distribution_table_rows(
+    outcomes,
+    measurement: str,
+    *,
+    metric_of: Callable[[float], float],
+    within_of: Callable[[float], bool],
+) -> tuple[list[str], tuple | None]:
+    """Rows of the single-node mismatch distribution table.
+
+    One row per PVT point over the converged draws of ``measurement``:
+    draws used, control, MC mean, σ (mV), MC min, MC max, the campaign's own
+    worst-case metric (mV), the max's delta against the control (mV), and the
+    PASS/FAIL cell. `metric_of(hi)` turns a point's maximum into the quantity
+    the campaign bounds (`ceiling - peak` for a margin, `peak - rail` for an
+    over-rail) and `within_of(metric)` applies its bound; a point with no
+    converged draws renders a `no data` row instead. The loop the indrv and
+    inb runners each used to carry byte for byte (issue #640); the taper and
+    ronw tables have different columns and stay their own.
+
+    Returns `(rows, worst_overall)`, the latter the `(outcome, hi, metric)` of
+    the point whose maximum is highest -- `None` when no point had data, so a
+    caller can never read a verdict off a distribution that did not run.
+    """
+    rows = []
+    worst_overall = None
+    for outcome in outcomes:
+        values = outcome.values(measurement)
+        control = outcome.control_value(measurement)
+        used = f"{len(values)}/{len(outcome.samples)}"
+        if not values:
+            rows.append(f"  | `{outcome.corner_id}` | {used} | {sigfig(control)} | no data | | | | | | |")
+            continue
+        mean = statistics.fmean(values)
+        sigma = statistics.stdev(values) if len(values) > 1 else 0.0
+        lo, hi = min(values), max(values)
+        metric = metric_of(hi)
+        delta = hi - control if control is not None else None
+        within = within_of(metric)
+        if worst_overall is None or hi > worst_overall[1]:
+            worst_overall = (outcome, hi, metric)
+        rows.append(
+            f"  | `{outcome.corner_id}` | {used} | {sigfig(control)} | {sigfig(mean)} | "
+            f"{sigma * 1e3:.4f} | {sigfig(lo)} | {sigfig(hi)} | {mv(metric)} | "
+            f"{mv(delta)} | {'PASS' if within else '**FAIL**'} |"
+        )
+    return rows, worst_overall
 
 
 def reference_coverage_note(
@@ -1222,7 +1270,9 @@ __all__ = [
     "control_table_rows",
     "convention_head",
     "convention_tail",
+    "distribution_table_rows",
     "dropped_note",
+    "draw_mismatch_lines",
     "error_verdict_line",
     "sigfig",
     "links_lines",
