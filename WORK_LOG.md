@@ -13,6 +13,11 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-02
 
+- **PR #649**: refactor(sim): share drive timing and peak-current measurements
+- **PR #648**: refactor: share signoff report persistence, LVS request builder and ERC parser seam
+- **PR #646**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **Issue #645** (closed): Share the six drive timing and current measurements across schematic and post-layout generators
+- **Issue #647** (closed): Share signoff report persistence, LVS request building, and ERC parser seam across layout runners
 - **PR #641**: refactor(sim): share one log-banner frame, sigfig formatter and distribution-table loop across the harness and mismatch runners
 - **PR #639**: refactor(sim): share one ordered batch loop, campaign leg skeleton, log banner and test fixtures
 - **PR #637**: fix: share one fail-closed broker HTTP client and refuse malformed broker URLs
