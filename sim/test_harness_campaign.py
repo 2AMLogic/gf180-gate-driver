@@ -869,6 +869,27 @@ class RecordBodyGoldenTests(unittest.TestCase):
         self.assertIn("cross-checked against the committed corner-matrix", body)
         self.assertNotIn("was **not performed**", body)
 
+    def test_ronw_material_excursion_triggers_a_decision_record(self):
+        module = fixture.load_ronw()
+        outcomes = fixture.build_ronw_outcomes(module, "clean")
+        point = outcomes[0]
+        name = "ronw_n06_3.6"
+        point.samples[0][1].measurements[name] = point.control_value(name) + 0.2
+
+        body, verdict, anomalies = module.build_record_body(
+            "20260102-030405-abcdef0", fixture.STAMP, fixture.PDK, fixture.NGSPICE,
+            outcomes, 5, 123.0, SimpleNamespace(smoke=False),
+        )
+        self.assertEqual((verdict, anomalies), ("FAIL", []))
+        self.assertIn("**Overall: FAIL**", body)
+        self.assertIn("**200.000 mΩ·mm** (7.445 %", body)
+        self.assertIn("at or above the 5 %-of-window materiality threshold", body)
+        self.assertIn("**A new decision record is triggered.**", body)
+        self.assertIn("100.000 mΩ·mm", body)  # adjacent-temperature step
+        self.assertNotIn("well under", body)
+        self.assertNotIn("noticeably less", body)
+        self.assertNotIn("already absorbs the measured local-mismatch spread", body)
+
     def test_indrv_item1_re_types_none_of_the_mismatch_families(self):
         # Source-level guard (issue #464): the goldens compare *output*, so an
         # edit that re-typed a family name as a literal in the item-1 record
@@ -957,7 +978,7 @@ class RonwNoConvergedDrawTests(unittest.TestCase):
         # siblings' golden sets.
         body = fixture.render_ronw("error", True)
         self.assertTrue(body.startswith("verdict=ERROR"))
-        self.assertIn("**this campaign cannot answer it**", body)
+        self.assertIn("No Monte Carlo draw converged at any PVT point", body)
 
     def test_it_does_not_assert_a_conclusion_it_cannot_support(self):
         body = fixture.render_ronw("error", False)
@@ -993,7 +1014,7 @@ class RonwNoConvergedDrawTests(unittest.TestCase):
             outcomes, 1, 123.0, SimpleNamespace(smoke=False),
         )
         self.assertNotEqual("ERROR", verdict)
-        self.assertIn("the answer is in the numbers above", body)
+        self.assertIn("| 1/1 | 2.0000 | 1.9990 | n/a |", body)
         self.assertNotIn("0.000\u20130.000 m\u03a9\u00b7mm", body)
         self.assertIn("\u03c3 on this row is n/a", body)
 
