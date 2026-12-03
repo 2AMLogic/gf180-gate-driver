@@ -11,6 +11,7 @@
 #   2. LOOM: Block 'pip install -e' inside worktrees (issue #2495, #4079)
 #   3. LOOM: Ask before real-registry-mutating `loom-daemon workspace
 #      add|remove|set-priority` (issue #4326)
+#   4. LOOM: Block writes to unpinned installed files in consumer repos (#7995)
 #
 # The generic repository-hygiene guards (catastrophic denies, SQL/cloud toggles,
 # ASK patterns) live in guard-destructive.sh and are being migrated toward Repo
@@ -59,6 +60,11 @@ DECISION_LOG="${LOOM_GUARD_DECISION_LOG_FILE:-${SCRIPT_DIR}/../logs/guard-decisi
 if [[ -f "$SCRIPT_DIR/../scripts/lib/config-resolver.sh" ]]; then
     # shellcheck source=/dev/null
     source "$SCRIPT_DIR/../scripts/lib/config-resolver.sh" 2>/dev/null || true
+fi
+
+if [[ -f "$SCRIPT_DIR/../scripts/lib/installed-file-guard.sh" ]]; then
+    # shellcheck source=/dev/null
+    source "$SCRIPT_DIR/../scripts/lib/installed-file-guard.sh" 2>/dev/null || true
 fi
 
 # Log a diagnostic error message (best-effort, never fails the script)
@@ -927,7 +933,8 @@ ask() {
 # variable and only referenced later via that variable, doesn't
 # false-positive as a real invocation. See the masking functions' doc
 # comments above for exactly what is (and is NOT) neutralized.
-GH_PR_MERGE_SCAN_TEXT=$(mask_data_flag_values "$(mask_command_positional_args "$(mask_var_assigned_heredoc_bodies "$(mask_cat_heredoc_bodies "$COMMAND")")")")
+HEREDOC_MASKED_COMMAND=$(mask_var_assigned_heredoc_bodies "$(mask_cat_heredoc_bodies "$COMMAND")")
+GH_PR_MERGE_SCAN_TEXT=$(mask_data_flag_values "$(mask_command_positional_args "$HEREDOC_MASKED_COMMAND")")
 if echo "$GH_PR_MERGE_SCAN_TEXT" | grep -qE 'gh\s+pr\s+merge'; then
     # Resolve the merge-pr.sh path for the current repo context. Prefer an
     # in-repo installed copy (./.loom/scripts/merge-pr.sh); fall back to the
@@ -942,6 +949,27 @@ if echo "$GH_PR_MERGE_SCAN_TEXT" | grep -qE 'gh\s+pr\s+merge'; then
         fi
     fi
     deny "Use $MERGE_SCRIPT <PR_NUMBER> instead of 'gh pr merge'. The script merges via the GitHub API without local checkout, which avoids worktree errors." "loom:gh-pr-merge-redirect"
+fi
+
+# =============================================================================
+# LOOM: Deny Bash writes to unpinned installed files in consumer repos (#7995)
+# =============================================================================
+
+if declare -F loom_installed_write_denied >/dev/null 2>&1 \
+   && loom_installed_prefix_mentioned "$COMMAND" \
+   && loom_installed_guard_enabled "$REPO_ROOT"; then
+    # The tokenizer understands quotes and needs to see positional arguments
+    # such as cp destinations. Only mask heredoc bodies here.
+    while IFS= read -r IFW_TARGET; do
+        IFW_ABS=$(loom_ifw_normalize_abs "$IFW_TARGET" "$CWD") || continue
+        if loom_installed_write_denied "$IFW_ABS"; then
+            IFW_HEREDOC_NOTE=""
+            if echo "$COMMAND" | grep -qE 'cat[[:space:]]*>>?[[:space:]]*[^<[:space:]]+[[:space:]]*<<'; then
+                IFW_HEREDOC_NOTE=" If this matched prose inside a heredoc being written to a file, use the Write tool for that file. File-bound heredocs remain visible to this check (#7773)."
+            fi
+            deny "$(loom_installed_deny_reason "$IFW_ABS" "Bash-tool write")${IFW_HEREDOC_NOTE}" "loom:installed-file-write"
+        fi
+    done < <(loom_bash_write_targets "$HEREDOC_MASKED_COMMAND")
 fi
 
 # =============================================================================

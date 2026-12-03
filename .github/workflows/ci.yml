@@ -361,7 +361,7 @@ jobs:
         # agent box with the PDK installed (sim/env.sh, --check-env).
         run: python3 sim/run_corners.py --check-env || true
 
-      - name: Hook regression suites (guard-destructive-generic.sh)
+      - name: Hook regression suites
         # .loom/hooks/ is vendored and deliberately excluded from the `lint`
         # job's shellcheck sweep (see that job's own header comment), but its
         # regression suites are plain bash with no PDK/toolchain dependency,
@@ -382,6 +382,7 @@ jobs:
         #   test-guard-installed-file-writes.sh: 52/75 until #617 lands; that PR wires it.
         run: |
           set -euo pipefail
+          bash .loom/hooks/tests/test-guard-installed-file-writes.sh
           bash .loom/hooks/tests/test-guard-destructive-worktree-confinement.sh
           bash .loom/hooks/tests/test-guard-git-clean-scope.sh
           bash .loom/hooks/tests/test-strip-literal-text-bsq.sh

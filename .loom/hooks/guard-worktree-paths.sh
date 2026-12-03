@@ -35,6 +35,9 @@
 # category in this repo (env > config > default; pattern documented at
 # guard-destructive-generic.sh around the guards.sqlDdl toggle).
 #
+# Independently, guards.installedFileWrites denies edits to unpinned installed
+# Loom files in consumer checkouts, including their issue worktrees (#7995).
+#
 # Input (JSON on stdin):
 #   { "tool_input": { "file_path": "/path/to/file", ... }, "cwd": "/cwd" }
 #
@@ -97,6 +100,11 @@ if [[ -f "$SCRIPT_DIR/../scripts/lib/canonical-path.sh" ]]; then
     source "$SCRIPT_DIR/../scripts/lib/canonical-path.sh" 2>/dev/null || true
 fi
 
+if [[ -f "$SCRIPT_DIR/../scripts/lib/installed-file-guard.sh" ]]; then
+    # shellcheck source=/dev/null
+    source "$SCRIPT_DIR/../scripts/lib/installed-file-guard.sh" 2>/dev/null || true
+fi
+
 log_hook_error() {
     mkdir -p "$(dirname "$HOOK_ERROR_LOG")" 2>/dev/null || true
     echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] [guard-worktree-paths] $1" >> "$HOOK_ERROR_LOG" 2>/dev/null || true
@@ -119,9 +127,8 @@ trap 'log_hook_error "Unexpected error on line ${LINENO}: ${BASH_COMMAND:-unknow
 # guard-ON and never trips the ERR trap or produces a non-zero exit.
 #
 # CARVE-OUT (#4241, same class as #4063), UPDATED for Epic #3835 Phase 5
-# (#4262): worktree_isolation_guard_enabled() is called UNCONDITIONALLY as the
-# very first thing this hook does, on EVERY Edit/Write PreToolUse -- there is
-# no cheaper structural pre-check upstream of it (unlike
+# (#4262): worktree_isolation_guard_enabled() runs on ordinary Edit/Write
+# calls. There is no cheaper structural pre-check upstream of it (unlike
 # guard-destructive-generic.sh's cold-path toggles, which only read config
 # lazily after a specific pattern has already matched). loom_resolve_config
 # soft-reads all tier files plus a merge on every call, so calling it directly
@@ -163,10 +170,6 @@ worktree_isolation_guard_enabled() {
     esac
     [[ "$enabled" == "true" ]]
 }
-
-if ! worktree_isolation_guard_enabled; then
-    exit 0
-fi
 
 # --------------------------------------------------------------------------
 # Helpers for the path-derived fallback (mechanism 2 above)
@@ -287,6 +290,7 @@ emit_deny() {
     log_hook_error "Denied: $reason"
     if jq -n --arg reason "$reason" '{
         hookSpecificOutput: {
+            hookEventName: "PreToolUse",
             permissionDecision: "deny",
             permissionDecisionReason: $reason
         }
@@ -296,7 +300,7 @@ emit_deny() {
     # jq failed — emit raw JSON as fallback
     local escaped
     escaped=$(echo "$reason" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\t/\\t/g')
-    echo "{\"hookSpecificOutput\":{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"${escaped}\"}}"
+    echo "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"${escaped}\"}}"
     exit 0
 }
 
@@ -342,6 +346,18 @@ if declare -F loom_canonical_path >/dev/null 2>&1; then
     [[ -n "$NORM_PATH" ]] || NORM_PATH="$FILE_PATH"
 else
     NORM_PATH=$(printf '%s' "$FILE_PATH" | python3 -c "import os,sys; print(os.path.normpath(sys.stdin.read()))" 2>/dev/null) || NORM_PATH="$FILE_PATH"
+fi
+
+# Check the target before worktree isolation can allow an in-worktree edit.
+if declare -F loom_installed_write_denied >/dev/null 2>&1 \
+   && loom_installed_prefix_mentioned "$NORM_PATH" \
+   && loom_installed_guard_enabled "$MAIN_ROOT" \
+   && loom_installed_write_denied "$NORM_PATH"; then
+    emit_deny "$(loom_installed_deny_reason "$NORM_PATH" "Edit/Write")"
+fi
+
+if ! worktree_isolation_guard_enabled; then
+    exit 0
 fi
 
 if [[ -n "$WORKTREE_PATH" ]]; then
