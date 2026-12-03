@@ -1019,6 +1019,86 @@ class RonwNoConvergedDrawTests(unittest.TestCase):
         self.assertIn("\u03c3 on this row is n/a", body)
 
 
+class RonwMissingControlTests(unittest.TestCase):
+    """What the `ronw` runner writes when the draws measured the primary row
+    but the deterministic controls did not (issue #674).
+
+    A PVT point feeds `worst_excursion` only when it has both a measured draw
+    and a control value, so a missing control measurement used to drop the
+    verdict into the zero-convergence disclosure -- which then contradicted the
+    "all 20 mismatch draws completed" line a few sections above it.
+    """
+
+    PRIMARY = "ronw_n06_3.6"
+
+    def _render(self, module, outcomes):
+        body, verdict, _ = module.build_record_body(
+            "20260102-030405-abcdef0", fixture.STAMP, fixture.PDK, fixture.NGSPICE,
+            outcomes, 5, 123.0, SimpleNamespace(smoke=False),
+        )
+        lines = body.splitlines()
+        start = next(i for i, line in enumerate(lines) if "**Overall:" in line)
+        return verdict, lines[start], lines[start + 2]
+
+    def _without_control(self, module, scenario="clean", lacking=(0, 1, 2, 3)):
+        outcomes = fixture.build_ronw_outcomes(module, scenario)
+        for index in lacking:
+            outcomes[index].controls[0][1].measurements.pop(self.PRIMARY)
+        return outcomes
+
+    def test_measured_draws_without_a_control_report_error_and_the_missing_measurement(self):
+        module = fixture.load_ronw()
+        verdict, line, finding = self._render(module, self._without_control(module))
+        self.assertEqual("ERROR", verdict)
+        self.assertIn("20 of 20 local-mismatch draws measured `ronw_n06_3.6`", line)
+        self.assertIn("the deterministic controls lack `ronw_n06_3.6`", line)
+        self.assertIn("primary excursion and its materiality cannot be determined", line)
+        self.assertIn("20 measured draws", finding)
+        self.assertIn("no `ronw_n06_3.6` value", finding)
+        self.assertIn("neither supports nor contradicts", finding)
+
+    def test_the_verdict_and_finding_do_not_call_the_measured_draws_failed(self):
+        module = fixture.load_ronw()
+        _, line, finding = self._render(module, self._without_control(module))
+        for text in (line, finding):
+            self.assertNotIn("no Monte Carlo sample completed", text)
+            self.assertNotIn("No Monte Carlo draw converged", text)
+            self.assertNotIn("non-converged-draws table", text)
+            self.assertNotIn("decision record is triggered", text)
+            self.assertNotIn("materiality threshold", text)
+
+    def test_the_reported_count_is_the_measured_draws_not_those_run(self):
+        module = fixture.load_ronw()
+        verdict, line, finding = self._render(
+            module, self._without_control(module, "mixed", lacking=(0, 1, 3))
+        )
+        self.assertEqual("ERROR", verdict)
+        self.assertIn("14 of 20 local-mismatch draws measured `ronw_n06_3.6`", line)
+        self.assertIn("at every PVT point with a measured draw", line)
+        self.assertIn("14 measured draws", finding)
+
+    def test_converged_draws_that_did_not_measure_the_row_blame_the_draws_not_the_control(self):
+        module = fixture.load_ronw()
+        outcomes = fixture.build_ronw_outcomes(module, "clean")
+        for point in outcomes:
+            for _, result in point.samples:
+                result.measurements.pop(self.PRIMARY)
+        verdict, line, finding = self._render(module, outcomes)
+        self.assertEqual("ERROR", verdict)
+        self.assertIn(
+            "20 of 20 local-mismatch draws converged, but none measured `ronw_n06_3.6`", line
+        )
+        for text in (line, finding):
+            self.assertNotIn("deterministic controls lack", text)
+            self.assertNotIn("No Monte Carlo draw converged", text)
+
+    def test_the_zero_convergence_disclosure_stays_reserved_for_zero_converged_draws(self):
+        module = fixture.load_ronw()
+        verdict, line, _ = self._render(module, fixture.build_ronw_outcomes(module, "error"))
+        self.assertEqual("ERROR", verdict)
+        self.assertEqual("  - **Overall: ERROR** -- no Monte Carlo sample completed.", line)
+
+
 class SkippedReferenceCrossCheckTests(unittest.TestCase):
     """What every mismatch runner writes when it found no reference log.
 

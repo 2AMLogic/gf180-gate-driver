@@ -490,9 +490,11 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
     add("  |---|---|---|---|---|---|---|---|")
     sigmas_mohm_mm = []
     worst_excursion = None  # (outcome, excursion_ohmmm, hi)
+    measured = 0
     for outcome in outcomes:
         values = outcome.values(primary_name)
         control = outcome.control_value(primary_name)
+        measured += len(values)
         sigma_mohm_mm = statistics.stdev(values) * 1e3 if len(values) > 1 else None
         if sigma_mohm_mm is not None:
             sigmas_mohm_mm.append(sigma_mohm_mm)
@@ -593,14 +595,45 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
     add("")
     if worst_excursion is None:
         verdict = "ERROR"
-        add(campaign.error_verdict_line("--"))
-        add("")
-        add(
-            "  No Monte Carlo draw converged at any PVT point. This campaign "
-            "neither supports nor contradicts the proposition that the ratified "
-            "window absorbs local mismatch. Per-PVT-point mismatch σ on this row "
-            "is n/a. The non-converged-draws table lists each failed draw and its seed."
-        )
+        if not converged:
+            add(campaign.error_verdict_line("--"))
+            add("")
+            add(
+                "  No Monte Carlo draw converged at any PVT point. This campaign "
+                "neither supports nor contradicts the proposition that the ratified "
+                "window absorbs local mismatch. Per-PVT-point mismatch σ on this row "
+                "is n/a. The non-converged-draws table lists each failed draw and its seed."
+            )
+        elif measured:
+            add(
+                f"  - **Overall: ERROR** -- {measured} of {drawn} local-mismatch draws "
+                f"measured `{primary_name}`, but the deterministic controls lack "
+                f"`{primary_name}` at every PVT point with a measured draw, so the "
+                "primary excursion and its materiality cannot be determined."
+            )
+            add("")
+            add(
+                f"  An excursion is a draw's `{primary_name}` above its own PVT "
+                "point's deterministic control. Every one of the "
+                f"{measured} measured draws sits at a PVT point whose control "
+                f"carries no `{primary_name}` value, so neither the primary "
+                "excursion nor its materiality can be computed. This campaign "
+                "neither supports nor contradicts the proposition that the "
+                "ratified window absorbs local mismatch."
+            )
+        else:
+            add(
+                f"  - **Overall: ERROR** -- {converged} of {drawn} local-mismatch draws "
+                f"converged, but none measured `{primary_name}`, so the primary "
+                "excursion and its materiality cannot be determined."
+            )
+            add("")
+            add(
+                f"  No converged draw carries `{primary_name}`, so there is no "
+                "measurement to compare against any PVT point's deterministic "
+                "control. This campaign neither supports nor contradicts the "
+                "proposition that the ratified window absorbs local mismatch."
+            )
     else:
         outcome, excursion, hi = worst_excursion
         excursion_pct = excursion / window_width * 100 if window_width else 0.0
