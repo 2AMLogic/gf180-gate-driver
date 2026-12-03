@@ -869,6 +869,21 @@ class RecordBodyGoldenTests(unittest.TestCase):
         self.assertIn("cross-checked against the committed corner-matrix", body)
         self.assertNotIn("was **not performed**", body)
 
+    def test_taper_body_carries_one_accurate_device_coverage_claim(self):
+        for scenario, smoke in (
+            ("clean", False),
+            ("mixed", False),
+            ("error", False),
+            ("mixed", True),
+        ):
+            with self.subTest(scenario=scenario, smoke=smoke):
+                body = fixture.render("taper", scenario, smoke)
+                self.assertNotIn("carry threshold mismatch only", body)
+                self.assertIn(
+                    "`nfet_06v0` gets **no** β mismatch (`par_k = 0.0000`)", body
+                )
+                self.assertIn("`pfet_06v0` does (`par_k = 0.00517`)", body)
+
     def test_ronw_material_excursion_triggers_a_decision_record(self):
         module = fixture.load_ronw()
         outcomes = fixture.build_ronw_outcomes(module, "clean")
