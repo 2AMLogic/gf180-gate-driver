@@ -43,6 +43,14 @@ at its tier-appropriate bound, the 45 nominal and 15 stretch PVT points
 covered exactly once -- so a bound that drifts from its manifest fails here
 even when the generator still reproduces its own committed bytes.
 
+Issue #686 closed the gap that second check class left open: both post-layout
+drive generators re-typed every bound in Python, so a manifest edit moved the
+manifest comparison but regenerated the same bytes. They now read their
+bounds from their own manifests at generate time (as the oxide-safety
+generator already did), both drive manifests are mirrored into the sandbox,
+and a third drive test class edits a sandbox manifest, regenerates, and reads
+the bound back off the regenerated request.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -85,12 +93,15 @@ SCRIPTS = (
 
 # Non-script generator inputs mirrored into every sandbox, relative to sim/.
 # The oxide-safety generator reads its facet's tb.json at generate time (its
-# bounds and column names come from the manifest, never re-typed), so the
-# byte-pinning sandbox needs the manifest too -- a tb.json edit that moves a
-# request must fail here, not only on the machine that happens to re-run the
-# generator.
+# bounds and column names come from the manifest, never re-typed), and since
+# issue #686 the two post-layout drive generators read theirs the same way, so
+# the byte-pinning sandbox needs every manifest too -- a tb.json edit that
+# moves a request must fail here, not only on the machine that happens to
+# re-run the generator.
 SCRIPT_INPUTS = (
     "level-shifter-oxide-safety-postlayout/testbench/tb.json",
+    "gate-driver-core-drive-postlayout/testbench/tb.json",
+    "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
 )
 
 # (generator relative to sim/, committed outputs it owns, also relative to sim/)
@@ -221,6 +232,23 @@ def _load_run_uvlo_trip():
     """
     path = SIM / "uvlo-trip-verification" / "run_uvlo_trip.py"
     spec = importlib.util.spec_from_file_location("run_uvlo_trip_for_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_drive_postlayout_generator():
+    """Import ``sim/gate-driver-core-drive-postlayout/klt/gen_requests.py`` by path.
+
+    The module the ``PostlayoutDriveGeneratorsReadTheirManifests`` refusal
+    test calls in-process (its ``klt/`` directory is not a package, and its
+    ``gen_requests`` basename is shared with the other generators). It is
+    stdlib-only at import time -- ``harness.klt_request`` and
+    ``harness.klt_drive`` pull in no PDK, no ``klt``, no ngspice -- so this
+    stays a PDK-free test.
+    """
+    path = SIM / "gate-driver-core-drive-postlayout" / "klt" / "gen_requests.py"
+    spec = importlib.util.spec_from_file_location("drive_postlayout_gen_for_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -633,18 +661,18 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
                         )
                         for key, check in tb["checks"].items():
                             override = (
-                                check.get("stretch", {})
+                                (check.get("stretch") or {})
                                 if tier == "stretch"
                                 else {}
                             )
                             expected = {
                                 k: v
                                 for k, v in {**check, **override}.items()
-                                if k in ("min", "max")
+                                if k in ("min", "max") and v is not None
                             }
                             self.assertEqual(
                                 limits[key],
-                                expected,
+                                expected or None,
                                 f"{facet} request-{tier}{suffix} {key}: "
                                 "effective bound must equal the tb.json "
                                 f"{tier} tier",
@@ -740,6 +768,220 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
             [m["name"] for m in drive["measurements"] if m["name"].startswith("uvlo_")],
             "the drive facet's manifest carries no uvlo probes",
         )
+
+
+class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
+    """A manifest edit alone moves the post-layout drive requests (issue #686).
+
+    ``PostlayoutDriveRequestsMatchTheirManifests`` compares the committed
+    requests with the committed manifests -- an equality check on two
+    finished artefacts. Before #686 both generators re-typed every bound in
+    Python (the shared builder's delay and peak-current arguments, the
+    taper-node and probe ``limits`` literals), so tightening a bound in
+    ``tb.json`` and regenerating reproduced all eight files byte-for-byte
+    with the old bound, and that comparison was the only thing that could
+    see the discrepancy -- regenerating alone could not reconcile it. The
+    bounds are now read from each bench's own ``testbench/tb.json`` at
+    generate time, so these tests edit a sandbox manifest, regenerate, and
+    read the bound back off the regenerated request.
+    """
+
+    DRIVE = "gate-driver-core-drive-postlayout"
+    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
+    TIERS = ("nominal", "stretch")
+    SUFFIXES = ("", "-rc")
+
+    def _sandbox(self, slug, edit) -> pathlib.Path:
+        """A mirror of sim/ whose ``slug`` manifest ``edit`` has rewritten."""
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        tmp = pathlib.Path(tmpdir.name)
+        _mirror_generators(tmp)
+        tb_path = tmp / slug / "testbench" / "tb.json"
+        tb = json.loads(tb_path.read_text())
+        edit(tb)
+        tb_path.write_text(json.dumps(tb, indent=2) + "\n")
+        return tmp
+
+    def _generate(self, tmp: pathlib.Path, slug: str) -> subprocess.CompletedProcess:
+        """Run one facet's generator in the sandbox; return it unchecked."""
+        return subprocess.run(
+            [sys.executable, str(tmp / slug / "klt" / "gen_requests.py")],
+            capture_output=True,
+            text=True,
+            # same isolation stance as _run_in_sandbox
+            cwd=tmp,
+        )
+
+    def _generate_ok(self, tmp: pathlib.Path, slug: str) -> None:
+        proc = self._generate(tmp, slug)
+        self.assertEqual(
+            proc.returncode, 0, f"{slug} failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
+
+    def _rows(self, root: pathlib.Path, slug: str, tier: str, suffix: str):
+        req = json.loads(
+            (root / slug / "klt" / f"request-{tier}{suffix}.json").read_text()
+        )
+        return {m["name"]: m for m in req["measurements"]}
+
+    def _limits(self, root: pathlib.Path, slug: str, tier: str, suffix: str = ""):
+        rows = self._rows(root, slug, tier, suffix)
+        return {name: row.get("limits") for name, row in rows.items()}
+
+    def test_a_tightened_taper_bound_moves_its_own_facets_four_requests(self) -> None:
+        """The issue's reproduction: one with-uvlo manifest edit, both benches.
+
+        Tighten ``n3_max_v`` in the with-uvlo manifest only and regenerate
+        both benches. The four with-uvlo requests must carry 6.5 V on that
+        one check -- the adjacent taper nodes, the other side of the same
+        check and the three UVLO probes keeping their own manifest bounds --
+        while the drive facet's four requests, whose manifest did not move,
+        reproduce their committed bytes.
+        """
+        def tighten(tb):
+            tb["checks"]["n3_max_v"]["max"] = 6.5
+
+        tmp = self._sandbox(self.UVLO, tighten)
+        self._generate_ok(tmp, self.DRIVE)
+        self._generate_ok(tmp, self.UVLO)
+        drive_klt = pathlib.Path(self.DRIVE) / "klt"
+        for tier in self.TIERS:
+            for suffix in self.SUFFIXES:
+                with self.subTest(request=f"{tier}{suffix}"):
+                    limits = self._limits(tmp, self.UVLO, tier, suffix)
+                    self.assertEqual(limits["n3_max_v"], {"max": 6.5})
+                    for adjacent in ("n2_max_v", "n4_max_v"):
+                        self.assertEqual(limits[adjacent], {"max": 6.6})
+                    self.assertEqual(limits["n3_min_v"], {"min": -0.05})
+                    self.assertEqual(
+                        limits["uvlo_lockout_at_in_high"], {"min": -0.5, "max": 6.6}
+                    )
+                    name = f"request-{tier}{suffix}.json"
+                    self.assertEqual(
+                        (tmp / drive_klt / name).read_bytes(),
+                        (SIM / drive_klt / name).read_bytes(),
+                    )
+
+    def test_stretch_override_replaces_only_the_sides_it_names(self) -> None:
+        """A named side is replaced at the stretch tier; an omitted one inherited.
+
+        The committed manifests override only single-sided checks (the
+        propagation-delay ceilings, the peak-current floors), so the byte
+        comparison cannot tell an override that replaces the whole check
+        from one that merges side by side. Give ``ipeak_source_a`` a ceiling
+        the committed manifest lacks and leave its stretch override naming
+        only the floor: the nominal request must grade both sides, and the
+        stretch request the override's floor under the inherited nominal
+        ceiling.
+        """
+        def add_ceiling(tb):
+            tb["checks"]["ipeak_source_a"]["max"] = 2.0
+
+        tmp = self._sandbox(self.DRIVE, add_ceiling)
+        self._generate_ok(tmp, self.DRIVE)
+        nominal = self._limits(tmp, self.DRIVE, "nominal")
+        stretch = self._limits(tmp, self.DRIVE, "stretch")
+        self.assertEqual(nominal["ipeak_source_a"], {"min": 0.5, "max": 2.0})
+        self.assertEqual(stretch["ipeak_source_a"], {"min": 1.0, "max": 2.0})
+        # the sibling floor is the manifest's own, untouched by the edit
+        self.assertEqual(stretch["ipeak_sink_a"], {"min": 1.0})
+        # and a check without an override reads the same at both tiers
+        self.assertEqual(nominal["vout_max_v"], stretch["vout_max_v"])
+
+    def test_removed_checks_leave_shared_measurements_ungraded(self) -> None:
+        removed = ("trise_s", "tfall_s", "tpdhl_s")
+
+        def remove_checks(tb):
+            for name in removed:
+                del tb["checks"][name]
+
+        tmp = self._sandbox(self.DRIVE, remove_checks)
+        self._generate_ok(tmp, self.DRIVE)
+        for tier in self.TIERS:
+            for suffix in self.SUFFIXES:
+                with self.subTest(tier=tier, suffix=suffix):
+                    rows = self._rows(tmp, self.DRIVE, tier, suffix)
+                    for name in removed:
+                        self.assertNotIn("limits", rows[name])
+                    expected_max = 25e-9 if tier == "stretch" else 50e-9
+                    self.assertEqual(rows["tpdlh_s"]["limits"], {"max": expected_max})
+
+    def test_shared_rows_accept_either_side_as_the_nominal_bound(self) -> None:
+        def change_sides(tb):
+            checks = tb["checks"]
+            checks["tpdlh_s"] = {"min": 1e-9, "stretch": {"max": 25e-9}}
+            checks["ipeak_source_a"] = {"max": 2.0, "stretch": {"min": 1.0}}
+            checks["ipeak_sink_a"] = {"max": 3.0}
+
+        tmp = self._sandbox(self.UVLO, change_sides)
+        self._generate_ok(tmp, self.UVLO)
+        for suffix in self.SUFFIXES:
+            with self.subTest(suffix=suffix):
+                nominal = self._limits(tmp, self.UVLO, "nominal", suffix)
+                stretch = self._limits(tmp, self.UVLO, "stretch", suffix)
+                self.assertEqual(nominal["tpdlh_s"], {"min": 1e-9})
+                self.assertEqual(stretch["tpdlh_s"], {"min": 1e-9, "max": 25e-9})
+                self.assertEqual(nominal["ipeak_source_a"], {"max": 2.0})
+                self.assertEqual(stretch["ipeak_source_a"], {"max": 2.0, "min": 1.0})
+                self.assertEqual(nominal["ipeak_sink_a"], {"max": 3.0})
+                self.assertEqual(stretch["ipeak_sink_a"], {"max": 3.0})
+
+    def test_stretch_only_check_leaves_nominal_measurement_ungraded(self) -> None:
+        def stretch_only(tb):
+            tb["checks"]["n3_max_v"] = {"stretch": {"max": 6.5}}
+
+        tmp = self._sandbox(self.DRIVE, stretch_only)
+        self._generate_ok(tmp, self.DRIVE)
+        for suffix in self.SUFFIXES:
+            with self.subTest(suffix=suffix):
+                nominal = self._rows(tmp, self.DRIVE, "nominal", suffix)
+                stretch = self._rows(tmp, self.DRIVE, "stretch", suffix)
+                self.assertNotIn("limits", nominal["n3_max_v"])
+                self.assertEqual(stretch["n3_max_v"]["limits"], {"max": 6.5})
+
+    def test_generator_refuses_a_check_no_measurement_carries(self) -> None:
+        """A check the request cannot grade fails generation (#686).
+
+        Reading bounds by measurement name only guarantees that every check
+        is carried if a check *without* a row cannot slip through: a
+        ``checks`` entry the generator has no measurement for must stop the
+        run, not leave the request silently one bound short of its manifest.
+        """
+        def orphan_check(tb):
+            tb["checks"]["n6_max_v"] = {"max": 6.6, "description": "no such row"}
+
+        tmp = self._sandbox(self.DRIVE, orphan_check)
+        proc = self._generate(tmp, self.DRIVE)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            "a tb.json check with no request measurement must fail generation, "
+            f"but gen_requests.py exited 0:\n{proc.stdout}\n{proc.stderr}",
+        )
+        self.assertIn("n6_max_v", proc.stderr)
+
+    def test_extra_measurements_carry_no_limits_of_their_own(self) -> None:
+        """The shared writer refuses a caller-supplied bound (#686).
+
+        The with-uvlo facet's three probes are graded by its manifest through
+        the shared writer. A probe handed in with ``limits`` already set puts
+        that bound's second home back -- refused for a checked name (where
+        the manifest would silently win and the literal go dead) and an
+        unchecked one (where the literal would silently win) alike.
+        """
+        gen = _load_drive_postlayout_generator()
+        tb = gen.manifest(SIM / self.DRIVE / "klt")
+        for name in ("vout_max_v", "n6_max_v"):
+            with self.subTest(name=name):
+                probe = {
+                    "name": name,
+                    "unit": "V",
+                    "expr": "vecmax(v(X))",
+                    "limits": {"max": 6.6},
+                }
+                with self.assertRaises(SystemExit):
+                    gen.measurements(tb, False, [probe])
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
