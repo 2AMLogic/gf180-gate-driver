@@ -861,6 +861,41 @@ class RecordBodyGoldenTests(unittest.TestCase):
                     (self.GOLDEN_DIR / name).read_text(),
                 )
 
+    def test_ronw_body_states_the_per_family_mismatch_coverage(self):
+        # Issue #681: the coverage paragraph extended the thick-oxide nFET's
+        # threshold-only exception to `pfet_06v0` ("for both families"), which
+        # decision record 0017 contradicts (`par_k` 0.0000 for `nfet_06v0`,
+        # 0.00517 for `pfet_06v0`). The goldens compare *output* and had
+        # faithfully pinned that wrong text, so this asserts the rendered
+        # claim itself: it fails on the old joint claim even if the goldens
+        # are updated to match it.
+        for scenario, smoke in (
+            ("clean", False),
+            ("mixed", False),
+            ("error", False),
+            ("mixed", True),
+        ):
+            with self.subTest(scenario=scenario, smoke=smoke):
+                body = fixture.render_ronw(scenario, smoke)
+                self.assertNotIn("for both families", body)
+                self.assertIsNone(
+                    re.search(
+                        r"`nfet_06v0`(?:/| and )`pfet_06v0`.*?threshold mismatch only",
+                        body,
+                    ),
+                    "threshold-only mismatch is attributed to both 6 V families jointly",
+                )
+                self.assertIn(
+                    "`nfet_06v0` gets **threshold mismatch only** "
+                    "(`par_k = 0.0000` in `.lib fets_mm`, hence `mulu0 ≡ 1` -- no β mismatch)",
+                    body,
+                )
+                self.assertIn(
+                    "`pfet_06v0` gets both threshold and β (current-factor) mismatch "
+                    "(`par_k = 0.00517`)",
+                    body,
+                )
+
     def test_ronw_golden_actually_exercises_the_reference_cross_check(self):
         # Guards the guard: a golden full of `n/a` rows would pin the *skipped*
         # path and silently stop protecting the compared one (#442).
