@@ -13,6 +13,15 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-03
 
+- **PR #685**: test: remove stale UVLO layout-transition prose from device-count tests
+- **Issue #684** (closed): Remove the obsolete UVLO layout transition notes from the device-count tests
+- **PR #682**: fix(sim): drop the false threshold-only pFET claim from taper mismatch reports
+- **Issue #676** (closed): Remove the conflicting pFET coverage claim from taper mismatch reports
+- **PR #680**: fix: drop stale ground-leg and finger counts from extracted DUT headers
+- **Issue #675** (closed): Remove historical ground-leg and MOS counts from generated post-layout netlist headers
+- **PR #678**: fix(sim): report the missing control behind a Ron·W mismatch ERROR
+- **Issue #674** (closed): Ron·W mismatch report calls converged draws incomplete when controls lack the primary measurement
+- **PR #673**: test: add matched sink-current controls and identify the PEX resistor model
 - **PR #671**: fix(sim): use the materiality verdict in the Ron·W mismatch finding
 - **Issue #668** (closed): Remove the fixed below-threshold conclusion from Ron·W mismatch reports
 - **PR #660**: fix: remove stale test-guard-installed-file-writes exclusion from CI
