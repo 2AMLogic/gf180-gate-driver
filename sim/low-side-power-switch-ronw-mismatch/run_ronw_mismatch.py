@@ -479,8 +479,8 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
         "§2.1/§2.2 is *how large* that excursion is, not whether it is "
         "exactly zero. `excursion` below is (MC max − this PVT point's own "
         "deterministic control), always ≥ 0 by definition of max; `excursion "
-        "% window` expresses it against the ratified window's own "
-        f"{window_width:.4f} Ω·mm width."
+        f"% window` expresses it against the ratified {win_lo:.4f} .. "
+        f"{win_hi:.4f} Ω·mm window ({window_width:.4f} Ω·mm wide)."
     )
     add("")
     add(
@@ -488,16 +488,19 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
         "| MC max (Ω·mm) | excursion (mΩ·mm) | excursion, % of window |"
     )
     add("  |---|---|---|---|---|---|---|---|")
+    sigmas_mohm_mm = []
     worst_excursion = None  # (outcome, excursion_ohmmm, hi)
     for outcome in outcomes:
         values = outcome.values(primary_name)
         control = outcome.control_value(primary_name)
+        sigma_mohm_mm = statistics.stdev(values) * 1e3 if len(values) > 1 else None
+        if sigma_mohm_mm is not None:
+            sigmas_mohm_mm.append(sigma_mohm_mm)
         used = f"{len(values)}/{len(outcome.samples)}"
         if not values or control is None:
             add(f"  | `{outcome.corner_id}` | {used} | {fixed(control)} | no data | | | | |")
             continue
         mean = statistics.fmean(values)
-        sigma = statistics.stdev(values) if len(values) > 1 else 0.0
         hi = max(values)
         excursion = max(0.0, hi - control)
         pct_window = excursion / window_width * 100 if window_width else 0.0
@@ -505,7 +508,7 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
             worst_excursion = (outcome, excursion, hi)
         add(
             f"  | `{outcome.corner_id}` | {used} | {fixed(control)} | {fixed(mean)} | "
-            f"{sigma * 1e3:.3f} | {fixed(hi)} | {excursion * 1e3:.3f} | {pct_window:.3f} % |"
+            f"{fixed(sigma_mohm_mm, 3)} | {fixed(hi)} | {excursion * 1e3:.3f} | {pct_window:.3f} % |"
         )
     add("")
 
@@ -586,45 +589,33 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
     # design guardband practice, so an excursion below it cannot plausibly
     # change which row of that table is "the" worst-case reference.
     MATERIALITY_PCT_OF_WINDOW = 5.0
-    sigmas = []
-    for outcome in outcomes:
-        values = outcome.values(primary_name)
-        if len(values) > 1:
-            sigmas.append(statistics.stdev(values))
-    # `None`, not 0.0: with fewer than two converged draws at every PVT point
-    # there is no spread to report, and "0.000-0.000" would read as a measured
-    # zero spread rather than an absent one.
-    sigma_lo = min(sigmas) * 1e3 if sigmas else None
-    sigma_hi = max(sigmas) * 1e3 if sigmas else None
-
+    add("  ### Finding: does the ratified 3:1 grid-wide window already absorb local mismatch?")
+    add("")
     if worst_excursion is None:
         verdict = "ERROR"
         add(campaign.error_verdict_line("--"))
+        add("")
+        add(
+            "  No Monte Carlo draw converged at any PVT point. This campaign "
+            "neither supports nor contradicts the proposition that the ratified "
+            "window absorbs local mismatch. Per-PVT-point mismatch σ on this row "
+            "is n/a. The non-converged-draws table lists each failed draw and its seed."
+        )
     else:
         outcome, excursion, hi = worst_excursion
         excursion_pct = excursion / window_width * 100 if window_width else 0.0
         material = excursion_pct >= MATERIALITY_PCT_OF_WINDOW
         verdict = campaign.verdict_for(not material, control_ok, not anomalies)
-        step_text = (
-            f"for scale, the smallest same-corner temperature-to-temperature "
-            f"step already present in the deterministic grid is "
-            f"{min_same_corner_step * 1e3:.3f} mΩ·mm -- "
-            f"{'larger than' if min_same_corner_step > excursion else 'smaller than, but still comparable in order of magnitude to'} "
-            "this excursion"
-            if min_same_corner_step is not None
-            else "the grid's own same-corner temperature-step scale could not be computed"
-        )
         add(
             f"  - **Overall: {verdict}** -- across {converged} converged "
-            f"local-mismatch draws (of {drawn} run) spanning the full "
-            f"process × temperature grid, the largest local-mismatch "
+            f"local-mismatch draws (of {drawn} run), the largest local-mismatch "
             f"excursion above any PVT point's own deterministic control is "
             f"**{excursion * 1e3:.3f} mΩ·mm** ({excursion_pct:.3f} % of the "
             f"window's {window_width:.4f} Ω·mm width), at `{outcome.corner_id}` "
             f"(worst observed draw {fixed(hi)} Ω·mm) -- "
             f"{'below' if not material else 'at or above'} the "
             f"{MATERIALITY_PCT_OF_WINDOW:g} %-of-window materiality "
-            f"threshold ({step_text}). **{'No' if not material else 'A'} new "
+            f"threshold. **{'No' if not material else 'A'} new "
             "decision record is triggered.** The three-leg deterministic "
             f"negative control holds at {'every' if control_ok else '**not every**'} "
             "PVT point (baseline = seed-A control = seed-B control, "
@@ -641,101 +632,26 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
             + " No ratified value in "
             "`spec/low-side-power-switch.md` is amended by this record."
         )
-    add("")
-
-    # --- narrative ---
-    add("  ### Finding: does the ratified 3:1 grid-wide window already absorb local mismatch?")
-    add("")
-    # The whole narrative is draw-derived, so it is guarded as a block rather
-    # than per-dereference: `worst_excursion` is `None` whenever no Monte Carlo
-    # draw converged at any PVT point, and guarding only the first subscript
-    # leaves the `step_note` pair below it to crash instead (its own guard,
-    # `min_same_corner_step is not None`, is satisfied in that state because
-    # that value comes from the deterministic baselines, not the MC draws).
-    # Matches `run_inb_mismatch.py` / `run_output_stage_mismatch.py`, which
-    # guard their narratives on `worst_overall is not None` the same way. The
-    # `### Finding:` heading above stays outside the guard so an ERROR record
-    # keeps the same section structure as a converged one.
-    if worst_excursion is not None:
-        worst_excursion_pct = worst_excursion[1] / window_width * 100 if window_width else 0.0
-        sigma_note = (
-            f"Per-PVT-point mismatch σ on this row ranges "
-            f"{sigma_lo:.3f}–{sigma_hi:.3f} mΩ·mm, consistent with (not larger "
-            "than) the observed excursion."
-            if sigma_lo is not None and sigma_hi is not None
-            else "Per-PVT-point mismatch σ on this row is n/a -- no PVT point "
-            "had more than one converged draw to compute a spread from."
-        )
-        step_note = (
-            f" For scale, the smallest same-corner (fixed process, adjacent "
-            f"temperature step) `{primary_name}` gap already present in the "
-            f"deterministic 15-point grid is **{min_same_corner_step * 1e3:.3f} "
-            "mΩ·mm**"
-            + (
-                f" -- the largest mismatch excursion measured "
-                f"({worst_excursion[1] * 1e3:.3f} mΩ·mm) is only "
-                f"{worst_excursion[1] / min_same_corner_step * 100:.1f} % of that "
-                "step, i.e. local mismatch moves this device noticeably less "
-                "than one already-sampled temperature step does."
-                if min_same_corner_step
-                else "."
+        add("")
+        if sigmas_mohm_mm:
+            add(
+                "  Per-PVT-point mismatch σ on this row ranges from "
+                f"{min(sigmas_mohm_mm):.3f} to {max(sigmas_mohm_mm):.3f} mΩ·mm "
+                "across points with at least two converged draws."
             )
-            if min_same_corner_step is not None
-            else ""
-        )
-        add(
-            "  This is the question issue #216 poses, and the answer is in the "
-            "numbers above rather than asserted: the ratified window "
-            f"(§2.1: {win_lo:.4f} .. {win_hi:.4f} Ω·mm at the "
-            f"`Vgs` = {PRIMARY_VGS:g} V row, the worst-case design row) is "
-            f"**{window_width:.4f} Ω·mm wide**, a 3.0× spread across the whole "
-            "15-point process x temperature grid. The largest local-mismatch "
-            "excursion measured anywhere in this campaign, on that same row, is "
-            f"**{worst_excursion[1] * 1e3:.3f} mΩ·mm** ({worst_excursion_pct:.3f} % "
-            f"of the window's width), well under the "
-            f"{MATERIALITY_PCT_OF_WINDOW:g} % materiality threshold this record "
-            f"sets.{step_note} **The window is set by global process-corner "
-            "and cell-voltage skew, not by local device mismatch** -- the same "
-            "structural conclusion decision record 0017 reached for `IN_DRV`, "
-            "for a different physical reason: there, the node was rail-clamped "
-            "by construction; here, the switch is a single large device "
-            "(W/L = 10/0.7 µm) whose Pelgrom-scaled threshold mismatch "
-            "(σ ∝ 1/√(W_eff·L_eff)) is intrinsically small relative to a "
-            "3:1 corner+bias window built from the cell's whole 5.0→3.6 V "
-            "discharge range and the die's whole −40…125 °C spec range. "
-            f"{sigma_note}"
-        )
-        add("")
-        add(
-            "  **Conclusion for issue #216's acceptance criteria**: the ratified "
-            "window already absorbs the measured local-mismatch spread with "
-            "wide margin; a per-corner mismatch campaign does **not** narrow it "
-            "materially. No revision to `spec/low-side-power-switch.md` §2.1's "
-            "table or §2.2's sizing rule is warranted by this evidence."
-        )
-    else:
-        add(
-            "  This is the question issue #216 poses, and **this campaign "
-            "cannot answer it**: no Monte Carlo draw converged at any PVT "
-            "point, so there is no measured local-mismatch excursion to put "
-            f"against the ratified window (§2.1: {win_lo:.4f} .. {win_hi:.4f} "
-            f"Ω·mm at the `Vgs` = {PRIMARY_VGS:g} V row, the worst-case "
-            f"design row, **{window_width:.4f} Ω·mm wide**). Per-PVT-point "
-            "mismatch σ on this row is n/a. Every failed draw is listed in "
-            "the non-converged-draws table above, each reproducible from its "
-            "seed; this record is evidence that the campaign ran and what it "
-            "did, not evidence about the window."
-        )
-        add("")
-        add(
-            "  **Conclusion for issue #216's acceptance criteria**: none "
-            "drawn. With zero converged draws this campaign neither supports "
-            "nor contradicts the proposition that the ratified window absorbs "
-            "local mismatch. No revision to `spec/low-side-power-switch.md` "
-            "§2.1's table or §2.2's sizing rule is warranted by this record -- "
-            "and none is ruled out by it either; the question stays open until "
-            "a campaign converges."
-        )
+        else:
+            add(
+                "  Per-PVT-point mismatch σ on this row is n/a -- no PVT point "
+                "had more than one converged draw to compute a spread from."
+            )
+        if min_same_corner_step is not None:
+            add(
+                f"  The smallest absolute difference in deterministic `{primary_name}` "
+                "between adjacent temperatures at the same process corner is "
+                f"{min_same_corner_step * 1e3:.3f} mΩ·mm."
+            )
+        else:
+            add("  No same-corner pair of adjacent temperatures has both baseline measurements.")
     add("")
 
     add("  ### What the open PDK does and does not model (per decision record 0017)")

@@ -26,7 +26,7 @@ anomalies=[]
 
   ### `nfet_06v0` `Ron·W` at `Vgs` = 3.6 V under local mismatch (the switch, worst-case design row)
 
-  **Why this table has no per-row PASS/FAIL against the ratified window.** 4.5719 Ω·mm (§2.1's grid-worst figure) is itself a single deterministic sample -- one seed, mismatch off -- at `ss_125c_nosupply`, not an independently-set margin the way Exceptions 1–3's ≤ 40/175/10 mV bounds are. Local mismatch is a roughly zero-mean perturbation layered on top of that same sample, so **about half of any PVT point's draws are expected to exceed its own deterministic value by construction** -- that is not a spec violation, it is what a symmetric distribution centered on a single prior sample does. The question that actually matters for §2.1/§2.2 is *how large* that excursion is, not whether it is exactly zero. `excursion` below is (MC max − this PVT point's own deterministic control), always ≥ 0 by definition of max; `excursion % window` expresses it against the ratified window's own 2.6864 Ω·mm width.
+  **Why this table has no per-row PASS/FAIL against the ratified window.** 4.5719 Ω·mm (§2.1's grid-worst figure) is itself a single deterministic sample -- one seed, mismatch off -- at `ss_125c_nosupply`, not an independently-set margin the way Exceptions 1–3's ≤ 40/175/10 mV bounds are. Local mismatch is a roughly zero-mean perturbation layered on top of that same sample, so **about half of any PVT point's draws are expected to exceed its own deterministic value by construction** -- that is not a spec violation, it is what a symmetric distribution centered on a single prior sample does. The question that actually matters for §2.1/§2.2 is *how large* that excursion is, not whether it is exactly zero. `excursion` below is (MC max − this PVT point's own deterministic control), always ≥ 0 by definition of max; `excursion % window` expresses it against the ratified 1.8855 .. 4.5719 Ω·mm window (2.6864 Ω·mm wide).
 
   | PVT point | draws used | control (Ω·mm) | MC mean (Ω·mm) | MC σ (mΩ·mm) | MC max (Ω·mm) | excursion (mΩ·mm) | excursion, % of window |
   |---|---|---|---|---|---|---|---|
@@ -81,13 +81,11 @@ anomalies=[]
   | 4.2 V | 5.3358 .. 13.1291 | 7.7933 | no data | |
   | 3.6 V | 5.9721 .. 15.2279 | 9.2558 | no data | |
 
-  - **Overall: ERROR** -- no Monte Carlo sample completed.
-
   ### Finding: does the ratified 3:1 grid-wide window already absorb local mismatch?
 
-  This is the question issue #216 poses, and **this campaign cannot answer it**: no Monte Carlo draw converged at any PVT point, so there is no measured local-mismatch excursion to put against the ratified window (§2.1: 1.8855 .. 4.5719 Ω·mm at the `Vgs` = 3.6 V row, the worst-case design row, **2.6864 Ω·mm wide**). Per-PVT-point mismatch σ on this row is n/a. Every failed draw is listed in the non-converged-draws table above, each reproducible from its seed; this record is evidence that the campaign ran and what it did, not evidence about the window.
+  - **Overall: ERROR** -- no Monte Carlo sample completed.
 
-  **Conclusion for issue #216's acceptance criteria**: none drawn. With zero converged draws this campaign neither supports nor contradicts the proposition that the ratified window absorbs local mismatch. No revision to `spec/low-side-power-switch.md` §2.1's table or §2.2's sizing rule is warranted by this record -- and none is ruled out by it either; the question stays open until a campaign converges.
+  No Monte Carlo draw converged at any PVT point. This campaign neither supports nor contradicts the proposition that the ratified window absorbs local mismatch. Per-PVT-point mismatch σ on this row is n/a. The non-converged-draws table lists each failed draw and its seed.
 
   ### What the open PDK does and does not model (per decision record 0017)
 
