@@ -131,11 +131,6 @@ def build_points() -> list[harness_corners.PvtPoint]:
     return script_helpers.build_points(PROCESS_CORNERS, TEMPERATURES_C, STRETCH_SUPPLIES)
 
 
-def reference_measurements(corner_id: str) -> dict[str, float]:
-    """The corner-matrix record's own numbers at `corner_id`, from its raw log."""
-    return script_helpers.reference_measurements(SOURCE_EXPERIMENT, REFERENCE_RECORD, corner_id)
-
-
 # --------------------------------------------------------------------------
 # Campaign
 # --------------------------------------------------------------------------
@@ -153,9 +148,10 @@ class PointOutcome(campaign.PointOutcome):
         narrative; the delta is reported so the size of that residue is on
         the record rather than assumed.
         """
-        return script_helpers.delta_vs_reference(
-            self.control_value(name), reference_measurements(self.corner_id).get(name)
+        reference = script_helpers.reference_measurements(
+            SOURCE_EXPERIMENT, REFERENCE_RECORD, self.corner_id
         )
+        return script_helpers.delta_vs_reference(self.control_value(name), reference.get(name))
 
 
 # --------------------------------------------------------------------------
@@ -178,27 +174,20 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "with (not replacing) the process-corner matrix in "
         f"`sim/{SOURCE_EXPERIMENT}/records/{REFERENCE_RECORD}.md`"
     )
-    add(
-        f"- **Netlist provenance**: {tb.dut_provenance_class} — DUT "
-        f"`{tb.dut_path}` (sha256 `{tb.dut_sha256}`), driven by "
-        f"`sim/{SOURCE_EXPERIMENT}/testbench/{tb.netlist.name}` (sha256 "
-        f"`{tb.netlist_sha256}`) — byte-for-byte the testbench and netlist "
-        f"that produced `{REFERENCE_RECORD}`, loaded through its own "
-        "`tb.json` rather than copied, so the stimulus, the 1 nF reference "
-        "load, the measurement expressions and the `reltol` convention are "
-        "the same ones Exception 3's figure came from."
-    )
+    add(campaign.netlist_provenance_line(
+        tb, source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="—",
+        detail=(
+            ", so the stimulus, the 1 nF reference load, the measurement expressions "
+            "and the `reltol` convention are the same ones Exception 3's figure came from."
+        ),
+    ))
     add("- **Corner matrix run**:")
     lines.extend(campaign.pvt_axes_lines(PROCESS_CORNERS, TEMPERATURES_C))
     add(f"  - Supply (vlogic, nominal 3.30 V): {STRETCH_SUPPLIES['vlogic']:.2f} V")
     add(f"  - Supply (vdrv, nominal 5.00 V): {STRETCH_SUPPLIES['vdrv']:.2f} V (stretch point)")
-    add(
-        f"  - {len(outcomes)} PVT point(s) (process × temperature at the 6 V "
-        f"stretch supply), each carrying {n_samples} Monte Carlo mismatch draws "
-        f"plus 2 zero-sigma controls and 1 plain-deck baseline — "
-        f"{len(outcomes) * (n_samples + 3)} ngspice runs, "
-        f"{wall / 60:.1f} min wall."
-    )
+    add(campaign.run_budget_line(
+        len(outcomes), n_samples, wall, scope="process × temperature at the 6 V stretch supply", dash="—",
+    ))
     add(
         "  - **Subset of the mandated PVT matrix.** Gaps: vlogic: missing "
         "2.97 V, 3.63 V; vdrv: missing 4.50 V, 5.00 V, 5.50 V."
@@ -219,16 +208,16 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "claim made here. The 6 V stretch point at `ss`/125 °C is the "
         "binding corner the issue (#204) names."
     )
-    drawn = sum(len(o.samples) for o in outcomes)
-    converged = sum(len(o.ok) for o in outcomes)
-    dropped_note = campaign.dropped_note(drawn, converged, "—")
-    add(
-        campaign.convention_head(n_samples, len(outcomes), drawn, dropped_note, "—")
-        + " the reported σ below is the sample standard deviation of "
-        "the measured node voltage over the draws, and the reported worst "
-        "case is the observed maximum, not a fitted quantile. "
-        + campaign.convention_tail(BASE_SEED, SOURCE_EXPERIMENT, REFERENCE_RECORD, "—")
+    convention, drawn, converged = campaign.statistical_convention_line(
+        outcomes, n_samples=n_samples, base_seed=BASE_SEED,
+        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="—",
+        detail=(
+            "the reported σ below is the sample standard deviation of the measured node "
+            "voltage over the draws, and the reported worst case is the observed maximum, "
+            "not a fitted quantile."
+        ),
     )
+    add(convention)
     add("- **Result**:")
     add("")
 
@@ -306,27 +295,13 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "| MC max (V) | worst margin (mV) | Δ vs control (mV) | vs ≤ 10 mV bound |"
     )
     add("  |---|---|---|---|---|---|---|---|---|---|")
-    worst_overall = None
-    for outcome in outcomes:
-        values = outcome.values(CLAIM_MEASUREMENT)
-        control = outcome.control_value(CLAIM_MEASUREMENT)
-        used = f"{len(values)}/{len(outcome.samples)}"
-        if not values:
-            add(f"  | `{outcome.corner_id}` | {used} | {campaign.sigfig(control)} | no data | | | | | | |")
-            continue
-        mean = statistics.fmean(values)
-        sigma = statistics.stdev(values) if len(values) > 1 else 0.0
-        lo, hi = min(values), max(values)
-        margin = GATE_CEILING_V - hi
-        delta = hi - control if control is not None else None
-        within = margin >= -EXCEPTION3_BOUND_V
-        if worst_overall is None or hi > worst_overall[1]:
-            worst_overall = (outcome, hi, margin)
-        add(
-            f"  | `{outcome.corner_id}` | {used} | {campaign.sigfig(control)} | {campaign.sigfig(mean)} | "
-            f"{sigma * 1e3:.4f} | {campaign.sigfig(lo)} | {campaign.sigfig(hi)} | {_mv(margin)} | "
-            f"{_mv(delta)} | {'PASS' if within else '**FAIL**'} |"
-        )
+    rows, worst_overall = campaign.distribution_table_rows(
+        outcomes,
+        CLAIM_MEASUREMENT,
+        metric_of=lambda hi: GATE_CEILING_V - hi,
+        within_of=lambda margin: margin >= -EXCEPTION3_BOUND_V,
+    )
+    lines.extend(rows)
     add("")
 
     # --- non-converged draws (disclosed, never silently dropped) ---
@@ -395,20 +370,14 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"≤ {EXCEPTION3_BOUND_V * 1000:.0f} mV bound "
             f"(margin ≥ −{EXCEPTION3_BOUND_V * 1000:.3f} mV) with "
             f"{_mv(margin + EXCEPTION3_BOUND_V)} mV of the bound still unspent. "
-            f"The three-leg deterministic negative control holds at "
-            f"{'every' if control_ok else '**not every**'} PVT point "
-            f"(baseline = seed-A control = seed-B control, bit-for-bit, on "
-            f"every measurement). "
-            + (
-                f"Against the **committed** corner-matrix record the same "
-                f"control differs by up to {worst_ref_delta * 1e6:.0f} µV, "
-                f"which is an ngspice-46 → ngspice-47 effect and is treated "
-                f"as a finding in its own right below, not folded into this "
-                f"claim.{ref_note}"
-                if worst_ref_delta is not None
-                else ref_note.lstrip()
+            + campaign.verdict_control_tail(
+                control_ok=control_ok, worst_ref_delta=worst_ref_delta, ref_note=ref_note,
+                residual_clause=(
+                    "Against the **committed** corner-matrix record the same control differs "
+                    "by up to {residual}, which is an ngspice-46 → ngspice-47 effect and is "
+                    "treated as a finding in its own right below, not folded into this claim."
+                ),
             )
-            + " No ratified bound is amended by this record."
         )
     add("")
 
@@ -739,10 +708,6 @@ def _campaign_stats(outcomes) -> dict:
 # --------------------------------------------------------------------------
 
 
-def _progress_detail(result) -> str:
-    return script_helpers.claim_progress_detail(result, CLAIM_MEASUREMENT)
-
-
 def main(argv=None) -> int:
     return campaign.run_mismatch_main(
         argv,
@@ -757,7 +722,7 @@ def main(argv=None) -> int:
         build_points=build_points,
         build_record_body=build_record_body,
         smoke_corner_id=BINDING_CORNER_ID,
-        progress_detail=_progress_detail,
+        progress_detail=lambda r: script_helpers.claim_progress_detail(r, CLAIM_MEASUREMENT),
         corner_width=45,
         worst_sample=lambda outcome: outcome.worst(CLAIM_MEASUREMENT),
         baseline_note_lines=BASELINE_LOG_NOTE,

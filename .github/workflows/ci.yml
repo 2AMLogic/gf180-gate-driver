@@ -17,6 +17,7 @@ name: CI
 # | `sim/test_mc_to_yield.py`                     | python3      | `test` (here)  |
 # | `sim/test_evidence_store.py`, `scripts/tests/` | python3      | `test` (here)  |
 # | `scripts/check_artifact_manifests.py check`   | python3+git  | `lint` (here)  |
+# | `scripts/check_hook_suite_partition.py`       | python3      | `lint` (here)  |
 # | `layout/test_gen_gate_driver_core.py`         | python3      | `test` (here)  |
 # | klt request generators reproduce their JSON   | python3      | `test` (here)  |
 # | `layout/common/test_power_array_folded.py`    | python3      | `test` (here)  |
@@ -101,6 +102,20 @@ jobs:
         # hash-verify the bytes: schema-valid is not hash-verified (run
         # `klt artifact verify <manifest>` from a fleet worker for that).
         run: python3 scripts/check_artifact_manifests.py check --tree HEAD
+
+      - name: Hook-suite partition (.loom/hooks/tests)
+        # The `Hook regression suites` step in the `test` job runs the vendored
+        # .loom/hooks/tests/*.sh suites this runner can execute and names the
+        # rest, each with a reason, in its own comment (#620). That partition
+        # is hand-maintained prose: a suite in neither list (the silent gap
+        # #620 measured) or in both (a PR wires a suite and leaves its
+        # "deliberately NOT run" line behind) turned nothing red. This step
+        # re-derives both lists from the tree and fails naming each offender
+        # (#625). It is a static check over the workflow file, so it lives
+        # here with the other self-checks rather than in the job that runs
+        # the suites; `.loom/hooks/` being outside the `Lint` step's
+        # shellcheck sweep is why it is its own step. Stdlib only.
+        run: python3 scripts/check_hook_suite_partition.py
 
   test:
     name: Harness self-test (no PDK)
@@ -194,12 +209,15 @@ jobs:
         # evidence writer (fake klt, local fake broker), the manifest-aware
         # record lint and the manifest schema / committed-bytes guard
         # (issue #333); scripts/tests/test_run_tests.py pins the per-module
-        # == header flush of run_tests.py itself (issue #499).
+        # == header flush of run_tests.py itself (issue #499);
+        # scripts/tests/test_check_hook_suite_partition.py pins the hook-suite
+        # partition check the `lint` job runs (issue #625).
         # Stdlib only; no klt, no broker, no PDK.
         run: |
           python3 sim/test_evidence_store.py
           python3 scripts/tests/test_check_artifact_manifests.py
           python3 scripts/tests/test_run_tests.py
+          python3 scripts/tests/test_check_hook_suite_partition.py
 
       - name: klt request-generator reproducibility tests
         # sim/test_gen_requests.py re-runs every sim/*/klt/ request generator in
@@ -343,7 +361,7 @@ jobs:
         # agent box with the PDK installed (sim/env.sh, --check-env).
         run: python3 sim/run_corners.py --check-env || true
 
-      - name: Hook regression suites (guard-destructive-generic.sh)
+      - name: Hook regression suites
         # .loom/hooks/ is vendored and deliberately excluded from the `lint`
         # job's shellcheck sweep (see that job's own header comment), but its
         # regression suites are plain bash with no PDK/toolchain dependency,
@@ -359,11 +377,11 @@ jobs:
         # Every .loom/hooks/tests/*.sh suite is either run below or named
         # here with the reason it is not (#620). Deliberately NOT run:
         #   test-guard-mcp-tools.sh: needs a built loom-daemon; this runner has none.
-        #   test-roll-pause.sh: pinned guard-background-subagents.sh lacks the deferral (#622).
         #   test-guard-secret-scan.sh: 4/8 until #616 ports the scan block; that PR wires it.
         #   test-guard-installed-file-writes.sh: 52/75 until #617 lands; that PR wires it.
         run: |
           set -euo pipefail
+          bash .loom/hooks/tests/test-guard-installed-file-writes.sh
           bash .loom/hooks/tests/test-guard-destructive-worktree-confinement.sh
           bash .loom/hooks/tests/test-guard-git-clean-scope.sh
           bash .loom/hooks/tests/test-strip-literal-text-bsq.sh
@@ -378,8 +396,11 @@ jobs:
           bash .loom/hooks/tests/test-guard-heredoc-interpreter-masking.sh
           bash .loom/hooks/tests/test-guard-destructive-sed-bsd-inplace.sh
           bash .loom/hooks/tests/test-guard-sql-ddl-jq-prose.sh
+          bash .loom/hooks/tests/test-roll-pause.sh
           bash .loom/hooks/tests/test-guard-force-push-literal-masking.sh
           bash .loom/hooks/tests/test-guard-readonly-fastpath-pipe.sh
+          # test-guard-installed-file-writes.sh is deliberately NOT run here: 23 of its 75 cases fail against the pinned guard forks (#7995 block absent) -- tracked in #617.
+          bash .loom/hooks/tests/test-guard-secret-scan.sh
           bash .loom/hooks/tests/test-hook-wiring.sh
 
   signoff:

@@ -262,69 +262,57 @@ class PointOutcome(campaign.PointOutcome):
 # Evidence artefacts
 #
 # The CSV sidecar (every draw's seed + measurements) is the shared
-# `campaign.write_sample_csv` -- see main(). Only the per-log provenance
-# banner below is genuinely this campaign's own: it has no `Testbench`/DUT
-# to name and no supply rail, unlike `campaign.baseline_log_header`/
-# `log_header`, which assume both.
+# `campaign.write_sample_csv` -- see main(). The per-log provenance banner
+# below is this campaign's own only in what it says: no `Testbench`/DUT to
+# name and no supply rail, unlike `campaign.baseline_log_header`/
+# `log_header`, which assume both. Its frame is the shared
+# `report.log_banner`.
 # --------------------------------------------------------------------------
 
 
 def _header(record: str, stamp, pdk, ngspice, corner_id: str, extra: str) -> str:
-    return (
-        "* ====================================================================\n"
-        f"* record-id : {record}\n"
-        f"* testbench : {DECK_PATH.name} (sim/{SOURCE_EXPERIMENT}, reused verbatim)\n"
-        f"* corner    : {corner_id}\n"
-        "* supply    : n/a (no supply rail in this device-level testbench)\n"
-        f"{extra}"
-        f"* pdk       : {pdk.variant} ({pdk.path})\n"
-        f"* ngspice   : {ngspice}\n"
-        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
-        "* ====================================================================\n"
+    return harness_report.log_banner(
+        record=record,
+        testbench=f"{DECK_PATH.name} (sim/{SOURCE_EXPERIMENT}, reused verbatim)",
+        body=(
+            f"* corner    : {corner_id}\n"
+            "* supply    : n/a (no supply rail in this device-level testbench)\n"
+            f"{extra}"
+        ),
+        pdk=pdk,
+        ngspice=ngspice,
+        stamp=stamp,
     )
 
 
 def write_logs(corners_dir: Path, record: str, stamp, pdk, ngspice, outcome: PointOutcome) -> None:
-    corners_dir_r = corners_dir / record
-    corners_dir_r.mkdir(parents=True, exist_ok=True)
-
-    (corners_dir_r / f"{outcome.corner_id}.log").write_text(
+    campaign.write_log(
+        corners_dir, record, outcome.corner_id,
         _header(
             record, stamp, pdk, ngspice, outcome.corner_id,
             "* mismatch  : none -- plain deck (sw_stat_mismatch=0 by the "
             "gf180mcu design.ngspice default). This is negative-control leg "
             "1: the zero-sigma control logged alongside it must match this "
             "run exactly.\n",
-        )
-        + outcome.baseline.output,
-        encoding="utf-8",
+        ),
+        outcome.baseline.output,
     )
-
-    if outcome.controls:
-        mc, result = outcome.controls[0]
-        cid = mc_mod.mc_point(outcome.point, mc).corner_id
-        (corners_dir_r / f"{cid}.log").write_text(
-            _header(
-                record, stamp, pdk, ngspice, cid,
-                f"* mismatch  : sw_stat_mismatch=0 (sample {mc.sample}), "
-                f"sw_stat_global=0\n* seed      : {mc.seed}\n",
-            )
-            + result.output,
-            encoding="utf-8",
-        )
-
+    # The seed-A control (seed-B is byte-identical; the CSV carries both
+    # seeds) and the worst draw on the primary row -- the same two logs
+    # `campaign.write_outcome_logs` keeps for a Testbench campaign.
+    draws = list(outcome.controls[:1])
     worst = outcome.worst(f"ronw_{PRIMARY_DEV}_{PRIMARY_VGS:g}")
     if worst is not None:
-        mc, result = worst
+        draws.append(worst)
+    for mc, result in draws:
         cid = mc_mod.mc_point(outcome.point, mc).corner_id
-        (corners_dir_r / f"{cid}.log").write_text(
+        campaign.write_log(
+            corners_dir, record, cid,
             _header(
                 record, stamp, pdk, ngspice, cid,
-                f"* mismatch  : sw_stat_mismatch=1 (sample {mc.sample}), "
-                f"sw_stat_global=0\n* seed      : {mc.seed}\n",
-            )
-            + result.output,
-            encoding="utf-8",
+                campaign.draw_mismatch_lines(mc),
+            ),
+            result.output,
         )
 
 
@@ -402,31 +390,25 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
         "directly; no `design/` schematic, no extracted layout."
     )
     add("- **Corner matrix run**:")
-    add(f"  - Process: {', '.join(CORNER_NAMES)}")
-    add("  - Temperature: " + ", ".join(f"{t:g} °C" for t in TEMPS))
+    lines.extend(campaign.pvt_axes_lines(CORNER_NAMES, TEMPS))
     add(
         "  - Supply: **not applicable** -- every DUT is a bare transistor or "
         "diode biased from ideal sources, same `nosupply` convention as the "
         "reference record; the cell-referenced `Vgs` axis (3.6/4.2/5.0 V) is "
         "swept as an explicit gate-bias point, not a supply tolerance."
     )
-    add(
-        f"  - {len(outcomes)} PVT point(s) (full 5 process × 3 temperature "
-        f"grid, no narrowing), each carrying {n_samples} Monte Carlo "
-        f"mismatch draws plus 2 zero-sigma controls and 1 plain-deck "
-        f"baseline -- {len(outcomes) * (n_samples + 3)} ngspice runs, "
-        f"{wall / 60:.1f} min wall."
+    add(campaign.run_budget_line(
+        len(outcomes), n_samples, wall, scope="full 5 process × 3 temperature grid, no narrowing", dash="--",
+    ))
+    convention, drawn, converged = campaign.statistical_convention_line(
+        outcomes, n_samples=n_samples, base_seed=BASE_SEED,
+        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="--",
+        detail=(
+            "reported σ is the sample standard deviation over the draws, reported worst case "
+            "is the observed maximum, not a fitted quantile."
+        ),
     )
-    drawn = sum(len(o.samples) for o in outcomes)
-    converged = sum(len(o.ok) for o in outcomes)
-    dropped_note = campaign.dropped_note(drawn, converged, "--")
-    add(
-        campaign.convention_head(n_samples, len(outcomes), drawn, dropped_note, "--")
-        + " reported σ is the "
-        "sample standard deviation over the draws, reported worst case is "
-        "the observed maximum, not a fitted quantile. "
-        + campaign.convention_tail(BASE_SEED, SOURCE_EXPERIMENT, REFERENCE_RECORD, "--")
-    )
+    add(convention)
     add("- **Result**:")
     add("")
 

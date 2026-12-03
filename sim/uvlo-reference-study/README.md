@@ -28,7 +28,7 @@ process/temperature dependence").
 | `klt/request-bandgap-pdk-r-trip.json`, `klt/body-bandgap-pdk-r-trip.spice` | #555 gate-2 trip request/body. Copies of the #457 pair; only the `netlist` key and the DUT `.include` differ. |
 | `klt/campaign-bandgap-pdk-r.json` | #555 gate-1 `klt yield-campaign` spec (seeded mismatch campaign + negative control). |
 | `klt/request-bandgap-pdk-r-trip-mc0.json` | #555 determinism-control request (`mismatch_scale: 0`). |
-| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_request.py` (the issue #441 pattern — no third copy of the scaffolding). |
+| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_request.py` (the issue #441 pattern — no third copy of the scaffolding), and since #624 the four trip requests above too — each one `uvlo-trip-verification/klt/gen_requests.py`'s `trip()` over the candidate's body, bound from that generator by path rather than re-typed; all sixteen pinned byte-for-byte by `sim/test_gen_requests.py`. |
 | `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). |
 | `klt/design.ngspice` | DR-0018 PDK globals, shared unchanged by all four studies. |
 | `envelopes/20261106-453297f-klt-sim-uvlo-stacked-ref-trip.json` | #412 committed `klt sim` report (batch backend, 3 shards). |
@@ -1030,7 +1030,7 @@ a layout risk.
 
 ```bash
 cd sim/uvlo-reference-study/klt
-python3 gen_startup_requests.py        # regenerates the twelve requests
+python3 gen_startup_requests.py        # regenerates the twelve requests, plus the four trip requests
 klt sim --backend batch --wait-for-capacity 600 --max-in-flight 4 \
   --batch-set request-startup-ramp-slow.json request-startup-ramp-harness.json \
   request-startup-ramp-fast.json request-startup-ramp-vfast.json \

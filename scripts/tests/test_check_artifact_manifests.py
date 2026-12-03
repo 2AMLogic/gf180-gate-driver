@@ -17,6 +17,7 @@ import socket
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -172,6 +173,47 @@ class Verify(unittest.TestCase):
                                      env={chk.ENV_BROKER: f"http://127.0.0.1:{port}"})
         self.assertEqual(rc, 2)
         self.assertIn("failing closed", err)
+
+    def test_malformed_broker_url_is_exit_2_and_never_echoed(self):
+        # A non-numeric port or an unterminated IPv6 host used to escape as
+        # an uncaught http.client.InvalidURL / ValueError -- exit 1 by
+        # traceback, the port text in the message -- instead of the
+        # documented broker-error exit.
+        path = self.manifest(entry(self.a))
+        for base in ("http://127.0.0.1:notaport", "http://127.0.0.1:99999",
+                     "http://127.0.0.1:SECRET_PORT", "http://[::1"):
+            with self.subTest(base):
+                rc, _, err = self.run_verify(None, path, env={chk.ENV_BROKER: base})
+                self.assertEqual(rc, chk.EXIT_ERROR, err)
+                self.assertIn("not a plain http(s) URL", err)
+                self.assertNotIn("SECRET", err)
+
+    def test_malformed_presigned_url_is_refused_without_quoting_it(self):
+        # The presigned URL is a bearer credential: a malformed one is a
+        # ToolError that names none of it (InvalidURL used to quote the port).
+        for label, url in (
+                ("non-numeric port", "http://127.0.0.1:SECRET_PORT/obj?X-Sig=SECRET"),
+                ("port out of range", "http://127.0.0.1:99999/obj?X-Sig=SECRET"),
+                ("unterminated IPv6 host", "http://[::1/obj?X-Sig=SECRET"),
+                ("space in host", "http://a b/obj?X-Sig=SECRET"),
+                ("credentials", "http://u:SECRET@host/obj")):
+            with self.subTest(label):
+                with self.assertRaises(chk.ToolError) as cm:
+                    chk._fetch_hash(url)
+                self.assertNotIn("SECRET", str(cm.exception))
+
+    def test_broker_timeout_bounds_a_silent_server(self):
+        # ``timeout`` is what the writer's preflight probe shortens; it must
+        # reach the socket, not just sit on the Broker.
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        self.addCleanup(srv.close)
+        base = f"http://127.0.0.1:{srv.getsockname()[1]}"
+        started = time.monotonic()
+        with self.assertRaisesRegex(chk.ToolError, "unreachable"):
+            chk.Broker(base, timeout=0.5).call("stat", {})
+        self.assertLess(time.monotonic() - started, 10)
 
     def test_no_broker_configured_is_not_a_pass(self):
         rc, _, err = self.run_verify(None, self.manifest(entry(self.a)), env={})

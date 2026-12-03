@@ -61,7 +61,7 @@ REFERENCE = Path(__file__).resolve().parent / "gate_driver_core.ref.spice"
 MAKE_REFERENCE = Path(__file__).resolve().parent / "make_reference.py"
 
 
-def _build_request(*, gds_path: Path, reports_dir: Path, reference: Path, deck: str, top: str) -> dict:
+def build_request(*, gds_path: Path, reports_dir: Path, reference: Path, deck: str, top: str) -> dict:
     """Build the ``klt lvs`` request document.
 
     `klt lvs` resolves every relative path inside a request document against
@@ -152,7 +152,7 @@ def main() -> int:
     (stage / f"{record_id}.extract.json").write_text(extract_proc.stdout)
 
     # 3. Compare.
-    request = _build_request(
+    request = build_request(
         gds_path=gds_path,
         reports_dir=stage,
         reference=args.reference,
@@ -170,14 +170,12 @@ def main() -> int:
         )
     except klt_report.KltRunError:
         return 1
-    (stage / f"{record_id}.lvs.txt").write_text(lvs.text)
-    manifest = signoff_store.store_or_exit(
-        stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
-        name_prefix=str(reports_dir.relative_to(REPO_ROOT)),
+    # The json envelope is committed only after the store succeeded
+    # (check_tier_report.py reads it).
+    manifest, json_path = signoff_store.store_report(
+        lvs, stage=stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
+        reports_dir=reports_dir, suffix="lvs",
     )
-    # Committed only after the store succeeded (check_tier_report.py reads it).
-    reports_dir.mkdir(parents=True, exist_ok=True)
-    (reports_dir / f"{record_id}.lvs.json").write_text(lvs.json)
 
     extract_payload = json.loads(extract_proc.stdout)
     lvs_payload = lvs.payload
@@ -191,7 +189,7 @@ def main() -> int:
     print(f"nets matched     : {lvs_payload['counts']['nets']['matched']} / "
           f"{lvs_payload['counts']['nets']['reference']}")
     print(f"manifest         : {manifest.relative_to(REPO_ROOT)}")
-    print(f"report (json)    : {(reports_dir / f'{record_id}.lvs.json').relative_to(REPO_ROOT)}")
+    print(f"report (json)    : {json_path.relative_to(REPO_ROOT)}")
     return 0
 
 

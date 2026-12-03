@@ -48,6 +48,7 @@ import mismatch_body_fixture as fixture  # noqa: E402
 from harness import campaign  # noqa: E402
 from harness import cli as harness_cli  # noqa: E402
 from harness import corners as corners_mod  # noqa: E402
+from harness import report as harness_report  # noqa: E402
 from harness import runner as harness_runner  # noqa: E402
 from harness.corners import CORNERS, PvtPoint, Rail  # noqa: E402
 from harness.montecarlo import CONTROL_SAMPLE, MismatchSample, sample_seed  # noqa: E402
@@ -180,8 +181,13 @@ class StubRunner:
         return results
 
 
-class RunPointCampaignTests(unittest.TestCase):
-    """The ratified three-leg negative control + derived-seed draw structure."""
+class _StubRunnerCase(unittest.TestCase):
+    """Installs `StubRunner` over `runner.run_point`/`run_samples` for one test.
+
+    Every class that drives the Testbench-based campaign driver stops it at
+    the same boundary, so the patch/restore pair is wired once here; a
+    subclass reads `self.stub` for the calls the driver made.
+    """
 
     def setUp(self):
         self.stub = StubRunner()
@@ -192,6 +198,10 @@ class RunPointCampaignTests(unittest.TestCase):
 
     def _restore(self):
         harness_runner.run_point, harness_runner.run_samples = self._saved
+
+
+class RunPointCampaignTests(_StubRunnerCase):
+    """The ratified three-leg negative control + derived-seed draw structure."""
 
     def _run(self, index=3, n_samples=4, outcome_cls=campaign.PointOutcome):
         seen = []
@@ -317,7 +327,7 @@ class RunDevicePointCampaignTests(unittest.TestCase):
         )
 
 
-class SharedSeedPolicyTests(unittest.TestCase):
+class SharedSeedPolicyTests(_StubRunnerCase):
     """Both drivers derive one PVT point's seeds from a single shared plan
     (issue #578): whichever execution layer ran the point, a record must be
     able to reproduce any draw it cites from the same `base_seed`, `index`
@@ -325,16 +335,6 @@ class SharedSeedPolicyTests(unittest.TestCase):
     pin -- it exercises the one argument the module default hides."""
 
     OFFSET = 123_456  # deliberately not campaign.CONTROL_SEED_OFFSET
-
-    def setUp(self):
-        self.stub = StubRunner()
-        self._saved = (harness_runner.run_point, harness_runner.run_samples)
-        harness_runner.run_point = self.stub.run_point
-        harness_runner.run_samples = self.stub.run_samples
-        self.addCleanup(self._restore)
-
-    def _restore(self):
-        harness_runner.run_point, harness_runner.run_samples = self._saved
 
     def test_both_drivers_seed_a_point_identically(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -440,6 +440,30 @@ class FormatterTests(unittest.TestCase):
         self.assertEqual(campaign.mv(-0.00266), "-2.660")
         self.assertEqual(campaign.mv(None), "n/a")
 
+    def test_campaign_sigfig_is_the_report_formatter_re_exported(self):
+        # One implementation (issue #640): `campaign` re-exports `report.sigfig`
+        # rather than carrying a second copy of the same formatting rule.
+        self.assertIs(campaign.sigfig, harness_report.sigfig)
+        self.assertIn("sigfig", campaign.__all__)
+
+    def test_report_fmt_is_sigfig_at_six_digits(self):
+        # `report._fmt` used to hardcode the 6-digit branch; it must now
+        # delegate, and keep every byte `report.py`/`cli.py` ever printed.
+        for value in (None, 6.002661234, 1.2345e-06, 0.0, -0.0025, 123456.7,
+                      42, "vout", 5.5, 1e5, 999.999):
+            with self.subTest(value=value):
+                self.assertEqual(harness_report._fmt(value), harness_report.sigfig(value))
+                self.assertEqual(harness_report._fmt(value), harness_report.sigfig(value, 6))
+
+    def test_report_sigfig_matches_the_former_campaign_copy(self):
+        # The literal strings the old `campaign.sigfig` tests pinned.
+        self.assertEqual(harness_report.sigfig(6.002661234), "6.00266")
+        self.assertEqual(harness_report.sigfig(6.002661234, 10), "6.002661234")
+        self.assertEqual(harness_report.sigfig(1.2345e-06), "1.234500e-06")
+        self.assertEqual(harness_report.sigfig(None), "n/a")
+        self.assertEqual(harness_report.sigfig(1.5e5), "1.500000e+05")
+        self.assertEqual(harness_report.sigfig(7), "7")
+
 
 class LogHeaderTests(unittest.TestCase):
     """The provenance banner prepended to every committed corner log."""
@@ -500,6 +524,125 @@ class LogHeaderTests(unittest.TestCase):
             f"* mismatch  : sw_stat_mismatch=0 (sample {CONTROL_SAMPLE}), "
             "sw_stat_global=0\n",
             header,
+        )
+
+    def test_draw_mismatch_lines_record_the_switch_the_sample_and_the_seed(self):
+        # The two-line MC draw block both `campaign.log_header` and the ronw
+        # runner's `write_logs` prepend, maintained once (issue #640).
+        self.assertEqual(
+            campaign.draw_mismatch_lines(MismatchSample(sample=7, seed=12345)),
+            "* mismatch  : sw_stat_mismatch=1 (sample 7), sw_stat_global=0\n"
+            "* seed      : 12345\n",
+        )
+        self.assertEqual(
+            campaign.draw_mismatch_lines(MismatchSample(sample=CONTROL_SAMPLE, seed=9)),
+            f"* mismatch  : sw_stat_mismatch=0 (sample {CONTROL_SAMPLE}), "
+            "sw_stat_global=0\n"
+            "* seed      : 9\n",
+        )
+        self.assertIn("draw_mismatch_lines", campaign.__all__)
+
+
+class LogBannerTests(unittest.TestCase):
+    """`report.log_banner` is the one provenance frame every committed corner
+    log opens with (issue #640): `report.device_log_header`,
+    `campaign._log_banner` and the ronw runner's `_header` all render through
+    it, so the record-id / testbench / pdk / ngspice / UTC stamp lines cannot
+    drift apart between the device, testbench and deck-only flavours.
+    """
+
+    def test_frame_is_exact(self):
+        self.assertEqual(
+            harness_report.log_banner(
+                record="20260102-030405-abcdef0",
+                testbench="fake_tb.spice",
+                body="* corner    : tt_27c\n* temp      : 27 C\n",
+                pdk=_PDK,
+                ngspice="ngspice-46",
+                stamp=_STAMP,
+            ),
+            "* ====================================================================\n"
+            "* record-id : 20260102-030405-abcdef0\n"
+            "* testbench : fake_tb.spice\n"
+            "* corner    : tt_27c\n"
+            "* temp      : 27 C\n"
+            "* pdk       : gf180mcuD (/nonexistent/gf180mcuD)\n"
+            "* ngspice   : ngspice-46\n"
+            "* run (UTC) : 2026-01-02T03:04:05Z\n"
+            "* ====================================================================\n",
+        )
+
+    def test_frame_closes_cleanly_over_an_empty_body(self):
+        header = harness_report.log_banner(
+            record="r", testbench="t", body="", pdk=_PDK, ngspice="n", stamp=_STAMP,
+        )
+        self.assertEqual(
+            header.splitlines(),
+            [
+                "* ====================================================================",
+                "* record-id : r",
+                "* testbench : t",
+                "* pdk       : gf180mcuD (/nonexistent/gf180mcuD)",
+                "* ngspice   : n",
+                "* run (UTC) : 2026-01-02T03:04:05Z",
+                "* ====================================================================",
+            ],
+        )
+
+    def test_device_log_header_is_the_frame_with_the_device_body(self):
+        deck = SIM_DIR / "fake-experiment" / "testbench" / "fake_tb.spice"
+        header = harness_report.device_log_header(
+            _PDK, deck, "tt", 27.0, "20260102-030405-abcdef0", _STAMP, "ngspice-46",
+        )
+        self.assertEqual(
+            header,
+            harness_report.log_banner(
+                record="20260102-030405-abcdef0",
+                testbench="fake_tb.spice",
+                body=(
+                    "* corner    : tt\n"
+                    "* temp      : 27 C\n"
+                    "* supply    : n/a (no supply rail in this device-level testbench)\n"
+                ),
+                pdk=_PDK,
+                ngspice="ngspice-46",
+                stamp=_STAMP,
+            ),
+        )
+        # ... and still the exact bytes `run_device_main` has always written.
+        self.assertEqual(
+            header,
+            "* ====================================================================\n"
+            "* record-id : 20260102-030405-abcdef0\n"
+            "* testbench : fake_tb.spice\n"
+            "* corner    : tt\n"
+            "* temp      : 27 C\n"
+            "* supply    : n/a (no supply rail in this device-level testbench)\n"
+            "* pdk       : gf180mcuD (/nonexistent/gf180mcuD)\n"
+            "* ngspice   : ngspice-46\n"
+            "* run (UTC) : 2026-01-02T03:04:05Z\n"
+            "* ====================================================================\n",
+        )
+
+    def test_campaign_banner_is_the_frame_with_the_testbench_body(self):
+        banner = campaign._log_banner(
+            _PDK, _TB, _POINT, "20260102-030405-abcdef0", _STAMP, "ngspice-46",
+            source_experiment="fake-experiment", body="* mismatch  : x\n",
+        )
+        self.assertEqual(
+            banner,
+            harness_report.log_banner(
+                record="20260102-030405-abcdef0",
+                testbench="sim/fake-experiment/testbench/fake_tb.spice",
+                body=(
+                    f"* dut       : {_TB.dut_path} ({_TB.dut_provenance_class})\n"
+                    "* corner    : tt_27c_vdrv5p00v\n"
+                    "* mismatch  : x\n"
+                ),
+                pdk=_PDK,
+                ngspice="ngspice-46",
+                stamp=_STAMP,
+            ),
         )
 
 
@@ -567,6 +710,112 @@ class EvidenceWriterTests(unittest.TestCase):
                 source_experiment="fake-experiment", worst=None,
             )
             self.assertEqual(len(list((Path(tmp) / "rec").iterdir())), 3)
+
+    # -- the `ronw` runner's own log writer (issue #634) --------------------
+    #
+    # `write_outcome_logs` assumes a `Testbench` and a supply rail, so the
+    # device-level `ronw` runner keeps its own banner -- but its writes go
+    # through the same `campaign.write_log`. This writer had no unit test: its
+    # bytes were only ever checked by being committed. Pin the filenames and
+    # the exact bytes so a rerouted write or a reformatted banner cannot land
+    # in the evidence tree looking like a new measurement.
+
+    RONW_RECORD = "20260102-030405-abcdef0"
+    #: The per-log banner's one varying block, for the baseline and the
+    #: seed-A control; the worst draw's block is spelled out where it is used.
+    RONW_BASELINE_BLOCK = (
+        "* mismatch  : none -- plain deck (sw_stat_mismatch=0 by the "
+        "gf180mcu design.ngspice default). This is negative-control leg "
+        "1: the zero-sigma control logged alongside it must match this "
+        "run exactly.\n"
+    )
+    RONW_CONTROL_BLOCK = (
+        "* mismatch  : sw_stat_mismatch=0 (sample 0), sw_stat_global=0\n"
+        "* seed      : 11\n"
+    )
+
+    def _ronw_outcome(self, module, *, converged):
+        """A `ronw` `PointOutcome` at the grid's first point (`tt`, -40 C),
+        every leg's raw output distinct so a log written from the wrong leg
+        shows. `converged=False`: every draw failed, so there is no worst."""
+        corner, temp = module.GRID[0]
+        point = module.DevicePoint(corner=corner, temp_c=temp)
+
+        def leg(sample, seed, value):
+            status = "failed" if value is None else "ok"
+            return (MismatchSample(sample=sample, seed=seed), PointResult(
+                point=point, status=status,
+                measurements={"ronw_n06_3.6": value} if value is not None else {},
+                seconds=0.0, message="" if value is not None else "aborted",
+                output=f"raw: sample {sample} seed {seed}\n" if value is not None else "aborted\n",
+            ))
+
+        baseline = PointResult(
+            point=point, status="ok", measurements={"ronw_n06_3.6": 2.0}, seconds=0.0,
+            message="", output="raw: baseline\n",
+        )
+        draws = (
+            [leg(1, 101, 2.1), leg(2, 102, 2.3), leg(3, 103, 2.2)]
+            if converged else [leg(1, 101, None), leg(2, 102, None)]
+        )
+        return module.PointOutcome(
+            point, baseline, [leg(CONTROL_SAMPLE, 11, 2.0), leg(CONTROL_SAMPLE, 12, 2.0)], draws
+        )
+
+    def _write_ronw_logs(self, *, converged):
+        """`write_logs` over `_ronw_outcome`, as `{filename: text-on-disk}`."""
+        module = fixture.load_ronw()
+        outcome = self._ronw_outcome(module, converged=converged)
+        with tempfile.TemporaryDirectory() as tmp:
+            module.write_logs(Path(tmp), self.RONW_RECORD, _STAMP, _PDK, _NGSPICE, outcome)
+            return {
+                path.name: path.read_text(encoding="utf-8")
+                for path in (Path(tmp) / self.RONW_RECORD).iterdir()
+            }
+
+    def _ronw_banner(self, corner_id, block):
+        return (
+            "* ====================================================================\n"
+            f"* record-id : {self.RONW_RECORD}\n"
+            "* testbench : tb_low_side_power_switch.spice "
+            "(sim/low-side-power-switch, reused verbatim)\n"
+            f"* corner    : {corner_id}\n"
+            "* supply    : n/a (no supply rail in this device-level testbench)\n"
+            f"{block}"
+            f"* pdk       : {_PDK.variant} ({_PDK.path})\n"
+            f"* ngspice   : {_NGSPICE}\n"
+            "* run (UTC) : 2026-01-02T03:04:05Z\n"
+            "* ====================================================================\n"
+        )
+
+    def test_ronw_write_logs_writes_the_baseline_control_and_worst_draw(self):
+        logs = self._write_ronw_logs(converged=True)
+        # Exactly three: the seed-B control is byte-identical to seed-A and
+        # only the CSV sidecar carries both seeds. The worst draw is singled
+        # out on the primary row (`ronw_n06_3.6`), here sample 2.
+        self.assertEqual(logs, {
+            "tt_-40c_nosupply.log":
+                self._ronw_banner("tt_-40c_nosupply", self.RONW_BASELINE_BLOCK)
+                + "raw: baseline\n",
+            "tt_mc0000_-40c_nosupply.log":
+                self._ronw_banner("tt_mc0000_-40c_nosupply", self.RONW_CONTROL_BLOCK)
+                + "raw: sample 0 seed 11\n",
+            "tt_mc0002_-40c_nosupply.log":
+                self._ronw_banner(
+                    "tt_mc0002_-40c_nosupply",
+                    "* mismatch  : sw_stat_mismatch=1 (sample 2), sw_stat_global=0\n"
+                    "* seed      : 102\n",
+                ) + "raw: sample 2 seed 102\n",
+        })
+
+    def test_ronw_write_logs_without_a_worst_draw_skips_it(self):
+        logs = self._write_ronw_logs(converged=False)
+        converged = self._write_ronw_logs(converged=True)
+        self.assertEqual(sorted(logs), ["tt_-40c_nosupply.log", "tt_mc0000_-40c_nosupply.log"])
+        # ... and the two legs that do exist are byte-identical to a
+        # converged point's: no "no worst draw" wording creeps in.
+        for name, text in logs.items():
+            self.assertEqual(text, converged[name], name)
 
 
 class RecordBodyGoldenTests(unittest.TestCase):
@@ -937,6 +1186,57 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
 
 
 class RecordSectionHelperTests(unittest.TestCase):
+    def test_statistical_convention_counts_actual_draws_and_completes_reference(self):
+        outcomes = [_outcome([5.1, 5.2], statuses=["ok", "failed"]), _outcome([5.3])]
+        line, drawn, converged = campaign.statistical_convention_line(
+            outcomes, n_samples=2, base_seed=73, source_experiment="source",
+            reference_record="ref", dash="—", detail="Per-draw detail.",
+            reference_suffix="'s raw value.",
+        )
+        self.assertEqual((drawn, converged), (3, 2))
+        self.assertIn("N = 2 independent draws per PVT point, 2 PVT point(s), 3 mismatch samples", line)
+        self.assertIn("1 of 3 draws did not converge and is excluded", line)
+        self.assertIn("3 σ corner pull**; Per-draw detail. `sw_stat_global = 0`", line)
+        self.assertIn("`seed = 73 + point_index", line)
+        self.assertTrue(line.endswith("`sim/source/records/ref.md`'s raw value."))
+
+    def test_run_budget_includes_two_controls_and_a_baseline_per_point(self):
+        self.assertEqual(
+            campaign.run_budget_line(3, 4, 100, scope="full grid", dash="—"),
+            "  - 3 PVT point(s) (full grid), each carrying 4 Monte Carlo mismatch draws "
+            "plus 2 zero-sigma controls and 1 plain-deck baseline — 21 ngspice runs, 1.7 min wall.",
+        )
+
+    def test_netlist_provenance_includes_both_hashes_and_runner_detail(self):
+        self.assertEqual(
+            campaign.netlist_provenance_line(
+                fixture.TB, source_experiment="source", reference_record="ref",
+                dash="--", detail=", with the same stimulus.",
+            ),
+            f"- **Netlist provenance**: design -- DUT `design/fake.spice` (sha256 `{'d' * 64}`), "
+            f"driven by `sim/source/testbench/fake_tb.spice` (sha256 `{'n' * 64}`) -- "
+            "byte-for-byte the testbench and netlist that produced `ref`, loaded through its own "
+            "`tb.json` rather than copied, with the same stimulus.",
+        )
+
+    def test_verdict_control_tail_distinguishes_measured_and_skipped_references(self):
+        for ok, delta, note, reference in (
+            (True, 2.7e-6, " Partial coverage.", "Measured 3 µV. Partial coverage."),
+            (False, 0.0, "", "Measured 0 µV."),
+            (True, None, " Skipped.", "Skipped."),
+        ):
+            with self.subTest(control_ok=ok, delta=delta):
+                self.assertEqual(
+                    campaign.verdict_control_tail(
+                        control_ok=ok, worst_ref_delta=delta,
+                        residual_clause="Measured {residual}.", ref_note=note,
+                    ),
+                    "The three-leg deterministic negative control holds at "
+                    f"{'every' if ok else '**not every**'} PVT point (baseline = seed-A control "
+                    f"= seed-B control, bit-for-bit, on every measurement). {reference} "
+                    "No ratified bound is amended by this record.",
+                )
+
     def test_dropped_note_pluralises_and_reports_none(self):
         self.assertEqual(campaign.dropped_note(10, 10, "--"), " All 10 draws converged; none is excluded.")
         one = campaign.dropped_note(10, 9, "--")
@@ -1004,6 +1304,85 @@ class RecordSectionHelperTests(unittest.TestCase):
         self.assertIn("| 0.123457 |", rows[0])
         self.assertIn("| +1.234 |", rows[0])
 
+    def test_distribution_table_rows_pins_the_ten_column_row(self):
+        # The `IN_DRV` flavour (issue #640): metric = ceiling - peak, bound is
+        # a floor on the margin. Every cell byte-identical to the loop the
+        # indrv and inb runners each used to carry.
+        outcome = _outcome([5.1, 5.3, 5.2], control=5.0)
+        rows, worst = campaign.distribution_table_rows(
+            [outcome], "vout",
+            metric_of=lambda hi: 6.0 - hi,
+            within_of=lambda metric: metric >= -0.01,
+        )
+        self.assertEqual(rows, [
+            "  | `tt_27c_vdrv5p00v` | 3/3 | 5 | 5.2 | 100.0000 | 5.1 | 5.3 "
+            "| +700.000 | +300.000 | PASS |"
+        ])
+        self.assertIs(worst[0], outcome)
+        self.assertEqual(worst[1], 5.3)
+        self.assertAlmostEqual(worst[2], 0.7)
+
+    def test_distribution_table_rows_honours_a_bound_that_fails(self):
+        rows, worst = campaign.distribution_table_rows(
+            [_outcome([5.99, 5.5])], "vout",
+            metric_of=lambda hi: 6.0 - hi,
+            within_of=lambda metric: metric >= 0.05,
+        )
+        self.assertIn("| **FAIL** |", rows[0])
+        self.assertAlmostEqual(worst[2], 0.01)
+
+    def test_distribution_table_rows_over_rail_flavour_passes_a_ceiling_bound(self):
+        # The `inb` flavour: metric = peak - rail, bound is a ceiling.
+        rows, worst = campaign.distribution_table_rows(
+            [_outcome([3.31, 3.32], control=3.3)], "vout",
+            metric_of=lambda hi: hi - 3.3,
+            within_of=lambda metric: metric <= 0.04,
+        )
+        self.assertIn("| PASS |", rows[0])
+        self.assertIn("| 2/2 | 3.3 | 3.315 | 7.0711 | 3.31 | 3.32 | +20.000 | +20.000 | PASS |", rows[0])
+        self.assertAlmostEqual(worst[2], 3.32 - 3.3)
+
+    def test_distribution_table_rows_reports_a_no_data_point(self):
+        empty = _outcome([], control=5.0)
+        rows, worst = campaign.distribution_table_rows(
+            [empty], "vout", metric_of=lambda hi: 6.0 - hi, within_of=lambda m: True,
+        )
+        self.assertEqual(
+            rows, ["  | `tt_27c_vdrv5p00v` | 0/0 | 5 | no data | | | | | | |"]
+        )
+        # A point with nothing to measure is never the worst draw.
+        self.assertIsNone(worst)
+
+    def test_distribution_table_rows_counts_only_converged_draws(self):
+        # One of two draws did not converge: it is excluded from every
+        # statistic and disclosed by the `draws used` cell, never dropped.
+        rows, worst = campaign.distribution_table_rows(
+            [_outcome([5.1, 5.9], statuses=["ok", "failed"])], "vout",
+            metric_of=lambda hi: 6.0 - hi, within_of=lambda m: True,
+        )
+        self.assertIn("| 1/2 | 5 | 5.1 | 0.0000 | 5.1 | 5.1 |", rows[0])
+        self.assertEqual(worst[1], 5.1)
+
+    def test_distribution_table_rows_selects_the_highest_peak_across_points(self):
+        low = _outcome([5.1, 5.2])
+        high = _outcome([5.8, 5.9])
+        rows, worst = campaign.distribution_table_rows(
+            [low, high], "vout", metric_of=lambda hi: 6.0 - hi, within_of=lambda m: True,
+        )
+        self.assertEqual(len(rows), 2)
+        self.assertIs(worst[0], high)
+        self.assertEqual(worst[1], 5.9)
+
+    def test_distribution_table_rows_with_no_outcomes_has_no_worst(self):
+        rows, worst = campaign.distribution_table_rows(
+            [], "vout", metric_of=lambda hi: hi, within_of=lambda m: True
+        )
+        self.assertEqual(rows, [])
+        self.assertIsNone(worst)
+
+    def test_distribution_table_rows_is_exported(self):
+        self.assertIn("distribution_table_rows", campaign.__all__)
+
     def test_reference_coverage_note_is_silent_only_when_complete(self):
         self.assertEqual(campaign.reference_coverage_note("rec", 3, 3, "--"), "")
         none_ran = campaign.reference_coverage_note("rec", 0, 3, "--")
@@ -1037,7 +1416,56 @@ class RecordSectionHelperTests(unittest.TestCase):
         self.assertIn("None -- all 1 mismatch draws completed", "\n".join(none))
 
 
-class RunEnvelopeTests(unittest.TestCase):
+class _PatchedEnvCase(unittest.TestCase):
+    """Shared fixture for the driver tests: a scratch repo root, the
+    outside-world stubs every driver head touches, and the recorders the
+    assertions read back.
+
+    `RunEnvelopeTests`, `RunDeviceMainTests` and `CliDisclosureTests` all stop
+    their driver at the same boundary -- PDK/ngspice discovery, the
+    evidence-store entry points, git provenance and the record-id mint -- so
+    the patch/restore wiring, the fake git provenance and the commit recorder
+    live here once. A subclass builds its layout off `self.root`, then hands
+    `_patch` the `(module, name, replacement)` entries it needs. `dirty` is
+    read when the fake is *called*, so a test can flip it first.
+    """
+
+    RECORD = "20260102-030405-abc1234"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.dirty = False
+        self.preflighted = []
+        self.committed = []
+
+    def _patch(self, patches):
+        """Swap each ``(module, name, replacement)``; restored on cleanup."""
+        for module, name, replacement in patches:
+            saved = getattr(module, name)
+            setattr(module, name, replacement)
+            self.addCleanup(setattr, module, name, saved)
+
+    def _fake_git(self, repo_root):
+        return {
+            "commit": "abc1234" + "0" * 33, "short": "abc1234",
+            "branch": "main", "dirty": self.dirty,
+        }
+
+    def _record_commit(
+        self, stage, *, repo_root, bench, rid, record_text, record_path
+    ):
+        """Stands in for `evidence_store.commit_run_or_exit`. A subclass that
+        patches it in defines `MANIFEST`, the path this hands back."""
+        self.committed.append({
+            "stage": stage, "repo_root": repo_root, "bench": bench,
+            "rid": rid, "record_text": record_text, "record_path": record_path,
+        })
+        return self.MANIFEST
+
+
+class RunEnvelopeTests(_PatchedEnvCase):
     """The shared run envelope: `campaign.start_run` / `finish_run` (issue #483).
 
     The head and tail every recorded run's `main()` shares: the
@@ -1049,46 +1477,22 @@ class RunEnvelopeTests(unittest.TestCase):
     stubs it.
     """
 
-    RECORD = "20260102-030405-abc1234"
     MANIFEST = Path("sim/.evidence/manifests/fake-envelope/fake.json")
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        super().setUp()
         self.here = self.root / "sim" / "fake-envelope"
         (self.here / "records").mkdir(parents=True)
         self.stage = self.root / "stage"
         self.stage.mkdir()
-
-        self.dirty = False
-        self.preflighted = []
-        self.committed = []
-
-        def _commit(stage, *, repo_root, bench, rid, record_text, record_path):
-            self.committed.append({
-                "stage": stage, "repo_root": repo_root, "bench": bench,
-                "rid": rid, "record_text": record_text, "record_path": record_path,
-            })
-            return self.MANIFEST
-
-        def _git(repo_root):
-            return {
-                "commit": "abc1234" + "0" * 33, "short": "abc1234",
-                "branch": "main", "dirty": self.dirty,
-            }
-
-        for module, name, replacement in (
+        self._patch((
             (campaign.harness_pdk, "find_pdk", lambda: _PDK),
             (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
             (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
-            (campaign.evidence_store, "commit_run_or_exit", _commit),
-            (campaign.report, "git_provenance", _git),
+            (campaign.evidence_store, "commit_run_or_exit", self._record_commit),
+            (campaign.report, "git_provenance", self._fake_git),
             (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
-        ):
-            saved = getattr(module, name)
-            setattr(module, name, replacement)
-            self.addCleanup(setattr, module, name, saved)
+        ))
 
     def _start(self, *argv, **kwargs):
         buf = io.StringIO()
@@ -1184,7 +1588,7 @@ class RunEnvelopeTests(unittest.TestCase):
         self.assertNotIn("anomalies", out)
 
 
-class RunDeviceMainTests(unittest.TestCase):
+class RunDeviceMainTests(_PatchedEnvCase):
     """The device-characterization runners' shared `main()` (issue #450).
 
     `sim/device-mv-fet`, `sim/low-side-power-switch` and
@@ -1202,13 +1606,10 @@ class RunDeviceMainTests(unittest.TestCase):
     `run_low_side_power_switch.py`.
     """
 
-    RECORD = "20260102-030405-abc1234"
     MANIFEST = Path("sim/.evidence/manifests/fake-device/fake.json")
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        super().setUp()
         self.here = self.root / "sim" / "fake-device"
         (self.here / "records").mkdir(parents=True)
         self.stage = self.root / "stage"
@@ -1216,39 +1617,15 @@ class RunDeviceMainTests(unittest.TestCase):
         self.deck = self.here / "testbench" / "tb_fake.spice"
         self.deck.parent.mkdir(parents=True)
         self.deck.write_text("* fake device deck\n.end\n", encoding="utf-8")
-
-        self.dirty = False
-        self.preflighted = []
-        self.committed = []
-
-        def _stage_dir(repo_root, bench, rid):
-            return self.stage
-
-        def _commit(stage, *, repo_root, bench, rid, record_text, record_path):
-            self.committed.append({
-                "stage": stage, "repo_root": repo_root, "bench": bench,
-                "rid": rid, "record_text": record_text, "record_path": record_path,
-            })
-            return self.MANIFEST
-
-        def _git(repo_root):
-            return {
-                "commit": "abc1234" + "0" * 33, "short": "abc1234",
-                "branch": "main", "dirty": self.dirty,
-            }
-
-        for module, name, replacement in (
+        self._patch((
             (campaign.harness_pdk, "find_pdk", lambda: _PDK),
             (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
             (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
-            (campaign.evidence_store, "stage_dir", _stage_dir),
-            (campaign.evidence_store, "commit_run_or_exit", _commit),
-            (campaign.report, "git_provenance", _git),
+            (campaign.evidence_store, "stage_dir", lambda *a, **k: self.stage),
+            (campaign.evidence_store, "commit_run_or_exit", self._record_commit),
+            (campaign.report, "git_provenance", self._fake_git),
             (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
-        ):
-            saved = getattr(module, name)
-            setattr(module, name, replacement)
-            self.addCleanup(setattr, module, name, saved)
+        ))
 
     def _run(self, **overrides):
         """Drive `run_device_main` over a 2x2 grid; return what it did."""
@@ -1461,7 +1838,7 @@ class RunnerHookSmokeTests(unittest.TestCase):
         )
 
 
-class CliDisclosureTests(unittest.TestCase):
+class CliDisclosureTests(_PatchedEnvCase):
     """`run_corners.py` discloses a dirty input tree like the envelope (#541).
 
     `harness/cli.py` does not sit on the envelope (measured, issue #541: its
@@ -1473,21 +1850,9 @@ class CliDisclosureTests(unittest.TestCase):
     and returns -- so the assertion only sees what the head printed.
     """
 
-    RECORD = "20260102-030405-abc1234"
-
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        super().setUp()
         (self.root / "records").mkdir()
-        self.dirty = False
-        self.preflighted = []
-
-        def _git(repo_root):
-            return {
-                "commit": "abc1234" + "0" * 33, "short": "abc1234",
-                "branch": "main", "dirty": self.dirty,
-            }
 
         fake_tb = SimpleNamespace(
             corners=["tt"], temperatures_c=[27.0],
@@ -1499,22 +1864,19 @@ class CliDisclosureTests(unittest.TestCase):
         def _run_grid(*args, **kwargs):
             raise harness_runner.NgspiceMissing("stub: no ngspice in this test")
 
-        for module, name, replacement in (
+        self._patch((
             (harness_cli, "_resolve_tb_path", lambda argument: self.root / "tb"),
             (harness_cli.tb_mod, "load", lambda *a, **k: fake_tb),
             (harness_cli, "find_pdk", lambda: SimpleNamespace()),
             (harness_cli.runner, "ngspice_version", lambda: "ngspice stub"),
             (harness_cli.report, "matrix_conformance",
              lambda tb, points: {"full": True, "missing": []}),
-            (harness_cli.report, "git_provenance", _git),
+            (harness_cli.report, "git_provenance", self._fake_git),
             (harness_cli.report, "allocate_record_id", lambda *a, **k: self.RECORD),
             (harness_cli.evidence_store, "preflight_or_exit", self.preflighted.append),
             (harness_cli.evidence_store, "stage_dir", lambda *a, **k: self.root / "stage"),
             (harness_cli.runner, "run_grid", _run_grid),
-        ):
-            saved = getattr(module, name)
-            setattr(module, name, replacement)
-            self.addCleanup(setattr, module, name, saved)
+        ))
 
     def _run(self, *extra):
         buf, err = io.StringIO(), io.StringIO()

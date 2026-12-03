@@ -99,17 +99,10 @@ def main() -> int:
     # The text twin is stored. The json envelope is what the tier report cites
     # from the tree, so it is committed -- but only after the store succeeded.
     stage = signoff_store.stage_dir(REPO_ROOT, bench, record_id)
-    (stage / f"{record_id}.drc.txt").write_text(report.text)
-    json_path = (stage if args.store_envelope else reports_dir) / f"{record_id}.drc.json"
-    if args.store_envelope:
-        json_path.write_text(report.json)
-    manifest = signoff_store.store_or_exit(
-        stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
-        name_prefix=str(reports_dir.relative_to(REPO_ROOT)),
+    manifest, json_path = signoff_store.store_report(
+        report, stage=stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
+        reports_dir=reports_dir, suffix="drc", store_envelope=args.store_envelope,
     )
-    if not args.store_envelope:
-        reports_dir.mkdir(parents=True, exist_ok=True)
-        json_path.write_text(report.json)
 
     payload = report.payload
     print(f"record id      : {record_id}")

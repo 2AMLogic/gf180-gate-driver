@@ -26,7 +26,7 @@ have no ratified exception (issue #378).
 The process axis and the engine/models/batch/options envelope are not defined
 here: both come from sim/harness/klt_request.py, which derives the five MOS
 corner bundles from the harness's own corners.CORNERS (issue #441). Only what
-is specific to this testbench -- netlist, analysis, measurements, the sharded
+is specific to this testbench -- netlist, analysis, UVLO probes, the sharded
 corner matrices -- lives in this file. sim/test_gen_requests.py pins that every
 generator still reproduces its committed request bytes.
 """
@@ -37,36 +37,25 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
+from harness.klt_drive import drive_measurements  # noqa: E402
 
 
 def measurements(tpd_max, ipk_source_min, ipk_sink_min):
-    meas = []
-
-    def add(name, row, unit, limits, **form):
-        entry = {"name": name, "unit": unit, "spec_row": row, **form}
-        if limits:
-            entry["limits"] = limits
-        meas.append(entry)
-
-    rise = ".meas tran trise_s TRIG v(vout_n) VAL=0.1 RISE=1 TARG v(vout_n) VAL=0.9 RISE=1"
-    fall = ".meas tran tfall_s TRIG v(vout_n) VAL=0.9 FALL=1 TARG v(vout_n) VAL=0.1 FALL=1"
-    plh = ".meas tran tpdlh_s TRIG v(vin_n) VAL=0.5 RISE=1 TARG v(vout_n) VAL=0.5 RISE=1"
-    phl = ".meas tran tpdhl_s TRIG v(vin_n) VAL=0.5 FALL=1 TARG v(vout_n) VAL=0.5 FALL=1"
-    add("trise_s", "rise_fall_time", "s", {"max": 50e-9}, spice=rise)
-    add("tfall_s", "rise_fall_time", "s", {"max": 50e-9}, spice=fall)
-    add("tpdlh_s", "propagation_delay", "s", {"max": tpd_max}, spice=plh)
-    add("tpdhl_s", "propagation_delay", "s", {"max": tpd_max}, spice=phl)
-    add("ipeak_source_a", "peak_source_current", "A", {"min": ipk_source_min}, expr="vecmax(i(vimeas))")
-    add("ipeak_sink_a", "peak_sink_current", "A", {"min": ipk_sink_min}, expr="-vecmin(i(vimeas))")
     # UVLO end-to-end behaviour (decision record 0001 Decision 5): reported, not
     # graded -- the harness record scores these informational too, and the UVLO
     # trip points are an open finding (spec Sec.5, DR-0018), not a ratified bound.
-    add("uvlo_lockout_at_in_high", None, "V", None, spice=".meas tran uvlo_lockout_at_in_high FIND v(x3.lockout) AT=200n")
-    add("uvlo_vout_at_in_high_v", None, "V", None, spice=".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=200n")
-    for m in meas:
-        if m["spec_row"] is None:
-            del m["spec_row"]
-    return meas
+    return drive_measurements(tpd_max, ipk_source_min, ipk_sink_min) + [
+        {
+            "name": "uvlo_lockout_at_in_high",
+            "unit": "V",
+            "spice": ".meas tran uvlo_lockout_at_in_high FIND v(x3.lockout) AT=200n",
+        },
+        {
+            "name": "uvlo_vout_at_in_high_v",
+            "unit": "V",
+            "spice": ".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=200n",
+        },
+    ]
 
 
 def request(processes, temps, vlogic, vdrv, tpd_max, ipk_source_min, ipk_sink_min):

@@ -33,17 +33,18 @@ sibling ``status: match`` report until explained.
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import control_verdict  # noqa: E402
 import klt_env  # noqa: E402
 import klt_report  # noqa: E402
+import run_lvs  # noqa: E402
 import signoff_store  # noqa: E402
 
 BUILD_DIR = REPO_ROOT / "layout" / "build"
@@ -102,17 +103,8 @@ def main() -> int:
     bench = "layout-lvs-negative-control"
     record_id = signoff_store.new_record_id(REPO_ROOT, bench, REPORTS_DIR)
     stage = signoff_store.stage_dir(REPO_ROOT, bench, record_id)
-    request = {
-        "layout": {
-            "file": os.path.relpath(GDS, stage),
-            "deck": DECK,
-            "top": TOP,
-        },
-        "reference": {
-            "netlist": os.path.relpath(PERTURBED, stage),
-            "top": TOP,
-        },
-    }
+    request = run_lvs.build_request(
+        gds_path=GDS, reports_dir=stage, reference=PERTURBED, deck=DECK, top=TOP)
     request_path = stage / f"{record_id}.lvs-request.json"
     request_path.write_text(json.dumps(request, indent=2) + "\n")
     request_arg = str(request_path.relative_to(REPO_ROOT))
@@ -124,11 +116,9 @@ def main() -> int:
         )
     except klt_report.KltRunError:
         return 1
-    (stage / f"{record_id}.lvs.json").write_text(report.json)
-    (stage / f"{record_id}.lvs.txt").write_text(report.text)
-    manifest = signoff_store.store_or_exit(
-        stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
-        name_prefix=str(REPORTS_DIR.relative_to(REPO_ROOT)),
+    manifest, _json_path = signoff_store.store_report(
+        report, stage=stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
+        reports_dir=REPORTS_DIR, suffix="lvs", store_envelope=True,
     )
 
     payload = report.payload

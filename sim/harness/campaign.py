@@ -60,6 +60,7 @@ from . import runner as harness_runner
 from . import testbench as tb_mod
 from .corners import PvtPoint
 from .pdk import Pdk
+from .report import sigfig
 from .testbench import Testbench
 
 #: Offset of the second zero-sigma control's seed from the first. Two
@@ -166,6 +167,50 @@ def _point_seed_plan(
     return controls, draws
 
 
+def _run_point_legs(
+    point,
+    run_one,
+    run_draws,
+    progress,
+    *,
+    base_seed: int,
+    index: int,
+    n_samples: int,
+    outcome_cls: type[PointOutcome] = PointOutcome,
+    control_seed_offset: int = CONTROL_SEED_OFFSET,
+) -> PointOutcome:
+    """The three-leg skeleton `run_point_campaign` and
+    `run_device_point_campaign` share (decision record 0017).
+
+    Leg 1 is the plain `mc=None` baseline, leg 2 the two differently-seeded
+    zero-sigma controls, leg 3 the N derived-seed draws -- every seed from
+    `_point_seed_plan`, so a record reproduces any draw it cites without
+    knowing which execution layer ran the point. Only the *ways to run a
+    sample* differ between the two drivers, so they are what is
+    parameterized: `run_one(mc)` runs the baseline (`mc=None`) or one
+    control, and `run_draws(draws, progress)` runs the draw leg, reporting
+    each result to `progress` as it completes and returning `(mc, result)`
+    pairs in `draws` order.
+
+    The controls always go through `run_one` one at a time: they share a
+    corner-id by construction (both are sample 0), so a bad run must not
+    collide with the other's scratch deck/log names, and the second must be
+    a genuine independent re-parse.
+    """
+    baseline = run_one(None)
+    progress(baseline)
+
+    controls, draws = _point_seed_plan(base_seed, index, n_samples, control_seed_offset)
+
+    control_results = []
+    for control in controls:
+        result = run_one(control)
+        control_results.append((control, result))
+        progress(result)
+
+    return outcome_cls(point, baseline, control_results, run_draws(draws, progress))
+
+
 def run_point_campaign(
     tb: Testbench,
     pdk: Pdk,
@@ -188,39 +233,36 @@ def run_point_campaign(
     renumber it. `outcome_cls` lets a campaign carry its own
     :class:`PointOutcome` subclass through unchanged.
     """
-    # Leg 1: the plain harness deck (mc=None) -- byte-identical to what
-    # sim/run_corners.py generates -- re-run here so the control has a
-    # same-machine, same-ngspice reference to be exact against.
-    baseline = harness_runner.run_point(
-        tb, pdk, point, workdir / "baseline", keep_output=True
-    )
-    progress(baseline)
 
-    controls, draws = _point_seed_plan(
-        base_seed, index, n_samples, control_seed_offset
-    )
-
-    control_results = []
-    for control in controls:
-        # The two controls share a corner-id by construction (both are sample
-        # 0); run them one at a time so the scratch deck/log names cannot
-        # collide, and so the second is a genuine independent re-parse.
-        result = harness_runner.run_point(
+    def _run_one(mc):
+        if mc is None:
+            # Leg 1: the plain harness deck (mc=None) -- byte-identical to
+            # what sim/run_corners.py generates -- re-run here so the control
+            # has a same-machine, same-ngspice reference to be exact against.
+            return harness_runner.run_point(
+                tb, pdk, point, workdir / "baseline", keep_output=True
+            )
+        return harness_runner.run_point(
             tb,
             pdk,
-            mc_mod.mc_point(point, control),
-            workdir / f"ctrl-seed{control.seed}",
-            mc=control,
+            mc_mod.mc_point(point, mc),
+            workdir / f"ctrl-seed{mc.seed}",
+            mc=mc,
             keep_output=True,
         )
-        control_results.append((control, result))
-        progress(result)
 
-    pairs = [(mc_mod.mc_point(point, draw), draw) for draw in draws]
-    results = harness_runner.run_samples(
-        tb, pdk, pairs, workdir, jobs=jobs, on_result=progress
+    def _run_draws(draws, progress):
+        pairs = [(mc_mod.mc_point(point, draw), draw) for draw in draws]
+        results = harness_runner.run_samples(
+            tb, pdk, pairs, workdir, jobs=jobs, on_result=progress
+        )
+        return list(zip(draws, results))
+
+    return _run_point_legs(
+        point, _run_one, _run_draws, progress,
+        base_seed=base_seed, index=index, n_samples=n_samples,
+        outcome_cls=outcome_cls, control_seed_offset=control_seed_offset,
     )
-    return outcome_cls(point, baseline, control_results, list(zip(draws, results)))
 
 
 def run_device_point_campaign(
@@ -254,37 +296,27 @@ def run_device_point_campaign(
     this function never reads any of its other fields -- so a `PvtPoint` and
     a device-level equivalent (no supply rail) both work unchanged.
     """
-    baseline = run_sample(None)
-    progress(baseline)
 
-    controls, draws = _point_seed_plan(
-        base_seed, index, n_samples, control_seed_offset
+    def _run_draws(draws, progress):
+        def _do(mc: mc_mod.MismatchSample):
+            result = run_sample(mc)
+            progress(result)
+            return (mc, result)
+
+        if jobs > 1:
+            # ThreadPoolExecutor.map returns results in input order (not
+            # completion order), so the draw list stays index-aligned with its
+            # seeds regardless of how the threads actually interleave -- the same
+            # determinism guarantee run_samples gives the Testbench-based path.
+            with ThreadPoolExecutor(max_workers=jobs) as pool:
+                return list(pool.map(_do, draws))
+        return [_do(mc) for mc in draws]
+
+    return _run_point_legs(
+        point, run_sample, _run_draws, progress,
+        base_seed=base_seed, index=index, n_samples=n_samples,
+        outcome_cls=outcome_cls, control_seed_offset=control_seed_offset,
     )
-
-    control_results = []
-    for control in controls:
-        # Same reasoning as run_point_campaign: one at a time, so a bad run
-        # cannot collide with the other's scratch state.
-        result = run_sample(control)
-        control_results.append((control, result))
-        progress(result)
-
-    def _do(mc: mc_mod.MismatchSample):
-        result = run_sample(mc)
-        progress(result)
-        return (mc, result)
-
-    if jobs > 1:
-        # ThreadPoolExecutor.map returns results in input order (not
-        # completion order), so the draw list stays index-aligned with its
-        # seeds regardless of how the threads actually interleave -- the same
-        # determinism guarantee run_samples gives the Testbench-based path.
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            sample_results = list(pool.map(_do, draws))
-    else:
-        sample_results = [_do(mc) for mc in draws]
-
-    return outcome_cls(point, baseline, control_results, sample_results)
 
 
 # --------------------------------------------------------------------------
@@ -340,6 +372,40 @@ def write_log(
     return report.write_corner_log(corners_dir, record, corner_id, header, text)
 
 
+def _log_banner(
+    pdk: Pdk,
+    tb: Testbench,
+    point: PvtPoint,
+    record: str,
+    stamp,
+    ngspice: str,
+    *,
+    source_experiment: str,
+    body: str,
+) -> str:
+    """The provenance frame every committed mismatch log opens with.
+
+    The `Testbench`-side counterpart of `run_ronw_mismatch.py`'s `_header`
+    (which has no testbench or DUT to name): the DUT and corner lines, then
+    ``body`` -- the lines that differ per leg -- wrapped in the shared
+    `report.log_banner` frame so `baseline_log_header` and `log_header` cannot
+    drift apart. ``body`` is the whole `* mismatch  : ...` block, every line
+    newline-terminated.
+    """
+    return report.log_banner(
+        record=record,
+        testbench=f"sim/{source_experiment}/testbench/{tb.netlist.name}",
+        body=(
+            f"* dut       : {tb.dut_path} ({tb.dut_provenance_class})\n"
+            f"* corner    : {point.corner_id}\n"
+            f"{body}"
+        ),
+        pdk=pdk,
+        ngspice=ngspice,
+        stamp=stamp,
+    )
+
+
 def baseline_log_header(
     pdk: Pdk,
     tb: Testbench,
@@ -357,19 +423,29 @@ def baseline_log_header(
     lines, for a campaign that wants to say more about what the leg is for.
     """
     notes = "".join(f"*             {line}\n" for line in extra_note_lines)
+    return _log_banner(
+        pdk, tb, point, record, stamp, ngspice,
+        source_experiment=source_experiment,
+        body=(
+            "* mismatch  : none -- plain harness deck (runner.compose_deck(mc=None)),\n"
+            "*             byte-identical to what sim/run_corners.py generates.\n"
+            f"{notes}"
+        ),
+    )
+
+
+def draw_mismatch_lines(mc: mc_mod.MismatchSample) -> str:
+    """The two-line Monte Carlo draw block of a provenance banner.
+
+    The mismatch switch (and which sample it is), then the seed. Shared by
+    :func:`log_header` here and by the deck-only ronw runner's ``write_logs``,
+    neither of which keeps a private copy (issue #640). Every line
+    newline-terminated.
+    """
     return (
-        "* ====================================================================\n"
-        f"* record-id : {record}\n"
-        f"* testbench : sim/{source_experiment}/testbench/{tb.netlist.name}\n"
-        f"* dut       : {tb.dut_path} ({tb.dut_provenance_class})\n"
-        f"* corner    : {point.corner_id}\n"
-        "* mismatch  : none -- plain harness deck (runner.compose_deck(mc=None)),\n"
-        "*             byte-identical to what sim/run_corners.py generates.\n"
-        f"{notes}"
-        f"* pdk       : {pdk.variant} ({pdk.path})\n"
-        f"* ngspice   : {ngspice}\n"
-        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
-        "* ====================================================================\n"
+        f"* mismatch  : sw_stat_mismatch={1 if mc.enabled else 0} "
+        f"(sample {mc.sample}), sw_stat_global=0\n"
+        f"* seed      : {mc.seed}\n"
     )
 
 
@@ -385,19 +461,10 @@ def log_header(
     source_experiment: str,
 ) -> str:
     """Provenance banner for one Monte Carlo draw's (or control's) log."""
-    return (
-        "* ====================================================================\n"
-        f"* record-id : {record}\n"
-        f"* testbench : sim/{source_experiment}/testbench/{tb.netlist.name}\n"
-        f"* dut       : {tb.dut_path} ({tb.dut_provenance_class})\n"
-        f"* corner    : {point.corner_id}\n"
-        f"* mismatch  : sw_stat_mismatch={1 if mc.enabled else 0} "
-        f"(sample {mc.sample}), sw_stat_global=0\n"
-        f"* seed      : {mc.seed}\n"
-        f"* pdk       : {pdk.variant} ({pdk.path})\n"
-        f"* ngspice   : {ngspice}\n"
-        f"* run (UTC) : {stamp:%Y-%m-%dT%H:%M:%SZ}\n"
-        "* ====================================================================\n"
+    return _log_banner(
+        pdk, tb, point, record, stamp, ngspice,
+        source_experiment=source_experiment,
+        body=draw_mismatch_lines(mc),
     )
 
 
@@ -844,17 +911,6 @@ def run_device_main(
 # --------------------------------------------------------------------------
 
 
-def sigfig(value, digits: int = 6) -> str:
-    """A measurement for a record table: `n/a`, or `digits` significant figures."""
-    if value is None:
-        return "n/a"
-    if isinstance(value, float):
-        if value != 0 and (abs(value) < 1e-3 or abs(value) >= 1e5):
-            return f"{value:.{digits}e}"
-        return f"{value:.{digits}g}"
-    return str(value)
-
-
 def mv(value: float | None) -> str:
     """Volts as a millivolt string, the unit every §5 bound is stated in."""
     return "n/a" if value is None else f"{value * 1e3:+.3f}"
@@ -880,12 +936,35 @@ def point_sigma_summary(
     return f"{min(sigmas) * 1e6:.0f}–{max(sigmas) * 1e6:.0f} µV"
 
 
+def netlist_provenance_line(
+    tb: Testbench, *, source_experiment: str, reference_record: str, dash: str, detail: str
+) -> str:
+    """Identify the DUT and reused testbench, followed by the runner's provenance detail."""
+    return (
+        f"- **Netlist provenance**: {tb.dut_provenance_class} {dash} DUT "
+        f"`{tb.dut_path}` (sha256 `{tb.dut_sha256}`), driven by "
+        f"`sim/{source_experiment}/testbench/{tb.netlist.name}` (sha256 "
+        f"`{tb.netlist_sha256}`) {dash} byte-for-byte the testbench and netlist "
+        f"that produced `{reference_record}`, loaded through its own "
+        f"`tb.json` rather than copied{detail}"
+    )
+
+
 def pvt_axes_lines(process_corners, temperatures_c) -> list[str]:
     """The `Process:` / `Temperature:` lines of a record's corner-matrix block."""
     return [
         "  - Process: " + ", ".join(process_corners),
         "  - Temperature: " + ", ".join(f"{t:g} °C" for t in temperatures_c),
     ]
+
+
+def run_budget_line(n_points: int, n_samples: int, wall: float, *, scope: str, dash: str) -> str:
+    """Count the requested draws, two controls and one baseline for each PVT point."""
+    return (
+        f"  - {n_points} PVT point(s) ({scope}), each carrying {n_samples} Monte Carlo "
+        f"mismatch draws plus 2 zero-sigma controls and 1 plain-deck baseline {dash} "
+        f"{n_points * (n_samples + 3)} ngspice runs, {wall / 60:.1f} min wall."
+    )
 
 
 def dropped_note(drawn: int, converged: int, dash: str) -> str:
@@ -902,45 +981,31 @@ def dropped_note(drawn: int, converged: int, dash: str) -> str:
     )
 
 
-def convention_head(
+def statistical_convention_line(
+    outcomes: Sequence[PointOutcome],
+    *,
     n_samples: int,
-    n_points: int,
-    drawn: int,
-    dropped_note: str,
+    base_seed: int,
+    source_experiment: str,
+    reference_record: str,
     dash: str,
-) -> str:
-    """The opening of every mismatch record's `Statistical convention` bullet:
-    the Monte Carlo framing and the gf180mcu `.lib fets_mm` per-instance
-    mismatch model it draws from, through the 1 σ (not a 3 σ corner pull)
-    clause. That model description is a PDK fact, not an experiment fact, so
-    it is shared; the per-experiment prose that follows -- which device
-    families carry β mismatch, which node's σ is reported -- stays with the
-    runner, as does the `convention_tail` that closes the bullet."""
-    return (
+    detail: str,
+    reference_suffix: str = ".",
+) -> tuple[str, int, int]:
+    """Return the convention bullet, actual draws and converged draws for the verdict."""
+    drawn = sum(len(outcome.samples) for outcome in outcomes)
+    converged = sum(len(outcome.ok) for outcome in outcomes)
+    line = (
         f"- **Statistical convention**: Monte Carlo **local device mismatch** "
         f"(intra-die), N = {n_samples} independent draws per PVT point, "
-        f"{n_points} PVT point(s), {drawn} mismatch samples "
-        f"total.{dropped_note} Distribution source: the gf180mcu PDK's own "
+        f"{len(outcomes)} PVT point(s), {drawn} mismatch samples "
+        f"total.{dropped_note(drawn, converged, dash)} Distribution source: the gf180mcu PDK's own "
         f"`.lib fets_mm` per-instance mismatch model "
         f"(`delvto = mis_vth·sw_stat_mismatch`, "
         f"`mulu0 = 1 − mis_k·sw_stat_mismatch`, with `mis_vth`/`mis_k` drawn "
         f"from `agauss(0, σ, 1)` and σ scaled Pelgrom-style by "
         f"1/√(W_eff·L_eff)) {dash} i.e. **1 σ per-device draws, not a "
-        f"3 σ corner pull**;"
-    )
-
-
-def convention_tail(
-    base_seed: int,
-    source_experiment: str,
-    reference_record: str,
-    dash: str,
-    reference_suffix: str = ".",
-) -> str:
-    """The seed convention and negative-control description that closes every
-    mismatch record's `Statistical convention` bullet, from `sw_stat_global`
-    onwards. `reference_suffix` completes the final sentence."""
-    return (
+        f"3 σ corner pull**; {detail} "
         f"`sw_stat_global = 0` throughout, so the deterministic `.LIB` "
         f"process corner remains the sole global-skew axis and is not "
         f"double-counted. Seeds are deterministic: "
@@ -954,6 +1019,7 @@ def convention_tail(
         f"compared against the committed corner-matrix record "
         f"`sim/{source_experiment}/records/{reference_record}.md`{reference_suffix}"
     )
+    return line, drawn, converged
 
 
 def control_table_rows(
@@ -1006,6 +1072,54 @@ def control_table_rows(
             f"| {'n/a' if delta is None else format(delta * 1e6, delta_fmt)} |"
         )
     return rows, control_ok, worst_ref_delta, compared
+
+
+def distribution_table_rows(
+    outcomes,
+    measurement: str,
+    *,
+    metric_of: Callable[[float], float],
+    within_of: Callable[[float], bool],
+) -> tuple[list[str], tuple | None]:
+    """Rows of the single-node mismatch distribution table.
+
+    One row per PVT point over the converged draws of ``measurement``:
+    draws used, control, MC mean, σ (mV), MC min, MC max, the campaign's own
+    worst-case metric (mV), the max's delta against the control (mV), and the
+    PASS/FAIL cell. `metric_of(hi)` turns a point's maximum into the quantity
+    the campaign bounds (`ceiling - peak` for a margin, `peak - rail` for an
+    over-rail) and `within_of(metric)` applies its bound; a point with no
+    converged draws renders a `no data` row instead. The loop the indrv and
+    inb runners each used to carry byte for byte (issue #640); the taper and
+    ronw tables have different columns and stay their own.
+
+    Returns `(rows, worst_overall)`, the latter the `(outcome, hi, metric)` of
+    the point whose maximum is highest -- `None` when no point had data, so a
+    caller can never read a verdict off a distribution that did not run.
+    """
+    rows = []
+    worst_overall = None
+    for outcome in outcomes:
+        values = outcome.values(measurement)
+        control = outcome.control_value(measurement)
+        used = f"{len(values)}/{len(outcome.samples)}"
+        if not values:
+            rows.append(f"  | `{outcome.corner_id}` | {used} | {sigfig(control)} | no data | | | | | | |")
+            continue
+        mean = statistics.fmean(values)
+        sigma = statistics.stdev(values) if len(values) > 1 else 0.0
+        lo, hi = min(values), max(values)
+        metric = metric_of(hi)
+        delta = hi - control if control is not None else None
+        within = within_of(metric)
+        if worst_overall is None or hi > worst_overall[1]:
+            worst_overall = (outcome, hi, metric)
+        rows.append(
+            f"  | `{outcome.corner_id}` | {used} | {sigfig(control)} | {sigfig(mean)} | "
+            f"{sigma * 1e3:.4f} | {sigfig(lo)} | {sigfig(hi)} | {mv(metric)} | "
+            f"{mv(delta)} | {'PASS' if within else '**FAIL**'} |"
+        )
+    return rows, worst_overall
 
 
 def reference_coverage_note(
@@ -1105,6 +1219,23 @@ def verdict_for(within: bool, control_ok: bool, reference_ok: bool = True) -> st
     return "PASS" if (within and control_ok and reference_ok) else "FAIL"
 
 
+def verdict_control_tail(
+    *, control_ok: bool, worst_ref_delta: float | None, residual_clause: str, ref_note: str
+) -> str:
+    """Format the control verdict. Expand `{residual}` in the runner's sentence
+    only when a reference was compared, including for an exact (0 µV) match."""
+    if worst_ref_delta is None:
+        reference = ref_note.lstrip()
+    else:
+        reference = residual_clause.format(residual=f"{worst_ref_delta * 1e6:.0f} µV") + ref_note
+    return (
+        "The three-leg deterministic negative control holds at "
+        f"{'every' if control_ok else '**not every**'} PVT point "
+        "(baseline = seed-A control = seed-B control, bit-for-bit, on every measurement). "
+        f"{reference} No ratified bound is amended by this record."
+    )
+
+
 def error_verdict_line(dash: str) -> str:
     return f"  - **Overall: ERROR** {dash} no Monte Carlo sample completed."
 
@@ -1164,14 +1295,15 @@ __all__ = [
     "RunContext",
     "baseline_log_header",
     "control_table_rows",
-    "convention_head",
-    "convention_tail",
+    "distribution_table_rows",
     "dropped_note",
+    "draw_mismatch_lines",
     "error_verdict_line",
     "sigfig",
     "links_lines",
     "log_header",
     "mv",
+    "netlist_provenance_line",
     "non_converged_section",
     "point_sigma_summary",
     "pvt_axes_lines",
@@ -1179,12 +1311,15 @@ __all__ = [
     "reference_coverage_note",
     "commit_run",
     "finish_run",
+    "run_budget_line",
     "run_device_main",
     "run_device_point_campaign",
     "run_mismatch_main",
     "run_point_campaign",
     "start_run",
+    "statistical_convention_line",
     "trailer_lines",
+    "verdict_control_tail",
     "verdict_for",
     "write_log",
     "write_outcome_logs",

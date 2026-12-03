@@ -52,7 +52,6 @@ sys.path.insert(0, str(HERE.parent))
 
 from harness import campaign  # noqa: E402
 from harness import corners as harness_corners  # noqa: E402
-from harness import montecarlo as mc_mod  # noqa: E402
 from harness import script_helpers  # noqa: E402
 
 REPO_ROOT = HERE.parents[1]
@@ -103,11 +102,6 @@ def build_points() -> list[harness_corners.PvtPoint]:
     return script_helpers.build_points(PROCESS_CORNERS, TEMPERATURES_C, STRETCH_SUPPLIES)
 
 
-def reference_measurements(corner_id: str) -> dict[str, float]:
-    """The corner-matrix record's own numbers at `corner_id`, from its raw log."""
-    return script_helpers.reference_measurements(SOURCE_EXPERIMENT, REFERENCE_RECORD, corner_id)
-
-
 def worst_taper(measurements: dict[str, float]) -> tuple[str, float] | None:
     """`(node, value)` for the taper node with the highest measured peak."""
     candidates = [(name, measurements[name]) for name in TAPER_MEASUREMENTS if name in measurements]
@@ -138,9 +132,10 @@ class PointOutcome(campaign.PointOutcome):
         return worst_taper(self.controls[0][1].measurements)
 
     def reference_delta(self, name: str) -> float | None:
-        return script_helpers.delta_vs_reference(
-            self.control_value(name), reference_measurements(self.corner_id).get(name)
+        reference = script_helpers.reference_measurements(
+            SOURCE_EXPERIMENT, REFERENCE_RECORD, self.corner_id
         )
+        return script_helpers.delta_vs_reference(self.control_value(name), reference.get(name))
 
 
 # --------------------------------------------------------------------------
@@ -169,32 +164,24 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "replacing) the process-corner matrix in "
         f"`sim/{SOURCE_EXPERIMENT}/records/{REFERENCE_RECORD}.md`"
     )
-    add(
-        f"- **Netlist provenance**: {tb.dut_provenance_class} -- DUT "
-        f"`{tb.dut_path}` (sha256 `{tb.dut_sha256}`), driven by "
-        f"`sim/{SOURCE_EXPERIMENT}/testbench/{tb.netlist.name}` (sha256 "
-        f"`{tb.netlist_sha256}`) -- byte-for-byte the testbench and netlist "
-        f"that produced `{REFERENCE_RECORD}`, loaded through its own "
-        "`tb.json` rather than copied. **Provenance caveat** (disclosed, not "
-        "silently assumed): this testbench drives `IN_DRV` from an ideal "
-        "1 ns-edge source with no level shifter present, which is the same "
-        "driving condition decision record 0005's *original* number used, "
-        "not the end-to-end real level-shifter edge decision record 0006's "
-        "amendment (and decision record 0013's own cited worst case) later "
-        "measured under `sim/gate-driver-core-drive/`. This campaign follows "
-        "issue #211's own explicit instruction to target this testbench; see "
-        "the module docstring for the full discrepancy note."
-    )
+    add(campaign.netlist_provenance_line(
+        tb, source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="--",
+        detail=(
+            ". **Provenance caveat** (disclosed, not silently assumed): this testbench drives "
+            "`IN_DRV` from an ideal 1 ns-edge source with no level shifter present, which is the "
+            "same driving condition decision record 0005's *original* number used, not the "
+            "end-to-end real level-shifter edge decision record 0006's amendment (and decision "
+            "record 0013's own cited worst case) later measured under `sim/gate-driver-core-drive/`. "
+            "This campaign follows issue #211's own explicit instruction to target this testbench; "
+            "see the module docstring for the full discrepancy note."
+        ),
+    ))
     add("- **Corner matrix run**:")
     lines.extend(campaign.pvt_axes_lines(PROCESS_CORNERS, TEMPERATURES_C))
     add(f"  - Supply (vdrv, nominal 5.00 V): {STRETCH_SUPPLIES['vdrv']:.2f} V (6 V stretch point)")
-    add(
-        f"  - {len(outcomes)} PVT point(s) (process × temperature at the 6 V "
-        f"stretch supply), each carrying {n_samples} Monte Carlo mismatch draws "
-        f"plus 2 zero-sigma controls and 1 plain-deck baseline -- "
-        f"{len(outcomes) * (n_samples + 3)} ngspice runs, "
-        f"{wall / 60:.1f} min wall."
-    )
+    add(campaign.run_budget_line(
+        len(outcomes), n_samples, wall, scope="process × temperature at the 6 V stretch supply", dash="--",
+    ))
     add(
         "  - **Subset of the mandated PVT matrix.** Gaps: vdrv: missing "
         "4.50 V, 5.00 V, 5.50 V."
@@ -211,20 +198,18 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "with no exception to characterize would not change any claim made "
         "here."
     )
-    drawn = sum(len(o.samples) for o in outcomes)
-    converged = sum(len(o.ok) for o in outcomes)
-    dropped_note = campaign.dropped_note(drawn, converged, "--")
-    add(
-        campaign.convention_head(n_samples, len(outcomes), drawn, dropped_note, "--")
-        + " the reported σ below is the sample "
-        "standard deviation of the measured worst-taper-node voltage over "
-        "the draws, and the reported worst case is the observed maximum, "
-        "not a fitted quantile. `nfet_06v0`/`pfet_06v0` -- the only device "
-        "families in `design/output_stage.sch` (spec §2.5) -- carry "
-        "threshold mismatch only (`par_k = 0.0000`, no β mismatch), per "
-        "decision record 0017. "
-        + campaign.convention_tail(BASE_SEED, SOURCE_EXPERIMENT, REFERENCE_RECORD, "--")
+    convention, drawn, converged = campaign.statistical_convention_line(
+        outcomes, n_samples=n_samples, base_seed=BASE_SEED,
+        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="--",
+        detail=(
+            "the reported σ below is the sample standard deviation of the measured worst-taper-node "
+            "voltage over the draws, and the reported worst case is the observed maximum, not a "
+            "fitted quantile. `nfet_06v0`/`pfet_06v0` -- the only device families in "
+            "`design/output_stage.sch` (spec §2.5) -- carry threshold mismatch only "
+            "(`par_k = 0.0000`, no β mismatch), per decision record 0017."
+        ),
     )
+    add(convention)
     add("- **Result**:")
     add("")
 
@@ -362,18 +347,14 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"Exception 2's ratified ≤ {EXCEPTION2_BOUND_V * 1000:.0f} mV "
             f"bound (margin ≥ "
             f"−{EXCEPTION2_BOUND_V * 1000:.3f} mV) with {_mv(margin + EXCEPTION2_BOUND_V)} mV of "
-            f"the bound still unspent. The three-leg deterministic negative "
-            f"control holds at {'every' if control_ok else '**not every**'} "
-            f"PVT point (baseline = seed-A control = seed-B control, "
-            f"bit-for-bit, on every measurement). "
-            + (
-                f"Against the **committed** corner-matrix record the same "
-                f"control's binding node differs by up to "
-                f"{worst_ref_delta * 1e6:.0f} µV.{ref_note}"
-                if worst_ref_delta is not None
-                else ref_note.lstrip()
+            f"the bound still unspent. "
+            + campaign.verdict_control_tail(
+                control_ok=control_ok, worst_ref_delta=worst_ref_delta, ref_note=ref_note,
+                residual_clause=(
+                    "Against the **committed** corner-matrix record the same control's "
+                    "binding node differs by up to {residual}."
+                ),
             )
-            + " No ratified bound is amended by this record."
         )
     add("")
 
