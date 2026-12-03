@@ -11,6 +11,15 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #618**: fix: wire loom-daemon secret-scan into pinned guard-loom-workflow.sh
+- **PR #619**: fix: guard installed Loom files against Edit, Write, and Bash writes
+- **PR #626**: fix(guard): defer a Stop to an active roll-pause in the pinned subagent guard
+- **Issue #616** (closed): guard-loom-workflow.sh fork has no secret-scan wiring, and the suite that would catch it is not in CI
+- **Issue #617** (closed): Pinned guard-worktree-paths.sh / guard-loom-workflow.sh forks lack the #7995 installed-file-write block (test-guard-installed-file-writes.sh: 23 FAIL)
+- **Issue #622** (closed): Pinned guard-background-subagents.sh never defers a Stop to an active roll-pause (test-roll-pause.sh 17/18)
+
 ### 2026-12-02
 
 - **PR #655**: refactor(sim): share mismatch record counts and reference reporting
