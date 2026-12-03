@@ -190,24 +190,13 @@ TRANSFORMS = [
     ),
     (
         "T4",
-        "MOS body terminal: rebound to the real rail this design's schematic "
-        "ties that flavor to -- GND_LOGIC/GND_DRV for NMOS, VDD_LOGIC/VDD_DRV "
-        "for PMOS, selected by the same (class, L) binning as T2. Issue #132 "
-        "drew real per-device body-tie geometry for every device (both "
-        "flavors), and a real `klt extract` of that geometry now measures "
-        "exactly this assignment on its own (PMOS: each device's own real "
-        "Nwell-tie net; NMOS: the deck's global substrate identity, which is "
-        "itself now wired to real labeled GND_LOGIC/GND_DRV metal instead of "
-        "floating -- klayout-tools #1128, layout/lvs/make_reference.py's "
-        "transform 3/5) -- so this transform is now a redundant assertion of "
-        "an already-measured fact, not a fabrication filling a gap the deck "
-        "cannot see. It stays a rebind (rather than reading `dev['nets']['b']` "
-        "directly) so GND_LOGIC and GND_DRV keep their own separate names "
-        "here -- when an input's extraction merges both grounds into one "
-        "synthesized joined label (`GND_DRV|GND_LOGIC`), the deck has no "
-        "equivalent synthesized label on the supply side, and T5's per-net "
-        "parasitic stars are keyed by the schematic's own real net names, "
-        "not that merged one. See BA1/BA2 and layout/README.md.",
+        "Each MOS body connects directly to its schematic rail (BA1/BA2). "
+        "The generator selects that rail from the extracted device class "
+        "and drawn channel length, as it does for the model in T2, "
+        "regardless of the extracted body label. If the input reports a "
+        "merged ground label (`GND_DRV|GND_LOGIC`), T5 also uses each NMOS "
+        "device's assigned ground rail as the hub for its parasitic legs "
+        "on that net.",
     ),
     (
         "T5",
@@ -308,10 +297,8 @@ TRANSFORMS = [
 
 BACK_ANNOTATIONS = [
     "BA1  NMOS body -> GND_LOGIC (3.3V flavor) / GND_DRV (6V flavor)",
-    "     (issue #132: real substrate-tie geometry now measures this same",
-    "      assignment directly -- klt lvs reports zero device.body_unverified",
-    "      mismatches for either flavor. Kept as a rebind, not a fabrication,",
-    "      so GND_LOGIC/GND_DRV keep separate names here -- see T4)",
+    "     T4 applies this schematic mapping even when the extraction",
+    "     reports the same body net for both NMOS flavors.",
     "BA2  PMOS body -> VDD_LOGIC (3.3V flavor) / VDD_DRV (6V flavor)",
     "     (issue #132: real well-tie geometry now measures this same",
     "      assignment directly, per device -- redundant with T4, not a gap)",
