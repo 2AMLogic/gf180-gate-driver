@@ -1039,6 +1039,31 @@ if echo "$COMMAND" | grep -qE '(^|[/[:space:];&|])loom-daemon[[:space:]]+workspa
 fi
 
 # =============================================================================
+# LOOM: Refuse a commit/push that would carry a credential-shaped value (#9133)
+#
+# Every other credential defence is path-based (.gitignore, CREDENTIAL_PATTERNS
+# and its shell mirrors). On 2026-09-26 a renamed copy of the token pool sat
+# outside every one of those paths, and an automated resync's whole-directory
+# `git add` pushed it to a public main. `loom-daemon secret-scan` reads CONTENT:
+# for a commit, everything the command could stage (this hook runs BEFORE the
+# command's own `git add`), for a push, every commit no remote has yet.
+#
+# Best-effort on the repo at $CWD: a `git -C elsewhere` / `cd elsewhere &&`
+# form scans the wrong tree; .githooks/ and CI are the backstops for that. A
+# daemon too old to have the subcommand exits 2, which allows, like every
+# other unavailable check in this file. Only exit 1 WITH findings denies.
+# =============================================================================
+
+# requires-daemon: secret-scan optional   a daemon predating #9133 exits 2 on
+# the unknown subcommand, which this block treats as allow, same as every
+# other unavailable check here.
+if [[ -n "$REPO_ROOT" ]] && echo "$GH_PR_MERGE_SCAN_TEXT" | grep -qE '(^|[^[:alnum:]_-])git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+(commit|push)([[:space:]]|$)'; then
+    if ! SECRET_FINDINGS=$(cd "$REPO_ROOT" && "${LOOM_DAEMON_SELF_BIN:-loom-daemon}" secret-scan --for-command "$GH_PR_MERGE_SCAN_TEXT" 2>&1) && [[ "$SECRET_FINDINGS" == *"(fp "* ]]; then
+        deny "BLOCKED: this git commit/push would carry a credential-shaped value (values are never printed; path, class and sha256 fingerprint only):"$'\n'"${SECRET_FINDINGS}"$'\n'"Take the file out of the tree or .gitignore it, and if the value is real treat it as disclosed and ROTATE it. Do not route around this with --no-verify or another tool (#9133)." "loom:secret-scan"
+    fi
+fi
+
+# =============================================================================
 # ALLOW - Everything else passes through
 # =============================================================================
 
