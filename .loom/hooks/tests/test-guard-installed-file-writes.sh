@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
 # Test suite for the installed-managed-file write guard (issue #7995)
 #
-# Usage: ./defaults/hooks/tests/test-guard-installed-file-writes.sh
+# Usage: bash .loom/hooks/tests/test-guard-installed-file-writes.sh
 #
 # Covers the two-step shape #7995 asked for:
 #
 #   STEP 1 — the repo-identity discriminator
 #   (defaults/scripts/lib/installed-file-guard.sh, loom_repo_identity):
-#     - `upstream` for 2AMLogic/loom's OWN tree (asserted against this very
-#       checkout, not a fixture) and for a simulated Loom source tree
-#     - `consumer` for a simulated consumer-repo checkout
+#     - the identity of this checkout and separate upstream and consumer fixtures
 #     - `unknown`, i.e. PERMISSIVE, whenever it cannot be determined: no
 #       checkout root, a nonexistent root, or an installed `.loom/` with no
 #       readable install marker
@@ -36,6 +34,9 @@
 # network, no forge, no `gh`.
 
 set -uo pipefail
+
+# Test the guard defaults even when invoked from a configured Builder session.
+unset LOOM_GUARD_INSTALLED_FILE_WRITES LOOM_GUARD_WORKTREE_ISOLATION LOOM_WORKTREE_PATH
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
@@ -174,26 +175,21 @@ echo "--- discriminator (loom_repo_identity) ---"
 # shellcheck source=/dev/null
 source "$LIB_IFW"
 
-# AC: verified TRUE for 2AMLogic/loom itself. Asserted against this checkout,
-# not a fixture, so the discriminator cannot silently stop recognizing the one
-# tree whose Builders must never be denied.
-if [[ -f "$REPO_ROOT/defaults/scripts/lib/installed-file-guard.sh" ]]; then
-    assert_eq "2AMLogic/loom's own checkout classifies as 'upstream'" \
-        "upstream" "$(loom_repo_identity "$REPO_ROOT")"
-
-    # ...and from inside one of its managed worktrees, where a Builder actually
-    # works (a worktree is a full checkout, so it carries defaults/ too).
-    if [[ -d "$REPO_ROOT/.loom/worktrees" ]]; then
-        for wt in "$REPO_ROOT"/.loom/worktrees/*/; do
-            [[ -d "$wt" ]] || continue
-            assert_eq "a managed worktree of Loom's own tree also classifies 'upstream'" \
-                "upstream" "$(loom_repo_identity "${wt%/}")"
-            break
-        done
-    fi
-else
-    echo "SKIP: defaults/scripts/lib/installed-file-guard.sh not present (bare consumer layout) -- real-checkout 'upstream' identity check not applicable"
+# The source repo ships defaults/hooks. Here the hooks are a consumer install.
+checkout_kind=consumer
+if [[ -d "$REPO_ROOT/defaults/hooks" ]]; then
+    checkout_kind=upstream
 fi
+assert_eq "this checkout classifies as '$checkout_kind'" \
+    "$checkout_kind" "$(loom_repo_identity "$REPO_ROOT")"
+
+# Worktrees can sit directly under .loom/worktrees or under a repo namespace.
+for wt in "$REPO_ROOT"/.loom/worktrees/* "$REPO_ROOT"/.loom/worktrees/*/*; do
+    [[ -f "$wt/.loom-managed" ]] || continue
+    assert_eq "a managed worktree also classifies as '$checkout_kind'" \
+        "$checkout_kind" "$(loom_repo_identity "$wt")"
+    break
+done
 
 assert_eq "simulated consumer checkout classifies as 'consumer'" \
     "consumer" "$(loom_repo_identity "$CONSUMER")"
@@ -300,6 +296,8 @@ assert_allow "indeterminate repo (no install marker): Edit/Write to .loom/hooks/
 
 # --- deny message names BOTH dispositions ---------------------------------
 raw="$(run_write_hook "$CONSUMER" "$CONSUMER/.loom/hooks/guard-destructive.sh")"
+assert_eq "contract: Edit/Write deny output carries hookEventName=PreToolUse" \
+    "PreToolUse" "$(echo "${raw#*|}" | jq -r '.hookSpecificOutput.hookEventName // empty')"
 reason="$(reason_of "$raw")"
 if [[ "$reason" == *"defaults/hooks/guard-destructive.sh"* ]]; then
     pass "deny reason names the exact upstream defaults/ path to PR against"
