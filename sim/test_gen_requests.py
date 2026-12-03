@@ -661,18 +661,18 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
                         )
                         for key, check in tb["checks"].items():
                             override = (
-                                check.get("stretch", {})
+                                (check.get("stretch") or {})
                                 if tier == "stretch"
                                 else {}
                             )
                             expected = {
                                 k: v
                                 for k, v in {**check, **override}.items()
-                                if k in ("min", "max")
+                                if k in ("min", "max") and v is not None
                             }
                             self.assertEqual(
                                 limits[key],
-                                expected,
+                                expected or None,
                                 f"{facet} request-{tier}{suffix} {key}: "
                                 "effective bound must equal the tb.json "
                                 f"{tier} tier",
@@ -819,12 +819,15 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
             proc.returncode, 0, f"{slug} failed to run:\n{proc.stdout}\n{proc.stderr}"
         )
 
-    def _limits(self, root: pathlib.Path, slug: str, tier: str, suffix: str = ""):
-        """name -> limits of a regenerated (``tmp``) or committed (``SIM``) request."""
+    def _rows(self, root: pathlib.Path, slug: str, tier: str, suffix: str):
         req = json.loads(
             (root / slug / "klt" / f"request-{tier}{suffix}.json").read_text()
         )
-        return {m["name"]: m.get("limits") for m in req["measurements"]}
+        return {m["name"]: m for m in req["measurements"]}
+
+    def _limits(self, root: pathlib.Path, slug: str, tier: str, suffix: str = ""):
+        rows = self._rows(root, slug, tier, suffix)
+        return {name: row.get("limits") for name, row in rows.items()}
 
     def test_a_tightened_taper_bound_moves_its_own_facets_four_requests(self) -> None:
         """The issue's reproduction: one with-uvlo manifest edit, both benches.
@@ -885,6 +888,57 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
         self.assertEqual(stretch["ipeak_sink_a"], {"min": 1.0})
         # and a check without an override reads the same at both tiers
         self.assertEqual(nominal["vout_max_v"], stretch["vout_max_v"])
+
+    def test_removed_checks_leave_shared_measurements_ungraded(self) -> None:
+        removed = ("trise_s", "tfall_s", "tpdhl_s")
+
+        def remove_checks(tb):
+            for name in removed:
+                del tb["checks"][name]
+
+        tmp = self._sandbox(self.DRIVE, remove_checks)
+        self._generate_ok(tmp, self.DRIVE)
+        for tier in self.TIERS:
+            for suffix in self.SUFFIXES:
+                with self.subTest(tier=tier, suffix=suffix):
+                    rows = self._rows(tmp, self.DRIVE, tier, suffix)
+                    for name in removed:
+                        self.assertNotIn("limits", rows[name])
+                    expected_max = 25e-9 if tier == "stretch" else 50e-9
+                    self.assertEqual(rows["tpdlh_s"]["limits"], {"max": expected_max})
+
+    def test_shared_rows_accept_either_side_as_the_nominal_bound(self) -> None:
+        def change_sides(tb):
+            checks = tb["checks"]
+            checks["tpdlh_s"] = {"min": 1e-9, "stretch": {"max": 25e-9}}
+            checks["ipeak_source_a"] = {"max": 2.0, "stretch": {"min": 1.0}}
+            checks["ipeak_sink_a"] = {"max": 3.0}
+
+        tmp = self._sandbox(self.UVLO, change_sides)
+        self._generate_ok(tmp, self.UVLO)
+        for suffix in self.SUFFIXES:
+            with self.subTest(suffix=suffix):
+                nominal = self._limits(tmp, self.UVLO, "nominal", suffix)
+                stretch = self._limits(tmp, self.UVLO, "stretch", suffix)
+                self.assertEqual(nominal["tpdlh_s"], {"min": 1e-9})
+                self.assertEqual(stretch["tpdlh_s"], {"min": 1e-9, "max": 25e-9})
+                self.assertEqual(nominal["ipeak_source_a"], {"max": 2.0})
+                self.assertEqual(stretch["ipeak_source_a"], {"max": 2.0, "min": 1.0})
+                self.assertEqual(nominal["ipeak_sink_a"], {"max": 3.0})
+                self.assertEqual(stretch["ipeak_sink_a"], {"max": 3.0})
+
+    def test_stretch_only_check_leaves_nominal_measurement_ungraded(self) -> None:
+        def stretch_only(tb):
+            tb["checks"]["n3_max_v"] = {"stretch": {"max": 6.5}}
+
+        tmp = self._sandbox(self.DRIVE, stretch_only)
+        self._generate_ok(tmp, self.DRIVE)
+        for suffix in self.SUFFIXES:
+            with self.subTest(suffix=suffix):
+                nominal = self._rows(tmp, self.DRIVE, "nominal", suffix)
+                stretch = self._rows(tmp, self.DRIVE, "stretch", suffix)
+                self.assertNotIn("limits", nominal["n3_max_v"])
+                self.assertEqual(stretch["n3_max_v"]["limits"], {"max": 6.5})
 
     def test_generator_refuses_a_check_no_measurement_carries(self) -> None:
         """A check the request cannot grade fails generation (#686).

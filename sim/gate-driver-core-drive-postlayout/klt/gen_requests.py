@@ -59,7 +59,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
-from harness.klt_drive import drive_measurements  # noqa: E402
+from harness.klt_drive import drive_measurement_rows  # noqa: E402
 
 # The full five-corner MOS axis and temperature grid of the harness records,
 # in the order the committed request-*.json files carry them.
@@ -85,63 +85,25 @@ def manifest(klt_dir):
     return json.loads((klt_dir / ".." / "testbench" / "tb.json").read_text())
 
 
-def effective_limits(checks, name, stretch):
-    """The min/max one tb.json check grades ``name`` with, at this tier.
-
-    The manifest is the only home of a bound (issue #686). A check's
-    `stretch` override replaces each side it names, independently; a side it
-    omits inherits the nominal bound, so ``{"min": 0.5, "stretch": {"min":
-    1.0}}`` grades a 1 A floor alone at the stretch tier while ``{"min": 0.5,
-    "max": 2.0, "stretch": {"min": 1.0}}`` grades 1 A / 2 A there. Sides are
-    kept in the manifest's own order.
-    """
-    check = checks[name]
-    limits = {k: v for k, v in check.items() if k in ("min", "max")}
+def effective_limits(check, stretch):
+    """Read each bound at this tier, inheriting any side the override omits."""
     if stretch:
-        limits.update(
-            {k: v for k, v in check.get("stretch", {}).items() if k in ("min", "max")}
-        )
-    if not limits:
-        raise SystemExit(f"tb.json check {name} carries no min/max")
-    return limits
+        check = {**check, **(check.get("stretch") or {})}
+    return {k: v for k, v in check.items() if k in ("min", "max") and v is not None}
 
 
 def measurements(tb, stretch, extra_measurements=()):
     """The tb.json checks as klt measurements, at this tier's bounds.
 
-    Every row the manifest checks is graded at :func:`effective_limits` of
-    its own ``checks`` entry, by measurement name: the four §3 rows with a
-    stretch override tighten with the tier, every other check keeps its
-    (tier-independent) nominal bound in both requests, and a row with no
-    check (vin_max_v, vin_min_v) rides ungraded. ``extra_measurements``
-    appends facet-specific rows after the base set -- the with-uvlo facet's
-    three 200 ns FIND probes, carried last exactly as that facet's committed
-    request-*.json files order them -- and are graded the same way, so they
-    carry no ``limits`` of their own.
+    Match each row to its manifest check by measurement name. A row stays
+    ungraded when its check is absent or supplies no bound at this tier.
+    Facet-specific rows, such as the three UVLO probes, follow the base
+    rows and receive their limits from the same manifest.
     """
-    checks = tb["checks"]
-
-    def grade(entry):
-        if entry["name"] in checks:
-            entry["limits"] = effective_limits(checks, entry["name"], stretch)
-        return entry
-
-    # The six shared rows (sim/harness/klt_drive.py, issue #645) take three
-    # bounds as arguments; the manifest supplies them, and grading every row
-    # by its own name binds the rise/fall rows too (the shared builder fixes
-    # their 50 ns) and lets the two propagation rows differ should the
-    # manifest ever split them.
-    meas = [
-        grade(row)
-        for row in drive_measurements(
-            effective_limits(checks, "tpdlh_s", stretch)["max"],
-            effective_limits(checks, "ipeak_source_a", stretch)["min"],
-            effective_limits(checks, "ipeak_sink_a", stretch)["min"],
-        )
-    ]
+    meas = drive_measurement_rows()
 
     def add_voltage(name, expr):
-        meas.append(grade({"name": name, "unit": "V", "expr": expr}))
+        meas.append({"name": name, "unit": "V", "expr": expr})
 
     # tb.json sanity and spec Sec.2.3 gate-ceiling rows: every check carried
     # at its own bound, probing the flat extracted node names.
@@ -161,12 +123,18 @@ def measurements(tb, stretch, extra_measurements=()):
                 f"{extra['name']}: extra measurements carry no limits; "
                 "tb.json grades them by name or they ride ungraded"
             )
-        meas.append(grade(dict(extra)))
-    uncarried = set(checks) - {m["name"] for m in meas if "limits" in m}
+        meas.append(dict(extra))
+
+    checks = tb["checks"]
+    uncarried = set(checks) - {m["name"] for m in meas}
     if uncarried:
         raise SystemExit(
             f"tb.json checks no request measurement carries: {sorted(uncarried)}"
         )
+    for row in meas:
+        limits = effective_limits(checks.get(row["name"], {}), stretch)
+        if limits:
+            row["limits"] = limits
     return meas
 
 
