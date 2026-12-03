@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-03
 
+- **PR #671**: fix(sim): use the materiality verdict in the Ron·W mismatch finding
+- **Issue #668** (closed): Remove the fixed below-threshold conclusion from Ron·W mismatch reports
 - **PR #660**: fix: remove stale test-guard-installed-file-writes exclusion from CI
 - **Issue #661** (closed): Remove the stale secret-scan guard test exclusion from CI
 - **Issue #659** (closed): Remove the stale installed-file guard test exclusion from CI
