@@ -46,9 +46,9 @@
 *     a redundant assertion of an already-measured fact, not a fabrication
 *     filling a gap the deck cannot see. It stays a rebind (rather than reading
 *     `dev['nets']['b']` directly) so GND_LOGIC and GND_DRV keep their own
-*     separate names here -- the deck's own raw extraction merges both grounds
-*     into one synthesized joined label (`GND_DRV|GND_LOGIC`) it has no
-*     equivalent synthesized label for on the supply side, and T5's per-net
+*     separate names here -- when an input's extraction merges both grounds into
+*     one synthesized joined label (`GND_DRV|GND_LOGIC`), the deck has no
+*     equivalent synthesized label on the supply side, and T5's per-net
 *     parasitic stars are keyed by the schematic's own real net names, not that
 *     merged one. See BA1/BA2 and layout/README.md.
 * T5. Parasitics (only when `klt extract --parasitics` was used): each named
@@ -60,26 +60,24 @@
 *     (`parasitics.nets[].coupled`) is NOT emitted -- a documented scope
 *     reduction, not a silent drop; every ground-referenced term is measured,
 *     every coupling term is omitted, stated once here rather than per-record.
-*     Since issue #132 the extraction deck reports BOTH ground rails as one
-*     merged net (klayout-tools #1128), which has no single hub of its own here:
-*     every terminal on it belongs to exactly one real ground domain by (class,
-*     L) (T4/BA1), so each of its legs is emitted with the leg's OWN device's
-*     real GND_LOGIC/GND_DRV as that leg's hub -- the same per-device rebind the
-*     leg net itself gets, never one shared hub (which would reroute one
-*     domain's return current through the testbench's inter-rail tie; see
-*     MERGED_GROUND_RAW). That reproduces exactly the pre-#132 topology, where
-*     each rail's own star hub WAS that rail's node: 297 ground-rail R legs
-*     (issue #184). The merged net's own measured ground capacitance is emitted
-*     once between the two real rails it spans (GND_DRV<->GND_LOGIC), the same
-*     place the pre-#132 GND_DRV star's cap landed -- the deck reports one
-*     lumped value for the merged metal and resolves no per-domain split, so it
-*     is carried whole rather than apportioned by assertion.
+*     When the input extraction reports both ground rails as one merged net
+*     (klayout-tools #1128), that net has no single hub of its own here: every
+*     terminal on it belongs to exactly one real ground domain by (class, L)
+*     (T4/BA1), so each of its legs is emitted with the leg's OWN device's real
+*     GND_LOGIC/GND_DRV as that leg's hub -- the same per-device rebind the leg
+*     net itself gets, never one shared hub (which would reroute one domain's
+*     return current through the testbench's inter-rail tie; see
+*     MERGED_GROUND_RAW). The merged net's own measured ground capacitance is
+*     emitted once between the two real rails it spans (GND_DRV<->GND_LOGIC),
+*     the same place the pre-#132 GND_DRV star's cap landed -- the deck reports
+*     one lumped value for the merged metal and resolves no per-domain split, so
+*     it is carried whole rather than apportioned by assertion.
 * T6. (only with --combine, and only on a non-parasitic extraction) Device
 *     folding: parallel-identical fingers of one schematic device (exactly
 *     matching (model, d, g, s, body, L, W, AD, AS, PD, PS) after T2/T4) are
 *     folded back into one `m=<n>` card. This is a simulation- cost
 *     optimization, not a fidelity change -- an ideal parallel combination of n
-*     identical devices *is* `m=n` in SPICE -- needed because 959
+*     identical devices *is* `m=n` in SPICE -- needed because
 *     individually-instantiated fingers (one per drawn finger, this script's
 *     default) cost roughly three orders of magnitude more simulation time than
 *     the same circuit as `m=`-scaled instances, to the point of being
@@ -154,7 +152,7 @@
 *       (design/netlist/uvlo.spice) never modeled a guard-tap terminal
 *       either, so nothing measurable at the schematic level is lost)
 *
-* sha256 (this file, sans this line): 3d9de2f3c8616885b1a94c99834b6576
+* sha256 (this file, sans this line): bc858963f25d292c49c08afa3a121d80
 * Everything else -- device existence, drawn W/L/AS/AD/PS/PD,
 * drain/gate/source connectivity, and (when present) the per-net
 * ground-referenced RC parasitics -- is measured, not asserted.
