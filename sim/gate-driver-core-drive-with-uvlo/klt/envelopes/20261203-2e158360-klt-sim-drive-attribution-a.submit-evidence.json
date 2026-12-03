@@ -1,0 +1,258 @@
+{
+  "record": "batch-submit-evidence",
+  "schema_version": 1,
+  "issue": 672,
+  "consumer_issue": 557,
+  "summary": "Item 7 sink-current attribution control, leg a (schematic DUT), submitted live to the Spot fleet from a worker holding the batch-runner-submit profile. The staged inputs uploaded, the job launched and it completed.",
+  "source": {
+    "repository": "2AMLogic/gf180-gate-driver",
+    "revision": "2e1583600aa67b17bcda6b8791f09f6a97f77715",
+    "prepared_revision": "1b54629f",
+    "generator": "python3 sim/gate-driver-core-drive-with-uvlo/klt/gen_attribution_requests.py sim/.work/drive-attribution",
+    "request": {
+      "file": "sim/.work/drive-attribution/request-a.json",
+      "leg": "a",
+      "dut": "design/netlist/gate_driver_core.spice",
+      "file_sha256": "23698574f3d7361e067d0e604e691d07fd04848df83b5f3796354ba090c9b709",
+      "unit_count": 1,
+      "corner_ids": [
+        "ss/vsup_drv=6.000_vsup_logic=3.300V/27C"
+      ]
+    },
+    "client": {
+      "klt_version": "0.10.1.dev35+g5c036130fa07",
+      "host_id": "loom-crew-1",
+      "profile": "batch-runner-submit",
+      "profile_credential_source": "Ec2InstanceMetadata",
+      "profile_role": "loom-worker-sim-submit"
+    }
+  },
+  "command": "klt sim sim/.work/drive-attribution/request-a.json --backend batch --wait-for-capacity 600 --outdir sim/.work/drive-attribution/run-a --format json --report-out sim/.work/drive-attribution/envelope-a.json",
+  "client_exit_code": 0,
+  "client_invoked_at": "2026-12-03T20:06:26Z",
+  "client_returned_at": "2026-12-03T20:08:23Z",
+  "job": {
+    "job_id": "klt-sim-95fbc5e14c12",
+    "region": "us-east-1",
+    "jobs_prefix": "jobs",
+    "request_sha256": "0ebb7c5fc1c6789ca4af973dec1736a14bb69ac01aff11f2ed6a443d81017f58",
+    "netlist_sha256": "c36139e4713a093e947ba4142ecf966f403372d56f1db08eaad3d438e76ebe52",
+    "netlist_closure": [
+      {
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+      }
+    ],
+    "units_sha256": "6a53d3d8c55412f28610241b46bae34da6687ca4df6f82f731f8351626d59d8e",
+    "unit_count": 1,
+    "launched_at": "2026-12-03T20:07:46.757137+00:00",
+    "completed_at": "2026-12-03T20:08:21.176527+00:00",
+    "state": "done"
+  },
+  "launch_and_status": {
+    "schema_version": 1,
+    "job_id": "klt-sim-95fbc5e14c12",
+    "bucket": "<bucket>",
+    "region": "us-east-1",
+    "job_uri": "s3://<bucket>/jobs/klt-sim-95fbc5e14c12",
+    "state": "done",
+    "terminal": true,
+    "known_state": true,
+    "detail": "",
+    "started_at": "2026-12-03T20:07:50Z",
+    "updated_at": "2026-12-03T20:07:59Z",
+    "elapsed_seconds": 9,
+    "exit_code": "0",
+    "tool": "ngspice",
+    "instance": {
+      "instance_id": "i-01042642d68028b7e",
+      "instance_type": "m7i.4xlarge",
+      "availability_zone": "us-east-1a",
+      "region": "us-east-1",
+      "ami_id": "ami-09c14f55df4958cbd",
+      "lifecycle": "spot",
+      "spot": true,
+      "concurrency": "1",
+      "physical_cores": "8",
+      "vcpus": "16"
+    }
+  },
+  "timeline_utc": {
+    "client_submitted_at": "2026-12-03T20:06:29.955718Z",
+    "inputs_uploaded_at": [
+      "2026-12-03T20:06:31+00:00"
+    ],
+    "job_json_uploaded_at": "2026-12-03T20:06:32+00:00",
+    "client_launched_at": "2026-12-03T20:07:46.756424Z",
+    "job_started_at": "2026-12-03T20:07:50ZZ",
+    "job_terminal_updated_at": "2026-12-03T20:07:59ZZ",
+    "client_status_terminal_at": "2026-12-03T20:08:21.176482Z",
+    "client_collected_at": "2026-12-03T20:08:22.963657Z"
+  },
+  "uploaded_objects": [
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/harness.log",
+      "size_bytes": 22681,
+      "etag_md5": "d725c36bd975e942ce46a9ca3b22457e",
+      "last_modified": "2026-12-03T20:07:59+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/inputs/design.ngspice",
+      "size_bytes": 3167,
+      "etag_md5": "3e8463462285f765a5b87585e357b853",
+      "last_modified": "2026-12-03T20:06:31+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/inputs/gate_driver_core.spice",
+      "size_bytes": 13515,
+      "etag_md5": "2a80eee39f19445da75e7c2c0e70079a",
+      "last_modified": "2026-12-03T20:06:31+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/inputs/netlist.cir",
+      "size_bytes": 1815,
+      "etag_md5": "5c5c46f4db81c732b682897da2618ef8",
+      "last_modified": "2026-12-03T20:06:31+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/inputs/request.json",
+      "size_bytes": 1657,
+      "etag_md5": "7d3b37b05c5670b5004b928d84593e4d",
+      "last_modified": "2026-12-03T20:06:31+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/job.json",
+      "size_bytes": 23244,
+      "etag_md5": "0b2025f4bc1239be9fee547a963ad97d",
+      "last_modified": "2026-12-03T20:06:32+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/outputs/report.json",
+      "size_bytes": 8512,
+      "etag_md5": "b724878655cffb5951f0603dcc589bbb",
+      "last_modified": "2026-12-03T20:07:59+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/outputs/runner_identity.json",
+      "size_bytes": 84,
+      "etag_md5": "001d1a5bc957c9ac603d785aa36efbb4",
+      "last_modified": "2026-12-03T20:07:59+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/outputs/stderr.log",
+      "size_bytes": 0,
+      "etag_md5": "d41d8cd98f00b204e9800998ecf8427e",
+      "last_modified": "2026-12-03T20:07:59+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/outputs/worker_environment.json",
+      "size_bytes": 1158,
+      "etag_md5": "c4b1bf5b73e2cf46dd3f27fe1c8827bd",
+      "last_modified": "2026-12-03T20:07:59+00:00"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/status.json",
+      "size_bytes": 528,
+      "etag_md5": "8086dec77e8aa665bed2c4cf3698006e",
+      "last_modified": "2026-12-03T20:08:00+00:00"
+    }
+  ],
+  "uploaded_inputs": [
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/inputs/gate_driver_core.spice",
+      "etag_md5": "2a80eee39f19445da75e7c2c0e70079a",
+      "size_bytes": 13515,
+      "local_file": "design/netlist/gate_driver_core.spice",
+      "local_md5": "2a80eee39f19445da75e7c2c0e70079a",
+      "local_sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c",
+      "bytes_match_local": true
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/inputs/design.ngspice",
+      "etag_md5": "3e8463462285f765a5b87585e357b853",
+      "size_bytes": 3167,
+      "local_file": "sim/gate-driver-core-drive-with-uvlo/klt/design.ngspice",
+      "local_md5": "3e8463462285f765a5b87585e357b853",
+      "local_sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+      "bytes_match_local": true
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/inputs/netlist.cir",
+      "etag_md5": "5c5c46f4db81c732b682897da2618ef8",
+      "size_bytes": 1815,
+      "local_file": "sim/.work/drive-attribution/body-a.spice",
+      "local_sha256": "c36139e4713a093e947ba4142ecf966f403372d56f1db08eaad3d438e76ebe52",
+      "note": "staged body netlist; klt rewrites its include targets for the runner"
+    },
+    {
+      "key": "jobs/klt-sim-95fbc5e14c12/inputs/request.json",
+      "etag_md5": "7d3b37b05c5670b5004b928d84593e4d",
+      "size_bytes": 1657,
+      "local_file": "sim/.work/drive-attribution/request-a.json",
+      "note": "request with the command-line overrides folded in"
+    }
+  ],
+  "runner_verification": {
+    "netlist_closure_verified_by": "worker",
+    "runner_netlist_closure": [
+      {
+        "sha256": "70984a52dd929670589194ac4bcee15c745f27135272bb6e6c6eeccfdf3671eb"
+      },
+      {
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+      }
+    ],
+    "runner_klt_version": "0.9.0",
+    "runner_compatibility": "mismatch",
+    "runner_request_features": {
+      "required": [
+        "measurements[].expr",
+        "options.ngspice_init"
+      ],
+      "missing": [],
+      "status": "supported"
+    },
+    "pdk_stamp_comparison": {
+      "status": "match"
+    },
+    "engine_build_comparison": {
+      "status": "match",
+      "digest": "mismatch"
+    },
+    "models_lib_comparison": {
+      "status": "match"
+    }
+  },
+  "client_log": [
+    "klt: batch job klt-sim-95fbc5e14c12 submitting to s3://<bucket>/jobs/klt-sim-95fbc5e14c12",
+    "klt sim: batch job klt-sim-95fbc5e14c12: submitted",
+    "klt sim: batch job klt-sim-95fbc5e14c12 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-95fbc5e14c12`",
+    "klt sim: batch job klt-sim-95fbc5e14c12 state=no status.json yet elapsed=3s",
+    "klt sim: batch job klt-sim-95fbc5e14c12: done"
+  ],
+  "result": {
+    "status": "pass",
+    "passed": 1,
+    "failed": 0,
+    "errored": 0,
+    "ipeak_sink_a": {
+      "name": "ipeak_sink_a",
+      "value": 1.0169711248,
+      "unit": "A",
+      "status": "pass",
+      "margin": 0.01697112479999996
+    },
+    "elapsed_seconds": 9,
+    "job_exit_code": "0"
+  },
+  "files": {
+    "envelope": "sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261203-2e158360-klt-sim-drive-attribution-a.json",
+    "batch_receipt": "sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261203-2e158360-klt-sim-drive-attribution-a.batch-receipt.json"
+  },
+  "reattach": "klt sim sim/.work/drive-attribution/request-a.json --backend batch --attach klt-sim-95fbc5e14c12 --outdir sim/.work/drive-attribution/run-a --format json"
+}
