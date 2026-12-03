@@ -204,9 +204,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         detail=(
             "the reported σ below is the sample standard deviation of the measured worst-taper-node "
             "voltage over the draws, and the reported worst case is the observed maximum, not a "
-            "fitted quantile. `nfet_06v0`/`pfet_06v0` -- the only device families in "
-            "`design/output_stage.sch` (spec §2.5) -- carry threshold mismatch only "
-            "(`par_k = 0.0000`, no β mismatch), per decision record 0017."
+            "fitted quantile."
         ),
     )
     add(convention)
