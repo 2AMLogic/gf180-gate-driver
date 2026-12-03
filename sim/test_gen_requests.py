@@ -227,6 +227,76 @@ def _load_run_uvlo_trip():
 
 
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
+    def test_attribution_changes_only_the_dut_at_the_stretch_corner(self):
+        schematic = SIM.parent / "design/netlist/gate_driver_core.spice"
+        extracts = SIM.parent / "layout/lvs"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp)
+            subprocess.run(
+                [sys.executable, str(CORE_KLT / "gen_attribution_requests.py"), str(out)],
+                check=True,
+            )
+            derived = out / "gate_driver_core-poly.spice"
+            duts = (
+                schematic,
+                extracts / "gate_driver_core.extracted.spice",
+                extracts / "gate_driver_core.extracted-rc.spice",
+                derived,
+            )
+            stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
+            ignore = ("*", ".include", ".global")
+            original = (CORE_KLT / "body.spice").read_text().splitlines()
+            stimulus = [line for line in original if not line.startswith(ignore)]
+            for leg, dut in zip("abcd", duts):
+                req = json.loads((out / f"request-{leg}.json").read_text())
+                self.assertEqual(
+                    req["corners"],
+                    {
+                        "process": [
+                            next(p for p in stretch["corners"]["process"] if p["name"] == "ss")
+                        ],
+                        "temperature_c": [27.0],
+                        "supply_v": stretch["corners"]["supply_v"],
+                    },
+                )
+                for key in ("engine", "models", "analysis", "options", "measurements"):
+                    self.assertEqual(req[key], stretch[key])
+                body = (out / req["netlist"]).read_text().splitlines()
+                includes = [
+                    (out / line.split('"')[1]).resolve()
+                    for line in body
+                    if line.startswith(".include ")
+                ]
+                self.assertEqual(includes, [CORE_KLT / "design.ngspice", dut])
+                self.assertIn(".global GND_LOGIC", body)
+                self.assertEqual([line for line in body if not line.startswith(ignore)], stimulus)
+
+            original = schematic.read_text().splitlines()
+            modeled = iter(derived.read_text().splitlines())
+            arrays = {"Rref": (12, 80), "R1": (16, 66), "R2": (3, 80), "Rfb": (240, 80)}
+            for line in original:
+                fields = line.split()
+                if not fields or fields[0] not in arrays:
+                    self.assertEqual(next(modeled), line)
+                    continue
+                count, length = arrays[fields[0]]
+                name, first, last = fields[:3]
+                nodes = [first] + [f"{name}_n{i}" for i in range(1, count)] + [last]
+                for index, (a, b) in enumerate(zip(nodes, nodes[1:])):
+                    self.assertEqual(
+                        next(modeled).split(),
+                        [
+                            f"X{name}_{index}",
+                            a,
+                            b,
+                            "GND_LOGIC",
+                            "ppolyf_u",
+                            f"r_length={length}u",
+                            "r_width=0.42u",
+                        ],
+                    )
+            self.assertIsNone(next(modeled, None))
+
     def _run_in_sandbox(self, script_rel: str) -> pathlib.Path:
         """Run one generator in a temp mirror of sim/; return that tree."""
         # (not TestCase.enterContext -- that is 3.11+, and the harness targets
