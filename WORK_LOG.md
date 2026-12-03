@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-03
 
+- **PR #679**: test: record the live fleet submission of attribution control a
+- **Issue #672** (closed): Route the item 7 PEX and sink-current runs to a batch submit worker
+- **PR #687**: fix(sim): read post-layout drive request limits from each bench's manifest
+- **Issue #686** (closed): Read post-layout drive grading limits from each testbench manifest
 - **PR #685**: test: remove stale UVLO layout-transition prose from device-count tests
 - **Issue #684** (closed): Remove the obsolete UVLO layout transition notes from the device-count tests
 - **PR #682**: fix(sim): drop the false threshold-only pFET claim from taper mismatch reports
