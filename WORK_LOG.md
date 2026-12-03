@@ -13,6 +13,9 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-03
 
+- **PR #660**: fix: remove stale test-guard-installed-file-writes exclusion from CI
+- **Issue #661** (closed): Remove the stale secret-scan guard test exclusion from CI
+- **Issue #659** (closed): Remove the stale installed-file guard test exclusion from CI
 - **PR #618**: fix: wire loom-daemon secret-scan into pinned guard-loom-workflow.sh
 - **PR #619**: fix: guard installed Loom files against Edit, Write, and Bash writes
 - **PR #626**: fix(guard): defer a Stop to an active roll-pause in the pinned subagent guard
@@ -360,10 +363,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 - **Issue #288** (closed): T1 items 1, 2, 9, 10: cite artifact-anchored evidence now that klt signoff can bind it (klayout-tools#2843)
 - **PR #290**: feat(signoff): bind T1 items 1, 2, 9 to audited artifacts; move grader pin (#288)
-
-### 2026-10-03
-
-- **Issue #267** (closed): Guard telemetry: keep-flagged confirmation — force-op:protected / force-op:detached (2 single-occurrence ASKs, 2026-08-18)
-- **Issue #278** (closed): Auditor: worktree-write-confinement denies Champion census — gh-cached cache in /tmp/gh-cache is a routine scratch write
-- **Issue #277** (closed): Auditor: worktree-write-confinement-unresolved-var denies routine mktemp scratch-file writes (17 instances)
 
