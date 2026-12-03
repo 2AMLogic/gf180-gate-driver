@@ -36,17 +36,9 @@ class MakeReferenceTest(unittest.TestCase):
         self.text, self.info = make_reference.build_reference()
 
     def test_device_and_finger_counts_match_layout_provenance(self) -> None:
-        # gate_driver_core.provenance.json still (correctly) publishes the
-        # CURRENT, unregenerated GDS's counts (24 netlist devices, 959
-        # transistors) -- issue #220 (schematic-only slice) added x3=uvlo (11
-        # new netlist devices: 7 nfet_06v0 -- 6 at nf=1 m=1, one pulldown at
-        # nf=1 m=800 -- and 4 pfet_06v0, all nf=1 m=1) to the committed
-        # NETLIST only; regenerating the GDS to draw them is explicitly out
-        # of scope for #220 and deferred to #221 (see
-        # layout/test_gen_gate_driver_core.py's CommittedNetlistTest
-        # docstring for the same transitional-gap note). This reference is
-        # built directly from the netlist, so its counts track #220's netlist
-        # change now: 24+11=35 devices, 299+806=1105 nfet / 660+4=664 pfet.
+        # This reference is built directly from the netlist, so its counts
+        # match the committed layout's provenance: 35 devices, 1105 nfet /
+        # 664 pfet fingers.
         self.assertEqual(self.info["devices"], 35)
         self.assertEqual(self.info["passives"], 4)
         self.assertEqual(self.info["resistors"], 4)
@@ -78,9 +70,6 @@ class MakeReferenceTest(unittest.TestCase):
         nfet_lines = [
             line for line in self.text.splitlines() if line.startswith("M") and " nfet " in line
         ]
-        # 299 + 806 (issue #220's x3=uvlo: 6 nfet_06v0 at nf=1 m=1 plus one
-        # nf=1 m=800 pulldown) -- see test_device_and_finger_counts_match_
-        # layout_provenance's comment for the transitional-gap context.
         self.assertEqual(len(nfet_lines), 1105)
         bodies = {line.split()[4] for line in nfet_lines}
         self.assertEqual(bodies, {make_reference.BODY_NET})
@@ -104,8 +93,6 @@ class MakeReferenceTest(unittest.TestCase):
         pfet_lines = [
             line for line in self.text.splitlines() if line.startswith("M") and " pfet " in line
         ]
-        # 660 + 4 (issue #220's x3=uvlo: 4 pfet_06v0, all nf=1 m=1) -- see
-        # test_device_and_finger_counts_match_layout_provenance's comment.
         self.assertEqual(len(pfet_lines), 664)
         bodies = {line.split()[4] for line in pfet_lines}
         self.assertEqual(bodies, {"VDD_LOGIC", "VDD_DRV"})
@@ -197,8 +184,6 @@ class MakeReferenceTest(unittest.TestCase):
             r"^M\S+ \S+ \S+ \S+ \S+ (nfet|pfet) L=[\d.]+U W=[\d.]+U$"
         )
         device_lines = [line for line in self.text.splitlines() if line.startswith("M")]
-        # 959 + 810 (issue #220's x3=uvlo, see
-        # test_device_and_finger_counts_match_layout_provenance's comment).
         self.assertEqual(len(device_lines), 1769)
         for line in device_lines:
             self.assertRegex(line, pattern)
