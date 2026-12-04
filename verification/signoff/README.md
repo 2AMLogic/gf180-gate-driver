@@ -189,124 +189,196 @@ multi-envelope list + `spec_rows` form `invalid_evidence`. Re-rendered with the
 new pin, no other item's `status`/`reason` changed (only report metadata and
 descriptive text).
 
-### Item 7: `klt pex` post-layout report (issue #369)
+### Item 7: `klt pex` post-layout report (issues #369, #557)
 
-`manifest.json` cites `pex-report-gate_driver_core-15fa5b645815.json` (append-only;
-named for the GDS content hash prefix, `layout/gate_driver_core.gds` sha256
-`15fa5b645815…`, the same GDS items 3 and 4 cite). It is the stdout of one
-`klt pex` run (klt 0.8.1.dev758, graded by the pinned `879d39ba` build) over
-the 60 corners of the #367 request set, the schematic leg and the extracted leg
-both on the batch fleet:
+`manifest.json` cites
+`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`
+(append-only; named for the GDS content hash prefix,
+`layout/gate_driver_core.gds` sha256 `15fa5b645815…`, the same GDS items 3 and
+4 cite, and the klt build that produced it). The original #369 report
+(`pex-report-gate_driver_core-15fa5b645815.json`, SHA-256
+`38daf8ce0e6588c68ac43ca6b260738df503e7e18295f421a1abef308467fb16`, klt
+`0.8.1.dev758`) and the December submit-error diagnostic report
+(`pex-report-gate_driver_core-15fa5b645815-klt0.9.2.dev111-g978f7464fae1-submit-error.json`)
+remain in place unchanged as append-only history.
+
+The cited report is the stdout of one `klt pex` run (`klt
+0.10.1.dev157+g08a0865f98be`, commit `08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71`,
+KLayout `0.30.13`, deck `gf180mcu`
+`sha256:da31bdc5b81d37fc28c71a444f34439cf1db8439c2e8f8f4605758cb09ea8dcb`,
+`gf180mcuD` `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`; graded by
+CI's pinned `33df0b12` build, `klt 0.9.3.dev1281+g33df0b128c61`) over the 60
+corners of the #367 request set, both schematic and extracted legs on the batch
+fleet:
 
 ```bash
 python3 sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py
 cd sim/gate-driver-core-drive-with-uvlo/klt/pex
 klt pex ../../../../layout/gate_driver_core.gds request-nominal.json request-stretch.json \
   --deck gf180mcu --top gate_driver_core --pdk gf180mcuD --flatten-schematic \
-  --pins VDD_LOGIC,GND_LOGIC,IN,OUT,VDD_DRV,GND_DRV --tie-declared-pins \
-  --backend batch --format json
+  --pins GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC --tie-declared-pins \
+  --backend batch --wait-for-capacity 600 --format json
 ```
 
-The report is the evidence of record; `klt pex` also leaves the 1 MB extracted
-netlist beside the GDS, which is regenerable and not committed.
+On `klt >= 0.10.1` (`klayout-tools#5255`), `--pins` defines the extracted
+`.SUBCKT gate_driver_core` port order, so `--pins` must match `dut.spice`'s
+alphabetical port list (`GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC`); passing
+the earlier non-alphabetical pin order triggers `pin_order_mismatch`. The report
+is the evidence of record; `klt pex` also writes the 1 MB extracted netlist
+(`-o`, default beside the GDS), which is regenerable and not committed.
 
-**`body_bias.status` is `"biased"`** (0 unbiased devices, no unbiased nets), so
-the post-layout numbers were measured on a properly biased netlist, not one with
-floating wells.
+- **`body_bias.status` is `"biased"`** (`unbiased_device_count: 0`,
+  `unbiased_nets: []`, `unbiased_pmos_body_nets: []`), so the post-layout
+  numbers were measured on a properly biased netlist, not one with floating
+  wells.
+- **`model_mismatch.counts.reference`** (fixed by
+  [klayout-tools#4630](https://github.com/2AMLogic/klayout-tools/issues/4630) /
+  [PR #4631](https://github.com/2AMLogic/klayout-tools/pull/4631); the original
+  0.8.1 report returned `{}`): `nfet_03v3` 3, `nfet_06v0` 17, `pfet_03v3` 1,
+  `pfet_06v0` 14, `cap_mim_2f0_m4m5_noshield` 4, `level_shifter` 1,
+  `output_stage` 1, `uvlo` 1. Extracted counts: `nfet_03v3` 3, `nfet_06v0`
+  1102, `pfet_03v3` 1, `pfet_06v0` 663, `cap_mim_2f0_m4m5_noshield` 4,
+  `ppolyf_u` 271 (2,044 devices, 295 nets).
 
-Result: item 7 renders `check_failed`. 408 of 420 delta rows pass; 4 fail and 8
-error. No bound is relaxed.
+Result: item 7 still renders `unmet / check_failed`. **403 of 420 delta rows
+pass; 5 fail and 12 error** (compared with 408 pass, 4 fail, 8 error in the
+original 0.8.1 report). No bound is relaxed.
 
 | Row | Corner | Schematic | Extracted | Delta |
 |---|---|---|---|---|
-| `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, -40 C | 0.4994 A (fail) | 0.4670 A (fail) | -6.49 % |
-| `ipeak_sink_a` (stretch, >= 1 A) | ss, 3.3/6.0 V, 27 C | 1.0170 A (pass) | 0.9996 A (fail) | -1.71 % |
-| `ipeak_sink_a` (stretch) | ss, 3.3/6.0 V, 125 C | 0.8776 A (fail) | 0.8637 A (fail) | -1.59 % |
-| `ipeak_sink_a` (stretch) | sf, 3.3/6.0 V, 125 C | 0.9221 A (fail) | 0.9145 A (fail) | -0.82 % |
+| `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, -40 C | 0.4994 A (fail) | 0.4655 A (fail) | -6.80 % |
+| `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, 27 C | 0.6963 A (pass) | 0.4138 A (fail) | -40.57 % |
+| `ipeak_sink_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, 27 C | 0.6622 A (pass) | 0.4772 A (fail) | -27.93 % |
+| `ipeak_sink_a` (stretch, >= 1 A) | ss, 3.3/6.0 V, 125 C | 0.8776 A (fail) | 0.8668 A (fail) | -1.23 % |
+| `ipeak_sink_a` (stretch, >= 1 A) | sf, 3.3/6.0 V, 125 C | 0.9221 A (fail) | 0.9200 A (fail) | -0.23 % |
 | `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s` (nominal) | ss and sf, 2.97/4.5 V, -40 C | error | error | no value |
+| `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s` (nominal) | ss, 2.97/4.5 V, 27 C | pass | error | no value |
 
-At ss / 27 °C, 3.3 V logic and 6.0 V drive, the schematic delivers
-1.0169711248 A and PEX delivers 0.99958235583 A. The change is −17.389 mA
-and the extracted margin to 1 A is −0.418 mA. This is the only row that
-crosses a bound after extraction. Three rows already fail on the schematic.
-At the two cold low-line corners, ngspice finds no crossing on either leg for
-the eight timing rows.
+At the target corner (`stretch ss`, 3.3 V / 6.0 V, 27 °C), **`ipeak_sink_a` now
+passes**: the schematic delivers `1.0169711248 A` (`+16.971 mA` to 1 A) and the
+new PEX extraction delivers **`1.0083994603 A`** (`+8.399 mA` margin, delta
+`−8.572 mA` / `−0.843 %`), up **+8.817 mA** from the original 0.8.1 PEX report
+(`0.99958235583 A`, fail by `−0.418 mA`, delta `−17.389 mA` / `−1.71 %`).
+Conversely, `nominal ss` at 2.97 V / 4.5 V, 27 °C now crosses into UVLO lockout
+on the extracted leg (`uvlo_vout_at_in_high_v = 0.2789 V` vs `4.5000 V` on
+schematic), adding the two nominal current failures and four timing errors
+above.
 
-#### Sink-current attribution (issue #557, 2026-12-03)
+#### Sink-current attribution (issue #557, 2026-12-04)
 
-The December batch submission produced **zero measured rows**. All 420 rows
-errored during upload because this worker lacked the `batch-runner-submit`
-profile. Both target-corner values are null. Grading the diagnostic report
-with CI's `33df0b12` pin gives item 7 `unmet / check_failed`. The manifest
-continues to cite the measured report above (SHA-256
-`38daf8ce0e6588c68ac43ca6b260738df503e7e18295f421a1abef308467fb16`).
-[December PEX report](pex-report-gate_driver_core-15fa5b645815-klt0.9.2.dev111-g978f7464fae1-submit-error.json)
-· [Fleet access for the outstanding runs](https://github.com/2AMLogic/gf180-gate-driver/issues/672)
-
-- **Inputs.** klt `0.9.2.dev111+g978f7464fae1`, GF180MCU-D, GDS SHA-256
-  `15fa5b64581549a8c46e60f0f7b444bbb0af77a5e98365ee5c655ca3730bf4aa`.
-  Both extractions report `body_bias.status = biased` with zero unbiased devices.
-- **Reference tally.** The original report returned `{}`. The new build follows
-  the wrapper include and counts `nfet_03v3` 3, `nfet_06v0` 17, `pfet_03v3` 1,
-  `pfet_06v0` 14, `cap_mim_2f0_m4m5_noshield` 4, and one call each to
-  `level_shifter`, `output_stage` and `uvlo`. The extraction counts 271
-  `ppolyf_u` units. [Upstream tally fix](https://github.com/2AMLogic/klayout-tools/pull/4631)
-- **PEX resistor cards.** The regenerated `layout/gate_driver_core.spice`
-  hashes to `4eea85a0ddec3caa94a674d19743e8b00c262d5191d4d1f1e59f248d9f817dcc`,
-  the `extraction.netlist_sha256` in **both** reports. This identifies the
-  resistor representation in the historical measured PEX deck. Two input
-  cards from that file follow. The third terminal connects to the logic-ground
-  hub through the extracted wiring, for example through `RGND_LOGIC_t0`.
+**Extracted SPICE and bias-resistor cards.** The extracted netlist simulated by
+the `klt 0.10.1.dev157` PEX run hashes to
+`ef036a6646e657c6e1bfc379e1a65bea21e111a6a7f224d79162c8eef9476be8` (distinct
+from `4eea85a0ddec3caa94a674d19743e8b00c262d5191d4d1f1e59f248d9f817dcc` in the
+0.8.1 and 0.9.2 reports). Both PEX decks emit all 271 bias units (`255 × 80 µm`
+and `16 × 66 µm`, `r_width=0.42U`) as three-terminal PDK `ppolyf_u` subcircuit
+calls whose substrate terminal connects to the `GND_LOGIC` hub through
+extracted star resistors (`RGND_LOGIC_t0 = 10.224 Ω`,
+`RGND_LOGIC_t255 = 10.477 Ω`, `RGND_LOGIC_t263 = 10.474 Ω`):
 
 ```spice
 X$1774 VDD_DRV__t0 \$21__t0 GND_LOGIC__t0 ppolyf_u r_length=80U r_width=0.42U
 X$1786 VDD_DRV__t681 \$31__t0 GND_LOGIC__t255 ppolyf_u r_length=66U
 + r_width=0.42U
+X$1794 x3_ndiv__t0 \$38__t0 GND_LOGIC__t263 ppolyf_u r_length=66U r_width=0.42U
 ```
 
-The independent no-RC DUT emits `R1774 VDD_DRV ANON21 66666.7`. Its RC
-counterpart emits `R1774 VDD_DRV__t0 ANON21__t0 66666.7`. Both model each
-bias unit as a two-terminal resistance. After expanding the no-RC MOS
-multiplicities and mapping RC terminal nodes to their hubs, the 1,769 MOS,
-4 capacitor and 271 resistor cards match in connectivity and parameters.
+By contrast, the independent no-RC DUT (`layout/lvs/gate_driver_core.extracted.spice`)
+emits `R1774 VDD_DRV ANON21 66666.7` and the independent RC DUT
+(`layout/lvs/gate_driver_core.extracted-rc.spice`) emits
+`R1774 VDD_DRV__t0 ANON21__t0 66666.7` — two-terminal ideal resistances with
+the substrate terminal omitted (transform T9 / note BA4).
 
-**Four one-corner controls.** Each request passed the batch dry run at
-`ss/vsup_drv=6.000_vsup_logic=3.300V/27C`. All four submissions stopped on
-their first input upload, before any worker launch. The current and margin
-columns below are historical cross-checks from the October schematic and
-November post-layout envelopes. The December controls have no measured
-currents or fleet job IDs.
-[October schematic envelope](../../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261028-d7a2b69-klt-sim-stretch-slow-cold-mid.json)
-· [November no-RC envelope](../../sim/gate-driver-core-drive-with-uvlo-postlayout/klt/envelopes/20261123-23c67d0d-klt-sim-stretch.json)
-· [November RC envelope](../../sim/gate-driver-core-drive-with-uvlo-postlayout/klt/envelopes/20261123-23c67d0d-klt-sim-stretch-rc.json)
+Diffing the `0.10.1.dev157` PEX netlist (`ef036a66…`) directly against the
+`0.8.1` / `0.9.2` / `0.9.3` PEX netlist (`4eea85a0…`) shows why the two PEX
+runs disagree by `+8.817 mA`:
 
-| Leg | DUT | SHA-256 | Prior sink (A) | Prior margin (mA) |
-|---|---|---|---:|---:|
-| a | Schematic | `1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c` | 1.0169711248 | +16.971 |
-| b | Independent no-RC extraction | `e2999045ff156d5d44a17b5a911cead6391c0ebd054a82266bec189bd1d82aa1` | 1.0208981366 | +20.898 |
-| c | Independent RC extraction | `2c3cd778a8245ea9880082676f5c4b116545eb83adb52e89d934cd0acee7204b` | 1.0046440206 | +4.644 |
-| d | Schematic with modeled bias units | `a12c0711e75c44371b6b4cbb8b3504a0cb0a3d856f6e8d2fef933a953729f3f0` | — | — |
+- **DNWELL body assignment and `GND_DRV` star-resistance dilution.** Under
+  `klayout-tools#8337`, `klt 0.10.1` assigns the 1,102 `nfet_06v0` body
+  terminals inside the DNWELL isolation island to `GND_DRV` instead of
+  `GND_LOGIC` (where `klt 0.8.1` / `0.9.2` placed them). Because `klt extract
+  --parasitics` splits a net's total series resistance across every terminal on
+  that net (including body terminals, unless `--parasitic-variant drop-r-body`
+  is requested), `GND_DRV` grew from 1,099 star legs (mean `8.143 Ω`,
+  parallel equivalent of the 1,020 output-stage power-NFET source legs
+  `5.428 mΩ`) to 2,201 star legs (mean `4.066 Ω`, power-NFET source
+  `R_par = 2.712 mΩ`), halving the source-degeneration resistance on the sink
+  path. Simultaneously, `GND_LOGIC` shrank from 1,379 star legs (mean
+  `1.549 Ω`, `R_par = 0.873 mΩ`) to 277 star legs (mean `7.712 Ω`,
+  `R_par = 4.734 mΩ`). Every other net (`OUT`, `VDD_DRV`, `x2_n1..5`,
+  `x3_ndiv`, `x3_nref`, `x3_lockout`) keeps identical star resistances, and all
+  295 ground capacitors tie to `.GLOBAL vsubs` shunted to `0` by
+  `Rvsubs_dctie = 1e+12 Ω`, with 304 vertical-overlap `Ccc_*` coupling
+  capacitors (`41.9 fF` total).
 
-Across those earlier runs, **b − a = +3.927 mA** for the combined change to
-the no-RC representation. **c − b = −16.254 mA** for adding wiring RC in that
-independent extraction. The earlier schematic agrees with the original PEX
-schematic to the recorded digits. The independent RC value exceeds the
-original PEX extracted value by **+5.062 mA**, over twelve times the
-0.418 mA shortfall and enough to reverse the pass/fail result.
+**Four live one-corner controls.** All four legs were generated by
+`sim/gate-driver-core-drive-with-uvlo/klt/gen_attribution_requests.py` and run
+on `aws-batch-fleet` at `ss/vsup_drv=6.000_vsup_logic=3.300V/27C` with
+identical stimulus, transient options (`reltol=1e-4`), 1 nF load, graded
+measurements (`-vecmin(i(vimeas)) >= 1 A`), and no internal lockout probe
+(`uvlo_lockout_at_in_high` omitted). All four fleet workers ran `klt 0.9.0`
+(`runner_compatibility: "mismatch"`, required features reported `supported`,
+`ngspice_init: null`, worker-verified `netlist_closure`). Leg (a) is reused
+from PR #679; legs (b)–(d) were committed alongside their batch receipts under
+`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/`.
 
-**Attribution is inconclusive.** The two RC decks differ in bias-resistor
-representation. The missing **d − a** comparison measures schematic sensitivity
-to that change. It would not partition the PEX loss into additive contributions.
-The fresh PEX currents and the four matched fleet measurements remain outstanding.
-The available evidence supports neither a routing change nor a bias-network change.
+| Leg | DUT | DUT SHA-256 | Fleet job ID | `ipeak_sink_a` (A) | Margin to 1 A (mA) | Envelope |
+|---|---|---|---|---:|---:|---|
+| a | Schematic (`design/netlist/gate_driver_core.spice`) | `1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c` | `klt-sim-95fbc5e14c12` | `1.0169711248` | `+16.971` | [`…-a.json`](../../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261203-2e158360-klt-sim-drive-attribution-a.json) |
+| b | Independent no-RC (`layout/lvs/gate_driver_core.extracted.spice`) | `c2ce7c28019a47db52fc08ea4c7338027db8086593c0eb9b85dcca40ce6fe8f6` | `klt-sim-b84ec60f0b2c` | `1.0208981366` | `+20.898` | [`…-b.json`](../../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261204-7b8c37a9-klt-sim-drive-attribution-b.json) |
+| c | Independent RC (`layout/lvs/gate_driver_core.extracted-rc.spice`) | `5daadeaee1d3f90d516e89798028a2440ba1bae1e262859b695d540c8a855950` | `klt-sim-af9d051fe64f` | `1.0046440206` | `+4.644` | [`…-c.json`](../../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261204-7b8c37a9-klt-sim-drive-attribution-c.json) |
+| d | Schematic + PDK `ppolyf_u` bias units (`gate_driver_core-poly.spice`) | `a12c0711e75c44371b6b4cbb8b3504a0cb0a3d856f6e8d2fef933a953729f3f0` | `klt-sim-70bd82537f1d` | `1.0133145279` | `+13.315` | [`…-d.json`](../../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261204-7b8c37a9-klt-sim-drive-attribution-d.json) |
 
-Generate the controls from the repository root. Each uses the schematic bench,
-a 1 nF load, the same transient and measurements, and
-`-vecmin(i(vimeas)) >= 1 A`. All four omit the internal lockout diagnostic.
-Leg d replaces the four ideal cards with series PDK units at 0.42 µm width.
-Rref uses 12 × 80 µm, R1 uses 16 × 66 µm, R2 uses 3 × 80 µm and Rfb
-uses 240 × 80 µm. All four benches expose the logic-ground substrate net
-inside the UVLO subcircuit.
+Legs (b) and (c) reproduce the November 23 post-layout stretch envelopes
+(`1.0208981366 A` and `1.0046440206 A`) to all ten digits (only comment headers
+in the extracted DUTs changed after November 23).
+
+**Signed differences and PEX comparison:**
+
+- **b − a = +3.927 mA** (`+3.927012 mA`): combined effect of switching from the
+  schematic to the independent no-RC extracted representation (expanded device
+  instances, diffusion geometry, body-rail mapping, and two-terminal bias
+  resistances).
+- **c − b = −16.254 mA** (`−16.254116 mA`): incremental wiring RC effect in the
+  independent extraction (power-NFET source `GND_DRV` `R_par = 5.428 mΩ` across
+  1,099 legs; drain `OUT` `R_par = 1.519 mΩ` across 1,520 legs; NFET bodies
+  tied directly to hub `GND_DRV` without star legs).
+- **d − a = −3.657 mA** (`−3.656597 mA`): schematic sensitivity to replacing
+  ideal `Rref`, `R1`, `R2` and `Rfb` with the 271 series three-terminal PDK
+  `ppolyf_u` units (`0.42 µm` width, substrate tied to `GND_LOGIC`). This is a
+  separate sensitivity experiment and is not additive onto `b − a` and `c − b`.
+- **New PEX schematic vs (a):** `1.0169711248 A` vs `1.0169711248 A`
+  (**0.000 mA** discrepancy).
+- **New PEX extracted vs (c):** `1.0083994603 A` vs `1.0046440206 A`
+  (**+3.755 mA**, nearly half of the new `+8.399 mA` margin and opposite in
+  sign to the 0.8.1 PEX vs (c) discrepancy of `−5.062 mA`).
+- **New PEX extracted vs original 0.8.1 PEX extracted:** `1.0083994603 A` vs
+  `0.99958235583 A` (**+8.817 mA**).
+
+**Attribution conclusion: inconclusive (no design change warranted).** On the
+current `klt 0.10.1.dev157` run, `stretch ss / 27 °C` `ipeak_sink_a` **now
+passes** at `1.008399 A` (`+8.399 mA` margin). However, the three RC
+extractions span `8.817 mA` (`0.999582 A` in 0.8.1 PEX, `1.004644 A` in
+independent RC control c, `1.008399 A` in 0.10.1 PEX) — over 21× the original
+`0.418 mA` shortfall and larger than the current `+8.399 mA` margin. Because
+(1) the `+8.817 mA` jump between 0.8.1 and 0.10.1 is confounded with `GND_DRV`
+star-resistance dilution from moving 1,102 zero-DC-current body terminals onto
+`GND_DRV`, (2) the PEX decks differ from control (c) simultaneously in
+`ppolyf_u` vs ideal resistors, `GND_DRV` star-leg count, and `vsubs` 1 TΩ
+floating-substrate + coupling-cap modeling, and (3) `d − a` (`−3.657 mA`)
+measures resistor-model sensitivity only on the schematic, the controls cannot
+attribute a single dominant circuit cause for the historical shortfall.
+Resolving that attribution would require (i) a `klt pex` leg with
+`--parasitic-variant drop-r-body:GND_DRV` (or `drop-r-body:*`,
+`klayout-tools#7317`) so body terminals stay on the hub without halving the
+power-NFET source-leg resistance, and (ii) a matched RC-extracted pair holding
+`GND_DRV` star resistance and `vsubs` fixed while swapping only the 271 bias
+resistors between `ppolyf_u` and ideal `R`. No layout routing edit or
+bias-network redesign is filed or applied from this evidence.
+
+To regenerate the four matched controls from the repository root (`Rref`
+12 × 80 µm, `R1` 16 × 66 µm, `R2` 3 × 80 µm, `Rfb` 240 × 80 µm at 0.42 µm
+width, with `.global GND_LOGIC` exposing the substrate net inside UVLO):
 
 ```bash
 run_dir=sim/.work/drive-attribution
@@ -317,10 +389,6 @@ for leg in a b c d; do
 done
 ```
 
-After a successful fleet run, check the worker job ID, DUT closure hash
-and current in each envelope, then save each under a fresh name in
-`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/`.
-
 How the request set had to differ from item 5 so `klt pex` can run it
 (`sim/gate-driver-core-drive-with-uvlo/klt/pex/`): the DUT fragment is wrapped as
 `.subckt gate_driver_core` by `dut.spice` and instantiated as `xdut`, because
@@ -330,7 +398,7 @@ internal node `x3.lockout` is omitted (no spec row, no bound, and no equivalent
 hierarchical name in the flat extracted netlist). The graded measurements and
 the 60 corners are item 5's; the bounds are not. Item 7 grades every corner at
 the plain `spec/gate-driver.md` §3 bounds and carries none of the corner-scoped
-DR-0016 / DR-0020 exceptions in item 5's shards, so three of the four failed
+DR-0016 / DR-0020 exceptions in item 5's shards, so three of the five failed
 current rows above are held to a different threshold than item 5 uses at the
 same corner. For the thresholds that apply, see the
 [`pex/` section of the drive-bench README](../../sim/gate-driver-core-drive-with-uvlo/klt/README.md#pex-issue-369),
