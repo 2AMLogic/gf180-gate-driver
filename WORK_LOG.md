@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-04
 
+- **PR #699**: fix(sim): share the PEX probe filter with attribution controls
+- **PR #696**: docs: correct the signoff note claiming item 7 reuses item 5 bounds
+- **Issue #698** (closed): Use one probe filter for PEX and the four item 7 attribution controls
+- **Issue #695** (closed): Remove the stale claim that PEX and schematic signoff use identical bounds
 - **PR #690**: chore(loom): resync installed Loom to v0.20.84
 
 ### 2026-12-03
