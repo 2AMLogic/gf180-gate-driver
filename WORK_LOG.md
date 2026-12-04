@@ -11,6 +11,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #690**: chore(loom): resync installed Loom to v0.20.84
+
 ### 2026-12-03
 
 - **PR #683**: fix(sim): give Ron·W mismatch reports the per-family 6 V coverage claim
