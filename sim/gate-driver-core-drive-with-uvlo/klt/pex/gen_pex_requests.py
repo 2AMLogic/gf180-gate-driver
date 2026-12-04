@@ -3,8 +3,8 @@
 
     python3 sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py
 
-Builds both requests with ../gen_requests.py `request()` unchanged (same corner
-construction, same measurement set) over the un-sharded 45 + 15 corner matrices at
+Builds both requests with the shared bench generator and selects probes for
+the flat extracted DUT. It uses the un-sharded 45 + 15 corner matrices at
 the plain `spec/gate-driver.md` Sec.3 bounds -- NOT the seven DR-0016 / DR-0020
 shards that `gen_requests.main()` emits for item 5. Those shards relax two bounds at
 three corners; the Sec.3 bounds used here are the stricter of the two, so nothing is
@@ -42,11 +42,7 @@ def main():
         ("request-stretch.json", stretch, 5),
     ):
         req["netlist"] = "body.spice"
-        # uvlo_lockout_at_in_high probes the internal node v(x3.lockout): a diagnostic
-        # with no spec_row and no bound, and a hierarchical name that has no
-        # equivalent in the flat extracted netlist (ngspice: "no such vector"). Every
-        # spec-row measurement is kept unchanged.
-        req["measurements"] = [m for m in req["measurements"] if "x3." not in m.get("spice", "")]
+        req["measurements"] = gen_requests.pex_measurements(req["measurements"])
         # klt pex has no --hosts flag; shard via the request so each job fits the
         # fleet's whole-job ceiling and survives a Spot reclaim.
         req.setdefault("remote", {})["hosts"] = hosts
