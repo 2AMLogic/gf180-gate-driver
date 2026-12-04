@@ -11,6 +11,35 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #683**: fix(sim): give Ron·W mismatch reports the per-family 6 V coverage claim
+- **Issue #681** (closed): Ron·W mismatch report also claims threshold-only mismatch for both 6 V families
+- **PR #679**: test: record the live fleet submission of attribution control a
+- **Issue #672** (closed): Route the item 7 PEX and sink-current runs to a batch submit worker
+- **PR #687**: fix(sim): read post-layout drive request limits from each bench's manifest
+- **Issue #686** (closed): Read post-layout drive grading limits from each testbench manifest
+- **PR #685**: test: remove stale UVLO layout-transition prose from device-count tests
+- **Issue #684** (closed): Remove the obsolete UVLO layout transition notes from the device-count tests
+- **PR #682**: fix(sim): drop the false threshold-only pFET claim from taper mismatch reports
+- **Issue #676** (closed): Remove the conflicting pFET coverage claim from taper mismatch reports
+- **PR #680**: fix: drop stale ground-leg and finger counts from extracted DUT headers
+- **Issue #675** (closed): Remove historical ground-leg and MOS counts from generated post-layout netlist headers
+- **PR #678**: fix(sim): report the missing control behind a Ron·W mismatch ERROR
+- **Issue #674** (closed): Ron·W mismatch report calls converged draws incomplete when controls lack the primary measurement
+- **PR #673**: test: add matched sink-current controls and identify the PEX resistor model
+- **PR #671**: fix(sim): use the materiality verdict in the Ron·W mismatch finding
+- **Issue #668** (closed): Remove the fixed below-threshold conclusion from Ron·W mismatch reports
+- **PR #660**: fix: remove stale test-guard-installed-file-writes exclusion from CI
+- **Issue #661** (closed): Remove the stale secret-scan guard test exclusion from CI
+- **Issue #659** (closed): Remove the stale installed-file guard test exclusion from CI
+- **PR #618**: fix: wire loom-daemon secret-scan into pinned guard-loom-workflow.sh
+- **PR #619**: fix: guard installed Loom files against Edit, Write, and Bash writes
+- **PR #626**: fix(guard): defer a Stop to an active roll-pause in the pinned subagent guard
+- **Issue #616** (closed): guard-loom-workflow.sh fork has no secret-scan wiring, and the suite that would catch it is not in CI
+- **Issue #617** (closed): Pinned guard-worktree-paths.sh / guard-loom-workflow.sh forks lack the #7995 installed-file-write block (test-guard-installed-file-writes.sh: 23 FAIL)
+- **Issue #622** (closed): Pinned guard-background-subagents.sh never defers a Stop to an active roll-pause (test-roll-pause.sh 17/18)
+
 ### 2026-12-02
 
 - **PR #655**: refactor(sim): share mismatch record counts and reference reporting
@@ -351,10 +380,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 - **Issue #288** (closed): T1 items 1, 2, 9, 10: cite artifact-anchored evidence now that klt signoff can bind it (klayout-tools#2843)
 - **PR #290**: feat(signoff): bind T1 items 1, 2, 9 to audited artifacts; move grader pin (#288)
-
-### 2026-10-03
-
-- **Issue #267** (closed): Guard telemetry: keep-flagged confirmation — force-op:protected / force-op:detached (2 single-occurrence ASKs, 2026-08-18)
-- **Issue #278** (closed): Auditor: worktree-write-confinement denies Champion census — gh-cached cache in /tmp/gh-cache is a routine scratch write
-- **Issue #277** (closed): Auditor: worktree-write-confinement-unresolved-var denies routine mktemp scratch-file writes (17 instances)
 

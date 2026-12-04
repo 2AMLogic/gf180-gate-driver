@@ -190,24 +190,13 @@ TRANSFORMS = [
     ),
     (
         "T4",
-        "MOS body terminal: rebound to the real rail this design's schematic "
-        "ties that flavor to -- GND_LOGIC/GND_DRV for NMOS, VDD_LOGIC/VDD_DRV "
-        "for PMOS, selected by the same (class, L) binning as T2. Issue #132 "
-        "drew real per-device body-tie geometry for every device (both "
-        "flavors), and a real `klt extract` of that geometry now measures "
-        "exactly this assignment on its own (PMOS: each device's own real "
-        "Nwell-tie net; NMOS: the deck's global substrate identity, which is "
-        "itself now wired to real labeled GND_LOGIC/GND_DRV metal instead of "
-        "floating -- klayout-tools #1128, layout/lvs/make_reference.py's "
-        "transform 3/5) -- so this transform is now a redundant assertion of "
-        "an already-measured fact, not a fabrication filling a gap the deck "
-        "cannot see. It stays a rebind (rather than reading `dev['nets']['b']` "
-        "directly) so GND_LOGIC and GND_DRV keep their own separate names "
-        "here -- the deck's own raw extraction merges both grounds into one "
-        "synthesized joined label (`GND_DRV|GND_LOGIC`) it has no equivalent "
-        "synthesized label for on the supply side, and T5's per-net parasitic "
-        "stars are keyed by the schematic's own real net names, not that "
-        "merged one. See BA1/BA2 and layout/README.md.",
+        "Each MOS body connects directly to its schematic rail (BA1/BA2). "
+        "The generator selects that rail from the extracted device class "
+        "and drawn channel length, as it does for the model in T2, "
+        "regardless of the extracted body label. If the input reports a "
+        "merged ground label (`GND_DRV|GND_LOGIC`), T5 also uses each NMOS "
+        "device's assigned ground rail as the hub for its parasitic legs "
+        "on that net.",
     ),
     (
         "T5",
@@ -220,17 +209,15 @@ TRANSFORMS = [
         "Net-to-net coupling capacitance (`parasitics.nets[].coupled`) is "
         "NOT emitted -- a documented scope reduction, not a silent drop; "
         "every ground-referenced term is measured, every coupling term is "
-        "omitted, stated once here rather than per-record. Since issue #132 "
-        "the extraction deck reports BOTH ground rails as one merged net "
-        "(klayout-tools #1128), which has no single hub of its own here: "
+        "omitted, stated once here rather than per-record. When the input "
+        "extraction reports both ground rails as one merged net "
+        "(klayout-tools #1128), that net has no single hub of its own here: "
         "every terminal on it belongs to exactly one real ground domain by "
         "(class, L) (T4/BA1), so each of its legs is emitted with the leg's "
         "OWN device's real GND_LOGIC/GND_DRV as that leg's hub -- the same "
         "per-device rebind the leg net itself gets, never one shared hub "
         "(which would reroute one domain's return current through the "
-        "testbench's inter-rail tie; see MERGED_GROUND_RAW). That reproduces "
-        "exactly the pre-#132 topology, where each rail's own star hub WAS "
-        "that rail's node: 297 ground-rail R legs (issue #184). The merged "
+        "testbench's inter-rail tie; see MERGED_GROUND_RAW). The merged "
         "net's own measured ground capacitance is emitted once between the "
         "two real rails it spans (GND_DRV<->GND_LOGIC), the same place the "
         "pre-#132 GND_DRV star's cap landed -- the deck reports one lumped "
@@ -245,7 +232,7 @@ TRANSFORMS = [
         "T2/T4) are folded back into one `m=<n>` card. This is a simulation- "
         "cost optimization, not a fidelity change -- an ideal parallel "
         "combination of n identical devices *is* `m=n` in SPICE -- needed "
-        "because 959 individually-instantiated fingers (one per drawn finger, "
+        "because individually-instantiated fingers (one per drawn finger, "
         "this script's default) cost roughly three orders of magnitude more "
         "simulation time than the same circuit as `m=`-scaled instances, to "
         "the point of being PVT-grid-infeasible within a bounded evidence "
@@ -310,10 +297,8 @@ TRANSFORMS = [
 
 BACK_ANNOTATIONS = [
     "BA1  NMOS body -> GND_LOGIC (3.3V flavor) / GND_DRV (6V flavor)",
-    "     (issue #132: real substrate-tie geometry now measures this same",
-    "      assignment directly -- klt lvs reports zero device.body_unverified",
-    "      mismatches for either flavor. Kept as a rebind, not a fabrication,",
-    "      so GND_LOGIC/GND_DRV keep separate names here -- see T4)",
+    "     T4 applies this schematic mapping even when the extraction",
+    "     reports the same body net for both NMOS flavors.",
     "BA2  PMOS body -> VDD_LOGIC (3.3V flavor) / VDD_DRV (6V flavor)",
     "     (issue #132: real well-tie geometry now measures this same",
     "      assignment directly, per device -- redundant with T4, not a gap)",

@@ -225,50 +225,101 @@ error. No bound is relaxed.
 | `ipeak_sink_a` (stretch) | sf, 3.3/6.0 V, 125 C | 0.9221 A (fail) | 0.9145 A (fail) | -0.82 % |
 | `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s` (nominal) | ss and sf, 2.97/4.5 V, -40 C | error | error | no value |
 
-All of these are the corners where the schematic leg already misses or cannot
-resolve the row (the eight `error` rows are ngspice `out of interval` on both legs, i.e. the
-`.meas` crossing is not found at that corner; item 5 shows the same corners), so they are not
-new layout-induced failures, with one exception: stretch `ipeak_sink_a` at ss/27 C
-passes pre-layout (1.0170 A) and fails post-layout (0.9996 A), a 0.04 % miss
-introduced by the extracted parasitics. The remaining 412 rows, including every
-delay and edge-rate row at every other corner, pass on both legs.
+At ss / 27 °C, 3.3 V logic and 6.0 V drive, the schematic delivers
+1.0169711248 A and PEX delivers 0.99958235583 A. The change is −17.389 mA
+and the extracted margin to 1 A is −0.418 mA. This is the only row that
+crosses a bound after extraction. Three rows already fail on the schematic.
+At the two cold low-line corners, ngspice finds no crossing on either leg for
+the eight timing rows.
 
-**The report's top-level `status` is `"error"`** (the 8 errored rows above;
-`passed: 408`, `failed: 4`, `errored: 8`), and it carries a `model_mismatch`
-block: `kind: "model_set"`, `reference_only: []`, `extracted_only:
-[cap_mim_2f0_m4m5_noshield, nfet_03v3, nfet_06v0, pfet_03v3, pfet_06v0,
-ppolyf_u]`, `counts.reference: {}`, `counts.extracted: {cap_mim_2f0_m4m5_noshield: 4,
-nfet_03v3: 3, nfet_06v0: 1102, pfet_03v3: 1, pfet_06v0: 663, ppolyf_u: 271}`. The
-tool's `detail` warns the two sides "may be electrically unrelated". It is two
-separate things, assessed separately; neither is cleared by this note and item 7
-stays `check_failed`:
+#### Sink-current attribution (issue #557, 2026-12-03)
 
-- **(a) Empty `counts.reference` is a tool tally gap, not a design finding.**
-  Confirmed by reading klt source (0.8.1.dev778; the report was produced by
-  dev758, not re-run): `_model_mismatch` tallies the reference side by reading
-  only the text of the reference file for `M`/`X`/`Q`/`D` cards, and does not
-  follow `.include`. `dut.spice` is a wrapper whose only body is an `.include`
-  of `design/netlist/gate_driver_core.spice`, so it contains no device card and
-  the reference tally is empty (`schematic_flatten` agrees: `already_flat: true`,
-  `inlined_instances: 0`). The schematic does instantiate `nfet_03v3` x3,
-  `nfet_06v0` x17, `pfet_03v3` x1, `pfet_06v0` x14 and
-  `cap_mim_2f0_m4m5_noshield` x5, so those five models are not genuinely
-  extracted-only. Filed as
-  [2AMLogic/klayout-tools#4630](https://github.com/2AMLogic/klayout-tools/issues/4630).
-  Not checked: re-running `klt pex` with a non-wrapper reference to see the
-  tally populated (out of scope here).
-- **(b) `ppolyf_u` is a real schematic/layout model-class difference.** The
-  schematic bias resistors (`Rref`, `R1`, `R2`, `Rfb`) are ideal `R` elements
-  and the schematic has no `ppolyf_u`; the layout deliberately draws them as
-  271 series `ppolyf_u` unit resistors (issue #221, `layout/README.md`), and
-  the LVS-extracted netlist `layout/lvs/gate_driver_core.extracted.spice` reports
-  the same 271 `ppolyf_u` devices (a separate extraction from the `klt pex` one). So the post-layout
-  `delta[]` rows compare ideal resistors against poly resistors on the
-  bias network as well as parasitics. Not checked: how much of the delta this
-  accounts for (no run isolates it).
-- Also not checked: why extracted `nfet_06v0`/`pfet_06v0` counts (1102/663) far
-  exceed the schematic's (17/14); finger/segment splitting in extraction is
-  the likely reason but was not traced.
+The December batch submission produced **zero measured rows**. All 420 rows
+errored during upload because this worker lacked the `batch-runner-submit`
+profile. Both target-corner values are null. Grading the diagnostic report
+with CI's `33df0b12` pin gives item 7 `unmet / check_failed`. The manifest
+continues to cite the measured report above (SHA-256
+`38daf8ce0e6588c68ac43ca6b260738df503e7e18295f421a1abef308467fb16`).
+[December PEX report](pex-report-gate_driver_core-15fa5b645815-klt0.9.2.dev111-g978f7464fae1-submit-error.json)
+· [Fleet access for the outstanding runs](https://github.com/2AMLogic/gf180-gate-driver/issues/672)
+
+- **Inputs.** klt `0.9.2.dev111+g978f7464fae1`, GF180MCU-D, GDS SHA-256
+  `15fa5b64581549a8c46e60f0f7b444bbb0af77a5e98365ee5c655ca3730bf4aa`.
+  Both extractions report `body_bias.status = biased` with zero unbiased devices.
+- **Reference tally.** The original report returned `{}`. The new build follows
+  the wrapper include and counts `nfet_03v3` 3, `nfet_06v0` 17, `pfet_03v3` 1,
+  `pfet_06v0` 14, `cap_mim_2f0_m4m5_noshield` 4, and one call each to
+  `level_shifter`, `output_stage` and `uvlo`. The extraction counts 271
+  `ppolyf_u` units. [Upstream tally fix](https://github.com/2AMLogic/klayout-tools/pull/4631)
+- **PEX resistor cards.** The regenerated `layout/gate_driver_core.spice`
+  hashes to `4eea85a0ddec3caa94a674d19743e8b00c262d5191d4d1f1e59f248d9f817dcc`,
+  the `extraction.netlist_sha256` in **both** reports. This identifies the
+  resistor representation in the historical measured PEX deck. Two input
+  cards from that file follow. The third terminal connects to the logic-ground
+  hub through the extracted wiring, for example through `RGND_LOGIC_t0`.
+
+```spice
+X$1774 VDD_DRV__t0 \$21__t0 GND_LOGIC__t0 ppolyf_u r_length=80U r_width=0.42U
+X$1786 VDD_DRV__t681 \$31__t0 GND_LOGIC__t255 ppolyf_u r_length=66U
++ r_width=0.42U
+```
+
+The independent no-RC DUT emits `R1774 VDD_DRV ANON21 66666.7`. Its RC
+counterpart emits `R1774 VDD_DRV__t0 ANON21__t0 66666.7`. Both model each
+bias unit as a two-terminal resistance. After expanding the no-RC MOS
+multiplicities and mapping RC terminal nodes to their hubs, the 1,769 MOS,
+4 capacitor and 271 resistor cards match in connectivity and parameters.
+
+**Four one-corner controls.** Each request passed the batch dry run at
+`ss/vsup_drv=6.000_vsup_logic=3.300V/27C`. All four submissions stopped on
+their first input upload, before any worker launch. The current and margin
+columns below are historical cross-checks from the October schematic and
+November post-layout envelopes. The December controls have no measured
+currents or fleet job IDs.
+[October schematic envelope](../../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261028-d7a2b69-klt-sim-stretch-slow-cold-mid.json)
+· [November no-RC envelope](../../sim/gate-driver-core-drive-with-uvlo-postlayout/klt/envelopes/20261123-23c67d0d-klt-sim-stretch.json)
+· [November RC envelope](../../sim/gate-driver-core-drive-with-uvlo-postlayout/klt/envelopes/20261123-23c67d0d-klt-sim-stretch-rc.json)
+
+| Leg | DUT | SHA-256 | Prior sink (A) | Prior margin (mA) |
+|---|---|---|---:|---:|
+| a | Schematic | `1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c` | 1.0169711248 | +16.971 |
+| b | Independent no-RC extraction | `e2999045ff156d5d44a17b5a911cead6391c0ebd054a82266bec189bd1d82aa1` | 1.0208981366 | +20.898 |
+| c | Independent RC extraction | `2c3cd778a8245ea9880082676f5c4b116545eb83adb52e89d934cd0acee7204b` | 1.0046440206 | +4.644 |
+| d | Schematic with modeled bias units | `a12c0711e75c44371b6b4cbb8b3504a0cb0a3d856f6e8d2fef933a953729f3f0` | — | — |
+
+Across those earlier runs, **b − a = +3.927 mA** for the combined change to
+the no-RC representation. **c − b = −16.254 mA** for adding wiring RC in that
+independent extraction. The earlier schematic agrees with the original PEX
+schematic to the recorded digits. The independent RC value exceeds the
+original PEX extracted value by **+5.062 mA**, over twelve times the
+0.418 mA shortfall and enough to reverse the pass/fail result.
+
+**Attribution is inconclusive.** The two RC decks differ in bias-resistor
+representation. The missing **d − a** comparison measures schematic sensitivity
+to that change. It would not partition the PEX loss into additive contributions.
+The fresh PEX currents and the four matched fleet measurements remain outstanding.
+The available evidence supports neither a routing change nor a bias-network change.
+
+Generate the controls from the repository root. Each uses the schematic bench,
+a 1 nF load, the same transient and measurements, and
+`-vecmin(i(vimeas)) >= 1 A`. All four omit the internal lockout diagnostic.
+Leg d replaces the four ideal cards with series PDK units at 0.42 µm width.
+Rref uses 12 × 80 µm, R1 uses 16 × 66 µm, R2 uses 3 × 80 µm and Rfb
+uses 240 × 80 µm. All four benches expose the logic-ground substrate net
+inside the UVLO subcircuit.
+
+```bash
+run_dir=sim/.work/drive-attribution
+python3 sim/gate-driver-core-drive-with-uvlo/klt/gen_attribution_requests.py "$run_dir"
+for leg in a b c d; do
+  klt sim "$run_dir/request-$leg.json" --backend batch --wait-for-capacity 600 \
+    --outdir "$run_dir/run-$leg" --format json --report-out "$run_dir/envelope-$leg.json"
+done
+```
+
+After a successful fleet run, check the worker job ID, DUT closure hash
+and current in each envelope, then save each under a fresh name in
+`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/`.
 
 How the request set had to differ from item 5 so `klt pex` can run it
 (`sim/gate-driver-core-drive-with-uvlo/klt/pex/`): the DUT fragment is wrapped as
@@ -276,10 +327,17 @@ How the request set had to differ from item 5 so `klt pex` can run it
 `klt pex` re-points exactly one `.include` at the extracted netlist (which always
 carries that `.SUBCKT`), and the diagnostic `uvlo_lockout_at_in_high` probe of the
 internal node `x3.lockout` is omitted (no spec row, no bound, and no equivalent
-hierarchical name in the flat extracted netlist). Every graded measurement,
-corner and bound is identical to item 5. `--pdk gf180mcuD` is required: without
-it the extracted netlist carries bare `nfet`/`pfet` models that ngspice cannot
-load, and the 5 V / 6 V devices are not distinguished from the 3.3 V ones.
+hierarchical name in the flat extracted netlist). The graded measurements and
+the 60 corners are item 5's; the bounds are not. Item 7 grades every corner at
+the plain `spec/gate-driver.md` §3 bounds and carries none of the corner-scoped
+DR-0016 / DR-0020 exceptions in item 5's shards, so three of the four failed
+current rows above are held to a different threshold than item 5 uses at the
+same corner. For the thresholds that apply, see the
+[`pex/` section of the drive-bench README](../../sim/gate-driver-core-drive-with-uvlo/klt/README.md#pex-issue-369),
+which documents the PEX bounds and how they differ from item 5's shards.
+`--pdk gf180mcuD` is required: without it the extracted netlist carries bare
+`nfet`/`pfet` models that ngspice cannot load, and the 5 V / 6 V devices are not
+distinguished from the 3.3 V ones.
 
 ### Item 6: Monte Carlo evidence (issue #368)
 

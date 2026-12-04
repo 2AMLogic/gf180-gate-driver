@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Generate the four ss / 27 C stretch-current controls for T1 item 7.
+
+Run with an output directory, e.g. sim/.work/drive-attribution. Requests and
+their circuit bodies live together there. The three committed DUTs and the PDK
+switch include are referenced in place, so klt stages and hashes their bytes.
+"""
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from gen_requests import request
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT / "layout"))
+import gen_gate_driver_core as layout  # noqa: E402
+
+SCHEMATIC = ROOT / "design/netlist/gate_driver_core.spice"
+
+
+def poly_schematic():
+    """Replace the four ideal UVLO cards, preserving the surrounding hierarchy."""
+    expected = {"Rref", "R1", "R2", "Rfb"}
+    replaced = set()
+    lines = []
+    in_uvlo = False
+    for line in SCHEMATIC.read_text().splitlines(keepends=True):
+        fields = line.split()
+        if fields[:1] == [".subckt"]:
+            in_uvlo = fields[1].lower() == "uvlo"
+        elif fields[:1] == [".ends"]:
+            in_uvlo = False
+        if not (in_uvlo and fields and fields[0] in expected):
+            lines.append(line)
+            continue
+
+        name, first, last, value, multiplicity = fields
+        if name in replaced or multiplicity.lower() != "m=1":
+            raise ValueError(f"Expected one unmultiplied {name} in UVLO: {line}")
+        replaced.add(name)
+        count, _, length = layout.resistor_array_params(layout._spice_number(value))
+        nodes = [first] + [f"{name}_n{i}" for i in range(1, count)] + [last]
+        for index, (a, b) in enumerate(zip(nodes, nodes[1:])):
+            lines.append(
+                f"X{name}_{index} {a} {b} GND_LOGIC ppolyf_u "
+                f"r_length={length:g}u r_width={layout.RES_WIDTH_UM:g}u\n"
+            )
+    if replaced != expected:
+        raise ValueError(f"Missing UVLO resistor cards: {sorted(expected - replaced)}")
+    return "".join(lines)
+
+
+def generate(out):
+    out.mkdir(parents=True, exist_ok=True)
+    derived = out / "gate_driver_core-poly.spice"
+    derived.write_text(poly_schematic())
+    extracts = ROOT / "layout/lvs"
+    duts = {
+        "a": SCHEMATIC,
+        "b": extracts / "gate_driver_core.extracted.spice",
+        "c": extracts / "gate_driver_core.extracted-rc.spice",
+        "d": derived,
+    }
+    req = request(["ss"], [27.0], [3.3], [6.0], 25e-9, 1.0, 1.0)
+    req["measurements"] = [m for m in req["measurements"] if m["name"] != "uvlo_lockout_at_in_high"]
+
+    # The extracted resistor substrate is the top-level logic return. UVLO
+    # has no GND_LOGIC port. Make it visible inside UVLO on all four benches.
+    template = (HERE / "body.spice").read_text()
+    switches = '.include "design.ngspice"'
+    dut_include = '.include "../../../design/netlist/gate_driver_core.spice"'
+    if template.count(switches) != 1 or template.count(dut_include) != 1:
+        raise ValueError("Cannot identify the switch and DUT includes in body.spice")
+    switch_path = os.path.relpath(HERE / "design.ngspice", out)
+    template = template.replace(switches, f'.global GND_LOGIC\n.include "{switch_path}"')
+    for leg, dut in duts.items():
+        req["netlist"] = f"body-{leg}.spice"
+        body = template.replace(dut_include, f'.include "{os.path.relpath(dut, out)}"')
+        (out / req["netlist"]).write_text(body)
+        (out / f"request-{leg}.json").write_text(json.dumps(req, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("outdir", type=Path)
+    generate(parser.parse_args().outdir.resolve())

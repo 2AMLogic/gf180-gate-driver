@@ -861,6 +861,41 @@ class RecordBodyGoldenTests(unittest.TestCase):
                     (self.GOLDEN_DIR / name).read_text(),
                 )
 
+    def test_ronw_body_states_the_per_family_mismatch_coverage(self):
+        # Issue #681: the coverage paragraph extended the thick-oxide nFET's
+        # threshold-only exception to `pfet_06v0` ("for both families"), which
+        # decision record 0017 contradicts (`par_k` 0.0000 for `nfet_06v0`,
+        # 0.00517 for `pfet_06v0`). The goldens compare *output* and had
+        # faithfully pinned that wrong text, so this asserts the rendered
+        # claim itself: it fails on the old joint claim even if the goldens
+        # are updated to match it.
+        for scenario, smoke in (
+            ("clean", False),
+            ("mixed", False),
+            ("error", False),
+            ("mixed", True),
+        ):
+            with self.subTest(scenario=scenario, smoke=smoke):
+                body = fixture.render_ronw(scenario, smoke)
+                self.assertNotIn("for both families", body)
+                self.assertIsNone(
+                    re.search(
+                        r"`nfet_06v0`(?:/| and )`pfet_06v0`.*?threshold mismatch only",
+                        body,
+                    ),
+                    "threshold-only mismatch is attributed to both 6 V families jointly",
+                )
+                self.assertIn(
+                    "`nfet_06v0` gets **threshold mismatch only** "
+                    "(`par_k = 0.0000` in `.lib fets_mm`, hence `mulu0 ≡ 1` -- no β mismatch)",
+                    body,
+                )
+                self.assertIn(
+                    "`pfet_06v0` gets both threshold and β (current-factor) mismatch "
+                    "(`par_k = 0.00517`)",
+                    body,
+                )
+
     def test_ronw_golden_actually_exercises_the_reference_cross_check(self):
         # Guards the guard: a golden full of `n/a` rows would pin the *skipped*
         # path and silently stop protecting the compared one (#442).
@@ -868,6 +903,42 @@ class RecordBodyGoldenTests(unittest.TestCase):
         self.assertNotIn("| n/a |", body)
         self.assertIn("cross-checked against the committed corner-matrix", body)
         self.assertNotIn("was **not performed**", body)
+
+    def test_taper_body_carries_one_accurate_device_coverage_claim(self):
+        for scenario, smoke in (
+            ("clean", False),
+            ("mixed", False),
+            ("error", False),
+            ("mixed", True),
+        ):
+            with self.subTest(scenario=scenario, smoke=smoke):
+                body = fixture.render("taper", scenario, smoke)
+                self.assertNotIn("carry threshold mismatch only", body)
+                self.assertIn(
+                    "`nfet_06v0` gets **no** β mismatch (`par_k = 0.0000`)", body
+                )
+                self.assertIn("`pfet_06v0` does (`par_k = 0.00517`)", body)
+
+    def test_ronw_material_excursion_triggers_a_decision_record(self):
+        module = fixture.load_ronw()
+        outcomes = fixture.build_ronw_outcomes(module, "clean")
+        point = outcomes[0]
+        name = "ronw_n06_3.6"
+        point.samples[0][1].measurements[name] = point.control_value(name) + 0.2
+
+        body, verdict, anomalies = module.build_record_body(
+            "20260102-030405-abcdef0", fixture.STAMP, fixture.PDK, fixture.NGSPICE,
+            outcomes, 5, 123.0, SimpleNamespace(smoke=False),
+        )
+        self.assertEqual((verdict, anomalies), ("FAIL", []))
+        self.assertIn("**Overall: FAIL**", body)
+        self.assertIn("**200.000 mΩ·mm** (7.445 %", body)
+        self.assertIn("at or above the 5 %-of-window materiality threshold", body)
+        self.assertIn("**A new decision record is triggered.**", body)
+        self.assertIn("100.000 mΩ·mm", body)  # adjacent-temperature step
+        self.assertNotIn("well under", body)
+        self.assertNotIn("noticeably less", body)
+        self.assertNotIn("already absorbs the measured local-mismatch spread", body)
 
     def test_indrv_item1_re_types_none_of_the_mismatch_families(self):
         # Source-level guard (issue #464): the goldens compare *output*, so an
@@ -957,7 +1028,7 @@ class RonwNoConvergedDrawTests(unittest.TestCase):
         # siblings' golden sets.
         body = fixture.render_ronw("error", True)
         self.assertTrue(body.startswith("verdict=ERROR"))
-        self.assertIn("**this campaign cannot answer it**", body)
+        self.assertIn("No Monte Carlo draw converged at any PVT point", body)
 
     def test_it_does_not_assert_a_conclusion_it_cannot_support(self):
         body = fixture.render_ronw("error", False)
@@ -993,9 +1064,89 @@ class RonwNoConvergedDrawTests(unittest.TestCase):
             outcomes, 1, 123.0, SimpleNamespace(smoke=False),
         )
         self.assertNotEqual("ERROR", verdict)
-        self.assertIn("the answer is in the numbers above", body)
+        self.assertIn("| 1/1 | 2.0000 | 1.9990 | n/a |", body)
         self.assertNotIn("0.000\u20130.000 m\u03a9\u00b7mm", body)
         self.assertIn("\u03c3 on this row is n/a", body)
+
+
+class RonwMissingControlTests(unittest.TestCase):
+    """What the `ronw` runner writes when the draws measured the primary row
+    but the deterministic controls did not (issue #674).
+
+    A PVT point feeds `worst_excursion` only when it has both a measured draw
+    and a control value, so a missing control measurement used to drop the
+    verdict into the zero-convergence disclosure -- which then contradicted the
+    "all 20 mismatch draws completed" line a few sections above it.
+    """
+
+    PRIMARY = "ronw_n06_3.6"
+
+    def _render(self, module, outcomes):
+        body, verdict, _ = module.build_record_body(
+            "20260102-030405-abcdef0", fixture.STAMP, fixture.PDK, fixture.NGSPICE,
+            outcomes, 5, 123.0, SimpleNamespace(smoke=False),
+        )
+        lines = body.splitlines()
+        start = next(i for i, line in enumerate(lines) if "**Overall:" in line)
+        return verdict, lines[start], lines[start + 2]
+
+    def _without_control(self, module, scenario="clean", lacking=(0, 1, 2, 3)):
+        outcomes = fixture.build_ronw_outcomes(module, scenario)
+        for index in lacking:
+            outcomes[index].controls[0][1].measurements.pop(self.PRIMARY)
+        return outcomes
+
+    def test_measured_draws_without_a_control_report_error_and_the_missing_measurement(self):
+        module = fixture.load_ronw()
+        verdict, line, finding = self._render(module, self._without_control(module))
+        self.assertEqual("ERROR", verdict)
+        self.assertIn("20 of 20 local-mismatch draws measured `ronw_n06_3.6`", line)
+        self.assertIn("the deterministic controls lack `ronw_n06_3.6`", line)
+        self.assertIn("primary excursion and its materiality cannot be determined", line)
+        self.assertIn("20 measured draws", finding)
+        self.assertIn("no `ronw_n06_3.6` value", finding)
+        self.assertIn("neither supports nor contradicts", finding)
+
+    def test_the_verdict_and_finding_do_not_call_the_measured_draws_failed(self):
+        module = fixture.load_ronw()
+        _, line, finding = self._render(module, self._without_control(module))
+        for text in (line, finding):
+            self.assertNotIn("no Monte Carlo sample completed", text)
+            self.assertNotIn("No Monte Carlo draw converged", text)
+            self.assertNotIn("non-converged-draws table", text)
+            self.assertNotIn("decision record is triggered", text)
+            self.assertNotIn("materiality threshold", text)
+
+    def test_the_reported_count_is_the_measured_draws_not_those_run(self):
+        module = fixture.load_ronw()
+        verdict, line, finding = self._render(
+            module, self._without_control(module, "mixed", lacking=(0, 1, 3))
+        )
+        self.assertEqual("ERROR", verdict)
+        self.assertIn("14 of 20 local-mismatch draws measured `ronw_n06_3.6`", line)
+        self.assertIn("at every PVT point with a measured draw", line)
+        self.assertIn("14 measured draws", finding)
+
+    def test_converged_draws_that_did_not_measure_the_row_blame_the_draws_not_the_control(self):
+        module = fixture.load_ronw()
+        outcomes = fixture.build_ronw_outcomes(module, "clean")
+        for point in outcomes:
+            for _, result in point.samples:
+                result.measurements.pop(self.PRIMARY)
+        verdict, line, finding = self._render(module, outcomes)
+        self.assertEqual("ERROR", verdict)
+        self.assertIn(
+            "20 of 20 local-mismatch draws converged, but none measured `ronw_n06_3.6`", line
+        )
+        for text in (line, finding):
+            self.assertNotIn("deterministic controls lack", text)
+            self.assertNotIn("No Monte Carlo draw converged", text)
+
+    def test_the_zero_convergence_disclosure_stays_reserved_for_zero_converged_draws(self):
+        module = fixture.load_ronw()
+        verdict, line, _ = self._render(module, fixture.build_ronw_outcomes(module, "error"))
+        self.assertEqual("ERROR", verdict)
+        self.assertEqual("  - **Overall: ERROR** -- no Monte Carlo sample completed.", line)
 
 
 class SkippedReferenceCrossCheckTests(unittest.TestCase):

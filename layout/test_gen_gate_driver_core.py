@@ -224,28 +224,11 @@ class DegenerateParamsTest(unittest.TestCase):
 class CommittedNetlistTest(unittest.TestCase):
     """The committed netlist is all ``nf=1``; this pins the netlist-side count.
 
-    Historically both numbers here also matched ``layout/README.md`` and
-    ``gate_driver_core.provenance.json`` (24 devices / 959 transistors) --
-    they were the same fact read two ways, so a netlist edit that changed the
-    drawn transistor count would fail this suite instead of silently
-    invalidating the committed GDS's ``sha256``.
-
-    Issue #220 (schematic-only slice) added `x3=uvlo` -- 11 new transistors,
-    10 at `nf=1 m=1` and one large pulldown at `nf=1 m=800` -- to
-    `design/gate_driver_core.sch` / `design/netlist/gate_driver_core.spice`,
-    per that issue's own explicit deliverable ("gate_driver_core.sch
-    instantiates UVLO... regenerated and committed") and epic #542's stated
-    phase split ("schematic + pre-layout sim -> layout + post-layout sim").
-    Layout/DRC/LVS -- including regenerating the committed GDS to draw the
-    new UVLO transistors -- is explicitly out of scope for #220 and deferred
-    to #221 ("layout extension needs this schematic + netlist as its LVS
-    reference"). The numbers below are therefore intentionally updated to
-    match the new committed *netlist* (24 + 11 = 35 devices, 959 + 810 = 1769
-    fingers) ahead of the GDS: `layout/README.md` and
-    `gate_driver_core.provenance.json` still (correctly) describe the
-    CURRENT, unregenerated GDS (24 devices / 959 transistors) until #221
-    regenerates it -- that divergence is the expected, tracked state of this
-    transition, not a bug either document should silently paper over.
+    Both numbers also match ``layout/README.md`` and
+    ``gate_driver_core.provenance.json`` (35 devices / 1769 transistors) --
+    they are the same fact read two ways, so a netlist edit that changes the
+    drawn transistor count fails this suite instead of silently invalidating
+    the committed GDS's ``sha256``.
     """
 
     def test_every_committed_device_line_is_nf1(self):
@@ -323,9 +306,6 @@ class PassiveDeviceTest(unittest.TestCase):
         self.assertEqual(passive.minus, "IN_DRV")
 
     def test_committed_netlist_has_four_passives_in_series(self):
-        # Device count updated to 35 by issue #220 (x3=uvlo) -- see
-        # CommittedNetlistTest's docstring above; the passive (MIM cap) chain
-        # itself is untouched by that change, still 4 devices in series.
         _ports, devices, passives, _resistors = parse_netlist_full(NETLIST_PATH)
         self.assertEqual(len(devices), 35)
         self.assertEqual(
