@@ -58,6 +58,12 @@ def measurements(tpd_max, ipk_source_min, ipk_sink_min):
     ]
 
 
+def pex_measurements(probes):
+    """Keep probes usable on the flat extracted DUT and its attribution controls."""
+    # The flat netlist cannot resolve schematic node names such as x3.lockout.
+    return [probe for probe in probes if "x3." not in probe.get("spice", "")]
+
+
 def request(processes, temps, vlogic, vdrv, tpd_max, ipk_source_min, ipk_sink_min):
     return klt_request.envelope(
         "body.spice",
