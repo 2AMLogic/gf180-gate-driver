@@ -327,10 +327,17 @@ How the request set had to differ from item 5 so `klt pex` can run it
 `klt pex` re-points exactly one `.include` at the extracted netlist (which always
 carries that `.SUBCKT`), and the diagnostic `uvlo_lockout_at_in_high` probe of the
 internal node `x3.lockout` is omitted (no spec row, no bound, and no equivalent
-hierarchical name in the flat extracted netlist). Every graded measurement,
-corner and bound is identical to item 5. `--pdk gf180mcuD` is required: without
-it the extracted netlist carries bare `nfet`/`pfet` models that ngspice cannot
-load, and the 5 V / 6 V devices are not distinguished from the 3.3 V ones.
+hierarchical name in the flat extracted netlist). The graded measurements and
+the 60 corners are item 5's; the bounds are not. Item 7 grades every corner at
+the plain `spec/gate-driver.md` §3 bounds and carries none of the corner-scoped
+DR-0016 / DR-0020 exceptions in item 5's shards, so three of the four failed
+current rows above are held to a different threshold than item 5 uses at the
+same corner. For the thresholds that apply, see the
+[`pex/` section of the drive-bench README](../../sim/gate-driver-core-drive-with-uvlo/klt/README.md#pex-issue-369),
+which documents the PEX bounds and how they differ from item 5's shards.
+`--pdk gf180mcuD` is required: without it the extracted netlist carries bare
+`nfet`/`pfet` models that ngspice cannot load, and the 5 V / 6 V devices are not
+distinguished from the 3.3 V ones.
 
 ### Item 6: Monte Carlo evidence (issue #368)
 
