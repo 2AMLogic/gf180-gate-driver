@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from gen_requests import request
+from gen_requests import pex_measurements, request
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -66,7 +66,7 @@ def generate(out):
         "d": derived,
     }
     req = request(["ss"], [27.0], [3.3], [6.0], 25e-9, 1.0, 1.0)
-    req["measurements"] = [m for m in req["measurements"] if m["name"] != "uvlo_lockout_at_in_high"]
+    req["measurements"] = pex_measurements(req["measurements"])
 
     # The extracted resistor substrate is the top-level logic return. UVLO
     # has no GND_LOGIC port. Make it visible inside UVLO on all four benches.
