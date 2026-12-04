@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-03
 
+- **PR #683**: fix(sim): give Ron·W mismatch reports the per-family 6 V coverage claim
+- **Issue #681** (closed): Ron·W mismatch report also claims threshold-only mismatch for both 6 V families
 - **PR #679**: test: record the live fleet submission of attribution control a
 - **Issue #672** (closed): Route the item 7 PEX and sink-current runs to a batch submit worker
 - **PR #687**: fix(sim): read post-layout drive request limits from each bench's manifest

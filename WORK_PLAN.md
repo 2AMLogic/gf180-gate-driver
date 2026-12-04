@@ -5,12 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T22:24:55Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T00:39:58Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#690**: chore(loom): resync installed Loom to v0.20.84 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -23,7 +23,6 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#370**: Track the gap to T1 sim-validated / bronze (graded: 8 of 11, items 5-7 open)
-- **#672**: Route the item 7 PEX and sink-current runs to a batch submit worker
 
 ## Ready
 
@@ -42,8 +41,6 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#621**: test-hook-wiring.sh fails 38/47: .claude/settings.json PreToolUse guards are not routed through hook-wiring.sh
-- **#672**: Route the item 7 PEX and sink-current runs to a batch submit worker
-- **#681**: Ron·W mismatch report also claims threshold-only mismatch for both 6 V families
 
 ## PRs Awaiting Review
 
@@ -55,8 +52,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#679**: test: record the live fleet submission of attribution control a — closes #672
-- **#683**: fix(sim): give Ron·W mismatch reports the per-family 6 V coverage claim — closes #681
+- **#690**: chore(loom): resync installed Loom to v0.20.84 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -64,8 +60,6 @@ Issues carrying `loom:curated`.
 
 - **#557**: T1 item 7: re-run klt pex on a current klt and attribute the layout-induced stretch sink-current miss (ss / 27 C, 0.9996 A vs >= 1 A) *(curated)* *(held)*
 - **#621**: test-hook-wiring.sh fails 38/47: .claude/settings.json PreToolUse guards are not routed through hook-wiring.sh *(curated)*
-- **#672**: Route the item 7 PEX and sink-current runs to a batch submit worker *(curated)*
-- **#681**: Ron·W mismatch report also claims threshold-only mismatch for both 6 V families *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -81,15 +75,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
-| Important | 2 |
+| Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 2 |
-| Curated | 4 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 2 |
 | Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
