@@ -259,10 +259,11 @@ passes**: the schematic delivers `1.0169711248 A` (`+16.971 mA` to 1 A) and the
 new PEX extraction delivers **`1.0083994603 A`** (`+8.399 mA` margin, delta
 `−8.572 mA` / `−0.843 %`), up **+8.817 mA** from the original 0.8.1 PEX report
 (`0.99958235583 A`, fail by `−0.418 mA`, delta `−17.389 mA` / `−1.71 %`).
-Conversely, `nominal ss` at 2.97 V / 4.5 V, 27 °C now crosses into UVLO lockout
-on the extracted leg (`uvlo_vout_at_in_high_v = 0.2789 V` vs `4.5000 V` on
-schematic), adding the two nominal current failures and four timing errors
-above.
+At `nominal ss`, 2.97 V / 4.5 V, 27 °C, the output at 200 ns is `0.2789 V`
+on the extracted leg and `4.5000 V` on the schematic. The low extracted output
+is consistent with UVLO lockout. The request samples only `v(OUT)` for this
+diagnostic. This corner accounts for two new current failures and four timing
+errors.
 
 #### Sink-current attribution (issue #557, 2026-12-04)
 
@@ -273,8 +274,9 @@ from `4eea85a0ddec3caa94a674d19743e8b00c262d5191d4d1f1e59f248d9f817dcc` in the
 0.8.1 and 0.9.2 reports). Both PEX decks emit all 271 bias units (`255 × 80 µm`
 and `16 × 66 µm`, `r_width=0.42U`) as three-terminal PDK `ppolyf_u` subcircuit
 calls whose substrate terminal connects to the `GND_LOGIC` hub through
-extracted star resistors (`RGND_LOGIC_t0 = 10.224 Ω`,
-`RGND_LOGIC_t255 = 10.477 Ω`, `RGND_LOGIC_t263 = 10.474 Ω`):
+extracted star resistors. In card order below, `RGND_LOGIC_t0`,
+`RGND_LOGIC_t255` and `RGND_LOGIC_t263` have values of 10.224, 10.477 and 10.474 Ω
+in the current deck and 2.359, 2.326 and 2.325 Ω in the historical deck.
 
 ```spice
 X$1774 VDD_DRV__t0 \$21__t0 GND_LOGIC__t0 ppolyf_u r_length=80U r_width=0.42U
@@ -289,27 +291,31 @@ emits `R1774 VDD_DRV ANON21 66666.7` and the independent RC DUT
 `R1774 VDD_DRV__t0 ANON21__t0 66666.7` — two-terminal ideal resistances with
 the substrate terminal omitted (transform T9 / note BA4).
 
-Diffing the `0.10.1.dev157` PEX netlist (`ef036a66…`) directly against the
-`0.8.1` / `0.9.2` / `0.9.3` PEX netlist (`4eea85a0…`) shows why the two PEX
-runs disagree by `+8.817 mA`:
+**DNWELL body assignment and rail resistance.** Under `klayout-tools#8337`,
+`klt 0.10.1` moves the 1,102 `nfet_06v0` body terminals inside the DNWELL
+isolation island from `GND_LOGIC` to `GND_DRV`. By default, `klt extract
+--parasitics` distributes a net's series resistance across all its terminals,
+including bodies. From the historical PEX deck (`4eea85a0…`) to the current
+deck (`ef036a66…`), `GND_DRV` grows from 1,099 star legs (mean `8.143 Ω`) to
+2,201 (mean `4.066 Ω`). Over the same decks, `GND_LOGIC` shrinks from 1,379
+star legs (mean `1.549 Ω`, `R_par = 0.873 mΩ`) to 277 (mean `7.712 Ω`,
+`R_par = 4.734 mΩ`). Every other net (`OUT`, `VDD_DRV`, `x2_n1..5`,
+`x3_ndiv`, `x3_nref`, `x3_lockout`) keeps identical star resistances. All
+295 ground capacitors tie to `.GLOBAL vsubs` shunted to `0` by
+`Rvsubs_dctie = 1e+12 Ω`, with 304 vertical-overlap `Ccc_*` coupling
+capacitors (`41.9 fF` total).
 
-- **DNWELL body assignment and `GND_DRV` star-resistance dilution.** Under
-  `klayout-tools#8337`, `klt 0.10.1` assigns the 1,102 `nfet_06v0` body
-  terminals inside the DNWELL isolation island to `GND_DRV` instead of
-  `GND_LOGIC` (where `klt 0.8.1` / `0.9.2` placed them). Because `klt extract
-  --parasitics` splits a net's total series resistance across every terminal on
-  that net (including body terminals, unless `--parasitic-variant drop-r-body`
-  is requested), `GND_DRV` grew from 1,099 star legs (mean `8.143 Ω`,
-  parallel equivalent of the 1,020 output-stage power-NFET source legs
-  `5.428 mΩ`) to 2,201 star legs (mean `4.066 Ω`, power-NFET source
-  `R_par = 2.712 mΩ`), halving the source-degeneration resistance on the sink
-  path. Simultaneously, `GND_LOGIC` shrank from 1,379 star legs (mean
-  `1.549 Ω`, `R_par = 0.873 mΩ`) to 277 star legs (mean `7.712 Ω`,
-  `R_par = 4.734 mΩ`). Every other net (`OUT`, `VDD_DRV`, `x2_n1..5`,
-  `x3_ndiv`, `x3_nref`, `x3_lockout`) keeps identical star resistances, and all
-  295 ground capacitors tie to `.GLOBAL vsubs` shunted to `0` by
-  `Rvsubs_dctie = 1e+12 Ω`, with 304 vertical-overlap `Ccc_*` coupling
-  capacitors (`41.9 fF` total).
+Two independently gated NFET banks connect `OUT` to `GND_DRV`. For each bank
+and rail, the table gives the parallel equivalent of the star resistors alone,
+`1 / sum(1/R)`, using the rail-side terminal in either drain/source order.
+
+| NFET bank | Fingers | Historical PEX `GND_DRV` (mΩ) | Current PEX `GND_DRV` (mΩ) | Control (c) `GND_DRV` (mΩ) | Control (c) `OUT` (mΩ) |
+|---|---:|---:|---:|---:|---:|
+| XMN6 output driver (`x2_n5`) | 220 | 36.640 | 18.224 | 36.640 | 7.407 |
+| XMPD UVLO clamp (`x3_lockout`) | 800 | 6.372 | 3.187 | 6.372 | 1.910 |
+
+The output driver's source-leg resistance roughly halved. How much this
+contributed to the `+8.817 mA` change in peak sink current remains unresolved.
 
 **Four live one-corner controls.** All four legs were generated by
 `sim/gate-driver-core-drive-with-uvlo/klt/gen_attribution_requests.py` and run
@@ -340,9 +346,10 @@ in the extracted DUTs changed after November 23).
   instances, diffusion geometry, body-rail mapping, and two-terminal bias
   resistances).
 - **c − b = −16.254 mA** (`−16.254116 mA`): incremental wiring RC effect in the
-  independent extraction (power-NFET source `GND_DRV` `R_par = 5.428 mΩ` across
-  1,099 legs; drain `OUT` `R_par = 1.519 mΩ` across 1,520 legs; NFET bodies
-  tied directly to hub `GND_DRV` without star legs).
+  independent extraction. Control (c) has 1,099 star legs on `GND_DRV` and
+  1,520 on `OUT`, counted across each entire net. The table above gives the
+  subsets for the driver and clamp. The power NFET bodies tie directly to the
+  `GND_DRV` hub.
 - **d − a = −3.657 mA** (`−3.656597 mA`): schematic sensitivity to replacing
   ideal `Rref`, `R1`, `R2` and `Rfb` with the 271 series three-terminal PDK
   `ppolyf_u` units (`0.42 µm` width, substrate tied to `GND_LOGIC`). This is a
@@ -361,9 +368,8 @@ passes** at `1.008399 A` (`+8.399 mA` margin). However, the three RC
 extractions span `8.817 mA` (`0.999582 A` in 0.8.1 PEX, `1.004644 A` in
 independent RC control c, `1.008399 A` in 0.10.1 PEX) — over 21× the original
 `0.418 mA` shortfall and larger than the current `+8.399 mA` margin. Because
-(1) the `+8.817 mA` jump between 0.8.1 and 0.10.1 is confounded with `GND_DRV`
-star-resistance dilution from moving 1,102 zero-DC-current body terminals onto
-`GND_DRV`, (2) the PEX decks differ from control (c) simultaneously in
+(1) the 0.8.1 and 0.10.1 decks change body assignment and rail resistance
+together, (2) the current PEX deck and control (c) differ simultaneously in
 `ppolyf_u` vs ideal resistors, `GND_DRV` star-leg count, and `vsubs` 1 TΩ
 floating-substrate + coupling-cap modeling, and (3) `d − a` (`−3.657 mA`)
 measures resistor-model sensitivity only on the schematic, the controls cannot
