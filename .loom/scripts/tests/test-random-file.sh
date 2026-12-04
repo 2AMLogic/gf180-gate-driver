@@ -30,6 +30,7 @@
 # copy the script under test, run it directly (no network, no forge).
 
 set -uo pipefail
+unset LOOM_PROJECT_ROOT
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"

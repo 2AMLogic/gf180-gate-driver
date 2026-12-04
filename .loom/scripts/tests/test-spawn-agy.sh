@@ -45,6 +45,7 @@
 #   bash defaults/scripts/tests/test-spawn-agy.sh
 
 set -euo pipefail
+unset LOOM_PROJECT_ROOT
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"

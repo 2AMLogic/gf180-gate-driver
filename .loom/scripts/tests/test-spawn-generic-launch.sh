@@ -34,6 +34,7 @@
 #   ./.loom/scripts/tests/test-spawn-generic-launch.sh
 
 set -euo pipefail
+unset LOOM_PROJECT_ROOT
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"

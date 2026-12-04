@@ -92,3 +92,9 @@ docs/guard-hooks.md
 # Revisit these pins when a Loom release covers those consumer fixtures.
 scripts/tests/test-repo-root-alias.sh
 scripts/tests/test-worktree-unclaimed-recovery.sh
+
+# These suites run inside temporary projects. Drop each pin when the Loom
+# release clears the worker's LOOM_PROJECT_ROOT in that suite (PR #697).
+scripts/tests/test-random-file.sh
+scripts/tests/test-spawn-agy.sh
+scripts/tests/test-spawn-generic-launch.sh

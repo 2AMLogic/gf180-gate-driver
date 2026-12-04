@@ -5,3 +5,6 @@
 # Commit this file alongside .loom/resync-ignore. Resync never rewrites it.
 scripts/tests/test-repo-root-alias.sh	9e92f9d7319f76daece69e771b7e3b7725e9f0dc	defaults/scripts/tests/test-repo-root-alias.sh	install-metadata
 scripts/tests/test-worktree-unclaimed-recovery.sh	9e92f9d7319f76daece69e771b7e3b7725e9f0dc	defaults/scripts/tests/test-worktree-unclaimed-recovery.sh	install-metadata
+scripts/tests/test-random-file.sh	9e92f9d7319f76daece69e771b7e3b7725e9f0dc	defaults/scripts/tests/test-random-file.sh	install-metadata
+scripts/tests/test-spawn-agy.sh	9e92f9d7319f76daece69e771b7e3b7725e9f0dc	defaults/scripts/tests/test-spawn-agy.sh	install-metadata
+scripts/tests/test-spawn-generic-launch.sh	9e92f9d7319f76daece69e771b7e3b7725e9f0dc	defaults/scripts/tests/test-spawn-generic-launch.sh	install-metadata
