@@ -22,15 +22,19 @@
 # symlinks from a consumer cwd.
 #
 # Usage:
-#   ./.loom/scripts/tests/test-repo-root-alias.sh
+#   ./.loom/scripts/tests/test-repo-root-alias.sh [loom-source-checkout]
+# When a consumer pins a hook, pass a local Loom clone to supply the stock
+# hook at the installed release SHA. Without a clone, the suite skips checks
+# that require that hook. All guard checks require jq.
 #
-# Exit 0 = all pass (the guard checks SKIP, counted as pass, without jq);
-# 1 = at least one failure.
+# Exit 0 = all executed checks passed. Exit 1 = a failure.
 set -u
+unset LOOM_PROJECT_ROOT GIT_DIR GIT_WORK_TREE
 
 LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)"
 SCRIPTS="$(cd "$LIB/.." && pwd)"
 DEFAULTS="$(cd "$SCRIPTS/.." && pwd)"
+LOOM_SOURCE=${1:-}
 
 FAILED=0
 pass() { echo "  PASS: $1"; }
@@ -115,12 +119,6 @@ mkdir -p "$INSTALL/defaults/scripts" "$INSTALL/defaults/hooks" \
          "$INSTALL/defaults/.loom" "$INSTALL/defaults/.github" "$INSTALL/.loom" "$INSTALL/.github"
 cp -R "$SCRIPTS/lib" "$INSTALL/defaults/scripts/lib"
 cp "$SCRIPTS/check-labels-drift.sh" "$SCRIPTS/clean.sh" "$INSTALL/defaults/scripts/"
-cp "$DEFAULTS/hooks/guard-background-subagents.sh" \
-   "$DEFAULTS/hooks/guard-loom-workflow.sh" \
-   "$DEFAULTS/hooks/guard-worktree-paths.sh" \
-   "$DEFAULTS/hooks/guard-destructive.sh" \
-   "$DEFAULTS/hooks/guard-destructive-generic.sh" \
-   "$INSTALL/defaults/hooks/"
 cp -R "$DEFAULTS/roles" "$INSTALL/defaults/roles"
 printf 'name: loom:install-only\n  color: "000000"\n' | tee "$INSTALL/defaults/.github/labels.yml" > "$INSTALL/.github/labels.yml"
 # The payload's own toggle: a guard that resolved the payload would read this.
@@ -166,16 +164,39 @@ else
 fi
 
 # --- guards -------------------------------------------------------------------
+fixture_hooks="$INSTALL/defaults/hooks"
+has_guard() { [[ -f "$fixture_hooks/$1" ]]; }
 if ! command -v jq >/dev/null 2>&1; then
     skip "jq not installed: guard checks need it to build hook payloads"
 else
+    # A consumer can pin individual hooks to its own implementations. Populate
+    # the fixture with the stock implementation wherever we assert its contract.
+    # shellcheck source=../lib/installed-file-guard.sh
+    source "$LIB/installed-file-guard.sh" || exit 1
+    for hook in guard-background-subagents.sh guard-loom-workflow.sh guard-worktree-paths.sh \
+                guard-destructive.sh guard-destructive-generic.sh; do
+        if [[ ${DEFAULTS##*/} == .loom ]] && loom_installed_path_pinned "${DEFAULTS%/*}" "hooks/$hook" ".loom/hooks/$hook"; then
+            if [[ -z $LOOM_SOURCE ]]; then
+                skip "stock $hook fixture: consumer pin (pass a Loom source checkout to run)"
+                continue
+            fi
+            release=$(jq -er '.loom_commit | select(test("^[0-9a-f]{40}$"))' "$DEFAULTS/install-metadata.json") || exit 1
+            git -C "$LOOM_SOURCE" show "$release:defaults/hooks/$hook" > "$fixture_hooks/$hook" || exit 1
+            chmod +x "$fixture_hooks/$hook" || exit 1
+        else
+            cp "$DEFAULTS/hooks/$hook" "$fixture_hooks/" || exit 1
+        fi
+    done
+
     # A Stop payload with one unresolved Task tool_use in a headless session
     # blocks unless the guard toggle is off (see test-guard-background-subagents.sh).
     printf '%s\n' '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Task","input":{}}]}}' > "$TMP/stop-transcript.jsonl"
     jq -n --arg t "$TMP/stop-transcript.jsonl" '{session_id:"t",transcript_path:$t,stop_hook_active:false}' > "$TMP/stop.json"
     jq -n --arg c "$CONSUMER/sub" '{tool_name:"Bash",tool_input:{command:"echo hi"},cwd:$c}' > "$TMP/bash.json"
     jq -n --arg c "$CONSUMER/sub" --arg f "$CONSUMER/sub/new.txt" '{tool_name:"Edit",tool_input:{file_path:$f},cwd:$c}' > "$TMP/edit.json"
+fi
 
+if has_guard guard-background-subagents.sh; then
     # guard-background-subagents.sh reads $MAIN_ROOT/.loom/config.json. The
     # payload carries the toggle OFF; the consumer does not (yet).
     out="$(cd "$CONSUMER/sub" && "${CLEAN_ENV[@]}" LOOM_SESSION_MODE=headless bash "$CONSUMER/.loom/hooks/guard-background-subagents.sh" < "$TMP/stop.json")"
@@ -197,7 +218,9 @@ else
     [[ -z "$out" ]] \
         && pass "guard-background-subagents.sh from its physical payload path reads the consumer's toggle" \
         || fail "guard-background-subagents.sh via physical path missed the consumer's toggle: '$out'"
+fi
 
+if command -v jq >/dev/null 2>&1; then
     # The two role-tool-policy callers pass `--workspace`. A stub daemon records
     # its argv; `command-analysis` answers "not a merge" so guard-loom-workflow.sh
     # reaches the role check (test-guard-secret-scan.sh's shape).
@@ -207,6 +230,7 @@ else
     recorded_workspace() { grep '^role-tool-policy check ' "$TMP/daemon-calls" | sed -n 's/.*--workspace \([^ ]*\).*/\1/p' | sort -u; }
 
     for hook in guard-loom-workflow.sh guard-worktree-paths.sh; do
+        has_guard "$hook" || continue
         payload="$TMP/bash.json"; [[ "$hook" == guard-worktree-paths.sh ]] && payload="$TMP/edit.json"
         : > "$TMP/daemon-calls"
         (cd "$CONSUMER/sub" && "${CLEAN_ENV[@]}" LOOM_ROLE=builder LOOM_DAEMON_SELF_BIN="$STUB" bash "$CONSUMER/.loom/hooks/$hook" < "$payload" >/dev/null)
@@ -229,7 +253,9 @@ else
             && pass "$hook honours LOOM_PROJECT_ROOT as --workspace" \
             || fail "$hook --workspace with LOOM_PROJECT_ROOT: expected $INSTALL, got '$out'"
     done
+fi
 
+if has_guard guard-destructive.sh && has_guard guard-destructive-generic.sh; then
     # guard-destructive.sh execs the consuming repo's canonical Repo-Skills
     # guard when it carries every probed marker, else its vendored sibling.
     # A fake canonical guard that satisfies the probes records which root's
@@ -312,12 +338,10 @@ rm -rf "$TMP/wt/.github" "$TMP/wt/defaults"
 # --- security: files planted in a linked worktree are NOT used ----------------
 # LOOM_PROJECT_ROOT unset (settings.json fallback / older consumer install).
 # The worktree carries a replacement canonical guard and a toggle-off config.
-if command -v jq >/dev/null 2>&1; then
-    rm -rf "$CONSUMER/.claude" "$CONSUMER/.loom/config.json"
+if has_guard guard-destructive.sh && has_guard guard-destructive-generic.sh; then
+    rm -rf "$CONSUMER/.claude"
     fake_canonical "$TMP/wt" planted
     fake_canonical "$CONSUMER" consumer
-    mkdir -p "$TMP/wt/.loom"
-    printf '%s\n' '{"guards":{"backgroundSubagents":false}}' > "$TMP/wt/.loom/config.json"
     jq -n --arg c "$TMP/wt" '{tool_name:"Bash",tool_input:{command:"echo hi"},cwd:$c}' > "$TMP/wt-bash.json"
 
     : > "$TMP/canonical-calls"
@@ -325,13 +349,16 @@ if command -v jq >/dev/null 2>&1; then
     [[ "$(cat "$TMP/canonical-calls")" == consumer ]] \
         && pass "guard-destructive.sh in a linked worktree execs the main checkout's guard, not the planted one" \
         || fail "guard-destructive.sh used a planted worktree guard: '$(cat "$TMP/canonical-calls")'"
+fi
 
+if has_guard guard-background-subagents.sh; then
+    rm -f "$CONSUMER/.loom/config.json"
+    mkdir -p "$TMP/wt/.loom"
+    printf '%s\n' '{"guards":{"backgroundSubagents":false}}' > "$TMP/wt/.loom/config.json"
     out="$(cd "$TMP/wt" && "${CLEAN_ENV[@]}" LOOM_SESSION_MODE=headless bash "$CONSUMER/.loom/hooks/guard-background-subagents.sh" < "$TMP/stop.json")"
     [[ "$out" == *'"decision": "block"'* ]] \
         && pass "guard-background-subagents.sh in a linked worktree ignores the worktree's toggle" \
         || fail "guard-background-subagents.sh read the worktree's planted toggle: '$out'"
-else
-    skip "jq not installed: planted-worktree guard checks need it"
 fi
 
 git -C "$CONSUMER" worktree remove --force "$TMP/wt"

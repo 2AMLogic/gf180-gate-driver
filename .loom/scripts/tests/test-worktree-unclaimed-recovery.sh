@@ -29,7 +29,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$SCRIPTS_DIR/../.." && pwd)"
 WORKTREE_SH="$SCRIPTS_DIR/worktree.sh"
-TROUBLESHOOTING="$REPO_ROOT/defaults/docs/troubleshooting.md"
+TROUBLESHOOTING="$SCRIPTS_DIR/../docs/troubleshooting.md"
 PHASE_RUN="$REPO_ROOT/loom-daemon/src/worker_spawn/phase_run.rs"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; NC='\033[0m'
@@ -192,13 +192,15 @@ else fail "saved checkout lost work after the retry"; echo "$status"; fi
 echo "Test 3: both refusal sites name the same documented procedure, and it exists"
 if grep -qF '### Builder worktree ownership is not ready' "$TROUBLESHOOTING"; then
     pass "troubleshooting has the section"
-else fail "section missing from defaults/docs/troubleshooting.md"; fi
+else fail "section missing from $TROUBLESHOOTING"; fi
 # Both sources escape the quotes (bash and Rust string literals).
 ESCAPED_POINTER='section \"Builder worktree ownership is not ready\" (#14438)'
 if grep -qF "$ESCAPED_POINTER" "$WORKTREE_SH"; then
     pass "shell refusal and marker name it"
 else fail "worktree.sh does not name the section"; fi
-if grep -qF "$ESCAPED_POINTER" "$PHASE_RUN"; then
+if [[ ! -d "$REPO_ROOT/defaults/.claude/commands/loom" ]]; then
+    echo "  SKIP: native refusal is checked in the Loom source tree"
+elif grep -qF "$ESCAPED_POINTER" "$PHASE_RUN"; then
     pass "native refusal names it"
 else fail "phase_run.rs does not name the section"; fi
 

@@ -1,0 +1,7 @@
+# .loom/resync-pin-base — upstream fork point of each .loom/resync-ignore pin.
+# Written by `loom-daemon resync-pin add`; read by `loom-daemon resync-pin status`.
+# Columns (tab-separated): pin label, upstream Loom commit, source path at that
+# commit, how the commit was chosen (explicit | install-metadata).
+# Commit this file alongside .loom/resync-ignore. Resync never rewrites it.
+scripts/tests/test-repo-root-alias.sh	9e92f9d7319f76daece69e771b7e3b7725e9f0dc	defaults/scripts/tests/test-repo-root-alias.sh	install-metadata
+scripts/tests/test-worktree-unclaimed-recovery.sh	9e92f9d7319f76daece69e771b7e3b7725e9f0dc	defaults/scripts/tests/test-worktree-unclaimed-recovery.sh	install-metadata

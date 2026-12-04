@@ -85,3 +85,10 @@ hooks/tests/test-guard-installed-file-writes.sh
 # (both #260's assignment-literal masking and #279's LOOM_GUARD_LOG_SUPPRESS
 # documented upstream), then let resync overwrite this file.
 docs/guard-hooks.md
+
+# PR #697 adapts these suites to the installed tree. The root suite exercises
+# stock guard behavior only with stock hooks. The recovery suite reads the
+# installed guide and checks the native refusal in a Loom source checkout.
+# Revisit these pins when a Loom release covers those consumer fixtures.
+scripts/tests/test-repo-root-alias.sh
+scripts/tests/test-worktree-unclaimed-recovery.sh
