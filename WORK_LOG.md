@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-04
 
+- **PR #703**: test(signoff): record klt 0.10.1 PEX rerun and sink-current controls
+- **Issue #557** (closed): T1 item 7: re-run klt pex on a current klt and attribute the layout-induced stretch sink-current miss (ss / 27 C, 0.9996 A vs >= 1 A)
 - **PR #699**: fix(sim): share the PEX probe filter with attribution controls
 - **PR #696**: docs: correct the signoff note claiming item 7 reuses item 5 bounds
 - **Issue #698** (closed): Use one probe filter for PEX and the four item 7 attribution controls
