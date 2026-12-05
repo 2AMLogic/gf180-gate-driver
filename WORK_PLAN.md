@@ -5,13 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-04T11:58:49Z (snapshot; compare against live labels)_
+_Generated: 2026-12-05T06:58:44Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#628**: chore(hooks): route settings.json hook wirings through hook-wiring.sh *(held: Fresh hook commands must select the configured project directory and match both Loom generators.)*
-- **#701**: chore(loom): resync installed Loom to v0.20.87 *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -41,7 +40,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#621**: test-hook-wiring.sh fails 38/47: .claude/settings.json PreToolUse guards are not routed through hook-wiring.sh
+_None._
 
 ## PRs Awaiting Review
 
@@ -53,14 +52,13 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#628**: chore(hooks): route settings.json hook wirings through hook-wiring.sh — closes #621 *(held: Fresh hook commands must select the configured project directory and match both Loom generators.)*
-- **#701**: chore(loom): resync installed Loom to v0.20.87 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#621**: test-hook-wiring.sh fails 38/47: .claude/settings.json PreToolUse guards are not routed through hook-wiring.sh *(curated)*
+_None._
 
 ## Proposed (Architect / Hermit)
 
@@ -77,15 +75,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 2 |
-| Curated | 1 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 0 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
