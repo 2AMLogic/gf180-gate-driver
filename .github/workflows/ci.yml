@@ -212,12 +212,16 @@ jobs:
         # == header flush of run_tests.py itself (issue #499);
         # scripts/tests/test_check_hook_suite_partition.py pins the hook-suite
         # partition check the `lint` job runs (issue #625).
+        # scripts/tests/test_hook_settings_project_anchor.py pins that every
+        # settings.json hook wiring finds its launcher under CLAUDE_PROJECT_DIR,
+        # not the cwd's git root (PR #628 review).
         # Stdlib only; no klt, no broker, no PDK.
         run: |
           python3 sim/test_evidence_store.py
           python3 scripts/tests/test_check_artifact_manifests.py
           python3 scripts/tests/test_run_tests.py
           python3 scripts/tests/test_check_hook_suite_partition.py
+          python3 scripts/tests/test_hook_settings_project_anchor.py
 
       - name: klt request-generator reproducibility tests
         # sim/test_gen_requests.py re-runs every sim/*/klt/ request generator in
@@ -377,7 +381,6 @@ jobs:
         # Every .loom/hooks/tests/*.sh suite is either run below or named
         # here with the reason it is not (#620). Deliberately NOT run:
         #   test-guard-mcp-tools.sh: needs a built loom-daemon; this runner has none.
-        #   test-hook-wiring.sh: settings.json wires each PreToolUse guard directly (#621).
         run: |
           set -euo pipefail
           bash .loom/hooks/tests/test-guard-installed-file-writes.sh
@@ -399,6 +402,7 @@ jobs:
           bash .loom/hooks/tests/test-guard-force-push-literal-masking.sh
           bash .loom/hooks/tests/test-guard-readonly-fastpath-pipe.sh
           bash .loom/hooks/tests/test-guard-secret-scan.sh
+          bash .loom/hooks/tests/test-hook-wiring.sh
 
   signoff:
     name: Signoff manifest freshness (klt signoff)
