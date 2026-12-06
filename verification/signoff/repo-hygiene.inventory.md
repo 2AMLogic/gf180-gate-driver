@@ -28,7 +28,7 @@ harness and evidence formats valid.
 
 | requirement | artifact | sha256 |
 |---|---|---|
-| README: what the block is, spec table, reproduction | `README.md` | `sha256:fc9e1a784d47150911b2be899addbac62067c72c4546b3a25cfa5c84c4de6f93` |
+| README: what the block is, spec table, reproduction | `README.md` | `sha256:825c49b8d15676809e23e5c30c67adf31cd080b5b6ebbcc90e7cf5401feac068` |
 | License (Apache-2.0) | `LICENSE` | `sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
 | Authoritative spec (source of the README's table) | `spec/gate-driver.md` | `sha256:fdc793507cb5d283b2a17b5519570a450016ed65af6b687851ebfaa44e84410c` |
 | CI (lint + evidence-record checks, harness self-test, signoff freshness) | `.github/workflows/ci.yml` | canonical YAML of `jobs.signoff` only (`sha256-canonical-yaml-v1`, `select: "jobs.signoff"`; no raw byte pin since issue #511 — comments and edits outside the signoff job are not drift, see the #511 re-audit below) |
@@ -1784,3 +1784,32 @@ table above moves from `21fabcf5...` to `bdd049a1...`, matching `sha256sum
 layout/README.md` at this head; the envelope's member rows were re-attested
 with the CI-pinned klt (`33df0b12`). No `.github/workflows/ci.yml` edit is
 in this PR, so no canonical pin moved.
+
+## Re-audit for issue #702 (2026-12-06)
+
+At the issue-#702 branch head (on top of `origin/main` at `5f7eae99`),
+`README.md` changed in one place: the "Signoff" bullet of "Current status".
+The bullet keeps the overall verdict (items `unmet`, so the block is not tier
+T1) and now links the committed graded item table
+(`verification/signoff/tier-report.json`) and the per-item signoff notes
+(`verification/signoff/README.md`) directly. The hand-maintained item 5-7
+breakdown is removed (the form the issue #379 re-audit above records; the
+operator approved retiring it on 2026-12-06, issue #702): it had gone stale
+silently, still saying item 7 has no `klt pex` envelope while
+`manifest.json` cites a measured `klt pex` report
+(`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`)
+and `tier-report.json` grades item 7 `unmet` / `check_failed`. The root
+README no longer explains individual items; their grades and reasons are
+read from the table, which the `signoff` CI job re-renders on every PR.
+
+I read the diff. I rendered `README.md` with GitHub's GFM renderer and
+followed both links from the rendered bullet: each resolves to a file on
+disk, and the verdict the bullet states matches the committed report
+(`tier` `null`, `t1_met_count` 9 of 11, items 5 and 7 `unmet`). No
+spec-table row, reproduction command or other link target moved, and no
+claim the README makes about what the block is changed. No simulation,
+netlisting or layout flow was run for this re-audit. The `README.md` row in
+the table above moves from `fc9e1a78...` to `825c49b8...`, matching
+`sha256sum README.md` at this head; the envelope's member rows were
+re-attested with the CI-pinned klt (`33df0b12`). No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.

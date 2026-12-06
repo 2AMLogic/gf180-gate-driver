@@ -88,10 +88,12 @@ seat; no measured silicon.** What is committed, and what it does not show:
   records 0018, 0019; an open finding, not narrowed to pass); the two bounded
   exceptions above; PDK model coverage limits (decision record 0017).
 - **Signoff** (`verification/signoff/`): the mechanically graded gap to tier
-  T1 is committed in `tier-report.json`; items 5 and 7 are still `unmet` (item 5
-  has `klt sim` envelopes and grades `check_failed`; item 7 has no `klt pex`
-  envelope); item 6 grades `met` (all four statistical rows carry `klt yield` evidence), so the block is **not tier T1**. See [`verification/signoff/README.md`](verification/signoff/README.md)
-  for the current count and what each `met` does and does not claim.
+  T1 is the committed [graded item table](verification/signoff/tier-report.json)
+  (`tier-report.json`: one row per T1 item with its grade, reason and citation).
+  Items are still `unmet` there, so the block is **not tier T1**; which items,
+  and why, is read from that table rather than restated here. The per-item
+  [signoff notes](verification/signoff/README.md) give the current count and
+  what each `met` does and does not claim.
 
 ## Reproducing the results
 
