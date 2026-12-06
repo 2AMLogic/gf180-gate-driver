@@ -11,8 +11,14 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-06
+
+- **PR #710**: docs(roadmap): retire completed item 7 PEX investigations from Next
+- **Issue #708** (closed): Retire the completed item 7 PEX investigations from the roadmap’s Next list
+
 ### 2026-12-05
 
+- **PR #706**: chore(loom): resync installed Loom to v0.20.92
 - **PR #628**: chore(hooks): route settings.json hook wirings through hook-wiring.sh
 - **Issue #621** (closed): test-hook-wiring.sh fails 38/47: .claude/settings.json PreToolUse guards are not routed through hook-wiring.sh
 - **PR #701**: chore(loom): resync installed Loom to v0.20.87
