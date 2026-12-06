@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-05T06:58:44Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T11:01:34Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -66,6 +66,7 @@ _None._
 - **#662**: Remove the hardcoded slow/cold finding from new UVLO trip reports *(hermit)* *(held)*
 - **#670**: Drop the fixed simulator-version conclusion from IN_DRV mismatch reports *(hermit)* *(held)*
 - **#702**: Link the root README to the graded signoff items and remove the stale breakdown *(hermit)* *(held)*
+- **#709**: Run tracked tests via run_tests.py in CI and retire lint step 5/5 *(hermit)* *(held)*
 
 ## Epics
 
@@ -84,6 +85,6 @@ _None._
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 0 |
-| Architect / Hermit proposals | 4 |
+| Architect / Hermit proposals | 5 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
