@@ -411,11 +411,12 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     )
     add("")
     add(
-        "**Historical note**: `spec/decision-records/0018-uvlo-comparator-pvt-"
-        "measurement.md` is the recorded analysis of the original campaign "
+        "**Historical note**: [decision record 0018]"
+        "(../../../spec/decision-records/0018-uvlo-comparator-pvt-"
+        "measurement.md) is the recorded analysis of the original campaign "
         "(record `sim/uvlo-trip-verification/records/20260826-013053-6299c36.md`, "
         "whose slow/cold `ss_-40c` rising threshold measured 5.115 V); this "
-        "run's result is the table and overall verdict above."
+        "run's result is the table and overall verdict."
     )
     add("")
 

@@ -65,6 +65,7 @@ from __future__ import annotations
 import datetime
 import importlib.util
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -636,6 +637,7 @@ class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
     """
 
     ANALYSIS = "spec/decision-records/0018-uvlo-comparator-pvt-measurement.md"
+    ANALYSIS_LINK = "../../../" + ANALYSIS
     ORIGINAL_RECORD = (
         "sim/uvlo-trip-verification/records/20260826-013053-6299c36.md"
     )
@@ -712,7 +714,18 @@ class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
             with self.subTest(case=case):
                 body, _ = self._render(rising_v_by_corner)
                 self.assertNotIn("Finding (recorded honestly", body)
-                self.assertIn(self.ANALYSIS, body)
+                # A real Markdown link whose destination resolves from the
+                # records/ directory the report is written into.
+                self.assertIn(f"]({self.ANALYSIS_LINK})", body)
+                records_dir = pathlib.PurePosixPath(
+                    "sim/uvlo-trip-verification/records"
+                )
+                self.assertEqual(
+                    pathlib.PurePosixPath(
+                        os.path.normpath(records_dir / self.ANALYSIS_LINK)
+                    ),
+                    pathlib.PurePosixPath(self.ANALYSIS),
+                )
                 self.assertIn(self.ORIGINAL_RECORD, body)
                 prose = (line for line in body.splitlines() if not line.startswith("|"))
                 cited = [
