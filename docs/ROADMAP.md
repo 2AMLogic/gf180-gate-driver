@@ -58,18 +58,6 @@ in `## Next` below.
 
 ## Next
 
-- **Attribute the one layout-induced item-7 failure.** The extracted netlists
-  are regenerated from the current GDS (#456, completed 2026-11-16 — records
-  `20261114-194502-55af608` and `20261114-202350-bb5cab0`): run stretch ss /
-  27 C on the schematic, the no-RC extraction and the RC
-  extraction, and split the 1.71 % sink-current loss between wiring RC and
-  the schematic's ideal bias resistors against the layout's 271 `ppolyf_u`
-  units (item 7 note (b), "not checked"). Done when a committed note names the
-  dominant contributor; a layout fix or decision record follows from it.
-- **Re-check the `klt pex` `model_mismatch` reference tally.** The cause was
-  filed as klayout-tools#4630, now closed. Done when a `klt pex` run with a
-  build containing that fix is committed as a new append-only report and the
-  item-7 note records whether the reference side is populated.
 - **UVLO redesign.** The second reference study delivered a candidate that
   holds the trip band over 15 corners (committed 2026-11-14,
   `sim/uvlo-reference-study/`, envelope
@@ -78,6 +66,20 @@ in `## Next` below.
   clearing the 4.50 V floor): a decision record proposing the topology change,
   then schematic, layout, DRC/LVS and post-layout re-verification. This is the
   only route that closes decision record 0018 Finding 2 rather than bounding it.
+
+Two item-7 investigations left this list when #557 closed (PR #703,
+2026-12-04): the stretch `ss` / 27 C sink-current attribution and the `klt pex`
+`model_mismatch` reference-tally re-check (klayout-tools#4630). Delivered: the
+signoff manifest selects the December PEX report (`klt 0.10.1.dev157`), its
+reference tally has eight populated entries, and extracted `ipeak_sink_a` at
+that corner clears the 1 A minimum at `1.008399 A`. Not named, as #557
+explicitly allowed: a dominant cause. The four matched controls and the PEX
+comparison leave the attribution **inconclusive**, so no layout fix or
+decision record follows. This retires the two investigations only; item 7 as a
+whole still grades `unmet / check_failed`. Measurements and limits are in the
+signoff README's
+[Item 7: `klt pex` post-layout report](../verification/signoff/README.md#item-7-klt-pex-post-layout-report-issues-369-557)
+section.
 
 ## Later
 
