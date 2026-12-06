@@ -178,14 +178,30 @@ def _partial_reference(module, compared):
     return original
 
 
-def _render_patched(module, build_body, *, compared=None, pin_reltol=False):
+def _constant_reference_delta(module, delta):
+    """Patch `reference_delta` to return `delta` at every point (issue #670)."""
+    original = module.PointOutcome.reference_delta
+
+    def reference_delta(self, *args, **kwargs):
+        return delta
+
+    module.PointOutcome.reference_delta = reference_delta
+    return original
+
+
+def _render_patched(module, build_body, *, compared=None, delta=None, pin_reltol=False):
     """`build_body()` under this runner's patched render seams, undone on exit.
 
-    `compared` not `None` applies `_partial_reference` over those corner ids.
+    `compared` not `None` applies `_partial_reference` over those corner ids;
+    `delta` not `None` applies `_constant_reference_delta` instead.
     `pin_reltol` pins `harness_runner.effective_reltol`, which the transient
     runners' record body reads through the option-less `TB` stand-in.
     """
-    original_delta = None if compared is None else _partial_reference(module, frozenset(compared))
+    original_delta = None
+    if compared is not None:
+        original_delta = _partial_reference(module, frozenset(compared))
+    elif delta is not None:
+        original_delta = _constant_reference_delta(module, delta)
     original_reltol = harness_runner.effective_reltol
     if pin_reltol:
         harness_runner.effective_reltol = lambda tb: _RELTOL
@@ -194,7 +210,7 @@ def _render_patched(module, build_body, *, compared=None, pin_reltol=False):
     finally:
         if pin_reltol:
             harness_runner.effective_reltol = original_reltol
-        if compared is not None:
+        if original_delta is not None:
             module.PointOutcome.reference_delta = original_delta
 
 
@@ -238,6 +254,23 @@ def render_with_partial_reference(
     return _render_patched(
         module, lambda: _transient_body(module, build_outcomes(module, "clean", points), smoke),
         compared=compared, pin_reltol=True,
+    )
+
+
+def render_with_reference_delta(key: str, delta: float, *, smoke: bool = False) -> str:
+    """`render(key, "clean", smoke)` with every point's reference delta `delta`."""
+    module = load_runner(key)
+    return _render_patched(
+        module, lambda: _transient_body(module, build_outcomes(module, "clean"), smoke),
+        delta=delta, pin_reltol=True,
+    )
+
+
+def render_outcomes(key: str, outcomes, smoke: bool = False) -> str:
+    """Render over `outcomes` the caller built with `build_outcomes` and edited."""
+    module = load_runner(key)
+    return _render_patched(
+        module, lambda: _transient_body(module, outcomes, smoke), pin_reltol=True,
     )
 
 

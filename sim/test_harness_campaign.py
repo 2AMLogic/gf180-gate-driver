@@ -1201,19 +1201,20 @@ class SkippedReferenceCrossCheckTests(unittest.TestCase):
         self.assertIn("anomalies=[]", ronw)
         self.assertIn("| n/a |", ronw)
 
-    def test_indrv_drops_its_ngspice_version_finding_without_a_residual(self):
-        # That whole section is arithmetic on the residual -- sigma ratio, % of
-        # Exception 3's bound -- so with nothing measured it must not be built.
+    def test_indrv_drops_its_reference_cross_check_finding_without_a_residual(self):
+        # The finding states a measured reference delta, so with no point
+        # compared there is nothing for it to report; the disclosure that the
+        # cross-check did not run stands in its place.
         body = fixture.render_without_reference("indrv")
-        self.assertNotIn("moves this node more than mismatch does", body)
+        self.assertNotIn("### Finding: the committed-reference cross-check\n", body)
         self.assertIn("the committed-reference cross-check did not run", body)
         self.assertIn(
             "makes **no** claim about the ngspice-46 \u2192 ngspice-47 difference",
             body,
         )
-        # ...and it is still there when the residual *was* measured.
+        # ...and it is there when a residual *was* measured.
         self.assertIn(
-            "moves this node more than mismatch does",
+            "### Finding: the committed-reference cross-check\n",
             fixture.render("indrv", "clean", False),
         )
 
@@ -1222,18 +1223,22 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
     """What the `indrv` record writes when the cross-check reached *some* points.
 
     Issue #442 closed the `compared == 0` end: a cross-check that never ran no
-    longer reports a residual. `0 < compared < total` still took the measured
-    branch, so the ngspice-version Finding section restated a subset residual,
-    the arithmetic derived from it, and a hardcoded claim about the binding
-    corner -- all with no coverage disclosure of its own, and the binding-corner
-    sentence citing a control-table row that read `n/a` (issue #447).
+    longer reports a residual. `0 < compared < total` still reports a subset
+    residual, so the finding built from it must disclose its own coverage --
+    the Overall verdict line's copy is not enough, because the section
+    restates the residual (#447).
+
+    Since #670 the finding states that residual, the mismatch spread and the
+    coverage and nothing more: the sigma ratio, the attribution to the ngspice
+    version and the claims about the binding corner are gone at every
+    coverage, and each compared corner's own delta stays in the control table.
 
     `SkippedReferenceCrossCheckTests` above covers the two ends; these pin the
-    middle, which is the only case where the section is built from an
-    incomplete sample.
+    middle, the only case where the section is built from an incomplete
+    sample.
     """
 
-    FINDING = "### Finding: the ngspice version change moves this node more than mismatch does"
+    FINDING = "### Finding: the committed-reference cross-check\n"
     NEXT_SECTION = "### What the open PDK does and does not model"
 
     def setUp(self):
@@ -1247,11 +1252,15 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         ] + [self.binding]
 
     def finding_section(self, body):
-        """Just the ngspice-version Finding section, so an assertion about its
-        own disclosure cannot be satisfied by the Overall verdict line's."""
+        """Just the reference-cross-check Finding section, so an assertion about
+        its own disclosure cannot be satisfied by the Overall verdict line's."""
         self.assertIn(self.FINDING, body)
         start = body.index(self.FINDING)
         return body[start:body.index(self.NEXT_SECTION, start)]
+
+    def control_table(self, body):
+        start = body.index("### Deterministic negative control")
+        return body[start:body.index("### `IN_DRV` peak under local mismatch", start)]
 
     def render(self, compared):
         return fixture.render_with_partial_reference(
@@ -1264,42 +1273,46 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         section = self.finding_section(body)
         # The residual is stated, and the coverage it covers with it -- the
         # Overall line's copy is not enough, because this section restates the
-        # residual and derives further figures from it.
+        # residual.
         self.assertIn("covers 1 of 4 PVT points only", section)
         self.assertIn("were not cross-checked", section)
-        # ...and the figures derived from that subset are scoped, not grid-wide.
+        # ...and the residual it states is scoped, not grid-wide.
         self.assertNotIn("at the worst point", section)
-        self.assertIn("at the only point it could compare", section)
-        self.assertIn(
-            "than local device mismatch is** at the points it compared", section
-        )
-
-    def test_the_binding_corner_claim_is_dropped_when_it_was_not_compared(self):
-        section = self.finding_section(self.render({self.corners[0]}))
-        # The dropped sentence cited a row that reads `n/a`: the parenthetical
-        # pointed the reader at evidence that does not exist.
-        self.assertNotIn("reproduces the reference record", section)
-        self.assertNotIn("see the control table above", section)
-        self.assertIn(f"`{self.binding}` is **not** among", section)
-        self.assertIn("makes no claim about the residue there", section)
-        # The claim that rested on that corner being clean goes with it.
-        self.assertNotIn("**It does not threaten Exception 3's bound.**", section)
-        self.assertIn("**It is not shown to threaten Exception 3's bound.**", section)
-
-    def test_the_binding_corner_claim_survives_when_it_was_compared(self):
-        # Partial coverage alone must not drop the sentence -- only the binding
-        # corner's own `n/a` row does.
-        section = self.finding_section(self.render({self.corners[0], self.binding}))
-        self.assertIn(
-            f"at the binding corner `{self.binding}` the control reproduces the "
-            f"reference record to well under a microvolt (see the control table "
-            f"above).",
+        self.assertRegex(
             section,
+            r"differs from that record by up to \*\*-?\d+ µV\*\* at the only point "
+            r"it could compare\. That residual covers 1 of 4 PVT points only",
         )
-        self.assertIn("**It does not threaten Exception 3's bound.**", section)
-        # ...and the coverage disclosure and scoping are still there.
-        self.assertIn("covers 2 of 4 PVT points only", section)
-        self.assertIn("at the worst of the 2 points it could compare", section)
+
+    def test_a_multi_point_partial_residual_is_scoped_to_those_points(self):
+        section = self.finding_section(self.render({self.corners[0], self.binding}))
+        self.assertRegex(
+            section,
+            r"differs from that record by up to \*\*-?\d+ µV\*\* at the worst of the 2 "
+            r"points it could compare\. That residual covers 2 of 4 PVT points only",
+        )
+
+    def test_no_binding_corner_claim_is_made_whether_compared_or_not(self):
+        # The dropped sentence cited a row that read `n/a` when the corner was
+        # not compared, and rested a threat-to-the-bound claim on it when it
+        # was; neither is the record's to make (#670). The corner's own delta
+        # stays readable in the control table either way.
+        for compared in ({self.corners[0]}, {self.corners[0], self.binding}):
+            with self.subTest(compared=sorted(compared)):
+                body = self.render(compared)
+                section = self.finding_section(body)
+                self.assertNotIn(self.binding, section)
+                self.assertNotIn("reproduces the reference record", section)
+                self.assertNotIn("see the control table above", section)
+                self.assertNotIn("Exception 3's bound", section)
+                row = next(
+                    line for line in self.control_table(body).splitlines()
+                    if line.startswith(f"  | `{self.binding}` |")
+                )
+                if self.binding in compared:
+                    self.assertRegex(row, r"\| [+-]\d+\.\d+ \|$")
+                else:
+                    self.assertTrue(row.endswith("| n/a |"), row)
 
     def test_a_partial_cross_check_does_not_read_pass(self):
         # `reference_anomaly` fires on any uncompared point; this pins that a
@@ -1307,19 +1320,27 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         # new disclosure (#442's guarantee).
         self.assertTrue(self.render({self.corners[0]}).startswith("verdict=FAIL"))
 
-    def test_a_fully_compared_run_is_unchanged(self):
-        # The disclosure, the scope qualifiers and the binding-corner guard are
-        # all no-ops at full coverage: `render` is byte-pinned by the committed
-        # goldens, and the same must hold for an explicit all-compared render.
+    def test_a_fully_compared_run_carries_no_coverage_qualifier(self):
         body = self.render(self.corners)
         self.assertNotIn("| n/a |", body)
         section = self.finding_section(body)
         self.assertIn("at the worst point", section)
+        self.assertIn(
+            "The largest per-point mismatch σ this campaign measured is **", section
+        )
         self.assertNotIn("PVT points only", section)
         self.assertNotIn("it could compare", section)
-        self.assertNotIn("at the points it compared", section)
-        self.assertIn("**It does not threaten Exception 3's bound.**", section)
-        self.assertIn("see the control table above", section)
+        self.assertNotIn(self.binding, section)
+
+    def test_an_explicit_all_compared_render_is_byte_identical_to_the_default(self):
+        # The coverage qualifiers are all no-ops at full coverage: patching
+        # every point as compared must render exactly what the unpatched
+        # runner does, which the committed goldens pin.
+        corners = [point.corner_id for point in self.module.build_points()[:4]]
+        self.assertEqual(
+            fixture.render_with_partial_reference("indrv", corners),
+            fixture.render("indrv", "clean", False),
+        )
 
     def test_a_smoke_run_at_the_binding_corner_is_complete_not_partial(self):
         # A `--smoke` run visits the binding corner and nothing else, so it is
@@ -1334,6 +1355,98 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         skipped = fixture.render_without_reference("indrv", smoke=True)
         self.assertNotIn("PVT points only", skipped)
         self.assertIn("the committed-reference cross-check did not run", skipped)
+
+
+class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
+    """What the `indrv` reference-cross-check finding states once a residual was
+    measured (issue #670).
+
+    It used to divide the residual by the largest per-point mismatch σ
+    through a `1e-12` floor and, whenever any point had been compared, call
+    the simulator version change the larger perturbation: a 0 µV residual
+    against a 63,246 µV σ still read as "larger", and a run with no converged
+    draw printed a ratio near three trillion. The finding now states the two
+    measured quantities and the coverage, says when the spread cannot be
+    estimated, and leaves the interpretation to the historical record.
+    """
+
+    FINDING = "### Finding: the committed-reference cross-check\n"
+    NEXT_SECTION = "### What the open PDK does and does not model"
+    RESIDUAL = "differs from that record by up to **3000124 µV** at the worst point."
+    SPREAD = "The largest per-point mismatch σ this campaign measured is **63246 µV**."
+    NOT_ESTIMABLE = (
+        "The per-point mismatch σ is **not estimable** from this run: no PVT "
+        "point has more than one converged draw."
+    )
+
+    def setUp(self):
+        self.module = fixture.load_runner("indrv")
+
+    def finding_section(self, body):
+        start = body.index(self.FINDING)
+        return body[start:body.index(self.NEXT_SECTION, start)]
+
+    def assert_reported_without_interpretation(self, section):
+        self.assertNotIn("×", section)
+        self.assertNotRegex(section, r"\d+(?:\.\d+)? %")
+        for phrase in (
+            "larger perturbation",
+            "isolated to the simulator",
+            "ngspice binary",
+            "threaten",
+            "±1 mV",
+            self.module.BINDING_CORNER_ID,
+        ):
+            self.assertNotIn(phrase, section)
+
+    def test_a_measured_residual_is_reported_next_to_the_spread(self):
+        section = self.finding_section(fixture.render("indrv", "clean", False))
+        self.assertIn(f"{self.RESIDUAL} {self.SPREAD}", section)
+        self.assert_reported_without_interpretation(section)
+
+    def test_a_zero_residual_is_not_called_larger_than_the_spread(self):
+        section = self.finding_section(fixture.render_with_reference_delta("indrv", 0.0))
+        self.assertIn(
+            "differs from that record by up to **0 µV** at the worst point. "
+            f"{self.SPREAD}",
+            section,
+        )
+        self.assert_reported_without_interpretation(section)
+
+    def test_the_spread_is_not_estimable_when_no_draw_converged(self):
+        body = fixture.render("indrv", "error", False)
+        section = self.finding_section(body)
+        self.assertIn(f"{self.RESIDUAL} {self.NOT_ESTIMABLE}", section)
+        self.assertNotIn("3000123956900", section)
+        self.assert_reported_without_interpretation(section)
+        self.assertTrue(body.startswith("verdict=ERROR"))
+
+    def test_the_spread_is_not_estimable_with_one_converged_draw_per_point(self):
+        # A sample standard deviation needs two converged draws at a point.
+        outcomes = fixture.build_outcomes(self.module, "error")
+        for outcome in outcomes:
+            mc, failed = outcome.samples[0]
+            outcome.samples[0] = (
+                mc,
+                PointResult(
+                    point=failed.point,
+                    status="ok",
+                    measurements=dict(outcome.controls[0][1].measurements),
+                ),
+            )
+        section = self.finding_section(fixture.render_outcomes("indrv", outcomes))
+        self.assertIn(f"{self.RESIDUAL} {self.NOT_ESTIMABLE}", section)
+        self.assertNotIn(self.SPREAD, section)
+        self.assert_reported_without_interpretation(section)
+
+    def test_the_verdict_line_does_not_attribute_the_residual_either(self):
+        for body in (
+            fixture.render("indrv", "clean", False),
+            fixture.render_with_reference_delta("indrv", 0.0),
+        ):
+            with self.subTest(verdict=body.splitlines()[0]):
+                self.assertNotIn("ngspice-47 effect", body)
+                self.assertIn("not folded into this claim", body)
 
 
 class RecordSectionHelperTests(unittest.TestCase):
