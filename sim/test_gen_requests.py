@@ -62,6 +62,7 @@ there as subprocesses. Nothing under ``sim/`` is written by this test.
 
 from __future__ import annotations
 
+import datetime
 import importlib.util
 import json
 import pathlib
@@ -70,6 +71,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 
 SIM = pathlib.Path(__file__).resolve().parent
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
@@ -613,6 +615,113 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
                 "interpolate the constant from the DR-0001 block instead so the "
                 "record prose cannot drift from what the verdict logic grades.",
             )
+
+
+class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
+    """The UVLO trip record's closing verdict is computed from this run's rows.
+
+    Issue #662: ``run_uvlo_trip.py``'s ``build_record`` ended every record with
+    the original campaign's interpretation -- a "Finding" paragraph naming a
+    slow/cold false-trip risk, and an ``Overall`` line deferring to decision
+    record 0018 for "the honest disposition of the failing corners" -- whether
+    the run had measured 4/15 or 15/15 passing corners. A record whose fifteen
+    corners all passed still announced a finding its own table did not contain.
+
+    That interpretation is decision record 0018's, about record
+    ``20260826-013053-6299c36``; the generator now only cites it as history and
+    states the status and count it computed. The two renders are the ones the
+    issue names: every corner at 3.6 V falling / 3.9 V rising / 0.3 V
+    hysteresis / 150 ns, then the same with only the slow/cold (``ss_-40c``)
+    rising voltage raised to the original campaign's 5.115 V.
+    """
+
+    ANALYSIS = "spec/decision-records/0018-uvlo-comparator-pvt-measurement.md"
+    ORIGINAL_RECORD = (
+        "sim/uvlo-trip-verification/records/20260826-013053-6299c36.md"
+    )
+    SLOW_COLD = ("ss", -40.0)
+    ORIGINAL_FINDING = (
+        ANALYSIS,
+        ORIGINAL_RECORD,
+        "slow/cold",
+        "5.115",
+        "false-trip",
+        "low-line",
+    )
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.script = _load_run_uvlo_trip()
+
+    def _render(self, rising_v_by_corner: dict | None = None) -> tuple[str, dict]:
+        results = {}
+        for section in self.script.SECTIONS:
+            for temp in self.script.TEMPS:
+                results[(section, temp)] = {
+                    "hysteresis": {
+                        "falling_v": 3.6,
+                        "rising_v": (rising_v_by_corner or {}).get((section, temp), 3.9),
+                        "hysteresis_v": 0.3,
+                    },
+                    "response": {"response_s": 150e-9, "note": ""},
+                }
+        return self.script.build_record(
+            "20260102-030405-abcdef0",
+            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
+            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
+            "ngspice-47 : fake",
+            results,
+        )
+
+    @staticmethod
+    def _corner_row(body: str, corner_id: str) -> list[str]:
+        (row,) = [
+            line for line in body.splitlines() if line.startswith(f"| `{corner_id}` |")
+        ]
+        return [cell.strip() for cell in row.strip("|").split("|")]
+
+    def test_uniform_passing_corners_render_15_of_15(self) -> None:
+        body, verdicts = self._render()
+        self.assertEqual(len(verdicts), 15)
+        self.assertEqual({v["overall"] for v in verdicts.values()}, {"PASS"})
+        self.assertIn("**15/15 corners PASS**", body)
+        self.assertIn(
+            "- **Overall: PASS** (15/15 corners pass all three checks)", body
+        )
+
+    def test_slow_cold_rising_threshold_fails_that_rows_rising_verdict(self) -> None:
+        body, verdicts = self._render({self.SLOW_COLD: 5.115})
+        self.assertEqual(
+            verdicts[self.SLOW_COLD],
+            {"falling": "PASS", "rising": "FAIL", "response": "PASS", "overall": "FAIL"},
+        )
+        self.assertEqual(sum(v["overall"] == "PASS" for v in verdicts.values()), 14)
+        row = self._corner_row(body, "ss_-40c_nosupply")
+        self.assertEqual(row[2], "5.1150")
+        self.assertEqual(row[5:], ["PASS", "FAIL", "PASS", "FAIL"])
+        self.assertIn("**14/15 corners PASS**", body)
+        self.assertIn(
+            "- **Overall: FAIL** (14/15 corners pass all three checks)", body
+        )
+
+    def test_the_original_finding_is_only_cited_as_history(self) -> None:
+        for case, rising_v_by_corner in (
+            ("all corners pass", None),
+            ("slow/cold rising at 5.115 V", {self.SLOW_COLD: 5.115}),
+        ):
+            with self.subTest(case=case):
+                body, _ = self._render(rising_v_by_corner)
+                self.assertNotIn("Finding (recorded honestly", body)
+                self.assertIn(self.ANALYSIS, body)
+                self.assertIn(self.ORIGINAL_RECORD, body)
+                prose = (line for line in body.splitlines() if not line.startswith("|"))
+                cited = [
+                    line
+                    for line in prose
+                    if any(token in line for token in self.ORIGINAL_FINDING)
+                ]
+                for line in cited:
+                    self.assertIn("historical", line.lower(), line)
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):

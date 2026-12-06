@@ -411,29 +411,18 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     )
     add("")
     add(
-        "**Finding (recorded honestly, per CLAUDE.md -- \"agents do not relax "
-        "the ratified spec to make results pass\")**: the measured PVT spread "
-        "of both thresholds is substantially wider than decision record 0001 "
-        "Decision 4's targets, driven primarily by temperature -- the "
-        "reference is a single diode-connected `nfet_06v0`'s Vgs (no bandgap, "
-        "decision record 0001 Decision 5's own explicit tradeoff), and the "
-        "divider's ~5x gain (needed to scale that ~0.7-0.8V reference up into "
-        "the 3.3-4.2V trip-voltage range) amplifies the reference's own "
-        "temperature/process spread by the same ~5x. See "
-        "spec/decision-records/0018-uvlo-comparator-pvt-measurement.md for "
-        "the full analysis, the specific corners that violate decision "
-        "record 0001's stated worst-case bounds, and the safety implication "
-        "(a false-trip risk at the slow/cold corner, where the rising "
-        "threshold measured above the drive rail's -10% low-line floor)."
+        "**Historical note**: `spec/decision-records/0018-uvlo-comparator-pvt-"
+        "measurement.md` is the recorded analysis of the original campaign "
+        "(record `sim/uvlo-trip-verification/records/20260826-013053-6299c36.md`, "
+        "whose slow/cold `ss_-40c` rising threshold measured 5.115 V); this "
+        "run's result is the table and overall verdict above."
     )
     add("")
 
     overall_all = "PASS" if n_pass == n_total else "FAIL"
     add(
         f"- **Overall: {overall_all}** ({n_pass}/{n_total} corners pass all "
-        "three checks; see spec/decision-records/0018-uvlo-comparator-pvt-"
-        "measurement.md for the honest disposition of the failing corners -- "
-        "this is not silently relaxed to a passing result)"
+        "three checks)"
     )
     add("")
     add("- **Links**:")
