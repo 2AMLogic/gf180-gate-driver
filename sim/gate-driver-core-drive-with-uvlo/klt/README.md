@@ -43,7 +43,9 @@ The same bench restated for `klt pex` (T1 item 7): `dut.spice` wraps the DUT
 fragment as `.subckt gate_driver_core`, `body.spice` instantiates it as `xdut`
 and carries the single DUT `.include`, and `gen_pex_requests.py` calls
 `../gen_requests.py`'s `request()` (same corner construction, same measurement
-set) with `remote.hosts` set because `klt pex` has no `--hosts` flag. The
+set) with `remote.hosts` set because `klt pex` has no `--hosts` flag; their
+sweep axes are the harness's own grid, read through
+[`sim/harness/klt_drive.py`](../../harness/klt_drive.py) (issue #731). The
 diagnostic `uvlo_lockout_at_in_high` probe is omitted. Command and result:
 `verification/signoff/README.md` § "Item 7".
 
