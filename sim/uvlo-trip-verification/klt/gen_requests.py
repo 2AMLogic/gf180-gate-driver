@@ -25,11 +25,16 @@ definition ../../run_uvlo_trip.py sweeps. The three trip/response bounds
 likewise come from sim/harness/uvlo_limits.py -- constants-only, so importing
 it drags no PDK, no klt and no ngspice into this PDK-free generator the way
 importing run_uvlo_trip.py would -- and the klt-shaped `limits` dicts below
-are derived from it, since klt wants plain numbers. sim/test_gen_requests.py
-asserts that this generator still reproduces its committed request bytes. The
-trip request itself is shared the other way:
-../../uvlo-reference-study/klt/gen_startup_requests.py loads this file by path
-and re-emits trip() over each candidate's body (issue #624).
+are derived from it, since klt wants plain numbers. The two levels the `.meas`
+strings read at -- the lockout crossing and the OUT-low proxy -- likewise come
+from sim/harness/uvlo_levels.py (issue #744), the same definition
+../run_uvlo_trip.py's extractors cross at; the module-level names below stay
+because the reference-study generator binds them (issue #624). The response
+trigger is deliberately this generator's own, not a shared level: see
+RESPONSE_TRIG_V. sim/test_gen_requests.py asserts that this generator still
+reproduces its committed request bytes. The trip request itself is shared the
+other way: ../../uvlo-reference-study/klt/gen_startup_requests.py loads this
+file by path and re-emits trip() over each candidate's body (issue #624).
 """
 import json
 import sys
@@ -39,6 +44,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
 from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
+from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
+from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_limits import RISING_RANGE  # noqa: E402
@@ -49,15 +56,13 @@ from harness.uvlo_limits import RISING_RANGE  # noqa: E402
 # carry it as a JSON array and the tests compare the two directly.
 TEMPS = list(DEFAULT_TEMPERATURES_C)
 
-# LOCKOUT is read at the harness's fixed absolute 1.5 V level (a literal: klt
-# requires WHEN thresholds to be numbers).
-LOCKOUT_LEVEL_V = 1.5
 # Response time is timed from VDD_DRV crossing the ratified typical falling trip
-# (3.6 V, DR-0001 Decision 4) to OUT reaching 0.5 V (the harness's low proxy).
-# The harness times from each corner's own measured trip; over the 1 ns step edge
-# the two differ by at most ~1 ns against a 500 ns bound.
+# (3.6 V, DR-0001 Decision 4) to OUT reaching the shared OUT-low proxy. The
+# harness times from each corner's own measured trip; over the 1 ns step edge the
+# two differ by at most ~1 ns against a 500 ns bound, so the trigger stays here
+# rather than in harness/uvlo_levels.py. (A literal: klt requires VAL to be a
+# number.)
 RESPONSE_TRIG_V = 3.6
-OUT_LOW_V = 0.5
 # DR-0001 Decision 4 corner ranges, as the graded `limits` dicts of the trip
 # request, derived from harness/uvlo_limits.py's FALLING_RANGE / RISING_RANGE
 # (issue #727). Kept module-level: the reference-study generator reads the

@@ -28,9 +28,11 @@ pull in ``pdk.py``, ``klt``, ngspice or a located PDK. Each range is a
 Deliberately not here: the typical figures DR-0001 Decision 4 also states
 (falling typ, rising typ, hysteresis typ). Nothing is graded against those --
 only the runner's record prose says them -- so they stay beside
-``DR0001_TARGETS_PROSE``. The measurement levels (lockout crossing, OUT-low
-proxy, response trigger) and the drive-rail bounds (spec/gate-driver.md Sec.3)
-are *how* each path measures and *what rail* it asserts, not UVLO targets.
+``DR0001_TARGETS_PROSE``. The measurement levels -- the lockout crossing and
+the OUT-low proxy both paths share are ``uvlo_levels.py``'s (issue #744), the
+response trigger each path picks its own -- and the drive-rail bounds
+(spec/gate-driver.md Sec.3) are *how* each path measures and *what rail* it
+asserts, not UVLO targets.
 """
 
 #: DR-0001 Decision 4, falling (turn-off) trip voltage: worst-case corner
