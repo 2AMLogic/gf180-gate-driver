@@ -9,7 +9,8 @@ the plain `spec/gate-driver.md` Sec.3 bounds -- NOT the seven DR-0016 / DR-0020
 shards that `gen_requests.main()` emits for item 5. Those shards relax two bounds at
 three corners; the Sec.3 bounds used here are the stricter of the two, so nothing is
 relaxed. Whether item 7 should adopt the shards is an open spec/verification
-question, not something this generator decides.
+question, not something this generator decides. The sweep axes are the harness's
+own grid (sim/harness/klt_drive.py, issue #731), not restated here.
 
 `netlist` is re-pointed at ./body.spice, whose single `.include` is dut.spice, the
 schematic DUT wrapped as `.subckt gate_driver_core` and instantiated as `xdut` --
@@ -20,33 +21,33 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parents[2]))  # sim/, for the harness package
+sys.path.insert(0, str(HERE.parent))  # the schematic request builder
 import gen_requests  # noqa: E402
-
-# The full un-sharded matrix: every process at every temperature, in the order the
-# committed request-*.json files carry them.
-PROCESSES = ["tt", "ff", "ss", "fs", "sf"]
-TEMPS_C = [-40.0, 27.0, 125.0]
+from harness import klt_drive  # noqa: E402
 
 
 def main():
     # The un-sharded 45 + 15 corner matrices at the plain spec/gate-driver.md Sec.3
     # bounds -- equal source and sink minimums, no corner-scoped exception. See the
     # module docstring for why the DR-0016 / DR-0020 shards are deliberately not used.
-    nominal = gen_requests.request(
-        PROCESSES, TEMPS_C, [2.97, 3.3, 3.63], [4.5, 5.0, 5.5], "nominal"
-    )
-    stretch = gen_requests.request(PROCESSES, TEMPS_C, [3.3], [6.0], "stretch")
-    for name, req, hosts in (
-        ("request-nominal.json", nominal, 15),
-        ("request-stretch.json", stretch, 5),
+    for tier, supply, hosts in (
+        ("nominal", klt_drive.nominal_supply_v(), 15),
+        ("stretch", klt_drive.stretch_supply_v(), 5),
     ):
+        req = gen_requests.request(
+            klt_drive.PROCESSES,
+            klt_drive.TEMPS_C,
+            supply["vsup_logic"],
+            supply["vsup_drv"],
+            tier,
+        )
         req["netlist"] = "body.spice"
         req["measurements"] = gen_requests.pex_measurements(req["measurements"])
         # klt pex has no --hosts flag; shard via the request so each job fits the
         # fleet's whole-job ceiling and survives a Spot reclaim.
         req.setdefault("remote", {})["hosts"] = hosts
-        (HERE / name).write_text(json.dumps(req, indent=2) + "\n")
+        (HERE / f"request-{tier}.json").write_text(json.dumps(req, indent=2) + "\n")
 
 
 if __name__ == "__main__":
