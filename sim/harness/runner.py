@@ -25,8 +25,18 @@ from .testbench import Testbench
 NGSPICE = "ngspice"
 DEFAULT_TIMEOUT_S = 300
 
+# The number in an ngspice scalar assignment -- the `<value>` of the
+# `<name> = <value>` line `print` emits for a length-1 vector -- has one home
+# (issue #752), so a correction to the grammar is made once for the harness's
+# `m_`-prefixed measurements and the device runner's bare scalars alike. It
+# admits what float() then rejects (`1..2`); what then happens to the line is
+# the entry point's own policy (`_parse_scalar_assignments`).
+_NGSPICE_NUMBER = r"[-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?"
+
 # `print` output for a length-1 vector: "m_vout = 6.9043645202e-01"
-_MEAS_RE = re.compile(r"^\s*m_(\w+)\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$")
+_MEAS_RE = re.compile(rf"^\s*m_(\w+)\s*=\s*({_NGSPICE_NUMBER})\s*$")
+# The same line without the harness prefix: "idsat_n06 = 5.6936940284e-03"
+_SCALAR_RE = re.compile(rf"^\s*([a-z][a-z0-9_]*)\s*=\s*({_NGSPICE_NUMBER})\s*$")
 _ERROR_RE = re.compile(r"^\s*(?:Error|ERROR|Fatal|fatal error|doAnalyses:)", re.MULTILINE)
 
 #: Default ngspice ``reltol`` for every generated deck (issue #156).
@@ -233,16 +243,53 @@ class PointResult:
         return record
 
 
-def parse_measurements(text: str) -> dict[str, float]:
+def _parse_scalar_assignments(
+    text: str, pattern: re.Pattern[str], *, skip_malformed: bool
+) -> dict[str, float]:
+    """``{name: value}`` for every line of ``text`` that ``pattern`` matches.
+
+    ``pattern`` is a scalar-assignment pattern built on ``_NGSPICE_NUMBER``
+    whose group 1 is the name and group 2 the number; a later assignment to
+    a name wins. A number the grammar admits but ``float()`` rejects is
+    dropped when ``skip_malformed`` is set and raised otherwise -- the one
+    loop either policy is implemented in.
+    """
     found: dict[str, float] = {}
     for line in text.splitlines():
-        match = _MEAS_RE.match(line)
+        match = pattern.match(line)
         if match:
             try:
                 found[match.group(1)] = float(match.group(2))
-            except ValueError:  # pragma: no cover - regex already constrains this
-                continue
+            except ValueError:
+                if not skip_malformed:
+                    raise
     return found
+
+
+def parse_measurements(text: str) -> dict[str, float]:
+    """``{name: value}`` for every ``m_<name> = <value>`` line in ``text``.
+
+    The harness entry point for ngspice's scalar-assignment output: it reads
+    only the ``m_``-prefixed ``print`` lines a composed deck emits
+    (:func:`compose_deck`) and strips the prefix. A malformed value is skipped
+    rather than raised, so one bad line costs a PVT point that measurement
+    only -- :func:`run_point` then reports the name as missing.
+    """
+    return _parse_scalar_assignments(text, _MEAS_RE, skip_malformed=True)
+
+
+def parse_scalars(text: str) -> dict[str, float]:
+    """``{name: value}`` for every bare ``<name> = <value>`` line in ``text``.
+
+    The entry point for a standalone runner that prints its own scalars
+    without the harness prefix -- ``sim/device-mv-fet``'s ``idsat_*`` /
+    ``ioff_*`` / ``cgg_*`` / ``cgd_*`` assignments, which its extractor
+    indexes under exactly those names. Unlike :func:`parse_measurements` a
+    malformed value raises: a deck that prints one known set of scalars and
+    produces one it cannot convert is a broken run, not a measurement to
+    report missing.
+    """
+    return _parse_scalar_assignments(text, _SCALAR_RE, skip_malformed=False)
 
 
 def run_point(
