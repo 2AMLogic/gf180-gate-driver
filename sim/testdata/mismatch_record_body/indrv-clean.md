@@ -75,7 +75,7 @@ verdict=PASS
 
   ### Finding: the committed-reference cross-check
 
-  The committed corner-matrix record `20260818-060517-673fcf0` was taken under **ngspice-46**; this campaign ran under **ngspice-47**. The zero-sigma control — the *same deck*, mismatch off — differs from that record by up to **3000124 µV** at the worst point. The largest per-point mismatch σ this campaign measured is **63246 µV**. The record states both as measured and draws no conclusion about their relative size.
+  The committed corner-matrix record `20260818-060517-673fcf0` was taken under **ngspice-46**; this campaign ran under **ngspice-47**. The zero-sigma control — the *same deck*, mismatch off — differs from that record by up to **3000124 µV** at the worst point. The largest per-point mismatch σ this campaign measured is **63246 µV**.
 
   ### What the open PDK does and does not model (issue #204's first ask)
 

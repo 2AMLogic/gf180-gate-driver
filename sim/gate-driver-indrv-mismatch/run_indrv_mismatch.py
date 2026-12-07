@@ -493,8 +493,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"**{ngspice.split(':')[0].strip()}**. The zero-sigma control — the "
             f"*same deck*, mismatch off — differs from that record by up to "
             f"**{worst_ref_delta * 1e6:.0f} µV** {worst_point}.{ref_note} "
-            f"{spread} The record states both as measured and draws no "
-            f"conclusion about their relative size."
+            f"{spread}"
         )
         add("")
     else:

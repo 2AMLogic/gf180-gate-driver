@@ -95,7 +95,7 @@ verdict=ERROR
 
   ### Finding: the committed-reference cross-check
 
-  The committed corner-matrix record `20260818-060517-673fcf0` was taken under **ngspice-46**; this campaign ran under **ngspice-47**. The zero-sigma control — the *same deck*, mismatch off — differs from that record by up to **3000124 µV** at the worst point. The per-point mismatch σ is **not estimable** from this run: no PVT point has more than one converged draw. The record states both as measured and draws no conclusion about their relative size.
+  The committed corner-matrix record `20260818-060517-673fcf0` was taken under **ngspice-46**; this campaign ran under **ngspice-47**. The zero-sigma control — the *same deck*, mismatch off — differs from that record by up to **3000124 µV** at the worst point. The per-point mismatch σ is **not estimable** from this run: no PVT point has more than one converged draw.
 
   ### What the open PDK does and does not model (issue #204's first ask)
 

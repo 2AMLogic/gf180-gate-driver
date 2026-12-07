@@ -1395,6 +1395,7 @@ class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
             "ngspice binary",
             "threaten",
             "±1 mV",
+            "states both as measured",
             self.module.BINDING_CORNER_ID,
         ):
             self.assertNotIn(phrase, section)
@@ -1402,6 +1403,7 @@ class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
     def test_a_measured_residual_is_reported_next_to_the_spread(self):
         section = self.finding_section(fixture.render("indrv", "clean", False))
         self.assertIn(f"{self.RESIDUAL} {self.SPREAD}", section)
+        self.assertTrue(section.rstrip().endswith(self.SPREAD))
         self.assert_reported_without_interpretation(section)
 
     def test_a_zero_residual_is_not_called_larger_than_the_spread(self):
@@ -1417,6 +1419,7 @@ class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
         body = fixture.render("indrv", "error", False)
         section = self.finding_section(body)
         self.assertIn(f"{self.RESIDUAL} {self.NOT_ESTIMABLE}", section)
+        self.assertTrue(section.rstrip().endswith(self.NOT_ESTIMABLE))
         self.assertNotIn("3000123956900", section)
         self.assert_reported_without_interpretation(section)
         self.assertTrue(body.startswith("verdict=ERROR"))
@@ -1436,6 +1439,7 @@ class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
             )
         section = self.finding_section(fixture.render_outcomes("indrv", outcomes))
         self.assertIn(f"{self.RESIDUAL} {self.NOT_ESTIMABLE}", section)
+        self.assertTrue(section.rstrip().endswith(self.NOT_ESTIMABLE))
         self.assertNotIn(self.SPREAD, section)
         self.assert_reported_without_interpretation(section)
 
