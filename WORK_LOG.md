@@ -13,6 +13,15 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-07
 
+- **PR #724**: test(sim): derive request-generator outputs from the tracked tree
+- **PR #722**: feat(signoff): report tier-report drift as a bounded JSON diff
+- **PR #716**: chore(loom): resync installed Loom to v0.20.101
+- **Issue #721** (closed): Read the schematic item-5 and PEX drive request bounds from the with-UVLO tb.json instead of re-typing them (extend #686 beyond the post-layout generators)
+- **Issue #719** (closed): Use a bounded JSON diff for signoff report drift
+- **Issue #718** (closed): Derive the request-generator output list in sim/test_gen_requests.py from the tree instead of hand-listing 39 request files
+- **Issue #709** (closed): Run tracked tests via run_tests.py in CI and retire lint step 5/5
+- **Issue #670** (closed): Drop the fixed simulator-version conclusion from IN_DRV mismatch reports
+- **Issue #662** (closed): Remove the hardcoded slow/cold finding from new UVLO trip reports
 - **PR #713**: fix: replace the hardcoded UVLO trip finding with a historical link
 - **PR #715**: fix(sim): drop the simulator-version conclusion from IN_DRV mismatch reports
 - **PR #720**: chore(ci): run tracked tests via run_tests.py and drop lint stage 5
