@@ -1,4 +1,4 @@
-"""Shared timing and peak-current measurements for gate-driver KLT requests."""
+"""Shared timing, peak-current and UVLO measurements for gate-driver KLT requests."""
 
 import json
 
@@ -47,4 +47,26 @@ def drive_measurement_rows():
             "spec_row": "peak_sink_current",
             "expr": "-vecmin(i(vimeas))",
         },
+    ]
+
+
+def uvlo_probes(lockout_node):
+    """The UVLO diagnostics sampled 200 ns into IN's first high pulse.
+
+    tb.json analyses: lockout_at_in_high / vout_at_in_high / vdrv_at_in_high,
+    decision record 0001 Decision 5 evidence. Each row is a FIND, so it
+    returns a value at every corner, UVLO-locked included. ``lockout_node``
+    is the name the netlist under test resolves -- the schematic's
+    hierarchical ``x3.lockout``, the flat extracted deck's ``x3_lockout``.
+    Rows follow request order (lockout, OUT, VDD_DRV) and carry no limits:
+    which rows a bench keeps, and whether they are graded, stay the caller's.
+    """
+    def find(name, node):
+        spice = f".meas tran {name} FIND v({node}) AT=200n"
+        return {"name": name, "unit": "V", "spice": spice}
+
+    return [
+        find("uvlo_lockout_at_in_high", lockout_node),
+        find("uvlo_vout_at_in_high_v", "OUT"),
+        find("uvlo_vdrv_at_in_high_v", "VDD_DRV"),
     ]
