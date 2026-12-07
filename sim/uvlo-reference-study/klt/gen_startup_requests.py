@@ -27,9 +27,10 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
 
 plus the four trip requests of the three earlier studies in this directory
 (request-trip.json, request-bandgap-trip.json,
-request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted from
-../../uvlo-trip-verification/klt/gen_requests.py's trip() per candidate body
-rather than hand-copied (issue #624).
+request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted by
+harness/klt_uvlo.py's trip() per candidate body rather than hand-copied
+(issue #624) -- the same builder ../../uvlo-trip-verification/klt/gen_requests.py
+emits its own request-trip.json with (issue #750).
 
 Pass criterion (tied to the ratified windows of decision record 0001
 Decision 4, nothing relaxed): `lockout` must be asserted and OUT unreleased
@@ -37,7 +38,7 @@ whenever VDD_DRV is below the ratified falling-trip window's 3.3 V floor --
 graded as (a) the release crossing (lockout falling through the harness's
 fixed 1.5 V level) occurring at VDD_DRV >= 3.3 V on every ramp and re-ramp,
 and (b) settled lockout HIGH / OUT <= 0.5 V (the harness response row's own
-low proxy, ../../uvlo-trip-verification/klt/gen_requests.py OUT_LOW_V) on
+low proxy, harness/uvlo_levels.py's OUT_LOW_V) on
 every stimulus that parks below the window. The reference core must be alive
 (settled nvref >= 1.1 V against the measured 1.215-1.239 V corner range)
 whenever the UVLO is expected to function. The pre-assert power-up interval
@@ -46,48 +47,37 @@ threshold) is bounded per corner by the reported `assert_v` and is a
 property of every UVLO, the DR-0018 baseline included; it is stated in the
 plan, not graded.
 
-The process axis and the request envelope come from sim/harness/klt_request.py
-(issue #441), exactly as in ../../uvlo-trip-verification/klt/gen_requests.py
--- this is a thin script over the shared helpers, not a third copy of the
-scaffolding -- and the UVLO thresholds it grades against (the lockout level,
-the falling-trip floor and the OUT-low proxy) are bound from that generator
-by path, not re-typed. Bounds stay literals (klt wants plain numbers), and
+The process axis, the request envelope and the trip request come from
+sim/harness/klt_uvlo.py (issue #750), exactly as in
+../../uvlo-trip-verification/klt/gen_requests.py -- this is a thin script over
+the shared helpers, not a third copy of the scaffolding, and it loads no other
+generator -- and the UVLO thresholds it grades against (the lockout level, the
+falling-trip floor and the OUT-low proxy) are imported from
+sim/harness/uvlo_levels.py and sim/harness/uvlo_limits.py, not re-typed.
+Bounds stay literals (klt wants plain numbers), and
 sim/test_gen_requests.py pins these generators to their committed request
 bytes.
 """
-import importlib.util
 import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
-from harness import klt_request  # noqa: E402
+from harness.klt_uvlo import base  # noqa: E402
+from harness.klt_uvlo import trip  # noqa: E402
+from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
+from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
+from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 
-# The UVLO trip generator (its `gen_requests` basename collides with the other
-# generators', hence the by-path load rather than `import gen_requests`): the
-# thresholds below are bound from it, never re-typed (issue #624).
-_trip_gen = (
-    HERE.parents[1] / "uvlo-trip-verification" / "klt" / "gen_requests.py"
-)
-_spec = importlib.util.spec_from_file_location("uvlo_trip_gen", _trip_gen)
-uvlo_gen = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(uvlo_gen)
-
-TEMPS = uvlo_gen.TEMPS
-# The harness's fixed absolute lockout level (below every measured corner's
-# trip voltage, above 0 V; klt requires WHEN thresholds as numbers).
-LOCKOUT_LEVEL_V = uvlo_gen.LOCKOUT_LEVEL_V
 # Ratified falling-trip window floor, DR-0001 Decision 4 (3.3-3.9 V): the
 # release decision -- lockout falling through the level -- must never happen
 # below it.
-RELEASE_FLOOR_V = uvlo_gen.FALLING_LIMITS["min"]
+RELEASE_FLOOR_V = FALLING_RANGE[0]
 # Settled reference floor: the measured 15-corner range is 1.215-1.239 V
 # (README study 2); 1.1 V grades "core alive" with >100 mV of margin, and the
 # dead core reads 0.117-0.373 V (record 0024).
 NVREF_FLOOR_V = 1.1
-# OUT low proxy of the ratified response row.
-OUT_LOW_V = uvlo_gen.OUT_LOW_V
 
 
 def _meas(name, spice, unit, limits=None, spec_row=None, on_unreached=None):
@@ -100,23 +90,6 @@ def _meas(name, spice, unit, limits=None, spec_row=None, on_unreached=None):
     if on_unreached is not None:
         row["on_unreached"] = on_unreached
     return row
-
-
-def base(netlist, analysis, measurements, initial_conditions=None,
-         process=None, temps=None):
-    corners = {
-        "process": process if process is not None else klt_request.process_entries(),
-        "temperature_c": TEMPS if temps is None else temps,
-    }
-    req = klt_request.envelope(netlist, corners, analysis, measurements)
-    if initial_conditions is not None:
-        # klt issue #3881: rendered as file-scope `.ic v(n)=<v>` cards plus
-        # `uic` on the tran command; every node the map does not name starts
-        # the transient at 0 V -- exactly 0024's dead initial condition.
-        req["options"]["initial_conditions"] = [
-            {"match": {}, "values": dict(initial_conditions)}
-        ]
-    return req
 
 
 def _nvref_settled(from_s, to_s):
@@ -270,7 +243,7 @@ MC0 = {
 
 
 def trip_mc0(netlist):
-    req = uvlo_gen.trip(netlist)
+    req = trip(netlist)
     req["batch"]["capacity_wait_s"] = MC0_CAPACITY_WAIT_S
     req["monte_carlo"] = dict(MC0)
     return req
@@ -338,17 +311,15 @@ def main():
             "body-startup-deadinit-2v0-nokick.spice", tran("10n 200u"),
             deadinit(graded_output=True),
             initial_conditions={"nfb": 2.0},
-            process=klt_request.process_entries(["tt"]),
+            process=["tt"],
             temps=[27.0],
         ),
         # The three earlier studies' trip requests (issues #412 / #457 / #555):
         # the sign-off trip request over each candidate's body, byte-identical
         # but for the netlist; the mc0 determinism control on the #555 one.
-        "request-trip.json": uvlo_gen.trip("body-trip.spice"),
-        "request-bandgap-trip.json": uvlo_gen.trip("body-bandgap-trip.spice"),
-        "request-bandgap-pdk-r-trip.json": uvlo_gen.trip(
-            "body-bandgap-pdk-r-trip.spice"
-        ),
+        "request-trip.json": trip(),
+        "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
+        "request-bandgap-pdk-r-trip.json": trip("body-bandgap-pdk-r-trip.spice"),
         "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(
             "body-bandgap-pdk-r-trip.spice"
         ),
