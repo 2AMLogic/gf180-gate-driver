@@ -2356,6 +2356,119 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         self.assertEqual(len(list(out.glob("request-*.json"))), 4)
 
 
+class DefaultProcessSetHasOneDefinition(unittest.TestCase):
+    """The `klt sim` requests' default process set is the harness's own (#757).
+
+    ``UnshardedDriveRequestsFollowTheHarnessGrid`` edits the sandbox *contents*
+    of ``CORNER_SETS["mos"]``, and that cannot tell a generator that reads
+    ``corners.DEFAULT_CORNER_SET`` from one indexing a ``"mos"`` literal of its
+    own: both land on the same entry. Until #757 ``harness/klt_request.py``
+    carried such a literal (``DEFAULT_PROCESS_SET``) beside the harness's
+    ``DEFAULT_CORNER_SET``, so flipping the harness default to ``full`` moved
+    ``resolve_corners`` and left every default-following `klt sim` request on
+    the five MOS corners. This edits the *key* instead -- the one change that
+    tells the two apart, with ``mos`` itself left exactly as committed --
+    regenerates under it, and classifies every tracked request: one that takes
+    the default follows it, and one that names its corners does not move.
+    """
+
+    # ``corners.CORNER_SETS["full"]``, typed out on purpose: the expected axis
+    # must not be read off the very sandbox under test.
+    FULL = ["tt", "ff", "ss", "fs", "sf", "res_ff", "res_ss", "bjt_ff", "bjt_ss"]
+
+    # The one generator directory, relative to sim/, whose requests name their
+    # corners and must not move: the item-5 schematic shards, whose
+    # ``request()`` the attribution point builds on with its own selection.
+    # Their committed bytes are the expectation. Everything else takes the
+    # default -- the PEX generator nested under the same klt/ since #731, and
+    # the oxide-safety generator since #755 moved it onto ``klt_drive``.
+    NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
+    # The startup negative control pins its single deterministic point by name
+    # (tt/27 C) while the rest of the study takes the default.
+    STARTUP_CONTROL = (
+        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
+    )
+
+    def _regenerate_under_full(self) -> pathlib.Path:
+        """Mirror ``sim/`` into a sandbox whose harness default set is ``full``,
+        run every generator there, and return the sandbox."""
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        tmp = pathlib.Path(tmpdir.name)
+        _mirror_generators(tmp)
+
+        corners = tmp / "harness" / "corners.py"
+        source = corners.read_text()
+        before = 'DEFAULT_CORNER_SET = "mos"'
+        self.assertEqual(source.count(before), 1)
+        corners.write_text(source.replace(before, 'DEFAULT_CORNER_SET = "full"'))
+
+        tracked = _tracked_requests()
+        for script in SCRIPTS:
+            proc = subprocess.run(
+                [sys.executable, str(tmp / script)],
+                capture_output=True,
+                text=True,
+                # same isolation stance as _run_in_sandbox
+                cwd=tmp,
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"{script} failed to run under the full default:\n"
+                f"{proc.stdout}\n{proc.stderr}",
+            )
+        written = sorted(
+            path.relative_to(tmp).as_posix() for path in tmp.rglob("request-*.json")
+        )
+        self.assertEqual(written, sorted(rel for files in tracked.values() for rel in files))
+        return tmp
+
+    @staticmethod
+    def _process_names(path: pathlib.Path) -> list[str]:
+        request = json.loads(path.read_text())
+        return [entry["name"] for entry in request["corners"]["process"]]
+
+    def test_a_default_key_edit_moves_every_request_that_takes_the_default(self) -> None:
+        tmp = self._regenerate_under_full()
+        moved = [
+            rel
+            for files in _tracked_requests().values()
+            for rel in files
+            if pathlib.Path(rel).parent.as_posix() not in self.NAMES_ITS_CORNERS
+            and rel != self.STARTUP_CONTROL
+        ]
+        self.assertTrue(moved)
+        for rel in moved:
+            with self.subTest(request=rel):
+                self.assertEqual(
+                    self._process_names(tmp / rel),
+                    self.FULL,
+                    f"{rel} takes the harness default process set and must follow "
+                    "corners.DEFAULT_CORNER_SET, but did not",
+                )
+
+    def test_a_default_key_edit_leaves_named_corners_where_they_are(self) -> None:
+        tmp = self._regenerate_under_full()
+        kept = [
+            rel
+            for files in _tracked_requests().values()
+            for rel in files
+            if pathlib.Path(rel).parent.as_posix() in self.NAMES_ITS_CORNERS
+        ]
+        self.assertTrue(kept)
+        for rel in kept:
+            with self.subTest(request=rel):
+                self.assertEqual(
+                    (tmp / rel).read_bytes(),
+                    (SIM / rel).read_bytes(),
+                    f"{rel} names its own corners and must not follow the harness "
+                    "default, but changed under it",
+                )
+        with self.subTest(request=self.STARTUP_CONTROL):
+            self.assertEqual(self._process_names(tmp / self.STARTUP_CONTROL), ["tt"])
+
+
 class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
     """Both drive generators resolve bounds with the harness's one function (#733).
 
