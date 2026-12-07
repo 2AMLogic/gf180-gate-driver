@@ -17,7 +17,9 @@ the live tree instead, in two passes:
 2. **Report reproducibility.** Re-run ``klt signoff --manifest ... --format
    json`` and compare the fresh grading against the committed
    ``tier-report.json``. Any drift -- an envelope edited, a pin changed, a
-   klt release whose bundled tiers doc grades differently -- fails here.
+   klt release whose bundled tiers doc grades differently -- fails here,
+   reported as a bounded unified diff of both reports serialized as
+   indented, sorted JSON.
 
 Artifact-bound generic envelopes (T1 items 1, 2, 9, 10; klayout-tools#2843)
 are anchored through their *declared* ``provenance.input.path`` -- a string
@@ -58,6 +60,7 @@ Usage (repo root or anywhere beneath it)::
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import re
@@ -88,6 +91,8 @@ INPUT_PATH_FIELDS = {
 }
 
 RENDER_EXIT_CODES = (0, 3)
+
+DIFF_MAX_LINES = 60
 
 
 def sha256_file(path: Path) -> str:
@@ -324,32 +329,52 @@ def render_fresh_report(klt: str) -> tuple[int, dict | None, str]:
         return proc.returncode, None, f"klt signoff stdout was not valid JSON: {exc}"
 
 
+def _bounded_drift_diff(committed: object, fresh: object) -> list[str]:
+    """``difflib.unified_diff`` lines of both reports as indented, sorted JSON.
+
+    The committed side is ``-`` and labeled, the fresh render ``+``. Whole
+    hunks are kept while they fit in ``DIFF_MAX_LINES``; the lines that do
+    not fit are replaced by a final notice giving the count and the
+    re-render command, except that a first hunk too large for the bound on
+    its own is cut instead, so a wholesale change still shows its head.
+    """
+    diff = list(
+        difflib.unified_diff(
+            json.dumps(committed, indent=2, sort_keys=True).splitlines(),
+            json.dumps(fresh, indent=2, sort_keys=True).splitlines(),
+            fromfile="committed tier-report.json",
+            tofile="fresh klt signoff render",
+            lineterm="",
+        )
+    )
+    if len(diff) <= DIFF_MAX_LINES:
+        return diff
+    starts = [i for i, line in enumerate(diff) if line.startswith("@@")] + [len(diff)]
+    kept = starts[0]
+    for start, stop in zip(starts, starts[1:]):
+        if kept + stop - start > DIFF_MAX_LINES:
+            break
+        kept += stop - start
+    shown = diff[:kept] if kept > starts[0] else diff[:DIFF_MAX_LINES]
+    return shown + [
+        f"[diff truncated: {len(shown)} of {len(diff)} diff lines shown, {len(diff) - len(shown)} omitted -- "
+        f"re-render with `klt signoff --manifest {MANIFEST.relative_to(REPO_ROOT)} --format json` for the rest]"
+    ]
+
+
 def first_difference(fresh: dict, committed: dict) -> str | None:
+    """Drift between a fresh render and the committed report, or ``None``.
+
+    Exact parsed equality decides the verdict, so the diagnostic -- the
+    bounded unified diff of :func:`_bounded_drift_diff` -- is computed only
+    on a mismatch and reports every failure the verdict does. No report
+    field is special-cased: a build field, an item's text, a field added
+    since this checker was written all surface with both of their values.
+    """
     if fresh == committed:
         return None
-    for key in ("block", "kind", "tier", "t1_item_count", "t1_met_count", "source_doc", "source_doc_content_hash"):
-        if fresh.get(key) != committed.get(key):
-            return f"{key}: committed {committed.get(key)!r} vs fresh {fresh.get(key)!r}"
-    for item in fresh.get("items", []):
-        if item.get("tier") != "T1":
-            continue
-        matching = [
-            committed_item
-            for committed_item in committed.get("items", [])
-            if committed_item.get("id") == item.get("id")
-        ]
-        if not matching:
-            return f"item {item.get('id')} is missing from the committed report"
-        committed_item = matching[0]
-        if committed_item == item:
-            continue
-        for field in ("status", "reason", "citation"):
-            if committed_item.get(field) != item.get(field):
-                return (
-                    f"item {item.get('id')} ({item.get('title')}) {field}: "
-                    f"committed {committed_item.get(field)!r} vs fresh {item.get(field)!r}"
-                )
-    return "reports differ in a way not covered field-by-field -- re-inspect them"
+    diff = "\n".join(_bounded_drift_diff(committed, fresh))
+    return f"parsed reports differ; unified diff of both as indented, sorted JSON (- committed, + fresh):\n{diff}"
 
 
 def main() -> int:
