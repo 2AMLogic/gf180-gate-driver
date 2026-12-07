@@ -1350,6 +1350,54 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
                         )
                         self.assertEqual(axes["supply_v"], expected[tier]["supply_v"])
 
+    def test_the_fixed_grid_callers_do_not_compute_the_unsharded_grid(self) -> None:
+        """The item-5 shards and attribution controls stand on their own grid.
+
+        Importing ``harness.klt_drive`` for the measurement helpers must not
+        evaluate the opt-in stretch points: with no ``extra_v`` the list is
+        empty, and a grid computed at import would fail both fixed-grid
+        generators before they wrote anything.
+        """
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        root = pathlib.Path(tmpdir.name)
+        # The attribution generator reaches the repo root (its layout module,
+        # the schematic and the extracts) from its own location: mirror that.
+        tmp = root / "sim"
+        _mirror_generators(tmp)
+        repo = SIM.parent
+        for rel in ("layout", "design/netlist"):
+            shutil.copytree(
+                repo / rel,
+                root / rel,
+                ignore=shutil.ignore_patterns("__pycache__", "*.gds", "*.oas"),
+            )
+        klt = tmp / CORE_KLT.relative_to(SIM)
+        for name in ("gen_attribution_requests.py", "body.spice", "design.ngspice"):
+            shutil.copy2(CORE_KLT / name, klt / name)
+
+        corners = tmp / "harness" / "corners.py"
+        source = corners.read_text()
+        self.assertEqual(source.count("extra_v=(6.0,)"), 1)
+        corners.write_text(source.replace("extra_v=(6.0,)", "extra_v=()"))
+
+        out = root / "attribution-out"
+        for argv in (
+            [str(klt / "gen_requests.py")],
+            [str(klt / "gen_attribution_requests.py"), str(out)],
+        ):
+            with self.subTest(generator=pathlib.Path(argv[0]).name):
+                proc = subprocess.run(
+                    [sys.executable, *argv], capture_output=True, text=True, cwd=root
+                )
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"{argv[0]} failed:\n{proc.stdout}\n{proc.stderr}",
+                )
+        self.assertEqual(len(list(klt.glob("request-*.json"))), 7)
+        self.assertEqual(len(list(out.glob("request-*.json"))), 4)
+
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
     """The oxide-safety postlayout requests restate the harness bench (#559).
