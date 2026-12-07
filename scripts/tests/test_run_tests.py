@@ -1,4 +1,4 @@
-"""Regression tests for scripts/run_tests.py header ordering (issue #499).
+"""Regression tests for scripts/run_tests.py discovery and header ordering.
 
 ``run_tests.py`` prints an ``== <module>`` header before spawning each module
 on the inherited stdout. Python block-buffers stdout when it is not a TTY,
@@ -54,13 +54,31 @@ def run_in_scratch_repo(sources):
         for name, source in sources.items():
             if name.startswith("__"):
                 continue
-            (Path(tmpdir) / name).write_text(source)
+            path = Path(tmpdir) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(source)
         subprocess.run(["git", "init", "-q", "."], cwd=tmpdir, env=env, check=True)
         subprocess.run(["git", "add", "-A"], cwd=tmpdir, env=env, check=True)
         return subprocess.run(
             [sys.executable, str(RUN_TESTS)],
             cwd=tmpdir, capture_output=True, text=True, env=env,
         )
+
+
+class DiscoveryTests(unittest.TestCase):
+    def test_git_quoted_failing_module_runs(self):
+        for module in ("test_µm.py", "-nested/test_line\nbreak.py"):
+            with self.subTest(module=module):
+                proc = run_in_scratch_repo({
+                    PASS_MODULE: PASS_SOURCE,
+                    module: FAIL_SOURCE,
+                    "test_almost.py\n": FAIL_SOURCE,
+                })
+                self.assertEqual(proc.returncode, 1, proc.stdout)
+                self.assertIn(f"== {module}\n", proc.stdout)
+                self.assertIn(FAIL_MARK, proc.stdout.splitlines())
+                self.assertIn(f"FAIL: {module}\n", proc.stdout)
+                self.assertIn("1/2 test module(s) passed", proc.stdout)
 
 
 class HeaderOrderingTests(unittest.TestCase):
