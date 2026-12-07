@@ -62,6 +62,15 @@ carry the shared values, and neither entry point re-types a bound -- because
 until then the committed-byte comparison alone was what held two separate
 literal copies in agreement.
 
+Issue #745 moved the two sweep axes both UVLO entry points traverse onto
+``harness/corners.py``: ``run_uvlo_trip.py`` had re-typed the five MOS
+``.lib`` sections and the three temperatures, ``klt/gen_requests.py`` re-typed
+the temperatures again, and the reference-study generator's default grid
+follows that copy. A fifth UVLO check class pins the read -- the runner's
+tables are the harness module's own objects, both entry points' axes equal the
+harness's, the runner hands exactly those to its campaign, and neither entry
+point re-types an axis.
+
 Issue #718 turned the claim above -- every committed request file under
 ``sim/*/klt/`` is pinned here -- from a hand-list into a check. The committed
 requests a generator owns are no longer typed out beside ``SCRIPTS``: they are
@@ -99,6 +108,7 @@ import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
@@ -243,6 +253,32 @@ def _load_harness_uvlo_limits():
     if str(SIM) not in sys.path:
         sys.path.insert(0, str(SIM))
     return importlib.import_module("harness.uvlo_limits")
+
+
+def _load_harness_corners():
+    """Import ``harness.corners`` the way the UVLO runner does.
+
+    Through ``sys.path`` like ``_load_harness_uvlo_limits``, so the test holds
+    the very module object the runner's corner tables were bound from. The
+    module is constants-only, so this stays a PDK-free test.
+    """
+    if str(SIM) not in sys.path:
+        sys.path.insert(0, str(SIM))
+    return importlib.import_module("harness.corners")
+
+
+def _load_startup_generator():
+    """Import ``sim/uvlo-reference-study/klt/gen_startup_requests.py`` by path.
+
+    Its ``klt/`` directory is not a package, and it loads the trip generator
+    from its sibling testbench's ``klt/`` by path itself (issue #624). Both
+    are stdlib-only at import time, so this stays a PDK-free test.
+    """
+    path = STARTUP_KLT / "gen_startup_requests.py"
+    spec = importlib.util.spec_from_file_location("uvlo_startup_gen_for_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _load_uvlo_trip_generator():
@@ -701,6 +737,136 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             "a measurement's limits re-type a bound; read it from "
             "harness/uvlo_limits.py",
         )
+
+
+class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
+    """The runner and the KLT generators sweep the harness's own two axes.
+
+    Issue #745: ``run_uvlo_trip.py`` re-typed the five MOS ``.lib`` section
+    names and the three temperatures, and ``klt/gen_requests.py`` re-typed the
+    temperatures again -- with ``uvlo-reference-study/klt/gen_startup_requests.py``'s
+    default grid following the generator's ``TEMPS``. All of them agreed with
+    ``harness/corners.py`` only because nobody had yet edited one copy, and an
+    edit to either would have silently changed which corners the standalone
+    or the sign-off path exercised. Both entry points now read the axes off
+    the harness: the process axis as the MOS section of each corner in the
+    ordered ``mos`` set, the temperature axis as ``DEFAULT_TEMPERATURES_C``.
+    This class pins the structure -- the runner's tables are the harness
+    module's own objects, both entry points' axes equal the harness's, the
+    runner hands exactly those to its campaign, and neither entry point
+    re-types an axis -- while the committed-byte comparison still pins the
+    rendered requests.
+    """
+
+    # What every committed record and request was measured over: the order is
+    # the one the records' corner ids (`typical_-40c_nosupply`, ...) carry.
+    SECTIONS = ["typical", "ff", "ss", "fs", "sf"]
+    TEMPS = [-40.0, 27.0, 125.0]
+    # The harness name each axis assignment must read, per entry point.
+    HARNESS_NAME = {"SECTIONS": "CORNERS", "TEMPS": "DEFAULT_TEMPERATURES_C"}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.corners = _load_harness_corners()
+        cls.script = _load_run_uvlo_trip()
+        cls.gen = _load_uvlo_trip_generator()
+
+    def test_runner_binds_the_harness_corner_tables(self) -> None:
+        """``is``, not ``==``: a re-typed table would compare equal."""
+        for name in ("CORNERS", "CORNER_SETS", "DEFAULT_TEMPERATURES_C"):
+            self.assertIs(
+                getattr(self.script, name),
+                getattr(self.corners, name),
+                f"run_uvlo_trip.py's {name} is not harness/corners.py's own "
+                "object; import it rather than defining it",
+            )
+        self.assertIs(
+            self.gen.DEFAULT_TEMPERATURES_C, self.corners.DEFAULT_TEMPERATURES_C
+        )
+
+    def test_process_axis_is_the_mos_section_of_each_mos_corner(self) -> None:
+        """``sections[0]`` -- the MOS-first order the harness documents -- of
+        every corner in the ordered ``mos`` set: the standalone deck varies
+        the devices, not the passives the full bundles also carry."""
+        mos = self.corners.CORNER_SETS["mos"]
+        self.assertEqual(
+            self.script.SECTIONS,
+            [self.corners.CORNERS[name].sections[0] for name in mos],
+        )
+        self.assertEqual(self.script.SECTIONS, self.SECTIONS)
+        # ... and the sign-off requests name the same five corners, so the
+        # standalone record and the graded request cover one grid.
+        process = self.gen.trip()["corners"]["process"]
+        self.assertEqual([entry["name"] for entry in process], list(mos))
+        self.assertEqual(
+            [entry["sections"][0] for entry in process], self.script.SECTIONS
+        )
+
+    def test_temperature_axis_is_the_harness_default_in_both_entry_points(self) -> None:
+        self.assertEqual(self.corners.DEFAULT_TEMPERATURES_C, tuple(self.TEMPS))
+        for temps in (self.script.TEMPS, self.gen.TEMPS):
+            self.assertEqual(temps, self.TEMPS)
+            self.assertEqual(tuple(temps), self.corners.DEFAULT_TEMPERATURES_C)
+
+    def test_runner_hands_the_harness_axes_to_its_campaign(self) -> None:
+        """What reaches ``campaign.run_device_main`` is the ordered pair of
+        axes, unchanged by the read."""
+        captured: dict = {}
+
+        def fake(**kwargs) -> int:
+            captured.update(kwargs)
+            return 0
+
+        with mock.patch.object(self.script.harness_campaign, "run_device_main", fake):
+            self.assertEqual(self.script.main(), 0)
+        self.assertEqual(captured["process_corners"], self.SECTIONS)
+        self.assertEqual(captured["temperatures_c"], self.TEMPS)
+
+    def test_startup_generator_follows_the_trip_generator_and_can_override(self) -> None:
+        """``gen_startup_requests.py`` binds ``TEMPS`` to the trip generator's
+        export (the default grid follows the harness through it) and its
+        explicit per-request ``temps`` still replaces the axis."""
+        startup = _load_startup_generator()
+        self.assertIs(startup.TEMPS, startup.uvlo_gen.TEMPS)
+        self.assertEqual(startup.TEMPS, self.TEMPS)
+        analysis = {"kind": "op", "args": ""}
+        default = startup.base("body.spice", analysis, [])
+        self.assertEqual(default["corners"]["temperature_c"], self.TEMPS)
+        override = startup.base("body.spice", analysis, [], temps=[27.0])
+        self.assertEqual(override["corners"]["temperature_c"], [27.0])
+
+    def test_no_entry_point_re_types_an_axis(self) -> None:
+        """Asserted over the source, where a re-typed axis is visible.
+
+        At run time ``["typical", "ff", "ss", "fs", "sf"]`` and
+        ``[-40.0, 27.0, 125.0]`` compare equal to the derived lists, so the
+        checks above cannot tell a derived axis from a re-typed one that
+        happens to agree today -- the second source of truth this issue
+        exists to remove.
+        """
+        runner = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
+        generator = (UVLO_KLT / "gen_requests.py").read_text()
+        for name, source, axes in (
+            ("run_uvlo_trip.py", runner, ("SECTIONS", "TEMPS")),
+            ("klt/gen_requests.py", generator, ("TEMPS",)),
+        ):
+            for axis in axes:
+                _, sep, after = source.partition(f"{axis} = ")
+                self.assertTrue(sep, f"could not locate {name}'s {axis} assignment")
+                rhs = after.partition("\n")[0]
+                self.assertIn(
+                    self.HARNESS_NAME[axis],
+                    rhs,
+                    f"{name}'s {axis} does not read harness/corners.py; it is "
+                    "the harness's to define",
+                )
+                # A digit not behind ``[``: ``sections[0]`` indexes, it does
+                # not re-type a temperature.
+                self.assertIsNone(
+                    re.search(r"(?<!\[)\d", rhs),
+                    f"{name}'s {axis} re-types an axis; it is harness/corners.py's "
+                    "to define",
+                )
 
 
 class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
