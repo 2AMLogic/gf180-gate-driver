@@ -40,7 +40,7 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
-| `sim/harness/README.md` | `sha256:60e0ae0e5418973f1ab32db12d6e4dcf594b4f5b5f35445cd856d73111aac868` |
+| `sim/harness/README.md` | `sha256:0e8703072d4f648575eafe1426d7eaa81e8db51e8af663aa94d531f8f9184a78` |
 | `layout/README.md` | `sha256:bdd049a1f2f46b581ae4a2a47a59784a32667b06e009e21fef559231a54c3608` |
 | `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
 
@@ -1784,3 +1784,18 @@ table above moves from `21fabcf5...` to `bdd049a1...`, matching `sha256sum
 layout/README.md` at this head; the envelope's member rows were re-attested
 with the CI-pinned klt (`33df0b12`). No `.github/workflows/ci.yml` edit is
 in this PR, so no canonical pin moved.
+
+## Re-audit for issue #727 (2026-12-07)
+
+At the issue-#727 branch head, `sim/harness/README.md` gained one section,
+"The UVLO grading limits: `harness/uvlo_limits.py`", describing the
+constants-only module that the UVLO runner and the `klt sim` trip generator
+now both import. I read the diff. No link target the README relies on moved,
+and no claim the README makes about what the block is changed; the section
+restates the DR-0001 Decisions 4-5 bounds by name only, so no spec text,
+`tb.json` bound or verdict figure was edited. No simulation, netlisting or
+layout flow was run for this re-audit. The `sim/harness/README.md` row in
+the reproduction table above moves from `60e0ae0e...` to `0e870307...`,
+matching `sha256sum sim/harness/README.md` at this head; the envelope's
+member rows were re-attested with the CI-pinned klt (`33df0b12`). No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
