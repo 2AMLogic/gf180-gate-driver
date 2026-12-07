@@ -59,13 +59,6 @@ def manifest(klt_dir):
     return json.loads((klt_dir / ".." / "testbench" / "tb.json").read_text())
 
 
-def effective_limits(check, stretch):
-    """Read each bound at this tier, inheriting any side the override omits."""
-    if stretch:
-        check = {**check, **(check.get("stretch") or {})}
-    return {k: v for k, v in check.items() if k in ("min", "max") and v is not None}
-
-
 def drive_measurement_rows():
     """Build fresh timing and current rows so each bench can apply its bounds."""
     return [

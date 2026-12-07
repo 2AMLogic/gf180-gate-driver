@@ -12,7 +12,10 @@ The union of the shards is exactly the original 45 nominal + 15 stretch corners.
 Writes request-nominal-*.json (the +/-10 % tied-rail matrix, TARGET bounds) and
 request-stretch-*.json (the 6 V stretch rail, STRETCH bounds for the rows that
 have one). The drive bounds come from ../testbench/tb.json at the request's
-tier. Two decision records override a single bound on their respective shards:
+tier, read through harness.testbench.effective_limits -- the resolver the
+harness evaluator grades local results with, so a request and its record read
+a check the same way (issue #733). Two decision records override a single
+bound on their respective shards:
 
   * DR-0016: stretch ipeak_sink_a >= 0.85 A (not 1.0 A) at ss_125c and sf_125c
     (request-stretch-hot-slow.json).
@@ -38,12 +41,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
-from harness.klt_drive import (  # noqa: E402
-    drive_measurement_rows,
-    effective_limits,
-    manifest,
-    uvlo_probes,
-)
+from harness.klt_drive import drive_measurement_rows, manifest, uvlo_probes  # noqa: E402
+from harness.testbench import effective_limits  # noqa: E402
 
 
 def measurements(tier, overrides):

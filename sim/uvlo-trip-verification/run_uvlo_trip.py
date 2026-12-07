@@ -55,6 +55,9 @@ sys.path.insert(0, str(HERE.parent))
 
 from harness import campaign as harness_campaign  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
+from harness.corners import CORNER_SETS  # noqa: E402
+from harness.corners import CORNERS  # noqa: E402
+from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
 from harness.script_helpers import fixed  # noqa: E402
 from harness.script_helpers import control_preamble as _control_preamble  # noqa: E402
@@ -69,8 +72,12 @@ from harness.uvlo_limits import RISING_RANGE  # noqa: E402
 # gf180mcu top-level MOS `.LIB` sections in sm141064.ngspice -- same five
 # names sim/harness/corners.py's module docstring confirms already bundle
 # the thick-oxide nfet_06v0/pfet_06v0 corner overlay this cell's devices use.
-SECTIONS = ["typical", "ff", "ss", "fs", "sf"]
-TEMPS = [-40.0, 27.0, 125.0]
+# Both axes are read off the harness (issue #745) so this sweep and the
+# `klt sim` requests cannot drift: the MOS section (`sections[0]`, the
+# MOS-first order corners.py documents) of each corner in the ordered `mos`
+# set, and the harness's default temperatures.
+SECTIONS = [CORNERS[name].sections[0] for name in CORNER_SETS["mos"]]
+TEMPS = list(DEFAULT_TEMPERATURES_C)
 
 DUT = HERE.parent.parent / "design" / "netlist" / "uvlo.spice"
 
