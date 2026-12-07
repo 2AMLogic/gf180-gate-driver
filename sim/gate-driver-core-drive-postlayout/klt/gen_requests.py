@@ -50,7 +50,10 @@ The corner axes, base measurement table, request builder, and four-file
 writer are shared with the with-uvlo post-layout facet (issue #584): that
 generator loads this module by path and passes its three 200 ns UVLO FIND
 probes as ``extra_measurements``. The six timing and peak-current rows come
-from sim/harness/klt_drive.py, shared with the schematic drive generator.
+from sim/harness/klt_drive.py, shared with the schematic drive generator, and
+each tier's bounds resolve through sim/harness/testbench.py's
+``effective_limits`` -- the function the harness evaluator grades local
+results with (issue #733).
 """
 import json
 import sys
@@ -59,7 +62,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
-from harness.klt_drive import drive_measurement_rows, effective_limits, manifest  # noqa: E402
+from harness.klt_drive import drive_measurement_rows, manifest  # noqa: E402
+from harness.testbench import effective_limits  # noqa: E402
 
 # The full five-corner MOS axis and temperature grid of the harness records,
 # in the order the committed request-*.json files carry them.

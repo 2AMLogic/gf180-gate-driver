@@ -19,7 +19,9 @@ typical value only (0001 Decision 4), so it is reported ungraded.
 The process axis and the engine/models/batch/options envelope are not defined
 here: both come from sim/harness/klt_request.py, shared with
 ../../gate-driver-core-drive-with-uvlo/klt/gen_requests.py and derived from the
-harness's own corners.CORNERS (issue #441). The three trip/response bounds
+harness's own corners.CORNERS (issue #441); the temperature axis is likewise
+the harness's own corners.DEFAULT_TEMPERATURES_C (issue #745), the same
+definition ../../run_uvlo_trip.py sweeps. The three trip/response bounds
 likewise come from sim/harness/uvlo_limits.py -- constants-only, so importing
 it drags no PDK, no klt and no ngspice into this PDK-free generator the way
 importing run_uvlo_trip.py would -- and the klt-shaped `limits` dicts below
@@ -41,13 +43,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
+from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_limits import RISING_RANGE  # noqa: E402
 
-TEMPS = [-40.0, 27.0, 125.0]
+# The harness's default temperature axis (issue #745), not a re-typed copy:
+# the same definition ../../run_uvlo_trip.py sweeps, so the standalone and
+# sign-off paths exercise one grid. A list because the committed requests
+# carry it as a JSON array and the tests compare the two directly.
+TEMPS = list(DEFAULT_TEMPERATURES_C)
 
 # Response time is timed from VDD_DRV crossing the ratified typical falling trip
 # (3.6 V, DR-0001 Decision 4) to OUT reaching the shared OUT-low proxy. The
