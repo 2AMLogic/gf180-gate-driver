@@ -13,6 +13,27 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-07
 
+- **PR #759**: refactor(sim): read the KLT default process set from corners.DEFAULT_CORNER_SET
+- **PR #758**: fix(sim): copy the axis containers in klt_uvlo.base()
+- **PR #756**: refactor(sim): read the oxide-safety request grid from klt_drive
+- **PR #751**: refactor(sim): share the UVLO trip request and grid in klt_uvlo
+- **PR #738**: refactor(sim): reuse the harness DEFAULT_TRAN_RELTOL in UVLO trip decks and record
+- **PR #748**: refactor(sim): share the UVLO measurement levels in harness/uvlo_levels
+- **PR #735**: refactor(sim): read unsharded drive request axes from the harness
+- **PR #734**: chore(loom): resync installed Loom to v0.20.103
+- **PR #749**: refactor(sim): read the UVLO sweep axes from harness corners
+- **PR #740**: refactor(sim): share one stretch-bound resolver between the harness evaluator and KLT drive requests
+- **PR #743**: refactor(sim): define repeated UVLO startup measurements once
+- **Issue #757** (closed): Use one default process set for the harness and KLT requests
+- **Issue #755** (closed): Reuse the klt_drive grid in the oxide-safety postlayout request generator
+- **Issue #754** (closed): harness/klt_uvlo.py's "freshly-built containers" docstring claim is false for base()
+- **Issue #750** (closed): Remove the reference study’s dependency on the UVLO sign-off script
+- **Issue #745** (closed): Reuse harness corner axes for UVLO verification
+- **Issue #744** (closed): Share the UVLO lockout crossing and OUT-low proxy levels
+- **Issue #737** (closed): Share repeated UVLO startup measurement definitions
+- **Issue #736** (closed): Reuse the harness transient tolerance in UVLO trip decks and reports
+- **Issue #733** (closed): Share stretch-bound resolution between the harness and KLT drive requests
+- **Issue #731** (closed): Reuse the harness grid in unsharded drive requests
 - **PR #742**: refactor(sim): share the drive generators' UVLO probes in klt_drive
 - **PR #728**: refactor: share UVLO grading limits between the runner and KLT generator
 - **PR #729**: fix(sim): drop the fixed "inside the bound" clause from the inb, taper and IN_DRV verdict lines

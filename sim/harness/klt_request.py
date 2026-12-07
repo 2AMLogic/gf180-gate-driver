@@ -5,11 +5,12 @@ deterministic scripts that write the committed `request-*.json` files cited as
 sign-off evidence. Two parts of that document are *not* specific to any one
 testbench:
 
-* the **process axis** -- `corners.process`, the five MOS corner bundles, which
-  is the same five-way `.lib`-section table `corners.CORNERS` already defines
-  for the ngspice harness. It is derived here (``process_entries``) rather than
-  re-typed, so the harness and the `klt sim` requests cannot disagree about what
-  ``ss`` means.
+* the **process axis** -- `corners.process`, the corner bundles of the
+  harness's default corner set (``corners.DEFAULT_CORNER_SET``), each the same
+  `.lib`-section bundle ``corners.CORNERS`` already defines for the ngspice
+  harness. Both are derived here (``process_entries``) rather than re-typed,
+  so the harness and the `klt sim` requests cannot disagree about what ``ss``
+  means or which corner set is the default (issue #757).
 * the **request envelope** -- `engine` / `models` / `batch` / `options`, the
   simulator, PDK model library, batch-submit policy and ngspice init every
   request in this repo carries identically (``envelope``).
@@ -32,7 +33,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from .corners import CORNERS, CORNER_SETS
+from .corners import CORNERS, CORNER_SETS, DEFAULT_CORNER_SET
 
 #: Simulator the `klt sim` requests name. One engine in this repo.
 ENGINE = "ngspice"
@@ -56,21 +57,22 @@ TIMEOUT_S = 3000
 KEEP_ARTIFACTS = False
 NGSPICE_INIT: tuple[str, ...] = ("set measureprec=10", "set numdgt=10")
 
-#: Which ``corners.CORNER_SETS`` entry the `klt sim` requests sweep by default:
-#: the five classic MOS corners, the harness's own default corner set.
-DEFAULT_PROCESS_SET = "mos"
-
 
 def process_entries(names: Iterable[str] | None = None) -> list[dict[str, Any]]:
     """The `corners.process` array: one ``{name, sections}`` entry per corner.
 
-    ``names`` defaults to ``CORNER_SETS[DEFAULT_PROCESS_SET]`` (tt/ff/ss/fs/sf,
-    in that order). ``sections`` is ``corners.CORNERS[name].sections`` converted
-    to a list -- the harness holds it as a tuple for hashability, and the
-    committed requests render it as a JSON array.
+    ``names`` defaults to the harness's own default corner set,
+    ``corners.CORNER_SETS[corners.DEFAULT_CORNER_SET]`` -- the five classic MOS
+    corners (tt/ff/ss/fs/sf, in that order) while that default is ``mos``.
+    Which set is the default is ``corners``'s to define, not this module's
+    (issue #757): ``corners.resolve_corners`` and ``klt_drive.PROCESSES`` read
+    the same name, so the harness and the `klt sim` requests cannot select
+    different default sets. ``sections`` is ``corners.CORNERS[name].sections``
+    converted to a list -- the harness holds it as a tuple for hashability,
+    and the committed requests render it as a JSON array.
     """
     if names is None:
-        names = CORNER_SETS[DEFAULT_PROCESS_SET]
+        names = CORNER_SETS[DEFAULT_CORNER_SET]
     return [{"name": name, "sections": list(CORNERS[name].sections)} for name in names]
 
 

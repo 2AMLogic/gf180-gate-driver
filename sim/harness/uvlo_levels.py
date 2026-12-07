@@ -13,19 +13,22 @@ time, and both read the same two nodes against the same two fixed voltages:
 
 The paths are ``uvlo-trip-verification/run_uvlo_trip.py`` -- the standalone
 ngspice runner, whose ``extract_hysteresis`` and ``extract_response`` read the
-printed waveforms against both levels -- and
-``uvlo-trip-verification/klt/gen_requests.py`` -- the ``klt sim`` request
-generator, which writes them into the ``.meas`` ``WHEN`` / ``VAL`` thresholds
-and the graded ``limits`` of the item-5 trip and response requests, and whose
-module-level names the reference-study generator
-``uvlo-reference-study/klt/gen_startup_requests.py`` binds (issue #624).
+printed waveforms against both levels -- and the ``klt sim`` request side,
+which writes them into the ``.meas`` ``WHEN`` / ``VAL`` thresholds and the
+graded ``limits`` of the item-5 trip and response requests and of the
+DR-0024 startup grid's below-window and settled checks: the shared trip
+builder ``harness/klt_uvlo.py`` crosses ``lockout`` at the first level for
+both UVLO generators, ``uvlo-trip-verification/klt/gen_requests.py`` reads
+the OUT-low proxy for its response row, and
+``uvlo-reference-study/klt/gen_startup_requests.py`` reads both for its own
+checks (issues #624 and #750).
 
 Until this module each path carried its own literal copy under its own names
 (``LOCKOUT_ABS_THRESHOLD_V`` / ``OUT_LOW_PROXY_V`` in the runner,
 ``LOCKOUT_LEVEL_V`` / ``OUT_LOW_V`` in the generator), and nothing compared
 the two -- so a one-sided edit moved the crossing in one path, left the other
 on the old definition, and through the generator's names split the standalone
-sweep from both sets of requests. Both now import this module.
+sweep from both sets of requests. All now import this module.
 
 Constants only, with no imports at all -- the same boundary ``uvlo_limits.py``
 and ``klt_request.py`` keep: the generator runs on the PDK-free CI runner, so
