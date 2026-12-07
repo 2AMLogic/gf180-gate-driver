@@ -105,6 +105,12 @@ of the drive tests can tell a generator that *reads* the grid from one that
 restates it, so a fourth drive test class edits the sandbox harness grid on
 every axis, regenerates, and reads the axes back off the requests.
 
+Issue #755 finished #731 for the oxide-safety postlayout generator, the one it
+left on four typed-out axes: this facet's checks are tier-independent, so each
+of its requests carries the whole grid, the nominal and the stretch rail
+points together. The harness-grid edit class reads that concatenation back
+off them too.
+
 Issue #737 reads back, off the committed startup requests, the measurement
 parity the reference-study generator now builds in: its settled core-alive row
 and its two below-window output checks are each one definition, so every
@@ -2198,12 +2204,22 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
     ``harness/corners.py`` moved neither request path. They now read the grid
     through ``harness/klt_drive.py``, so this edits the sandbox harness grid
     on every axis, regenerates, and reads the axes back off the requests.
+    Before #755 the oxide-safety generator still restated the grid as four
+    literals; its checks are tier-independent, so its one request per DUT
+    carries the nominal and the stretch rail points together, read back here
+    as their per-rail concatenation.
     """
 
     GENERATORS = (
         "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py",
         "gate-driver-core-drive-postlayout/klt/gen_requests.py",
         "gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",
+        "level-shifter-oxide-safety-postlayout/klt/gen_requests.py",
+    )
+    # The generators whose every request carries the whole grid, the nominal
+    # and the stretch rail points together, rather than one tier per file.
+    WHOLE_GRID = (
+        "level-shifter-oxide-safety-postlayout/klt/gen_requests.py",
     )
     PROCESSES = ["tt", "ff", "ss", "fs", "sf", "res_ss"]
     TEMPERATURES = [-40.0, 27.0, 85.0, 125.0]
@@ -2244,6 +2260,15 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
                 "temperature_c": self.TEMPERATURES,
                 "supply_v": {"vsup_logic": [3.3, 3.3], "vsup_drv": [6.0, 6.6]},
             },
+            # the oxide-safety requests: nominal then stretch, per rail
+            "whole": {
+                "process": self.PROCESSES,
+                "temperature_c": self.TEMPERATURES,
+                "supply_v": {
+                    "vsup_logic": [3.135, 3.3, 3.465, 3.3, 3.3],
+                    "vsup_drv": [4.75, 5.0, 5.25, 6.0, 6.6],
+                },
+            },
         }
         tracked = _tracked_requests()
         for script in self.GENERATORS:
@@ -2267,7 +2292,10 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
                 )
                 self.assertEqual(written, tracked[directory])
                 for rel in written:
-                    tier = "stretch" if "request-stretch" in rel else "nominal"
+                    if script in self.WHOLE_GRID:
+                        tier = "whole"
+                    else:
+                        tier = "stretch" if "request-stretch" in rel else "nominal"
                     axes = json.loads((tmp / rel).read_text())["corners"]
                     with self.subTest(request=rel):
                         self.assertEqual(

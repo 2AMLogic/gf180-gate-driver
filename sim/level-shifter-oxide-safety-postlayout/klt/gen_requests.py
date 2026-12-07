@@ -47,10 +47,15 @@ nine column names and their `measure` expressions are cross-checked against
 its `measure` map. The process
 axis and the engine/models/batch/options envelope come from
 sim/harness/klt_request.py (`steps_envelope`, shared with the other
-generators per issue #441). sim/test_gen_requests.py pins that this script
+generators per issue #441), and the sweep grid -- the process set, the
+temperatures, the tied nominal rail points and the 6 V stretch extra -- is
+the harness's own, read through sim/harness/klt_drive.py (issue #731; this
+generator joined in #755) so a grid change is made in
+sim/harness/corners.py alone. sim/test_gen_requests.py pins that this script
 still reproduces its committed request bytes, that the effective limits
-still equal the tb.json checks, and that the committed envelopes cover the
-60-point grid exactly once per DUT.
+still equal the tb.json checks, that a harness grid edit moves the requests,
+and that the committed envelopes cover the 60-point grid exactly once per
+DUT.
 """
 import json
 import sys
@@ -59,14 +64,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
-
-# The harness grid of this facet (sim/README.md "Two-tier checks": the vdrv
-# 6 V point is vdrv's opt-in stretch extra; this facet's checks have no
-# stretch override, so it is graded at the same bounds as every other row).
-PROCESSES = ["tt", "ff", "ss", "fs", "sf"]
-TEMPS_C = [-40.0, 27.0, 125.0]
-VLOGIC = [2.97, 3.3, 3.63, 3.3]
-VDRV = [4.5, 5.0, 5.5, 6.0]
+from harness.klt_drive import (  # noqa: E402
+    PROCESSES,
+    TEMPS_C,
+    nominal_supply_v,
+    stretch_supply_v,
+)
 
 # The nine record columns, in the tb.json `measure` order the harness
 # records carry: the unit each is reported in (the delay columns are
@@ -182,12 +185,17 @@ def measurements(tb):
 
 
 def request(netlist, tb):
+    # One request per DUT holds the whole harness grid (sim/README.md
+    # "Two-tier checks"): the tied nominal rail points, then the vdrv 6 V
+    # opt-in stretch extra. This facet's checks have no stretch override, so
+    # the 6 V row is graded at the same bounds as every other row.
+    nominal, stretch = nominal_supply_v(), stretch_supply_v()
     return klt_request.steps_envelope(
         netlist,
         {
             "process": klt_request.process_entries(PROCESSES),
             "temperature_c": TEMPS_C,
-            "supply_v": {"vsup_logic": VLOGIC, "vsup_drv": VDRV},
+            "supply_v": {rail: nominal[rail] + stretch[rail] for rail in nominal},
         },
         [{
             "name": "wave",
