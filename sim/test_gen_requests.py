@@ -822,11 +822,17 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
                     f"{label} assigns {name} of its own; it is "
                     "harness/klt_uvlo.py's, derived from harness/uvlo_limits.py",
                 )
-        self.assertIsNone(
-            re.search(r'"limits"\s*:\s*\{[^}]*\d', generator),
-            "a measurement's limits re-type a bound; read it from "
-            "harness/uvlo_limits.py",
-        )
+        # The trip rows' limits dicts live in the shared builder; the response
+        # row's stay in the generator. Scan both.
+        for label, source in (
+            ("klt/gen_requests.py", generator),
+            ("harness/klt_uvlo.py", shared),
+        ):
+            self.assertIsNone(
+                re.search(r'"limits"\s*:\s*\{[^}]*\d', source),
+                f"{label}: a measurement's limits re-type a bound; read it "
+                "from harness/uvlo_limits.py",
+            )
         # The study's release floor is the falling-trip window's own floor.
         _, sep, after = study.partition("RELEASE_FLOOR_V = ")
         self.assertTrue(sep, "could not locate the study's RELEASE_FLOOR_V assignment")
