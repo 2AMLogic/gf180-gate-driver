@@ -106,13 +106,9 @@ SCRIPTS = (
 )
 
 # Non-script generator inputs mirrored into every sandbox, relative to sim/.
-# The oxide-safety generator reads its facet's tb.json at generate time (its
-# bounds and column names come from the manifest, never re-typed), and since
-# issue #686 the two post-layout drive generators read theirs the same way, so
-# the byte-pinning sandbox needs every manifest too -- a tb.json edit that
-# moves a request must fail here, not only on the machine that happens to
-# re-run the generator.
+# The drive and oxide-safety generators read their own facet's manifest.
 SCRIPT_INPUTS = (
+    "gate-driver-core-drive-with-uvlo/testbench/tb.json",
     "level-shifter-oxide-safety-postlayout/testbench/tb.json",
     "gate-driver-core-drive-postlayout/testbench/tb.json",
     "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
@@ -156,7 +152,7 @@ def _mirror_generators(tmp: pathlib.Path) -> None:
     imports the core generator from its parent directory;
     uvlo-reference-study/klt/gen_startup_requests.py loads the trip generator
     from its sibling testbench's klt/ by path, issue #624); and the non-script
-    generator inputs (the oxide-safety facet's tb.json).
+    generator inputs listed in SCRIPT_INPUTS.
     """
     shutil.copytree(
         SIM / "harness",
@@ -370,14 +366,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         "against the old request must be re-run and re-cited.",
                     )
 
-    def test_pex_requests_carry_the_unsharded_matrix_at_spec_sec3_bounds(self) -> None:
-        """The PEX requests deliberately do NOT use the DR-0016/DR-0020 shards.
-
-        ``verification/signoff/README.md`` item 7 grades 60 corners against the
-        plain spec Sec.3 bounds -- the stricter of the two. Pinning that here keeps
-        a future "reuse the shards" edit from silently relaxing graded post-layout
-        evidence (explicitly out of scope for #424; it is a spec decision).
-        """
+    def test_pex_requests_carry_the_unsharded_matrix(self) -> None:
         pex = CORE_KLT / "pex"
         nominal = json.loads((pex / "request-nominal.json").read_text())
         stretch = json.loads((pex / "request-stretch.json").read_text())
@@ -391,24 +380,66 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                          ["tt", "ff", "ss", "fs", "sf"])
         self.assertEqual(stretch["corners"]["temperature_c"], [-40.0, 27.0, 125.0])
 
-        def limits(req):
-            return {m["name"]: m.get("limits") for m in req["measurements"]}
-
-        # Sec.3 target bounds, not DR-0020's 0.45 A source minimum.
-        self.assertEqual(limits(nominal)["ipeak_source_a"], {"min": 0.5})
-        self.assertEqual(limits(nominal)["ipeak_sink_a"], {"min": 0.5})
-        # Sec.3 stretch bounds, not DR-0016's 0.85 A sink minimum.
-        self.assertEqual(limits(stretch)["ipeak_source_a"], {"min": 1.0})
-        self.assertEqual(limits(stretch)["ipeak_sink_a"], {"min": 1.0})
-
         # The hierarchical diagnostic probe has no equivalent in the flat
         # extracted netlist and must stay dropped from the PEX requests.
         for req in (nominal, stretch):
             names = [m["name"] for m in req["measurements"]]
             self.assertNotIn("uvlo_lockout_at_in_high", names)
-            for row in ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s",
-                        "ipeak_source_a", "ipeak_sink_a"):
-                self.assertIn(row, names)
+
+    def _assert_schematic_drive_limits(self, klt):
+        checks = json.loads((klt.parent / "testbench/tb.json").read_text())["checks"]
+        drive_rows = {
+            "trise_s",
+            "tfall_s",
+            "tpdlh_s",
+            "tpdhl_s",
+            "ipeak_source_a",
+            "ipeak_sink_a",
+        }
+        exceptions = {
+            "request-nominal-ss-cold-low.json": {"ipeak_source_a": {"min": 0.45}},
+            "request-stretch-hot-slow.json": {"ipeak_sink_a": {"min": 0.85}},
+        }
+        for committed in (
+            *CORE_KLT.glob("request-*.json"),
+            *CORE_KLT.glob("pex/request-*.json"),
+        ):
+            path = klt / committed.relative_to(CORE_KLT)
+            with self.subTest(request=path):
+                req = json.loads(path.read_text())
+                graded = {
+                    m["name"]: m["limits"] for m in req["measurements"] if "limits" in m
+                }
+                self.assertEqual(graded.keys(), drive_rows)
+                for name, limits in graded.items():
+                    check = checks[name]
+                    if path.name.startswith("request-stretch"):
+                        check = {**check, **check.get("stretch", {})}
+                    expected = {
+                        side: check[side]
+                        for side in ("min", "max")
+                        if check.get(side) is not None
+                    }
+                    expected.update(exceptions.get(path.name, {}).get(name, {}))
+                    self.assertEqual(limits, expected, name)
+
+    def test_shard_and_pex_limits_follow_the_schematic_manifest(self) -> None:
+        self._assert_schematic_drive_limits(CORE_KLT)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            _mirror_generators(tmp)
+            klt = tmp / CORE_KLT.relative_to(SIM)
+            manifest = klt.parent / "testbench" / "tb.json"
+            tb = json.loads(manifest.read_text())
+            # Tighten the floor at both tiers and add a ceiling that also
+            # applies on the DR-0020 shard.
+            tb["checks"]["ipeak_source_a"].update(
+                min=0.6, max=2.0, stretch={"min": 1.1}
+            )
+            manifest.write_text(json.dumps(tb))
+            for script in ("gen_requests.py", "pex/gen_pex_requests.py"):
+                subprocess.run([sys.executable, str(klt / script)], check=True, cwd=tmp)
+            self._assert_schematic_drive_limits(klt)
 
 
 class UvloRequestsRestateTheHarnessScript(unittest.TestCase):

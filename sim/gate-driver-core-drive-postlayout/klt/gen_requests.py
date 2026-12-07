@@ -59,7 +59,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
-from harness.klt_drive import drive_measurement_rows  # noqa: E402
+from harness.klt_drive import drive_measurement_rows, effective_limits, manifest  # noqa: E402
 
 # The full five-corner MOS axis and temperature grid of the harness records,
 # in the order the committed request-*.json files carry them.
@@ -72,24 +72,6 @@ NOMINAL_VLOGIC = [2.97, 3.3, 3.63]
 NOMINAL_VDRV = [4.5, 5.0, 5.5]
 STRETCH_VLOGIC = [3.3]
 STRETCH_VDRV = [6.0]
-
-
-def manifest(klt_dir):
-    """The harness manifest whose `checks` grade the requests of ``klt_dir``.
-
-    ``../testbench/tb.json`` relative to ``klt_dir``: this facet's own when
-    the script runs here, the with-uvlo facet's own when its generator hands
-    this writer its directory (issue #584) -- each bench's requests are
-    graded by its own manifest.
-    """
-    return json.loads((klt_dir / ".." / "testbench" / "tb.json").read_text())
-
-
-def effective_limits(check, stretch):
-    """Read each bound at this tier, inheriting any side the override omits."""
-    if stretch:
-        check = {**check, **(check.get("stretch") or {})}
-    return {k: v for k, v in check.items() if k in ("min", "max") and v is not None}
 
 
 def measurements(tb, stretch, extra_measurements=()):
