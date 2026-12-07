@@ -62,6 +62,15 @@ request a generator writes but nobody commits fails, so does a committed request
 its generator no longer writes, and so does a ``request-*.json`` tracked under
 ``sim/`` beside no generator in ``SCRIPTS``.
 
+Issue #731 moved the unsharded drive requests' sweep grid -- the PEX pair and
+both post-layout facets' nominal / stretch requests -- onto the harness's own
+axes (``harness/corners.py``'s MOS corner set, default temperatures, tied
+nominal rail points and opt-in stretch point), read through
+``harness/klt_drive.py``. Neither the byte comparison nor the typed-out axes
+of the drive tests can tell a generator that *reads* the grid from one that
+restates it, so a fourth drive test class edits the sandbox harness grid on
+every axis, regenerates, and reads the axes back off the requests.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1130,6 +1139,101 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
                 }
                 with self.assertRaises(SystemExit):
                     gen.measurements(tb, False, [probe])
+
+
+class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
+    """The unsharded drive requests sweep the harness's own grid (issue #731).
+
+    ``test_pex_requests_carry_the_unsharded_matrix`` and
+    ``test_corner_axes_partition_the_60_point_grid_exactly_once`` compare the
+    committed requests with typed-out axes, and the byte comparison compares
+    them with their generators -- neither can tell a generator that *reads*
+    the harness grid from one that restates it. Before #731 the PEX and
+    post-layout generators each carried their own copy of the process list,
+    the temperatures and the tied rail points, so a grid change in
+    ``harness/corners.py`` moved neither request path. They now read the grid
+    through ``harness/klt_drive.py``, so this edits the sandbox harness grid
+    on every axis, regenerates, and reads the axes back off the requests.
+    """
+
+    GENERATORS = (
+        "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py",
+        "gate-driver-core-drive-postlayout/klt/gen_requests.py",
+        "gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",
+    )
+    PROCESSES = ["tt", "ff", "ss", "fs", "sf", "res_ss"]
+    TEMPERATURES = [-40.0, 27.0, 85.0, 125.0]
+
+    def test_a_harness_grid_edit_moves_every_unsharded_request(self) -> None:
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        tmp = pathlib.Path(tmpdir.name)
+        _mirror_generators(tmp)
+
+        # Widen every axis of the sandbox grid: one more MOS corner, one more
+        # temperature, +/-5 % rails, and a second opt-in vdrv stretch point.
+        corners = tmp / "harness" / "corners.py"
+        source = corners.read_text()
+        for before, after in (
+            ('"mos": ("tt", "ff", "ss", "fs", "sf"),',
+             '"mos": ("tt", "ff", "ss", "fs", "sf", "res_ss"),'),
+            ("(-40.0, 27.0, 125.0)", "(-40.0, 27.0, 85.0, 125.0)"),
+            ("DEFAULT_SUPPLY_TOLERANCE: float = 0.10",
+             "DEFAULT_SUPPLY_TOLERANCE: float = 0.05"),
+            ("extra_v=(6.0,)", "extra_v=(6.0, 6.6)"),
+        ):
+            self.assertEqual(source.count(before), 1, before)
+            source = source.replace(before, after)
+        corners.write_text(source)
+
+        expected = {
+            "nominal": {
+                "process": self.PROCESSES,
+                "temperature_c": self.TEMPERATURES,
+                "supply_v": {
+                    "vsup_logic": [3.135, 3.3, 3.465],
+                    "vsup_drv": [4.75, 5.0, 5.25],
+                },
+            },
+            "stretch": {
+                "process": self.PROCESSES,
+                "temperature_c": self.TEMPERATURES,
+                "supply_v": {"vsup_logic": [3.3, 3.3], "vsup_drv": [6.0, 6.6]},
+            },
+        }
+        tracked = _tracked_requests()
+        for script in self.GENERATORS:
+            directory = pathlib.Path(script).parent.as_posix()
+            with self.subTest(generator=script):
+                proc = subprocess.run(
+                    [sys.executable, str(tmp / script)],
+                    capture_output=True,
+                    text=True,
+                    # same isolation stance as _run_in_sandbox
+                    cwd=tmp,
+                )
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}",
+                )
+                written = sorted(
+                    path.relative_to(tmp).as_posix()
+                    for path in (tmp / directory).rglob("request-*.json")
+                )
+                self.assertEqual(written, tracked[directory])
+                for rel in written:
+                    tier = "stretch" if "request-stretch" in rel else "nominal"
+                    axes = json.loads((tmp / rel).read_text())["corners"]
+                    with self.subTest(request=rel):
+                        self.assertEqual(
+                            [p["name"] for p in axes["process"]],
+                            expected[tier]["process"],
+                        )
+                        self.assertEqual(
+                            axes["temperature_c"], expected[tier]["temperature_c"]
+                        )
+                        self.assertEqual(axes["supply_v"], expected[tier]["supply_v"])
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):

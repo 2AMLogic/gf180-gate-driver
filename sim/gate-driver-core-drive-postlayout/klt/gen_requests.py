@@ -40,11 +40,15 @@ probe names (v(x2_n1)..v(x2_n5)) the deck-level DUT .include preserves.
 vin_max_v / vin_min_v are carried ungraded (informational columns of this
 facet's records; no tb.json check). See this directory's README.md.
 
-The process axis and the engine/models/batch/options envelope are not defined
-here: both come from sim/harness/klt_request.py, shared with the other
-generators (issue #441). sim/test_gen_requests.py pins that this script still
-reproduces its committed request bytes and that the effective limits still
-equal the tb.json checks.
+No corner axis is defined here: the process set is the harness's own MOS
+corner set and the engine/models/batch/options envelope is shared with the
+other generators (both sim/harness/klt_request.py, issue #441), and the
+temperatures and the tied nominal and 6 V stretch rail points are the
+harness grid too, read through sim/harness/klt_drive.py (issue #731) so a
+grid change is made in sim/harness/corners.py alone. sim/test_gen_requests.py
+pins that this script still reproduces its committed request bytes, that the
+effective limits still equal the tb.json checks, and that a harness grid edit
+moves the requests.
 
 The corner axes, base measurement table, request builder, and four-file
 writer are shared with the with-uvlo post-layout facet (issue #584): that
@@ -59,19 +63,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
-from harness.klt_drive import drive_measurement_rows, effective_limits, manifest  # noqa: E402
-
-# The full five-corner MOS axis and temperature grid of the harness records,
-# in the order the committed request-*.json files carry them.
-PROCESSES = ["tt", "ff", "ss", "fs", "sf"]
-TEMPS_C = [-40.0, 27.0, 125.0]
-
-# The harness's tied two-rail grid (corners.DEFAULT_RAILS): vlogic/vdrv swept
-# together at low/nominal/high, plus vdrv's opt-in 6 V stretch extra.
-NOMINAL_VLOGIC = [2.97, 3.3, 3.63]
-NOMINAL_VDRV = [4.5, 5.0, 5.5]
-STRETCH_VLOGIC = [3.3]
-STRETCH_VDRV = [6.0]
+from harness.klt_drive import (  # noqa: E402
+    NOMINAL_SUPPLY_V,
+    PROCESSES,
+    STRETCH_SUPPLY_V,
+    TEMPS_C,
+    drive_measurement_rows,
+    effective_limits,
+    manifest,
+)
 
 
 def measurements(tb, stretch, extra_measurements=()):
@@ -121,16 +121,12 @@ def measurements(tb, stretch, extra_measurements=()):
 
 
 def request(netlist, tb, stretch, extra_measurements=()):
-    vlogic, vdrv = (
-        (STRETCH_VLOGIC, STRETCH_VDRV) if stretch
-        else (NOMINAL_VLOGIC, NOMINAL_VDRV)
-    )
     return klt_request.envelope(
         netlist,
         {
             "process": klt_request.process_entries(PROCESSES),
             "temperature_c": TEMPS_C,
-            "supply_v": {"vsup_logic": vlogic, "vsup_drv": vdrv},
+            "supply_v": STRETCH_SUPPLY_V if stretch else NOMINAL_SUPPLY_V,
         },
         {"kind": "tran", "args": "0.1n 700n"},
         measurements(tb, stretch, extra_measurements),

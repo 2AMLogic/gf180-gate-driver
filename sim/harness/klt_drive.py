@@ -1,6 +1,45 @@
-"""Shared timing and peak-current measurements for gate-driver KLT requests."""
+"""Shared timing and peak-current measurements, and the unsharded sweep grid,
+for gate-driver KLT requests."""
 
 import json
+
+from .corners import (
+    CORNER_SETS,
+    DEFAULT_RAILS,
+    DEFAULT_TEMPERATURES_C,
+    stretch_points,
+    tied_supply_grid,
+)
+from .klt_request import DEFAULT_PROCESS_SET
+
+# The sweep grid of the unsharded drive requests (issue #731): the harness's
+# own default MOS corner set and temperatures, then its tied two-rail points
+# at the nominal rails and -- opted in -- at the 6 V stretch point. Defined
+# here once rather than restated per generator, so a grid change in
+# corners.py moves every unsharded request; the schematic item-5 shards and
+# the attribution corner keep their own corner selections.
+PROCESSES = CORNER_SETS[DEFAULT_PROCESS_SET]
+TEMPS_C = DEFAULT_TEMPERATURES_C
+
+# The harness names each rail by its net (corners.Rail.name); the drive decks'
+# supply parameters, and so klt's `supply_v` keys, name the same rails by role.
+SUPPLY_KEYS = {"vlogic": "vsup_logic", "vdrv": "vsup_drv"}
+
+
+def supply_v(points):
+    """The `corners.supply_v` object for a harness tied-rail point list.
+
+    corners.tied_supply_grid / corners.stretch_points list one dict per
+    point, every rail named; `klt sim` instead takes one list per supply and
+    ties them by index, so this is that transpose under SUPPLY_KEYS.
+    """
+    return {
+        SUPPLY_KEYS[rail]: [point[rail] for point in points] for rail in points[0]
+    }
+
+
+NOMINAL_SUPPLY_V = supply_v(tied_supply_grid(DEFAULT_RAILS))
+STRETCH_SUPPLY_V = supply_v(stretch_points(DEFAULT_RAILS))
 
 
 def manifest(klt_dir):

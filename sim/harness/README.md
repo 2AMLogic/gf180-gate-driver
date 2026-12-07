@@ -587,6 +587,17 @@ a temp mirror of `sim/` and fails if any output moves a byte. **Editing
 harness and the `klt sim` requests can no longer disagree about what `ss` means,
 and a change to either one surfaces the graded evidence that must be re-run.
 
+The unsharded drive requests' whole sweep grid is read the same way (issue
+#731): [`harness/klt_drive.py`](klt_drive.py) holds their axes --
+`CORNER_SETS["mos"]`, `DEFAULT_TEMPERATURES_C`, `tied_supply_grid(DEFAULT_RAILS)`
+and the opt-in `stretch_points(DEFAULT_RAILS)` -- transposed from the harness's
+per-point rail dicts into `klt sim`'s per-supply lists under the drive decks'
+`vsup_logic` / `vsup_drv` names. **Editing the grid now fails that test too**,
+for the same reason: the PEX and post-layout drive requests follow a change
+made in `corners.py`, which surfaces the graded evidence that must be re-run.
+The schematic item-5 shards and the attribution corner keep their own typed
+corner selections.
+
 ## smoke-mv-inverter
 
 `sim/smoke-mv-inverter/` is the harness acceptance test, not a circuit
