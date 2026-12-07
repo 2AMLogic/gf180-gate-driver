@@ -20,9 +20,10 @@ shellcheck"), so ``python3 -m unittest`` collected zero tests from it and CI
 never named it. The twenty pins below guarded nothing for the eight dedupe
 refactors (``687fa8d`` .. ``72b0e07``) that each hoisted a helper into
 ``harness/script_helpers.py`` and added its pin here. Converted in place and
-wired into the PDK-free ``test`` job; step 5/5 of ``.github/scripts/lint.sh``
-now fails any tracked ``test_*.py`` that CI does not run, so the same gap
-cannot reopen silently.
+run, like every other tracked ``test_*.py``, in the PDK-free ``test`` job by
+``scripts/run_tests.py``, which discovers the module set from ``git ls-files``
+(issue #709) -- so an unwired test file can no longer sit in the tree
+unnoticed.
 """
 
 from __future__ import annotations
