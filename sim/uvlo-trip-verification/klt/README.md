@@ -7,7 +7,7 @@ grader can read them, plus the applied drive rail. The harness record in
 
 | File | What |
 |---|---|
-| `gen_requests.py` | Emits the four requests (deterministic). Bounds are the ones `run_uvlo_trip.py` scores -- `FALLING_RANGE`, `RISING_RANGE`, `RESPONSE_MAX_S` from decision record 0001 Decisions 4-5, imported by both from [`sim/harness/uvlo_limits.py`](../../harness/uvlo_limits.py) rather than re-typed (issue #727) -- and `spec/gate-driver.md` §3 for the rail; nothing is relaxed and decision record 0018's false-trip finding is not encoded as an exception. The two levels the `.meas` strings read at -- the 1.5 V lockout crossing and the 0.5 V OUT-low proxy -- are likewise shared with the runner, through [`sim/harness/uvlo_levels.py`](../../harness/uvlo_levels.py) (issue #744); only the response trigger (3.6 V) is this generator's own, see the `request-response.json` row. The process axis and the `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py), shared with the item-5 core-drive generator (issue #441); the temperature axis is [`sim/harness/corners.py`](../../harness/corners.py)'s `DEFAULT_TEMPERATURES_C`, the same definition `run_uvlo_trip.py` sweeps (issue #745). |
+| `gen_requests.py` | Emits the four requests (deterministic). Bounds are the ones `run_uvlo_trip.py` scores -- `FALLING_RANGE`, `RISING_RANGE`, `RESPONSE_MAX_S` from decision record 0001 Decisions 4-5, imported by both from [`sim/harness/uvlo_limits.py`](../../harness/uvlo_limits.py) rather than re-typed (issue #727) -- and `spec/gate-driver.md` §3 for the rail; nothing is relaxed and decision record 0018's false-trip finding is not encoded as an exception. The two levels the `.meas` strings read at -- the 1.5 V lockout crossing and the 0.5 V OUT-low proxy -- are likewise shared with the runner, through [`sim/harness/uvlo_levels.py`](../../harness/uvlo_levels.py) (issue #744); only the response trigger (3.6 V) is this generator's own, see the `request-response.json` row. The process axis and the `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py), shared with the item-5 core-drive generator (issue #441); the temperature axis is [`sim/harness/corners.py`](../../harness/corners.py)'s `DEFAULT_TEMPERATURES_C`, the same definition `run_uvlo_trip.py` sweeps (issue #745). The UVLO corner envelope, that axis and the trip request are [`sim/harness/klt_uvlo.py`](../../harness/klt_uvlo.py)'s (issue #750), imported directly by this generator and by the reference-study generator alike — neither loads the other, so moving this script cannot break study regeneration. |
 | `body-trip.spice`, `body-response.spice`, `body-rail.spice`, `design.ngspice` | Circuit bodies (the first two `.include` `design/netlist/uvlo.spice`) and the PDK `design.ngspice` they need. |
 | `request-trip.json` | 15 process x temperature points; 0 -> 6 V -> 0 V `VDD_DRV` triangle. Graded `falling_trip_v` 3.3-3.9 V and `rising_trip_v` 3.6-4.2 V (row `uvlo`); `hysteresis_v` is reported **ungraded** (decision record 0001 gives it a typical value only, 300 mV, no worst-case range). |
 | `request-response.json` | Same 15 points; 6.0 -> 1.8 V step with a 1 ns edge. Graded `response_s` < 500 ns (row `uvlo`), timed from `VDD_DRV` crossing 3.6 V to `OUT` reaching 0.5 V. The harness times from each corner's own measured trip; over a 1 ns edge the two differ by about 1 ns against the 500 ns bound. |
@@ -22,12 +22,15 @@ other envelopes ran under** (a corner whose applied rail left the band would
 fail); it does not measure the design.
 
 [`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs `gen_requests.py`
-in a temp mirror of `sim/` and fails if it stops reproducing the four committed
+in a temp mirror of `sim/` holding the harness package and this script alone
+(issue #750) and fails if it stops reproducing the four committed
 request files byte-for-byte, or if the bounds and `.meas` thresholds they carry
 stop matching what `../run_uvlo_trip.py` scores with (issue #441); since issue
 #727 it also pins that both bind the shared `harness/uvlo_limits.py` objects and
-that neither re-types a bound, and since issue #744 that both bind the shared
-`harness/uvlo_levels.py` levels and that neither re-types one. These requests
+that neither re-types a bound, since issue #744 that both bind the shared
+`harness/uvlo_levels.py` levels and that neither re-types one, and since issue
+#750 that both UVLO generators bind the shared `harness/klt_uvlo.py` builders
+and that neither assembles a grid of its own. These requests
 are inputs of cited, append-only sign-off evidence, so a generator that
 silently stops reproducing them must fail in CI rather than be committed as if
 nothing moved.
