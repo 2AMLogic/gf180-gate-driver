@@ -21,7 +21,7 @@
         "hash_algorithm": "sha256-canonical-yaml-v1",
         "passed": true,
         "content_hash": "sha256:ced34a1e0abe7a55f7c1da37119174bf095a305dd129f229a57b166b6561619c",
-        "raw_content_hash": "sha256:da0ed389bf73515d2be5689d440d02e8b25044e39738bb5f791326793b2914b0"
+        "raw_content_hash": "sha256:cde61b18a929139d245349d96ac10492957322d1f1e1e89be49fdbf2ae30fcac"
       },
       {
         "check": "present",
@@ -70,7 +70,7 @@
         "role": "hygiene",
         "path": "sim/harness/README.md",
         "passed": true,
-        "content_hash": "sha256:60e0ae0e5418973f1ab32db12d6e4dcf594b4f5b5f35445cd856d73111aac868"
+        "content_hash": "sha256:0e8703072d4f648575eafe1426d7eaa81e8db51e8af663aa94d531f8f9184a78"
       },
       {
         "check": "present",
@@ -84,7 +84,7 @@
         "role": "hygiene",
         "path": "verification/signoff/repo-hygiene.inventory.md",
         "passed": true,
-        "content_hash": "sha256:e3c71f53ce58234e4a0fcba4e1e39850d0b9e7ad04d66bdbb2cb297f11e92645"
+        "content_hash": "sha256:340fc346ddb1e6232885ad3414e456b1ce0dd0a277297507754498f66594caef"
       },
       {
         "check": "command",

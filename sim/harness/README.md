@@ -594,6 +594,24 @@ a temp mirror of `sim/` and fails if any output moves a byte. **Editing
 harness and the `klt sim` requests can no longer disagree about what `ss` means,
 and a change to either one surfaces the graded evidence that must be re-run.
 
+## The UVLO grading limits: `harness/uvlo_limits.py`
+
+Three constants -- the ratified falling-trip and rising-trip corner ranges and
+the maximum response time of decision record 0001 Decisions 4-5 -- that two
+execution paths grade `design/uvlo.sch` against: the standalone runner
+`uvlo-trip-verification/run_uvlo_trip.py` (its per-corner verdicts, and the
+target paragraph it renders into each record) and the `klt sim` generator
+`uvlo-trip-verification/klt/gen_requests.py` (the graded `limits` of the item-5
+trip and response requests). Until issue #727 each carried its own literals and
+agreed only because `sim/test_gen_requests.py` compared them. Constants only,
+with no imports, so the generator stays importable on the PDK-free CI runner;
+each range is a `(low, high)` tuple the runner unpacks into
+`script_helpers.range_verdict`, and the generator derives klt's
+`{"min", "max"}` dicts from it. **Editing a value here now fails
+`sim/test_gen_requests.py`** -- the committed requests and the newest record
+move with it -- which is the point: an amendment to DR-0001 is one edit, and it
+surfaces the graded evidence that must be re-run.
+
 ## smoke-mv-inverter
 
 `sim/smoke-mv-inverter/` is the harness acceptance test, not a circuit
