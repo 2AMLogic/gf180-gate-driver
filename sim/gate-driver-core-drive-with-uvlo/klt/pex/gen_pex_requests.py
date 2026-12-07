@@ -34,9 +34,9 @@ def main():
     # bounds -- equal source and sink minimums, no corner-scoped exception. See the
     # module docstring for why the DR-0016 / DR-0020 shards are deliberately not used.
     nominal = gen_requests.request(
-        PROCESSES, TEMPS_C, [2.97, 3.3, 3.63], [4.5, 5.0, 5.5], 50e-9, 0.5, 0.5
+        PROCESSES, TEMPS_C, [2.97, 3.3, 3.63], [4.5, 5.0, 5.5], "nominal"
     )
-    stretch = gen_requests.request(PROCESSES, TEMPS_C, [3.3], [6.0], 25e-9, 1.0, 1.0)
+    stretch = gen_requests.request(PROCESSES, TEMPS_C, [3.3], [6.0], "stretch")
     for name, req, hosts in (
         ("request-nominal.json", nominal, 15),
         ("request-stretch.json", stretch, 5),
