@@ -70,6 +70,17 @@ def result(vdrv_v: float, measurements: dict, **kwargs) -> PointResult:
     return PointResult(point=point(vdrv_v, **kwargs), status="ok", measurements=measurements)
 
 
+def outside(kind: str, limit: float | None) -> float:
+    """A measurement just outside ``limit`` on its side.
+
+    An unset side gets a value far outside every plausible bound: it must not
+    fail even then.
+    """
+    if limit is None:
+        return -1e9 if kind == "min" else 1e9
+    return limit - 1.0 if kind == "min" else limit + 1.0
+
+
 class IsStretchPointTests(unittest.TestCase):
     """Which grid points count as stretch points at all."""
 
@@ -213,6 +224,89 @@ class StretchOverrideTests(unittest.TestCase):
         # silent-loose-bound bug this feature closes. Keep it un-defaultable.
         with self.assertRaises(TypeError):
             report.evaluate_checks(self.CURRENT, [], {})  # type: ignore[call-arg]
+
+
+class EffectiveLimitsTests(unittest.TestCase):
+    """One resolver for a check's two tiers, read by every path (issue #733).
+
+    ``testbench.effective_limits`` is the single interpretation of a check's
+    ``min``/``max`` at one tier. ``report.evaluate_checks`` (the local
+    evidence) and the KLT drive generators (the fleet requests) both call
+    it, so the inheritance rule cannot be edited in one path and left behind
+    in the other, grading a record and its request against different
+    numbers. These tests pin the resolver's contract and that the
+    evaluator's verdicts are exactly the limits it reads.
+    """
+
+    #: Per-point check shapes: those the committed manifests use, plus the
+    #: two ways a side can be absent -- omitted (inherited from nominal) and
+    #: explicit ``null`` (unset at that tier).
+    SHAPES = {
+        "nominal_only": {"min": 0.5},
+        "both_sides": {"min": 0.0, "max": 6.6},
+        "one_sided_override": {"min": 0.5, "stretch": {"min": 1.0}},
+        "stretch_only": {"stretch": {"max": 25e-9}},
+        "override_null_side": {"min": 0.5, "max": 2.0, "stretch": {"max": None}},
+        "nominal_null_side": {"min": None, "max": 6.6, "stretch": {"min": 5.4}},
+        "unbounded": {},
+    }
+
+    def test_omitted_side_inherits_the_nominal_bound(self):
+        check = {"min": 0.5, "max": 2.0, "stretch": {"min": 1.0}}
+        self.assertEqual(tb_mod.effective_limits(check, False), {"min": 0.5, "max": 2.0})
+        self.assertEqual(tb_mod.effective_limits(check, True), {"min": 1.0, "max": 2.0})
+
+    def test_explicit_null_is_an_unset_bound_not_an_inherited_one(self):
+        # A side named as null is switched off at that tier; it does not fall
+        # back to the nominal value the way an omitted side does.
+        self.assertEqual(
+            tb_mod.effective_limits({"min": 0.5, "max": 2.0, "stretch": {"max": None}}, True),
+            {"min": 0.5},
+        )
+        self.assertEqual(tb_mod.effective_limits({"min": None, "max": 2.0}, False), {"max": 2.0})
+
+    def test_only_per_point_bounds_resolve(self):
+        # A stretch-only check is unbounded off the stretch tier, and the
+        # grid-level spread keys are never per-point limits.
+        self.assertEqual(tb_mod.effective_limits({"stretch": {"max": 25e-9}}, False), {})
+        self.assertEqual(tb_mod.effective_limits({"stretch": {"max": 25e-9}}, True), {"max": 25e-9})
+        for stretch in (False, True):
+            self.assertEqual(tb_mod.effective_limits({"max_spread_pct": 10.0}, stretch), {})
+            self.assertEqual(tb_mod.effective_limits({}, stretch), {})
+
+    def test_evaluator_judges_each_point_at_the_resolved_limit(self):
+        """Every shape at both tiers: the verdict is the resolver's number.
+
+        A value just outside a bound the resolver reads fails with exactly
+        that limit under the point's tier; a side the resolver leaves unset
+        does not fail at all. 5.0 V is a nominal point, 6.0 V the stretch
+        one -- where a check with an override is judged against, and
+        tagged, its stretch tier, and a check without one keeps the nominal
+        tier and its tag.
+        """
+        for name, check in self.SHAPES.items():
+            for vdrv_v, stretch in ((5.0, False), (6.0, True)):
+                sides = {"min": None, "max": None}
+                sides.update(tb_mod.effective_limits(check, stretch))
+                tier = "stretch" if stretch and check.get("stretch") else "nominal"
+                for kind, limit in sides.items():
+                    with self.subTest(shape=name, vdrv=vdrv_v, kind=kind):
+                        failures = [
+                            f
+                            for f in report.evaluate_checks(
+                                {name: check},
+                                [result(vdrv_v, {name: outside(kind, limit)})],
+                                {},
+                                (VDRV,),
+                            )
+                            if f["kind"] == kind
+                        ]
+                        if limit is None:
+                            self.assertEqual(failures, [])
+                            continue
+                        self.assertEqual(len(failures), 1)
+                        self.assertEqual(failures[0]["limit"], limit)
+                        self.assertEqual(failures[0]["bound"], tier)
 
 
 class RecordedDataRegressionTests(unittest.TestCase):

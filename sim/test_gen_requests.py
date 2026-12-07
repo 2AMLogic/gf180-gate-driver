@@ -207,12 +207,26 @@ def _load_drive_postlayout_generator():
     The module the ``PostlayoutDriveGeneratorsReadTheirManifests`` refusal
     test calls in-process (its ``klt/`` directory is not a package, and its
     ``gen_requests`` basename is shared with the other generators). It is
-    stdlib-only at import time -- ``harness.klt_request`` and
-    ``harness.klt_drive`` pull in no PDK, no ``klt``, no ngspice -- so this
-    stays a PDK-free test.
+    stdlib-only at import time -- ``harness.klt_request``,
+    ``harness.klt_drive`` and ``harness.testbench`` pull in no PDK, no
+    ``klt``, no ngspice -- so this stays a PDK-free test.
     """
     path = SIM / "gate-driver-core-drive-postlayout" / "klt" / "gen_requests.py"
     spec = importlib.util.spec_from_file_location("drive_postlayout_gen_for_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_drive_schematic_generator():
+    """Import ``sim/gate-driver-core-drive-with-uvlo/klt/gen_requests.py`` by path.
+
+    Same reasoning as ``_load_drive_postlayout_generator``: its ``klt/``
+    directory is not a package, its ``gen_requests`` basename is shared with
+    the other generators, and it is stdlib-only at import time.
+    """
+    path = SIM / "gate-driver-core-drive-with-uvlo" / "klt" / "gen_requests.py"
+    spec = importlib.util.spec_from_file_location("drive_schematic_gen_for_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -1324,6 +1338,28 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
                 }
                 with self.assertRaises(SystemExit):
                     gen.measurements(tb, False, [probe])
+
+
+class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
+    """Both drive generators resolve bounds with the harness's one function (#733).
+
+    ``PostlayoutDriveRequestsMatchTheirManifests`` restates the inheritance
+    rule on purpose, as an oracle for the committed bytes. This pins the
+    structure behind it: the schematic and post-layout drive generators call
+    ``harness.testbench.effective_limits`` -- the very object
+    ``report.evaluate_checks`` imports to judge the local evidence -- so one
+    edit to the rule moves a request and its record together.
+    """
+
+    def test_both_generators_and_the_evaluator_import_one_resolver(self) -> None:
+        sys.path.insert(0, str(SIM))  # sim/, for the harness package
+        from harness import report
+        from harness import testbench as tb_mod
+
+        resolver = tb_mod.effective_limits
+        self.assertIs(report.effective_limits, resolver)
+        self.assertIs(_load_drive_schematic_generator().effective_limits, resolver)
+        self.assertIs(_load_drive_postlayout_generator().effective_limits, resolver)
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):

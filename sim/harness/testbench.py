@@ -203,6 +203,30 @@ CHECK_KEYS = ("min", "max", "max_spread_pct", "min_spread_pct", "stretch", "desc
 STRETCH_KEYS = ("min", "max")
 
 
+def effective_limits(check: dict, stretch: bool) -> dict:
+    """A check's per-point ``min``/``max`` as they apply at one tier.
+
+    The one reading of a ``checks`` entry's two tiers, shared by the harness
+    evaluator (:func:`report.evaluate_checks`, the local evidence) and the
+    KLT drive generators (the fleet requests), so both grade the same
+    numbers (issue #733). Each caller keeps its own job: the evaluator
+    decides which points are stretch points, the generators which request
+    is which tier.
+
+    ``stretch=False`` reads the nominal bounds. ``stretch=True`` applies the
+    check's ``stretch`` override when it has one: a side the override names
+    replaces the nominal side, a side it omits inherits the nominal value,
+    and a side it names as ``null`` is unset at that tier. Only ``min`` and
+    ``max`` are returned, and only when non-``null`` -- an empty dict means
+    the check holds no per-point bound at this tier. The ``*_spread_pct``
+    keys are grid-level and never resolve here. The result is a fresh dict,
+    so a caller may apply its own overrides onto it.
+    """
+    if stretch:
+        check = {**check, **(check.get("stretch") or {})}
+    return {k: v for k, v in check.items() if k in STRETCH_KEYS and v is not None}
+
+
 def validate_checks(tb: "Testbench", manifest_path: Path) -> None:
     """Reject a ``checks`` block the harness would silently mis-evaluate.
 
