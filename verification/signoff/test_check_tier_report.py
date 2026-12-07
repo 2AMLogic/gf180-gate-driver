@@ -6,18 +6,25 @@ the artifact-bound generic bindings (envelope-relative string path,
 repo-scoped object path, malformed/missing/stale/wrong-item cases,
 ``source`` unable to redirect an explicit binding), the legacy item-8
 ``source`` fallback, a compound item-11-style list, the inventory
-listed-hash check, and a smoke check of the committed tree.
+listed-hash check, the unified-diff drift report (issue #719), and a smoke
+check of the committed tree.
 """
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import hashlib
+import io
 import json
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_tier_report as c
 
@@ -345,6 +352,188 @@ class InventoryListedHashes(unittest.TestCase):
         self.r.write("sig/d.inventory.md", text + "\nextra\n")
         failures = self.r.anchor(self.manifest)
         self.assertTrue(any("stale citation" in f for f in failures), failures)
+
+
+class ReportDriftDiff(unittest.TestCase):
+    """Drift between a fresh render and the committed report is a bounded unified diff (issue #719).
+
+    Exact parsed equality decides the verdict; on mismatch ``first_difference``
+    returns a one-line summary followed by ``difflib.unified_diff`` of both
+    reports serialized as indented, key-sorted JSON -- ``-`` committed, ``+``
+    fresh -- held to ``DIFF_MAX_LINES`` whole hunks, with the cut announced.
+    No report field is special-cased, so a change anywhere in the document is
+    named with both of its values.
+    """
+
+    def report(self) -> dict:
+        return {
+            "schema_version": 1,
+            "block": "scratch",
+            "kind": "analog",
+            "tier": None,
+            "t1_item_count": 2,
+            "build_t1_item_count": 2,
+            "t1_met_count": 1,
+            "build": {"version": "0.9.3.dev1+gaaaa", "git_commit": "aaaa", "dirty": False},
+            "items": [
+                {"tier": "T1", "id": 1, "title": "Design sources — committed", "text": "committed sources",
+                 "status": "met", "reason": None,
+                 "citation": {"file": "a.json", "content_hash": "sha256:aa"}},
+                {"tier": "T1", "id": 2, "title": "Layout", "text": "drawn layout",
+                 "status": "unmet", "reason": "check_failed", "citation": None},
+            ],
+        }
+
+    def drift(self, *edits) -> str:
+        """``first_difference`` for a fresh render the edits applied to a copy of the fixture."""
+        committed = self.report()
+        fresh = copy.deepcopy(committed)
+        for edit in edits:
+            edit(fresh)
+        return c.first_difference(fresh, committed)
+
+    @staticmethod
+    def sides(text: str) -> tuple[list[str], list[str]]:
+        """The ``-`` and ``+`` lines of a diff, markers and indentation stripped."""
+        lines = text.splitlines()
+        minus = [line[1:].strip() for line in lines if line.startswith("-") and not line.startswith("---")]
+        plus = [line[1:].strip() for line in lines if line.startswith("+") and not line.startswith("+++")]
+        return minus, plus
+
+    @staticmethod
+    def many_hunk_report() -> dict:
+        # 40 single-line changes 38 lines apart: one hunk each, far more than the bound holds.
+        return {"items": [
+            {"id": i, "notes": [f"note {i}.{k}" for k in range(30)], "status": "met", "title": f"item {i}"}
+            for i in range(40)
+        ]}
+
+    def assert_hunks_are_complete(self, diff_lines: list[str]) -> None:
+        """Every shown hunk body carries exactly the line counts its ``@@`` header declares."""
+        headers = [i for i, line in enumerate(diff_lines) if line.startswith("@@")]
+        self.assertTrue(headers, "no hunk header in the diff")
+        for start, stop in zip(headers, headers[1:] + [len(diff_lines)]):
+            body = [line for line in diff_lines[start + 1:stop] if not line.startswith("[")]
+            counts = re.match(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", diff_lines[start])
+            old, new = int(counts.group(1) or 1), int(counts.group(2) or 1)
+            self.assertEqual(sum(line.startswith((" ", "-")) for line in body), old, diff_lines[start])
+            self.assertEqual(sum(line.startswith((" ", "+")) for line in body), new, diff_lines[start])
+
+    def test_identical_reports_have_no_difference(self):
+        committed = self.report()
+        self.assertIsNone(c.first_difference(self.report(), committed))
+        # Parsed equality ignores key order: a re-ordered rendering is not drift.
+        reordered = {key: committed[key] for key in reversed(list(committed))}
+        reordered["build"] = {key: committed["build"][key] for key in reversed(list(committed["build"]))}
+        self.assertIsNone(c.first_difference(self.report(), reordered))
+
+    def test_build_field_change_shows_both_values(self):
+        message = self.drift(lambda fresh: fresh["build"].__setitem__("git_commit", "bbbb"))
+        minus, plus = self.sides(message)
+        self.assertEqual(minus, ['"git_commit": "aaaa",'])
+        self.assertEqual(plus, ['"git_commit": "bbbb",'])
+
+    def test_item_text_change_shows_both_texts(self):
+        def edit(fresh):
+            fresh["items"][0]["text"] = "edited text"
+
+        minus, plus = self.sides(self.drift(edit))
+        self.assertEqual(minus, ['"text": "committed sources",'])
+        self.assertEqual(plus, ['"text": "edited text",'])
+
+    def test_item_status_change_shows_both_sides(self):
+        def edit(fresh):
+            fresh["items"][1]["status"] = "met"
+
+        minus, plus = self.sides(self.drift(edit))
+        self.assertEqual(minus, ['"status": "unmet",'])
+        self.assertEqual(plus, ['"status": "met",'])
+
+    def test_field_outside_the_old_allowlists_is_reported(self):
+        # build_t1_item_count was on neither hand-kept list: it used to fall
+        # through to "re-inspect them".
+        def edit(fresh):
+            fresh["build_t1_item_count"] = 3
+
+        minus, plus = self.sides(self.drift(edit))
+        self.assertEqual(minus, ['"build_t1_item_count": 2,'])
+        self.assertEqual(plus, ['"build_t1_item_count": 3,'])
+
+    def test_added_report_field_is_reported(self):
+        def edit(fresh):
+            fresh["a_new_report_field"] = {"k": [1, 2]}
+
+        minus, plus = self.sides(self.drift(edit))
+        self.assertEqual(minus, [])
+        self.assertEqual(plus, ['"a_new_report_field": {', '"k": [', '1,', '2', ']', '},'])
+
+    def test_item_dropped_by_the_fresh_render_shows_as_removed(self):
+        committed = self.report()
+        fresh = self.report()
+        fresh["items"].pop()
+        minus, plus = self.sides(c.first_difference(fresh, committed))
+        self.assertIn('"title": "Layout"', minus)
+        self.assertNotIn('"title": "Layout"', plus)
+
+    def test_sides_are_labeled_committed_then_fresh(self):
+        lines = self.drift(lambda fresh: fresh["build"].__setitem__("git_commit", "bbbb")).splitlines()
+        self.assertFalse(lines[0].startswith(("-", "+", "@")), lines[0])
+        self.assertTrue(lines[1].startswith("--- committed"), lines[1])
+        self.assertTrue(lines[2].startswith("+++ fresh"), lines[2])
+
+    def test_small_diff_is_not_marked_truncated(self):
+        message = self.drift(lambda fresh: fresh["build"].__setitem__("git_commit", "bbbb"))
+        self.assertNotIn("truncat", message)
+
+    def test_diff_is_bounded_to_whole_hunks_and_says_so(self):
+        committed = self.many_hunk_report()
+        fresh = copy.deepcopy(committed)
+        for item in fresh["items"]:
+            item["status"] = "unmet"
+        diff_lines = c.first_difference(fresh, committed).splitlines()[1:]
+        notices = [line for line in diff_lines if line.startswith("[")]
+        self.assertEqual(len(notices), 1, "expected exactly one truncation notice")
+        shown, total, omitted = map(
+            int, re.search(r"\[diff truncated: (\d+) of (\d+) diff lines shown, (\d+) omitted", notices[0]).groups()
+        )
+        self.assertLessEqual(shown, c.DIFF_MAX_LINES)
+        self.assertGreater(omitted, 0)
+        self.assertEqual((shown, total), (len(diff_lines) - 1, len(diff_lines) - 1 + omitted))
+        self.assertEqual(diff_lines[-1], notices[0])
+        self.assertIn("klt signoff --manifest verification/signoff/manifest.json --format json", notices[0])
+        self.assert_hunks_are_complete(diff_lines)
+
+    def test_single_oversized_hunk_is_cut_at_the_bound(self):
+        committed = {"items": [{"id": i, "status": "met"} for i in range(200)]}
+        fresh = {"items": [{"id": i, "status": "unmet"} for i in range(200)]}
+        lines = c.first_difference(fresh, committed).splitlines()
+        self.assertEqual(len(lines) - 2, c.DIFF_MAX_LINES)
+        self.assertTrue(lines[-1].startswith("[diff truncated:"), lines[-1])
+        self.assertIn('-      "status": "met"', lines)
+        self.assertIn('+      "status": "unmet"', lines)
+
+    def test_non_object_reports_are_diffed_too(self):
+        minus, plus = self.sides(c.first_difference("fresh", "committed"))
+        self.assertEqual(minus, ['"committed"'])
+        self.assertEqual(plus, ['"fresh"'])
+
+    def test_main_reports_the_drift_under_fail_and_exits_1(self):
+        fresh = self.report()
+        fresh["build"]["git_commit"] = "bbbb"
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "tier-report.json"
+            report.write_text(json.dumps(self.report()), encoding="utf-8")
+            with contextlib.ExitStack() as stack:
+                stack.enter_context(mock.patch.object(c, "TIER_REPORT", report))
+                stack.enter_context(mock.patch.object(c, "render_fresh_report", return_value=(3, fresh, "")))
+                stack.enter_context(mock.patch.object(sys, "argv", ["check_tier_report.py"]))
+                out = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                self.assertEqual(c.main(), 1)
+        text = out.getvalue()
+        self.assertIn("FAIL: committed tier-report.json is stale: ", text)
+        minus, plus = self.sides(text)
+        self.assertEqual(minus, ['"git_commit": "aaaa",'])
+        self.assertEqual(plus, ['"git_commit": "bbbb",'])
 
 
 class CommittedTree(unittest.TestCase):
