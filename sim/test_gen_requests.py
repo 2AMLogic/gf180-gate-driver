@@ -2,7 +2,9 @@
 """Every `klt sim` request generator still reproduces its committed bytes.
 
 Stdlib-only, no ``klt``, no PDK, no ngspice -- runs on the PDK-free CI runner
-alongside the other generator self-tests (``.github/workflows/ci.yml``).
+alongside the other generator self-tests (``.github/workflows/ci.yml``). It reads
+the committed request set from the tracked tree with ``git ls-files``, so it runs
+from a git checkout of the repository.
 
 Why this exists (issue #424): ``gen_requests.request()`` gained three parameters
 when the item-5 requests were sharded to carry the ratified DR-0016 / DR-0020
@@ -50,6 +52,15 @@ bounds from their own manifests at generate time (as the oxide-safety
 generator already did), both drive manifests are mirrored into the sandbox,
 and a third drive test class edits a sandbox manifest, regenerates, and reads
 the bound back off the regenerated request.
+
+Issue #718 turned the claim above -- every committed request file under
+``sim/*/klt/`` is pinned here -- from a hand-list into a check. The committed
+requests a generator owns are no longer typed out beside ``SCRIPTS``: they are
+the ``request-*.json`` files ``git ls-files`` tracks in the generator's own
+directory, and the generator must write exactly that set in its sandbox. A
+request a generator writes but nobody commits fails, so does a committed request
+its generator no longer writes, and so does a ``request-*.json`` tracked under
+``sim/`` beside no generator in ``SCRIPTS``.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -103,96 +114,33 @@ SCRIPT_INPUTS = (
     "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
 )
 
-# (generator relative to sim/, committed outputs it owns, also relative to sim/)
-GENERATORS = (
-    (
-        "gate-driver-core-drive-with-uvlo/klt/gen_requests.py",
-        (
-            "gate-driver-core-drive-with-uvlo/klt/request-nominal-main.json",
-            "gate-driver-core-drive-with-uvlo/klt/request-nominal-ss-warm-hot.json",
-            "gate-driver-core-drive-with-uvlo/klt/request-nominal-ss-cold-mid-high.json",
-            "gate-driver-core-drive-with-uvlo/klt/request-nominal-ss-cold-low.json",
-            "gate-driver-core-drive-with-uvlo/klt/request-stretch-main.json",
-            "gate-driver-core-drive-with-uvlo/klt/request-stretch-slow-cold-mid.json",
-            "gate-driver-core-drive-with-uvlo/klt/request-stretch-hot-slow.json",
-        ),
-    ),
-    (
-        "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py",
-        (
-            "gate-driver-core-drive-with-uvlo/klt/pex/request-nominal.json",
-            "gate-driver-core-drive-with-uvlo/klt/pex/request-stretch.json",
-        ),
-    ),
-    (
-        "uvlo-trip-verification/klt/gen_requests.py",
-        (
-            "uvlo-trip-verification/klt/request-trip.json",
-            "uvlo-trip-verification/klt/request-response.json",
-            "uvlo-trip-verification/klt/request-rail-nominal.json",
-            "uvlo-trip-verification/klt/request-rail-stretch.json",
-        ),
-    ),
-    (
-        "uvlo-reference-study/klt/gen_startup_requests.py",
-        tuple(
-            f"uvlo-reference-study/klt/request-startup-{stem}.json"
-            for stem in (
-                "ramp-slow",
-                "ramp-harness",
-                "ramp-fast",
-                "ramp-vfast",
-                "ramp-1ns",
-                "hold-2v0",
-                "hold-3v0",
-                "hold-5v0",
-                "brownout",
-                "deadinit-2v0",
-                "deadinit-5v0",
-                "deadinit-2v0-nokick",
-            )
-        ) + (
-            # The reference studies' trip requests, emitted from the trip
-            # generator's trip() since issue #624.
-            "uvlo-reference-study/klt/request-trip.json",
-            "uvlo-reference-study/klt/request-bandgap-trip.json",
-            "uvlo-reference-study/klt/request-bandgap-pdk-r-trip.json",
-            "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
-        ),
-    ),
-    (
-        "gate-driver-core-drive-postlayout/klt/gen_requests.py",
-        (
-            "gate-driver-core-drive-postlayout/klt/request-nominal.json",
-            "gate-driver-core-drive-postlayout/klt/request-nominal-rc.json",
-            "gate-driver-core-drive-postlayout/klt/request-stretch.json",
-            "gate-driver-core-drive-postlayout/klt/request-stretch-rc.json",
-        ),
-    ),
-    (
-        "gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",
-        (
-            "gate-driver-core-drive-with-uvlo-postlayout/klt/request-nominal.json",
-            "gate-driver-core-drive-with-uvlo-postlayout/klt/request-nominal-rc.json",
-            "gate-driver-core-drive-with-uvlo-postlayout/klt/request-stretch.json",
-            "gate-driver-core-drive-with-uvlo-postlayout/klt/request-stretch-rc.json",
-        ),
-    ),
-    (
-        "level-shifter-oxide-safety-postlayout/klt/gen_requests.py",
-        (
-            "level-shifter-oxide-safety-postlayout/klt/request-norcx.json",
-            "level-shifter-oxide-safety-postlayout/klt/request-rc.json",
-        ),
-    ),
-)
-
 # The two post-layout drive facets of issue #560: (slug, tb.json check count
 # re-derived from the manifest at assert time).
 POSTLAYOUT_DRIVE_FACETS = (
     ("gate-driver-core-drive-postlayout", 20),
     ("gate-driver-core-drive-with-uvlo-postlayout", 23),
 )
+
+
+def _tracked_requests() -> dict[str, list[str]]:
+    """The ``request-*.json`` files git tracks under ``sim/``, by directory.
+
+    Keys and values are relative to ``sim/``; the values are sorted. Read from
+    the index, as ``scripts/run_tests.py`` reads its module set, so a request
+    file is pinned by being committed, not by being listed here as well.
+    """
+    listing = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=SIM, capture_output=True, check=True
+    )
+    tracked: dict[str, list[str]] = {}
+    for raw in listing.stdout.split(b"\0"):
+        if not raw:
+            continue
+        rel = os.fsdecode(raw)
+        path = pathlib.Path(rel)
+        if path.name.startswith("request-") and path.name.endswith(".json"):
+            tracked.setdefault(path.parent.as_posix(), []).append(rel)
+    return {directory: sorted(files) for directory, files in tracked.items()}
 
 
 def _mirror_generators(tmp: pathlib.Path) -> None:
@@ -209,7 +157,9 @@ def _mirror_generators(tmp: pathlib.Path) -> None:
     shutil.copytree(
         SIM / "harness",
         tmp / "harness",
-        ignore=shutil.ignore_patterns("__pycache__"),
+        # request-*.json are generator outputs: a copied one would be
+        # reported as written by every generator.
+        ignore=shutil.ignore_patterns("__pycache__", "request-*.json"),
     )
     for rel in SCRIPTS:
         dest = tmp / rel
@@ -350,9 +300,54 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         return tmp
 
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
-        for script_rel, outputs in GENERATORS:
+        tracked = _tracked_requests()
+        owners: dict[str, str] = {}
+        collisions = []
+        for script in SCRIPTS:
+            directory = pathlib.Path(script).parent.as_posix()
+            if directory in owners:
+                collisions.append((directory, owners[directory], script))
+            owners[directory] = script
+        self.assertEqual(
+            collisions,
+            [],
+            "two generators in SCRIPTS share an owner directory, so each would be "
+            "held to the whole directory's tracked request files: (directory, "
+            "first, second) above. Give each generator its own directory.",
+        )
+        unowned = sorted(
+            rel
+            for directory, files in tracked.items()
+            if directory not in owners
+            for rel in files
+        )
+        self.assertEqual(
+            unowned,
+            [],
+            "request-*.json files are tracked under sim/ beside no generator in "
+            "SCRIPTS, so nothing pins them to one. Every committed request file is an "
+            "input of cited sign-off evidence: run their generator here (add it to "
+            "SCRIPTS), or stop committing them.",
+        )
+        for script_rel in SCRIPTS:
+            directory = pathlib.Path(script_rel).parent.as_posix()
             with self.subTest(generator=script_rel):
                 tmp = self._run_in_sandbox(script_rel)
+                outputs = tracked.get(directory, [])
+                written = {
+                    path.relative_to(tmp).as_posix()
+                    for path in tmp.rglob("request-*.json")
+                }
+                self.assertEqual(
+                    written,
+                    set(outputs),
+                    f"{script_rel} does not write exactly the request-*.json files "
+                    f"tracked in its own directory: {sorted(written - set(outputs))} "
+                    f"written but not committed; {sorted(set(outputs) - written)} "
+                    "committed but no longer written. An uncommitted request is an "
+                    "unpinned input of sign-off evidence; a committed request its "
+                    "generator no longer writes is one nobody can regenerate.",
+                )
                 for rel in outputs:
                     produced = tmp / rel
                     committed = SIM / rel
