@@ -144,9 +144,10 @@ jobs:
         # Each module runs in its own interpreter and fails the step by
         # exiting non-zero. The Actions UI no longer names the failing area
         # per step; the log does -- `== <module>` precedes each module's
-        # output and a `FAIL:` summary closes the step. To check the module
-        # set against the tree, compare the `== ` lines with
-        # `git ls-files | grep -E '(^|/)test_[^/]*\.py$'`.
+        # output and a `FAIL:` summary closes the step. Compare the logged
+        # headers with the expected headers from this command.
+        #   git ls-files -z -- ':(glob)**/test_*.py' ':!.loom' ':!.claude' ':!.agents' |
+        #     xargs -0 -r printf '== %s\n'
         #
         # This runner has no klt and no PDK, so every module must pass
         # without them. Where part of a module's coverage is klt-gated that
