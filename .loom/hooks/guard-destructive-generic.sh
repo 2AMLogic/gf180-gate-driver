@@ -6875,7 +6875,7 @@ if worktree_isolation_guard_enabled && \
     if [[ -n "$CWD" && -d "$CWD" ]]; then
         _wt_common=$(cd "$CWD" 2>/dev/null && git rev-parse --git-common-dir 2>/dev/null) || _wt_common=""
         if [[ -n "$_wt_common" ]]; then
-            _WT_MAIN_ROOT=$(cd "$CWD" 2>/dev/null && cd "$_wt_common/.." 2>/dev/null && pwd -P) || _WT_MAIN_ROOT=""
+            _WT_MAIN_ROOT=$(cd "$CWD" 2>/dev/null && CDPATH='' cd -- "$_wt_common/.." 2>/dev/null && pwd -P) || _WT_MAIN_ROOT=""
             # ...and the LOGICAL spelling of the same root (symlinks intact).
             # `pwd -P` alone was NOT sufficient (#4495): the write targets this
             # block compares against are produced by normalize_abs_path(), which
@@ -6885,7 +6885,7 @@ if worktree_isolation_guard_enabled && \
             # never string-matched the physical root, so EVERY Bash write into
             # the main checkout was silently allowed there — the exact #4178
             # escape this block exists to close. Both spellings are checked.
-            _WT_MAIN_ROOT_LOGICAL=$(cd "$CWD" 2>/dev/null && cd "$_wt_common/.." 2>/dev/null && pwd) || _WT_MAIN_ROOT_LOGICAL=""
+            _WT_MAIN_ROOT_LOGICAL=$(cd "$CWD" 2>/dev/null && CDPATH='' cd -- "$_wt_common/.." 2>/dev/null && pwd) || _WT_MAIN_ROOT_LOGICAL=""
         fi
     fi
 
@@ -6932,8 +6932,8 @@ if worktree_isolation_guard_enabled && \
     if [[ -n "$SCRIPT_DIR" && -d "$SCRIPT_DIR" ]]; then
         _wt_script_common=$(cd "$SCRIPT_DIR" 2>/dev/null && git rev-parse --git-common-dir 2>/dev/null) || _wt_script_common=""
         if [[ -n "$_wt_script_common" ]]; then
-            _WT_SCRIPT_ROOT=$(cd "$SCRIPT_DIR" 2>/dev/null && cd "$_wt_script_common/.." 2>/dev/null && pwd -P) || _WT_SCRIPT_ROOT=""
-            _WT_SCRIPT_ROOT_LOGICAL=$(cd "$SCRIPT_DIR" 2>/dev/null && cd "$_wt_script_common/.." 2>/dev/null && pwd) || _WT_SCRIPT_ROOT_LOGICAL=""
+            _WT_SCRIPT_ROOT=$(cd "$SCRIPT_DIR" 2>/dev/null && CDPATH='' cd -- "$_wt_script_common/.." 2>/dev/null && pwd -P) || _WT_SCRIPT_ROOT=""
+            _WT_SCRIPT_ROOT_LOGICAL=$(cd "$SCRIPT_DIR" 2>/dev/null && CDPATH='' cd -- "$_wt_script_common/.." 2>/dev/null && pwd) || _WT_SCRIPT_ROOT_LOGICAL=""
         fi
     fi
     if [[ -n "$_WT_MAIN_ROOT" && -n "$_WT_SCRIPT_ROOT" ]]; then
@@ -8104,7 +8104,7 @@ if [[ "$_stash_is_recover" == true || "$_stash_is_create" == true ]] \
 
         _stash_common=$(cd "$_stash_effective_cwd" 2>/dev/null && git rev-parse --git-common-dir 2>/dev/null) || _stash_common=""
         if [[ -n "$_stash_common" ]]; then
-            _stash_common_parent=$(cd "$_stash_effective_cwd" 2>/dev/null && cd "$_stash_common/.." 2>/dev/null && pwd -P) || _stash_common_parent=""
+            _stash_common_parent=$(cd "$_stash_effective_cwd" 2>/dev/null && CDPATH='' cd -- "$_stash_common/.." 2>/dev/null && pwd -P) || _stash_common_parent=""
         fi
     fi
 

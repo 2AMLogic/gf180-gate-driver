@@ -193,10 +193,8 @@ jobs:
         run: |
           set -euo pipefail
           dir=.loom/hooks/tests
-          skip=(
-            "test-guard-mcp-tools.sh"   # needs a built loom-daemon; this runner has none
-          )
-          expected=21                   # suites on disk; a resync that adds or drops one updates it
+          skip=()
+          expected=22                   # suites on disk; a resync that adds or drops one updates it
           suites=("${dir}"/test-*.sh)
           [ "${#suites[@]}" -eq "${expected}" ] || { echo "FAIL: expected ${expected} suites, found ${#suites[@]}"; exit 1; }
           for name in "${skip[@]}"; do
