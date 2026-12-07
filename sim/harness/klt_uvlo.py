@@ -80,14 +80,18 @@ def base(
     ``initial_conditions`` is rendered as klt issue #3881's
     ``options.initial_conditions``: file-scope ``.ic v(n)=<v>`` cards plus
     ``uic`` on the tran command, so every node the map does not name starts
-    the transient at 0 V.
+    the transient at 0 V. The axis containers are the request's own: ``TEMPS``
+    and the caller's ``temps`` / ``supply_v`` are copied in, because
+    :func:`klt_request.envelope` copies only the ``corners`` mapping (issue
+    #754) -- a shallow copy, on the same terms, so a copied ``supply_v`` still
+    holds the caller's own per-supply lists.
     """
     corners: dict[str, Any] = {
         "process": process_entries(process),
-        "temperature_c": TEMPS if temps is None else temps,
+        "temperature_c": list(TEMPS) if temps is None else list(temps),
     }
     if supply_v:
-        corners["supply_v"] = supply_v
+        corners["supply_v"] = dict(supply_v)
     req = envelope(netlist, corners, analysis, measurements)
     if initial_conditions is not None:
         req["options"]["initial_conditions"] = [

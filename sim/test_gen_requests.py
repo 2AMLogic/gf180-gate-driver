@@ -116,6 +116,14 @@ parity the reference-study generator now builds in: its settled core-alive row
 and its two below-window output checks are each one definition, so every
 stimulus that carries the row carries the same one.
 
+Issue #754 pinned the one claim the committed bytes cannot show about
+``harness/klt_uvlo.py``: its builders hand out containers of their own. Until
+then ``base()`` aliased the module's ``TEMPS`` and the caller's ``temps`` /
+``supply_v`` straight into a request (``klt_request`` only shallow-copies the
+mapping), so every request built in one process shared one temperature-axis
+list -- and a copy renders identically, which is why the byte comparison
+never saw it either way.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1418,6 +1426,110 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             single["options"]["initial_conditions"],
             [{"match": {}, "values": {"nfb": 2.0}}],
         )
+
+
+class UvloBuildersReturnFreshContainers(unittest.TestCase):
+    """``harness/klt_uvlo.py``'s builders hand out containers of their own.
+
+    Issue #754: the module's docstring promises that every builder returns
+    freshly-built containers, "as ``envelope`` does", but ``base()`` put the
+    module-level ``TEMPS`` straight into ``corners`` -- a caller's ``temps``
+    and ``supply_v`` likewise -- while ``klt_request._request`` only
+    shallow-copies the mapping (``dict(corners)``). So every request built in
+    one process shared the one temperature-axis list, and an in-place edit to
+    one request's axis would have silently moved every other request's, and
+    ``klt_uvlo.TEMPS`` with it: both generators build their whole emitted set
+    in one ``main()``. ``trip()`` was careful by contrast
+    (``dict(FALLING_LIMITS)``), which is what made the sentence read as
+    intended behaviour rather than a known exception.
+
+    Nothing mutated a request's ``corners``, and both generators reproduced
+    their committed bytes -- so the byte comparison could not see the alias,
+    and still cannot: the copy is behaviour-preserving for every current
+    caller (JSON renders a copied list identically). This class pins what
+    those bytes cannot show: no request's axis *is* the module's or the
+    caller's object, an in-place edit to one request reaches neither the
+    module, the caller nor another request, and ``trip()``'s graded
+    ``limits`` dicts stay per-request.
+
+    The same shallow semantics ``envelope`` keeps: a copied ``supply_v``
+    mapping still holds the caller's own per-supply lists, as ``envelope``'s
+    ``list(measurements)`` holds the caller's row dicts.
+    """
+
+    ANALYSIS = {"kind": "op", "args": ""}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.uvlo = _load_harness_klt_uvlo()
+
+    def setUp(self) -> None:
+        temps = self.uvlo.TEMPS
+        self.addCleanup(temps.__setitem__, slice(None), list(temps))
+
+    def test_no_request_temperature_axis_is_the_modules(self) -> None:
+        """``base()`` over the default grid and ``trip()`` copy ``TEMPS``."""
+        for label, request in (
+            ("base()", self.uvlo.base("body.spice", self.ANALYSIS, [])),
+            ("trip()", self.uvlo.trip()),
+        ):
+            self.assertEqual(request["corners"]["temperature_c"], self.uvlo.TEMPS)
+            self.assertIsNot(
+                request["corners"]["temperature_c"],
+                self.uvlo.TEMPS,
+                f"{label}'s temperature axis is harness/klt_uvlo.py's own "
+                "TEMPS list; copy it",
+            )
+
+    def test_editing_one_requests_axis_reaches_no_other_request(self) -> None:
+        """The blast radius the issue describes: requests built in one process
+        must not share an axis, whatever one of them does to it afterwards."""
+        analysis = self.ANALYSIS
+        first = self.uvlo.base("body.spice", analysis, [])
+        second = self.uvlo.base("body.spice", analysis, [])
+        trip = self.uvlo.trip()
+        before = list(self.uvlo.TEMPS)
+        first["corners"]["temperature_c"].append(999.0)
+        self.assertEqual(self.uvlo.TEMPS, before)
+        self.assertEqual(second["corners"]["temperature_c"], before)
+        self.assertEqual(trip["corners"]["temperature_c"], before)
+
+    def test_the_callers_axis_containers_are_not_the_requests(self) -> None:
+        """A caller's ``temps`` list and ``supply_v`` mapping are copied in, so
+        an edit to the request's does not reach the caller's."""
+        temps = [27.0]
+        supply_v = {"vsup_drv": [6.0]}
+        overridden = self.uvlo.base("body.spice", self.ANALYSIS, [], temps=temps)
+        swept = self.uvlo.base("body.spice", self.ANALYSIS, [], supply_v=supply_v)
+        self.assertEqual(overridden["corners"]["temperature_c"], temps)
+        self.assertIsNot(overridden["corners"]["temperature_c"], temps)
+        self.assertEqual(swept["corners"]["supply_v"], supply_v)
+        self.assertIsNot(swept["corners"]["supply_v"], supply_v)
+        overridden["corners"]["temperature_c"].append(999.0)
+        swept["corners"]["supply_v"]["vsup_logic"] = [3.3]
+        self.assertEqual(temps, [27.0])
+        self.assertEqual(supply_v, {"vsup_drv": [6.0]})
+
+    def test_the_trip_limits_are_per_request_dicts(self) -> None:
+        """``trip()``'s graded ``limits`` are copies of the module's: the care
+        ``base()`` was missing, pinned here so both builders keep it."""
+        def limits() -> dict:
+            return {
+                m["name"]: m["limits"]
+                for m in self.uvlo.trip()["measurements"]
+                if "limits" in m
+            }
+
+        first, second = limits(), limits()
+        for row, module_dict in (
+            ("falling_trip_v", self.uvlo.FALLING_LIMITS),
+            ("rising_trip_v", self.uvlo.RISING_LIMITS),
+        ):
+            self.assertEqual(first[row], module_dict)
+            self.assertIsNot(first[row], module_dict)
+            self.assertIsNot(first[row], second[row])
+            first[row]["min"] = 0.0
+            self.assertEqual(module_dict, second[row], row)
 
 
 class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
