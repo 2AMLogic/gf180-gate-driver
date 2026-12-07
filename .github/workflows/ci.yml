@@ -10,22 +10,9 @@ name: CI
 # | `.github/scripts/lint.sh`                     | python3      | `lint` (here)  |
 # | evidence-record format + append-only          | python3+git  | `lint` (here)  |
 # | testbench manifests load (`--list`)           | python3      | `test` (here)  |
-# | `sim/test_harness_checks.py`                  | python3      | `test` (here)  |
-# | `sim/test_harness_runner.py`                  | python3      | `test` (here)  |
-# | `sim/test_harness_campaign.py`                | python3      | `test` (here)  |
-# | `sim/test_harness_script_helpers.py`          | python3      | `test` (here)  |
-# | `sim/test_mc_to_yield.py`                     | python3      | `test` (here)  |
-# | `sim/test_evidence_store.py`, `scripts/tests/` | python3      | `test` (here)  |
+# | every tracked `test_*.py` (`scripts/run_tests.py`) | python3+git | `test` (here) |
 # | `scripts/check_artifact_manifests.py check`   | python3+git  | `lint` (here)  |
 # | `scripts/check_hook_suite_partition.py`       | python3      | `lint` (here)  |
-# | `layout/test_gen_gate_driver_core.py`         | python3      | `test` (here)  |
-# | klt request generators reproduce their JSON   | python3      | `test` (here)  |
-# | `layout/common/test_power_array_folded.py`    | python3      | `test` (here)  |
-# | `layout/common/test_klt_report.py`            | python3      | `test` (here)  |
-# | `layout/common/test_signoff_store.py`         | python3      | `test` (here)  |
-# | `layout/test_negative_control_klt_binary.py`  | python3      | `test` (here)  |
-# | `layout/common/test_control_verdict.py`       | python3      | `test` (here)  |
-# | `layout/common/test_klt_env.py`               | python3      | `test` (here)  |
 # | `.loom/hooks/tests/*.sh` regression suites     | bash         | `test` (here)  |
 #
 # Deliberate exclusion: actually *running* the PVT sweep needs ngspice and
@@ -143,205 +130,31 @@ jobs:
             exit 1
           fi
 
-      - name: Harness spec-check unit tests
-        # sim/test_harness_checks.py pins how `checks` bounds are evaluated,
-        # including the corner-scoped nominal/stretch override (issue #125).
-        # Pure stdlib arithmetic over synthetic measurements -- no ngspice, no
-        # PDK -- so it belongs on this PDK-free runner. It is the only check
-        # that a stretch bound is actually applied at the stretch corner: the
-        # failure mode it guards (a loose bound recorded as if it were the
-        # tight one) looks identical to a passing run in the record itself.
-        run: python3 sim/test_harness_checks.py
-
-      - name: Harness deck-composition unit tests
-        # sim/test_harness_runner.py pins that compose_deck() always emits
-        # `set num_threads=1` in the generated .control block (issue #146):
-        # a locally built, OpenMP-enabled ngspice's own spinit can default to
-        # a thread count > 1, which is pure oversubscription once run_corners
-        # is already parallelizing with -j -- measured at ~2000x slower for
-        # byte-identical results. It also pins the harness-default
-        # `reltol=1e-4` transient tolerance (issue #156): the harness-default
-        # deck's un-clamped timestep under-resolved every recorded spec §2.3
-        # gate-ceiling peak by ~25%, and this asserts the tightened default
-        # stays in the generated deck, honors a manifest override without
-        # double-setting it, and is recorded on the record's Environment
-        # block. Pure string/record composition over synthetic
-        # Testbench/Pdk/PvtPoint inputs -- no ngspice, no PDK -- so it belongs
-        # on this PDK-free runner.
-        run: python3 sim/test_harness_runner.py
-
-      - name: Mismatch-campaign harness unit tests
-        # sim/test_harness_campaign.py pins the shared Monte Carlo campaign
-        # layer the three mismatch campaigns now call instead of each
-        # carrying its own copy (issue #258): the ratified leg structure
-        # (1 plain baseline + 2 differently-seeded zero-sigma controls + N
-        # derived-seed draws, decision record 0017) and the *literal bytes*
-        # of the evidence artefacts -- the corner-log provenance banner and
-        # the LF-terminated samples CSV. Those land in the append-only
-        # sim/ tree, where a silent reformatting would read as new evidence
-        # rather than as a refactor. Stubs runner.run_point/run_samples, so
-        # no ngspice and no PDK -- it belongs on this PDK-free runner.
-        run: python3 sim/test_harness_campaign.py
-
-      - name: run_*.py shared-helper unit tests
-        # sim/test_harness_script_helpers.py pins harness/script_helpers.py,
-        # the helpers the standalone sim/*/run_*.py evidence scripts share
-        # (run_ngspice, run_corner_deck, corner_shim, first_crossing,
-        # range_verdict, reference_measurements, ...). Eight dedupe refactors
-        # hoisted a helper up into that module and added its pin here, each
-        # claiming "pinned by a test" -- but the file was written pytest-style
-        # and no runner in this repo collected it, so none of those pins was
-        # ever enforced (issue #429). It is stdlib unittest now and runs here:
-        # the three ngspice tests put a two-line /bin/sh stub on PATH, so there
-        # is no simulator and no PDK to install. Step 5/5 of
-        # .github/scripts/lint.sh fails any tracked test_*.py missing from this
-        # file, so a future test cannot go unwired the same way.
-        run: python3 sim/test_harness_script_helpers.py
-
-      - name: Monte Carlo CSV to klt-yield converter unit tests
-        # sim/test_mc_to_yield.py pins which samples-*.csv rows become
-        # `klt yield` samples (baseline/zero-sigma control rows excluded,
-        # non-converged draws kept as errored; issue #368). Stdlib only.
-        run: python3 -m unittest discover -s sim -p test_mc_to_yield.py
-
-      - name: Evidence-store and manifest-check unit tests
-        # sim/test_evidence_store.py and scripts/tests/ pin the fail-closed
-        # evidence writer (fake klt, local fake broker), the manifest-aware
-        # record lint and the manifest schema / committed-bytes guard
-        # (issue #333); scripts/tests/test_run_tests.py pins the per-module
-        # == header flush of run_tests.py itself (issue #499);
-        # scripts/tests/test_check_hook_suite_partition.py pins the hook-suite
-        # partition check the `lint` job runs (issue #625).
-        # scripts/tests/test_hook_settings_project_anchor.py pins that every
-        # settings.json hook wiring finds its launcher under CLAUDE_PROJECT_DIR,
-        # not the cwd's git root (PR #628 review).
-        # Stdlib only; no klt, no broker, no PDK.
-        run: |
-          python3 sim/test_evidence_store.py
-          python3 scripts/tests/test_check_artifact_manifests.py
-          python3 scripts/tests/test_run_tests.py
-          python3 scripts/tests/test_check_hook_suite_partition.py
-          python3 scripts/tests/test_hook_settings_project_anchor.py
-
-      - name: klt request-generator reproducibility tests
-        # sim/test_gen_requests.py re-runs every sim/*/klt/ request generator in
-        # a temp mirror of sim/ and compares its output to the committed
-        # request-*.json bytes (issue #424). Before this, nothing imported any of
-        # them: the PEX one called gen_requests.request() with its pre-shard
-        # 4-argument signature and had been dead for two weeks, so the documented
-        # item-7 reproduction command in verification/signoff/README.md failed on
-        # its first line. These requests are the inputs of cited, append-only
-        # sign-off evidence, so a generator that silently stops reproducing them
-        # must fail here. Issue #441 brought the UVLO generator (four requests
-        # behind graded item-5 rows) under the same check, moved the test up to
-        # sim/ because it now spans two testbenches, and made the three
-        # generators share sim/harness/klt_request.py -- so this step is also
-        # what pins that module, and harness/corners.py's five MOS corner
-        # bundles, against the committed request bytes. It additionally asserts
-        # the UVLO requests still carry run_uvlo_trip.py's own scored ranges.
-        # Stdlib only -- no klt, no PDK, no ngspice. Writes nothing under sim/.
-        run: python3 sim/test_gen_requests.py
-
-      - name: Layout generator unit tests
-        # layout/test_gen_gate_driver_core.py pins how the generator reads a
-        # netlist device's W/nf/m (issue #129). Pure stdlib arithmetic -- no
-        # klt, no PDK, no GDS -- so it belongs on this PDK-free runner, and it
-        # is the only check of that interpretation that is *independent* of it:
-        # check_gate_driver_core.py imports the same parser it audits against.
-        run: python3 layout/test_gen_gate_driver_core.py
-
-      - name: Folded power-array generator unit tests
-        # layout/common/test_power_array_folded.py pins power_array_folded.py
-        # (issue #254): the rows=1/rows=2-only fold split (AC2's rows>2
-        # refusal), the mirror_y cross-row tie geometry (pinned against a
-        # real klt gen mos_array response, hand-computed), and the AC3
-        # connectivity verdict against synthetic klt extract facts -- pure
-        # stdlib arithmetic, no klt, no PDK, no GDS, so it belongs on this
-        # same PDK-free runner.
-        run: python3 layout/common/test_power_array_folded.py
-
-      - name: Negative-control verdict unit tests
-        # layout/common/test_control_verdict.py pins the shared pass/fail
-        # epilogue the four layout/ negative controls now return through
-        # (issue #468): every FAIL: line plus the caller's invalidation
-        # sentence go to stderr and exit 1, the caller's ok: line goes to
-        # stdout and exits 0, and the two streams never mix. The controls
-        # themselves need klt + the PDK, so the half that decides whether a
-        # sibling signoff is evidence at all is only checkable here; pure
-        # stdlib, no klt/PDK/GDS, so it belongs on this PDK-free runner.
-        run: python3 layout/common/test_control_verdict.py
-
-      - name: klt report-runner unit tests
-        # layout/common/test_klt_report.py pins the shared `klt` runner every
-        # layout/ signoff script goes through (issue #472): BOTH legs of
-        # run_klt_report are checked against the caller's ok_codes, and there
-        # is one copy of the failure block. The `--format text` leg's exit
-        # code used to be discarded while its stdout was written straight into
-        # append-only signoff evidence -- so a failed text render could land
-        # bytes in a record that signoff_store's fail-closed contract (the
-        # step below) exists to keep out, and nothing anywhere would say so.
-        # A two-case /bin/sh stub plays the binary, so the real subprocess
-        # path runs with no klt, no PDK and no GDS, and nothing is written
-        # outside a temp dir -- it belongs on this PDK-free runner.
-        run: python3 layout/common/test_klt_report.py
-
-      - name: Signoff-store unit tests
-        # layout/common/test_signoff_store.py pins the fail-closed path of the
-        # layout/ signoff writers (issue #348): a failed put raises, installs no
-        # manifest and commits no bytes. `klt` is emulated; stdlib only.
-        run: python3 layout/common/test_signoff_store.py
-
-      - name: Negative-control klt-binary unit tests
-        # layout/test_negative_control_klt_binary.py pins that both `klt draw`
-        # negative controls (layout/drc/deck_negative_control.py,
-        # layout/ground_rail_negative_control.py) invoke the binary
-        # klt_env.require_klt() resolved rather than a hardcoded "klt" argv --
-        # issue #451, which is also why they now route through
-        # klt_report.run_klt like every sibling runner. A negative control's
-        # only claim is "the same tool that produced the sibling verdict ran
-        # here", so a control that silently runs whatever bare PATH gives --
-        # while its own guard approved something else -- fails quietly and
-        # looks exactly like a passing one. The pin is structural (argv[0] is
-        # the resolved path), which the `git grep '"klt",'` that found this
-        # cannot be. klt_report.run_klt is stubbed and layout/build/ is
-        # redirected to a temp dir, so no klt runs, no PDK is read and nothing
-        # is written into the tree -- it belongs on this PDK-free runner.
-        run: python3 layout/test_negative_control_klt_binary.py
-      - name: klt_env resolver + runner --klt plumbing unit tests
-        # layout/common/test_klt_env.py pins the klt_env.require_klt resolver
-        # contract every report runner shares (an explicit --klt override wins
-        # even with no klt on PATH; a missing klt prints the install hint and
-        # exits 1) and the argparse plumbing feeding it in the three report
-        # runners that gained the flag (issue #486: run_lvs.py,
-        # run_pex_extract.py, run_drc.py -- run_erc.py had it, uncovered).
-        # Parses build_parser() directly; no klt, no PDK.
-        run: python3 layout/common/test_klt_env.py
-
-      - name: LVS reference-netlist unit tests
-        # layout/lvs/test_make_reference.py pins the structural facts (PMOS
-        # bodies tie to the schematic's own VDD_LOGIC/VDD_DRV -- issue #132's
-        # well-tie geometry -- one shared NMOS substrate net, generic
-        # nfet/pfet device classes) that make_reference.py's deck-compatible
-        # reference build depends on -- issue #105. Pure stdlib arithmetic on
-        # top of gen_gate_driver_core.parse_netlist_full, no klt/PDK/GDS, so it
-        # belongs on this same PDK-free runner; the actual `klt drc`/`klt lvs`
-        # run (layout/drc/run_drc.py, layout/lvs/run_lvs.py) needs klt + the
-        # PDK and is run and committed as evidence by a developer/agent box,
-        # not minted by CI (same convention as sim/, CLAUDE.md).
-        run: python3 layout/lvs/test_make_reference.py
-
-      - name: Post-layout DUT merged-ground parasitic unit tests
-        # layout/lvs/test_mk_extracted_dut.py pins the one transform whose
-        # wrong form still produces a plausible, simulatable netlist: the
-        # merged GND_DRV|GND_LOGIC net's parasitic star must be emitted with
-        # each leg's hub rebound to that leg's OWN device's rail (issue #184).
-        # Skipping the star leaves both rails ideal (optimistic for
-        # undershoot); a shared hub routes the output stage's return current
-        # through the testbench's inter-rail tie (known wrong, see
-        # MERGED_GROUND_RAW). Neither shows up as an error at run time, so it
-        # is pinned here. Builds the DUT in-process from the same committed
-        # extraction JSON the --check step below uses -- no klt/PDK/ngspice.
-        run: python3 layout/lvs/test_mk_extracted_dut.py
+      - name: Tracked test modules (scripts/run_tests.py)
+        # Every tracked test_*.py outside the vendored .loom/, .claude/ and
+        # .agents/ trees, discovered from `git ls-files` -- the same command
+        # `npm test` runs, so local and CI execute an identical module set and
+        # a new test needs no workflow edit: it runs here from the moment it
+        # is `git add`ed. This one step replaces the sixteen per-module steps
+        # that used to be hand-listed here, and with them stage 5/5 of
+        # .github/scripts/lint.sh, which existed only to catch a test the
+        # hand-kept list had dropped (#429, #499, #709): discovery closes that
+        # gap by construction instead of policing it.
+        #
+        # Each module runs in its own interpreter and fails the step by
+        # exiting non-zero. The Actions UI no longer names the failing area
+        # per step; the log does -- `== <module>` precedes each module's
+        # output and a `FAIL:` summary closes the step. To check the module
+        # set against the tree, compare the `== ` lines with
+        # `git ls-files | grep -E '(^|/)test_[^/]*\.py$'`.
+        #
+        # This runner has no klt and no PDK, so every module must pass
+        # without them. Where part of a module's coverage is klt-gated that
+        # part skips here -- verification/signoff/test_check_tier_report.py
+        # skips its klt class -- and the module keeps its explicit klt-backed
+        # step: the `signoff` job below is where those cases execute. This
+        # step running a module is not a licence to drop such a step.
+        run: python3 scripts/run_tests.py
 
       - name: Extracted post-layout DUT netlists are in sync with their reports
         # mk_extracted_dut.py --check re-derives each committed DUT netlist
@@ -458,6 +271,10 @@ jobs:
         # rule, compound item 11, inventory listed hashes -- plus, since
         # issue #511, klt-gated end-to-end item-10 attest cases (skipped on
         # a klt-less host, graded against THIS step's pinned build here).
+        #
+        # The `test` job's run_tests.py step discovers and runs this module
+        # too, but with no klt on that runner its klt-gated class skips, so
+        # this step is the only place those cases execute -- it stays (#709).
         run: python3 verification/signoff/test_check_tier_report.py
 
       - name: Layout provenance freshness
@@ -474,6 +291,12 @@ jobs:
         # advisory and self-skips here -- this runner's klt is for grading
         # only and cannot generate layout, and per #470 the host tool
         # moving ahead of committed evidence is the normal condition.
+        #
+        # layout/test_check_layout_provenance.py is also discovered by the
+        # `test` job's run_tests.py step (stdlib-only, needs no klt), so it
+        # runs twice; it stays listed here because a removed command in this
+        # job is a gate change that moves the item-10 canonical-YAML pin
+        # (verification/signoff/repo-hygiene.inventory.md, the #511 re-audit).
         run: |
           python3 layout/test_check_layout_provenance.py
           python3 layout/check_layout_provenance.py

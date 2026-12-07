@@ -3,9 +3,10 @@
 
     python3 scripts/run_tests.py
 
-`npm test` calls this. The module set is discovered from `git ls-files`
-(same pattern .github/scripts/lint.sh step 5/5 enforces on CI), so a newly
-tracked test_*.py is picked up without a second list to maintain.
+`npm test` calls this, and so does the `test` job of
+.github/workflows/ci.yml: the module set is discovered from `git ls-files`,
+so local and CI run the identical set and a newly tracked test_*.py is
+picked up with no workflow edit and no second list to maintain.
 Stdlib only, no virtualenv required.
 """
 
