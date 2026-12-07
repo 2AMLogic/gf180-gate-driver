@@ -119,14 +119,37 @@ def base(netlist, analysis, measurements, initial_conditions=None,
     return req
 
 
+def _nvref_settled(from_s, to_s):
+    """The core-alive grade: the reference averaged over its settled window."""
+    return _meas(
+        "nvref_settled",
+        f".meas tran nvref_settled AVG v(nvref) FROM={from_s} TO={to_s}",
+        "V", {"min": NVREF_FLOOR_V}, "uvlo",
+    )
+
+
+def _below_window(from_s, to_s):
+    """Rail parked below the ratified window: lockout never de-asserts and
+    OUT never releases over the window -- the output checks every graded
+    below-window stimulus carries, stuck-rail holds and dead-init alike."""
+    return [
+        _meas(
+            "lockout_min",
+            f".meas tran lockout_min MIN v(lockout) FROM={from_s} TO={to_s}",
+            "V", {"min": LOCKOUT_LEVEL_V}, "uvlo",
+        ),
+        _meas(
+            "out_max",
+            f".meas tran out_max MAX v(OUT) FROM={from_s} TO={to_s}",
+            "V", {"max": OUT_LOW_V}, "uvlo",
+        ),
+    ]
+
+
 def _settled(from_s, to_s):
     """Core-alive and released-end-state grades for a ramp that parks at 6 V."""
     return [
-        _meas(
-            "nvref_settled",
-            f".meas tran nvref_settled AVG v(nvref) FROM={from_s} TO={to_s}",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
+        _nvref_settled(from_s, to_s),
         _meas(
             "lockout_settled",
             f".meas tran lockout_settled AVG v(lockout) FROM={from_s} TO={to_s}",
@@ -158,23 +181,7 @@ def ramp_slow(from_s, to_s):
 
 def hold_below(from_s, to_s):
     """Rail parked below the window: lockout asserted, OUT low, core alive."""
-    return [
-        _meas(
-            "lockout_min",
-            f".meas tran lockout_min MIN v(lockout) FROM={from_s} TO={to_s}",
-            "V", {"min": LOCKOUT_LEVEL_V}, "uvlo",
-        ),
-        _meas(
-            "out_max",
-            f".meas tran out_max MAX v(OUT) FROM={from_s} TO={to_s}",
-            "V", {"max": OUT_LOW_V}, "uvlo",
-        ),
-        _meas(
-            "nvref_settled",
-            f".meas tran nvref_settled AVG v(nvref) FROM={from_s} TO={to_s}",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
-    ]
+    return _below_window(from_s, to_s) + [_nvref_settled(from_s, to_s)]
 
 
 def hold_5v(from_s, to_s):
@@ -186,11 +193,7 @@ def hold_5v(from_s, to_s):
             f".meas tran lockout_max MAX v(lockout) FROM={from_s} TO={to_s}",
             "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
         ),
-        _meas(
-            "nvref_settled",
-            f".meas tran nvref_settled AVG v(nvref) FROM={from_s} TO={to_s}",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
+        _nvref_settled(from_s, to_s),
     ]
 
 
@@ -215,11 +218,7 @@ def brownout():
             f".meas tran rerelease_v FIND v(VDD_DRV) WHEN {lvl} FALL=1 TD=110u",
             "V", {"min": RELEASE_FLOOR_V}, "uvlo",
         ),
-        _meas(
-            "nvref_settled",
-            ".meas tran nvref_settled AVG v(nvref) FROM=150u TO=180u",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
+        _nvref_settled("150u", "180u"),
     ]
 
 
@@ -239,29 +238,14 @@ def _t_alive():
 
 def deadinit(graded_output):
     meas = [
-        _meas(
-            "nvref_settled",
-            ".meas tran nvref_settled AVG v(nvref) FROM=150u TO=200u",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
+        _nvref_settled("150u", "200u"),
         _t_alive(),
     ]
     if graded_output:
-        # 2.0 V rail: below the window, so the output state is graded too
-        # with the same hold_below checks. At 5.0 V released is the correct
-        # settled state, so only the restart is graded there.
-        meas += [
-            _meas(
-                "lockout_min",
-                ".meas tran lockout_min MIN v(lockout) FROM=150u TO=200u",
-                "V", {"min": LOCKOUT_LEVEL_V}, "uvlo",
-            ),
-            _meas(
-                "out_max",
-                ".meas tran out_max MAX v(OUT) FROM=150u TO=200u",
-                "V", {"max": OUT_LOW_V}, "uvlo",
-            ),
-        ]
+        # 2.0 V rail: below the window, so the output state is graded too,
+        # with the stuck-rail holds' own checks. At 5.0 V released is the
+        # correct settled state, so only the restart is graded there.
+        meas += _below_window("150u", "200u")
     else:
         meas.append(
             _meas(

@@ -80,6 +80,11 @@ request a generator writes but nobody commits fails, so does a committed request
 its generator no longer writes, and so does a ``request-*.json`` tracked under
 ``sim/`` beside no generator in ``SCRIPTS``.
 
+Issue #737 reads back, off the committed startup requests, the measurement
+parity the reference-study generator now builds in: its settled core-alive row
+and its two below-window output checks are each one definition, so every
+stimulus that carries the row carries the same one.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -279,6 +284,25 @@ def _load_startup_generator():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+_WINDOW = re.compile(r"FROM=\S+ TO=\S+")
+
+# The startup stimuli that grade the below-window output state: the two
+# stuck rails below the window, the 2.0 V dead-init case and its MKICK-deleted
+# negative control (issue #737).
+STARTUP_BELOW_WINDOW_REQUESTS = {
+    "request-startup-hold-2v0.json",
+    "request-startup-hold-3v0.json",
+    "request-startup-deadinit-2v0.json",
+    "request-startup-deadinit-2v0-nokick.json",
+}
+
+
+def _without_window(row: dict) -> dict:
+    """A measurement row with its observation window blanked, so two rows
+    that differ only in when they look compare equal."""
+    return {**row, "spice": _WINDOW.sub("FROM=* TO=*", row["spice"])}
 
 
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
@@ -933,6 +957,61 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
         self.assertEqual(holds["lockout_min"], {"min": lockout})
         self.assertEqual(holds["out_max"], {"max": out_low})
         self.assertNotEqual(holds, committed_holds)
+
+
+class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
+    """The DR-0024 startup grid's repeated measurements stay one definition.
+
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` builds the settled
+    core-alive row (``nvref_settled``) and the below-window output checks
+    (``lockout_min``, ``out_max``) from one helper each (issue #737), so an
+    edit to a shared expression or its metadata reaches every stimulus that
+    carries the row -- the graded dead-init case and its MKICK-deleted
+    negative control included, not just the stuck-rail holds. The
+    byte-for-byte pin above holds that only while the committed bytes stand
+    still; this reads the parity off the committed requests, so it survives
+    a deliberate re-pin.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.startup = {
+            path.name: json.loads(path.read_text())
+            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        }
+
+    def _rows_named(self, name: str) -> dict[str, list[dict]]:
+        """The window-blanked rows called ``name``, per startup request."""
+        return {
+            request: [
+                _without_window(row)
+                for row in req["measurements"]
+                if row["name"] == name
+            ]
+            for request, req in self.startup.items()
+        }
+
+    def test_the_core_alive_row_is_one_definition(self) -> None:
+        """Every stimulus carries exactly one, differing only in its window."""
+        rows = self._rows_named("nvref_settled")
+        self.assertEqual(len(rows), 12)
+        for request, found in rows.items():
+            self.assertEqual(len(found), 1, request)
+        reference = rows["request-startup-ramp-slow.json"][0]
+        for request, found in rows.items():
+            self.assertEqual(found[0], reference, request)
+
+    def test_the_below_window_checks_are_one_definition(self) -> None:
+        """The stuck-rail holds, the graded dead-init case and its negative
+        control carry the same rows, and no other stimulus carries them."""
+        for name in ("lockout_min", "out_max"):
+            rows = self._rows_named(name)
+            carrying = {request for request, found in rows.items() if found}
+            self.assertEqual(carrying, STARTUP_BELOW_WINDOW_REQUESTS, name)
+            reference = rows["request-startup-hold-2v0.json"][0]
+            for request in sorted(carrying):
+                self.assertEqual(len(rows[request]), 1, (name, request))
+                self.assertEqual(rows[request][0], reference, (name, request))
 
 
 class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
