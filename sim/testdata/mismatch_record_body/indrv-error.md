@@ -93,13 +93,9 @@ verdict=ERROR
 
   The structural reason `IN_DRV` moves less than the taper nodes is decision record 0006's own argument, now visible in the data: the node's quiescent high level is `VDD_DRV` **by construction** (the level shifter's output buffer pulls it to the drive rail, so at the 6 V stretch point it sits at the ceiling regardless of any device parameter), and what Exception 3 bounds is the residual of a charge-injection spike whose amplitude is set by the `XCCOMP` capacitor ratio. Mismatch perturbs the *devices*, but the endpoint is a rail — and the capacitor ratio, per the PDK-coverage section below, is not varied by this PDK at all.
 
-  ### Finding: the ngspice version change moves this node more than mismatch does
+  ### Finding: the committed-reference cross-check
 
-  The committed corner-matrix record `20260818-060517-673fcf0` was taken under **ngspice-46**; this campaign ran under **ngspice-47**. The zero-sigma control — the *same deck*, mismatch off — differs from that record by up to **3000124 µV** at the worst point. That is **3000123956900.0×** the largest per-point mismatch σ this campaign measured (0 µV) and 30001.2 % of Exception 3's entire ≤ 10 mV bound. **The simulator version change is a larger perturbation of this measurement than local device mismatch is** — which is the single most useful thing this campaign found, and it is not a circuit result.
-
-  It is isolated to the simulator, not to the deck or the circuit: the three same-machine control legs (the plain `mc=None` deck and two `sw_stat_mismatch = 0` decks at different seeds) agree **bit-for-bit** with each other at every PVT point, so the only variable between this record's control column and the reference record's number is the ngspice binary. Per `CLAUDE.md` ("when something behaves oddly, suspect the tool or the deck before the circuit") this is recorded as a tool-fidelity finding, not absorbed into the circuit claim.
-
-  **It does not threaten Exception 3's bound.** The residue is largest at points with wide margin, and at the binding corner `ss_125c_vlogic3p30v-vdrv6p00v` the control reproduces the reference record to well under a microvolt (see the control table above). But it does mean the −2.66 mV figure decision records 0014/0006 quote carries a simulator-version uncertainty of order ±1 mV that no prior record stated — comfortably inside the ≤ 10 mV bound, and a further reason not to narrow that bound toward the measured value.
+  The committed corner-matrix record `20260818-060517-673fcf0` was taken under **ngspice-46**; this campaign ran under **ngspice-47**. The zero-sigma control — the *same deck*, mismatch off — differs from that record by up to **3000124 µV** at the worst point. The per-point mismatch σ is **not estimable** from this run: no PVT point has more than one converged draw.
 
   ### What the open PDK does and does not model (issue #204's first ask)
 
