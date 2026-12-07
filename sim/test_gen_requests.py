@@ -140,7 +140,7 @@ def _tracked_requests() -> dict[str, list[str]]:
     for raw in listing.stdout.split(b"\0"):
         if not raw:
             continue
-        rel = raw.decode()
+        rel = os.fsdecode(raw)
         path = pathlib.Path(rel)
         if path.name.startswith("request-") and path.name.endswith(".json"):
             tracked.setdefault(path.parent.as_posix(), []).append(rel)
@@ -161,7 +161,9 @@ def _mirror_generators(tmp: pathlib.Path) -> None:
     shutil.copytree(
         SIM / "harness",
         tmp / "harness",
-        ignore=shutil.ignore_patterns("__pycache__"),
+        # request-*.json are generator outputs: a copied one would be
+        # reported as written by every generator.
+        ignore=shutil.ignore_patterns("__pycache__", "request-*.json"),
     )
     for rel in SCRIPTS:
         dest = tmp / rel
@@ -303,7 +305,20 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
 
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
-        owners = {pathlib.Path(script).parent.as_posix(): script for script in SCRIPTS}
+        owners: dict[str, str] = {}
+        collisions = []
+        for script in SCRIPTS:
+            directory = pathlib.Path(script).parent.as_posix()
+            if directory in owners:
+                collisions.append((directory, owners[directory], script))
+            owners[directory] = script
+        self.assertEqual(
+            collisions,
+            [],
+            "two generators in SCRIPTS share an owner directory, so each would be "
+            "held to the whole directory's tracked request files: (directory, "
+            "first, second) above. Give each generator its own directory.",
+        )
         unowned = sorted(
             rel
             for directory, files in tracked.items()
@@ -318,7 +333,8 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             "input of cited sign-off evidence: run their generator here (add it to "
             "SCRIPTS), or stop committing them.",
         )
-        for directory, script_rel in owners.items():
+        for script_rel in SCRIPTS:
+            directory = pathlib.Path(script_rel).parent.as_posix()
             with self.subTest(generator=script_rel):
                 tmp = self._run_in_sandbox(script_rel)
                 outputs = tracked.get(directory, [])
