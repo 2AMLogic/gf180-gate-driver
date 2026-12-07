@@ -29,8 +29,12 @@ have no ratified exception (issue #378).
 The process axis and the engine/models/batch/options envelope are not defined
 here: both come from sim/harness/klt_request.py, which derives the five MOS
 corner bundles from the harness's own corners.CORNERS (issue #441). Only what
-is specific to this testbench -- netlist, analysis, which of the shared UVLO
-probes it samples, the sharded corner matrices -- lives in this file.
+is specific to this testbench -- netlist, which of the shared UVLO probes it
+samples, the sharded corner matrices -- lives in this file. Like the bounds,
+the transient command is read from ../testbench/tb.json at generate time: its
+one `analyses` `tran` line, the command the harness runs locally, becomes the
+request's `analysis` through harness.klt_drive.transient_analysis (issue #761),
+so a facet that edits its sweep length moves its requests with it.
 sim/test_gen_requests.py pins that every generator still reproduces its
 committed request bytes.
 """
@@ -41,14 +45,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
-from harness.klt_drive import drive_measurement_rows, manifest, uvlo_probes  # noqa: E402
+from harness.klt_drive import (  # noqa: E402
+    drive_measurement_rows,
+    manifest,
+    transient_analysis,
+    uvlo_probes,
+)
 from harness.testbench import effective_limits  # noqa: E402
 
 
-def measurements(tier, overrides):
+def measurements(tier, overrides, checks):
     if tier not in ("nominal", "stretch"):
         raise ValueError(f"Unknown drive tier: {tier}")
-    checks = manifest(HERE)["checks"]
     rows = drive_measurement_rows()
     for row in rows:
         name = row["name"]
@@ -71,6 +79,7 @@ def pex_measurements(probes):
 
 
 def request(processes, temps, vlogic, vdrv, tier, *, overrides=None):
+    tb = manifest(HERE)
     return klt_request.envelope(
         "body.spice",
         {
@@ -78,8 +87,8 @@ def request(processes, temps, vlogic, vdrv, tier, *, overrides=None):
             "temperature_c": temps,
             "supply_v": {"vsup_logic": vlogic, "vsup_drv": vdrv},
         },
-        {"kind": "tran", "args": "0.1n 700n"},
-        measurements(tier, overrides or {}),
+        transient_analysis(tb),
+        measurements(tier, overrides or {}, tb["checks"]),
     )
 
 
