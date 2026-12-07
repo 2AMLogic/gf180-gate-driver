@@ -62,6 +62,15 @@ carry the shared values, and neither entry point re-types a bound -- because
 until then the committed-byte comparison alone was what held two separate
 literal copies in agreement.
 
+Issue #744 did the same for the two levels both paths *measure* at -- the
+lockout crossing and the OUT-low proxy, now ``harness/uvlo_levels.py`` --
+which the runner and the trip generator had each defined under their own
+names with nothing comparing the two. The fifth UVLO check class pins that
+import the same way, and additionally re-loads all three entry points with the
+shared module's levels replaced to show the standalone extractors, the trip
+and response requests and the startup hold limits all move with them while the
+generator's own response trigger stays put.
+
 Issue #718 turned the claim above -- every committed request file under
 ``sim/*/klt/`` is pinned here -- from a hand-list into a check. The committed
 requests a generator owns are no longer typed out beside ``SCRIPTS``: they are
@@ -94,6 +103,7 @@ import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
@@ -237,6 +247,35 @@ def _load_uvlo_trip_generator():
     """
     path = UVLO_KLT / "gen_requests.py"
     spec = importlib.util.spec_from_file_location("uvlo_trip_gen_for_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_harness_uvlo_levels():
+    """Import ``harness.uvlo_levels`` the way both UVLO entry points do.
+
+    Through ``sys.path`` like ``_load_harness_uvlo_limits``, so the test holds
+    the very module object the entry points' names were bound from -- and the
+    one ``UvloMeasurementLevelsHaveOneDefinition`` replaces the levels on before
+    re-loading them. Constants-only, so this stays a PDK-free test.
+    """
+    if str(SIM) not in sys.path:
+        sys.path.insert(0, str(SIM))
+    return importlib.import_module("harness.uvlo_levels")
+
+
+def _load_startup_generator():
+    """Import ``sim/uvlo-reference-study/klt/gen_startup_requests.py`` by path.
+
+    Its ``klt/`` directory is not a package and its ``gen_requests`` basename
+    is shared, and it loads the trip generator by path itself (issue #624), so
+    every call yields a fresh pair bound from whatever ``harness.uvlo_levels``
+    holds at that moment. Stdlib-only at import time, so this stays a PDK-free
+    test.
+    """
+    path = STARTUP_KLT / "gen_startup_requests.py"
+    spec = importlib.util.spec_from_file_location("startup_gen_for_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -544,16 +583,16 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
 
     def test_measurement_thresholds_match_run_uvlo_trip(self) -> None:
         """The levels baked into the ``.meas`` strings, not just the bounds."""
-        lockout = f"v(lockout)={self.script.LOCKOUT_ABS_THRESHOLD_V:g}"
+        lockout = f"v(lockout)={self.script.LOCKOUT_LEVEL_V:g}"
         for name in ("falling_trip_v", "rising_trip_v"):
             self.assertIn(lockout, self._measurement(self.trip, name)["spice"])
 
         response = self._measurement(self.response, "response_s")["spice"]
-        # Timed from the ratified typical falling trip to the harness's OUT-low
+        # Timed from the ratified typical falling trip to the shared OUT-low
         # proxy -- see the generator's module docstring for the ~1 ns difference
         # from the harness, which times from each corner's own measured trip.
         self.assertIn(f"VAL={self.script.FALLING_TYP:g} FALL=1", response)
-        self.assertIn(f"VAL={self.script.OUT_LOW_PROXY_V:g} FALL=1", response)
+        self.assertIn(f"VAL={self.script.OUT_LOW_V:g} FALL=1", response)
 
     def test_temperature_axis_matches_run_uvlo_trip(self) -> None:
         for request in (self.trip, self.response):
@@ -569,7 +608,7 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
         level, OUT-low proxy and temperature axis are the ones
         run_uvlo_trip.py scores with.
         """
-        lockout = f"v(lockout)={self.script.LOCKOUT_ABS_THRESHOLD_V:g}"
+        lockout = f"v(lockout)={self.script.LOCKOUT_LEVEL_V:g}"
         self.assertEqual(
             self._measurement(self.startup_ramp, "release_v")["limits"],
             {"min": self.script.FALLING_RANGE[0]},
@@ -580,11 +619,11 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
             )
         self.assertEqual(
             self._measurement(self.startup_hold, "lockout_min")["limits"],
-            {"min": self.script.LOCKOUT_ABS_THRESHOLD_V},
+            {"min": self.script.LOCKOUT_LEVEL_V},
         )
         self.assertEqual(
             self._measurement(self.startup_hold, "out_max")["limits"],
-            {"max": self.script.OUT_LOW_PROXY_V},
+            {"max": self.script.OUT_LOW_V},
         )
         for request in (self.startup_ramp, self.startup_hold):
             self.assertEqual(
@@ -663,6 +702,237 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             "a measurement's limits re-type a bound; read it from "
             "harness/uvlo_limits.py",
         )
+
+
+class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
+    """The runner, the KLT generator and the study measure at the same levels.
+
+    Issue #744: ``run_uvlo_trip.py`` crossed ``lockout`` at its own
+    ``LOCKOUT_ABS_THRESHOLD_V = 1.5`` and read OUT against its own
+    ``OUT_LOW_PROXY_V = 0.5``; ``klt/gen_requests.py`` wrote its own
+    ``LOCKOUT_LEVEL_V = 1.5`` and ``OUT_LOW_V = 0.5`` into every ``.meas``
+    threshold and graded limit; and nothing compared the two pairs, so a
+    one-sided edit moved the crossing in one path and left the other on the
+    old definition -- and, through the generator's names (issue #624), split
+    the standalone sweep from both sets of requests. All now import
+    ``harness/uvlo_levels.py``.
+
+    The structural half mirrors ``UvloGradingLimitsHaveOneDefinition``: the
+    names are the shared module's own objects and no entry point assigns a
+    level. The behavioural half is what the committed bytes cannot show --
+    that each path reads its name at the point of use -- so it replaces the
+    shared module's levels (1.5 V -> 1.2 V, 0.5 V -> 0.4 V), loads the three
+    entry points on top of that, and checks that the measurements move while
+    the generator's own response trigger stays where it was.
+    """
+
+    LEVELS = ("LOCKOUT_LEVEL_V", "OUT_LOW_V")
+    PATCHED = {"LOCKOUT_LEVEL_V": 1.2, "OUT_LOW_V": 0.4}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.levels = _load_harness_uvlo_levels()
+        cls.script = _load_run_uvlo_trip()
+        cls.gen = _load_uvlo_trip_generator()
+        cls.startup = _load_startup_generator()
+
+    def test_entry_points_bind_the_shared_module(self) -> None:
+        """``is``, not ``==``: a re-typed ``1.5`` would compare equal.
+
+        The generator's names are the ones the reference-study generator reads
+        (issue #624), so they are pinned under those names, and the study's own
+        names are pinned to the shared objects through them.
+        """
+        for label, module in (
+            ("run_uvlo_trip.py", self.script),
+            ("klt/gen_requests.py", self.gen),
+            ("klt/gen_startup_requests.py", self.startup),
+        ):
+            for name in self.LEVELS:
+                self.assertIs(
+                    getattr(module, name),
+                    getattr(self.levels, name),
+                    f"{label}'s {name} is not harness/uvlo_levels.py's own "
+                    "object; import it (the study: bind it from the trip "
+                    "generator) rather than defining it",
+                )
+
+    def test_no_entry_point_re_types_a_level(self) -> None:
+        """Asserted over the source, where a re-typed figure is visible.
+
+        The same guard ``UvloGradingLimitsHaveOneDefinition`` keeps for the
+        bounds: at run time a re-typed ``1.5`` and the shared ``1.5`` are one
+        float, so the ``is`` check above cannot see a second source of truth
+        that happens to agree today.
+        """
+        runner = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
+        for label, source in (
+            ("run_uvlo_trip.py", runner),
+            ("klt/gen_requests.py", (UVLO_KLT / "gen_requests.py").read_text()),
+        ):
+            self.assertIsNone(
+                re.search(r"(?m)^\s*(?:LOCKOUT_LEVEL_V|OUT_LOW_V)\s*=", source),
+                f"{label} assigns a measurement level of its own; it is "
+                "harness/uvlo_levels.py's to define",
+            )
+        study = (STARTUP_KLT / "gen_startup_requests.py").read_text()
+        for name in self.LEVELS:
+            _, sep, after = study.partition(f"{name} = ")
+            self.assertTrue(sep, f"could not locate the study's {name} assignment")
+            self.assertTrue(
+                after.partition("\n")[0].startswith("uvlo_gen."),
+                f"the study's {name} no longer binds the trip generator's; a "
+                "re-typed level here splits it from both other paths",
+            )
+
+    @staticmethod
+    def _table(header, rows) -> str:
+        """One ngspice ``print`` table in the batch-mode ASCII shape
+        ``script_helpers.parse_dc_tables`` reads."""
+        body = "\n".join(
+            f"{i}   " + "   ".join(f"{value:.9e}" for value in row)
+            for i, row in enumerate(rows)
+        )
+        return "Index   " + "   ".join(header) + "\n" + "-" * 72 + "\n" + body + "\n"
+
+    @classmethod
+    def _hysteresis_log(cls) -> str:
+        """The two print blocks of ``_hysteresis_deck`` over a synthetic corner.
+
+        VDD_DRV is the 0 -> 6 -> 0 V triangle over 40 us; ``lockout`` is a 5 V
+        node ramping down through every level in (0, 5) V across 8..12 us (the
+        release) and back up across 31..35 us (the trip), so each crossing is
+        a linear interpolation with the closed form ``_expected_trips`` states.
+        """
+        us = 1e-6
+        times = [i * us for i in range(41)]
+        vdd = [0.3 * (t / us if t <= 20 * us else 40 - t / us) for t in times]
+        lockout = []
+        for t in times:
+            if t <= 8 * us:
+                lockout.append(5.0)
+            elif t < 12 * us:
+                lockout.append(1.25 * (12 - t / us))
+            elif t <= 31 * us:
+                lockout.append(0.0)
+            elif t < 35 * us:
+                lockout.append(1.25 * (t / us - 31))
+            else:
+                lockout.append(5.0)
+        return (
+            cls._table(
+                ("time", "v(vdd_drv)", "v(ndiv)", "v(nref)"),
+                [(t, v, v / 2, 1.2) for t, v in zip(times, vdd)],
+            )
+            + "\n"
+            + cls._table(
+                ("time", "v(lockout)", "v(uvlo_ok)", "v(out)"),
+                [(t, lk, 5.0 - lk, lk) for t, lk in zip(times, lockout)],
+            )
+        )
+
+    @classmethod
+    def _response_log(cls) -> str:
+        """The print block of ``_response_deck`` over the same corner.
+
+        VDD_DRV steps 6 -> 1.8 V across the 500..501 ns edge; OUT is a 5 V node
+        falling linearly to 0 V across 600..700 ns.
+        """
+        ns = 1e-9
+        times = [i * ns for i in range(2001)]
+        rows = [
+            (t, 6.0 if t <= 500 * ns else 1.8, 0.0, 5.0 * max(0.0, (700 - t / ns) / 100))
+            for t in times
+        ]
+        return cls._table(("time", "v(vdd_drv)", "v(lockout)", "v(out)"), rows)
+
+    @staticmethod
+    def _expected_trips(lockout_level: float) -> tuple[float, float]:
+        """``extract_hysteresis`` over ``_hysteresis_log`` at ``lockout_level``:
+        VDD_DRV moves 0.3 V per us, ``lockout`` 1.25 V per us, so the release
+        crossing sits 0.8 us per volt before 12 us and the trip crossing 0.8 us
+        per volt after 31 us."""
+        return (0.3 * (12.0 - 0.8 * lockout_level), 0.3 * (9.0 - 0.8 * lockout_level))
+
+    @staticmethod
+    def _expected_response_ns(falling_v: float, out_low: float) -> float:
+        """``extract_response`` over ``_response_log``, in ns: VDD_DRV falls
+        through ``falling_v`` (6 - falling_v) / 4.2 ns into its edge; OUT falls
+        through ``out_low`` 20 ns per volt before 700 ns."""
+        return (700.0 - 20.0 * out_low) - (500.0 + (6.0 - falling_v) / 4.2)
+
+    def test_shared_levels_move_the_standalone_extraction(self) -> None:
+        """``extract_hysteresis`` and ``extract_response`` read the shared levels.
+
+        The synthetic corner is extracted by two copies of the runner: the one
+        bound to the committed levels, and one loaded with the shared module
+        saying 1.2 V / 0.4 V. Each lands on the closed form of its own levels,
+        so it is the levels, not the waveforms, that moved the numbers. The
+        response deck is triggered from the corner's own measured falling trip,
+        exactly as ``_run_point`` does, so the lockout level reaches it too.
+        """
+        log, resp_log = self._hysteresis_log(), self._response_log()
+        committed = self.script.extract_hysteresis(log)
+        committed_resp = self.script.extract_response(resp_log, committed["falling_v"])
+        with mock.patch.multiple(self.levels, **self.PATCHED):
+            replaced = _load_run_uvlo_trip()
+            moved = replaced.extract_hysteresis(log)
+            moved_resp = replaced.extract_response(resp_log, moved["falling_v"])
+
+        for extracted, level in (
+            (committed, self.levels.LOCKOUT_LEVEL_V),
+            (moved, self.PATCHED["LOCKOUT_LEVEL_V"]),
+        ):
+            rising_v, falling_v = self._expected_trips(level)
+            self.assertAlmostEqual(extracted["rising_v"], rising_v, places=9)
+            self.assertAlmostEqual(extracted["falling_v"], falling_v, places=9)
+        self.assertNotEqual(committed["rising_v"], moved["rising_v"])
+        self.assertNotEqual(committed["falling_v"], moved["falling_v"])
+
+        for response, trip_v, out_low in (
+            (committed_resp, committed["falling_v"], self.levels.OUT_LOW_V),
+            (moved_resp, moved["falling_v"], self.PATCHED["OUT_LOW_V"]),
+        ):
+            self.assertAlmostEqual(
+                response["response_s"] * 1e9,
+                self._expected_response_ns(trip_v, out_low),
+                places=6,
+            )
+        self.assertNotEqual(committed_resp["response_s"], moved_resp["response_s"])
+
+    def test_shared_levels_move_the_klt_requests(self) -> None:
+        """The trip/response requests and the startup holds read the shared levels.
+
+        The generator and the reference-study generator are loaded with the
+        shared module saying 1.2 V / 0.4 V and asked for their measurements.
+        Every ``.meas`` threshold and graded limit that names a level moves;
+        the response trigger -- the generator's own ``RESPONSE_TRIG_V``,
+        deliberately not a shared level -- is the one clause that does not.
+        """
+        committed_trip = {m["name"]: m["spice"] for m in self.gen.trip()["measurements"]}
+        (committed_response,) = [m["spice"] for m in self.gen.response()["measurements"]]
+        committed_holds = {m["name"]: m["limits"] for m in self.startup.hold_below("0", "1n")}
+        with mock.patch.multiple(self.levels, **self.PATCHED):
+            gen = _load_uvlo_trip_generator()
+            startup = _load_startup_generator()
+            trip = {m["name"]: m["spice"] for m in gen.trip()["measurements"]}
+            (response,) = [m["spice"] for m in gen.response()["measurements"]]
+            holds = {m["name"]: m["limits"] for m in startup.hold_below("0", "1n")}
+
+        lockout, out_low = self.PATCHED["LOCKOUT_LEVEL_V"], self.PATCHED["OUT_LOW_V"]
+        for name in ("falling_trip_v", "rising_trip_v"):
+            self.assertIn(f"v(lockout)={lockout:g}", trip[name])
+            self.assertNotEqual(trip[name], committed_trip[name])
+        self.assertIn(f"TARG v(OUT) VAL={out_low:g} FALL=1", response)
+        self.assertEqual(
+            response.partition(" TARG")[0],
+            committed_response.partition(" TARG")[0],
+            "the response trigger moved with the levels; it is the generator's "
+            "own (the fixed typical trip), not a shared level",
+        )
+        self.assertEqual(holds["lockout_min"], {"min": lockout})
+        self.assertEqual(holds["out_max"], {"max": out_low})
+        self.assertNotEqual(holds, committed_holds)
 
 
 class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):

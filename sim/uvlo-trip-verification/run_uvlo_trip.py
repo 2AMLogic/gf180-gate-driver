@@ -62,6 +62,8 @@ from harness.script_helpers import corner_shim as _corner_shim  # noqa: E402
 from harness.script_helpers import parse_dc_tables as _parse_dc_tables  # noqa: E402
 from harness.script_helpers import range_verdict as _range_verdict  # noqa: E402
 from harness.script_helpers import run_ngspice as _run_ngspice  # noqa: E402
+from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
+from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_limits import RISING_RANGE  # noqa: E402
@@ -110,14 +112,18 @@ DR0001_TARGETS_PROSE = (
 # corner's rising threshold (issue #220's own PVT sweep found a worst case
 # of ~5.11V at ss/-40C) down to one guaranteed below every measured corner's
 # falling threshold (worst case ~2.23V at ff/125C), with margin on both ends.
+# The two levels the extractors below read at -- the lockout crossing
+# (LOCKOUT_LEVEL_V) and the OUT-low proxy (OUT_LOW_V) -- are
+# harness/uvlo_levels.py's (imported above), the same single definition the
+# `klt sim` request generator in klt/gen_requests.py writes into its item-5
+# trip and response requests (issue #744). The response trigger is deliberately
+# not shared: this runner times from each corner's own measured falling trip,
+# the generator from the fixed typical trip.
 STEP_HIGH_V = 6.0
 STEP_LOW_V = 1.8
 STEP_EDGE_START_S = 500e-9
 STEP_EDGE_END_S = 501e-9
 STEP_STOP_S = 2000e-9
-OUT_LOW_PROXY_V = 0.5
-LOCKOUT_ABS_THRESHOLD_V = 1.5  # see module docstring: well below every
-# measured corner's rising/falling voltage (2.2V..5.5V), safely above 0V.
 
 
 # --------------------------------------------------------------------------
@@ -247,10 +253,10 @@ def extract_hysteresis(log: str) -> dict:
 
     # Rising half: lockout starts HIGH (locked out) and falls through the
     # absolute threshold as VDD_DRV climbs past the RISING trip point.
-    t_rise = _first_crossing(time_up, lock_up, LOCKOUT_ABS_THRESHOLD_V, rising=False)
+    t_rise = _first_crossing(time_up, lock_up, LOCKOUT_LEVEL_V, rising=False)
     # Falling half: lockout starts LOW (released) and rises back through the
     # threshold as VDD_DRV drops past the FALLING trip point.
-    t_fall = _first_crossing(time_dn, lock_dn, LOCKOUT_ABS_THRESHOLD_V, rising=True)
+    t_fall = _first_crossing(time_dn, lock_dn, LOCKOUT_LEVEL_V, rising=True)
 
     v_rise = _interp(time1, vdd, t_rise)
     v_fall = _interp(time1, vdd, t_fall)
@@ -276,7 +282,7 @@ def extract_response(log: str, falling_v: float | None) -> dict:
         }
     # Only look for the OUT crossing after the VDD_DRV edge.
     idx0 = next(i for i, tt in enumerate(time) if tt >= t_vdrv_cross)
-    t_out_cross = _first_crossing(time[idx0:], outv[idx0:], OUT_LOW_PROXY_V, rising=False)
+    t_out_cross = _first_crossing(time[idx0:], outv[idx0:], OUT_LOW_V, rising=False)
     if t_out_cross is None:
         return {"response_s": None, "note": "OUT never reached the low proxy level in this deck's window"}
     return {"response_s": t_out_cross - t_vdrv_cross, "note": ""}
@@ -316,7 +322,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "over 20us, then back to 0V over another 20us; quasi-static relative "
         "to the comparator's own bandwidth) with `design/netlist/uvlo.spice`'s "
         "internal `lockout` node (the active-high OUT-pulldown-enable signal) "
-        f"crossing a fixed {LOCKOUT_ABS_THRESHOLD_V}V absolute level -- well "
+        f"crossing a fixed {LOCKOUT_LEVEL_V}V absolute level -- well "
         "below every measured corner's trip voltage and safely above 0V, so a "
         "single fixed threshold is valid across the whole grid. A raw `.dc` "
         "sweep was tried first and rejected: this comparator is a regenerative "
@@ -331,7 +337,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         f"({STEP_HIGH_V}V -> {STEP_LOW_V}V at "
         f"{STEP_EDGE_START_S * 1e9:g}ns), measuring the delay from VDD_DRV "
         "crossing *that corner's own measured falling threshold* (from the "
-        f"hysteresis sweep above) to OUT reaching a {OUT_LOW_PROXY_V}V low "
+        f"hysteresis sweep above) to OUT reaching a {OUT_LOW_V}V low "
         "proxy level, with a weak (100k) pull-up plus a small (6fF) load "
         "capacitance on OUT standing in for \"something external trying to "
         "hold OUT high\" -- output_stage's own specific drive strength is "
