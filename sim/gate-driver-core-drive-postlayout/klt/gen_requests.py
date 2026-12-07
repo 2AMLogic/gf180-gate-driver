@@ -64,13 +64,13 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
 from harness.klt_drive import (  # noqa: E402
-    NOMINAL_SUPPLY_V,
     PROCESSES,
-    STRETCH_SUPPLY_V,
     TEMPS_C,
     drive_measurement_rows,
     effective_limits,
     manifest,
+    nominal_supply_v,
+    stretch_supply_v,
 )
 
 
@@ -126,7 +126,7 @@ def request(netlist, tb, stretch, extra_measurements=()):
         {
             "process": klt_request.process_entries(PROCESSES),
             "temperature_c": TEMPS_C,
-            "supply_v": STRETCH_SUPPLY_V if stretch else NOMINAL_SUPPLY_V,
+            "supply_v": stretch_supply_v() if stretch else nominal_supply_v(),
         },
         {"kind": "tran", "args": "0.1n 700n"},
         measurements(tb, stretch, extra_measurements),

@@ -32,8 +32,8 @@ def main():
     # bounds -- equal source and sink minimums, no corner-scoped exception. See the
     # module docstring for why the DR-0016 / DR-0020 shards are deliberately not used.
     for tier, supply, hosts in (
-        ("nominal", klt_drive.NOMINAL_SUPPLY_V, 15),
-        ("stretch", klt_drive.STRETCH_SUPPLY_V, 5),
+        ("nominal", klt_drive.nominal_supply_v(), 15),
+        ("stretch", klt_drive.stretch_supply_v(), 5),
     ):
         req = gen_requests.request(
             klt_drive.PROCESSES,

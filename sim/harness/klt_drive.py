@@ -38,8 +38,20 @@ def supply_v(points):
     }
 
 
-NOMINAL_SUPPLY_V = supply_v(tied_supply_grid(DEFAULT_RAILS))
-STRETCH_SUPPLY_V = supply_v(stretch_points(DEFAULT_RAILS))
+def nominal_supply_v():
+    """The tied nominal-rail `supply_v` of the unsharded requests.
+
+    A function, not a module constant: the item-5 shards and the attribution
+    controls import this module for the measurement helpers only, and must not
+    compute a grid they do not use (an empty opt-in stretch list would then
+    fail them at import).
+    """
+    return supply_v(tied_supply_grid(DEFAULT_RAILS))
+
+
+def stretch_supply_v():
+    """The tied 6 V stretch-point `supply_v` of the unsharded requests."""
+    return supply_v(stretch_points(DEFAULT_RAILS))
 
 
 def manifest(klt_dir):
