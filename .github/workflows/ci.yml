@@ -12,7 +12,6 @@ name: CI
 # | testbench manifests load (`--list`)           | python3      | `test` (here)  |
 # | every tracked `test_*.py` (`scripts/run_tests.py`) | python3+git | `test` (here) |
 # | `scripts/check_artifact_manifests.py check`   | python3+git  | `lint` (here)  |
-# | `scripts/check_hook_suite_partition.py`       | python3      | `lint` (here)  |
 # | `.loom/hooks/tests/*.sh` regression suites     | bash         | `test` (here)  |
 #
 # Deliberate exclusion: actually *running* the PVT sweep needs ngspice and
@@ -89,20 +88,6 @@ jobs:
         # hash-verify the bytes: schema-valid is not hash-verified (run
         # `klt artifact verify <manifest>` from a fleet worker for that).
         run: python3 scripts/check_artifact_manifests.py check --tree HEAD
-
-      - name: Hook-suite partition (.loom/hooks/tests)
-        # The `Hook regression suites` step in the `test` job runs the vendored
-        # .loom/hooks/tests/*.sh suites this runner can execute and names the
-        # rest, each with a reason, in its own comment (#620). That partition
-        # is hand-maintained prose: a suite in neither list (the silent gap
-        # #620 measured) or in both (a PR wires a suite and leaves its
-        # "deliberately NOT run" line behind) turned nothing red. This step
-        # re-derives both lists from the tree and fails naming each offender
-        # (#625). It is a static check over the workflow file, so it lives
-        # here with the other self-checks rather than in the job that runs
-        # the suites; `.loom/hooks/` being outside the `Lint` step's
-        # shellcheck sweep is why it is its own step. Stdlib only.
-        run: python3 scripts/check_hook_suite_partition.py
 
   test:
     name: Harness self-test (no PDK)
@@ -192,31 +177,43 @@ jobs:
         # `exit 1`), so `set -e` alone is the gate -- no separate pass-count
         # parsing needed here.
         #
-        # Every .loom/hooks/tests/*.sh suite is either run below or named
-        # here with the reason it is not (#620). Deliberately NOT run:
-        #   test-guard-mcp-tools.sh: needs a built loom-daemon; this runner has none.
+        # The suite set is discovered, not wired: every .loom/hooks/tests/
+        # test-*.sh on disk runs here unless it is in `skip` below, where its
+        # line carries the reason it is not run (#620's "run it or name it"
+        # contract, kept by construction since #717 rather than by a hand-kept
+        # list plus a static checker -- two hand lists drifted and turned main
+        # red, #659/#661). Three things fail the step with no edit here:
+        #   - a suite added or removed (a resync): the `expected` count pin,
+        #     so a deleted suite cannot pass silently;
+        #   - a `skip` entry with no file: the loop names it;
+        #   - a `skip` entry whose suite passes on this runner: remove it.
+        # Order is glob (alphabetical) order. `== <name>` precedes each
+        # suite's output so the log names the failing one; `set -e` stops at
+        # the first failure, as the hand-wired list did.
         run: |
           set -euo pipefail
-          bash .loom/hooks/tests/test-guard-installed-file-writes.sh
-          bash .loom/hooks/tests/test-guard-destructive-worktree-confinement.sh
-          bash .loom/hooks/tests/test-guard-git-clean-scope.sh
-          bash .loom/hooks/tests/test-strip-literal-text-bsq.sh
-          bash .loom/hooks/tests/test-guard-catastrophic-rm-heredoc.sh
-          bash .loom/hooks/tests/test-guard-catastrophic-body-prose.sh
-          bash .loom/hooks/tests/test-guard-background-subagents.sh
-          bash .loom/hooks/tests/test-guard-decision-log-suppress.sh
-          bash .loom/hooks/tests/test-guard-loom-workspace.sh
-          bash .loom/hooks/tests/test-methodology-inject.sh
-          bash .loom/hooks/tests/test-skill-router.sh
-          bash .loom/hooks/tests/test-guard-worktree-paths.sh
-          bash .loom/hooks/tests/test-guard-heredoc-interpreter-masking.sh
-          bash .loom/hooks/tests/test-guard-destructive-sed-bsd-inplace.sh
-          bash .loom/hooks/tests/test-guard-sql-ddl-jq-prose.sh
-          bash .loom/hooks/tests/test-roll-pause.sh
-          bash .loom/hooks/tests/test-guard-force-push-literal-masking.sh
-          bash .loom/hooks/tests/test-guard-readonly-fastpath-pipe.sh
-          bash .loom/hooks/tests/test-guard-secret-scan.sh
-          bash .loom/hooks/tests/test-hook-wiring.sh
+          dir=.loom/hooks/tests
+          skip=(
+            "test-guard-mcp-tools.sh"   # needs a built loom-daemon; this runner has none
+          )
+          expected=21                   # suites on disk; a resync that adds or drops one updates it
+          suites=("${dir}"/test-*.sh)
+          [ "${#suites[@]}" -eq "${expected}" ] || { echo "FAIL: expected ${expected} suites, found ${#suites[@]}"; exit 1; }
+          for name in "${skip[@]}"; do
+            [ -f "${dir}/${name}" ] || { echo "FAIL: skip entry ${name} has no file"; exit 1; }
+          done
+          for suite in "${suites[@]}"; do
+            name="$(basename "${suite}")"
+            echo "== ${name}"
+            case " ${skip[*]} " in
+              *" ${name} "*)
+                if bash "${suite}" >/dev/null 2>&1; then
+                  echo "FAIL: ${name} passes on this runner -- remove it from skip"; exit 1
+                fi
+                echo "SKIP ${name}";;
+              *) bash "${suite}" ;;
+            esac
+          done
 
   signoff:
     name: Signoff manifest freshness (klt signoff)
