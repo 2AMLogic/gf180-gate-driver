@@ -65,7 +65,7 @@ def generate(out):
         "c": extracts / "gate_driver_core.extracted-rc.spice",
         "d": derived,
     }
-    req = request(["ss"], [27.0], [3.3], [6.0], 25e-9, 1.0, 1.0)
+    req = request(["ss"], [27.0], [3.3], [6.0], "stretch")
     req["measurements"] = pex_measurements(req["measurements"])
 
     # The extracted resistor substrate is the top-level logic return. UVLO

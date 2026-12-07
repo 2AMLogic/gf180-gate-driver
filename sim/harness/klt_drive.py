@@ -1,5 +1,19 @@
 """Shared timing and peak-current measurements for gate-driver KLT requests."""
 
+import json
+
+
+def manifest(klt_dir):
+    """Load the testbench manifest for this facet's KLT requests."""
+    return json.loads((klt_dir / ".." / "testbench" / "tb.json").read_text())
+
+
+def effective_limits(check, stretch):
+    """Read each bound at this tier, inheriting any side the override omits."""
+    if stretch:
+        check = {**check, **(check.get("stretch") or {})}
+    return {k: v for k, v in check.items() if k in ("min", "max") and v is not None}
+
 
 def drive_measurement_rows():
     """Build fresh timing and current rows so each bench can apply its bounds."""
@@ -41,17 +55,3 @@ def drive_measurement_rows():
             "expr": "-vecmin(i(vimeas))",
         },
     ]
-
-
-def drive_measurements(tpd_max, ipk_source_min, ipk_sink_min):
-    """Grade the shared rows with the schematic or PEX request's bounds."""
-    limits_by_spec_row = {
-        "rise_fall_time": {"max": 50e-9},
-        "propagation_delay": {"max": tpd_max},
-        "peak_source_current": {"min": ipk_source_min},
-        "peak_sink_current": {"min": ipk_sink_min},
-    }
-    rows = drive_measurement_rows()
-    for row in rows:
-        row["limits"] = limits_by_spec_row[row["spec_row"]].copy()
-    return rows
