@@ -32,6 +32,12 @@ nominal source bound is 0.5 A even at ss / -40 C / low line, the same
 un-sharded policy as the PEX requests
 (../../gate-driver-core-drive-with-uvlo/klt/pex/, signoff item 7).
 
+The transient command is read from the same manifest (issue #761): its one
+`analyses` `tran` line -- the command the harness runs for the local sweep --
+becomes the request's `analysis` through harness.klt_drive.transient_analysis,
+taken from the manifest of the facet being written, so the two cannot run for
+different durations.
+
 Measurements follow the schematic-facet method signoff Item 5 records
 (verification/signoff/README.md): crossings on the rail-normalised monitors
 (vin_n, vout_n) rather than the harness's measured-swing thresholds, the IN
@@ -73,6 +79,7 @@ from harness.klt_drive import (  # noqa: E402
     manifest,
     nominal_supply_v,
     stretch_supply_v,
+    transient_analysis,
 )
 from harness.testbench import effective_limits  # noqa: E402
 
@@ -131,7 +138,7 @@ def request(netlist, tb, stretch, extra_measurements=()):
             "temperature_c": TEMPS_C,
             "supply_v": stretch_supply_v() if stretch else nominal_supply_v(),
         },
-        {"kind": "tran", "args": "0.1n 700n"},
+        transient_analysis(tb),
         measurements(tb, stretch, extra_measurements),
     )
 

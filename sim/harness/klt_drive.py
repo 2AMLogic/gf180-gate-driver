@@ -1,5 +1,5 @@
-"""Shared timing, peak-current and UVLO measurements, and the unsharded sweep
-grid, for gate-driver KLT requests."""
+"""Shared timing, peak-current and UVLO measurements, the testbench manifest's
+transient command, and the unsharded sweep grid, for gate-driver KLT requests."""
 
 import json
 
@@ -59,6 +59,33 @@ def stretch_supply_v():
 def manifest(klt_dir):
     """Load the testbench manifest for this facet's KLT requests."""
     return json.loads((klt_dir / ".." / "testbench" / "tb.json").read_text())
+
+
+def transient_analysis(tb):
+    """The manifest's one ``tran`` command as the `klt sim` ``analysis`` object.
+
+    ``analyses`` is the control block the harness renders into every local
+    deck: one ``tran`` command, then the ``let`` / ``meas`` lines that grade
+    the sweep. A request carries only the simulation, so it takes that one
+    command -- split into ``kind`` and ``args`` -- and the grading lines stay
+    with the local harness (issue #761). Exactly one ``tran`` command, with
+    arguments, is required: a manifest with none leaves a request no duration
+    to run, and with two nothing would say which one it runs.
+    """
+    name = tb.get("name", "tb.json")
+    words = [command.split(None, 1) for command in tb.get("analyses", ())]
+    transients = [command for command in words if command[:1] == ["tran"]]
+    if len(transients) != 1:
+        raise SystemExit(
+            f"{name}: analyses must carry exactly one `tran` command, "
+            f"found {len(transients)}"
+        )
+    args = transients[0][1].strip() if len(transients[0]) == 2 else ""
+    if not args:
+        raise SystemExit(
+            f"{name}: the `tran` command carries no arguments (step and stop)"
+        )
+    return {"kind": "tran", "args": args}
 
 
 def drive_measurement_rows():

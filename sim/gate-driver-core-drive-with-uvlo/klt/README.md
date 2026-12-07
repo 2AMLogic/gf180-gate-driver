@@ -6,7 +6,7 @@ sign-off grader can read it. The harness records in `../records/` are untouched.
 
 | File | What |
 |---|---|
-| `gen_requests.py` | Emits all seven requests (deterministic). Each shard reads its six §3 drive bounds from [the testbench manifest](../testbench/tb.json) at its nominal or stretch tier. DR-0020 and DR-0016 override one current minimum each on the shards listed below. The process axis and the `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py), shared with the UVLO generator (issue #441). |
+| `gen_requests.py` | Emits all seven requests (deterministic). Each shard reads its six §3 drive bounds from [the testbench manifest](../testbench/tb.json) at its nominal or stretch tier, and its transient command from the manifest's one `analyses` `tran` line (issue #761), so regenerating after a manifest edit moves the requests. DR-0020 and DR-0016 override one current minimum each on the shards listed below. The process axis and the `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py), shared with the UVLO generator (issue #441). |
 | `body.spice`, `design.ngspice` | Circuit body (includes `design/netlist/gate_driver_core.spice`) and the PDK `design.ngspice` it needs, copied so the batch worker can stage them. |
 | `request-nominal-main.json` | tt/ff/fs/sf x 3 temperatures x 3 tied rail points (2.97/4.5, 3.3/5.0, 3.63/5.5 V) = 36 corners, §3 target bounds. |
 | `request-nominal-ss-warm-hot.json` | ss x {27, 125} C x 3 rail points = 6 corners, §3 target bounds. |
@@ -42,8 +42,8 @@ Result and caveats: `verification/signoff/README.md` § "Item 5".
 The same bench restated for `klt pex` (T1 item 7): `dut.spice` wraps the DUT
 fragment as `.subckt gate_driver_core`, `body.spice` instantiates it as `xdut`
 and carries the single DUT `.include`, and `gen_pex_requests.py` calls
-`../gen_requests.py`'s `request()` (same corner construction, same measurement
-set) with `remote.hosts` set because `klt pex` has no `--hosts` flag; their
+`../gen_requests.py`'s `request()` (same corner construction, transient
+command and measurement set) with `remote.hosts` set because `klt pex` has no `--hosts` flag; their
 sweep axes are the harness's own grid, read through
 [`sim/harness/klt_drive.py`](../../harness/klt_drive.py) (issue #731). The
 diagnostic `uvlo_lockout_at_in_high` probe is omitted. Command and result:

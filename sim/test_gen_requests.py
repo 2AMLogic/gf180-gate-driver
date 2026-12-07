@@ -124,6 +124,16 @@ mapping), so every request built in one process shared one temperature-axis
 list -- and a copy renders identically, which is why the byte comparison
 never saw it either way.
 
+Issue #761 moved the drive requests' transient command onto the same footing.
+Both drive builders typed out ``"0.1n 700n"`` while each facet's manifest
+carried that command as the one ``analyses`` entry the harness simulates, so a
+facet that lengthened its local sweep went on submitting 700 ns requests and no
+comparison could see it. ``harness/klt_drive.py`` now translates the manifest's
+single ``tran`` command into the request's ``analysis``, and a fifth drive test
+class edits a sandbox manifest's stop time, regenerates, and reads ``analysis``
+back off every drive request, the attribution controls included, and fails
+generation on a manifest with no, a bare, or two ``tran`` commands.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -261,6 +271,30 @@ def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
         dest = tmp / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SIM / rel, dest)
+
+
+def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
+    """Add the attribution generator's inputs to a sandbox; return its ``sim/``.
+
+    The attribution generator reaches the repo root from its own location:
+    its layout module, the schematic and the extracts. Its sandbox is
+    ``root/sim`` -- which the caller fills with ``_mirror_generators`` first
+    -- beside ``layout`` and ``design/netlist``; the generator itself, its
+    body and the PDK switch include are in neither ``SCRIPTS`` nor
+    ``SCRIPT_INPUTS`` and are copied here.
+    """
+    tmp = root / "sim"
+    repo = SIM.parent
+    for rel in ("layout", "design/netlist"):
+        shutil.copytree(
+            repo / rel,
+            root / rel,
+            ignore=shutil.ignore_patterns("__pycache__", "*.gds", "*.oas"),
+        )
+    klt = tmp / CORE_KLT.relative_to(SIM)
+    for name in ("gen_attribution_requests.py", "body.spice", "design.ngspice"):
+        shutil.copy2(CORE_KLT / name, klt / name)
+    return tmp
 
 
 def _load_run_uvlo_trip():
@@ -2432,18 +2466,9 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         root = pathlib.Path(tmpdir.name)
         # The attribution generator reaches the repo root (its layout module,
         # the schematic and the extracts) from its own location: mirror that.
-        tmp = root / "sim"
-        _mirror_generators(tmp)
-        repo = SIM.parent
-        for rel in ("layout", "design/netlist"):
-            shutil.copytree(
-                repo / rel,
-                root / rel,
-                ignore=shutil.ignore_patterns("__pycache__", "*.gds", "*.oas"),
-            )
+        _mirror_generators(root / "sim")
+        tmp = _mirror_attribution(root)
         klt = tmp / CORE_KLT.relative_to(SIM)
-        for name in ("gen_attribution_requests.py", "body.spice", "design.ngspice"):
-            shutil.copy2(CORE_KLT / name, klt / name)
 
         corners = tmp / "harness" / "corners.py"
         source = corners.read_text()
@@ -2601,6 +2626,234 @@ class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
         self.assertIs(report.effective_limits, resolver)
         self.assertIs(_load_drive_schematic_generator().effective_limits, resolver)
         self.assertIs(_load_drive_postlayout_generator().effective_limits, resolver)
+
+
+class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
+    """The drive requests run the ``tran`` command their manifest runs (#761).
+
+    The classes above read every bound and sweep axis of a drive request back
+    to its manifest or to the harness, but the transient command itself --
+    the one ``analyses`` entry the harness simulates -- was typed out as
+    ``"0.1n 700n"`` in both drive builders until #761, so a facet that
+    lengthened its local sweep went on submitting 700 ns requests and no
+    comparison could see it. ``harness/klt_drive.py`` now translates the
+    single ``tran`` command of each builder's own manifest into the request's
+    ``analysis``, so these tests edit a sandbox manifest, regenerate, and
+    read ``analysis`` back off the requests.
+    """
+
+    SCHEMATIC = "gate-driver-core-drive-with-uvlo"
+    DRIVE = "gate-driver-core-drive-postlayout"
+    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
+    FACETS = (SCHEMATIC, DRIVE, UVLO)
+    #: Each facet's generators, relative to sim/: the builders that read the
+    #: facet's manifest into a request.
+    GENERATORS = {
+        SCHEMATIC: (
+            "gate-driver-core-drive-with-uvlo/klt/gen_requests.py",
+            "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py",
+        ),
+        DRIVE: ("gate-driver-core-drive-postlayout/klt/gen_requests.py",),
+        UVLO: ("gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",),
+    }
+    COMMITTED = "tran 0.1n 700n"
+    MOVED = {"kind": "tran", "args": "0.1n 800n"}
+
+    def _sandbox(self, edit, *slugs, attribution=False):
+        """A mirror of the repo whose ``slugs`` manifests ``edit`` has rewritten.
+
+        Returns ``(root, sim)``: the generators run from the ``sim/`` mirror,
+        and ``attribution`` adds what the attribution generator reaches from
+        ``root`` (``_mirror_attribution``).
+        """
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        root = pathlib.Path(tmpdir.name)
+        sim = root / "sim"
+        _mirror_generators(sim)
+        if attribution:
+            _mirror_attribution(root)
+        for slug in slugs:
+            tb_path = sim / slug / "testbench" / "tb.json"
+            tb = json.loads(tb_path.read_text())
+            edit(tb)
+            tb_path.write_text(json.dumps(tb, indent=2) + "\n")
+        return root, sim
+
+    @staticmethod
+    def _generate(sim: pathlib.Path, script: str) -> subprocess.CompletedProcess:
+        """Run one generator in the sandbox; return it unchecked."""
+        return subprocess.run(
+            [sys.executable, str(sim / script)],
+            capture_output=True,
+            text=True,
+            # same isolation stance as _run_in_sandbox
+            cwd=sim,
+        )
+
+    def _generate_ok(self, sim: pathlib.Path, script: str) -> None:
+        proc = self._generate(sim, script)
+        self.assertEqual(
+            proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
+
+    def _retran(self, tb, command: str) -> None:
+        """Swap the manifest's one committed ``tran`` line for ``command``."""
+        self.assertEqual(tb["analyses"].count(self.COMMITTED), 1)
+        tb["analyses"] = [
+            command if analysis == self.COMMITTED else analysis
+            for analysis in tb["analyses"]
+        ]
+
+    def _lengthen(self, tb) -> None:
+        """The edit: the sweep's stop time, 700 ns -> 800 ns."""
+        self._retran(tb, "tran 0.1n 800n")
+
+    def test_a_longer_manifest_command_moves_every_drive_request(self) -> None:
+        """The issue's reproduction: three manifest stop times, all 17 requests."""
+        _, sim = self._sandbox(self._lengthen, *self.FACETS)
+        tracked = _tracked_requests()
+        moved = 0
+        for scripts in self.GENERATORS.values():
+            for script in scripts:
+                self._generate_ok(sim, script)
+                directory = pathlib.Path(script).parent.as_posix()
+                for rel in tracked[directory]:
+                    moved += 1
+                    with self.subTest(request=rel):
+                        regenerated = json.loads((sim / rel).read_text())
+                        self.assertEqual(regenerated["analysis"], self.MOVED)
+                        # and nothing but the analysis moves
+                        committed = json.loads((SIM / rel).read_text())
+                        restored = {**regenerated, "analysis": committed["analysis"]}
+                        self.assertEqual(restored, committed)
+        # 7 schematic shards + 2 PEX + 4 + 4 post-layout requests
+        self.assertEqual(moved, 17)
+
+    def test_one_facets_command_moves_only_its_own_requests(self) -> None:
+        """One with-uvlo manifest edit, both post-layout benches.
+
+        The with-uvlo facet's generator reuses the drive facet's writer, so
+        the command must come from the manifest of the facet being written,
+        not the writer's own: the four with-uvlo requests move, the drive
+        facet's four reproduce their committed bytes.
+        """
+        _, sim = self._sandbox(self._lengthen, self.UVLO)
+        for slug in (self.DRIVE, self.UVLO):
+            self._generate_ok(sim, self.GENERATORS[slug][0])
+        for tier in ("nominal", "stretch"):
+            for suffix in ("", "-rc"):
+                name = f"request-{tier}{suffix}.json"
+                with self.subTest(request=name):
+                    uvlo = json.loads((sim / self.UVLO / "klt" / name).read_text())
+                    self.assertEqual(uvlo["analysis"], self.MOVED)
+                    self.assertEqual(
+                        (sim / self.DRIVE / "klt" / name).read_bytes(),
+                        (SIM / self.DRIVE / "klt" / name).read_bytes(),
+                    )
+
+    def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
+        """The four controls stand on the schematic bench's ``request()``."""
+        root, sim = self._sandbox(self._lengthen, self.SCHEMATIC, attribution=True)
+        klt = sim / CORE_KLT.relative_to(SIM)
+        out = root / "attribution-out"
+        proc = subprocess.run(
+            [sys.executable, str(klt / "gen_attribution_requests.py"), str(out)],
+            capture_output=True,
+            text=True,
+            cwd=root,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"gen_attribution_requests.py failed:\n{proc.stdout}\n{proc.stderr}",
+        )
+        self.assertEqual(len(list(out.glob("request-*.json"))), 4)
+        # the envelope and probe rows are the committed PEX control's; the
+        # corner is the controls' own ss / 27 C stretch point
+        stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
+        for leg in "abcd":
+            with self.subTest(leg=leg):
+                req = json.loads((out / f"request-{leg}.json").read_text())
+                self.assertEqual(req["analysis"], self.MOVED)
+                for key in ("engine", "models", "options", "measurements"):
+                    self.assertEqual(req[key], stretch[key], key)
+                self.assertEqual(
+                    req["corners"],
+                    {
+                        "process": [
+                            entry
+                            for entry in stretch["corners"]["process"]
+                            if entry["name"] == "ss"
+                        ],
+                        "temperature_c": [27.0],
+                        "supply_v": stretch["corners"]["supply_v"],
+                    },
+                )
+
+    def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
+        """No, a bare, or two ``tran`` commands stop generation before a write."""
+
+        def missing(tb):
+            tb["analyses"] = [
+                analysis
+                for analysis in tb["analyses"]
+                if analysis.split()[:1] != ["tran"]
+            ]
+
+        def bare(tb):
+            self._retran(tb, "tran")
+
+        def two(tb):
+            tb["analyses"] = [self.COMMITTED, *tb["analyses"]]
+
+        for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
+            for slug, scripts in self.GENERATORS.items():
+                with self.subTest(case=label, facet=slug):
+                    _, sim = self._sandbox(edit, slug)
+                    for script in scripts:
+                        proc = self._generate(sim, script)
+                        self.assertNotEqual(
+                            proc.returncode,
+                            0,
+                            f"a {label} `tran` command must fail {script}, but it "
+                            f"exited 0:\n{proc.stdout}\n{proc.stderr}",
+                        )
+                        self.assertIn("tran", proc.stderr)
+                    written = sorted(
+                        path.relative_to(sim).as_posix()
+                        for path in (sim / slug / "klt").rglob("request-*.json")
+                    )
+                    self.assertEqual(
+                        written, [], "a refused generator must write nothing"
+                    )
+
+    def test_both_generators_translate_the_command_with_the_shared_helper(self) -> None:
+        sys.path.insert(0, str(SIM))  # sim/, for the harness package
+        from harness import klt_drive
+
+        self.assertIs(
+            _load_drive_schematic_generator().transient_analysis,
+            klt_drive.transient_analysis,
+        )
+        self.assertIs(
+            _load_drive_postlayout_generator().transient_analysis,
+            klt_drive.transient_analysis,
+        )
+        # the grading lines around the command stay with the local harness
+        self.assertEqual(
+            klt_drive.transient_analysis(
+                {
+                    "name": "sandbox",
+                    "analyses": [
+                        "let a = 1",
+                        "tran 0.05n 1u",
+                        "meas tran m FIND v(a) AT=1n",
+                    ],
+                }
+            ),
+            {"kind": "tran", "args": "0.05n 1u"},
+        )
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
