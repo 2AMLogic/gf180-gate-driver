@@ -55,6 +55,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from harness import campaign as harness_campaign  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
+from harness import runner as harness_runner  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
 from harness.script_helpers import fixed  # noqa: E402
 from harness.script_helpers import control_preamble as _control_preamble  # noqa: E402
@@ -190,7 +191,7 @@ def _run_corner(body: str, pdk: harness_pdk.Pdk, section: str, temp_c: float, ta
                 # sim/README.md's harness-wide transient tolerance convention
                 # (issue #156) -- this script bypasses runner.compose_deck so
                 # it must apply the same default by hand.
-                extra_lines=[".options reltol=1e-4"],
+                extra_lines=[f".options reltol={harness_runner.DEFAULT_TRAN_RELTOL}"],
             )
             + body
             + ".end\n",
@@ -433,7 +434,11 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     add(f"  - Netlist snapshot: `sim/uvlo-trip-verification/netlist-snapshots/{record}.spice`")
     add(f"  - Raw logs: `sim/uvlo-trip-verification/corners/{record}/`")
     add(f"  - PDK: {pdk.variant} ({pdk.path}), ngspice {ngspice}")
-    add(f"  - Transient tolerance: reltol=1e-4 (harness default, applied by hand -- see module docstring)")
+    add(
+        f"  - Transient tolerance: reltol={harness_runner.DEFAULT_TRAN_RELTOL} "
+        f"({harness_runner.RELTOL_SOURCE_DEFAULT}, applied by hand -- see module "
+        "docstring)"
+    )
     add(f"- **Timestamp / author**: {stamp:%Y-%m-%dT%H:%M:%SZ}, agent-builder (issue #220)")
     add("- **Supersedes**: (none -- first record for this claim)")
     add("")

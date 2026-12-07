@@ -84,6 +84,7 @@ import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
@@ -761,6 +762,140 @@ class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
                 ]
                 for line in cited:
                     self.assertIn("historical", line.lower(), line)
+
+
+class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
+    """The UVLO trip decks and their record run and disclose one ``reltol``.
+
+    Issue #736: ``run_uvlo_trip.py`` stages two transient decks per corner
+    (hysteresis, response) through ``_run_corner``, which applied the
+    harness-wide transient tolerance convention (issue #156) as a re-typed
+    ``.options reltol=1e-4``, while ``build_record`` disclosed the same value
+    and the ``harness default`` wording as their own literals. The script
+    bypasses ``runner.compose_deck`` -- and has no ``tb.json`` deck for
+    ``effective_reltol`` to consult -- so a change to
+    ``runner.DEFAULT_TRAN_RELTOL`` would have left these measurements on the
+    old setting, and updating only the deck would have left the record
+    describing a setting that did not run.
+
+    Both places now read ``runner.DEFAULT_TRAN_RELTOL`` and
+    ``runner.RELTOL_SOURCE_DEFAULT`` at call time. The equality check is
+    against the **newest committed record**, as
+    ``UvloRecordProseRendersTheRatifiedTargets`` does: wiring the constants
+    up must not reword cited, append-only evidence by so much as a character.
+    """
+
+    RECORD_ID = "20260102-030405-abcdef0"
+    LINE_PREFIX = "  - Transient tolerance: reltol="
+    MOVED_VALUE = "2e-4"
+    MOVED_SOURCE = "moved default (test)"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.script = _load_run_uvlo_trip()
+        # The load above put sim/ on sys.path; stdlib-only like the script.
+        from harness import runner as harness_runner
+
+        cls.runner = harness_runner
+
+    @staticmethod
+    def _tolerance_options(deck: str) -> list[str]:
+        return [line for line in deck.splitlines() if "reltol" in line.lower()]
+
+    def _staged_decks(self) -> dict[str, str]:
+        """Both decks ``_run_corner`` stages, read before the simulator call."""
+        decks: dict[str, str] = {}
+
+        def fake_run_ngspice(work, deck_name, label):
+            decks[pathlib.Path(deck_name).stem] = (work / deck_name).read_text(
+                encoding="utf-8"
+            )
+            return ""
+
+        pdk = SimpleNamespace(
+            design_include="/pdk/design.ngspice",
+            model_lib="/pdk/sm141064.ngspice",
+        )
+        with mock.patch.object(self.script, "_run_ngspice", fake_run_ngspice):
+            for tag, deck in (
+                ("hysteresis", self.script._hysteresis_deck()),
+                ("response", self.script._response_deck()),
+            ):
+                self.script._run_corner(deck, pdk, "typical", 27.0, tag)
+        return decks
+
+    def _render(self) -> str:
+        results = {
+            (section, temp): {
+                "hysteresis": {"falling_v": 3.6, "rising_v": 3.9, "hysteresis_v": 0.3},
+                "response": {"response_s": 150e-9, "note": ""},
+            }
+            for section in self.script.SECTIONS
+            for temp in self.script.TEMPS
+        }
+        body, _ = self.script.build_record(
+            self.RECORD_ID,
+            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
+            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
+            "ngspice-47 : fake",
+            results,
+        )
+        return body
+
+    def _tolerance_line(self, body: str) -> str:
+        lines = [
+            line for line in body.splitlines() if line.startswith(self.LINE_PREFIX)
+        ]
+        self.assertEqual(len(lines), 1, body)
+        return lines[0]
+
+    def _assert_convention(
+        self, decks: dict[str, str], body: str, value: str, source: str
+    ) -> None:
+        """Each deck carries exactly one tolerance option; the record agrees."""
+        self.assertEqual(
+            {tag: self._tolerance_options(deck) for tag, deck in decks.items()},
+            {tag: [f".options reltol={value}"] for tag in ("hysteresis", "response")},
+        )
+        self.assertEqual(
+            self._tolerance_line(body),
+            f"{self.LINE_PREFIX}{value} ({source}, applied by hand -- see module "
+            "docstring)",
+        )
+
+    def test_both_decks_and_the_record_carry_the_harness_default(self) -> None:
+        self._assert_convention(
+            self._staged_decks(),
+            self._render(),
+            self.runner.DEFAULT_TRAN_RELTOL,
+            self.runner.RELTOL_SOURCE_DEFAULT,
+        )
+
+    def test_the_record_line_matches_the_newest_committed_record(self) -> None:
+        record = UvloRecordProseRendersTheRatifiedTargets._newest_record()
+        committed = [
+            line
+            for line in record.read_text().splitlines()
+            if line.startswith(self.LINE_PREFIX)
+        ]
+        self.assertEqual(
+            committed,
+            [self._tolerance_line(self._render())],
+            f"run_uvlo_trip.py no longer renders the transient-tolerance line as "
+            f"{record.name} states it. Either the rendering regressed (fix the "
+            "f-string -- the committed record is cited, append-only evidence and "
+            "does not move), or the harness default itself moved, in which case "
+            "the claim must be re-run and the superseding record is what this "
+            "pins against.",
+        )
+
+    def test_moving_the_canonical_default_moves_decks_and_record(self) -> None:
+        with mock.patch.object(
+            self.runner, "DEFAULT_TRAN_RELTOL", self.MOVED_VALUE
+        ), mock.patch.object(self.runner, "RELTOL_SOURCE_DEFAULT", self.MOVED_SOURCE):
+            self._assert_convention(
+                self._staged_decks(), self._render(), self.MOVED_VALUE, self.MOVED_SOURCE
+            )
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
