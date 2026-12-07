@@ -347,6 +347,13 @@ The record reports which tier each verdict came from: the limits column
 reads `min=0.5, stretch min=1`, and a failure at a stretch point is tagged
 `ipeak_sink_a min [stretch]=1 (got 0.875334)`.
 
+Both tiers of a check resolve through one function,
+`testbench.effective_limits(check, stretch)`, which returns the per-point
+`min`/`max` that apply at that tier. `report.evaluate_checks` calls it for
+the local evidence and the KLT drive generators call it for their requests
+(issue #733), so the rule above cannot be edited in one path and left behind
+in the other.
+
 `sim/test_harness_checks.py` pins this behavior (stdlib `unittest`, no PDK):
 
 ```bash

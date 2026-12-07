@@ -38,7 +38,7 @@ from .corners import DEFAULT_TEMPERATURES_C, PvtPoint, Rail, supply_points
 from .evidence_lint import _git
 from .pdk import Pdk
 from .runner import PointResult, effective_reltol
-from .testbench import Testbench
+from .testbench import Testbench, effective_limits
 
 #: Subdirectories of ``sim/<experiment-slug>/`` defined by ``sim/README.md``.
 TESTBENCH_DIR = "testbench"
@@ -210,12 +210,15 @@ def evaluate_checks(
     spec/gate-driver.md §3's two tiers -- "≥ 0.5 A, 1 A stretch" -- as two
     harness-enforced bounds instead of one loose bound covering both.
 
-    A ``stretch`` override that omits ``min`` or ``max`` falls back to the
-    nominal value for the omitted side, so a check may tighten just one side
-    at the stretch corner (e.g. only ``min`` for a current target) without
-    repeating the other. A parameter whose spec row has no stretch target at
-    all simply declares no ``stretch`` key and keeps its nominal bound
-    everywhere, stretch corner included.
+    How a check's two tiers resolve is :func:`testbench.effective_limits` --
+    the same function the KLT drive generators call for their requests, so
+    a record and its request grade the same numbers (issue #733). An
+    override that omits ``min`` or ``max`` inherits the nominal value for
+    that side, so a check may tighten just one side at the stretch corner
+    (e.g. only ``min`` for a current target) without repeating the other; a
+    side named ``null`` is unset at that tier. A parameter whose spec row
+    has no stretch target at all simply declares no ``stretch`` key and
+    keeps its nominal bound everywhere, stretch corner included.
 
     ``rails`` is required rather than defaulting to ``()`` on purpose: with
     no rails every point looks non-stretch, so a defaulted call would
@@ -224,38 +227,37 @@ def evaluate_checks(
     """
     failures: list[dict] = []
     for name, spec in checks.items():
-        low = spec.get("min")
-        high = spec.get("max")
-        stretch_spec = spec.get("stretch")
-        stretch_low = stretch_spec.get("min", low) if stretch_spec else None
-        stretch_high = stretch_spec.get("max", high) if stretch_spec else None
-        if low is not None or high is not None or stretch_spec:
+        # Both tiers resolve once per check; each point then reads its own.
+        nominal = effective_limits(spec, stretch=False)
+        stretched = effective_limits(spec, stretch=True)
+        has_override = bool(spec.get("stretch"))
+        if nominal or stretched:
             for result in results:
                 if result.status != "ok" or name not in result.measurements:
                     continue
                 value = result.measurements[name]
-                at_stretch = bool(stretch_spec) and is_stretch_point(result.point, rails)
-                point_low = stretch_low if at_stretch else low
-                point_high = stretch_high if at_stretch else high
+                at_stretch = has_override and is_stretch_point(result.point, rails)
+                low = (stretched if at_stretch else nominal).get("min")
+                high = (stretched if at_stretch else nominal).get("max")
                 bound = "stretch" if at_stretch else "nominal"
-                if point_low is not None and value < point_low:
+                if low is not None and value < low:
                     failures.append(
                         {
                             "measurement": name,
                             "kind": "min",
                             "bound": bound,
-                            "limit": point_low,
+                            "limit": low,
                             "value": value,
                             "at": result.point.corner_id,
                         }
                     )
-                if point_high is not None and value > point_high:
+                if high is not None and value > high:
                     failures.append(
                         {
                             "measurement": name,
                             "kind": "max",
                             "bound": bound,
-                            "limit": point_high,
+                            "limit": high,
                             "value": value,
                             "at": result.point.corner_id,
                         }
