@@ -48,8 +48,10 @@ writer are not restated here (issue #584): this script loads the sibling
 drive generator -- sim/gate-driver-core-drive-postlayout/klt/gen_requests.py,
 whose ``gen_requests`` basename collides with this file's own, hence the
 by-path importlib load rather than ``import gen_requests`` -- and passes the
-three 200 ns probes below as ``extra_measurements``, appended after the base
-set exactly where the committed request-*.json files carry them. The probes
+three 200 ns UVLO probes of sim/harness/klt_drive.py, shared with the
+schematic drive generator and named here for the flat extracted lockout node,
+as ``extra_measurements``, appended after the base set exactly where the
+committed request-*.json files carry them. The probes
 carry no ``limits``: the shared writer reads every bound, these three
 included, from this facet's own ../testbench/tb.json `checks` by name, so
 editing the manifest and regenerating is enough to move these four requests
@@ -60,9 +62,13 @@ still reproduces its committed request bytes and that the effective limits
 still equal the tb.json checks.
 """
 import importlib.util
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
+from harness.klt_drive import uvlo_probes  # noqa: E402
+
 SIBLING = (
     HERE.parents[1] / "gate-driver-core-drive-postlayout" / "klt" / "gen_requests.py"
 )
@@ -72,41 +78,8 @@ drive_postlayout = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(drive_postlayout)
 
 
-def uvlo_probes():
-    """The three 200 ns probes this facet adds to the sibling's base 20.
-
-    tb.json analyses: lockout_at_in_high / vout_at_in_high /
-    vdrv_at_in_high, mid-way through IN's first high pulse, decision record
-    0001 Decision 5 evidence: FIND-based, so they never go missing at a
-    UVLO-locked corner. Flat extracted name v(x3_lockout) in place of the
-    schematic's v(x3.lockout). Fields follow the committed request order
-    (name, unit, spice); the bounds are not written here -- the shared writer
-    grades each probe against this facet's own tb.json ``checks`` by name
-    (issue #686), which is where the three extra bounds live.
-    """
-    return [
-        {
-            "name": "uvlo_lockout_at_in_high",
-            "unit": "V",
-            "spice": (
-                ".meas tran uvlo_lockout_at_in_high FIND v(x3_lockout) AT=200n"
-            ),
-        },
-        {
-            "name": "uvlo_vout_at_in_high_v",
-            "unit": "V",
-            "spice": ".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=200n",
-        },
-        {
-            "name": "uvlo_vdrv_at_in_high_v",
-            "unit": "V",
-            "spice": ".meas tran uvlo_vdrv_at_in_high_v FIND v(VDD_DRV) AT=200n",
-        },
-    ]
-
-
 def main():
-    drive_postlayout.write_requests(HERE, uvlo_probes())
+    drive_postlayout.write_requests(HERE, uvlo_probes("x3_lockout"))
 
 
 if __name__ == "__main__":
