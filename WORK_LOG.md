@@ -11,6 +11,13 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #713**: fix: replace the hardcoded UVLO trip finding with a historical link
+- **PR #715**: fix(sim): drop the simulator-version conclusion from IN_DRV mismatch reports
+- **PR #720**: chore(ci): run tracked tests via run_tests.py and drop lint stage 5
+- **PR #723**: fix(sim): read schematic and PEX drive limits from the manifest
+
 ### 2026-12-06
 
 - **PR #710**: docs(roadmap): retire completed item 7 PEX investigations from Next
