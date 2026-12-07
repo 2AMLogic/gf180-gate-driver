@@ -13,6 +13,14 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-07
 
+- **PR #742**: refactor(sim): share the drive generators' UVLO probes in klt_drive
+- **PR #728**: refactor: share UVLO grading limits between the runner and KLT generator
+- **PR #729**: fix(sim): drop the fixed "inside the bound" clause from the inb, taper and IN_DRV verdict lines
+- **PR #730**: ci: run the .loom/hooks/tests suites by glob with a skip list and retire the partition checker
+- **Issue #741** (closed): Share the KLT drive generators' mid-pulse UVLO probes
+- **Issue #727** (closed): Share UVLO trip and response grading limits between the runner and KLT generator
+- **Issue #725** (closed): Drop the fixed "inside the bound" clause from the inb, taper and IN_DRV mismatch verdict lines
+- **Issue #717** (closed): Run the .loom/hooks/tests suites by glob with a skip list and retire the partition checker
 - **PR #724**: test(sim): derive request-generator outputs from the tracked tree
 - **PR #722**: feat(signoff): report tier-report drift as a bounded JSON diff
 - **PR #716**: chore(loom): resync installed Loom to v0.20.101
