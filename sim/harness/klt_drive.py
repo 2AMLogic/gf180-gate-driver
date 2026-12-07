@@ -5,20 +5,22 @@ import json
 
 from .corners import (
     CORNER_SETS,
+    DEFAULT_CORNER_SET,
     DEFAULT_RAILS,
     DEFAULT_TEMPERATURES_C,
     stretch_points,
     tied_supply_grid,
 )
-from .klt_request import DEFAULT_PROCESS_SET
 
 # The sweep grid of the unsharded drive requests (issue #731): the harness's
-# own default MOS corner set and temperatures, then its tied two-rail points
-# at the nominal rails and -- opted in -- at the 6 V stretch point. Defined
-# here once rather than restated per generator, so a grid change in
-# corners.py moves every unsharded request; the schematic item-5 shards and
-# the attribution corner keep their own corner selections.
-PROCESSES = CORNER_SETS[DEFAULT_PROCESS_SET]
+# own default corner set (``corners.DEFAULT_CORNER_SET``, the one definition
+# the UVLO envelope's ``process_entries`` and ``resolve_corners`` read, issue
+# #757) and temperatures, then its tied two-rail points at the nominal rails
+# and -- opted in -- at the 6 V stretch point. Defined here once rather than
+# restated per generator, so a grid change in corners.py moves every unsharded
+# request; the schematic item-5 shards and the attribution corner keep their
+# own corner selections.
+PROCESSES = CORNER_SETS[DEFAULT_CORNER_SET]
 TEMPS_C = DEFAULT_TEMPERATURES_C
 
 # The harness names each rail by its net (corners.Rail.name); the drive decks'
