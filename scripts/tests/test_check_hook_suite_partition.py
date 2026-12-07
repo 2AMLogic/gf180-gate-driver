@@ -135,7 +135,7 @@ class ParseTests(unittest.TestCase):
 
     def test_run_block_comment_lines_are_not_wired(self):
         # A commented-out bash line does not run anything, so it must not
-        # count as wired (same rule as lint.sh step 5/5).
+        # count as wired.
         part = parse(workflow(run=[A], extra_run=[f"# bash .loom/hooks/tests/{B}"]))
         self.assertEqual(part.wired, {A})
 
