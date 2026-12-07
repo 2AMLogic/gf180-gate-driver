@@ -1009,6 +1009,42 @@ class RecordBodyGoldenTests(unittest.TestCase):
             "sim/harness/script_helpers.py instead (#509)",
         )
 
+    # Issue #725: each transient runner's verdict sentence typed "inside ...
+    # with N mV of the bound still unspent" next to a verdict word computed
+    # from `within`, so an over-bound draw read "FAIL ... inside the bound".
+    # Only the `inb` goldens reach that branch (their fixture values sit over
+    # the rail); these pin the words rather than the bytes, so the FAIL branch
+    # is covered for `taper` and `indrv` too and a re-pinned golden cannot
+    # bring the clause back.
+    _OVER_BOUND_BUMP_V = 3.5
+
+    def _over_bound_render(self, key, measurement):
+        """`render(key, "clean", False)` with one draw pushed well over the bound."""
+        module = fixture.load_runner(key)
+        outcomes = fixture.build_outcomes(module, "clean")
+        outcomes[0].samples[0][1].measurements[measurement] += self._OVER_BOUND_BUMP_V
+        return fixture.render_outcomes(key, outcomes, False)
+
+    def _assert_over_bound_verdict_line_carries_no_conclusion(self, key, measurement):
+        text = self._over_bound_render(key, measurement)
+        verdict_line = next(line for line in text.splitlines() if "**Overall:" in line)
+        self.assertIn("**Overall: FAIL**", verdict_line)
+        for word in ("inside", "unspent", "absorbs"):
+            self.assertNotIn(word, verdict_line, f"{key}: {verdict_line}")
+        return text
+
+    def test_inb_over_bound_verdict_line_carries_no_conclusion(self):
+        self._assert_over_bound_verdict_line_carries_no_conclusion("inb", "vinb_max_v")
+
+    def test_taper_over_bound_verdict_line_carries_no_conclusion(self):
+        self._assert_over_bound_verdict_line_carries_no_conclusion("taper", "n3_max_v")
+
+    def test_indrv_over_bound_verdict_line_carries_no_conclusion(self):
+        text = self._assert_over_bound_verdict_line_carries_no_conclusion(
+            "indrv", "indrv_max_v"
+        )
+        self.assertNotIn("absorbs", text)
+
 
 class RonwNoConvergedDrawTests(unittest.TestCase):
     """What the `ronw` runner writes when the Monte Carlo campaign produced

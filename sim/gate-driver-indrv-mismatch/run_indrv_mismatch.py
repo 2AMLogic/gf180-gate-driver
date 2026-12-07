@@ -362,11 +362,10 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"spanning the full "
             f"process × temperature grid at the 6 V stretch rail, the worst "
             f"observed `IN_DRV` peak is **{campaign.sigfig(hi)} V "
-            f"(margin {_mv(margin)} mV)** at `{outcome.corner_id}`, inside "
+            f"(margin {_mv(margin)} mV)** at `{outcome.corner_id}`, against "
             f"`spec/gate-driver.md` §5 Exception 3's ratified "
             f"≤ {EXCEPTION3_BOUND_V * 1000:.0f} mV bound "
-            f"(margin ≥ −{EXCEPTION3_BOUND_V * 1000:.3f} mV) with "
-            f"{_mv(margin + EXCEPTION3_BOUND_V)} mV of the bound still unspent. "
+            f"(margin ≥ −{EXCEPTION3_BOUND_V * 1000:.3f} mV). "
             + campaign.verdict_control_tail(
                 control_ok=control_ok, worst_ref_delta=worst_ref_delta, ref_note=ref_note,
                 residual_clause=(
@@ -421,10 +420,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         f"{_mv(stats['worst_margin'])} mV of margin against the "
         f"≤ {EXCEPTION3_BOUND_V * 1000:.0f} mV "
         f"bound's −{EXCEPTION3_BOUND_V * 1000:.3f} mV, leaving "
-        f"{_mv(stats['worst_margin'] + EXCEPTION3_BOUND_V)} mV unspent — so "
-        f"the bound absorbs the measured mismatch spread with "
-        f"{abs((stats['worst_margin'] + EXCEPTION3_BOUND_V) / max(stats['sigma_max'], 1e-12)):.1f}σ "
-        f"of headroom beyond the worst observed draw."
+        f"{_mv(stats['worst_margin'] + EXCEPTION3_BOUND_V)} mV unspent."
     )
     if stats["worst_delta"] > 0.0:
         taper_ratio = (

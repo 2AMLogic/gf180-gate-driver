@@ -341,11 +341,10 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"spanning the full process × temperature grid at the 6 V "
             f"stretch rail, the worst observed taper-node peak is "
             f"**{campaign.sigfig(hi)} V (margin {_mv(margin)} mV)** at `{outcome.corner_id}` "
-            f"(node `{hi_node}`), inside `spec/gate-driver.md` §5 "
+            f"(node `{hi_node}`), against `spec/gate-driver.md` §5 "
             f"Exception 2's ratified ≤ {EXCEPTION2_BOUND_V * 1000:.0f} mV "
             f"bound (margin ≥ "
-            f"−{EXCEPTION2_BOUND_V * 1000:.3f} mV) with {_mv(margin + EXCEPTION2_BOUND_V)} mV of "
-            f"the bound still unspent. "
+            f"−{EXCEPTION2_BOUND_V * 1000:.3f} mV). "
             + campaign.verdict_control_tail(
                 control_ok=control_ok, worst_ref_delta=worst_ref_delta, ref_note=ref_note,
                 residual_clause=(
