@@ -56,6 +56,9 @@ sys.path.insert(0, str(HERE.parent))
 from harness import campaign as harness_campaign  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
 from harness import runner as harness_runner  # noqa: E402
+from harness.corners import CORNER_SETS  # noqa: E402
+from harness.corners import CORNERS  # noqa: E402
+from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
 from harness.script_helpers import fixed  # noqa: E402
 from harness.script_helpers import control_preamble as _control_preamble  # noqa: E402
@@ -63,22 +66,31 @@ from harness.script_helpers import corner_shim as _corner_shim  # noqa: E402
 from harness.script_helpers import parse_dc_tables as _parse_dc_tables  # noqa: E402
 from harness.script_helpers import range_verdict as _range_verdict  # noqa: E402
 from harness.script_helpers import run_ngspice as _run_ngspice  # noqa: E402
+from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
+from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
+from harness.uvlo_limits import RISING_RANGE  # noqa: E402
 
 # gf180mcu top-level MOS `.LIB` sections in sm141064.ngspice -- same five
 # names sim/harness/corners.py's module docstring confirms already bundle
 # the thick-oxide nfet_06v0/pfet_06v0 corner overlay this cell's devices use.
-SECTIONS = ["typical", "ff", "ss", "fs", "sf"]
-TEMPS = [-40.0, 27.0, 125.0]
+# Both axes are read off the harness (issue #745) so this sweep and the
+# `klt sim` requests cannot drift: the MOS section (`sections[0]`, the
+# MOS-first order corners.py documents) of each corner in the ordered `mos`
+# set, and the harness's default temperatures.
+SECTIONS = [CORNERS[name].sections[0] for name in CORNER_SETS["mos"]]
+TEMPS = list(DEFAULT_TEMPERATURES_C)
 
 DUT = HERE.parent.parent / "design" / "netlist" / "uvlo.spice"
 
-# decision record 0001 Decision 4/5 targets.
+# decision record 0001 Decision 4/5 targets. The three scored bounds --
+# FALLING_RANGE, RISING_RANGE, RESPONSE_MAX_S -- are harness/uvlo_limits.py's
+# (imported above), the same single definition the `klt sim` request generator
+# in klt/gen_requests.py grades its item-5 limits with (issue #727). The
+# typicals below are stated in the record prose only; nothing is graded
+# against them.
 FALLING_TYP = 3.6
-FALLING_RANGE = (3.3, 3.9)
 RISING_TYP = 3.9
-RISING_RANGE = (3.6, 4.2)
 HYST_TYP = 0.3
-RESPONSE_MAX_S = 500e-9
 
 # The Decision 4/5 paragraph every record of this claim opens its results
 # section with, rendered from the constants above instead of carrying a second

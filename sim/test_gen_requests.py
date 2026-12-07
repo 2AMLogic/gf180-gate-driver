@@ -53,6 +53,24 @@ generator already did), both drive manifests are mirrored into the sandbox,
 and a third drive test class edits a sandbox manifest, regenerates, and reads
 the bound back off the regenerated request.
 
+Issue #727 moved the three DR-0001 bounds both UVLO entry points score with
+(``FALLING_RANGE`` / ``RISING_RANGE`` / ``RESPONSE_MAX_S``) into the
+constants-only ``harness/uvlo_limits.py``, imported by the runner and the trip
+generator alike. A fourth UVLO check class pins the import itself -- the
+runner's names are the shared module's own objects, the generator's requests
+carry the shared values, and neither entry point re-types a bound -- because
+until then the committed-byte comparison alone was what held two separate
+literal copies in agreement.
+
+Issue #745 moved the two sweep axes both UVLO entry points traverse onto
+``harness/corners.py``: ``run_uvlo_trip.py`` had re-typed the five MOS
+``.lib`` sections and the three temperatures, ``klt/gen_requests.py`` re-typed
+the temperatures again, and the reference-study generator's default grid
+follows that copy. A fifth UVLO check class pins the read -- the runner's
+tables are the harness module's own objects, both entry points' axes equal the
+harness's, the runner hands exactly those to its campaign, and neither entry
+point re-types an axis.
+
 Issue #718 turned the claim above -- every committed request file under
 ``sim/*/klt/`` is pinned here -- from a hand-list into a check. The committed
 requests a generator owns are no longer typed out beside ``SCRIPTS``: they are
@@ -61,6 +79,11 @@ directory, and the generator must write exactly that set in its sandbox. A
 request a generator writes but nobody commits fails, so does a committed request
 its generator no longer writes, and so does a ``request-*.json`` tracked under
 ``sim/`` beside no generator in ``SCRIPTS``.
+
+Issue #737 reads back, off the committed startup requests, the measurement
+parity the reference-study generator now builds in: its settled core-alive row
+and its two below-window output checks are each one definition, so every
+stimulus that carries the row carries the same one.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -78,6 +101,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -193,15 +217,103 @@ def _load_drive_postlayout_generator():
     The module the ``PostlayoutDriveGeneratorsReadTheirManifests`` refusal
     test calls in-process (its ``klt/`` directory is not a package, and its
     ``gen_requests`` basename is shared with the other generators). It is
-    stdlib-only at import time -- ``harness.klt_request`` and
-    ``harness.klt_drive`` pull in no PDK, no ``klt``, no ngspice -- so this
-    stays a PDK-free test.
+    stdlib-only at import time -- ``harness.klt_request``,
+    ``harness.klt_drive`` and ``harness.testbench`` pull in no PDK, no
+    ``klt``, no ngspice -- so this stays a PDK-free test.
     """
     path = SIM / "gate-driver-core-drive-postlayout" / "klt" / "gen_requests.py"
     spec = importlib.util.spec_from_file_location("drive_postlayout_gen_for_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _load_drive_schematic_generator():
+    """Import ``sim/gate-driver-core-drive-with-uvlo/klt/gen_requests.py`` by path.
+
+    Same reasoning as ``_load_drive_postlayout_generator``: its ``klt/``
+    directory is not a package, its ``gen_requests`` basename is shared with
+    the other generators, and it is stdlib-only at import time.
+    """
+    path = SIM / "gate-driver-core-drive-with-uvlo" / "klt" / "gen_requests.py"
+    spec = importlib.util.spec_from_file_location("drive_schematic_gen_for_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_harness_uvlo_limits():
+    """Import ``harness.uvlo_limits`` the way both UVLO entry points do.
+
+    Through ``sys.path`` rather than by file location -- the runner and the
+    trip generator each insert ``sim/`` and import the submodule -- so the
+    test holds the very module object their names were bound from. The module
+    is constants-only, so this stays a PDK-free test.
+    """
+    if str(SIM) not in sys.path:
+        sys.path.insert(0, str(SIM))
+    return importlib.import_module("harness.uvlo_limits")
+
+
+def _load_harness_corners():
+    """Import ``harness.corners`` the way the UVLO runner does.
+
+    Through ``sys.path`` like ``_load_harness_uvlo_limits``, so the test holds
+    the very module object the runner's corner tables were bound from. The
+    module is constants-only, so this stays a PDK-free test.
+    """
+    if str(SIM) not in sys.path:
+        sys.path.insert(0, str(SIM))
+    return importlib.import_module("harness.corners")
+
+
+def _load_startup_generator():
+    """Import ``sim/uvlo-reference-study/klt/gen_startup_requests.py`` by path.
+
+    Its ``klt/`` directory is not a package, and it loads the trip generator
+    from its sibling testbench's ``klt/`` by path itself (issue #624). Both
+    are stdlib-only at import time, so this stays a PDK-free test.
+    """
+    path = STARTUP_KLT / "gen_startup_requests.py"
+    spec = importlib.util.spec_from_file_location("uvlo_startup_gen_for_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_uvlo_trip_generator():
+    """Import ``sim/uvlo-trip-verification/klt/gen_requests.py`` by path.
+
+    In-process for ``UvloGradingLimitsHaveOneDefinition``: its ``klt/``
+    directory is not a package and its ``gen_requests`` basename is shared
+    with the other generators. It is stdlib-only at import time --
+    ``harness.klt_request`` and ``harness.uvlo_limits`` pull in no PDK, no
+    ``klt``, no ngspice -- so this stays a PDK-free test.
+    """
+    path = UVLO_KLT / "gen_requests.py"
+    spec = importlib.util.spec_from_file_location("uvlo_trip_gen_for_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_WINDOW = re.compile(r"FROM=\S+ TO=\S+")
+
+# The startup stimuli that grade the below-window output state: the two
+# stuck rails below the window, the 2.0 V dead-init case and its MKICK-deleted
+# negative control (issue #737).
+STARTUP_BELOW_WINDOW_REQUESTS = {
+    "request-startup-hold-2v0.json",
+    "request-startup-hold-3v0.json",
+    "request-startup-deadinit-2v0.json",
+    "request-startup-deadinit-2v0-nokick.json",
+}
+
+
+def _without_window(row: dict) -> dict:
+    """A measurement row with its observation window blanked, so two rows
+    that differ only in when they look compare equal."""
+    return {**row, "spice": _WINDOW.sub("FROM=* TO=*", row["spice"])}
 
 
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
@@ -446,13 +558,16 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
 class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
     """The UVLO requests still score what ``run_uvlo_trip.py`` scores.
 
-    ``uvlo-trip-verification/klt/gen_requests.py``'s docstring says its bounds are
-    the ones ``../run_uvlo_trip.py`` grades against, but they are re-typed
-    literals: ``klt`` wants plain numbers in ``limits`` and in the ``.meas``
-    strings, and importing the harness script into a PDK-free generator would be a
-    far bigger dependency than the four numbers are worth (issue #441 step 2).
-    This is the equality check that stands in for that import -- read off the
-    committed requests, which are what the sign-off grader actually sees.
+    ``uvlo-trip-verification/klt/gen_requests.py``'s bounds are the ones
+    ``../run_uvlo_trip.py`` grades against. Since issue #727 both import the
+    three scored bounds from ``harness/uvlo_limits.py`` instead of each
+    re-typing them (``klt`` wants plain numbers in ``limits`` and in the
+    ``.meas`` strings, which is why the generator derives its ``{"min",
+    "max"}`` dicts from the shared tuples rather than serializing them).
+    Before that they were two sets of literals that agreed only because this
+    class compared them. It stays as the byte-side half of the check -- read
+    off the committed requests, which are what the sign-off grader actually
+    sees -- while ``UvloGradingLimitsHaveOneDefinition`` pins the import.
 
     ``uvlo-reference-study/klt/gen_startup_requests.py`` (issue #556) grades the
     DR-0024 startup grid against the same ratified falling-trip floor, lockout
@@ -549,6 +664,264 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
             self.assertEqual(
                 request["corners"]["temperature_c"], self.script.TEMPS
             )
+
+
+class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
+    """The runner and the KLT generator grade against the same three objects.
+
+    Issue #727: ``run_uvlo_trip.py`` and ``klt/gen_requests.py`` each carried
+    a literal copy of DR-0001's scored bounds and agreed only because
+    ``UvloRequestsRestateTheHarnessScript`` compared the committed request
+    bytes with the runner's constants -- a check that fires after the two
+    sources have already diverged. Both now import ``harness/uvlo_limits.py``.
+    That class stays as the byte-side half; this one pins the structure: the
+    runner's names *are* the shared module's objects, the generator's requests
+    carry the shared values, and neither entry point re-types a bound.
+    """
+
+    GRADED = ("FALLING_RANGE", "RISING_RANGE", "RESPONSE_MAX_S")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.limits = _load_harness_uvlo_limits()
+        cls.script = _load_run_uvlo_trip()
+        cls.gen = _load_uvlo_trip_generator()
+
+    def test_runner_binds_the_shared_module(self) -> None:
+        """``is``, not ``==``: a re-typed ``3.3`` would compare equal."""
+        for name in self.GRADED:
+            self.assertIs(
+                getattr(self.script, name),
+                getattr(self.limits, name),
+                f"run_uvlo_trip.py's {name} is not harness/uvlo_limits.py's "
+                "own object; import it rather than defining it",
+            )
+
+    def test_generator_grades_with_the_shared_module(self) -> None:
+        falling_lo, falling_hi = self.limits.FALLING_RANGE
+        rising_lo, rising_hi = self.limits.RISING_RANGE
+        trip = {
+            m["name"]: m["limits"]
+            for m in self.gen.trip()["measurements"]
+            if "limits" in m
+        }
+        self.assertEqual(trip["falling_trip_v"], {"min": falling_lo, "max": falling_hi})
+        self.assertEqual(trip["rising_trip_v"], {"min": rising_lo, "max": rising_hi})
+        response = [m["limits"] for m in self.gen.response()["measurements"]]
+        self.assertEqual(response, [{"max": self.limits.RESPONSE_MAX_S}])
+
+    def test_no_entry_point_re_types_a_graded_bound(self) -> None:
+        """Asserted over the source, where a re-typed figure is visible.
+
+        At run time ``{"min": 3.3}`` and ``{"min": FALLING_RANGE[0]}`` are the
+        same float, so the two checks above cannot tell a derived bound from a
+        re-typed one that happens to agree today -- the second source of truth
+        this issue exists to remove.
+        """
+        runner = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
+        self.assertIsNone(
+            re.search(r"(?m)^\s*(?:FALLING_RANGE|RISING_RANGE|RESPONSE_MAX_S)\s*=", runner),
+            "run_uvlo_trip.py assigns a graded bound of its own; it is "
+            "harness/uvlo_limits.py's to define",
+        )
+        generator = (UVLO_KLT / "gen_requests.py").read_text()
+        for name in ("FALLING_LIMITS", "RISING_LIMITS"):
+            _, sep, after = generator.partition(f"{name} = ")
+            self.assertTrue(sep, f"could not locate the {name} assignment")
+            self.assertIsNone(
+                re.search(r"(?<!\[)\d", after.partition("\n")[0]),
+                f"{name} re-types a bound; derive it from harness/uvlo_limits.py",
+            )
+        self.assertIsNone(
+            re.search(r'"limits"\s*:\s*\{[^}]*\d', generator),
+            "a measurement's limits re-type a bound; read it from "
+            "harness/uvlo_limits.py",
+        )
+
+
+class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
+    """The runner and the KLT generators sweep the harness's own two axes.
+
+    Issue #745: ``run_uvlo_trip.py`` re-typed the five MOS ``.lib`` section
+    names and the three temperatures, and ``klt/gen_requests.py`` re-typed the
+    temperatures again -- with ``uvlo-reference-study/klt/gen_startup_requests.py``'s
+    default grid following the generator's ``TEMPS``. All of them agreed with
+    ``harness/corners.py`` only because nobody had yet edited one copy, and an
+    edit to either would have silently changed which corners the standalone
+    or the sign-off path exercised. Both entry points now read the axes off
+    the harness: the process axis as the MOS section of each corner in the
+    ordered ``mos`` set, the temperature axis as ``DEFAULT_TEMPERATURES_C``.
+    This class pins the structure -- the runner's tables are the harness
+    module's own objects, both entry points' axes equal the harness's, the
+    runner hands exactly those to its campaign, and neither entry point
+    re-types an axis -- while the committed-byte comparison still pins the
+    rendered requests.
+    """
+
+    # What every committed record and request was measured over: the order is
+    # the one the records' corner ids (`typical_-40c_nosupply`, ...) carry.
+    SECTIONS = ["typical", "ff", "ss", "fs", "sf"]
+    TEMPS = [-40.0, 27.0, 125.0]
+    # The harness name each axis assignment must read, per entry point.
+    HARNESS_NAME = {"SECTIONS": "CORNERS", "TEMPS": "DEFAULT_TEMPERATURES_C"}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.corners = _load_harness_corners()
+        cls.script = _load_run_uvlo_trip()
+        cls.gen = _load_uvlo_trip_generator()
+
+    def test_runner_binds_the_harness_corner_tables(self) -> None:
+        """``is``, not ``==``: a re-typed table would compare equal."""
+        for name in ("CORNERS", "CORNER_SETS", "DEFAULT_TEMPERATURES_C"):
+            self.assertIs(
+                getattr(self.script, name),
+                getattr(self.corners, name),
+                f"run_uvlo_trip.py's {name} is not harness/corners.py's own "
+                "object; import it rather than defining it",
+            )
+        self.assertIs(
+            self.gen.DEFAULT_TEMPERATURES_C, self.corners.DEFAULT_TEMPERATURES_C
+        )
+
+    def test_process_axis_is_the_mos_section_of_each_mos_corner(self) -> None:
+        """``sections[0]`` -- the MOS-first order the harness documents -- of
+        every corner in the ordered ``mos`` set: the standalone deck varies
+        the devices, not the passives the full bundles also carry."""
+        mos = self.corners.CORNER_SETS["mos"]
+        self.assertEqual(
+            self.script.SECTIONS,
+            [self.corners.CORNERS[name].sections[0] for name in mos],
+        )
+        self.assertEqual(self.script.SECTIONS, self.SECTIONS)
+        # ... and the sign-off requests name the same five corners, so the
+        # standalone record and the graded request cover one grid.
+        process = self.gen.trip()["corners"]["process"]
+        self.assertEqual([entry["name"] for entry in process], list(mos))
+        self.assertEqual(
+            [entry["sections"][0] for entry in process], self.script.SECTIONS
+        )
+
+    def test_temperature_axis_is_the_harness_default_in_both_entry_points(self) -> None:
+        self.assertEqual(self.corners.DEFAULT_TEMPERATURES_C, tuple(self.TEMPS))
+        for temps in (self.script.TEMPS, self.gen.TEMPS):
+            self.assertEqual(temps, self.TEMPS)
+            self.assertEqual(tuple(temps), self.corners.DEFAULT_TEMPERATURES_C)
+
+    def test_runner_hands_the_harness_axes_to_its_campaign(self) -> None:
+        """What reaches ``campaign.run_device_main`` is the ordered pair of
+        axes, unchanged by the read."""
+        captured: dict = {}
+
+        def fake(**kwargs) -> int:
+            captured.update(kwargs)
+            return 0
+
+        with mock.patch.object(self.script.harness_campaign, "run_device_main", fake):
+            self.assertEqual(self.script.main(), 0)
+        self.assertEqual(captured["process_corners"], self.SECTIONS)
+        self.assertEqual(captured["temperatures_c"], self.TEMPS)
+
+    def test_startup_generator_follows_the_trip_generator_and_can_override(self) -> None:
+        """``gen_startup_requests.py`` binds ``TEMPS`` to the trip generator's
+        export (the default grid follows the harness through it) and its
+        explicit per-request ``temps`` still replaces the axis."""
+        startup = _load_startup_generator()
+        self.assertIs(startup.TEMPS, startup.uvlo_gen.TEMPS)
+        self.assertEqual(startup.TEMPS, self.TEMPS)
+        analysis = {"kind": "op", "args": ""}
+        default = startup.base("body.spice", analysis, [])
+        self.assertEqual(default["corners"]["temperature_c"], self.TEMPS)
+        override = startup.base("body.spice", analysis, [], temps=[27.0])
+        self.assertEqual(override["corners"]["temperature_c"], [27.0])
+
+    def test_no_entry_point_re_types_an_axis(self) -> None:
+        """Asserted over the source, where a re-typed axis is visible.
+
+        At run time ``["typical", "ff", "ss", "fs", "sf"]`` and
+        ``[-40.0, 27.0, 125.0]`` compare equal to the derived lists, so the
+        checks above cannot tell a derived axis from a re-typed one that
+        happens to agree today -- the second source of truth this issue
+        exists to remove.
+        """
+        runner = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
+        generator = (UVLO_KLT / "gen_requests.py").read_text()
+        for name, source, axes in (
+            ("run_uvlo_trip.py", runner, ("SECTIONS", "TEMPS")),
+            ("klt/gen_requests.py", generator, ("TEMPS",)),
+        ):
+            for axis in axes:
+                _, sep, after = source.partition(f"{axis} = ")
+                self.assertTrue(sep, f"could not locate {name}'s {axis} assignment")
+                rhs = after.partition("\n")[0]
+                self.assertIn(
+                    self.HARNESS_NAME[axis],
+                    rhs,
+                    f"{name}'s {axis} does not read harness/corners.py; it is "
+                    "the harness's to define",
+                )
+                # A digit not behind ``[``: ``sections[0]`` indexes, it does
+                # not re-type a temperature.
+                self.assertIsNone(
+                    re.search(r"(?<!\[)\d", rhs),
+                    f"{name}'s {axis} re-types an axis; it is harness/corners.py's "
+                    "to define",
+                )
+
+
+class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
+    """The DR-0024 startup grid's repeated measurements stay one definition.
+
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` builds the settled
+    core-alive row (``nvref_settled``) and the below-window output checks
+    (``lockout_min``, ``out_max``) from one helper each (issue #737), so an
+    edit to a shared expression or its metadata reaches every stimulus that
+    carries the row -- the graded dead-init case and its MKICK-deleted
+    negative control included, not just the stuck-rail holds. The
+    byte-for-byte pin above holds that only while the committed bytes stand
+    still; this reads the parity off the committed requests, so it survives
+    a deliberate re-pin.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.startup = {
+            path.name: json.loads(path.read_text())
+            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        }
+
+    def _rows_named(self, name: str) -> dict[str, list[dict]]:
+        """The window-blanked rows called ``name``, per startup request."""
+        return {
+            request: [
+                _without_window(row)
+                for row in req["measurements"]
+                if row["name"] == name
+            ]
+            for request, req in self.startup.items()
+        }
+
+    def test_the_core_alive_row_is_one_definition(self) -> None:
+        """Every stimulus carries exactly one, differing only in its window."""
+        rows = self._rows_named("nvref_settled")
+        self.assertEqual(len(rows), 12)
+        for request, found in rows.items():
+            self.assertEqual(len(found), 1, request)
+        reference = rows["request-startup-ramp-slow.json"][0]
+        for request, found in rows.items():
+            self.assertEqual(found[0], reference, request)
+
+    def test_the_below_window_checks_are_one_definition(self) -> None:
+        """The stuck-rail holds, the graded dead-init case and its negative
+        control carry the same rows, and no other stimulus carries them."""
+        for name in ("lockout_min", "out_max"):
+            rows = self._rows_named(name)
+            carrying = {request for request, found in rows.items() if found}
+            self.assertEqual(carrying, STARTUP_BELOW_WINDOW_REQUESTS, name)
+            reference = rows["request-startup-hold-2v0.json"][0]
+            for request in sorted(carrying):
+                self.assertEqual(len(rows[request]), 1, (name, request))
+                self.assertEqual(rows[request][0], reference, (name, request))
 
 
 class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
@@ -1265,6 +1638,28 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
                 }
                 with self.assertRaises(SystemExit):
                     gen.measurements(tb, False, [probe])
+
+
+class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
+    """Both drive generators resolve bounds with the harness's one function (#733).
+
+    ``PostlayoutDriveRequestsMatchTheirManifests`` restates the inheritance
+    rule on purpose, as an oracle for the committed bytes. This pins the
+    structure behind it: the schematic and post-layout drive generators call
+    ``harness.testbench.effective_limits`` -- the very object
+    ``report.evaluate_checks`` imports to judge the local evidence -- so one
+    edit to the rule moves a request and its record together.
+    """
+
+    def test_both_generators_and_the_evaluator_import_one_resolver(self) -> None:
+        sys.path.insert(0, str(SIM))  # sim/, for the harness package
+        from harness import report
+        from harness import testbench as tb_mod
+
+        resolver = tb_mod.effective_limits
+        self.assertIs(report.effective_limits, resolver)
+        self.assertIs(_load_drive_schematic_generator().effective_limits, resolver)
+        self.assertIs(_load_drive_postlayout_generator().effective_limits, resolver)
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):

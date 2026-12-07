@@ -12,7 +12,10 @@ The union of the shards is exactly the original 45 nominal + 15 stretch corners.
 Writes request-nominal-*.json (the +/-10 % tied-rail matrix, TARGET bounds) and
 request-stretch-*.json (the 6 V stretch rail, STRETCH bounds for the rows that
 have one). The drive bounds come from ../testbench/tb.json at the request's
-tier. Two decision records override a single bound on their respective shards:
+tier, read through harness.testbench.effective_limits -- the resolver the
+harness evaluator grades local results with, so a request and its record read
+a check the same way (issue #733). Two decision records override a single
+bound on their respective shards:
 
   * DR-0016: stretch ipeak_sink_a >= 0.85 A (not 1.0 A) at ss_125c and sf_125c
     (request-stretch-hot-slow.json).
@@ -26,9 +29,10 @@ have no ratified exception (issue #378).
 The process axis and the engine/models/batch/options envelope are not defined
 here: both come from sim/harness/klt_request.py, which derives the five MOS
 corner bundles from the harness's own corners.CORNERS (issue #441). Only what
-is specific to this testbench -- netlist, analysis, UVLO probes, the sharded
-corner matrices -- lives in this file. sim/test_gen_requests.py pins that every
-generator still reproduces its committed request bytes.
+is specific to this testbench -- netlist, analysis, which of the shared UVLO
+probes it samples, the sharded corner matrices -- lives in this file.
+sim/test_gen_requests.py pins that every generator still reproduces its
+committed request bytes.
 """
 import json
 import sys
@@ -37,7 +41,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_request  # noqa: E402
-from harness.klt_drive import drive_measurement_rows, effective_limits, manifest  # noqa: E402
+from harness.klt_drive import drive_measurement_rows, manifest, uvlo_probes  # noqa: E402
+from harness.testbench import effective_limits  # noqa: E402
 
 
 def measurements(tier, overrides):
@@ -55,18 +60,8 @@ def measurements(tier, overrides):
     # UVLO end-to-end behaviour (decision record 0001 Decision 5): reported, not
     # graded -- the harness record scores these informational too, and the UVLO
     # trip points are an open finding (spec Sec.5, DR-0018), not a ratified bound.
-    return rows + [
-        {
-            "name": "uvlo_lockout_at_in_high",
-            "unit": "V",
-            "spice": ".meas tran uvlo_lockout_at_in_high FIND v(x3.lockout) AT=200n",
-        },
-        {
-            "name": "uvlo_vout_at_in_high_v",
-            "unit": "V",
-            "spice": ".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=200n",
-        },
-    ]
+    # The schematic requests sample lockout and OUT, not VDD_DRV.
+    return rows + uvlo_probes("x3.lockout")[:2]
 
 
 def pex_measurements(probes):
