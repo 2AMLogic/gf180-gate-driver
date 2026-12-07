@@ -40,7 +40,7 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
-| `sim/harness/README.md` | `sha256:0e8703072d4f648575eafe1426d7eaa81e8db51e8af663aa94d531f8f9184a78` |
+| `sim/harness/README.md` | `sha256:6dd11303b877670dc2baccf32c5e0dfc6ffed610f305d8a0b65c9b72c9658005` |
 | `layout/README.md` | `sha256:bdd049a1f2f46b581ae4a2a47a59784a32667b06e009e21fef559231a54c3608` |
 | `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
 
@@ -1796,6 +1796,22 @@ restates the DR-0001 Decisions 4-5 bounds by name only, so no spec text,
 `tb.json` bound or verdict figure was edited. No simulation, netlisting or
 layout flow was run for this re-audit. The `sim/harness/README.md` row in
 the reproduction table above moves from `60e0ae0e...` to `0e870307...`,
+matching `sha256sum sim/harness/README.md` at this head; the envelope's
+member rows were re-attested with the CI-pinned klt (`33df0b12`). No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #733 (2026-12-07)
+
+At the issue-#733 branch head, `sim/harness/README.md` gained one paragraph in
+the stretch-tier section naming `testbench.effective_limits(check, stretch)`,
+the single function through which `report.evaluate_checks` and the KLT drive
+generators resolve a check's per-point `min`/`max`. I read the diff. No link
+target the README relies on moved, and no claim the README makes about what
+the block is changed; the paragraph describes the resolver the PR introduces
+and restates the existing stretch-tier rule by reference, so no spec text,
+`tb.json` bound or verdict figure was edited. No simulation, netlisting or
+layout flow was run for this re-audit. The `sim/harness/README.md` row in
+the reproduction table above moves from `0e870307...` to `6dd11303...`,
 matching `sha256sum sim/harness/README.md` at this head; the envelope's
 member rows were re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
