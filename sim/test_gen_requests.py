@@ -332,166 +332,103 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     return tmp
 
 
-def _load_run_uvlo_trip():
-    """Import ``sim/uvlo-trip-verification/run_uvlo_trip.py`` by path.
+def _load_by_path(path: pathlib.Path, name: str):
+    """Import the script at ``path`` by file location, as ``name``.
 
-    Its directory is not a package and its basename is not importable from
-    ``sim/``, so a file-location loader is the way in. It is stdlib-only at
-    import time (it locates the PDK lazily, inside ``main()``), so this stays a
-    PDK-free test.
+    None is importable by name: each sits in a directory that is not a
+    package, and ``gen_requests`` is a basename several generators share, so
+    each is loaded under a module name of its own. A fresh module object on
+    every call, never a cached one -- tests patch ``harness.uvlo_levels``
+    and re-load a generator to read what it binds. Each is stdlib-only at
+    import time, so this stays a PDK-free test.
     """
-    path = SIM / "uvlo-trip-verification" / "run_uvlo_trip.py"
-    spec = importlib.util.spec_from_file_location("run_uvlo_trip_for_test", path)
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def _load_postlayout_drive_generator(slug: str):
-    """Import ``sim/<slug>/klt/gen_requests.py`` by path, for ``slug`` one of
-    ``POSTLAYOUT_DRIVE_FACETS`` -- the two post-layout drive CLIs.
+def _load_harness(name: str):
+    """Import ``harness.<name>`` the way the entry points do.
 
-    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` calls them in-process
-    to compare the names they bind with ``harness.klt_drive``'s own objects
-    (their ``klt/`` directory is not a package, and their ``gen_requests``
-    basename is shared with the other generators). They import the four-file
-    writer from that module and load no other generator (issue #760). They
-    are stdlib-only at import time -- ``harness.klt_drive`` and the modules
-    it reads pull in no PDK, no ``klt``, no ngspice -- so this stays a
-    PDK-free test.
-    """
-    path = SIM / slug / "klt" / "gen_requests.py"
-    spec = importlib.util.spec_from_file_location("postlayout_drive_gen_for_test", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _load_drive_schematic_generator():
-    """Import ``sim/gate-driver-core-drive-with-uvlo/klt/gen_requests.py`` by path.
-
-    Its ``klt/`` directory is not a package, its ``gen_requests`` basename is
-    shared with the other generators, and it is stdlib-only at import time.
-    """
-    path = SIM / "gate-driver-core-drive-with-uvlo" / "klt" / "gen_requests.py"
-    spec = importlib.util.spec_from_file_location("drive_schematic_gen_for_test", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _load_harness_uvlo_limits():
-    """Import ``harness.uvlo_limits`` the way both UVLO entry points do.
-
-    Through ``sys.path`` rather than by file location -- the runner and the
-    trip generator each insert ``sim/`` and import the submodule -- so the
-    test holds the very module object their names were bound from. The module
-    is constants-only, so this stays a PDK-free test.
-    """
-    if str(SIM) not in sys.path:
-        sys.path.insert(0, str(SIM))
-    return importlib.import_module("harness.uvlo_limits")
-
-
-def _load_harness_corners():
-    """Import ``harness.corners`` the way the UVLO runner does.
-
-    Through ``sys.path`` like ``_load_harness_uvlo_limits``, so the test holds
-    the very module object the runner's corner tables were bound from. The
-    module is constants-only, so this stays a PDK-free test.
-    """
-    if str(SIM) not in sys.path:
-        sys.path.insert(0, str(SIM))
-    return importlib.import_module("harness.corners")
-
-
-def _load_uvlo_trip_generator():
-    """Import ``sim/uvlo-trip-verification/klt/gen_requests.py`` by path.
-
-    In-process for ``UvloGradingLimitsHaveOneDefinition``: its ``klt/``
-    directory is not a package and its ``gen_requests`` basename is shared
-    with the other generators. It is stdlib-only at import time --
-    ``harness.klt_uvlo`` and the constants-only modules it reads pull in no
-    PDK, no ``klt``, no ngspice -- so this stays a PDK-free test.
-    """
-    path = UVLO_KLT / "gen_requests.py"
-    spec = importlib.util.spec_from_file_location("uvlo_trip_gen_for_test", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _load_harness_uvlo_levels():
-    """Import ``harness.uvlo_levels`` the way both UVLO entry points do.
-
-    Through ``sys.path`` like ``_load_harness_uvlo_limits``, so the test holds
-    the very module object the entry points' names were bound from -- and the
-    one ``UvloMeasurementLevelsHaveOneDefinition`` replaces the levels on before
-    re-loading them. Constants-only, so this stays a PDK-free test.
-    """
-    if str(SIM) not in sys.path:
-        sys.path.insert(0, str(SIM))
-    return importlib.import_module("harness.uvlo_levels")
-
-
-def _load_harness_uvlo_transient():
-    """Import ``harness.uvlo_transient`` the way the UVLO entry points do.
-
-    Through ``sys.path`` like ``_load_harness_uvlo_levels``, so the test holds
-    the very module object the entry points' names were bound from -- and the
-    one ``UvloTransientArgumentsHaveOneDefinition`` patches before re-loading
-    the runner. Constants-only, so this stays a PDK-free test.
-    """
-    if str(SIM) not in sys.path:
-        sys.path.insert(0, str(SIM))
-    return importlib.import_module("harness.uvlo_transient")
-
-
-def _load_harness_klt_uvlo():
-    """Import ``harness.klt_uvlo`` the way both UVLO generators do.
-
-    Through ``sys.path`` like ``_load_harness_uvlo_limits``, so the test holds
-    the very module object the generators' ``trip`` / ``base`` were bound from
-    -- and the one ``UvloMeasurementLevelsHaveOneDefinition`` re-loads, under
-    its patched levels, before the generators that import it. It reads only
-    ``corners``, ``klt_request`` and the three constants-only UVLO modules, so
+    Each inserts ``sim/`` into ``sys.path`` and imports the submodule, so
+    this is the ``sys.modules``-cached object the entry points' names were
+    bound from -- never a fresh copy -- and the one a test patches before
+    re-loading the dependents. Each is constants-only or stdlib-only, so
     this stays a PDK-free test.
     """
     if str(SIM) not in sys.path:
         sys.path.insert(0, str(SIM))
-    return importlib.import_module("harness.klt_uvlo")
+    return importlib.import_module(f"harness.{name}")
+
+
+def _load_run_uvlo_trip():
+    """Locates the PDK lazily, inside ``main()``, so importing it is
+    PDK-free."""
+    return _load_by_path(
+        SIM / "uvlo-trip-verification" / "run_uvlo_trip.py", "run_uvlo_trip_for_test"
+    )
+
+
+def _load_postlayout_drive_generator(slug: str):
+    """The post-layout drive CLI ``sim/<slug>/klt/gen_requests.py``, for
+    ``slug`` one of ``POSTLAYOUT_DRIVE_FACETS``."""
+    return _load_by_path(
+        SIM / slug / "klt" / "gen_requests.py", "postlayout_drive_gen_for_test"
+    )
+
+
+def _load_drive_schematic_generator():
+    return _load_by_path(
+        SIM / "gate-driver-core-drive-with-uvlo" / "klt" / "gen_requests.py",
+        "drive_schematic_gen_for_test",
+    )
+
+
+def _load_harness_uvlo_limits():
+    return _load_harness("uvlo_limits")
+
+
+def _load_harness_corners():
+    return _load_harness("corners")
+
+
+def _load_uvlo_trip_generator():
+    return _load_by_path(UVLO_KLT / "gen_requests.py", "uvlo_trip_gen_for_test")
+
+
+def _load_harness_uvlo_levels():
+    """The module ``UvloMeasurementLevelsHaveOneDefinition`` replaces the
+    levels on before re-loading the entry points."""
+    return _load_harness("uvlo_levels")
+
+
+def _load_harness_uvlo_transient():
+    """The module ``UvloTransientArgumentsHaveOneDefinition`` patches before
+    re-loading the runner."""
+    return _load_harness("uvlo_transient")
+
+
+def _load_harness_klt_uvlo():
+    """The generators bind ``trip`` / ``base`` from this object, which
+    ``UvloMeasurementLevelsHaveOneDefinition`` re-loads under its patched
+    levels before the generators that import it."""
+    return _load_harness("klt_uvlo")
 
 
 def _load_harness_klt_drive():
-    """Import ``harness.klt_drive`` the way both post-layout drive CLIs do.
-
-    Through ``sys.path`` like ``_load_harness_uvlo_limits``, so the test holds
-    the very module object their ``write_requests`` was bound from -- and the
-    one ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` compares the CLIs'
-    names against. The builder tests call its ``measurements``, ``request`` and
-    ``transient_analysis`` directly: the assembly the plain CLI used to own
-    (issues #686 and #761) is this module's now (issue #760). It reads only
-    ``corners``, ``klt_request`` and the stdlib-only ``testbench``, so this
-    stays a PDK-free test.
-    """
-    if str(SIM) not in sys.path:
-        sys.path.insert(0, str(SIM))
-    return importlib.import_module("harness.klt_drive")
+    """The CLIs bind ``write_requests`` from this object, the one
+    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` compares their names
+    against."""
+    return _load_harness("klt_drive")
 
 
 def _load_startup_generator():
-    """Import ``sim/uvlo-reference-study/klt/gen_startup_requests.py`` by path.
-
-    Its ``klt/`` directory is not a package, so it is not importable; it loads
-    no other generator (issue #750), and every call yields a fresh module bound
-    from whatever ``harness.uvlo_levels`` holds at that moment. Stdlib-only at
-    import time, so this stays a PDK-free test.
-    """
-    path = STARTUP_KLT / "gen_startup_requests.py"
-    spec = importlib.util.spec_from_file_location("startup_gen_for_test", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """Fresh on every call, each bound from whatever ``harness.uvlo_levels``
+    holds at that moment."""
+    return _load_by_path(
+        STARTUP_KLT / "gen_startup_requests.py", "startup_gen_for_test"
+    )
 
 
 _WINDOW = re.compile(r"FROM=\S+ TO=\S+")
