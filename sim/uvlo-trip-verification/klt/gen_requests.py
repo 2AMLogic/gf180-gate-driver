@@ -31,6 +31,21 @@ its bound is harness/uvlo_limits.py's; both are constants-only, so importing
 them drags no PDK, no klt and no ngspice into this PDK-free generator the way
 importing run_uvlo_trip.py would. The response trigger is deliberately this
 generator's own, not a shared level: see RESPONSE_TRIG_V.
+
+The rail rows' *stimulus* is the harness's; their *grading* is the spec's
+(issue #766). This script typed the three nominal points and the stretch point
+out beside the limits they are graded against, so a change to the harness's
+drive-rail stimulus (corners.DEFAULT_RAILS's vdrv rail: its tolerance, its
+opt-in extra_v) moved every request the #731 generators sweep the drive rail
+over and left the item-5 assertion exercising its old voltages. The two rail
+requests now take the named vdrv rail's nominal points through
+corners.supply_points and its stretch values from its extra_v -- the
+single-rail deck needs only vsup_drv, not the tied two-rail axis
+harness/klt_drive.py renders -- while their limits stay spec/gate-driver.md
+Sec.3's 4.5-5.5 V and exact 6.0 V: a harness stimulus outside the band still
+FAILS instead of carrying the band along with it. A vdrv rail with no stretch
+point fails generation rather than emitting a stretch request with an empty
+axis.
 sim/test_gen_requests.py asserts that this generator still reproduces its
 committed request bytes, from a sandbox holding the harness package and this
 script alone.
@@ -41,6 +56,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
+from harness.corners import DEFAULT_RAILS  # noqa: E402
+from harness.corners import supply_points  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
@@ -84,13 +101,40 @@ def rail(vdrv, limits):
     return base("body-rail.spice", {"kind": "op", "args": ""}, meas, supply_v={"vsup_drv": vdrv})
 
 
+def rail_requests():
+    """The two drive-rail requests over the harness's own vdrv rail stimulus.
+
+    The voltages swept are the named rail's (corners.DEFAULT_RAILS), so a
+    change to the harness's drive-rail stimulus reaches the item-5 assertion
+    (issue #766). The limits are not the harness's: they stay
+    spec/gate-driver.md Sec.3's band, so a stimulus outside it FAILS rather
+    than carrying the band along.
+    """
+    vdrv = next((entry for entry in DEFAULT_RAILS if entry.name == "vdrv"), None)
+    if vdrv is None:
+        raise SystemExit(
+            "harness/corners.py defines no vdrv rail: the drive_rail rows sweep it"
+        )
+    if not vdrv.extra_v:
+        raise SystemExit(
+            "harness/corners.py gives the vdrv rail no stretch point (extra_v): "
+            "request-rail-stretch.json has no rail voltage to assert"
+        )
+    return {
+        # Sec.3: 5 V nominal, +/-10 % (DRM 14.1.2).
+        "request-rail-nominal.json": rail(
+            supply_points(vdrv.nominal_v, vdrv.tolerance), {"min": 4.5, "max": 5.5}
+        ),
+        # Sec.3: 6 V stretch, graded exact.
+        "request-rail-stretch.json": rail(list(vdrv.extra_v), {"min": 6.0, "max": 6.0}),
+    }
+
+
 def main():
     reqs = {
         "request-trip.json": trip(),
         "request-response.json": response(),
-        # Sec.3: 5 V nominal, +/-10 % (DRM 14.1.2); 6 V stretch.
-        "request-rail-nominal.json": rail([4.5, 5.0, 5.5], {"min": 4.5, "max": 5.5}),
-        "request-rail-stretch.json": rail([6.0], {"min": 6.0, "max": 6.0}),
+        **rail_requests(),
     }
     for name, req in reqs.items():
         (HERE / name).write_text(json.dumps(req, indent=2) + "\n")
