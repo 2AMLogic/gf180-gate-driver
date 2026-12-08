@@ -5,12 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-07T15:05:38Z (snapshot; compare against live labels)_
+_Generated: 2026-12-08T01:25:24Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#763**: chore(loom): resync installed Loom to v0.20.108 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -28,7 +28,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#737**: Share repeated UVLO startup measurement definitions
+- **#760**: Remove the post-layout UVLO generator's dependency on the plain drive CLI
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -41,24 +41,18 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#702**: Link the root README to the graded signoff items and remove the stale breakdown
-- **#727**: Share UVLO trip and response grading limits between the runner and KLT generator
-- **#731**: Reuse the harness grid in unsharded drive requests
-- **#733**: Share stretch-bound resolution between the harness and KLT drive requests
-- **#736**: Reuse the harness transient tolerance in UVLO trip decks and reports
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
-- **#734**: chore(loom): resync installed Loom to v0.20.103
-- **#738**: refactor(sim): reuse the harness DEFAULT_TRAN_RELTOL in UVLO trip decks and record
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#763**: chore(loom): resync installed Loom to v0.20.108 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -78,14 +72,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 5 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 3 |
-| Approved PRs awaiting merge | 0 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 1 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |

@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-07
 
+- **PR #764**: refactor(sim): read the drive requests' transient command from the testbench manifests
+- **Issue #761** (closed): Read drive request transient commands from the testbench manifests
+- **PR #753**: refactor(sim): share ngspice scalar parsing with device runner
+- **Issue #752** (closed): Share ngspice scalar parsing with the device characterization runner
 - **PR #759**: refactor(sim): read the KLT default process set from corners.DEFAULT_CORNER_SET
 - **PR #758**: fix(sim): copy the axis containers in klt_uvlo.base()
 - **PR #756**: refactor(sim): read the oxide-safety request grid from klt_drive
