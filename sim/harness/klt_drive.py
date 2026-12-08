@@ -1,5 +1,39 @@
 """Shared timing, peak-current and UVLO measurements, the testbench manifest's
-transient command, and the unsharded sweep grid, for gate-driver KLT requests."""
+transient command, the unsharded sweep grid, and the post-layout request
+builder, for gate-driver KLT requests.
+
+Two generators under ``sim/*/klt/`` emit the post-layout drive requests of
+issue #560: ``gate-driver-core-drive-postlayout/klt/gen_requests.py`` (the
+plain drive facet) and ``gate-driver-core-drive-with-uvlo-postlayout/klt/
+gen_requests.py`` (the same bench with x3=uvlo). Three parts are the same
+request in both, so neither defines them:
+
+* :func:`measurements` -- the tb.json checks as klt measurement rows, each
+  at its tier-appropriate bound (issue #686), with the caller's facet-specific
+  rows following the base set;
+* :func:`request` -- one ``request-{tier}{suffix}.json`` document over a DUT
+  body, on :func:`klt_request.envelope` over the unsharded grid (issue #731)
+  and running the manifest's own ``tran`` command (issue #761);
+* :func:`write_requests` -- the four-file writer, the bounds read off the
+  ``testbench/tb.json`` beside the directory it is handed, so each facet's
+  own manifest grades its own set.
+
+Until issue #760 the with-UVLO generator reached the writer by loading the
+plain drive generator from its sibling testbench's ``klt/`` by file path
+(issue #584; the ``gen_requests`` basename is shared with the other
+generators, so ``import`` was not an option), so moving the plain script, or
+changing what it imports at import time, broke with-UVLO regeneration. Both
+CLIs import the writer directly and pass their own directory; neither loads
+the other. The with-UVLO CLI appends :func:`uvlo_probes` as its extra
+measurements, graded by its own manifest.
+
+Stdlib-only and import-cheap on the same terms as ``klt_request.py``: the
+generators run on the PDK-free CI runner (``sim/test_gen_requests.py``), so
+this module must not pull in ngspice, ``klt`` or a located PDK. It imports
+only ``corners``, ``klt_request`` and the stdlib-only ``testbench`` (for
+``effective_limits``, the harness evaluator's own bound resolver, issue
+#733).
+"""
 
 import json
 
@@ -11,6 +45,8 @@ from .corners import (
     stretch_points,
     tied_supply_grid,
 )
+from .klt_request import envelope, process_entries
+from .testbench import effective_limits
 
 # The sweep grid of the unsharded drive requests (issue #731): the harness's
 # own default corner set (``corners.DEFAULT_CORNER_SET``, the one definition
@@ -150,3 +186,94 @@ def uvlo_probes(lockout_node):
         find("uvlo_vout_at_in_high_v", "OUT"),
         find("uvlo_vdrv_at_in_high_v", "VDD_DRV"),
     ]
+
+
+def measurements(tb, stretch, extra_measurements=()):
+    """The tb.json checks as klt measurements, at this tier's bounds.
+
+    Match each row to its manifest check by measurement name. A row stays
+    ungraded when its check is absent or supplies no bound at this tier.
+    Facet-specific rows, such as the three UVLO probes, follow the base
+    rows and receive their limits from the same manifest.
+    """
+    meas = drive_measurement_rows()
+
+    def add_voltage(name, expr):
+        meas.append({"name": name, "unit": "V", "expr": expr})
+
+    # tb.json sanity and spec Sec.2.3 gate-ceiling rows: every check carried
+    # at its own bound, probing the flat extracted node names.
+    add_voltage("vout_max_v", "vecmax(v(OUT))")
+    add_voltage("vout_min_v", "vecmin(v(OUT))")
+    # measured columns of this facet's records without a tb.json check
+    add_voltage("vin_max_v", "vecmax(v(IN))")
+    add_voltage("vin_min_v", "vecmin(v(IN))")
+    add_voltage("indrv_max_v", "vecmax(v(IN_DRV))")
+    add_voltage("indrv_min_v", "vecmin(v(IN_DRV))")
+    for i in range(1, 6):
+        add_voltage(f"n{i}_max_v", f"vecmax(v(x2_n{i}))")
+        add_voltage(f"n{i}_min_v", f"vecmin(v(x2_n{i}))")
+    for extra in extra_measurements:
+        if "limits" in extra:
+            raise SystemExit(
+                f"{extra['name']}: extra measurements carry no limits; "
+                "tb.json grades them by name or they ride ungraded"
+            )
+        meas.append(dict(extra))
+
+    checks = tb["checks"]
+    uncarried = set(checks) - {m["name"] for m in meas}
+    if uncarried:
+        raise SystemExit(
+            f"tb.json checks no request measurement carries: {sorted(uncarried)}"
+        )
+    for row in meas:
+        limits = effective_limits(checks.get(row["name"], {}), stretch)
+        if limits:
+            row["limits"] = limits
+    return meas
+
+
+def request(netlist, tb, stretch, extra_measurements=()):
+    """A complete `klt sim` request over ``netlist`` at one tier's bounds.
+
+    The transient command is ``tb``'s own, through :func:`transient_analysis`
+    (issue #761): the manifest of the facet being written, never the
+    writer's, so a post-layout request cannot run for a duration its local
+    harness sweep does not.
+    """
+    return envelope(
+        netlist,
+        {
+            "process": process_entries(PROCESSES),
+            "temperature_c": TEMPS_C,
+            "supply_v": stretch_supply_v() if stretch else nominal_supply_v(),
+        },
+        transient_analysis(tb),
+        measurements(tb, stretch, extra_measurements),
+    )
+
+
+def write_requests(out_dir, extra_measurements=()):
+    """Write the four request-{tier}{suffix}.json files into ``out_dir``.
+
+    The bounds and the transient command come from the ``testbench/tb.json``
+    beside ``out_dir`` (issues #686 and #761): each post-layout drive CLI
+    passes its own ``klt/`` directory -- the plain drive facet's or the
+    with-uvlo facet's -- so the file set stays in lockstep while each bench
+    is graded and run by its own manifest, and regenerating after a manifest
+    edit is enough to move its requests. The ``extra_measurements`` follow
+    the base rows and are graded from that same manifest: the with-uvlo
+    CLI's three 200 ns UVLO FIND probes.
+    """
+    tb = manifest(out_dir)
+    for body, suffix in (("body.spice", ""), ("body-rc.spice", "-rc")):
+        for tier in ("nominal", "stretch"):
+            name = f"request-{tier}{suffix}.json"
+            (out_dir / name).write_text(
+                json.dumps(
+                    request(body, tb, tier == "stretch", extra_measurements),
+                    indent=2,
+                )
+                + "\n"
+            )

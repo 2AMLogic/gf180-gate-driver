@@ -160,6 +160,19 @@ back off both decks and all twenty committed UVLO requests: the five trip
 and one response requests move in ``analysis.args`` alone, the twelve
 startup and two rail requests keep their bytes.
 
+Issue #760 did the same for the two post-layout drive generators. The
+with-UVLO one loaded the plain one from its sibling testbench's ``klt/`` by
+file path to reach its four-file writer (issue #584), so moving the plain
+script, or changing what it imports at import time, broke with-UVLO
+regeneration, and the byte comparison's sandbox copied that sibling in as a
+special case. The measurement assembly, request builder and writer now live
+in ``harness/klt_drive.py``; both CLIs import the writer and pass their own
+directory (the with-UVLO CLI adding its three 200 ns probes), the sibling
+allowlist is back to the PEX generator alone, the classes that called the
+plain CLI in-process now call the harness module, and a sixth drive test
+class pins that the CLIs bind the shared writer and that the committed
+requests are it over each body.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -209,20 +222,16 @@ SCRIPTS = (
 # beyond the harness package -- an explicit allowlist of the generators that
 # load a sibling by file path, not a mirror of everything:
 # pex/gen_pex_requests.py imports the core generator from its parent
-# directory (``sys.path.insert(0, HERE.parent)``), and the with-UVLO
-# post-layout drive generator loads the base post-layout drive generator
-# (issue #584; the same pattern issue #750 removed from the UVLO pair).
-# Nothing else. Until issue #750 the reference-study generator loaded the trip
-# generator from its sibling testbench's klt/ by path as well, and this
-# mirror copied every script into every sandbox to let it; now a generator
-# that reaches into another generator fails the byte comparison on its own
-# merits, in a tree holding the harness and only its own script.
+# directory (``sys.path.insert(0, HERE.parent)``). Nothing else. Until issue
+# #750 the reference-study generator loaded the trip generator from its
+# sibling testbench's klt/ by path, and until #760 the with-UVLO post-layout
+# drive generator loaded the plain one (issue #584), and this mirror copied
+# every script into every sandbox to let them; now a generator that reaches
+# into another generator fails the byte comparison on its own merits, in a
+# tree holding the harness and only its own script.
 SCRIPT_SIBLINGS = {
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         "gate-driver-core-drive-with-uvlo/klt/gen_requests.py",
-    ),
-    "gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py": (
-        "gate-driver-core-drive-postlayout/klt/gen_requests.py",
     ),
 }
 
@@ -338,18 +347,21 @@ def _load_run_uvlo_trip():
     return module
 
 
-def _load_drive_postlayout_generator():
-    """Import ``sim/gate-driver-core-drive-postlayout/klt/gen_requests.py`` by path.
+def _load_postlayout_drive_generator(slug: str):
+    """Import ``sim/<slug>/klt/gen_requests.py`` by path, for ``slug`` one of
+    ``POSTLAYOUT_DRIVE_FACETS`` -- the two post-layout drive CLIs.
 
-    The module the ``PostlayoutDriveGeneratorsReadTheirManifests`` refusal
-    test calls in-process (its ``klt/`` directory is not a package, and its
-    ``gen_requests`` basename is shared with the other generators). It is
-    stdlib-only at import time -- ``harness.klt_request``,
-    ``harness.klt_drive`` and ``harness.testbench`` pull in no PDK, no
-    ``klt``, no ngspice -- so this stays a PDK-free test.
+    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` calls them in-process
+    to compare the names they bind with ``harness.klt_drive``'s own objects
+    (their ``klt/`` directory is not a package, and their ``gen_requests``
+    basename is shared with the other generators). They import the four-file
+    writer from that module and load no other generator (issue #760). They
+    are stdlib-only at import time -- ``harness.klt_drive`` and the modules
+    it reads pull in no PDK, no ``klt``, no ngspice -- so this stays a
+    PDK-free test.
     """
-    path = SIM / "gate-driver-core-drive-postlayout" / "klt" / "gen_requests.py"
-    spec = importlib.util.spec_from_file_location("drive_postlayout_gen_for_test", path)
+    path = SIM / slug / "klt" / "gen_requests.py"
+    spec = importlib.util.spec_from_file_location("postlayout_drive_gen_for_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -358,9 +370,8 @@ def _load_drive_postlayout_generator():
 def _load_drive_schematic_generator():
     """Import ``sim/gate-driver-core-drive-with-uvlo/klt/gen_requests.py`` by path.
 
-    Same reasoning as ``_load_drive_postlayout_generator``: its ``klt/``
-    directory is not a package, its ``gen_requests`` basename is shared with
-    the other generators, and it is stdlib-only at import time.
+    Its ``klt/`` directory is not a package, its ``gen_requests`` basename is
+    shared with the other generators, and it is stdlib-only at import time.
     """
     path = SIM / "gate-driver-core-drive-with-uvlo" / "klt" / "gen_requests.py"
     spec = importlib.util.spec_from_file_location("drive_schematic_gen_for_test", path)
@@ -449,6 +460,23 @@ def _load_harness_klt_uvlo():
     if str(SIM) not in sys.path:
         sys.path.insert(0, str(SIM))
     return importlib.import_module("harness.klt_uvlo")
+
+
+def _load_harness_klt_drive():
+    """Import ``harness.klt_drive`` the way both post-layout drive CLIs do.
+
+    Through ``sys.path`` like ``_load_harness_uvlo_limits``, so the test holds
+    the very module object their ``write_requests`` was bound from -- and the
+    one ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` compares the CLIs'
+    names against. The builder tests call its ``measurements``, ``request`` and
+    ``transient_analysis`` directly: the assembly the plain CLI used to own
+    (issues #686 and #761) is this module's now (issue #760). It reads only
+    ``corners``, ``klt_request`` and the stdlib-only ``testbench``, so this
+    stays a PDK-free test.
+    """
+    if str(SIM) not in sys.path:
+        sys.path.insert(0, str(SIM))
+    return importlib.import_module("harness.klt_drive")
 
 
 def _load_startup_generator():
@@ -2700,16 +2728,18 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
         self.assertIn("n6_max_v", proc.stderr)
 
     def test_extra_measurements_carry_no_limits_of_their_own(self) -> None:
-        """The shared writer refuses a caller-supplied bound (#686).
+        """The shared builder refuses a caller-supplied bound (#686).
 
         The with-uvlo facet's three probes are graded by its manifest through
-        the shared writer. A probe handed in with ``limits`` already set puts
+        the shared builder. A probe handed in with ``limits`` already set puts
         that bound's second home back -- refused for a checked name (where
         the manifest would silently win and the literal go dead) and an
-        unchecked one (where the literal would silently win) alike.
+        unchecked one (where the literal would silently win) alike. Called on
+        ``harness.klt_drive`` itself since #760: the assembly the plain CLI
+        used to own is the harness module's, and the CLI no longer binds it.
         """
-        gen = _load_drive_postlayout_generator()
-        tb = gen.manifest(SIM / self.DRIVE / "klt")
+        klt_drive = _load_harness_klt_drive()
+        tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
         for name in ("vout_max_v", "n6_max_v"):
             with self.subTest(name=name):
                 probe = {
@@ -2719,7 +2749,141 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
                     "limits": {"max": 6.6},
                 }
                 with self.assertRaises(SystemExit):
-                    gen.measurements(tb, False, [probe])
+                    klt_drive.measurements(tb, False, [probe])
+
+
+class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
+    """The two post-layout drive CLIs write through one harness builder (#760).
+
+    ``gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py`` reached
+    the four-file writer by loading the plain drive generator
+    ``gate-driver-core-drive-postlayout/klt/gen_requests.py`` from its
+    sibling testbench's ``klt/`` by file path (issue #584), so moving the
+    plain script, or changing what it imports at import time, broke with-UVLO
+    regeneration, and this test's sandbox copied the plain script beside it
+    as a special case. The measurement assembly, request builder and writer
+    now live in ``harness/klt_drive.py``; each CLI imports the writer and
+    passes its own directory, the with-UVLO CLI adding ``uvlo_probes``.
+
+    The committed-byte comparison runs each CLI from a sandbox holding the
+    harness, its manifest and its own script alone, which is what refuses a
+    by-path load. This class pins what those bytes cannot show: that the
+    ``write_requests`` both CLIs bind *is* the shared module's own object (a
+    CLI that wrapped or re-implemented the writer would still reproduce
+    today's bytes), that neither CLI assembles a request itself, and that
+    every committed request is the shared builder over its body -- the plain
+    facet's four over the base rows alone, the with-UVLO facet's four with the
+    three 200 ns probes appended after them, at the bounds of its own
+    manifest.
+    """
+
+    DRIVE = "gate-driver-core-drive-postlayout"
+    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
+    TIERS = ("nominal", "stretch")
+    SUFFIXES = ("", "-rc")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.klt_drive = _load_harness_klt_drive()
+        cls.drive = _load_postlayout_drive_generator(cls.DRIVE)
+        cls.uvlo = _load_postlayout_drive_generator(cls.UVLO)
+
+    @staticmethod
+    def _rendered(request) -> bytes:
+        """A request as its generator writes it: the committed bytes' shape."""
+        return (json.dumps(request, indent=2) + "\n").encode()
+
+    def test_both_clis_bind_the_shared_writer(self) -> None:
+        """``is``: a CLI that wrapped or re-implemented ``write_requests`` --
+        or re-typed the UVLO probes it appends -- would still reproduce
+        today's bytes."""
+        for label, module in (
+            (self.DRIVE, self.drive),
+            (self.UVLO, self.uvlo),
+        ):
+            self.assertIs(
+                module.write_requests,
+                self.klt_drive.write_requests,
+                f"{label}'s write_requests is not harness/klt_drive.py's own "
+                "writer; import it rather than defining or wrapping it",
+            )
+        self.assertIs(self.uvlo.uvlo_probes, self.klt_drive.uvlo_probes)
+
+    def test_neither_cli_assembles_a_request_of_its_own(self) -> None:
+        """Asserted over the source: the assembly lives in one place.
+
+        The byte comparison holds that only while the committed bytes stand
+        still; a CLI that went back to building its own requests -- or to
+        loading its sibling by file path -- would reproduce them exactly.
+        """
+        for slug in (self.DRIVE, self.UVLO):
+            source = (SIM / slug / "klt" / "gen_requests.py").read_text()
+            for pattern, does in (
+                (
+                    r"(?m)^\s*def (measurements|request|write_requests)\(",
+                    "builds a request of its own",
+                ),
+                (r"\bimportlib\b", "loads a module by file path"),
+            ):
+                self.assertIsNone(
+                    re.search(pattern, source),
+                    f"{slug}/klt/gen_requests.py {does}; the post-layout drive "
+                    "request is harness/klt_drive.py's to assemble",
+                )
+
+    def test_every_committed_request_is_the_shared_builder_over_its_body(
+        self,
+    ) -> None:
+        """The eight ``request-*.json`` files are ``harness.klt_drive.request()``
+        over each facet's DUT bodies at its own manifest's bounds, byte for
+        byte: the plain facet's over the base rows, the with-UVLO facet's with
+        the three probes over the flat extracted lockout node appended."""
+        for slug, extras in (
+            (self.DRIVE, ()),
+            (self.UVLO, self.klt_drive.uvlo_probes("x3_lockout")),
+        ):
+            tb = self.klt_drive.manifest(SIM / slug / "klt")
+            for body, suffix in (("body.spice", ""), ("body-rc.spice", "-rc")):
+                for tier in self.TIERS:
+                    name = f"request-{tier}{suffix}.json"
+                    with self.subTest(request=f"{slug}/klt/{name}"):
+                        built = self.klt_drive.request(
+                            body, tb, tier == "stretch", extras
+                        )
+                        self.assertEqual(
+                            self._rendered(built),
+                            (SIM / slug / "klt" / name).read_bytes(),
+                        )
+
+    def test_the_probes_follow_the_base_rows_at_the_uvlo_manifests_bounds(
+        self,
+    ) -> None:
+        """The extras land after the base rows, in the order the committed
+        with-UVLO requests carry them, each graded by the with-UVLO manifest;
+        the plain facet's manifest grades no probe, so its rows carry none."""
+        probes = (
+            "uvlo_lockout_at_in_high",
+            "uvlo_vout_at_in_high_v",
+            "uvlo_vdrv_at_in_high_v",
+        )
+        drive_tb = self.klt_drive.manifest(SIM / self.DRIVE / "klt")
+        base = [m["name"] for m in self.klt_drive.measurements(drive_tb, False)]
+        self.assertFalse([name for name in base if name.startswith("uvlo_")])
+
+        uvlo_tb = self.klt_drive.manifest(SIM / self.UVLO / "klt")
+        rows = self.klt_drive.measurements(
+            uvlo_tb, False, self.klt_drive.uvlo_probes("x3_lockout")
+        )
+        names = [m["name"] for m in rows]
+        self.assertEqual(names[: len(base)], base)
+        self.assertEqual(names[len(base) :], list(probes))
+        for row in rows[len(base) :]:
+            self.assertIn(row["name"], uvlo_tb["checks"])
+            self.assertIn("limits", row)
+        committed = json.loads(
+            (SIM / self.UVLO / "klt" / "request-nominal.json").read_text()
+        )
+        self.assertEqual(rows, committed["measurements"])
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
@@ -2992,13 +3156,15 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
 
 
 class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
-    """Both drive generators resolve bounds with the harness's one function (#733).
+    """Both drive paths resolve bounds with the harness's one function (#733).
 
     ``PostlayoutDriveRequestsMatchTheirManifests`` restates the inheritance
     rule on purpose, as an oracle for the committed bytes. This pins the
-    structure behind it: the schematic and post-layout drive generators call
-    ``harness.testbench.effective_limits`` -- the very object
-    ``report.evaluate_checks`` imports to judge the local evidence -- so one
+    structure behind it: the schematic drive generator and the post-layout
+    drive builder -- ``harness/klt_drive.py`` since #760, where both
+    post-layout CLIs get their requests -- call
+    ``harness.testbench.effective_limits``, the very object
+    ``report.evaluate_checks`` imports to judge the local evidence, so one
     edit to the rule moves a request and its record together.
     """
 
@@ -3010,7 +3176,7 @@ class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
         resolver = tb_mod.effective_limits
         self.assertIs(report.effective_limits, resolver)
         self.assertIs(_load_drive_schematic_generator().effective_limits, resolver)
-        self.assertIs(_load_drive_postlayout_generator().effective_limits, resolver)
+        self.assertIs(_load_harness_klt_drive().effective_limits, resolver)
 
 
 class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
@@ -3118,10 +3284,10 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
     def test_one_facets_command_moves_only_its_own_requests(self) -> None:
         """One with-uvlo manifest edit, both post-layout benches.
 
-        The with-uvlo facet's generator reuses the drive facet's writer, so
-        the command must come from the manifest of the facet being written,
-        not the writer's own: the four with-uvlo requests move, the drive
-        facet's four reproduce their committed bytes.
+        Both post-layout CLIs write through the harness's one builder (since
+        #760), so the command must come from the manifest of the facet being
+        written, never from a writer's own: the four with-uvlo requests move,
+        the drive facet's four reproduce their committed bytes.
         """
         _, sim = self._sandbox(self._lengthen, self.UVLO)
         for slug in (self.DRIVE, self.UVLO):
@@ -3213,7 +3379,7 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
                         written, [], "a refused generator must write nothing"
                     )
 
-    def test_both_generators_translate_the_command_with_the_shared_helper(self) -> None:
+    def test_both_drive_paths_translate_the_command_with_the_shared_helper(self) -> None:
         sys.path.insert(0, str(SIM))  # sim/, for the harness package
         from harness import klt_drive
 
@@ -3221,10 +3387,18 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
             _load_drive_schematic_generator().transient_analysis,
             klt_drive.transient_analysis,
         )
-        self.assertIs(
-            _load_drive_postlayout_generator().transient_analysis,
-            klt_drive.transient_analysis,
-        )
+        # The post-layout path is the harness builder's own (issue #760): both
+        # CLIs bind ``write_requests``, and the request it writes goes through
+        # this module's ``transient_analysis`` -- patched here and read back
+        # off the analysis -- so the refusals above are one definition for it.
+        patched = {"kind": "tran", "args": "patched"}
+        tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
+        with mock.patch.object(
+            klt_drive, "transient_analysis", return_value=patched
+        ) as translate:
+            request = klt_drive.request("body.spice", tb, False)
+        self.assertEqual(request["analysis"], patched)
+        translate.assert_called_once_with(tb)
         # the grading lines around the command stay with the local harness
         self.assertEqual(
             klt_drive.transient_analysis(
