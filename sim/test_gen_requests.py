@@ -147,6 +147,19 @@ and reads the stimulus back off the two rail requests with the limits and
 the supply-free trip and response requests held where they were, and fails
 generation on a rail with no stretch point.
 
+Issue #768 did the same for the ``tran`` step and stop of the two UVLO
+experiments. ``run_uvlo_trip.py`` typed ``tran 10n 40u`` and ``tran 0.05n
+2000n`` into the two control blocks it composes itself, while
+``harness/klt_uvlo.py``'s trip builder -- behind the sign-off trip request
+and the reference study's four -- and the sign-off generator's response row
+typed the same two argument strings as ``analysis.args``, and nothing
+compared the standalone decks with the requests that restate them. The four
+places now read ``harness/uvlo_transient.py``, and a UVLO transient test
+class pins the import and moves the shared step sizes to read the command
+back off both decks and all twenty committed UVLO requests: the five trip
+and one response requests move in ``analysis.args`` alone, the twelve
+startup and two rail requests keep their bytes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -410,6 +423,19 @@ def _load_harness_uvlo_levels():
     return importlib.import_module("harness.uvlo_levels")
 
 
+def _load_harness_uvlo_transient():
+    """Import ``harness.uvlo_transient`` the way the UVLO entry points do.
+
+    Through ``sys.path`` like ``_load_harness_uvlo_levels``, so the test holds
+    the very module object the entry points' names were bound from -- and the
+    one ``UvloTransientArgumentsHaveOneDefinition`` patches before re-loading
+    the runner. Constants-only, so this stays a PDK-free test.
+    """
+    if str(SIM) not in sys.path:
+        sys.path.insert(0, str(SIM))
+    return importlib.import_module("harness.uvlo_transient")
+
+
 def _load_harness_klt_uvlo():
     """Import ``harness.klt_uvlo`` the way both UVLO generators do.
 
@@ -417,7 +443,7 @@ def _load_harness_klt_uvlo():
     the very module object the generators' ``trip`` / ``base`` were bound from
     -- and the one ``UvloMeasurementLevelsHaveOneDefinition`` re-loads, under
     its patched levels, before the generators that import it. It reads only
-    ``corners``, ``klt_request`` and the two constants-only UVLO modules, so
+    ``corners``, ``klt_request`` and the three constants-only UVLO modules, so
     this stays a PDK-free test.
     """
     if str(SIM) not in sys.path:
@@ -1577,6 +1603,248 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         gen = _load_uvlo_trip_generator()
         self.assertIs(gen.DEFAULT_RAILS, _load_harness_corners().DEFAULT_RAILS)
         self.assertIs(gen.supply_points, _load_harness_corners().supply_points)
+
+
+class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
+    """The standalone decks and the KLT requests run one ``tran`` command each.
+
+    Issue #768: ``run_uvlo_trip.py`` typed ``tran 10n 40u`` and ``tran 0.05n
+    2000n`` into the two control blocks it composes itself;
+    ``harness/klt_uvlo.py``'s trip builder typed the first again as the
+    ``analysis.args`` of the sign-off trip request and of the reference
+    study's four; and ``klt/gen_requests.py`` typed the second for its
+    response row. Nothing compared them -- the byte comparison below holds
+    the requests against their committed bytes and never sees a standalone
+    deck -- so a one-sided edit gave local verification and sign-off different
+    time resolutions or end times, and in the trip case split the standalone
+    sweep from five requests at once.
+
+    All four places now read ``harness/uvlo_transient.py``. The structural
+    half mirrors ``UvloMeasurementLevelsHaveOneDefinition``: the names are the
+    shared module's own objects and no entry point carries a typed ``tran``
+    argument. The behavioural half is what the bytes cannot show -- that each
+    path reads its name at the point of use -- so it moves the shared step
+    sizes (10 ns -> 12 ns, 0.05 ns -> 0.08 ns) and reads the command back off
+    both standalone decks and all twenty committed UVLO requests: the two
+    decks and the six requests that restate them move in that one line or
+    field and nowhere else, and the twelve startup and two rail requests keep
+    their bytes.
+    """
+
+    ARGS = ("TRIP_TRAN_ARGS", "RESPONSE_TRAN_ARGS")
+    # The edit: the step sizes, with the end times the stimuli fill held.
+    PATCHED = {"TRIP_TRAN_ARGS": "12n 40u", "RESPONSE_TRAN_ARGS": "0.08n 2000n"}
+    # The standalone decks, by the runner's own tag -- the shared name each
+    # control block's one `tran` line carries.
+    DECKS = {"hysteresis": "TRIP_TRAN_ARGS", "response": "RESPONSE_TRAN_ARGS"}
+    # The two UVLO generators, relative to sim/, and the request files that
+    # restate a standalone deck -- the shared argument each carries. Every
+    # other committed request of theirs is its own experiment: the study's
+    # startup analyses and the op drive-rail rows.
+    SHARED = {
+        "uvlo-trip-verification/klt": (
+            "gen_requests.py",
+            {
+                "request-trip.json": "TRIP_TRAN_ARGS",
+                "request-response.json": "RESPONSE_TRAN_ARGS",
+            },
+        ),
+        "uvlo-reference-study/klt": (
+            "gen_startup_requests.py",
+            {
+                "request-trip.json": "TRIP_TRAN_ARGS",
+                "request-bandgap-trip.json": "TRIP_TRAN_ARGS",
+                "request-bandgap-pdk-r-trip.json": "TRIP_TRAN_ARGS",
+                "request-bandgap-pdk-r-trip-mc0.json": "TRIP_TRAN_ARGS",
+            },
+        ),
+    }
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.transient = _load_harness_uvlo_transient()
+        cls.uvlo = _load_harness_klt_uvlo()
+        cls.script = _load_run_uvlo_trip()
+        cls.gen = _load_uvlo_trip_generator()
+
+    @staticmethod
+    def _decks(module) -> dict:
+        """Both standalone decks ``module`` composes, by tag."""
+        return {tag: getattr(module, f"_{tag}_deck")() for tag in ("hysteresis", "response")}
+
+    def test_entry_points_bind_the_shared_module(self) -> None:
+        """``is``, not ``==``: a re-typed ``"10n 40u"`` would compare equal.
+
+        Each module is pinned under the names it uses itself. The study
+        generator binds none: its four trip requests are ``harness.klt_uvlo``'s
+        ``trip()``, which ``UvloGeneratorsShareTheTripRequest`` pins -- so the
+        shared builder is the module pinned on their behalf.
+        """
+        for label, module, names in (
+            ("run_uvlo_trip.py", self.script, self.ARGS),
+            ("harness/klt_uvlo.py", self.uvlo, ("TRIP_TRAN_ARGS",)),
+            ("klt/gen_requests.py", self.gen, ("RESPONSE_TRAN_ARGS",)),
+        ):
+            for name in names:
+                self.assertIs(
+                    getattr(module, name),
+                    getattr(self.transient, name),
+                    f"{label}'s {name} is not harness/uvlo_transient.py's own "
+                    "object; import it rather than defining it",
+                )
+
+    def test_committed_bytes_carry_the_shared_arguments(self) -> None:
+        """What stands today: each deck's one ``tran`` line and the six
+        requests that restate the two decks carry the shared strings, and no
+        other committed UVLO request does."""
+        shared = {name: getattr(self.transient, name) for name in self.ARGS}
+        decks = self._decks(self.script)
+        for tag, name in self.DECKS.items():
+            self.assertEqual(decks[tag].count(f"tran {shared[name]}\n"), 1, tag)
+        self.assertEqual(
+            self.uvlo.trip()["analysis"], {"kind": "tran", "args": shared["TRIP_TRAN_ARGS"]}
+        )
+        self.assertEqual(
+            self.gen.response()["analysis"],
+            {"kind": "tran", "args": shared["RESPONSE_TRAN_ARGS"]},
+        )
+        restating = 0
+        for directory, (_, files) in self.SHARED.items():
+            committed = [pathlib.Path(rel).name for rel in _tracked_requests()[directory]]
+            self.assertEqual(
+                set(files) - set(committed),
+                set(),
+                f"{directory}: a restating request is no longer committed",
+            )
+            for name in committed:
+                request = json.loads((SIM / directory / name).read_text())
+                with self.subTest(request=f"{directory}/{name}"):
+                    if name not in files:
+                        self.assertNotIn(request["analysis"].get("args"), set(shared.values()))
+                        continue
+                    restating += 1
+                    self.assertEqual(
+                        request["analysis"], {"kind": "tran", "args": shared[files[name]]}
+                    )
+        self.assertEqual(restating, 6)
+
+    def test_no_entry_point_carries_a_typed_tran_argument(self) -> None:
+        """Asserted over the source, where a re-typed command is visible.
+
+        At run time a re-typed ``"10n 40u"`` and the shared ``"10n 40u"`` are
+        one string, so the ``is`` check above cannot tell a builder that reads
+        the module from one that re-types today's value -- the second source
+        of truth this issue exists to remove.
+        """
+        runner = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
+        # The runner composes its own control blocks: a `tran` followed by a
+        # number is a typed command there; `{TRIP_TRAN_ARGS}` is not.
+        self.assertIsNone(
+            re.search(r"\btran\s+\d", runner),
+            "run_uvlo_trip.py types a `tran` argument of its own; the step and "
+            "stop are harness/uvlo_transient.py's to define",
+        )
+        for label, source in (
+            ("klt/gen_requests.py", (UVLO_KLT / "gen_requests.py").read_text()),
+            ("harness/klt_uvlo.py", (SIM / "harness" / "klt_uvlo.py").read_text()),
+        ):
+            self.assertIsNone(
+                re.search(r'"args"\s*:\s*"[^"]*\d', source),
+                f"{label}: an analysis re-types a step or stop; the trip and "
+                "response arguments are harness/uvlo_transient.py's to define",
+            )
+        # The study types its twelve startup analyses by design -- each is its
+        # own stimulus -- but neither shared argument may be among them: its
+        # trip requests are the shared builder's.
+        study = (STARTUP_KLT / "gen_startup_requests.py").read_text()
+        for name in self.ARGS:
+            self.assertNotIn(
+                getattr(self.transient, name),
+                study,
+                "klt/gen_startup_requests.py types the shared "
+                f"{name}; its trip requests are harness/klt_uvlo.py's trip()",
+            )
+
+    def test_a_shared_step_size_edit_moves_both_standalone_decks(self) -> None:
+        """``_hysteresis_deck`` and ``_response_deck`` read the shared names.
+
+        The runner is loaded a second time with the shared module saying
+        12 ns / 0.08 ns. Each deck is its committed rendering with the one
+        ``tran`` line swapped and nothing else moved.
+        """
+        committed = self._decks(self.script)
+        with mock.patch.multiple(self.transient, **self.PATCHED):
+            moved = self._decks(_load_run_uvlo_trip())
+        for tag, name in self.DECKS.items():
+            with self.subTest(deck=tag):
+                line = f"tran {getattr(self.transient, name)}\n"
+                self.assertEqual(committed[tag].count(line), 1)
+                self.assertEqual(
+                    moved[tag],
+                    committed[tag].replace(line, f"tran {self.PATCHED[name]}\n"),
+                )
+
+    def _regenerate(self, directory: str, script: str) -> int:
+        """Run ``script`` in a sandbox whose ``harness/uvlo_transient.py``
+        carries ``PATCHED``; return how many of its committed requests
+        restate a deck.
+
+        Each restating request is its committed bytes but for ``analysis``;
+        every other request keeps its committed bytes whole.
+        """
+        generator = f"{directory}/{script}"
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        tmp = pathlib.Path(tmpdir.name)
+        _mirror_generators(tmp, _sandbox_scripts(generator))
+        shared = tmp / "harness" / "uvlo_transient.py"
+        source = shared.read_text()
+        for name, value in self.PATCHED.items():
+            assignment = f'{name}: str = "{getattr(self.transient, name)}"'
+            self.assertEqual(source.count(assignment), 1, name)
+            source = source.replace(assignment, f'{name}: str = "{value}"')
+        shared.write_text(source)
+
+        proc = subprocess.run(
+            [sys.executable, str(tmp / generator)],
+            capture_output=True,
+            text=True,
+            # same isolation stance as _run_in_sandbox
+            cwd=tmp,
+        )
+        self.assertEqual(
+            proc.returncode, 0, f"{generator} failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
+        written = sorted(
+            path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[directory])
+        files = self.SHARED[directory][1]
+        restating = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                name = files.get(pathlib.Path(rel).name)
+                if name is None:
+                    self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+                    continue
+                restating += 1
+                regenerated = json.loads((tmp / rel).read_text())
+                self.assertEqual(
+                    regenerated["analysis"], {"kind": "tran", "args": self.PATCHED[name]}
+                )
+                committed = json.loads((SIM / rel).read_text())
+                self.assertEqual({**regenerated, "analysis": committed["analysis"]}, committed)
+        return restating
+
+    def test_a_shared_step_size_edit_moves_the_six_restatement_requests_only(self) -> None:
+        """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the five trip
+        and one response requests move in ``analysis.args`` alone, and the
+        other fourteen -- the study's twelve startup analyses and the two
+        drive-rail rows -- keep their committed bytes."""
+        restating = 0
+        for directory, (script, _) in self.SHARED.items():
+            restating += self._regenerate(directory, script)
+        self.assertEqual(restating, 6)
 
 
 class UvloBuildersReturnFreshContainers(unittest.TestCase):
