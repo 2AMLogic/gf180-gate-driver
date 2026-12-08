@@ -11,6 +11,15 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-08
+
+- **PR #770**: refactor(sim): share the post-layout drive builder in klt_drive
+- **Issue #760** (closed): Remove the post-layout UVLO generator's dependency on the plain drive CLI
+- **PR #769**: refactor(sim): share the UVLO transient arguments in harness/uvlo_transient
+- **Issue #768** (closed): Share standalone and KLT UVLO transient arguments
+- **PR #767**: refactor(sim): read the UVLO rail requests' stimulus from the harness
+- **Issue #766** (closed): Source item-5 rail assertion stimuli from the harness
+
 ### 2026-12-07
 
 - **PR #764**: refactor(sim): read the drive requests' transient command from the testbench manifests
@@ -446,9 +455,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 - **PR #292**: README: status refresh, spec table, reproduction steps; attest T1 item 10 (#289)
 - **Issue #289** (closed): README: add reproduction steps and refresh the stale status line (blocks T1 item 10)
-
-### 2026-10-08
-
-- **Issue #288** (closed): T1 items 1, 2, 9, 10: cite artifact-anchored evidence now that klt signoff can bind it (klayout-tools#2843)
-- **PR #290**: feat(signoff): bind T1 items 1, 2, 9 to audited artifacts; move grader pin (#288)
 
