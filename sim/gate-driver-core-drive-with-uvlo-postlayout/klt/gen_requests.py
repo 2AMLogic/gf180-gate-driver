@@ -44,42 +44,34 @@ columns of this facet's records; no tb.json check). See this directory's
 README.md.
 
 The 20 base checks, the corner axes, the request builder, and the four-file
-writer are not restated here (issue #584): this script loads the sibling
-drive generator -- sim/gate-driver-core-drive-postlayout/klt/gen_requests.py,
-whose ``gen_requests`` basename collides with this file's own, hence the
-by-path importlib load rather than ``import gen_requests`` -- and passes the
-three 200 ns UVLO probes of sim/harness/klt_drive.py, shared with the
-schematic drive generator and named here for the flat extracted lockout node,
-as ``extra_measurements``, appended after the base set exactly where the
-committed request-*.json files carry them. The probes
+writer are not restated here (issues #584 and #760): all are
+sim/harness/klt_drive.py's, and this script passes its own directory to that
+module's writer together with the three 200 ns UVLO probes of the same
+module, shared with the schematic drive generator and named here for the flat
+extracted lockout node, as ``extra_measurements`` -- appended after the base
+set exactly where the committed request-*.json files carry them. The probes
 carry no ``limits``: the shared writer reads every bound, these three
 included, from this facet's own ../testbench/tb.json `checks` by name, so
 editing the manifest and regenerating is enough to move these four requests
-(issue #686). The process axis and the engine/models/batch/options envelope
-likewise come from sim/harness/klt_request.py, shared with the other
-generators (issue #441). sim/test_gen_requests.py pins that this script
-still reproduces its committed request bytes and that the effective limits
-still equal the tb.json checks.
+(issue #686). Neither this script nor the plain drive generator loads the
+other, so moving either cannot break the other's regeneration. The process
+axis and the engine/models/batch/options envelope likewise come from
+sim/harness/klt_request.py, shared with the other generators (issue #441).
+sim/test_gen_requests.py pins that this script still reproduces its committed
+request bytes from a sandbox holding the harness package and this script
+alone, and that the effective limits still equal the tb.json checks.
 """
-import importlib.util
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.klt_drive import uvlo_probes  # noqa: E402
-
-SIBLING = (
-    HERE.parents[1] / "gate-driver-core-drive-postlayout" / "klt" / "gen_requests.py"
-)
-
-_spec = importlib.util.spec_from_file_location("drive_postlayout_gen", SIBLING)
-drive_postlayout = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(drive_postlayout)
+from harness.klt_drive import write_requests  # noqa: E402
 
 
 def main():
-    drive_postlayout.write_requests(HERE, uvlo_probes("x3_lockout"))
+    write_requests(HERE, uvlo_probes("x3_lockout"))
 
 
 if __name__ == "__main__":
