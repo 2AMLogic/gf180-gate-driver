@@ -5,12 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-08T06:42:06Z (snapshot; compare against live labels)_
+_Generated: 2026-12-08T11:41:30Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#763**: chore(loom): resync installed Loom to v0.20.108 *(held: champion merge-risk hold)*
+- **#772**: chore(loom): resync installed Loom to v0.20.112 *(held: champion critical-file hold)*
 
 ## Very Important
 
@@ -52,7 +52,7 @@ PRs waiting on Judge (`loom:review-requested`).
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#763**: chore(loom): resync installed Loom to v0.20.108 *(held: champion merge-risk hold)*
+- **#772**: chore(loom): resync installed Loom to v0.20.112 *(held: champion critical-file hold)*
 
 ## Proposed
 
