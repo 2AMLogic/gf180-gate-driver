@@ -134,6 +134,19 @@ class edits a sandbox manifest's stop time, regenerates, and reads ``analysis``
 back off every drive request, the attribution controls included, and fails
 generation on a manifest with no, a bare, or two ``tran`` commands.
 
+Issue #766 did the same for the one sweep the #731 work left restated: the
+item-5 drive-rail assertion. ``uvlo-trip-verification/klt/gen_requests.py``
+typed the three nominal points and the stretch point out beside the Sec.3
+limits they are graded against, so a change to the harness's ``vdrv`` rail
+moved every other request that sweeps the drive rail and left the assertion
+exercising its old voltages. The two rail requests now take the named rail's
+nominal points through ``corners.supply_points`` and its stretch values from
+``extra_v`` -- their limits stay the spec's, so a stimulus outside the band
+still fails -- and a UVLO rail test class edits the sandbox rail, regenerates,
+and reads the stimulus back off the two rail requests with the limits and
+the supply-free trip and response requests held where they were, and fails
+generation on a rail with no stretch point.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1460,6 +1473,110 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             single["options"]["initial_conditions"],
             [{"match": {}, "values": {"nfb": 2.0}}],
         )
+
+
+class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
+    """The drive-rail requests sweep the harness's own ``vdrv`` rail (issue #766).
+
+    ``test_the_supply_axis_still_rides_the_shared_envelope`` renders the two
+    rail requests against the committed bytes, and the byte comparison re-runs
+    the generator -- neither can tell a generator that *reads* the rail
+    stimulus off ``harness/corners.py`` from one that restates it. Before
+    #766 the generator typed ``[4.5, 5.0, 5.5]`` and ``[6.0]`` out beside the
+    Sec.3 limits they are graded against, so a change to the harness's ``vdrv``
+    rail moved every #731 request that sweeps the drive rail and left the
+    item-5 assertion exercising its old voltages. The generator now takes the
+    named rail's nominal points through ``corners.supply_points`` and its
+    stretch values from ``extra_v``, so this edits the sandbox rail, regenerates,
+    and reads the stimulus back off the two rail requests -- with the limits
+    and the supply-free trip and response requests held where the committed
+    bytes have them -- and removes the stretch point to see generation refuse.
+    """
+
+    GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
+    DIRECTORY = "uvlo-trip-verification/klt"
+    # The harness's vdrv rail definition in corners.py, verbatim.
+    VDRV = 'Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=(6.0,))'
+    # request file -- the stimulus the edited rail yields -- the Sec.3 limit
+    # it must keep (the nominal band; the exact stretch point).
+    RAIL_REQUESTS = (
+        ("request-rail-nominal.json", {"vsup_drv": [4.4, 5.0, 5.6]}, {"min": 4.5, "max": 5.5}),
+        ("request-rail-stretch.json", {"vsup_drv": [6.1]}, {"min": 6.0, "max": 6.0}),
+    )
+    TRANSIENTS = ("request-trip.json", "request-response.json")
+
+    def _sandbox(self, rail: str) -> pathlib.Path:
+        """A mirror of sim/ holding the harness and the UVLO generator alone,
+        with its ``harness/corners.py`` vdrv rail definition replaced by ``rail``."""
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        tmp = pathlib.Path(tmpdir.name)
+        _mirror_generators(tmp, _sandbox_scripts(self.GENERATOR))
+        corners = tmp / "harness" / "corners.py"
+        source = corners.read_text()
+        self.assertEqual(source.count(self.VDRV), 1)
+        corners.write_text(source.replace(self.VDRV, rail))
+        return tmp
+
+    def _generate(self, tmp: pathlib.Path) -> subprocess.CompletedProcess:
+        """Run the generator in the sandbox; return it unchecked."""
+        return subprocess.run(
+            [sys.executable, str(tmp / self.GENERATOR)],
+            capture_output=True,
+            text=True,
+            # same isolation stance as _run_in_sandbox
+            cwd=tmp,
+        )
+
+    def test_a_harness_rail_edit_moves_the_stimulus_and_only_the_stimulus(self) -> None:
+        # A +/-12 % vdrv and a 6.1 V stretch point: both leave Sec.3's band at
+        # the top end, so the grading limits must not follow them.
+        tmp = self._sandbox('Rail("vdrv", 5.0, 0.12, extra_v=(6.1,))')
+        proc = self._generate(tmp)
+        self.assertEqual(
+            proc.returncode, 0, f"failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
+        klt = tmp / self.DIRECTORY
+        written = sorted(path.relative_to(tmp).as_posix() for path in klt.rglob("request-*.json"))
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        for name, supply, limits in self.RAIL_REQUESTS:
+            request = json.loads((klt / name).read_text())
+            committed = json.loads((UVLO_KLT / name).read_text())
+            with self.subTest(request=name):
+                self.assertEqual(request["corners"]["supply_v"], supply)
+                self.assertEqual(request["measurements"][0]["limits"], limits)
+                # Nothing else moved: but for the stimulus axis, the request
+                # is its committed bytes.
+                request["corners"]["supply_v"] = committed["corners"]["supply_v"]
+                self.assertEqual(request, committed)
+        # The supply-free trip and response requests do not move at all.
+        for name in self.TRANSIENTS:
+            with self.subTest(request=name):
+                self.assertEqual((klt / name).read_bytes(), (UVLO_KLT / name).read_bytes())
+
+    def test_a_rail_without_a_stretch_point_fails_generation_before_a_write(self) -> None:
+        """No ``extra_v``: no stretch voltage to assert, so the generator says
+        so rather than emitting a stretch request with an empty axis."""
+        tmp = self._sandbox('Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=())')
+        proc = self._generate(tmp)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            "a vdrv rail without a stretch point must fail generation, but it "
+            f"exited 0:\n{proc.stdout}\n{proc.stderr}",
+        )
+        self.assertIn("vdrv", proc.stderr)
+        self.assertIn("stretch", proc.stderr)
+        written = sorted(
+            path.relative_to(tmp).as_posix() for path in tmp.rglob("request-*.json")
+        )
+        self.assertEqual(written, [], "a refused generator must write nothing")
+
+    def test_the_generator_binds_the_harness_rail_table(self) -> None:
+        """``is``, not ``==``: a re-typed rail table would compare equal."""
+        gen = _load_uvlo_trip_generator()
+        self.assertIs(gen.DEFAULT_RAILS, _load_harness_corners().DEFAULT_RAILS)
+        self.assertIs(gen.supply_points, _load_harness_corners().supply_points)
 
 
 class UvloBuildersReturnFreshContainers(unittest.TestCase):
