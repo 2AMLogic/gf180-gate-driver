@@ -29,8 +29,13 @@ regeneration. The response row's OUT-low proxy is harness/uvlo_levels.py's
 (issue #744), the same definition ../run_uvlo_trip.py's extractors read, and
 its bound is harness/uvlo_limits.py's; both are constants-only, so importing
 them drags no PDK, no klt and no ngspice into this PDK-free generator the way
-importing run_uvlo_trip.py would. The response trigger is deliberately this
-generator's own, not a shared level: see RESPONSE_TRIG_V.
+importing run_uvlo_trip.py would. The `tran` step and stop of both transient
+rows -- the trip request's through klt_uvlo.trip(), the response row's
+directly -- are harness/uvlo_transient.py's (issue #768), the same arguments
+../run_uvlo_trip.py's hysteresis and response decks run, so local
+verification and sign-off share one resolution and end time. The response
+trigger is deliberately this generator's own, not a shared level: see
+RESPONSE_TRIG_V.
 
 The rail rows' *stimulus* is the harness's; their *grading* is the spec's
 (issue #766). This script typed the three nominal points and the stretch point
@@ -62,6 +67,7 @@ from harness.klt_uvlo import base  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
+from harness.uvlo_transient import RESPONSE_TRAN_ARGS  # noqa: E402
 
 # Response time is timed from VDD_DRV crossing the ratified typical falling trip
 # (3.6 V, DR-0001 Decision 4) to OUT reaching the shared OUT-low proxy. The
@@ -85,7 +91,7 @@ def response():
             "limits": {"max": RESPONSE_MAX_S},
         }
     ]
-    return base("body-response.spice", {"kind": "tran", "args": "0.05n 2000n"}, meas)
+    return base("body-response.spice", {"kind": "tran", "args": RESPONSE_TRAN_ARGS}, meas)
 
 
 def rail(vdrv, limits):

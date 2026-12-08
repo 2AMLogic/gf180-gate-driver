@@ -17,7 +17,9 @@ and #624). Three parts are the same request in both, so neither defines them:
   temperature axis (issue #745) and the DR-0001 trip bounds as klt-shaped
   ``limits`` dicts (issue #727);
 * :func:`trip` -- the hysteresis-ramp request, crossed at
-  ``uvlo_levels.LOCKOUT_LEVEL_V`` (issue #744).
+  ``uvlo_levels.LOCKOUT_LEVEL_V`` (issue #744) and simulated for
+  ``uvlo_transient.TRIP_TRAN_ARGS``, the step and stop the standalone
+  runner's hysteresis deck runs (issue #768).
 
 Until issue #750 the study reached these by loading the sign-off script from
 its sibling testbench's ``klt/`` by file path (the ``gen_requests`` basename
@@ -30,7 +32,7 @@ other.
 Stdlib-only and import-cheap on the same terms as ``klt_request.py``: the
 generators run on the PDK-free CI runner (``sim/test_gen_requests.py``), so
 this module must not pull in ngspice, ``klt`` or a located PDK. It imports
-only ``corners``, ``klt_request`` and the two constants-only UVLO modules.
+only ``corners``, ``klt_request`` and the three constants-only UVLO modules.
 Every builder returns freshly-built containers, as ``envelope`` does.
 """
 
@@ -44,6 +46,7 @@ from .klt_request import envelope, process_entries
 from .uvlo_levels import LOCKOUT_LEVEL_V
 from .uvlo_limits import FALLING_RANGE
 from .uvlo_limits import RISING_RANGE
+from .uvlo_transient import TRIP_TRAN_ARGS
 
 # The harness's default temperature axis (issue #745), not a re-typed copy:
 # the same definition uvlo-trip-verification/run_uvlo_trip.py sweeps, so the
@@ -108,7 +111,10 @@ def trip(netlist: str = "body-trip.spice") -> dict[str, Any]:
     level and ``hysteresis_v`` reported ungraded (Decision 4 gives it a
     typical value only and no worst-case range). The sign-off UVLO DUT by
     default; the reference-study generator passes each earlier candidate's
-    body (issue #624).
+    body (issue #624). Its ``tran`` step and stop are ``uvlo_transient.py``'s
+    (issue #768), the same arguments ``run_uvlo_trip.py``'s hysteresis deck
+    runs, so the standalone sweep and every request that restates it share
+    one resolution and end time.
     """
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     meas = [
@@ -136,4 +142,4 @@ def trip(netlist: str = "body-trip.spice") -> dict[str, Any]:
             "spice": ".meas tran hysteresis_v PARAM='rising_trip_v-falling_trip_v'",
         },
     ]
-    return base(netlist, {"kind": "tran", "args": "10n 40u"}, meas)
+    return base(netlist, {"kind": "tran", "args": TRIP_TRAN_ARGS}, meas)

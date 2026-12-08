@@ -71,6 +71,8 @@ from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_limits import RISING_RANGE  # noqa: E402
+from harness.uvlo_transient import RESPONSE_TRAN_ARGS  # noqa: E402
+from harness.uvlo_transient import TRIP_TRAN_ARGS  # noqa: E402
 
 # gf180mcu top-level MOS `.LIB` sections in sm141064.ngspice -- same five
 # names sim/harness/corners.py's module docstring confirms already bundle
@@ -165,7 +167,7 @@ def _hysteresis_deck() -> str:
         + _dut_fragment()
         + "\n.control\n"
         + _control_preamble()
-        + "tran 10n 40u\n"
+        + f"tran {TRIP_TRAN_ARGS}\n"
         "print v(VDD_DRV) v(ndiv) v(nref)\n"
         "print v(lockout) v(uvlo_ok) v(OUT)\n"
         "quit\n"
@@ -187,7 +189,7 @@ def _response_deck() -> str:
         + _dut_fragment()
         + "\n.control\n"
         + _control_preamble()
-        + "tran 0.05n 2000n\n"
+        + f"tran {RESPONSE_TRAN_ARGS}\n"
         "print v(VDD_DRV) v(lockout) v(OUT)\n"
         "quit\n"
         ".endc\n"
