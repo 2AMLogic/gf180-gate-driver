@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-08
 
+- **PR #775**: refactor(sim): fold test_gen_requests loaders into two helpers
+- **Issue #774** (closed): Collapse eleven copy-pasted module loaders in sim/test_gen_requests.py into two helpers
 - **PR #770**: refactor(sim): share the post-layout drive builder in klt_drive
 - **Issue #760** (closed): Remove the post-layout UVLO generator's dependency on the plain drive CLI
 - **PR #769**: refactor(sim): share the UVLO transient arguments in harness/uvlo_transient
