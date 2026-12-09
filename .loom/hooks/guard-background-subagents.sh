@@ -144,7 +144,7 @@ trap 'exit 0' ERR
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd 2>/dev/null || echo ".")"
 MAIN_ROOT="$(cd "$(git -C "$SCRIPT_DIR" rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd)" || \
-MAIN_ROOT="$(cd "$SCRIPT_DIR/../.." 2>/dev/null && pwd 2>/dev/null || echo ".")"
+MAIN_ROOT="$(CDPATH='' cd -- "$SCRIPT_DIR/../.." 2>/dev/null && pwd 2>/dev/null || echo ".")"
 
 # =============================================================================
 # Guard toggle — guards.backgroundSubagents / LOOM_GUARD_BACKGROUND_SUBAGENTS
