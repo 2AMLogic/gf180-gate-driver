@@ -279,6 +279,14 @@ assertions, the two calls that run the attribution CLI itself -- with its
 output-directory argument, from the repo root -- and the byte comparison's
 one-generator sandbox (``_sandbox_scripts``) are where they were.
 
+Issue #800 stood ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686) on
+the same fixture. It had kept its own ``_sandbox``, ``_generate`` and
+``_generate_ok`` beside the four classes #798 unified, so a change to how an
+edited manifest is isolated, run or reported still had a second place to
+move. It now hands its one (facet, edit) pair to the inherited ``_sandbox``
+and its generators' paths, relative to the mirrored ``sim/``, to the
+inherited runner; its edits and assertions are where they were.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -437,8 +445,10 @@ class EditedManifestSandbox(unittest.TestCase):
     oxide-safety side, each carried its own copy of this setup -- the
     temporary tree, the ``tb.json`` rewrite, the generator subprocess and its
     success message -- so a change to how an edited manifest is isolated, run
-    or reported had four places to move. ``_sandbox`` gives each call a fresh
-    mirror with the named manifests edited, and ``_generate`` /
+    or reported had four places to move.
+    ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686) carried a fifth
+    copy -- one manifest per sandbox -- until #800. ``_sandbox`` gives each
+    call a fresh mirror with the named manifests edited, and ``_generate`` /
     ``_generate_ok`` run one script in it; which manifests a class edits, and
     what it reads back off the requests, stay the class's own. A fixture, not
     a test: no ``test_*`` method is defined here.
@@ -2648,7 +2658,7 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
         )
 
 
-class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
+class PostlayoutDriveGeneratorsReadTheirManifests(EditedManifestSandbox):
     """A manifest edit alone moves the post-layout drive requests (issue #686).
 
     ``PostlayoutDriveRequestsMatchTheirManifests`` compares the committed
@@ -2666,45 +2676,21 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
 
     DRIVE = "gate-driver-core-drive-postlayout"
     UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
+    GENERATORS = {
+        DRIVE: f"{DRIVE}/klt/gen_requests.py",
+        UVLO: f"{UVLO}/klt/gen_requests.py",
+    }
     TIERS = ("nominal", "stretch")
     SUFFIXES = ("", "-rc")
 
-    def _sandbox(self, slug, edit) -> pathlib.Path:
-        """A mirror of sim/ whose ``slug`` manifest ``edit`` has rewritten."""
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp)
-        tb_path = tmp / slug / "testbench" / "tb.json"
-        tb = json.loads(tb_path.read_text())
-        edit(tb)
-        tb_path.write_text(json.dumps(tb, indent=2) + "\n")
-        return tmp
-
-    def _generate(self, tmp: pathlib.Path, slug: str) -> subprocess.CompletedProcess:
-        """Run one facet's generator in the sandbox; return it unchecked."""
-        return subprocess.run(
-            [sys.executable, str(tmp / slug / "klt" / "gen_requests.py")],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=tmp,
-        )
-
-    def _generate_ok(self, tmp: pathlib.Path, slug: str) -> None:
-        proc = self._generate(tmp, slug)
-        self.assertEqual(
-            proc.returncode, 0, f"{slug} failed to run:\n{proc.stdout}\n{proc.stderr}"
-        )
-
-    def _rows(self, root: pathlib.Path, slug: str, tier: str, suffix: str):
+    def _rows(self, sim: pathlib.Path, slug: str, tier: str, suffix: str):
         req = json.loads(
-            (root / slug / "klt" / f"request-{tier}{suffix}.json").read_text()
+            (sim / slug / "klt" / f"request-{tier}{suffix}.json").read_text()
         )
         return {m["name"]: m for m in req["measurements"]}
 
-    def _limits(self, root: pathlib.Path, slug: str, tier: str, suffix: str = ""):
-        rows = self._rows(root, slug, tier, suffix)
+    def _limits(self, sim: pathlib.Path, slug: str, tier: str, suffix: str = ""):
+        rows = self._rows(sim, slug, tier, suffix)
         return {name: row.get("limits") for name, row in rows.items()}
 
     def test_a_tightened_taper_bound_moves_its_own_facets_four_requests(self) -> None:
@@ -2720,14 +2706,14 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
         def tighten(tb):
             tb["checks"]["n3_max_v"]["max"] = 6.5
 
-        tmp = self._sandbox(self.UVLO, tighten)
-        self._generate_ok(tmp, self.DRIVE)
-        self._generate_ok(tmp, self.UVLO)
+        _, sim = self._sandbox((self.UVLO, tighten))
+        self._generate_ok(sim, self.GENERATORS[self.DRIVE])
+        self._generate_ok(sim, self.GENERATORS[self.UVLO])
         drive_klt = pathlib.Path(self.DRIVE) / "klt"
         for tier in self.TIERS:
             for suffix in self.SUFFIXES:
                 with self.subTest(request=f"{tier}{suffix}"):
-                    limits = self._limits(tmp, self.UVLO, tier, suffix)
+                    limits = self._limits(sim, self.UVLO, tier, suffix)
                     self.assertEqual(limits["n3_max_v"], {"max": 6.5})
                     for adjacent in ("n2_max_v", "n4_max_v"):
                         self.assertEqual(limits[adjacent], {"max": 6.6})
@@ -2737,7 +2723,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
                     )
                     name = f"request-{tier}{suffix}.json"
                     self.assertEqual(
-                        (tmp / drive_klt / name).read_bytes(),
+                        (sim / drive_klt / name).read_bytes(),
                         (SIM / drive_klt / name).read_bytes(),
                     )
 
@@ -2756,10 +2742,10 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
         def add_ceiling(tb):
             tb["checks"]["ipeak_source_a"]["max"] = 2.0
 
-        tmp = self._sandbox(self.DRIVE, add_ceiling)
-        self._generate_ok(tmp, self.DRIVE)
-        nominal = self._limits(tmp, self.DRIVE, "nominal")
-        stretch = self._limits(tmp, self.DRIVE, "stretch")
+        _, sim = self._sandbox((self.DRIVE, add_ceiling))
+        self._generate_ok(sim, self.GENERATORS[self.DRIVE])
+        nominal = self._limits(sim, self.DRIVE, "nominal")
+        stretch = self._limits(sim, self.DRIVE, "stretch")
         self.assertEqual(nominal["ipeak_source_a"], {"min": 0.5, "max": 2.0})
         self.assertEqual(stretch["ipeak_source_a"], {"min": 1.0, "max": 2.0})
         # the sibling floor is the manifest's own, untouched by the edit
@@ -2774,12 +2760,12 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
             for name in removed:
                 del tb["checks"][name]
 
-        tmp = self._sandbox(self.DRIVE, remove_checks)
-        self._generate_ok(tmp, self.DRIVE)
+        _, sim = self._sandbox((self.DRIVE, remove_checks))
+        self._generate_ok(sim, self.GENERATORS[self.DRIVE])
         for tier in self.TIERS:
             for suffix in self.SUFFIXES:
                 with self.subTest(tier=tier, suffix=suffix):
-                    rows = self._rows(tmp, self.DRIVE, tier, suffix)
+                    rows = self._rows(sim, self.DRIVE, tier, suffix)
                     for name in removed:
                         self.assertNotIn("limits", rows[name])
                     expected_max = 25e-9 if tier == "stretch" else 50e-9
@@ -2792,12 +2778,12 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
             checks["ipeak_source_a"] = {"max": 2.0, "stretch": {"min": 1.0}}
             checks["ipeak_sink_a"] = {"max": 3.0}
 
-        tmp = self._sandbox(self.UVLO, change_sides)
-        self._generate_ok(tmp, self.UVLO)
+        _, sim = self._sandbox((self.UVLO, change_sides))
+        self._generate_ok(sim, self.GENERATORS[self.UVLO])
         for suffix in self.SUFFIXES:
             with self.subTest(suffix=suffix):
-                nominal = self._limits(tmp, self.UVLO, "nominal", suffix)
-                stretch = self._limits(tmp, self.UVLO, "stretch", suffix)
+                nominal = self._limits(sim, self.UVLO, "nominal", suffix)
+                stretch = self._limits(sim, self.UVLO, "stretch", suffix)
                 self.assertEqual(nominal["tpdlh_s"], {"min": 1e-9})
                 self.assertEqual(stretch["tpdlh_s"], {"min": 1e-9, "max": 25e-9})
                 self.assertEqual(nominal["ipeak_source_a"], {"max": 2.0})
@@ -2809,12 +2795,12 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
         def stretch_only(tb):
             tb["checks"]["n3_max_v"] = {"stretch": {"max": 6.5}}
 
-        tmp = self._sandbox(self.DRIVE, stretch_only)
-        self._generate_ok(tmp, self.DRIVE)
+        _, sim = self._sandbox((self.DRIVE, stretch_only))
+        self._generate_ok(sim, self.GENERATORS[self.DRIVE])
         for suffix in self.SUFFIXES:
             with self.subTest(suffix=suffix):
-                nominal = self._rows(tmp, self.DRIVE, "nominal", suffix)
-                stretch = self._rows(tmp, self.DRIVE, "stretch", suffix)
+                nominal = self._rows(sim, self.DRIVE, "nominal", suffix)
+                stretch = self._rows(sim, self.DRIVE, "stretch", suffix)
                 self.assertNotIn("limits", nominal["n3_max_v"])
                 self.assertEqual(stretch["n3_max_v"]["limits"], {"max": 6.5})
 
@@ -2829,8 +2815,8 @@ class PostlayoutDriveGeneratorsReadTheirManifests(unittest.TestCase):
         def orphan_check(tb):
             tb["checks"]["n6_max_v"] = {"max": 6.6, "description": "no such row"}
 
-        tmp = self._sandbox(self.DRIVE, orphan_check)
-        proc = self._generate(tmp, self.DRIVE)
+        _, sim = self._sandbox((self.DRIVE, orphan_check))
+        proc = self._generate(sim, self.GENERATORS[self.DRIVE])
         self.assertNotEqual(
             proc.returncode,
             0,
