@@ -11,6 +11,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-09
+
+- **PR #772**: chore(loom): resync installed Loom to v0.20.112
+
 ### 2026-12-08
 
 - **PR #775**: refactor(sim): fold test_gen_requests loaders into two helpers
