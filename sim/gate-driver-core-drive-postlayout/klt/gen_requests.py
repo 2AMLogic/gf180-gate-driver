@@ -59,7 +59,11 @@ moves the requests.
 The measurement assembly, request builder and four-file writer are not
 defined here either (issue #760): all three are sim/harness/klt_drive.py's,
 built on that module's corner axes, base measurement table and manifest
-loader, and this script passes its own directory to the shared writer.
+loader, and this script loads ../testbench/tb.json once through that loader
+and passes its own directory and the parsed manifest to the shared writer,
+with no extra measurements (issue #793): the writer reads nothing itself,
+so a manifest saved mid-run cannot leave a request mixing two revisions of
+the testbench.
 ../../gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py imports
 that writer too and appends its three 200 ns UVLO probes as extra
 measurements: neither CLI loads the other, so moving this script cannot break
@@ -74,11 +78,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
-from harness.klt_drive import write_requests  # noqa: E402
+from harness.klt_drive import manifest, write_requests  # noqa: E402
 
 
 def main():
-    write_requests(HERE)
+    write_requests(HERE, manifest(HERE))
 
 
 if __name__ == "__main__":

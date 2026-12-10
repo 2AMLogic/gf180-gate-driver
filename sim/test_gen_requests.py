@@ -241,6 +241,19 @@ twice. Both comparisons now read the one run's files, each leg under its own
 ``subTest``; the comparison of all nine outputs with and without the item-5
 CLI stayed its own test, as it did for #783.
 
+Issue #793 closed the gap #784's helper left between a CLI and the writer
+it feeds. Both post-layout drive CLIs write through the harness's one writer
+(#760), but the with-UVLO CLI read its ``testbench/tb.json`` once itself for
+its three probe rows while ``write_requests`` reopened the same file for the
+transient command and the bounds, so one invocation read the manifest twice
+and a manifest saved in between wrote four valid-looking requests that each
+mixed two revisions of the testbench: the probes of the first read, the
+sweep duration of the second. The writer now takes the manifest its caller
+parsed; each CLI loads its own once and passes that one object on.
+``PostlayoutDriveClisReadTheirManifestOnce`` loads each CLI under a manifest
+loader that returns a later revision on a second call, and reads all four
+requests back as the first revision throughout.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -2942,6 +2955,121 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
             (SIM / self.UVLO / "klt" / "request-nominal.json").read_text()
         )
         self.assertEqual(rows, committed["measurements"])
+
+
+class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
+    """Each post-layout drive CLI parses its tb.json once per run (#793).
+
+    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` pins that both CLIs
+    write through the harness's one writer, and the manifest-edit classes
+    read every bound, probe command and transient command of a request back
+    to a manifest -- but none of them says how many times one run reads that
+    manifest to feed the writer. Until #793 the with-UVLO CLI read its
+    ``testbench/tb.json`` once itself, for its three probe rows (#784), and
+    ``write_requests`` reopened the same file for the transient command
+    (#761) and the bounds (#686). A manifest saved between the two reads
+    produced four valid-looking requests that each mixed two revisions of
+    the testbench: the probes of the first read, the sweep duration of the
+    second. The writer now takes the manifest its caller parsed, so these
+    tests load each CLI under a loader that returns a later revision of the
+    manifest on a second call and read the requests back.
+    """
+
+    DRIVE = "gate-driver-core-drive-postlayout"
+    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
+    TIERS = ("nominal", "stretch")
+    SUFFIXES = ("", "-rc")
+    #: The later revision moves one value from each field a request takes
+    #: from its manifest: the sweep's stop time (#761), the probes' sample
+    #: time (#784) and one taper bound (#686).
+    COMMITTED_TRAN = "tran 0.1n 700n"
+    LATER_TRAN = "tran 0.1n 800n"
+    LATER_AT = "250n"
+    LATER_N3_MAX_V = 6.5
+
+    def _edit(self, tb) -> None:
+        """Rewrite ``tb`` as the revision an edit saves between two reads."""
+        self.assertEqual(tb["analyses"].count(self.COMMITTED_TRAN), 1)
+        tb["analyses"] = [
+            command.replace(self.COMMITTED_TRAN, self.LATER_TRAN).replace(
+                " AT=200n", f" AT={self.LATER_AT}"
+            )
+            for command in tb["analyses"]
+        ]
+        tb["checks"]["n3_max_v"]["max"] = self.LATER_N3_MAX_V
+
+    def _generate(self, slug: str) -> tuple[pathlib.Path, list]:
+        """Run ``slug``'s CLI in-process against a manifest that changes
+        between reads; return the ``klt/`` written to and the reads.
+
+        The sandbox holds the CLI's script and the committed
+        ``testbench/tb.json`` at their real relative paths, so the CLI,
+        loaded from there, writes into the sandbox's ``klt/``.
+        ``harness.klt_drive.manifest`` -- the one loader every read of that
+        file goes through -- is replaced for the CLI's load and its run:
+        the first call reads the sandbox file as committed, and every later
+        call returns it as the later revision (``_edit``).
+        """
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        klt = pathlib.Path(tmpdir.name) / slug / "klt"
+        tb_path = klt.parent / "testbench" / "tb.json"
+        tb_path.parent.mkdir(parents=True)
+        shutil.copy2(SIM / slug / "testbench" / "tb.json", tb_path)
+        klt.mkdir()
+        shutil.copy2(
+            SIM / slug / "klt" / "gen_requests.py", klt / "gen_requests.py"
+        )
+
+        klt_drive = _load_harness_klt_drive()
+        load = klt_drive.manifest
+        reads = []
+
+        def edited_between_reads(klt_dir):
+            tb = load(klt_dir)
+            reads.append(klt_dir)
+            if len(reads) > 1:
+                self._edit(tb)
+            return tb
+
+        with mock.patch.object(klt_drive, "manifest", edited_between_reads):
+            cli = _load_by_path(
+                klt / "gen_requests.py", "postlayout_drive_gen_for_test"
+            )
+            cli.main()
+        return cli.HERE, reads
+
+    def test_a_manifest_edited_between_reads_cannot_split_a_request(
+        self,
+    ) -> None:
+        """The issue's reproduction, both CLIs.
+
+        The later revision lengthens the sweep, moves the probes and
+        tightens a bound, as an edit saved between two reads would. Each
+        CLI must load its manifest exactly once -- its own, the ``tb.json``
+        beside the ``klt/`` it hands the writer -- so all four of its
+        requests are the first revision throughout: byte for byte the
+        committed request, this being the committed manifest.
+        """
+        for slug in (self.DRIVE, self.UVLO):
+            with self.subTest(facet=slug):
+                klt, reads = self._generate(slug)
+                self.assertEqual(
+                    reads,
+                    [klt],
+                    f"{slug} must load its manifest once per run; a second "
+                    "load can return a revision the probes never saw",
+                )
+                for tier in self.TIERS:
+                    for suffix in self.SUFFIXES:
+                        name = f"request-{tier}{suffix}.json"
+                        self.assertEqual(
+                            (klt / name).read_bytes(),
+                            (SIM / slug / "klt" / name).read_bytes(),
+                            f"{slug}/klt/{name}: must be the first revision "
+                            "throughout -- probes, sweep duration and bounds "
+                            "alike",
+                        )
 
 
 class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
