@@ -254,6 +254,16 @@ parsed; each CLI loads its own once and passes that one object on.
 loader that returns a later revision on a second call, and reads all four
 requests back as the first revision throughout.
 
+Issue #796 retired the two source-shape checks that #768's transient class
+opened with, on the operator's ruling: that the entry points' names are the
+shared module's own objects, and that no entry point's source types a
+``tran`` argument. A comment quoting the default command in the runner failed
+the scan while changing no deck or request, and a render site hardcoded to
+today's value already fails one of the class's two behavioural tests, which
+read the command back off the decks and requests and do not care how a module
+imports or documents it. The committed-output check and both behavioural
+tests stay, and hold the four places to the one definition.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1720,16 +1730,25 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     time resolutions or end times, and in the trip case split the standalone
     sweep from five requests at once.
 
-    All four places now read ``harness/uvlo_transient.py``. The structural
-    half mirrors ``UvloMeasurementLevelsHaveOneDefinition``: the names are the
-    shared module's own objects and no entry point carries a typed ``tran``
-    argument. The behavioural half is what the bytes cannot show -- that each
-    path reads its name at the point of use -- so it moves the shared step
-    sizes (10 ns -> 12 ns, 0.05 ns -> 0.08 ns) and reads the command back off
-    both standalone decks and all twenty committed UVLO requests: the two
-    decks and the six requests that restate them move in that one line or
-    field and nowhere else, and the twelve startup and two rail requests keep
-    their bytes.
+    All four places now read ``harness/uvlo_transient.py``, and this class
+    holds them to it from what they render, not from how their source is
+    written. The committed-output check is what stands today: each deck's one
+    ``tran`` line and the six requests that restate the two decks carry the
+    shared strings, and no other committed UVLO request does. The behavioural
+    half is what the bytes cannot show -- that each path reads its name at the
+    point of use -- so it moves the shared step sizes (10 ns -> 12 ns,
+    0.05 ns -> 0.08 ns) and reads the command back off both standalone decks
+    and all twenty committed UVLO requests: the two decks and the six requests
+    that restate them move in that one line or field and nowhere else, and the
+    twelve startup and two rail requests keep their bytes.
+
+    Issue #796 retired the source-shape checks the class opened with, on the
+    operator's ruling: that the entry points' names are the shared module's
+    own objects, and that no entry point's source types a ``tran`` argument.
+    A comment quoting the default command failed the second while changing no
+    deck or request, and a render site hardcoded to today's value already
+    fails one of the two behavioural tests, which do not care how a module
+    imports or documents the command.
     """
 
     ARGS = ("TRIP_TRAN_ARGS", "RESPONSE_TRAN_ARGS")
@@ -1773,27 +1792,6 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         """Both standalone decks ``module`` composes, by tag."""
         return {tag: getattr(module, f"_{tag}_deck")() for tag in ("hysteresis", "response")}
 
-    def test_entry_points_bind_the_shared_module(self) -> None:
-        """``is``, not ``==``: a re-typed ``"10n 40u"`` would compare equal.
-
-        Each module is pinned under the names it uses itself. The study
-        generator binds none: its four trip requests are ``harness.klt_uvlo``'s
-        ``trip()``, which ``UvloGeneratorsShareTheTripRequest`` pins -- so the
-        shared builder is the module pinned on their behalf.
-        """
-        for label, module, names in (
-            ("run_uvlo_trip.py", self.script, self.ARGS),
-            ("harness/klt_uvlo.py", self.uvlo, ("TRIP_TRAN_ARGS",)),
-            ("klt/gen_requests.py", self.gen, ("RESPONSE_TRAN_ARGS",)),
-        ):
-            for name in names:
-                self.assertIs(
-                    getattr(module, name),
-                    getattr(self.transient, name),
-                    f"{label}'s {name} is not harness/uvlo_transient.py's own "
-                    "object; import it rather than defining it",
-                )
-
     def test_committed_bytes_carry_the_shared_arguments(self) -> None:
         """What stands today: each deck's one ``tran`` line and the six
         requests that restate the two decks carry the shared strings, and no
@@ -1828,43 +1826,6 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                         request["analysis"], {"kind": "tran", "args": shared[files[name]]}
                     )
         self.assertEqual(restating, 6)
-
-    def test_no_entry_point_carries_a_typed_tran_argument(self) -> None:
-        """Asserted over the source, where a re-typed command is visible.
-
-        At run time a re-typed ``"10n 40u"`` and the shared ``"10n 40u"`` are
-        one string, so the ``is`` check above cannot tell a builder that reads
-        the module from one that re-types today's value -- the second source
-        of truth this issue exists to remove.
-        """
-        runner = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
-        # The runner composes its own control blocks: a `tran` followed by a
-        # number is a typed command there; `{TRIP_TRAN_ARGS}` is not.
-        self.assertIsNone(
-            re.search(r"\btran\s+\d", runner),
-            "run_uvlo_trip.py types a `tran` argument of its own; the step and "
-            "stop are harness/uvlo_transient.py's to define",
-        )
-        for label, source in (
-            ("klt/gen_requests.py", (UVLO_KLT / "gen_requests.py").read_text()),
-            ("harness/klt_uvlo.py", (SIM / "harness" / "klt_uvlo.py").read_text()),
-        ):
-            self.assertIsNone(
-                re.search(r'"args"\s*:\s*"[^"]*\d', source),
-                f"{label}: an analysis re-types a step or stop; the trip and "
-                "response arguments are harness/uvlo_transient.py's to define",
-            )
-        # The study types its twelve startup analyses by design -- each is its
-        # own stimulus -- but neither shared argument may be among them: its
-        # trip requests are the shared builder's.
-        study = (STARTUP_KLT / "gen_startup_requests.py").read_text()
-        for name in self.ARGS:
-            self.assertNotIn(
-                getattr(self.transient, name),
-                study,
-                "klt/gen_startup_requests.py types the shared "
-                f"{name}; its trip requests are harness/klt_uvlo.py's trip()",
-            )
 
     def test_a_shared_step_size_edit_moves_both_standalone_decks(self) -> None:
         """``_hysteresis_deck`` and ``_response_deck`` read the shared names.
