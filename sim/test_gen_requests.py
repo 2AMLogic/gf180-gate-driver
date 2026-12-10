@@ -196,8 +196,23 @@ harness simulates. The step now takes it through
 ``harness/klt_drive.transient_analysis`` like the drive requests, and
 ``OxideSafetyRequestsFollowTheManifestTransientCommand`` edits a sandbox
 manifest's stop time, regenerates, and reads ``analysis`` back off both
-requests' `wave` steps with every other field held where it was, and fails
-generation on a manifest with no, a bare, or two ``tran`` commands.
+requests' `wave` steps with every other field held where it was, and
+fails generation on a manifest with no, a bare, or two ``tran`` commands.
+
+Issue #789 did the same for the five timing and sample cards of that same
+`wave` step, the measurements #781 left typed out beside its transient: the
+two TRIG/TARG delay cards and the three ``FIND ... AT=`` samples were
+Python literals in the generator while the facet's own manifest carried
+them as the ``meas tran`` lines behind ``t_plh``, ``t_phl``,
+``vout_hi_abs``, ``vout_lo_abs`` and ``vdrv_now`` -- the lines the harness
+renders into every local deck -- so a sample time or a trigger level edited
+in the manifest moved the local sweep and left both requests on the old
+one. The generator now reads each card off its manifest command and renders
+it under the step's name (``hi`` / ``lo`` / ``drv`` for the three samples),
+and ``OxideSafetyRequestsFollowTheManifestMeasCards`` edits all five sandbox
+commands, regenerates, and reads the cards back off both requests with
+every other field held where it was, and fails generation on a card with
+no, two, or not a transient command of its kind behind its name.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -4030,6 +4045,220 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
             "a drifted tb.json `measure` expression must fail generation, "
             f"but gen_requests.py exited 0:\n{proc.stdout}\n{proc.stderr}",
         )
+
+
+class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
+    """The oxide-safety `wave` step times and samples where its manifest does (#789).
+
+    ``OxideSafetyRequestsFollowTheManifestTransientCommand`` is #781's half
+    of this check: the step's ``tran`` command. The five cards that step
+    carries beside it -- the two TRIG/TARG delays and the three ``FIND ...
+    AT=`` samples -- stayed typed out in the generator, while the facet's own
+    tb.json carried the same commands as the ``meas tran`` lines the harness
+    renders into every local deck, behind ``t_plh``, ``t_phl``,
+    ``vout_hi_abs``, ``vout_lo_abs`` and ``vdrv_now``. A sample time or a
+    trigger level edited in the manifest therefore moved the local sweep and
+    left both requests on the old one, and neither the byte comparison nor
+    ``OxideSafetyRequestsMatchManifestAndGrid`` -- both over the committed
+    requests -- could see it. The generator now reads each card off its
+    manifest command and renders it under the step's name, so these tests
+    edit sandbox commands, regenerate, and read the cards back off both
+    requests' `wave` steps.
+    """
+
+    SLUG = "level-shifter-oxide-safety-postlayout"
+    GENERATOR = f"{SLUG}/klt/gen_requests.py"
+    KLT = f"{SLUG}/klt"
+    DUTS = ("norcx", "rc")
+    #: The five cards, as (step name, committed manifest command, moved
+    #: manifest command, the card the moved command renders), typed out on
+    #: purpose: the expectation is read off neither the generator nor the
+    #: manifest under test. The high sample (59 ns -> 57 ns) and the rising
+    #: delay's target (2.5 V -> 2.6 V) are the issue's own reproduction. The
+    #: denominator moves to its own instant, away from the 59 ns it shares
+    #: with the high sample, so ``drv`` is seen to follow ``vdrv_now`` alone.
+    CARDS = (
+        (
+            "t_plh",
+            "meas tran t_plh trig v(IN) val=1.65 rise=1 targ v(IN_DRV) val=2.5 rise=1",
+            "meas tran t_plh trig v(IN) val=1.65 rise=1 targ v(IN_DRV) val=2.6 rise=1",
+            ".meas tran t_plh TRIG v(IN) VAL=1.65 RISE=1 TARG v(IN_DRV) VAL=2.6 RISE=1",
+        ),
+        (
+            "t_phl",
+            "meas tran t_phl trig v(IN) val=1.65 fall=1 targ v(IN_DRV) val=2.5 fall=1",
+            "meas tran t_phl trig v(IN) val=1.5 fall=1 targ v(IN_DRV) val=2.5 fall=1",
+            ".meas tran t_phl TRIG v(IN) VAL=1.5 FALL=1 TARG v(IN_DRV) VAL=2.5 FALL=1",
+        ),
+        (
+            "hi",
+            "meas tran vout_hi_abs find v(IN_DRV) at=59n",
+            "meas tran vout_hi_abs find v(IN_DRV) at=57n",
+            ".meas tran hi FIND v(IN_DRV) AT=57n",
+        ),
+        (
+            "lo",
+            "meas tran vout_lo_abs find v(IN_DRV) at=19n",
+            "meas tran vout_lo_abs find v(IN_DRV) at=21n",
+            ".meas tran lo FIND v(IN_DRV) AT=21n",
+        ),
+        (
+            "drv",
+            "meas tran vdrv_now find v(VDD_DRV) at=59n",
+            "meas tran vdrv_now find v(VDD_DRV) at=61n",
+            ".meas tran drv FIND v(VDD_DRV) AT=61n",
+        ),
+    )
+
+    def _sandbox(self, edit, *args) -> pathlib.Path:
+        """A mirror of sim/ whose oxide-safety manifest ``edit`` rewrote.
+
+        ``edit(tb, *args)``: the card refusals hand it the command to make
+        unusable and the lines to put in its place.
+        """
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        tmp = pathlib.Path(tmpdir.name)
+        _mirror_generators(tmp)
+        tb_path = tmp / self.SLUG / "testbench" / "tb.json"
+        tb = json.loads(tb_path.read_text())
+        edit(tb, *args)
+        tb_path.write_text(json.dumps(tb, indent=2) + "\n")
+        return tmp
+
+    def _generate(self, tmp: pathlib.Path) -> subprocess.CompletedProcess:
+        """Run the generator in the sandbox; return it unchecked.
+
+        The same isolation stance as ``_run_in_sandbox``: ``cwd``, not
+        ``python -I``.
+        """
+        return subprocess.run(
+            [sys.executable, str(tmp / self.GENERATOR)],
+            capture_output=True,
+            text=True,
+            cwd=tmp,
+        )
+
+    def _generate_ok(self, tmp: pathlib.Path) -> None:
+        proc = self._generate(tmp)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"{self.GENERATOR} failed to run:\n{proc.stdout}\n{proc.stderr}",
+        )
+
+    def _request(self, root: pathlib.Path, dut: str) -> dict:
+        """One of the two requests under ``root``'s sim/ mirror.
+
+        ``root`` is a sandbox, or ``SIM`` for a committed request.
+        """
+        return json.loads((root / self.KLT / f"request-{dut}.json").read_text())
+
+    @staticmethod
+    def _cards(request: dict) -> dict:
+        """The request's `wave` step cards: ``{step name: spice}``."""
+        step = request["analysis_steps"][0]
+        return {m["name"]: m["spice"] for m in step["measurements"] if "spice" in m}
+
+    @staticmethod
+    def _with_cards(request: dict, cards: dict) -> dict:
+        """``request`` with its `wave` step's cards replaced by ``cards``, so
+        two requests that differ only in those cards compare equal."""
+        step = request["analysis_steps"][0]
+        return {
+            **request,
+            "analysis_steps": [
+                {
+                    **step,
+                    "measurements": [
+                        {**m, "spice": cards[m["name"]]} if m["name"] in cards else m
+                        for m in step["measurements"]
+                    ],
+                }
+            ],
+        }
+
+    def _restated(self, tb, command: str, lines) -> None:
+        """Swap the manifest's one ``command`` for the ``lines``, possibly none."""
+        self.assertEqual(tb["analyses"].count(command), 1, command)
+        tb["analyses"] = [
+            line
+            for analysis in tb["analyses"]
+            for line in (lines if analysis == command else [analysis])
+        ]
+
+    def test_moved_manifest_commands_move_their_cards_in_both_wave_steps(self) -> None:
+        """The issue's reproduction: the moved commands, both extraction variants.
+
+        Every card of the no-RC and the RC request's `wave` step is its moved
+        manifest command under the step's name, and no other JSON field of
+        either request moves -- the ``wave.hi / wave.drv`` ratios included.
+        Restoring the manifest reproduces both committed requests byte for
+        byte.
+        """
+
+        def move(tb) -> None:
+            for _, command, moved, _ in self.CARDS:
+                self._restated(tb, command, [moved])
+
+        expected = {name: card for name, _, _, card in self.CARDS}
+        tmp = self._sandbox(move)
+        self._generate_ok(tmp)
+        for dut in self.DUTS:
+            with self.subTest(request=dut):
+                regenerated = self._request(tmp, dut)
+                committed = self._request(SIM, dut)
+                self.assertEqual(self._cards(regenerated), expected)
+                self.assertEqual(
+                    self._with_cards(regenerated, self._cards(committed)), committed
+                )
+
+        shutil.copy2(
+            SIM / self.SLUG / "testbench" / "tb.json",
+            tmp / self.SLUG / "testbench" / "tb.json",
+        )
+        self._generate_ok(tmp)
+        for dut in self.DUTS:
+            with self.subTest(request=f"{dut}, manifest restored"):
+                self.assertEqual(
+                    (tmp / self.KLT / f"request-{dut}.json").read_bytes(),
+                    (SIM / self.KLT / f"request-{dut}.json").read_bytes(),
+                )
+
+    def test_generation_refuses_a_missing_ambiguous_or_wrong_kind_command(
+        self,
+    ) -> None:
+        """No, two, or not a transient command of its kind behind a card's
+        name stops generation before a write, for each of the five cards."""
+
+        for name, command, moved, _ in self.CARDS:
+            label = command.split()[2]
+            other = command.split()
+            other[3] = {"find": "trig", "trig": "find"}[other[3]]
+            for case, lines in (
+                ("missing", []),
+                ("ambiguous", [command, moved]),
+                ("wrong kind", [" ".join(other)]),
+                ("not transient", [command.replace("meas tran", "meas ac", 1)]),
+            ):
+                with self.subTest(card=name, case=case):
+                    tmp = self._sandbox(self._restated, command, lines)
+                    proc = self._generate(tmp)
+                    self.assertNotEqual(
+                        proc.returncode,
+                        0,
+                        f"`meas tran {label}` made {case} must fail "
+                        f"{self.GENERATOR}, but it exited 0:\n{proc.stdout}\n{proc.stderr}",
+                    )
+                    self.assertIn("meas tran", proc.stderr)
+                    self.assertIn(label, proc.stderr)
+                    written = sorted(
+                        path.relative_to(tmp).as_posix()
+                        for path in (tmp / self.KLT).rglob("request-*.json")
+                    )
+                    self.assertEqual(
+                        written, [], "a refused generator must write nothing"
+                    )
 
 
 class OxideBatchEnvelopesCoverTheGrid(unittest.TestCase):

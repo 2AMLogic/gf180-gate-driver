@@ -29,9 +29,10 @@ step running the manifest's own `tran` command):
   * the step carries the three FIND...AT samples (hi = IN_DRV at 59 ns,
     lo = IN_DRV at 19 ns, drv = VDD_DRV at 59 ns) as step-scoped `.meas`
     cards, the two TRIG/TARG propagation delays at the harness fragment's
-    literal 1.65 V / 2.5 V levels, and the waveform reductions as `expr`
-    measurements over `vecmax`/`abs` -- the six thin-oxide gate excursion
-    differences (dq1..dq6) and four XCCOMP MiM leg voltages (dvc1..dvc4) as
+    literal 1.65 V / 2.5 V levels -- all five the manifest's own `meas tran`
+    commands -- and the waveform reductions as `expr` measurements over
+    `vecmax`/`abs` -- the six thin-oxide gate excursion differences
+    (dq1..dq6) and four XCCOMP MiM leg voltages (dvc1..dvc4) as
     `intermediate` lets, with the checked maxima (vgate_thinox_max,
     vccomp_dev_max) and the unbounded columns (vna_peak, vnb_peak,
     vccomp_stack_max) as reported step results;
@@ -49,18 +50,24 @@ manifest's one `analyses` `tran` line -- the command the harness runs for its
 local sweep -- through sim/harness/klt_drive.py (`transient_analysis`, the
 helper the drive requests take their `analysis` through since issue #761),
 so the fleet regeneration and the local sweep cannot run for different
-durations. The process
-axis and the engine/models/batch/options envelope come from
-sim/harness/klt_request.py (`steps_envelope`, shared with the other
+durations. So are the step's five timing and sample cards (issue #789):
+each is the manifest's `meas tran` command behind its measurement name
+(t_plh, t_phl, and the samples the step calls hi / lo / drv where the
+manifest's meas lines say vout_hi_abs / vout_lo_abs / vdrv_now), required to
+be exactly one transient command of its kind and rendered under the step's
+name (`meas_card`), so the two cannot sample or trigger at different
+points. The process axis and the engine/models/batch/options envelope come
+from sim/harness/klt_request.py (`steps_envelope`, shared with the other
 generators per issue #441), and the sweep grid -- the process set, the
 temperatures, the tied nominal rail points and the 6 V stretch extra -- is
 the harness's own, read through sim/harness/klt_drive.py (issue #731; this
 generator joined in #755) so a grid change is made in
 sim/harness/corners.py alone. sim/test_gen_requests.py pins that this script
 still reproduces its committed request bytes, that the effective limits
-still equal the tb.json checks, that a harness grid edit or a manifest
-transient edit moves the requests, and that the committed envelopes cover
-the 60-point grid exactly once per DUT.
+still equal the tb.json checks, that a harness grid edit, a manifest
+transient edit or an edit of the five timing and sample commands moves the
+requests, and that the committed envelopes cover the 60-point grid exactly
+once per DUT.
 """
 import json
 import sys
@@ -95,6 +102,22 @@ COLUMNS = (
     ("vout_lo_ratio", "V/V", "outlo_ratio", "wave.lo / wave.drv"),
 )
 
+# The `wave` step's five timing and sample cards, in the step's order, as
+# (step name, manifest meas name, kind): the delays keep their names, and
+# the step's hi / lo / drv are the manifest's vout_hi_abs / vout_lo_abs /
+# vdrv_now.
+CARDS = (
+    ("t_plh", "t_plh", "TRIG"),
+    ("t_phl", "t_phl", "TRIG"),
+    ("hi", "vout_hi_abs", "FIND"),
+    ("lo", "vout_lo_abs", "FIND"),
+    ("drv", "vdrv_now", "FIND"),
+)
+
+# The control keywords the two card kinds carry: the manifest spells them
+# in lower case, the committed requests in upper case.
+_KEYWORDS = frozenset(("trig", "targ", "val", "rise", "fall", "find", "at"))
+
 
 def manifest():
     """The harness manifest this request restates, loaded and sanity-checked."""
@@ -109,15 +132,57 @@ def manifest():
     return tb
 
 
-def step_measurements():
+def _spelled(word):
+    """A card word as the committed requests spell it: a control keyword in
+    upper case, a node or a value as the manifest writes it."""
+    keyword, equals, value = word.partition("=")
+    if keyword.lower() in _KEYWORDS:
+        return keyword.upper() + equals + value
+    return word
+
+
+def meas_card(tb, name, label, kind):
+    """The manifest's one ``meas tran <label> <kind>`` command as the ``name`` card.
+
+    ``analyses`` is the control block the harness renders into every local
+    deck: the ``meas tran`` command it carries behind ``label`` is the one
+    the local sweep grades, so the `wave` step's ``name`` card is that
+    command with its meas name swapped for the step's and its keywords in
+    the committed requests' spelling. Keywords are matched without regard
+    to case; nodes and values are carried as written. Exactly one such
+    transient command, of the card's ``kind``, must stand behind each card
+    (issue #789): with none, with two, or with one of another kind, nothing
+    would say which instant or crossing the request reports.
+    """
+    manifest = tb.get("name", "tb.json")
+    words = [command.split() for command in tb.get("analyses", ())]
+    wanted = ["meas", "tran", label.lower(), kind.lower()]
+    found = [
+        command
+        for command in words
+        if [word.lower() for word in command[:4]] == wanted
+    ]
+    if len(found) != 1:
+        raise SystemExit(
+            f"{manifest}: analyses must carry exactly one "
+            f"`meas tran {label} {kind}` command behind the `{name}` card, "
+            f"found {len(found)}"
+        )
+    return "." + " ".join(
+        ["meas", "tran", name, *(_spelled(word) for word in found[0][3:])]
+    )
+
+
+def step_measurements(tb):
     """The `wave` step's own measurements, over the manifest's one `tran` solve.
 
     Mirrors ../testbench/tb.json's `analyses` block: the six `dq*` /
     four `dvc*` waveform reductions are its `let`/`meas max` pairs restated
     as `vecmax(abs(...))` expressions (`intermediate`: let-only, not
     reported), the checked maxima are its `thinox_worst`/`vccomp_dev` lets,
-    and the `.meas` cards are its trig/targ and FIND...AT lines verbatim
-    (name, nodes, literal 1.65 V / 2.5 V levels, 19 ns / 59 ns instants).
+    and the five timing and sample cards are its own trig/targ and
+    FIND...AT commands, each read behind its meas name (:func:`meas_card`)
+    and rendered under the step's names.
     """
     def inter(name, expr):
         return {"name": name, "expr": expr, "intermediate": True}
@@ -153,15 +218,10 @@ def step_measurements():
         expr("vccomp_dev_max",
              "max(max(dvc1,dvc2),max(dvc3,dvc4))"),
         expr("vccomp_stack_max", "vecmax(abs(v(x1_ncb)-v(IN_DRV)))"),
-        spice("t_plh",
-              ".meas tran t_plh TRIG v(IN) VAL=1.65 RISE=1 "
-              "TARG v(IN_DRV) VAL=2.5 RISE=1"),
-        spice("t_phl",
-              ".meas tran t_phl TRIG v(IN) VAL=1.65 FALL=1 "
-              "TARG v(IN_DRV) VAL=2.5 FALL=1"),
-        spice("hi", ".meas tran hi FIND v(IN_DRV) AT=59n"),
-        spice("lo", ".meas tran lo FIND v(IN_DRV) AT=19n"),
-        spice("drv", ".meas tran drv FIND v(VDD_DRV) AT=59n"),
+        *(
+            spice(name, meas_card(tb, name, label, kind))
+            for name, label, kind in CARDS
+        ),
     ]
 
 
@@ -196,7 +256,8 @@ def request(netlist, tb):
     The transient command is ``tb``'s own, through ``transient_analysis``
     (issue #781): the manifest of the facet being regenerated, the one the
     harness runs for its local sweep, so the two cannot run for different
-    durations.
+    durations. So are the step's five timing and sample cards, through
+    ``meas_card`` (issue #789).
     """
     # One request per DUT holds the whole harness grid (sim/README.md
     # "Two-tier checks"): the tied nominal rail points, then the vdrv 6 V
@@ -213,7 +274,7 @@ def request(netlist, tb):
         [{
             "name": "wave",
             "analysis": transient_analysis(tb),
-            "measurements": step_measurements(),
+            "measurements": step_measurements(tb),
         }],
         measurements(tb),
     )
