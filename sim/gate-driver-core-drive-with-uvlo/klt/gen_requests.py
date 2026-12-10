@@ -28,15 +28,19 @@ have no ratified exception (issue #378).
 
 The process axis and the engine/models/batch/options envelope are not defined
 here: both come from sim/harness/klt_request.py, which derives the five MOS
-corner bundles from the harness's own corners.CORNERS (issue #441). Only what
-is specific to this testbench -- netlist, which of the shared UVLO probes it
-samples, the sharded corner matrices -- lives in this file. Like the bounds,
-the transient command is read from ../testbench/tb.json at generate time: its
-one `analyses` `tran` line, the command the harness runs locally, becomes the
-request's `analysis` through harness.klt_drive.transient_analysis (issue #761),
-so a facet that edits its sweep length moves its requests with it.
-sim/test_gen_requests.py pins that every generator still reproduces its
-committed request bytes.
+corner bundles from the harness's own corners.CORNERS (issue #441). The
+request itself is not built here either (issue #778):
+harness.klt_drive.schematic_request assembles it -- the netlist, the two UVLO
+probes the schematic netlist samples, the six drive rows at the shard's tier,
+and the transient command read from ../testbench/tb.json at generate time,
+whose one `analyses` `tran` line (the command the harness runs locally) becomes
+the request's `analysis` (issue #761), so a facet that edits its sweep length
+moves its requests with it. Only what is specific to item 5 lives in this file:
+the seven shard corner selections and the decision records' overrides.
+pex/gen_pex_requests.py and gen_attribution_requests.py import that builder
+directly with this bench's manifest; neither imports this script, so a change
+here cannot break item-7 regeneration (#424). sim/test_gen_requests.py pins
+that every generator still reproduces its committed request bytes.
 """
 import json
 import sys
@@ -44,62 +48,20 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
-from harness import klt_request  # noqa: E402
-from harness.klt_drive import (  # noqa: E402
-    drive_measurement_rows,
-    manifest,
-    transient_analysis,
-    uvlo_probes,
-)
-from harness.testbench import effective_limits  # noqa: E402
-
-
-def measurements(tier, overrides, checks):
-    if tier not in ("nominal", "stretch"):
-        raise ValueError(f"Unknown drive tier: {tier}")
-    rows = drive_measurement_rows()
-    for row in rows:
-        name = row["name"]
-        limits = effective_limits(checks[name], stretch=tier == "stretch")
-        limits.update(overrides.get(name, {}))
-        if limits:
-            row["limits"] = limits
-
-    # UVLO end-to-end behaviour (decision record 0001 Decision 5): reported, not
-    # graded -- the harness record scores these informational too, and the UVLO
-    # trip points are an open finding (spec Sec.5, DR-0018), not a ratified bound.
-    # The schematic requests sample lockout and OUT, not VDD_DRV.
-    return rows + uvlo_probes("x3.lockout")[:2]
-
-
-def pex_measurements(probes):
-    """Keep probes usable on the flat extracted DUT and its attribution controls."""
-    # The flat netlist cannot resolve schematic node names such as x3.lockout.
-    return [probe for probe in probes if "x3." not in probe.get("spice", "")]
-
-
-def request(processes, temps, vlogic, vdrv, tier, *, overrides=None):
-    tb = manifest(HERE)
-    return klt_request.envelope(
-        "body.spice",
-        {
-            "process": klt_request.process_entries(processes),
-            "temperature_c": temps,
-            "supply_v": {"vsup_logic": vlogic, "vsup_drv": vdrv},
-        },
-        transient_analysis(tb),
-        measurements(tier, overrides or {}, tb["checks"]),
-    )
+from harness.klt_drive import manifest, schematic_request  # noqa: E402
 
 
 def main():
+    tb = manifest(HERE)
     # tied two-rail points: (vlogic, vdrv) low / nominal / high, as the harness ties them
     lo, mid, hi = ([2.97, 4.5], [3.3, 5.0], [3.63, 5.5])
 
     def write_shard(tier, shard, processes, temps, points, *, overrides=None):
         vlogic = [p[0] for p in points]
         vdrv = [p[1] for p in points]
-        req = request(processes, temps, vlogic, vdrv, tier, overrides=overrides)
+        req = schematic_request(
+            tb, processes, temps, vlogic, vdrv, tier, overrides=overrides
+        )
         (HERE / f"request-{tier}-{shard}.json").write_text(
             json.dumps(req, indent=2) + "\n"
         )

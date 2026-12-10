@@ -41,13 +41,18 @@ Result and caveats: `verification/signoff/README.md` § "Item 5".
 
 The same bench restated for `klt pex` (T1 item 7): `dut.spice` wraps the DUT
 fragment as `.subckt gate_driver_core`, `body.spice` instantiates it as `xdut`
-and carries the single DUT `.include`, and `gen_pex_requests.py` calls
-`../gen_requests.py`'s `request()` (same corner construction, transient
-command and measurement set) with `remote.hosts` set because `klt pex` has no `--hosts` flag; their
-sweep axes are the harness's own grid, read through
-[`sim/harness/klt_drive.py`](../../harness/klt_drive.py) (issue #731). The
-diagnostic `uvlo_lockout_at_in_high` probe is omitted. Command and result:
-`verification/signoff/README.md` § "Item 7".
+and carries the single DUT `.include`, and `gen_pex_requests.py` builds both
+requests with the schematic bench's request builder, `schematic_request` in
+[`sim/harness/klt_drive.py`](../../harness/klt_drive.py) (issue #778) -- the
+builder `gen_requests.py` emits the item-5 shards with, fed this bench's own
+manifest, so the corner construction, transient command and measurement set
+are the same. It then drops the probe the flat netlist cannot resolve
+(`pex_measurements`, same module) and sets `remote.hosts` because `klt pex`
+has no `--hosts` flag; the sweep axes are the harness's own grid, read through
+the same module (issue #731). Neither `gen_pex_requests.py` nor
+`gen_attribution_requests.py` (the four attribution controls, built the same
+way) imports `gen_requests.py`. The diagnostic `uvlo_lockout_at_in_high` probe
+is omitted. Command and result: `verification/signoff/README.md` § "Item 7".
 
 **The PEX requests are not the shards above.** `request-nominal.json` and
 `request-stretch.json` are the *un-sharded* 45 + 15 corner matrices at the plain
