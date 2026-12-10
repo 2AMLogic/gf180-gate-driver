@@ -40,9 +40,8 @@ file under ``sim/*/klt/`` is generator-backed and pinned here.
 Issue #750 removed that by-path load: the trip builder and the UVLO corner
 assembly live in ``harness/klt_uvlo.py``, both UVLO generators import it
 directly, and the byte comparison below runs each generator from a sandbox
-holding the harness package and its own script alone (plus the one sibling
-script the PEX generator imports), so a generator that reaches into another
-testbench's ``klt/`` fails on its own merits.
+holding the harness package and its own script alone, so a generator that
+reaches into another testbench's ``klt/`` fails on its own merits.
 
 Issue #560 added the two post-layout drive generators (nominal and 6 V stretch
 requests for the no-RC and RC extracted DUTs of both drive facets) and, with
@@ -173,6 +172,22 @@ plain CLI in-process now call the harness module, and a sixth drive test
 class pins that the CLIs bind the shared writer and that the committed
 requests are it over each body.
 
+Issue #778 did the same for the schematic drive bench's two item-7 entry
+points. ``pex/gen_pex_requests.py`` imported the item-5 CLI
+``../gen_requests.py`` as a module, by putting its directory on ``sys.path``,
+and ``gen_attribution_requests.py`` imported the builder and the probe filter
+from that CLI out of the script directory, so the #424 breakage was one item-5
+signature change away from repeating, and the byte comparison's sandbox
+copied the CLI in as its last sibling exception. The schematic request builder
+and the PEX probe filter now live in ``harness/klt_drive.py``
+(``schematic_request``, ``pex_measurements``); all three CLIs import them
+directly and pass the schematic bench's manifest, the sibling allowlist is
+gone, and ``SchematicDriveGeneratorsShareTheHarnessBuilder`` pins what the
+bytes cannot show: the CLIs bind the shared helpers and none imports the
+item-5 CLI, every committed schematic request is the shared builder over its
+corners, the attribution controls are too, and both item-7 entry points
+regenerate from a tree holding no item-5 CLI.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -218,23 +233,6 @@ SCRIPTS = (
     "level-shifter-oxide-safety-postlayout/klt/gen_requests.py",
 )
 
-# The sibling generator scripts a sandbox may hold beside the one being run,
-# beyond the harness package -- an explicit allowlist of the generators that
-# load a sibling by file path, not a mirror of everything:
-# pex/gen_pex_requests.py imports the core generator from its parent
-# directory (``sys.path.insert(0, HERE.parent)``). Nothing else. Until issue
-# #750 the reference-study generator loaded the trip generator from its
-# sibling testbench's klt/ by path, and until #760 the with-UVLO post-layout
-# drive generator loaded the plain one (issue #584), and this mirror copied
-# every script into every sandbox to let them; now a generator that reaches
-# into another generator fails the byte comparison on its own merits, in a
-# tree holding the harness and only its own script.
-SCRIPT_SIBLINGS = {
-    "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
-        "gate-driver-core-drive-with-uvlo/klt/gen_requests.py",
-    ),
-}
-
 # Non-script generator inputs mirrored into every sandbox, relative to sim/.
 # The drive and oxide-safety generators read their own facet's manifest.
 SCRIPT_INPUTS = (
@@ -274,9 +272,13 @@ def _tracked_requests() -> dict[str, list[str]]:
 
 
 def _sandbox_scripts(script_rel: str) -> tuple[str, ...]:
-    """The generator scripts ``script_rel``'s sandbox holds: itself and its
-    known siblings (``SCRIPT_SIBLINGS``), never another generator's."""
-    return (script_rel, *SCRIPT_SIBLINGS.get(script_rel, ()))
+    """The generator scripts ``script_rel``'s sandbox holds: itself, alone.
+
+    No sibling exception remains (issues #750, #760 and #778): a generator
+    that loads another generator's script fails the byte comparison on its
+    own merits, in a tree holding the harness and only its own script.
+    """
+    return (script_rel,)
 
 
 def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
@@ -284,8 +286,7 @@ def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
 
     The whole harness package, so a generator that starts importing another
     harness module fails on its own merits rather than on a short copy list;
-    each named generator script at its real relative path (pex/gen_pex_requests.py
-    imports the core generator from its parent directory); and the non-script
+    each named generator script at its real relative path; and the non-script
     generator inputs listed in SCRIPT_INPUTS. The byte comparison names one
     generator at a time (``_sandbox_scripts``), so its sandbox holds the
     harness and only that generator's own script, and nothing can quietly
@@ -378,11 +379,21 @@ def _load_postlayout_drive_generator(slug: str):
     )
 
 
-def _load_drive_schematic_generator():
-    return _load_by_path(
-        SIM / "gate-driver-core-drive-with-uvlo" / "klt" / "gen_requests.py",
-        "drive_schematic_gen_for_test",
-    )
+def _load_core_klt_cli(filename: str):
+    """Import one of the schematic drive bench's CLIs by path, fresh.
+
+    ``filename`` is relative to ``CORE_KLT``: ``gen_requests.py`` (the item-5
+    shards), ``pex/gen_pex_requests.py`` or ``gen_attribution_requests.py`` --
+    the three CLIs ``SchematicDriveGeneratorsShareTheHarnessBuilder`` loads
+    in-process to compare the names they bind with ``harness.klt_drive``'s own
+    objects. Their ``klt/`` directory is not a package and the ``gen_requests``
+    basename is shared with the other generators, so each is loaded under a
+    module name of its own. All three are stdlib-only at import time -- the
+    attribution CLI's layout module needs nothing but the standard library --
+    so this stays a PDK-free test.
+    """
+    stem = pathlib.Path(filename).stem
+    return _load_by_path(CORE_KLT / filename, f"core_klt_{stem}_for_test")
 
 
 def _load_harness_uvlo_limits():
@@ -534,9 +545,10 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             [sys.executable, str(tmp / script_rel)],
             capture_output=True,
             text=True,
-            # -I would also drop the script's own directory from sys.path, which
-            # the PEX generator's `import gen_requests` relies on. An empty cwd
-            # that is not the sandbox is enough isolation here.
+            # Not -I: isolated mode would also drop the script's own directory
+            # from sys.path, which the documented `python3 <script>` invocation
+            # keeps. An empty cwd that is not the sandbox is enough isolation
+            # here.
             cwd=tmp,
         )
         self.assertEqual(
@@ -2823,6 +2835,321 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         self.assertEqual(rows, committed["measurements"])
 
 
+class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
+    """The schematic drive CLIs build requests through one harness builder (#778).
+
+    ``pex/gen_pex_requests.py`` reached the schematic request builder and the
+    PEX probe filter through the item-5 CLI, ``../gen_requests.py``, imported
+    as a module by putting its directory on ``sys.path``, and
+    ``gen_attribution_requests.py`` imported both names from that CLI out of
+    the script directory. The item-5 CLI's signature and imports were thereby
+    part of item-7 regeneration -- the #424 breakage, one change away from
+    repeating -- and the byte comparison's sandbox copied the CLI beside the
+    PEX generator as its last sibling exception.
+
+    The builder and the filter now live in ``harness/klt_drive.py``
+    (``schematic_request``, ``pex_measurements``): the item-5 CLI calls the
+    builder with its seven shard selections, and both item-7 CLIs import it
+    directly and pass the schematic bench's own manifest.
+
+    The committed-byte comparison runs the PEX generator from a sandbox
+    holding the harness, its manifest and its own script alone, which is what
+    refuses that import. This class pins what those bytes cannot show: that
+    the builder and filter each CLI binds *is* the shared module's own object
+    (a CLI that wrapped or re-implemented them would still reproduce today's
+    bytes), that no CLI defines a builder or loads another generator, that
+    every committed schematic request -- the seven shards and the PEX pair --
+    is the shared builder over its corners, that the attribution controls are
+    too, and that both item-7 entry points regenerate from a tree holding no
+    item-5 CLI.
+    """
+
+    #: The bench's three CLIs, relative to ``CORE_KLT``.
+    ITEM5 = "gen_requests.py"
+    PEX = "pex/gen_pex_requests.py"
+    ATTRIBUTION = "gen_attribution_requests.py"
+    CLIS = (ITEM5, PEX, ATTRIBUTION)
+
+    # The item-5 shards, typed out on purpose: the expected corners must not
+    # be read off the CLI under test. Rail points are (logic V, drive V).
+    LOW, NOMINAL, HIGH = (2.97, 4.5), (3.3, 5.0), (3.63, 5.5)
+    STRETCH = (3.3, 6.0)
+    TEMPS = [-40.0, 27.0, 125.0]
+    RAILS = [LOW, NOMINAL, HIGH]
+    SHARDS = {
+        "request-nominal-main.json": dict(
+            tier="nominal",
+            processes=["tt", "ff", "fs", "sf"],
+            temps=TEMPS,
+            points=RAILS,
+        ),
+        "request-nominal-ss-warm-hot.json": dict(
+            tier="nominal", processes=["ss"], temps=[27.0, 125.0], points=RAILS
+        ),
+        "request-nominal-ss-cold-mid-high.json": dict(
+            tier="nominal", processes=["ss"], temps=[-40.0], points=[NOMINAL, HIGH]
+        ),
+        "request-nominal-ss-cold-low.json": dict(
+            tier="nominal",
+            processes=["ss"],
+            temps=[-40.0],
+            points=[LOW],
+            overrides={"ipeak_source_a": {"min": 0.45}},  # DR-0020
+        ),
+        "request-stretch-main.json": dict(
+            tier="stretch",
+            processes=["tt", "ff", "fs"],
+            temps=TEMPS,
+            points=[STRETCH],
+        ),
+        "request-stretch-slow-cold-mid.json": dict(
+            tier="stretch",
+            processes=["ss", "sf"],
+            temps=[-40.0, 27.0],
+            points=[STRETCH],
+        ),
+        "request-stretch-hot-slow.json": dict(
+            tier="stretch",
+            processes=["ss", "sf"],
+            temps=[125.0],
+            points=[STRETCH],
+            overrides={"ipeak_sink_a": {"min": 0.85}},  # DR-0016
+        ),
+    }
+    #: The PEX pair's host counts: (tier, ``remote.hosts``).
+    PEX_HOSTS = (("nominal", 15), ("stretch", 5))
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.klt_drive = _load_harness_klt_drive()
+        cls.tb = cls.klt_drive.manifest(CORE_KLT)
+        cls.cli = {name: _load_core_klt_cli(name) for name in cls.CLIS}
+
+    @staticmethod
+    def _rendered(request) -> bytes:
+        """A request as its generator writes it: the committed bytes' shape."""
+        return (json.dumps(request, indent=2) + "\n").encode()
+
+    def _schematic(self, processes, temps, points, tier, overrides=None):
+        """The shared builder over rail points given as (logic V, drive V)."""
+        return self.klt_drive.schematic_request(
+            self.tb,
+            processes,
+            temps,
+            [logic for logic, _ in points],
+            [drive for _, drive in points],
+            tier,
+            overrides=overrides,
+        )
+
+    def test_each_cli_binds_the_shared_helpers(self) -> None:
+        """``is``: a CLI that wrapped or re-implemented the builder or the
+        probe filter would still reproduce today's bytes."""
+        self.assertIs(
+            self.cli[self.ITEM5].schematic_request,
+            self.klt_drive.schematic_request,
+            "gen_requests.py's schematic_request is not harness/klt_drive.py's "
+            "own builder; import it rather than defining or wrapping it",
+        )
+        self.assertIs(self.cli[self.ITEM5].manifest, self.klt_drive.manifest)
+        self.assertIs(
+            self.cli[self.PEX].klt_drive,
+            self.klt_drive,
+            "pex/gen_pex_requests.py does not import harness/klt_drive.py itself",
+        )
+        attribution = self.cli[self.ATTRIBUTION]
+        self.assertIs(attribution.schematic_request, self.klt_drive.schematic_request)
+        self.assertIs(attribution.pex_measurements, self.klt_drive.pex_measurements)
+        self.assertIs(attribution.manifest, self.klt_drive.manifest)
+
+    def test_no_cli_builds_a_request_of_its_own_or_loads_another_generator(
+        self,
+    ) -> None:
+        """Asserted over the source: the request is assembled in one place.
+
+        The byte comparison holds that only while the committed bytes stand
+        still, and the attribution controls are not committed at all: a CLI
+        that went back to building its own requests -- or to importing the
+        item-5 CLI for the builder -- would reproduce them exactly.
+        """
+        for name in self.CLIS:
+            source = (CORE_KLT / name).read_text()
+            for pattern, does in (
+                (
+                    r"(?m)^\s*def (schematic_measurements|schematic_request"
+                    r"|measurements|request|pex_measurements)\(",
+                    "builds a request of its own",
+                ),
+                (r"\bimportlib\b", "loads a module by file path"),
+                (
+                    r"(?m)^\s*(?:from|import)\s+gen_requests\b",
+                    "imports the item-5 CLI",
+                ),
+                (
+                    r"sys\.path\.insert\([^)\n]*HERE\.parent\b",
+                    "puts the item-5 CLI's directory on the import path",
+                ),
+            ):
+                self.assertIsNone(
+                    re.search(pattern, source),
+                    f"{name} {does}; the schematic drive request is "
+                    "harness/klt_drive.py's to assemble",
+                )
+
+    def test_every_committed_shard_is_the_shared_builder_over_its_corners(
+        self,
+    ) -> None:
+        """The seven ``request-*.json`` files are
+        ``klt_drive.schematic_request()`` over the item-5 shard selections at
+        the schematic manifest's bounds, byte for byte: the DR-0020 and DR-0016
+        overrides on their own shards."""
+        for name, spec in self.SHARDS.items():
+            with self.subTest(request=name):
+                built = self._schematic(
+                    spec["processes"],
+                    spec["temps"],
+                    spec["points"],
+                    spec["tier"],
+                    spec.get("overrides"),
+                )
+                self.assertEqual(
+                    self._rendered(built), (CORE_KLT / name).read_bytes()
+                )
+
+    def test_both_pex_requests_are_the_shared_builder_over_the_unsharded_grid(
+        self,
+    ) -> None:
+        """The two ``pex/request-*.json`` files are the same builder over the
+        harness grid -- so the schematic manifest's transient command, bounds
+        and probe rows -- with the three PEX variations: the PEX body, the
+        hierarchical probe dropped by the shared filter, and ``remote.hosts``
+        (``klt pex`` has no ``--hosts`` flag)."""
+        for tier, hosts in self.PEX_HOSTS:
+            with self.subTest(request=f"pex/request-{tier}.json"):
+                if tier == "stretch":
+                    supply = self.klt_drive.stretch_supply_v()
+                else:
+                    supply = self.klt_drive.nominal_supply_v()
+                built = self.klt_drive.schematic_request(
+                    self.tb,
+                    self.klt_drive.PROCESSES,
+                    self.klt_drive.TEMPS_C,
+                    supply["vsup_logic"],
+                    supply["vsup_drv"],
+                    tier,
+                )
+                built["netlist"] = "body.spice"
+                built["measurements"] = self.klt_drive.pex_measurements(
+                    built["measurements"]
+                )
+                built.setdefault("remote", {})["hosts"] = hosts
+                self.assertEqual(
+                    self._rendered(built),
+                    (CORE_KLT / "pex" / f"request-{tier}.json").read_bytes(),
+                )
+
+    def test_the_attribution_controls_are_the_shared_builder_at_their_point(
+        self,
+    ) -> None:
+        """The four controls are the same builder, through the same filter, at
+        the one ss / 27 C / 3.3 V logic / 6 V drive stretch point, each over
+        its own body."""
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        out = pathlib.Path(tmpdir.name)
+        proc = subprocess.run(
+            [sys.executable, str(CORE_KLT / self.ATTRIBUTION), str(out)],
+            capture_output=True,
+            text=True,
+            cwd=SIM.parent,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"gen_attribution_requests.py failed:\n{proc.stdout}{proc.stderr}",
+        )
+        built = self._schematic(["ss"], [27.0], [self.STRETCH], "stretch")
+        built["measurements"] = self.klt_drive.pex_measurements(
+            built["measurements"]
+        )
+        for leg in "abcd":
+            with self.subTest(leg=leg):
+                built["netlist"] = f"body-{leg}.spice"
+                self.assertEqual(
+                    self._rendered(built), (out / f"request-{leg}.json").read_bytes()
+                )
+
+    def test_both_item7_entry_points_regenerate_without_the_item5_cli(self) -> None:
+        """The issue's reproduction: no ``gen_requests.py`` anywhere in the tree.
+
+        Both item-7 CLIs run with their normal inputs in a sandbox where the
+        item-5 CLI was never mirrored: the PEX pair reproduces its committed
+        bytes, and the nine attribution outputs -- four requests, four bodies
+        and the derived poly schematic -- match, byte for byte, a run from a
+        sandbox of the same layout that does hold the item-5 CLI.
+        """
+        klt = CORE_KLT.relative_to(SIM)
+        sandboxes = []
+        for scripts in (SCRIPTS, ((klt / self.PEX).as_posix(),)):
+            tmpdir = tempfile.TemporaryDirectory()
+            self.addCleanup(tmpdir.cleanup)
+            root = pathlib.Path(tmpdir.name)
+            _mirror_generators(root / "sim", scripts)
+            _mirror_attribution(root)
+            sandboxes.append(root)
+        with_cli, without = sandboxes
+        self.assertEqual(list(without.rglob(self.ITEM5)), [])
+
+        pex = without / "sim" / klt / "pex"
+        proc = subprocess.run(
+            [sys.executable, str(pex / "gen_pex_requests.py")],
+            capture_output=True,
+            text=True,
+            cwd=without / "sim",
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"pex/gen_pex_requests.py failed without the item-5 CLI:\n"
+            f"{proc.stdout}{proc.stderr}",
+        )
+        for tier, _ in self.PEX_HOSTS:
+            with self.subTest(request=f"pex/request-{tier}.json"):
+                self.assertEqual(
+                    (pex / f"request-{tier}.json").read_bytes(),
+                    (CORE_KLT / "pex" / f"request-{tier}.json").read_bytes(),
+                )
+
+        outputs = []
+        for label, root in (("with the item-5 CLI", with_cli), ("without it", without)):
+            out = root / "attribution-out"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "sim" / klt / self.ATTRIBUTION),
+                    str(out),
+                ],
+                capture_output=True,
+                text=True,
+                cwd=root,
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"gen_attribution_requests.py failed {label}:\n"
+                f"{proc.stdout}{proc.stderr}",
+            )
+            outputs.append(out)
+        baseline, bare = outputs
+        names = sorted(path.name for path in bare.iterdir())
+        self.assertEqual(len(names), 9)
+        for name in names:
+            with self.subTest(output=name):
+                self.assertEqual(
+                    (bare / name).read_bytes(), (baseline / name).read_bytes()
+                )
+
+
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
     """The unsharded drive requests sweep the harness's own grid (issue #731).
 
@@ -2942,8 +3269,8 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
     def test_the_fixed_grid_callers_do_not_compute_the_unsharded_grid(self) -> None:
         """The item-5 shards and attribution controls stand on their own grid.
 
-        Importing ``harness.klt_drive`` for the measurement helpers must not
-        evaluate the opt-in stretch points: with no ``extra_v`` the list is
+        Importing ``harness.klt_drive`` for the schematic request builder must
+        not evaluate the opt-in stretch points: with no ``extra_v`` the list is
         empty, and a grid computed at import would fail both fixed-grid
         generators before they wrote anything.
         """
@@ -3000,11 +3327,12 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     FULL = ["tt", "ff", "ss", "fs", "sf", "res_ff", "res_ss", "bjt_ff", "bjt_ss"]
 
     # The one generator directory, relative to sim/, whose requests name their
-    # corners and must not move: the item-5 schematic shards, whose
-    # ``request()`` the attribution point builds on with its own selection.
-    # Their committed bytes are the expectation. Everything else takes the
-    # default -- the PEX generator nested under the same klt/ since #731, and
-    # the oxide-safety generator since #755 moved it onto ``klt_drive``.
+    # corners and must not move: the item-5 schematic shards, whose builder
+    # (``harness.klt_drive.schematic_request``) the attribution point builds
+    # on with its own selection. Their committed bytes are the expectation.
+    # Everything else takes the default -- the PEX generator nested under the
+    # same klt/ since #731, and the oxide-safety generator since #755 moved it
+    # onto ``klt_drive``.
     NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
     # The startup negative control pins its single deterministic point by name
     # (tt/27 C) while the rest of the study takes the default.
@@ -3097,12 +3425,11 @@ class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
 
     ``PostlayoutDriveRequestsMatchTheirManifests`` restates the inheritance
     rule on purpose, as an oracle for the committed bytes. This pins the
-    structure behind it: the schematic drive generator and the post-layout
-    drive builder -- ``harness/klt_drive.py`` since #760, where both
-    post-layout CLIs get their requests -- call
-    ``harness.testbench.effective_limits``, the very object
-    ``report.evaluate_checks`` imports to judge the local evidence, so one
-    edit to the rule moves a request and its record together.
+    structure behind it: the schematic and the post-layout drive builders --
+    both ``harness/klt_drive.py``'s, since #760 for the post-layout CLIs and
+    #778 for the schematic ones -- call ``harness.testbench.effective_limits``,
+    the very object ``report.evaluate_checks`` imports to judge the local
+    evidence, so one edit to the rule moves a request and its record together.
     """
 
     def test_both_generators_and_the_evaluator_import_one_resolver(self) -> None:
@@ -3112,7 +3439,6 @@ class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
 
         resolver = tb_mod.effective_limits
         self.assertIs(report.effective_limits, resolver)
-        self.assertIs(_load_drive_schematic_generator().effective_limits, resolver)
         self.assertIs(_load_harness_klt_drive().effective_limits, resolver)
 
 
@@ -3241,7 +3567,7 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
                     )
 
     def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
-        """The four controls stand on the schematic bench's ``request()``."""
+        """The four controls stand on the schematic bench's request builder."""
         root, sim = self._sandbox(self._lengthen, self.SCHEMATIC, attribution=True)
         klt = sim / CORE_KLT.relative_to(SIM)
         out = root / "attribution-out"
@@ -3320,22 +3646,26 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
         sys.path.insert(0, str(SIM))  # sim/, for the harness package
         from harness import klt_drive
 
-        self.assertIs(
-            _load_drive_schematic_generator().transient_analysis,
-            klt_drive.transient_analysis,
-        )
-        # The post-layout path is the harness builder's own (issue #760): both
-        # CLIs bind ``write_requests``, and the request it writes goes through
-        # this module's ``transient_analysis`` -- patched here and read back
-        # off the analysis -- so the refusals above are one definition for it.
+        # Both drive paths are the harness builder's own (issues #760 and
+        # #778): the CLIs bind ``write_requests`` / ``schematic_request``, and
+        # the request each writes goes through this module's
+        # ``transient_analysis`` -- patched here and read back off the
+        # analysis -- so the refusals above are one definition for both.
         patched = {"kind": "tran", "args": "patched"}
-        tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
+        drive_tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
+        schematic_tb = klt_drive.manifest(SIM / self.SCHEMATIC / "klt")
         with mock.patch.object(
             klt_drive, "transient_analysis", return_value=patched
         ) as translate:
-            request = klt_drive.request("body.spice", tb, False)
-        self.assertEqual(request["analysis"], patched)
-        translate.assert_called_once_with(tb)
+            postlayout = klt_drive.request("body.spice", drive_tb, False)
+            schematic = klt_drive.schematic_request(
+                schematic_tb, ["tt"], [27.0], [3.3], [5.0], "nominal"
+            )
+        self.assertEqual(postlayout["analysis"], patched)
+        self.assertEqual(schematic["analysis"], patched)
+        self.assertEqual(
+            translate.call_args_list, [mock.call(drive_tb), mock.call(schematic_tb)]
+        )
         # the grading lines around the command stay with the local harness
         self.assertEqual(
             klt_drive.transient_analysis(

@@ -1,6 +1,6 @@
 """Shared timing, peak-current and UVLO measurements, the testbench manifest's
-transient command, the unsharded sweep grid, and the post-layout request
-builder, for gate-driver KLT requests.
+transient command, the unsharded sweep grid, and the schematic and post-layout
+request builders, for gate-driver KLT requests.
 
 Two generators under ``sim/*/klt/`` emit the post-layout drive requests of
 issue #560: ``gate-driver-core-drive-postlayout/klt/gen_requests.py`` (the
@@ -26,6 +26,20 @@ changing what it imports at import time, broke with-UVLO regeneration. Both
 CLIs import the writer directly and pass their own directory; neither loads
 the other. The with-UVLO CLI appends :func:`uvlo_probes` as its extra
 measurements, graded by its own manifest.
+
+The schematic drive bench, ``gate-driver-core-drive-with-uvlo/klt/``, stands
+on one builder the same way (issue #778): :func:`schematic_request` -- the six
+drive rows at a tier's bounds with the caller's overrides laid on top, then the
+two UVLO probes the schematic netlist samples, over a corner selection the
+caller makes and the manifest's own ``tran`` command -- and
+:func:`pex_measurements`, which drops the hierarchical probe a flat extracted
+DUT cannot resolve. ``gen_requests.py`` passes the builder the seven item-5
+shard selections with their ratified DR-0016 / DR-0020 overrides;
+``pex/gen_pex_requests.py`` and ``gen_attribution_requests.py`` import the
+builder and the filter from here and pass the same schematic manifest. Until
+#778 both imported the item-5 CLI itself as a module to reach its builder (the
+PEX generator by putting the CLI's directory on ``sys.path``), so a change to
+the item-5 CLI's signature or imports broke item-7 regeneration (issue #424).
 
 Stdlib-only and import-cheap on the same terms as ``klt_request.py``: the
 generators run on the PDK-free CI runner (``sim/test_gen_requests.py``), so
@@ -80,9 +94,9 @@ def nominal_supply_v():
     """The tied nominal-rail `supply_v` of the unsharded requests.
 
     A function, not a module constant: the item-5 shards and the attribution
-    controls import this module for the measurement helpers only, and must not
-    compute a grid they do not use (an empty opt-in stretch list would then
-    fail them at import).
+    controls import this module for :func:`schematic_request` only, and must
+    not compute a grid they do not use (an empty opt-in stretch list would
+    then fail them at import).
     """
     return supply_v(tied_supply_grid(DEFAULT_RAILS))
 
@@ -186,6 +200,67 @@ def uvlo_probes(lockout_node):
         find("uvlo_vout_at_in_high_v", "OUT"),
         find("uvlo_vdrv_at_in_high_v", "VDD_DRV"),
     ]
+
+
+def schematic_measurements(tb, tier, overrides=None):
+    """The schematic drive bench's measurement rows, at one tier's bounds.
+
+    The six drive rows (:func:`drive_measurement_rows`), each graded at its
+    check's bound in ``tb`` for ``tier`` -- ``nominal`` or ``stretch`` -- then
+    ``overrides`` laid on top per measurement: the form a ratified
+    corner-scoped bound takes on an item-5 shard (DR-0016, DR-0020). A shard
+    carries one bound for every corner, so an excepted corner gets a shard of
+    its own.
+    """
+    if tier not in ("nominal", "stretch"):
+        raise ValueError(f"Unknown drive tier: {tier}")
+    rows = drive_measurement_rows()
+    for row in rows:
+        name = row["name"]
+        limits = effective_limits(tb["checks"][name], stretch=tier == "stretch")
+        limits.update((overrides or {}).get(name, {}))
+        if limits:
+            row["limits"] = limits
+
+    # UVLO end-to-end behaviour (decision record 0001 Decision 5): reported, not
+    # graded -- the harness record scores these informational too, and the UVLO
+    # trip points are an open finding (spec Sec.5, DR-0018), not a ratified bound.
+    # The schematic requests sample lockout and OUT, not VDD_DRV.
+    return rows + uvlo_probes("x3.lockout")[:2]
+
+
+def schematic_request(tb, processes, temps, vlogic, vdrv, tier, *, overrides=None):
+    """One `klt sim` request of the schematic drive bench, over ``body.spice``.
+
+    The builder of the seven item-5 shards and, through it, of the item-7 PEX
+    pair and the attribution controls (issue #778). The caller selects the
+    corners -- ``processes``, ``temps`` and the tied rail points as the two
+    parallel lists ``vlogic`` / ``vdrv`` -- because each stands on a grid of
+    its own: the shards partition the 45 + 15 corners, the PEX pair runs the
+    unsharded matrices, the controls one point. Everything else comes from
+    ``tb``, the schematic bench's manifest, whoever the caller is: the bounds
+    (:func:`schematic_measurements`), the probe rows and the transient command
+    (:func:`transient_analysis`).
+    """
+    return envelope(
+        "body.spice",
+        {
+            "process": process_entries(processes),
+            "temperature_c": temps,
+            "supply_v": {"vsup_logic": vlogic, "vsup_drv": vdrv},
+        },
+        transient_analysis(tb),
+        schematic_measurements(tb, tier, overrides),
+    )
+
+
+def pex_measurements(probes):
+    """Keep probes usable on the flat extracted DUT and its attribution controls.
+
+    The flat netlist cannot resolve schematic node names such as ``x3.lockout``:
+    a probe whose ``spice`` names one is dropped, the rest keep their order.
+    """
+    return [probe for probe in probes if "x3." not in probe.get("spice", "")]
 
 
 def measurements(tb, stretch, extra_measurements=()):

@@ -4,6 +4,12 @@
 Run with an output directory, e.g. sim/.work/drive-attribution. Requests and
 their circuit bodies live together there. The three committed DUTs and the PDK
 switch include are referenced in place, so klt stages and hashes their bytes.
+
+Each control is the schematic bench's request at its one corner:
+``harness.klt_drive.schematic_request`` builds it from that bench's own
+manifest and ``pex_measurements`` (both imported directly since issue #778)
+drops the probe the flat DUTs cannot resolve, so the transient command and
+measurement rows are the PEX requests' and only the DUT differs between legs.
 """
 
 import argparse
@@ -12,11 +18,15 @@ import os
 import sys
 from pathlib import Path
 
-from gen_requests import pex_measurements, request
-
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 sys.path.insert(0, str(ROOT / "layout"))
+from harness.klt_drive import (  # noqa: E402
+    manifest,
+    pex_measurements,
+    schematic_request,
+)
 import gen_gate_driver_core as layout  # noqa: E402
 
 SCHEMATIC = ROOT / "design/netlist/gate_driver_core.spice"
@@ -65,7 +75,7 @@ def generate(out):
         "c": extracts / "gate_driver_core.extracted-rc.spice",
         "d": derived,
     }
-    req = request(["ss"], [27.0], [3.3], [6.0], "stretch")
+    req = schematic_request(manifest(HERE), ["ss"], [27.0], [3.3], [6.0], "stretch")
     req["measurements"] = pex_measurements(req["measurements"])
 
     # The extracted resistor substrate is the top-level logic return. UVLO

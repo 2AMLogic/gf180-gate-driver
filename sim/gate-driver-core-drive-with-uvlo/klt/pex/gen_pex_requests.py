@@ -3,8 +3,12 @@
 
     python3 sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py
 
-Builds both requests with the shared bench generator and selects probes for
-the flat extracted DUT. It uses the un-sharded 45 + 15 corner matrices at
+Builds both requests with the schematic bench's request builder and selects
+probes for the flat extracted DUT. The builder is ``harness.klt_drive``'s
+``schematic_request`` (issue #778), imported directly and handed this bench's
+own manifest: it is the builder ``../gen_requests.py`` builds the item-5
+shards with, so the corner construction, transient command and measurement
+set are the schematic bench's. It uses the un-sharded 45 + 15 corner matrices at
 the plain `spec/gate-driver.md` Sec.3 bounds -- NOT the seven DR-0016 / DR-0020
 shards that `gen_requests.main()` emits for item 5. Those shards relax two bounds at
 three corners; the Sec.3 bounds used here are the stricter of the two, so nothing is
@@ -22,12 +26,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))  # sim/, for the harness package
-sys.path.insert(0, str(HERE.parent))  # the schematic request builder
-import gen_requests  # noqa: E402
 from harness import klt_drive  # noqa: E402
 
 
 def main():
+    # The schematic bench's manifest grades and times these requests too: its
+    # klt/ directory is the PEX generator's parent.
+    tb = klt_drive.manifest(HERE.parent)
     # The un-sharded 45 + 15 corner matrices at the plain spec/gate-driver.md Sec.3
     # bounds -- equal source and sink minimums, no corner-scoped exception. See the
     # module docstring for why the DR-0016 / DR-0020 shards are deliberately not used.
@@ -35,7 +40,8 @@ def main():
         ("nominal", klt_drive.nominal_supply_v(), 15),
         ("stretch", klt_drive.stretch_supply_v(), 5),
     ):
-        req = gen_requests.request(
+        req = klt_drive.schematic_request(
+            tb,
             klt_drive.PROCESSES,
             klt_drive.TEMPS_C,
             supply["vsup_logic"],
@@ -43,7 +49,7 @@ def main():
             tier,
         )
         req["netlist"] = "body.spice"
-        req["measurements"] = gen_requests.pex_measurements(req["measurements"])
+        req["measurements"] = klt_drive.pex_measurements(req["measurements"])
         # klt pex has no --hosts flag; shard via the request so each job fits the
         # fleet's whole-job ceiling and survives a Spot reclaim.
         req.setdefault("remote", {})["hosts"] = hosts
