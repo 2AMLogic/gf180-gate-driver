@@ -62,8 +62,7 @@ the two, so item 7 relaxes nothing; whether it *should* adopt the shards is a sp
 and verification question (it would change graded evidence), not a property of the
 generator.
 
-[`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs every
-`sim/*/klt/` generator -- both of these and
-`../../uvlo-trip-verification/klt/gen_requests.py` -- in a temp mirror of `sim/`
-and fails if any stops reproducing its committed request bytes (issues #424,
-#441). It lives at `sim/` rather than here because it now spans two testbenches.
+[`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs each
+generator listed in `SCRIPTS` in a temporary mirror of `sim/` and checks
+that it reproduces its committed request files byte for byte (issues #424,
+#441). The suite lives at `sim/` because it covers several testbenches.

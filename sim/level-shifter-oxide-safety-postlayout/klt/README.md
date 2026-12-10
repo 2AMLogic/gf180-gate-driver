@@ -14,7 +14,7 @@ are untouched; this route's own records cite the committed envelopes under
 
 | File | What |
 |---|---|
-| `gen_requests.py` | Emits the two requests (deterministic). Every bound is read from `../testbench/tb.json`'s `checks` at generate time (not re-typed), the nine column names and their `measure` expressions are cross-checked against its `measure` map, the process axis and `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py) (`steps_envelope`), shared with the other generators (issue #441), and the sweep grid -- process set, temperatures, tied nominal and 6 V stretch rail points, the latter two concatenated per rail into each request -- is the harness's own, read through [`sim/harness/klt_drive.py`](../../harness/klt_drive.py) (issue #755). |
+| `gen_requests.py` | Emits the two requests (deterministic). Every bound is read from `../testbench/tb.json`'s `checks` at generate time (not re-typed), the nine column names and their `measure` expressions are cross-checked against its `measure` map, the `wave` step's transient command is read from the same manifest's one `analyses` `tran` line through `transient_analysis` (issue #781), the process axis and `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py) (`steps_envelope`), shared with the other generators (issue #441), and the sweep grid -- process set, temperatures, tied nominal and 6 V stretch rail points, the latter two concatenated per rail into each request -- is the harness's own, read through [`sim/harness/klt_drive.py`](../../harness/klt_drive.py) (issue #755). |
 | `body.spice`, `body-rc.spice` | Circuit body per DUT: identical stimulus (the harness fragment's 0.5 ns-edge, 40 ns-high, 80 ns-period IN pulse, built from a unit pulse scaled by `v(VDD_LOGIC)` because `supply_v` alters DC sources only), 1 nF reference load and solver options (`gmin=1e-9`, `method=gear`, `reltol=1e-4` as body-level `.options` cards — the batch runner drops `options.ngspice_options`); they differ only in which extracted DUT they `.include` at deck level — `layout/lvs/gate_driver_core.extracted.spice` (no-RC) and `.extracted-rc.spice` (RC). Deck-level inclusion keeps the flat extracted probe names (`x1_inb`, `x1_na`, `x1_nb`, `x1_ncb`, `ANON293`..`ANON295`, `IN_DRV`) addressable, exactly as the harness deck `.include`s the DUT; each run's `environment.netlist_closure` pins the DUT sha256 it actually used. |
 | `design.ngspice` | The PDK global-switch include the corner `.lib` sections need, copied so the batch worker can stage it (same copy as the #560 drive facets'). |
 | `request-norcx.json` / `request-rc.json` | tt/ff/ss/fs/sf × {−40, 27, 125} °C × 4 tied rail points (2.97/4.5, 3.3/5.0, 3.63/5.5, 3.3/6.0 V) = 60 corners each — the harness grid exactly, no tier split: every `tb.json` check of this facet is tier-independent, so one request per DUT carries all 60 points at the manifest bounds. |
@@ -25,16 +25,17 @@ are one `.meas` result divided by another (`v(IN_DRV)` sampled at 59 ns or
 expression before `analysis_steps[]` derived measurements (the gap class
 [2AMLogic/klayout-tools#4902](https://github.com/2AMLogic/klayout-tools/issues/4902)
 tracks for the scalar-analysis form). Both requests use one `wave`
-transient step (`tran 20p 200n`, the harness's own transient) carrying the
-three `FIND ... AT=` samples, the two TRIG/TARG delay cards at the harness
-fragment's literal 1.65 V / 2.5 V levels, and the waveform reductions
-(`vecmax`/`abs` over the six `dq*` thin-oxide differences and four `dvc*`
-MiM legs as `intermediate` lets); the nine top-level measurements are the
-record columns as derived expressions over `wave.*` — aliases for the
-reductions, ns conversions for the delays, and `wave.hi / wave.drv` /
-`wave.lo / wave.drv` for the ratios, graded through `limits` exactly as the
-harness grades them. No measurement of this facet had to stay on the
-harness.
+transient step (`tran 20p 200n`: the manifest's own transient, read at
+generate time so the batch route and the local sweep cannot run for
+different durations — issue #781) carrying the three `FIND ... AT=` samples,
+the two TRIG/TARG delay cards at the harness fragment's literal 1.65 V /
+2.5 V levels, and the waveform reductions (`vecmax`/`abs` over the six `dq*`
+thin-oxide differences and four `dvc*` MiM legs as `intermediate` lets); the
+nine top-level measurements are the record columns as derived expressions
+over `wave.*` — aliases for the reductions, ns conversions for the delays,
+and `wave.hi / wave.drv` / `wave.lo / wave.drv` for the ratios, graded
+through `limits` exactly as the harness grades them. No measurement of this
+facet had to stay on the harness.
 
 Method differences from the harness bench, all recorded in this facet's
 batch-route records:
