@@ -24,7 +24,7 @@ v(VDD_DRV)@59ns) -- the exact "derived from another .meas result" shape that
 kept the schematic facets on the harness (the batch-backend gap
 2AMLogic/klayout-tools#4902 tracks for the scalar-analysis form). The
 requests therefore use the `analysis_steps[]` form (one `wave` transient
-step, the harness's own `tran 20p 200n`):
+step running the manifest's own `tran` command):
 
   * the step carries the three FIND...AT samples (hi = IN_DRV at 59 ns,
     lo = IN_DRV at 19 ns, drv = VDD_DRV at 59 ns) as step-scoped `.meas`
@@ -44,7 +44,12 @@ step, the harness's own `tran 20p 200n`):
 Every bound is read from ../testbench/tb.json's `checks` at generate time
 (not re-typed), so the request and the harness manifest cannot disagree; the
 nine column names and their `measure` expressions are cross-checked against
-its `measure` map. The process
+its `measure` map. So is the `wave` step's transient command: it is the
+manifest's one `analyses` `tran` line -- the command the harness runs for its
+local sweep -- through sim/harness/klt_drive.py (`transient_analysis`, the
+helper the drive requests take their `analysis` through since issue #761),
+so the fleet regeneration and the local sweep cannot run for different
+durations. The process
 axis and the engine/models/batch/options envelope come from
 sim/harness/klt_request.py (`steps_envelope`, shared with the other
 generators per issue #441), and the sweep grid -- the process set, the
@@ -53,9 +58,9 @@ the harness's own, read through sim/harness/klt_drive.py (issue #731; this
 generator joined in #755) so a grid change is made in
 sim/harness/corners.py alone. sim/test_gen_requests.py pins that this script
 still reproduces its committed request bytes, that the effective limits
-still equal the tb.json checks, that a harness grid edit moves the requests,
-and that the committed envelopes cover the 60-point grid exactly once per
-DUT.
+still equal the tb.json checks, that a harness grid edit or a manifest
+transient edit moves the requests, and that the committed envelopes cover
+the 60-point grid exactly once per DUT.
 """
 import json
 import sys
@@ -69,6 +74,7 @@ from harness.klt_drive import (  # noqa: E402
     TEMPS_C,
     nominal_supply_v,
     stretch_supply_v,
+    transient_analysis,
 )
 
 # The nine record columns, in the tb.json `measure` order the harness
@@ -104,7 +110,7 @@ def manifest():
 
 
 def step_measurements():
-    """The `wave` step's own measurements, over one `tran 20p 200n` solve.
+    """The `wave` step's own measurements, over the manifest's one `tran` solve.
 
     Mirrors ../testbench/tb.json's `analyses` block: the six `dq*` /
     four `dvc*` waveform reductions are its `let`/`meas max` pairs restated
@@ -185,6 +191,13 @@ def measurements(tb):
 
 
 def request(netlist, tb):
+    """One `klt sim` request over ``netlist``: the `wave` step and the columns.
+
+    The transient command is ``tb``'s own, through ``transient_analysis``
+    (issue #781): the manifest of the facet being regenerated, the one the
+    harness runs for its local sweep, so the two cannot run for different
+    durations.
+    """
     # One request per DUT holds the whole harness grid (sim/README.md
     # "Two-tier checks"): the tied nominal rail points, then the vdrv 6 V
     # opt-in stretch extra. This facet's checks have no stretch override, so
@@ -199,7 +212,7 @@ def request(netlist, tb):
         },
         [{
             "name": "wave",
-            "analysis": {"kind": "tran", "args": "20p 200n"},
+            "analysis": transient_analysis(tb),
             "measurements": step_measurements(),
         }],
         measurements(tb),
