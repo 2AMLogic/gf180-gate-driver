@@ -185,8 +185,10 @@ directly and pass the schematic bench's manifest, the sibling allowlist is
 gone, and ``SchematicDriveGeneratorsShareTheHarnessBuilder`` pins what the
 bytes cannot show: the CLIs bind the shared helpers and none imports the
 item-5 CLI, every committed schematic request is the shared builder over its
-corners, the attribution controls are too, and both item-7 entry points
-regenerate from a tree holding no item-5 CLI.
+corners, the attribution controls are too, and the attribution entry point
+regenerates from a tree holding no item-5 CLI. The PEX entry point's own run
+from such a tree is the byte comparison's (issue #783), from a sandbox
+holding the harness, its manifest and the PEX script alone.
 
 Issue #781 did the same for the oxide-safety requests' `wave` step, the one
 transient command #761 left typed out: the step-based facet takes its
@@ -340,10 +342,12 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
 
     The attribution generator reaches the repo root from its own location:
     its layout module, the schematic and the extracts. Its sandbox is
-    ``root/sim`` -- which the caller fills with ``_mirror_generators`` first
-    -- beside ``layout`` and ``design/netlist``; the generator itself, its
-    body and the PDK switch include are in neither ``SCRIPTS`` nor
-    ``SCRIPT_INPUTS`` and are copied here.
+    ``root/sim`` -- which the caller fills with ``_mirror_generators`` first,
+    with generator scripts or without -- beside ``layout`` and
+    ``design/netlist``; the generator itself, its body and the PDK switch
+    include are in neither ``SCRIPTS`` nor ``SCRIPT_INPUTS``, so they are
+    copied here into the ``klt/`` this creates rather than the one a mirrored
+    generator script would have left.
     """
     tmp = root / "sim"
     repo = SIM.parent
@@ -354,6 +358,7 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
             ignore=shutil.ignore_patterns("__pycache__", "*.gds", "*.oas"),
         )
     klt = tmp / CORE_KLT.relative_to(SIM)
+    klt.mkdir(parents=True, exist_ok=True)
     for name in ("gen_attribution_requests.py", "body.spice", "design.ngspice"):
         shutil.copy2(CORE_KLT / name, klt / name)
     return tmp
@@ -2900,8 +2905,8 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     bytes), that no CLI defines a builder or loads another generator, that
     every committed schematic request -- the seven shards and the PEX pair --
     is the shared builder over its corners, that the attribution controls are
-    too, and that both item-7 entry points regenerate from a tree holding no
-    item-5 CLI.
+    too, and that the attribution entry point -- the one the byte comparison
+    does not run -- regenerates from a tree holding no item-5 CLI.
     """
 
     #: The bench's three CLIs, relative to ``CORE_KLT``.
@@ -3119,18 +3124,22 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                     self._rendered(built), (out / f"request-{leg}.json").read_bytes()
                 )
 
-    def test_both_item7_entry_points_regenerate_without_the_item5_cli(self) -> None:
+    def test_the_attribution_entry_point_regenerates_without_the_item5_cli(
+        self,
+    ) -> None:
         """The issue's reproduction: no ``gen_requests.py`` anywhere in the tree.
 
-        Both item-7 CLIs run with their normal inputs in a sandbox where the
-        item-5 CLI was never mirrored: the PEX pair reproduces its committed
-        bytes, and the nine attribution outputs -- four requests, four bodies
-        and the derived poly schematic -- match, byte for byte, a run from a
-        sandbox of the same layout that does hold the item-5 CLI.
+        The attribution CLI runs with its normal inputs in a sandbox where no
+        generator in ``SCRIPTS`` was mirrored, and its nine outputs -- four
+        requests, four bodies and the derived poly schematic -- match, byte for
+        byte, a run from a sandbox of the same layout whose one generator
+        script is the item-5 CLI. The PEX entry point's own run from such a
+        tree is the byte comparison's, from a sandbox holding the harness, the
+        manifests and the PEX script alone.
         """
         klt = CORE_KLT.relative_to(SIM)
         sandboxes = []
-        for scripts in (SCRIPTS, ((klt / self.PEX).as_posix(),)):
+        for scripts in (((klt / self.ITEM5).as_posix(),), ()):
             tmpdir = tempfile.TemporaryDirectory()
             self.addCleanup(tmpdir.cleanup)
             root = pathlib.Path(tmpdir.name)
@@ -3138,27 +3147,24 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
             _mirror_attribution(root)
             sandboxes.append(root)
         with_cli, without = sandboxes
-        self.assertEqual(list(without.rglob(self.ITEM5)), [])
 
-        pex = without / "sim" / klt / "pex"
-        proc = subprocess.run(
-            [sys.executable, str(pex / "gen_pex_requests.py")],
-            capture_output=True,
-            text=True,
-            cwd=without / "sim",
+        def staged(root: pathlib.Path) -> set[pathlib.Path]:
+            """Return sandbox-relative paths matching registered generator names."""
+            names = {pathlib.Path(script).name for script in SCRIPTS}
+            return {
+                path.relative_to(root)
+                for path in root.rglob("*")
+                if path.name in names and path.is_file()
+            }
+
+        self.assertEqual(
+            staged(with_cli),
+            {pathlib.Path("sim") / klt / self.ITEM5},
+            "the baseline must hold the item-5 CLI and no other generator",
         )
         self.assertEqual(
-            proc.returncode,
-            0,
-            f"pex/gen_pex_requests.py failed without the item-5 CLI:\n"
-            f"{proc.stdout}{proc.stderr}",
+            staged(without), set(), "the bare tree must hold no generator script"
         )
-        for tier, _ in self.PEX_HOSTS:
-            with self.subTest(request=f"pex/request-{tier}.json"):
-                self.assertEqual(
-                    (pex / f"request-{tier}.json").read_bytes(),
-                    (CORE_KLT / "pex" / f"request-{tier}.json").read_bytes(),
-                )
 
         outputs = []
         for label, root in (("with the item-5 CLI", with_cli), ("without it", without)):
