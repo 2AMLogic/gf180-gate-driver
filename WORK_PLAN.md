@@ -5,12 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-08T11:41:30Z (snapshot; compare against live labels)_
+_Generated: 2026-12-10T18:41:19Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#772**: chore(loom): resync installed Loom to v0.20.112 *(held: champion critical-file hold)*
+_None._
 
 ## Very Important
 
@@ -41,18 +41,23 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#702**: Link the root README to the graded signoff items and remove the stale breakdown
+- **#781**: Read the oxide-safety fleet transient from its testbench manifest
+- **#783**: Run the PEX request byte check once
+- **#784**: Read the drive UVLO probe commands from their testbench manifests
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
+- **#786**: refactor(sim): read the oxide-safety wave transient from its manifest
+- **#787**: refactor(sim): run the PEX request byte check in one test
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#772**: chore(loom): resync installed Loom to v0.20.112 *(held: champion critical-file hold)*
+_None._
 
 ## Proposed
 
@@ -72,14 +77,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
+| PRs awaiting review | 3 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 1 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
