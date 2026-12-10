@@ -41,6 +41,14 @@ builder and the filter from here and pass the same schematic manifest. Until
 PEX generator by putting the CLI's directory on ``sys.path``), so a change to
 the item-5 CLI's signature or imports broke item-7 regeneration (issue #424).
 
+Until issue #784 :func:`uvlo_probes` typed its three FIND commands out at
+200 ns and took the lockout node from each caller, while both with-UVLO
+manifests carried those commands as the ``meas tran`` FIND lines ``measure``
+aliases the probes to -- the lines the harness renders into every local
+deck. The helper now reads each probe's command through its manifest alias
+and re-labels it with the fleet measurement name, so a request samples
+where the local sweep samples.
+
 Stdlib-only and import-cheap on the same terms as ``klt_request.py``: the
 generators run on the PDK-free CI runner (``sim/test_gen_requests.py``), so
 this module must not pull in ngspice, ``klt`` or a located PDK. It imports
@@ -180,26 +188,62 @@ def drive_measurement_rows():
     ]
 
 
-def uvlo_probes(lockout_node):
-    """The UVLO diagnostics sampled 200 ns into IN's first high pulse.
+def uvlo_probes(tb):
+    """The UVLO diagnostics, each its manifest's own mid-pulse FIND command.
 
-    tb.json analyses: lockout_at_in_high / vout_at_in_high / vdrv_at_in_high,
-    decision record 0001 Decision 5 evidence. Each row is a FIND, so it
-    returns a value at every corner, UVLO-locked included. ``lockout_node``
-    is the name the netlist under test resolves -- the schematic's
-    hierarchical ``x3.lockout``, the flat extracted deck's ``x3_lockout``.
-    Rows follow request order (lockout, OUT, VDD_DRV) and carry no limits:
-    which rows a bench keeps, and whether they are graded, stay the caller's.
+    Both with-UVLO manifests sample lockout, OUT and VDD_DRV mid-way through
+    IN's first high pulse (decision record 0001 Decision 5 evidence) with
+    the ``meas tran`` FIND commands in ``analyses`` -- the control block the
+    harness renders into every local deck -- and ``measure`` aliases each
+    command to a probe's fleet measurement name, ``uvlo_lockout_at_in_high``
+    being ``lockout_at_in_high``. Each row is the aliased command under the
+    fleet name (issue #784), so a request samples where the local sweep
+    samples. Until then the FIND expressions were typed out here at 200 ns
+    and each caller named its own lockout node, so a manifest's sample time
+    could move and the requests went on reporting the same names for a
+    different instant. The lockout command names the node the netlist under
+    test resolves -- the schematic manifest's hierarchical ``x3.lockout``,
+    the extracted one's flat ``x3_lockout``.
+
+    Each row is a FIND, so it returns a value at every corner, UVLO-locked
+    included. Rows follow request order (lockout, OUT, VDD_DRV) and carry no
+    limits: which rows a bench keeps, and whether they are graded, stay the
+    caller's. Exactly one ``meas tran <alias> FIND`` command must stand
+    behind each probe -- all three, whichever rows a caller keeps: a probe
+    ``measure`` does not alias, or one with no such command or two behind
+    it, fails generation before a write -- nothing would say which instant
+    the request reports.
     """
-    def find(name, node):
-        spice = f".meas tran {name} FIND v({node}) AT=200n"
-        return {"name": name, "unit": "V", "spice": spice}
-
-    return [
-        find("uvlo_lockout_at_in_high", lockout_node),
-        find("uvlo_vout_at_in_high_v", "OUT"),
-        find("uvlo_vdrv_at_in_high_v", "VDD_DRV"),
-    ]
+    name = tb.get("name", "tb.json")
+    aliases = tb.get("measure", {})
+    words = [command.split() for command in tb.get("analyses", ())]
+    rows = []
+    for probe in (
+        "uvlo_lockout_at_in_high",
+        "uvlo_vout_at_in_high_v",
+        "uvlo_vdrv_at_in_high_v",
+    ):
+        label = aliases.get(probe)
+        if label is None:
+            raise SystemExit(
+                f"{name}: measure must alias {probe} to a `meas tran` FIND command"
+            )
+        found = [
+            command
+            for command in words
+            if command[:4] == ["meas", "tran", label, "FIND"]
+        ]
+        if len(found) != 1:
+            raise SystemExit(
+                f"{name}: analyses must carry exactly one "
+                f"`meas tran {label} FIND` command for {probe}, "
+                f"found {len(found)}"
+            )
+        # the manifest's command, its meas label swapped for the fleet name
+        command = found[0]
+        spice = "." + " ".join(command[:2] + [probe] + command[3:])
+        rows.append({"name": probe, "unit": "V", "spice": spice})
+    return rows
 
 
 def schematic_measurements(tb, tier, overrides=None):
@@ -226,7 +270,7 @@ def schematic_measurements(tb, tier, overrides=None):
     # graded -- the harness record scores these informational too, and the UVLO
     # trip points are an open finding (spec Sec.5, DR-0018), not a ratified bound.
     # The schematic requests sample lockout and OUT, not VDD_DRV.
-    return rows + uvlo_probes("x3.lockout")[:2]
+    return rows + uvlo_probes(tb)[:2]
 
 
 def schematic_request(tb, processes, temps, vlogic, vdrv, tier, *, overrides=None):
@@ -339,7 +383,8 @@ def write_requests(out_dir, extra_measurements=()):
     is graded and run by its own manifest, and regenerating after a manifest
     edit is enough to move its requests. The ``extra_measurements`` follow
     the base rows and are graded from that same manifest: the with-uvlo
-    CLI's three 200 ns UVLO FIND probes.
+    CLI's three UVLO probes, its own manifest's FIND commands
+    (:func:`uvlo_probes`).
     """
     tb = manifest(out_dir)
     for body, suffix in (("body.spice", ""), ("body-rc.spice", "-rc")):

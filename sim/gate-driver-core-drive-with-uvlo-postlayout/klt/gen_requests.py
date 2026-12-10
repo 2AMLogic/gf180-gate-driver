@@ -46,16 +46,20 @@ README.md.
 The 20 base checks, the corner axes, the request builder, and the four-file
 writer are not restated here (issues #584 and #760): all are
 sim/harness/klt_drive.py's, and this script passes its own directory to that
-module's writer together with the three 200 ns UVLO probes of the same
-module, shared with the schematic drive generator and named here for the flat
-extracted lockout node, as ``extra_measurements`` -- appended after the base
-set exactly where the committed request-*.json files carry them. The probes
-carry no ``limits``: the shared writer reads every bound, these three
-included, from this facet's own ../testbench/tb.json `checks` by name, so
-editing the manifest and regenerating is enough to move these four requests
-(issue #686). Neither this script nor the plain drive generator loads the
-other, so moving either cannot break the other's regeneration. The process
-axis and the engine/models/batch/options envelope likewise come from
+module's writer together with the three UVLO probes of the same module,
+shared with the schematic drive generator, as ``extra_measurements`` --
+appended after the base set exactly where the committed request-*.json files
+carry them. The probes are this facet's own manifest commands (issue #784):
+``uvlo_probes`` takes each ``meas tran`` FIND line of ../testbench/tb.json --
+the 200 ns samples, on the flat extracted ``x3_lockout`` -- through the
+``measure`` alias of its fleet measurement name, the same lines the harness
+renders into the local decks, so a sample time is edited in tb.json alone.
+The probes carry no ``limits``: the shared writer reads every bound, these
+three included, from this facet's own ../testbench/tb.json `checks` by name,
+so editing the manifest and regenerating is enough to move these four
+requests (issue #686). Neither this script nor the plain drive generator
+loads the other, so moving either cannot break the other's regeneration. The
+process axis and the engine/models/batch/options envelope likewise come from
 sim/harness/klt_request.py, shared with the other generators (issue #441).
 sim/test_gen_requests.py pins that this script still reproduces its committed
 request bytes from a sandbox holding the harness package and this script
@@ -66,12 +70,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
-from harness.klt_drive import uvlo_probes  # noqa: E402
-from harness.klt_drive import write_requests  # noqa: E402
+from harness.klt_drive import manifest, uvlo_probes, write_requests  # noqa: E402
 
 
 def main():
-    write_requests(HERE, uvlo_probes("x3_lockout"))
+    write_requests(HERE, uvlo_probes(manifest(HERE)))
 
 
 if __name__ == "__main__":
