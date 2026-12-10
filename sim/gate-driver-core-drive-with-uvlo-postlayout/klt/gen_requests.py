@@ -45,11 +45,12 @@ README.md.
 
 The 20 base checks, the corner axes, the request builder, and the four-file
 writer are not restated here (issues #584 and #760): all are
-sim/harness/klt_drive.py's, and this script passes its own directory to that
-module's writer together with the three UVLO probes of the same module,
-shared with the schematic drive generator, as ``extra_measurements`` --
-appended after the base set exactly where the committed request-*.json files
-carry them. The probes are this facet's own manifest commands (issue #784):
+sim/harness/klt_drive.py's, and this script loads ../testbench/tb.json once
+and passes its own directory and that one parsed manifest to that module's
+writer, together with the three UVLO probes of the same module, shared with
+the schematic drive generator, as ``extra_measurements`` -- appended after
+the base set exactly where the committed request-*.json files carry them.
+The probes are this facet's own manifest commands (issue #784):
 ``uvlo_probes`` takes each ``meas tran`` FIND line of ../testbench/tb.json --
 the 200 ns samples, on the flat extracted ``x3_lockout`` -- through the
 ``measure`` alias of its fleet measurement name, the same lines the harness
@@ -57,13 +58,18 @@ renders into the local decks, so a sample time is edited in tb.json alone.
 The probes carry no ``limits``: the shared writer reads every bound, these
 three included, from this facet's own ../testbench/tb.json `checks` by name,
 so editing the manifest and regenerating is enough to move these four
-requests (issue #686). Neither this script nor the plain drive generator
-loads the other, so moving either cannot break the other's regeneration. The
-process axis and the engine/models/batch/options envelope likewise come from
-sim/harness/klt_request.py, shared with the other generators (issue #441).
-sim/test_gen_requests.py pins that this script still reproduces its committed
-request bytes from a sandbox holding the harness package and this script
-alone, and that the effective limits still equal the tb.json checks.
+requests (issue #686). The manifest is read once per invocation (issue
+#793) and the one parsed object feeds the probes and the writer alike:
+until the writer reopened the file for itself, a manifest saved between the
+two reads left these four requests mixing the first read's probes with the
+second read's transient duration. Neither this script nor the plain drive
+generator loads the other, so moving either cannot break the other's
+regeneration. The process axis and the engine/models/batch/options envelope
+likewise come from sim/harness/klt_request.py, shared with the other
+generators (issue #441). sim/test_gen_requests.py pins that this script
+still reproduces its committed request bytes from a sandbox holding the
+harness package and this script alone, that the effective limits still
+equal the tb.json checks, and that it loads its manifest once.
 """
 import sys
 from pathlib import Path
@@ -74,7 +80,8 @@ from harness.klt_drive import manifest, uvlo_probes, write_requests  # noqa: E40
 
 
 def main():
-    write_requests(HERE, uvlo_probes(manifest(HERE)))
+    tb = manifest(HERE)
+    write_requests(HERE, tb, uvlo_probes(tb))
 
 
 if __name__ == "__main__":

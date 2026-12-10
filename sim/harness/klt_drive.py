@@ -14,9 +14,9 @@ request in both, so neither defines them:
 * :func:`request` -- one ``request-{tier}{suffix}.json`` document over a DUT
   body, on :func:`klt_request.envelope` over the unsharded grid (issue #731)
   and running the manifest's own ``tran`` command (issue #761);
-* :func:`write_requests` -- the four-file writer, the bounds read off the
-  ``testbench/tb.json`` beside the directory it is handed, so each facet's
-  own manifest grades its own set.
+* :func:`write_requests` -- the four-file writer, over the manifest the
+  caller parsed from the ``testbench/tb.json`` beside the directory it is
+  handed, so each facet's own manifest grades its own set.
 
 Until issue #760 the with-UVLO generator reached the writer by loading the
 plain drive generator from its sibling testbench's ``klt/`` by file path
@@ -26,6 +26,13 @@ changing what it imports at import time, broke with-UVLO regeneration. Both
 CLIs import the writer directly and pass their own directory; neither loads
 the other. The with-UVLO CLI appends :func:`uvlo_probes` as its extra
 measurements, graded by its own manifest.
+
+Until issue #793 the writer loaded that manifest itself. The with-UVLO CLI
+had already read the file once for its probes, so one invocation read it
+twice, and a manifest saved in between wrote four requests that each mixed
+two revisions of the testbench. The writer now takes the parsed manifest as
+its argument: each CLI loads its own once (:func:`manifest`) and passes that
+one object on, the with-UVLO CLI to :func:`uvlo_probes` as well.
 
 The schematic drive bench, ``gate-driver-core-drive-with-uvlo/klt/``, stands
 on one builder the same way (issue #778): :func:`schematic_request` -- the six
@@ -115,7 +122,13 @@ def stretch_supply_v():
 
 
 def manifest(klt_dir):
-    """Load the testbench manifest for this facet's KLT requests."""
+    """Load the testbench manifest for this facet's KLT requests.
+
+    The one read of a generator invocation (issue #793): a post-layout
+    drive CLI calls it once and passes what it returns to
+    :func:`uvlo_probes` and :func:`write_requests` alike, so a manifest
+    saved mid-run cannot leave a request mixing two revisions.
+    """
     return json.loads((klt_dir / ".." / "testbench" / "tb.json").read_text())
 
 
@@ -373,20 +386,24 @@ def request(netlist, tb, stretch, extra_measurements=()):
     )
 
 
-def write_requests(out_dir, extra_measurements=()):
+def write_requests(out_dir, tb, extra_measurements=()):
     """Write the four request-{tier}{suffix}.json files into ``out_dir``.
 
-    The bounds and the transient command come from the ``testbench/tb.json``
-    beside ``out_dir`` (issues #686 and #761): each post-layout drive CLI
-    passes its own ``klt/`` directory -- the plain drive facet's or the
-    with-uvlo facet's -- so the file set stays in lockstep while each bench
-    is graded and run by its own manifest, and regenerating after a manifest
-    edit is enough to move its requests. The ``extra_measurements`` follow
-    the base rows and are graded from that same manifest: the with-uvlo
-    CLI's three UVLO probes, its own manifest's FIND commands
-    (:func:`uvlo_probes`).
+    Every request is built from ``tb``, the manifest the caller parsed: its
+    bounds and its transient command (issues #686 and #761), and the bounds
+    of the ``extra_measurements``. Each post-layout drive CLI loads the
+    ``testbench/tb.json`` beside its own ``klt/`` directory once -- the
+    plain drive facet's or the with-uvlo facet's -- and passes that object
+    here, so the file set stays in lockstep while each bench is graded and
+    run by its own manifest, and regenerating after a manifest edit is
+    enough to move its requests. The writer reads nothing itself (issue
+    #793): until it took the manifest as an argument it reopened the file,
+    and the with-UVLO CLI, which had already read it once for its probes,
+    could write four requests that each mixed two revisions of the
+    testbench. The ``extra_measurements`` follow the base rows and are
+    graded from that same manifest: the with-uvlo CLI's three UVLO probes,
+    its own manifest's FIND commands (:func:`uvlo_probes`).
     """
-    tb = manifest(out_dir)
     for body, suffix in (("body.spice", ""), ("body-rc.spice", "-rc")):
         for tier in ("nominal", "stretch"):
             name = f"request-{tier}{suffix}.json"
