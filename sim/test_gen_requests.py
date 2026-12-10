@@ -216,6 +216,20 @@ commands, regenerates, and reads the cards back off both requests with
 every other field held where it was, and fails generation on a card with
 no, two, or not a transient command of its kind behind its name.
 
+Issue #784 did the same for the UVLO probes every drive request with UVLO
+carries. ``harness/klt_drive.uvlo_probes`` typed the three ``FIND`` commands
+out at 200 ns and took the lockout node from each caller, while both
+with-uvlo manifests carried those commands as the ``meas tran`` lines
+``measure`` aliases the probes to -- the lines the harness renders into every
+local deck -- so a manifest's sample time could move and leave the requests
+reporting the same measurement names for a different instant of the input
+pulse. The helper now reads each probe's command through its manifest alias,
+and a seventh drive test class edits a sandbox sample time per bench,
+regenerates, and reads the probes back off the seven shards, the PEX pair,
+the four attribution controls and the four extracted requests with every
+other field identical and the plain drive requests byte-for-byte, and fails
+generation on a probe with no, two, or not a FIND command behind its alias.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -2832,11 +2846,9 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         over each facet's DUT bodies at its own manifest's bounds, byte for
         byte: the plain facet's over the base rows, the with-UVLO facet's with
         the three probes over the flat extracted lockout node appended."""
-        for slug, extras in (
-            (self.DRIVE, ()),
-            (self.UVLO, self.klt_drive.uvlo_probes("x3_lockout")),
-        ):
+        for slug in (self.DRIVE, self.UVLO):
             tb = self.klt_drive.manifest(SIM / slug / "klt")
+            extras = self.klt_drive.uvlo_probes(tb) if slug == self.UVLO else ()
             for body, suffix in (("body.spice", ""), ("body-rc.spice", "-rc")):
                 for tier in self.TIERS:
                     name = f"request-{tier}{suffix}.json"
@@ -2866,7 +2878,7 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
         uvlo_tb = self.klt_drive.manifest(SIM / self.UVLO / "klt")
         rows = self.klt_drive.measurements(
-            uvlo_tb, False, self.klt_drive.uvlo_probes("x3_lockout")
+            uvlo_tb, False, self.klt_drive.uvlo_probes(uvlo_tb)
         )
         names = [m["name"] for m in rows]
         self.assertEqual(names[: len(base)], base)
@@ -3888,6 +3900,303 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(unittest.TestCase):
         self.assertEqual(
             self._wave(generator.request("body.spice", tb))["analysis"], self.MOVED
         )
+
+
+class DriveRequestsFollowTheManifestUvloProbes(unittest.TestCase):
+    """The drive requests sample UVLO where their manifest samples (#784).
+
+    The classes above read every bound, sweep axis and transient command of
+    a drive request back to its manifest, but the UVLO probes -- the rows
+    every with-uvlo request reports under the fixed names
+    ``uvlo_lockout_at_in_high`` and friends -- had their ``FIND`` commands
+    typed out in ``harness/klt_drive.py`` at 200 ns until #784, while both
+    with-uvlo manifests carried the same commands as the ``meas tran`` lines
+    ``measure`` aliases the probes to: the lines the harness renders into
+    every local deck. A manifest's sample time could therefore move and
+    leave the requests reporting the same names for a different instant of
+    the input pulse, and no comparison could see it. ``uvlo_probes`` now
+    reads each probe's command through its manifest alias, so these tests
+    edit a sandbox sample time, regenerate, and read the probes back off
+    the requests.
+    """
+
+    # The three drive facets and their generators: the #761 class's, so the
+    # two manifest-edit classes cannot disagree about which CLI reads which
+    # manifest.
+    SCHEMATIC = DriveRequestsFollowTheManifestTransientCommand.SCHEMATIC
+    DRIVE = DriveRequestsFollowTheManifestTransientCommand.DRIVE
+    UVLO = DriveRequestsFollowTheManifestTransientCommand.UVLO
+    GENERATORS = DriveRequestsFollowTheManifestTransientCommand.GENERATORS
+    #: Each bench's probes as its requests carry them -- (fleet measurement
+    #: name, probed node) -- typed out on purpose: the expectation must not
+    #: be read off the generator or the manifest under test. The schematic
+    #: bench reports lockout on the hierarchical node and OUT; the extracted
+    #: bench all three, its lockout node the flat one.
+    SCHEMATIC_PROBES = (
+        ("uvlo_lockout_at_in_high", "x3.lockout"),
+        ("uvlo_vout_at_in_high_v", "OUT"),
+    )
+    EXTRACTED_PROBES = (
+        ("uvlo_lockout_at_in_high", "x3_lockout"),
+        ("uvlo_vout_at_in_high_v", "OUT"),
+        ("uvlo_vdrv_at_in_high_v", "VDD_DRV"),
+    )
+    #: What the shared filter leaves of the schematic rows for the PEX pair
+    #: and the attribution controls: the hierarchical lockout probe is
+    #: dropped, OUT stays.
+    FLAT_PROBES = SCHEMATIC_PROBES[1:]
+    #: The sample times the edits move each manifest's probes to.
+    SCHEMATIC_AT = "225n"
+    EXTRACTED_AT = "250n"
+
+    def _sandbox(self, *edits, attribution=False):
+        """A mirror of the repo whose manifests ``edits`` have rewritten.
+
+        ``edits`` are ``(slug, edit)`` pairs, each ``edit`` rewriting that
+        facet's ``testbench/tb.json``. Returns ``(root, sim)`` on the #761
+        class's terms: the generators run from the ``sim/`` mirror, and
+        ``attribution`` adds what the attribution generator reaches from
+        ``root`` (``_mirror_attribution``).
+        """
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        root = pathlib.Path(tmpdir.name)
+        sim = root / "sim"
+        _mirror_generators(sim)
+        if attribution:
+            _mirror_attribution(root)
+        for slug, edit in edits:
+            tb_path = sim / slug / "testbench" / "tb.json"
+            tb = json.loads(tb_path.read_text())
+            edit(tb)
+            tb_path.write_text(json.dumps(tb, indent=2) + "\n")
+        return root, sim
+
+    @staticmethod
+    def _generate(sim: pathlib.Path, script: str) -> subprocess.CompletedProcess:
+        """Run one generator in the sandbox; return it unchecked."""
+        return subprocess.run(
+            [sys.executable, str(sim / script)],
+            capture_output=True,
+            text=True,
+            # same isolation stance as _run_in_sandbox
+            cwd=sim,
+        )
+
+    def _generate_ok(self, sim: pathlib.Path, script: str) -> None:
+        proc = self._generate(sim, script)
+        self.assertEqual(
+            proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
+
+    def _resample(self, tb, at: str) -> None:
+        """The edit: the three probe commands' sample time, 200 ns -> ``at``.
+
+        Only the ``meas tran`` FIND lines move; the ``tran`` command, the
+        timing rows and the ``measure`` aliases stay as committed.
+        """
+
+        def is_probe(command):
+            return command.split()[3:4] == ["FIND"]
+
+        probes = [command for command in tb["analyses"] if is_probe(command)]
+        self.assertEqual(len(probes), 3)
+        tb["analyses"] = [
+            command.replace(" AT=200n", f" AT={at}") if is_probe(command) else command
+            for command in tb["analyses"]
+        ]
+
+    def _schematic_sample(self, tb) -> None:
+        """The schematic edit: the probes' sample time, 200 ns -> 225 ns."""
+        self._resample(tb, self.SCHEMATIC_AT)
+
+    def _extracted_sample(self, tb) -> None:
+        """The extracted edit: the probes' sample time, 200 ns -> 250 ns."""
+        self._resample(tb, self.EXTRACTED_AT)
+
+    @classmethod
+    def _probe_rows(cls, probes, at: str) -> dict:
+        """The probe rows a request carries when its manifest samples at ``at``."""
+        return {
+            name: f".meas tran {name} FIND v({node}) AT={at}" for name, node in probes
+        }
+
+    @staticmethod
+    def _probes(request: dict) -> dict:
+        """A request's probe rows: ``{measurement name: spice}``."""
+        return {
+            m["name"]: m.get("spice")
+            for m in request["measurements"]
+            if m["name"].startswith("uvlo_")
+        }
+
+    @classmethod
+    def _without_probes(cls, request: dict) -> dict:
+        """A request with its probe commands blanked, so two requests that
+        differ only in where the probes sample compare equal."""
+        return {
+            **request,
+            "measurements": [
+                {**m, "spice": ""} if m["name"].startswith("uvlo_") else m
+                for m in request["measurements"]
+            ],
+        }
+
+    def test_a_later_manifest_sample_moves_every_uvlo_probe(self) -> None:
+        """The issue's reproduction: two sample times, both with-uvlo benches.
+
+        The schematic manifest's probes move to 225 ns and the extracted
+        manifest's to 250 ns, and every drive generator regenerates. The
+        seven shards, the two PEX requests and the four extracted requests
+        must carry their own manifest's time -- each bench its own -- with
+        nothing else in the request moving, while the drive facet's four
+        requests, whose manifest carries no probe, reproduce their committed
+        bytes.
+        """
+        _, sim = self._sandbox(
+            (self.SCHEMATIC, self._schematic_sample),
+            (self.UVLO, self._extracted_sample),
+        )
+        for scripts in self.GENERATORS.values():
+            for script in scripts:
+                self._generate_ok(sim, script)
+
+        shards = f"{self.SCHEMATIC}/klt"
+        expected = {
+            shards: self._probe_rows(self.SCHEMATIC_PROBES, self.SCHEMATIC_AT),
+            f"{shards}/pex": self._probe_rows(self.FLAT_PROBES, self.SCHEMATIC_AT),
+            f"{self.UVLO}/klt": self._probe_rows(
+                self.EXTRACTED_PROBES, self.EXTRACTED_AT
+            ),
+        }
+        tracked = _tracked_requests()
+        moved = 0
+        for directory, probes in expected.items():
+            for rel in tracked[directory]:
+                moved += 1
+                with self.subTest(request=rel):
+                    regenerated = json.loads((sim / rel).read_text())
+                    committed = json.loads((SIM / rel).read_text())
+                    self.assertEqual(self._probes(regenerated), probes)
+                    # and nothing but the probe commands moves
+                    self.assertEqual(
+                        self._without_probes(regenerated),
+                        self._without_probes(committed),
+                    )
+        # 7 schematic shards + 2 PEX + 4 extracted requests
+        self.assertEqual(moved, 13)
+        for rel in tracked[f"{self.DRIVE}/klt"]:
+            with self.subTest(request=rel):
+                self.assertEqual((sim / rel).read_bytes(), (SIM / rel).read_bytes())
+
+    def test_the_attribution_controls_sample_where_the_schematic_manifest_does(
+        self,
+    ) -> None:
+        """The four controls stand on the schematic bench's request builder.
+
+        Through the shared filter they keep one probe -- OUT, never the
+        hierarchical lockout node -- and it must follow the schematic
+        manifest the way the PEX pair's does.
+        """
+        root, sim = self._sandbox(
+            (self.SCHEMATIC, self._schematic_sample), attribution=True
+        )
+        klt = sim / CORE_KLT.relative_to(SIM)
+        out = root / "attribution-out"
+        proc = subprocess.run(
+            [sys.executable, str(klt / "gen_attribution_requests.py"), str(out)],
+            capture_output=True,
+            text=True,
+            cwd=root,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"gen_attribution_requests.py failed:\n{proc.stdout}{proc.stderr}",
+        )
+        self.assertEqual(len(list(out.glob("request-*.json"))), 4)
+        # the envelope and every graded row are the committed PEX control's
+        stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
+        expected = self._probe_rows(self.FLAT_PROBES, self.SCHEMATIC_AT)
+        for leg in "abcd":
+            with self.subTest(leg=leg):
+                req = json.loads((out / f"request-{leg}.json").read_text())
+                self.assertEqual(self._probes(req), expected)
+                for key in ("engine", "models", "analysis", "options"):
+                    self.assertEqual(req[key], stretch[key], key)
+                self.assertEqual(
+                    self._without_probes(req)["measurements"],
+                    self._without_probes(stretch)["measurements"],
+                )
+
+    def test_generation_refuses_a_probe_without_exactly_one_find_command(
+        self,
+    ) -> None:
+        """No, two, or not a FIND ``meas tran`` command behind an alias stops
+        generation before a write.
+
+        Every probe is read before a caller filters: the PEX generator fails
+        on the lockout probe although its filter would drop that row, so no
+        request can carry a probe its manifest no longer defines.
+        """
+        lockout = ["meas", "tran", "lockout_at_in_high"]
+
+        def commands(tb):
+            return [
+                command for command in tb["analyses"] if command.split()[:3] == lockout
+            ]
+
+        def missing(tb):
+            tb["analyses"] = [
+                command
+                for command in tb["analyses"]
+                if command.split()[:3] != lockout
+            ]
+
+        def duplicated(tb):
+            self.assertEqual(len(commands(tb)), 1)
+            tb["analyses"].append(commands(tb)[0])
+
+        def crossing(tb):
+            # a TRIG/TARG delay under the probe's label, not a FIND sample
+            self.assertEqual(len(commands(tb)), 1)
+            delay = (
+                "meas tran lockout_at_in_high TRIG v(IN) VAL=1.65 RISE=1 "
+                "TARG v(OUT) VAL=2.5 RISE=1"
+            )
+            tb["analyses"] = [
+                delay if command.split()[:3] == lockout else command
+                for command in tb["analyses"]
+            ]
+
+        def unaliased(tb):
+            del tb["measure"]["uvlo_lockout_at_in_high"]
+
+        for case, edit in (
+            ("missing", missing),
+            ("duplicated", duplicated),
+            ("crossing", crossing),
+            ("unaliased", unaliased),
+        ):
+            for slug in (self.SCHEMATIC, self.UVLO):
+                with self.subTest(case=case, facet=slug):
+                    _, sim = self._sandbox((slug, edit))
+                    for script in self.GENERATORS[slug]:
+                        proc = self._generate(sim, script)
+                        self.assertNotEqual(
+                            proc.returncode,
+                            0,
+                            f"a {case} lockout probe command must fail {script}, "
+                            f"but it exited 0:\n{proc.stdout}{proc.stderr}",
+                        )
+                        self.assertIn("uvlo_lockout_at_in_high", proc.stderr)
+                    written = sorted(
+                        path.relative_to(sim).as_posix()
+                        for path in (sim / slug / "klt").rglob("request-*.json")
+                    )
+                    self.assertEqual(
+                        written, [], "a refused generator must write nothing"
+                    )
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
