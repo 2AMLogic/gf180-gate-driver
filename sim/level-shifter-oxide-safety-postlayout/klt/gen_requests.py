@@ -156,17 +156,26 @@ def meas_card(tb, name, label, kind):
     """
     manifest = tb.get("name", "tb.json")
     words = [command.split() for command in tb.get("analyses", ())]
-    wanted = ["meas", "tran", label.lower(), kind.lower()]
-    found = [
+    # Count by meas name first, whatever the operation: the local harness
+    # runs every `meas tran <label>` command, so a second definition of
+    # another kind under the same name is as ambiguous as a second of the
+    # same kind.
+    named = [
         command
         for command in words
-        if [word.lower() for word in command[:4]] == wanted
+        if [word.lower() for word in command[:3]] == ["meas", "tran", label.lower()]
     ]
-    if len(found) != 1:
+    found = [
+        command
+        for command in named
+        if len(command) > 3 and command[3].lower() == kind.lower()
+    ]
+    if len(named) != 1 or len(found) != 1:
         raise SystemExit(
             f"{manifest}: analyses must carry exactly one "
-            f"`meas tran {label} {kind}` command behind the `{name}` card, "
-            f"found {len(found)}"
+            f"`meas tran {label} {kind}` command behind the `{name}` card "
+            f"and no other `meas tran {label}` command, "
+            f"found {len(named)} named {label} ({len(found)} of kind {kind})"
         )
     return "." + " ".join(
         ["meas", "tran", name, *(_spelled(word) for word in found[0][3:])]

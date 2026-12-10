@@ -4234,8 +4234,9 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
     def test_generation_refuses_a_missing_ambiguous_or_wrong_kind_command(
         self,
     ) -> None:
-        """No, two, or not a transient command of its kind behind a card's
-        name stops generation before a write, for each of the five cards."""
+        """No, two, two of different kinds, or not a transient command of its
+        kind behind a card's name stops generation before a write, for each
+        of the five cards."""
 
         for name, command, moved, _ in self.CARDS:
             label = command.split()[2]
@@ -4244,6 +4245,10 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
             for case, lines in (
                 ("missing", []),
                 ("ambiguous", [command, moved]),
+                (
+                    "ambiguous across operations",
+                    [command, f"meas tran {label} max v(IN_DRV)"],
+                ),
                 ("wrong kind", [" ".join(other)]),
                 ("not transient", [command.replace("meas tran", "meas ac", 1)]),
             ):
