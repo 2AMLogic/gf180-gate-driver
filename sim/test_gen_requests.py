@@ -3108,14 +3108,18 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
             sandboxes.append(root)
         with_cli, without = sandboxes
 
-        def staged(root: pathlib.Path) -> set[str]:
-            """The registered generators a sandbox holds, by name, anywhere."""
+        def staged(root: pathlib.Path) -> set[pathlib.Path]:
+            """Return sandbox-relative paths matching registered generator names."""
             names = {pathlib.Path(script).name for script in SCRIPTS}
-            return {path.name for path in root.rglob("*") if path.name in names}
+            return {
+                path.relative_to(root)
+                for path in root.rglob("*")
+                if path.name in names and path.is_file()
+            }
 
         self.assertEqual(
             staged(with_cli),
-            {self.ITEM5},
+            {pathlib.Path("sim") / klt / self.ITEM5},
             "the baseline must hold the item-5 CLI and no other generator",
         )
         self.assertEqual(
