@@ -185,10 +185,10 @@ directly and pass the schematic bench's manifest, the sibling allowlist is
 gone, and ``SchematicDriveGeneratorsShareTheHarnessBuilder`` pins what the
 bytes cannot show: the CLIs bind the shared helpers and none imports the
 item-5 CLI, every committed schematic request is the shared builder over its
-corners, the attribution controls are too, and the attribution entry point
-regenerates from a tree holding no item-5 CLI. The PEX entry point's own run
-from such a tree is the byte comparison's (issue #783), from a sandbox
-holding the harness, its manifest and the PEX script alone.
+corners, and that the attribution entry point regenerates from a tree holding
+no item-5 CLI. The PEX entry point's own run from such a tree is the byte
+comparison's (issue #783), from a sandbox holding the harness, its manifest
+and the PEX script alone.
 
 Issue #781 did the same for the oxide-safety requests' `wave` step, the one
 transient command #761 left typed out: the step-based facet takes its
@@ -229,6 +229,17 @@ regenerates, and reads the probes back off the seven shards, the PEX pair,
 the four attribution controls and the four extracted requests with every
 other field identical and the plain drive requests byte-for-byte, and fails
 generation on a probe with no, two, or not a FIND command behind its alias.
+
+Issue #792 generated the attribution controls once for the checks that use
+the ordinary checkout.
+``test_attribution_changes_only_the_dut_at_the_stretch_corner`` compared them
+with the committed stretch PEX request, and
+``SchematicDriveGeneratorsShareTheHarnessBuilder`` ran the same CLI into a
+second temporary directory to compare each request with the shared builder
+byte for byte, so a generator failure failed twice and the setup was kept
+twice. Both comparisons now read the one run's files, each leg under its own
+``subTest``; the comparison of all nine outputs with and without the item-5
+CLI stayed its own test, as it did for #783.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -522,13 +533,39 @@ def _without_window(row: dict) -> dict:
 
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     def test_attribution_changes_only_the_dut_at_the_stretch_corner(self):
+        """One run of the attribution CLI feeds every check on its outputs.
+
+        The four controls are the committed stretch PEX request at its one
+        ss / 27 C / 3.3 V logic / 6 V drive corner with only the DUT changed:
+        a control's stimulus and limits are the PEX request's, its body
+        resolves to the PDK switch include and the leg's own DUT, declares
+        the logic ground and keeps the stimulus, and the derived DUT models
+        the four UVLO resistors as poly arrays. A control is also the shared
+        builder through the PEX probe filter at that point, byte for byte,
+        which covers the fields the PEX comparison does not name. Until #792
+        the builder comparison ran the CLI a second time, in
+        ``SchematicDriveGeneratorsShareTheHarnessBuilder``.
+        """
+        klt_drive = _load_harness_klt_drive()
+        tb = klt_drive.manifest(CORE_KLT)
+        built = klt_drive.schematic_request(
+            tb, ["ss"], [27.0], [3.3], [6.0], "stretch"
+        )
+        built["measurements"] = klt_drive.pex_measurements(built["measurements"])
         schematic = SIM.parent / "design/netlist/gate_driver_core.spice"
         extracts = SIM.parent / "layout/lvs"
         with tempfile.TemporaryDirectory() as tmp:
             out = pathlib.Path(tmp)
-            subprocess.run(
+            proc = subprocess.run(
                 [sys.executable, str(CORE_KLT / "gen_attribution_requests.py"), str(out)],
-                check=True,
+                capture_output=True,
+                text=True,
+                cwd=SIM.parent,
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"gen_attribution_requests.py failed:\n{proc.stdout}{proc.stderr}",
             )
             derived = out / "gate_driver_core-poly.spice"
             duts = (
@@ -542,28 +579,43 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             original = (CORE_KLT / "body.spice").read_text().splitlines()
             stimulus = [line for line in original if not line.startswith(ignore)]
             for leg, dut in zip("abcd", duts):
-                req = json.loads((out / f"request-{leg}.json").read_text())
-                self.assertEqual(
-                    req["corners"],
-                    {
-                        "process": [
-                            next(p for p in stretch["corners"]["process"] if p["name"] == "ss")
-                        ],
-                        "temperature_c": [27.0],
-                        "supply_v": stretch["corners"]["supply_v"],
-                    },
-                )
-                for key in ("engine", "models", "analysis", "options", "measurements"):
-                    self.assertEqual(req[key], stretch[key])
-                body = (out / req["netlist"]).read_text().splitlines()
-                includes = [
-                    (out / line.split('"')[1]).resolve()
-                    for line in body
-                    if line.startswith(".include ")
-                ]
-                self.assertEqual(includes, [CORE_KLT / "design.ngspice", dut])
-                self.assertIn(".global GND_LOGIC", body)
-                self.assertEqual([line for line in body if not line.startswith(ignore)], stimulus)
+                with self.subTest(leg=leg):
+                    request = out / f"request-{leg}.json"
+                    req = json.loads(request.read_text())
+                    self.assertEqual(
+                        req["corners"],
+                        {
+                            "process": [
+                                next(
+                                    p
+                                    for p in stretch["corners"]["process"]
+                                    if p["name"] == "ss"
+                                )
+                            ],
+                            "temperature_c": [27.0],
+                            "supply_v": stretch["corners"]["supply_v"],
+                        },
+                    )
+                    for key in ("engine", "models", "analysis", "options", "measurements"):
+                        self.assertEqual(req[key], stretch[key])
+                    built["netlist"] = f"body-{leg}.spice"
+                    self.assertEqual(
+                        (json.dumps(built, indent=2) + "\n").encode(),
+                        request.read_bytes(),
+                        f"request-{leg}.json is not the shared builder at the "
+                        "stretch point",
+                    )
+                    body = (out / req["netlist"]).read_text().splitlines()
+                    includes = [
+                        (out / line.split('"')[1]).resolve()
+                        for line in body
+                        if line.startswith(".include ")
+                    ]
+                    self.assertEqual(includes, [CORE_KLT / "design.ngspice", dut])
+                    self.assertIn(".global GND_LOGIC", body)
+                    self.assertEqual(
+                        [line for line in body if not line.startswith(ignore)], stimulus
+                    )
 
             original = schematic.read_text().splitlines()
             modeled = iter(derived.read_text().splitlines())
@@ -2916,9 +2968,11 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     (a CLI that wrapped or re-implemented them would still reproduce today's
     bytes), that no CLI defines a builder or loads another generator, that
     every committed schematic request -- the seven shards and the PEX pair --
-    is the shared builder over its corners, that the attribution controls are
-    too, and that the attribution entry point -- the one the byte comparison
-    does not run -- regenerates from a tree holding no item-5 CLI.
+    is the shared builder over its corners, and that the attribution entry
+    point -- the one the byte comparison does not run -- regenerates from a
+    tree holding no item-5 CLI. The attribution controls are compared with
+    the same builder by ``GeneratorsReproduceCommittedRequests`` (issue #792),
+    on the one run of the entry point from the ordinary checkout.
     """
 
     #: The bench's three CLIs, relative to ``CORE_KLT``.
@@ -3103,37 +3157,6 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                 self.assertEqual(
                     self._rendered(built),
                     (CORE_KLT / "pex" / f"request-{tier}.json").read_bytes(),
-                )
-
-    def test_the_attribution_controls_are_the_shared_builder_at_their_point(
-        self,
-    ) -> None:
-        """The four controls are the same builder, through the same filter, at
-        the one ss / 27 C / 3.3 V logic / 6 V drive stretch point, each over
-        its own body."""
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        out = pathlib.Path(tmpdir.name)
-        proc = subprocess.run(
-            [sys.executable, str(CORE_KLT / self.ATTRIBUTION), str(out)],
-            capture_output=True,
-            text=True,
-            cwd=SIM.parent,
-        )
-        self.assertEqual(
-            proc.returncode,
-            0,
-            f"gen_attribution_requests.py failed:\n{proc.stdout}{proc.stderr}",
-        )
-        built = self._schematic(["ss"], [27.0], [self.STRETCH], "stretch")
-        built["measurements"] = self.klt_drive.pex_measurements(
-            built["measurements"]
-        )
-        for leg in "abcd":
-            with self.subTest(leg=leg):
-                built["netlist"] = f"body-{leg}.spice"
-                self.assertEqual(
-                    self._rendered(built), (out / f"request-{leg}.json").read_bytes()
                 )
 
     def test_the_attribution_entry_point_regenerates_without_the_item5_cli(
