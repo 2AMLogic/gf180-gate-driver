@@ -2,6 +2,11 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-09
+
+- **PR #292**: README: status refresh, spec table, reproduction steps; attest T1 item 10 (#289)
+- **Issue #289** (closed): README: add reproduction steps and refresh the stale status line (blocks T1 item 10)
+
 ### 2026-10-08
 
 - **Issue #288** (closed): T1 items 1, 2, 9, 10: cite artifact-anchored evidence now that klt signoff can bind it (klayout-tools#2843)

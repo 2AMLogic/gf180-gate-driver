@@ -11,6 +11,11 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-10
+
+- **PR #779**: refactor(sim): share the schematic drive request builder in klt_drive
+- **Issue #778** (closed): Remove the PEX and attribution generators' dependency on the schematic CLI
+
 ### 2026-12-09
 
 - **PR #772**: chore(loom): resync installed Loom to v0.20.112
@@ -456,9 +461,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 ### 2026-10-13
 
 - **PR #296**: chore(loom): drop onIdle [auditor] — follow the fleet idle-role setting
-
-### 2026-10-09
-
-- **PR #292**: README: status refresh, spec table, reproduction steps; attest T1 item 10 (#289)
-- **Issue #289** (closed): README: add reproduction steps and refresh the stale status line (blocks T1 item 10)
 
