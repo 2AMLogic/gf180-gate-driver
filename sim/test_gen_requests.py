@@ -188,6 +188,17 @@ item-5 CLI, every committed schematic request is the shared builder over its
 corners, the attribution controls are too, and both item-7 entry points
 regenerate from a tree holding no item-5 CLI.
 
+Issue #781 did the same for the oxide-safety requests' `wave` step, the one
+transient command #761 left typed out: the step-based facet takes its
+``analysis`` per step, and its generator wrote ``"20p 200n"`` there while the
+facet's own manifest carried that command as the one ``analyses`` entry the
+harness simulates. The step now takes it through
+``harness/klt_drive.transient_analysis`` like the drive requests, and
+``OxideSafetyRequestsFollowTheManifestTransientCommand`` edits a sandbox
+manifest's stop time, regenerates, and reads ``analysis`` back off both
+requests' `wave` steps with every other field held where it was, and fails
+generation on a manifest with no, a bare, or two ``tran`` commands.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -376,6 +387,20 @@ def _load_postlayout_drive_generator(slug: str):
     ``slug`` one of ``POSTLAYOUT_DRIVE_FACETS``."""
     return _load_by_path(
         SIM / slug / "klt" / "gen_requests.py", "postlayout_drive_gen_for_test"
+    )
+
+
+def _load_oxide_safety_generator():
+    """Import the oxide-safety postlayout CLI by path, fresh.
+
+    ``OxideSafetyRequestsFollowTheManifestTransientCommand`` loads it in
+    process to compare the ``transient_analysis`` it binds with
+    ``harness.klt_drive``'s own object. Stdlib-only at import time, so this
+    stays a PDK-free test.
+    """
+    return _load_by_path(
+        SIM / "level-shifter-oxide-safety-postlayout" / "klt" / "gen_requests.py",
+        "oxide_safety_gen_for_test",
     )
 
 
@@ -3679,6 +3704,168 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
                 }
             ),
             {"kind": "tran", "args": "0.05n 1u"},
+        )
+
+
+class OxideSafetyRequestsFollowTheManifestTransientCommand(unittest.TestCase):
+    """The oxide-safety `wave` step runs its manifest's ``tran`` command (#781).
+
+    ``DriveRequestsFollowTheManifestTransientCommand`` is the drive requests'
+    half of this check; the oxide-safety requests were left out because their
+    transient is not a top-level ``analysis`` but the one ``analysis_steps[]``
+    step's. Until #781 that `wave` step typed out ``"20p 200n"`` while the
+    facet's own tb.json carried the same command as the one ``analyses`` entry
+    the harness simulates, so a facet that lengthened its local sweep went on
+    submitting 200 ns requests, and neither the byte comparison nor
+    ``OxideSafetyRequestsMatchManifestAndGrid`` -- both against the committed
+    manifest -- could see it. The generator now builds the step's ``analysis``
+    with ``harness/klt_drive.transient_analysis`` off its own manifest, so
+    these tests edit a sandbox manifest, regenerate, and read ``analysis``
+    back off both requests' `wave` steps.
+    """
+
+    SLUG = "level-shifter-oxide-safety-postlayout"
+    GENERATOR = f"{SLUG}/klt/gen_requests.py"
+    KLT = f"{SLUG}/klt"
+    DUTS = ("norcx", "rc")
+    COMMITTED = "tran 20p 200n"
+    MOVED = {"kind": "tran", "args": "20p 250n"}
+
+    def _sandbox(self, edit) -> pathlib.Path:
+        """A mirror of sim/ whose oxide-safety manifest ``edit`` rewrote."""
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        tmp = pathlib.Path(tmpdir.name)
+        _mirror_generators(tmp)
+        tb_path = tmp / self.SLUG / "testbench" / "tb.json"
+        tb = json.loads(tb_path.read_text())
+        edit(tb)
+        tb_path.write_text(json.dumps(tb, indent=2) + "\n")
+        return tmp
+
+    def _generate(self, tmp: pathlib.Path) -> subprocess.CompletedProcess:
+        """Run the generator in the sandbox; return it unchecked.
+
+        The same isolation stance as ``_run_in_sandbox``: ``cwd``, not
+        ``python -I``.
+        """
+        return subprocess.run(
+            [sys.executable, str(tmp / self.GENERATOR)],
+            capture_output=True,
+            text=True,
+            cwd=tmp,
+        )
+
+    def _generate_ok(self, tmp: pathlib.Path) -> None:
+        proc = self._generate(tmp)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"{self.GENERATOR} failed to run:\n{proc.stdout}\n{proc.stderr}",
+        )
+
+    def _request(self, root: pathlib.Path, dut: str) -> dict:
+        """One of the two requests under ``root``'s sim/ mirror."""
+        return json.loads(
+            (root / self.KLT / f"request-{dut}.json").read_text()
+        )
+
+    @staticmethod
+    def _wave(request: dict) -> dict:
+        """The request's one `wave` step."""
+        return request["analysis_steps"][0]
+
+    def _retran(self, tb, command: str) -> None:
+        """Swap the manifest's one committed ``tran`` line for ``command``."""
+        self.assertEqual(tb["analyses"].count(self.COMMITTED), 1)
+        tb["analyses"] = [
+            command if analysis == self.COMMITTED else analysis
+            for analysis in tb["analyses"]
+        ]
+
+    def test_a_longer_manifest_command_moves_both_wave_steps(self) -> None:
+        """The issue's reproduction: one stop-time edit, both extraction variants.
+
+        Lengthening the manifest's sweep (200 ns -> 250 ns) moves the `wave`
+        step's ``analysis`` of the no-RC and the RC request alike and no other
+        JSON field of either; restoring the manifest reproduces both committed
+        requests byte for byte.
+        """
+        tmp = self._sandbox(lambda tb: self._retran(tb, "tran 20p 250n"))
+        self._generate_ok(tmp)
+        for dut in self.DUTS:
+            with self.subTest(request=dut):
+                regenerated = self._request(tmp, dut)
+                self.assertEqual(self._wave(regenerated)["analysis"], self.MOVED)
+                committed = self._request(SIM, dut)
+                restored = {
+                    **regenerated,
+                    "analysis_steps": [
+                        {
+                            **self._wave(regenerated),
+                            "analysis": self._wave(committed)["analysis"],
+                        }
+                    ],
+                }
+                self.assertEqual(restored, committed)
+
+        shutil.copy2(
+            SIM / self.SLUG / "testbench" / "tb.json",
+            tmp / self.SLUG / "testbench" / "tb.json",
+        )
+        self._generate_ok(tmp)
+        for dut in self.DUTS:
+            with self.subTest(request=f"{dut}, manifest restored"):
+                self.assertEqual(
+                    (tmp / self.KLT / f"request-{dut}.json").read_bytes(),
+                    (SIM / self.KLT / f"request-{dut}.json").read_bytes(),
+                )
+
+    def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
+        """No, a bare, or two ``tran`` commands stop generation before a write."""
+
+        def missing(tb):
+            tb["analyses"] = [
+                analysis
+                for analysis in tb["analyses"]
+                if analysis.split()[:1] != ["tran"]
+            ]
+
+        def bare(tb):
+            self._retran(tb, "tran")
+
+        def two(tb):
+            tb["analyses"] = [self.COMMITTED, *tb["analyses"]]
+
+        for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
+            with self.subTest(case=label):
+                tmp = self._sandbox(edit)
+                proc = self._generate(tmp)
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"a {label} `tran` command must fail {self.GENERATOR}, but it "
+                    f"exited 0:\n{proc.stdout}\n{proc.stderr}",
+                )
+                self.assertIn("tran", proc.stderr)
+                written = sorted(
+                    path.relative_to(tmp).as_posix()
+                    for path in (tmp / self.KLT).rglob("request-*.json")
+                )
+                self.assertEqual(
+                    written, [], "a refused generator must write nothing"
+                )
+
+    def test_the_generator_translates_the_command_with_the_shared_helper(self) -> None:
+        """``is``: a generator that typed the command out, or re-implemented
+        the helper beside it, would still reproduce today's bytes."""
+        klt_drive = _load_harness_klt_drive()
+        generator = _load_oxide_safety_generator()
+        self.assertIs(generator.transient_analysis, klt_drive.transient_analysis)
+        tb = generator.manifest()
+        self._retran(tb, "tran 20p 250n")
+        self.assertEqual(
+            self._wave(generator.request("body.spice", tb))["analysis"], self.MOVED
         )
 
 
