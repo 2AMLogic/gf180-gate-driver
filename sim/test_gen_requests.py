@@ -264,6 +264,21 @@ read the command back off the decks and requests and do not care how a module
 imports or documents it. The committed-output check and both behavioural
 tests stay, and hold the four places to the one definition.
 
+Issue #798 made one fixture of the setup the manifest-edit classes each kept
+a copy of. ``DriveRequestsFollowTheManifestTransientCommand`` (#761),
+``OxideSafetyRequestsFollowTheManifestTransientCommand`` (#781),
+``DriveRequestsFollowTheManifestUvloProbes`` (#784) and
+``OxideSafetyRequestsFollowTheManifestMeasCards`` (#789) each mirrored the
+generator inputs into a temporary tree, rewrote their ``tb.json`` and ran a
+generator script with an invocation and a success message of their own, so a
+change to how an edited manifest is isolated, run or reported had four places
+to move. All four now stand on ``EditedManifestSandbox``: one ``_sandbox``
+that gives each call a fresh mirror with the named manifests edited, and one
+generator invocation with its one success diagnostic. The per-class edits and
+assertions, the two calls that run the attribution CLI itself -- with its
+output-directory argument, from the repo root -- and the byte comparison's
+one-generator sandbox (``_sandbox_scripts``) are where they were.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -410,6 +425,69 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     for name in ("gen_attribution_requests.py", "body.spice", "design.ngspice"):
         shutil.copy2(CORE_KLT / name, klt / name)
     return tmp
+
+
+class EditedManifestSandbox(unittest.TestCase):
+    """The shared setup of the classes that edit a manifest and regenerate.
+
+    Issue #798. ``DriveRequestsFollowTheManifestTransientCommand`` (#761) and
+    ``DriveRequestsFollowTheManifestUvloProbes`` (#784) on the drive side,
+    ``OxideSafetyRequestsFollowTheManifestTransientCommand`` (#781) and
+    ``OxideSafetyRequestsFollowTheManifestMeasCards`` (#789) on the
+    oxide-safety side, each carried its own copy of this setup -- the
+    temporary tree, the ``tb.json`` rewrite, the generator subprocess and its
+    success message -- so a change to how an edited manifest is isolated, run
+    or reported had four places to move. ``_sandbox`` gives each call a fresh
+    mirror with the named manifests edited, and ``_generate`` /
+    ``_generate_ok`` run one script in it; which manifests a class edits, and
+    what it reads back off the requests, stay the class's own. A fixture, not
+    a test: no ``test_*`` method is defined here.
+    """
+
+    def _sandbox(self, *edits, attribution=False) -> tuple[pathlib.Path, pathlib.Path]:
+        """A fresh mirror of the repo whose manifests ``edits`` have rewritten.
+
+        ``edits`` are ``(slug, edit)`` pairs, each ``edit`` rewriting that
+        facet's ``testbench/tb.json`` in place. Returns ``(root, sim)``: the
+        generators run from the ``sim/`` mirror, and ``attribution`` adds what
+        the attribution generator reaches from ``root``
+        (``_mirror_attribution``).
+        """
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        root = pathlib.Path(tmpdir.name)
+        sim = root / "sim"
+        _mirror_generators(sim)
+        if attribution:
+            _mirror_attribution(root)
+        for slug, edit in edits:
+            tb_path = sim / slug / "testbench" / "tb.json"
+            tb = json.loads(tb_path.read_text())
+            edit(tb)
+            tb_path.write_text(json.dumps(tb, indent=2) + "\n")
+        return root, sim
+
+    @staticmethod
+    def _generate(sim: pathlib.Path, script: str) -> subprocess.CompletedProcess:
+        """Run the generator at ``sim / script`` with ``sim`` as its working
+        directory; return it unchecked.
+
+        The same isolation stance as ``_run_in_sandbox``: ``cwd``, not
+        ``python -I``.
+        """
+        return subprocess.run(
+            [sys.executable, str(sim / script)],
+            capture_output=True,
+            text=True,
+            cwd=sim,
+        )
+
+    def _generate_ok(self, sim: pathlib.Path, script: str) -> None:
+        """``_generate``, and a non-zero exit fails the test with its output."""
+        proc = self._generate(sim, script)
+        self.assertEqual(
+            proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
 
 
 def _load_by_path(path: pathlib.Path, name: str):
@@ -3612,7 +3690,7 @@ class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
         self.assertIs(_load_harness_klt_drive().effective_limits, resolver)
 
 
-class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
+class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
     """The drive requests run the ``tran`` command their manifest runs (#761).
 
     The classes above read every bound and sweep axis of a drive request back
@@ -3643,44 +3721,6 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
     COMMITTED = "tran 0.1n 700n"
     MOVED = {"kind": "tran", "args": "0.1n 800n"}
 
-    def _sandbox(self, edit, *slugs, attribution=False):
-        """A mirror of the repo whose ``slugs`` manifests ``edit`` has rewritten.
-
-        Returns ``(root, sim)``: the generators run from the ``sim/`` mirror,
-        and ``attribution`` adds what the attribution generator reaches from
-        ``root`` (``_mirror_attribution``).
-        """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        root = pathlib.Path(tmpdir.name)
-        sim = root / "sim"
-        _mirror_generators(sim)
-        if attribution:
-            _mirror_attribution(root)
-        for slug in slugs:
-            tb_path = sim / slug / "testbench" / "tb.json"
-            tb = json.loads(tb_path.read_text())
-            edit(tb)
-            tb_path.write_text(json.dumps(tb, indent=2) + "\n")
-        return root, sim
-
-    @staticmethod
-    def _generate(sim: pathlib.Path, script: str) -> subprocess.CompletedProcess:
-        """Run one generator in the sandbox; return it unchecked."""
-        return subprocess.run(
-            [sys.executable, str(sim / script)],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=sim,
-        )
-
-    def _generate_ok(self, sim: pathlib.Path, script: str) -> None:
-        proc = self._generate(sim, script)
-        self.assertEqual(
-            proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
-        )
-
     def _retran(self, tb, command: str) -> None:
         """Swap the manifest's one committed ``tran`` line for ``command``."""
         self.assertEqual(tb["analyses"].count(self.COMMITTED), 1)
@@ -3695,7 +3735,7 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
 
     def test_a_longer_manifest_command_moves_every_drive_request(self) -> None:
         """The issue's reproduction: three manifest stop times, all 17 requests."""
-        _, sim = self._sandbox(self._lengthen, *self.FACETS)
+        _, sim = self._sandbox(*((slug, self._lengthen) for slug in self.FACETS))
         tracked = _tracked_requests()
         moved = 0
         for scripts in self.GENERATORS.values():
@@ -3722,7 +3762,7 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
         written, never from a writer's own: the four with-uvlo requests move,
         the drive facet's four reproduce their committed bytes.
         """
-        _, sim = self._sandbox(self._lengthen, self.UVLO)
+        _, sim = self._sandbox((self.UVLO, self._lengthen))
         for slug in (self.DRIVE, self.UVLO):
             self._generate_ok(sim, self.GENERATORS[slug][0])
         for tier in ("nominal", "stretch"):
@@ -3738,7 +3778,7 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
 
     def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
         """The four controls stand on the schematic bench's request builder."""
-        root, sim = self._sandbox(self._lengthen, self.SCHEMATIC, attribution=True)
+        root, sim = self._sandbox((self.SCHEMATIC, self._lengthen), attribution=True)
         klt = sim / CORE_KLT.relative_to(SIM)
         out = root / "attribution-out"
         proc = subprocess.run(
@@ -3794,7 +3834,7 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
         for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
             for slug, scripts in self.GENERATORS.items():
                 with self.subTest(case=label, facet=slug):
-                    _, sim = self._sandbox(edit, slug)
+                    _, sim = self._sandbox((slug, edit))
                     for script in scripts:
                         proc = self._generate(sim, script)
                         self.assertNotEqual(
@@ -3852,7 +3892,7 @@ class DriveRequestsFollowTheManifestTransientCommand(unittest.TestCase):
         )
 
 
-class OxideSafetyRequestsFollowTheManifestTransientCommand(unittest.TestCase):
+class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
     """The oxide-safety `wave` step runs its manifest's ``tran`` command (#781).
 
     ``DriveRequestsFollowTheManifestTransientCommand`` is the drive requests'
@@ -3875,39 +3915,6 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(unittest.TestCase):
     DUTS = ("norcx", "rc")
     COMMITTED = "tran 20p 200n"
     MOVED = {"kind": "tran", "args": "20p 250n"}
-
-    def _sandbox(self, edit) -> pathlib.Path:
-        """A mirror of sim/ whose oxide-safety manifest ``edit`` rewrote."""
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp)
-        tb_path = tmp / self.SLUG / "testbench" / "tb.json"
-        tb = json.loads(tb_path.read_text())
-        edit(tb)
-        tb_path.write_text(json.dumps(tb, indent=2) + "\n")
-        return tmp
-
-    def _generate(self, tmp: pathlib.Path) -> subprocess.CompletedProcess:
-        """Run the generator in the sandbox; return it unchecked.
-
-        The same isolation stance as ``_run_in_sandbox``: ``cwd``, not
-        ``python -I``.
-        """
-        return subprocess.run(
-            [sys.executable, str(tmp / self.GENERATOR)],
-            capture_output=True,
-            text=True,
-            cwd=tmp,
-        )
-
-    def _generate_ok(self, tmp: pathlib.Path) -> None:
-        proc = self._generate(tmp)
-        self.assertEqual(
-            proc.returncode,
-            0,
-            f"{self.GENERATOR} failed to run:\n{proc.stdout}\n{proc.stderr}",
-        )
 
     def _request(self, root: pathlib.Path, dut: str) -> dict:
         """One of the two requests under ``root``'s sim/ mirror."""
@@ -3936,11 +3943,13 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(unittest.TestCase):
         JSON field of either; restoring the manifest reproduces both committed
         requests byte for byte.
         """
-        tmp = self._sandbox(lambda tb: self._retran(tb, "tran 20p 250n"))
-        self._generate_ok(tmp)
+        _, sim = self._sandbox(
+            (self.SLUG, lambda tb: self._retran(tb, "tran 20p 250n"))
+        )
+        self._generate_ok(sim, self.GENERATOR)
         for dut in self.DUTS:
             with self.subTest(request=dut):
-                regenerated = self._request(tmp, dut)
+                regenerated = self._request(sim, dut)
                 self.assertEqual(self._wave(regenerated)["analysis"], self.MOVED)
                 committed = self._request(SIM, dut)
                 restored = {
@@ -3956,13 +3965,13 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(unittest.TestCase):
 
         shutil.copy2(
             SIM / self.SLUG / "testbench" / "tb.json",
-            tmp / self.SLUG / "testbench" / "tb.json",
+            sim / self.SLUG / "testbench" / "tb.json",
         )
-        self._generate_ok(tmp)
+        self._generate_ok(sim, self.GENERATOR)
         for dut in self.DUTS:
             with self.subTest(request=f"{dut}, manifest restored"):
                 self.assertEqual(
-                    (tmp / self.KLT / f"request-{dut}.json").read_bytes(),
+                    (sim / self.KLT / f"request-{dut}.json").read_bytes(),
                     (SIM / self.KLT / f"request-{dut}.json").read_bytes(),
                 )
 
@@ -3984,8 +3993,8 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(unittest.TestCase):
 
         for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
             with self.subTest(case=label):
-                tmp = self._sandbox(edit)
-                proc = self._generate(tmp)
+                _, sim = self._sandbox((self.SLUG, edit))
+                proc = self._generate(sim, self.GENERATOR)
                 self.assertNotEqual(
                     proc.returncode,
                     0,
@@ -3994,8 +4003,8 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(unittest.TestCase):
                 )
                 self.assertIn("tran", proc.stderr)
                 written = sorted(
-                    path.relative_to(tmp).as_posix()
-                    for path in (tmp / self.KLT).rglob("request-*.json")
+                    path.relative_to(sim).as_posix()
+                    for path in (sim / self.KLT).rglob("request-*.json")
                 )
                 self.assertEqual(
                     written, [], "a refused generator must write nothing"
@@ -4014,7 +4023,7 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(unittest.TestCase):
         )
 
 
-class DriveRequestsFollowTheManifestUvloProbes(unittest.TestCase):
+class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     """The drive requests sample UVLO where their manifest samples (#784).
 
     The classes above read every bound, sweep axis and transient command of
@@ -4060,46 +4069,6 @@ class DriveRequestsFollowTheManifestUvloProbes(unittest.TestCase):
     #: The sample times the edits move each manifest's probes to.
     SCHEMATIC_AT = "225n"
     EXTRACTED_AT = "250n"
-
-    def _sandbox(self, *edits, attribution=False):
-        """A mirror of the repo whose manifests ``edits`` have rewritten.
-
-        ``edits`` are ``(slug, edit)`` pairs, each ``edit`` rewriting that
-        facet's ``testbench/tb.json``. Returns ``(root, sim)`` on the #761
-        class's terms: the generators run from the ``sim/`` mirror, and
-        ``attribution`` adds what the attribution generator reaches from
-        ``root`` (``_mirror_attribution``).
-        """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        root = pathlib.Path(tmpdir.name)
-        sim = root / "sim"
-        _mirror_generators(sim)
-        if attribution:
-            _mirror_attribution(root)
-        for slug, edit in edits:
-            tb_path = sim / slug / "testbench" / "tb.json"
-            tb = json.loads(tb_path.read_text())
-            edit(tb)
-            tb_path.write_text(json.dumps(tb, indent=2) + "\n")
-        return root, sim
-
-    @staticmethod
-    def _generate(sim: pathlib.Path, script: str) -> subprocess.CompletedProcess:
-        """Run one generator in the sandbox; return it unchecked."""
-        return subprocess.run(
-            [sys.executable, str(sim / script)],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=sim,
-        )
-
-    def _generate_ok(self, sim: pathlib.Path, script: str) -> None:
-        proc = self._generate(sim, script)
-        self.assertEqual(
-            proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
-        )
 
     def _resample(self, tb, at: str) -> None:
         """The edit: the three probe commands' sample time, 200 ns -> ``at``.
@@ -4474,7 +4443,7 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
         )
 
 
-class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
+class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
     """The oxide-safety `wave` step times and samples where its manifest does (#789).
 
     ``OxideSafetyRequestsFollowTheManifestTransientCommand`` is #781's half
@@ -4537,43 +4506,6 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
         ),
     )
 
-    def _sandbox(self, edit, *args) -> pathlib.Path:
-        """A mirror of sim/ whose oxide-safety manifest ``edit`` rewrote.
-
-        ``edit(tb, *args)``: the card refusals hand it the command to make
-        unusable and the lines to put in its place.
-        """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp)
-        tb_path = tmp / self.SLUG / "testbench" / "tb.json"
-        tb = json.loads(tb_path.read_text())
-        edit(tb, *args)
-        tb_path.write_text(json.dumps(tb, indent=2) + "\n")
-        return tmp
-
-    def _generate(self, tmp: pathlib.Path) -> subprocess.CompletedProcess:
-        """Run the generator in the sandbox; return it unchecked.
-
-        The same isolation stance as ``_run_in_sandbox``: ``cwd``, not
-        ``python -I``.
-        """
-        return subprocess.run(
-            [sys.executable, str(tmp / self.GENERATOR)],
-            capture_output=True,
-            text=True,
-            cwd=tmp,
-        )
-
-    def _generate_ok(self, tmp: pathlib.Path) -> None:
-        proc = self._generate(tmp)
-        self.assertEqual(
-            proc.returncode,
-            0,
-            f"{self.GENERATOR} failed to run:\n{proc.stdout}\n{proc.stderr}",
-        )
-
     def _request(self, root: pathlib.Path, dut: str) -> dict:
         """One of the two requests under ``root``'s sim/ mirror.
 
@@ -4629,11 +4561,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
                 self._restated(tb, command, [moved])
 
         expected = {name: card for name, _, _, card in self.CARDS}
-        tmp = self._sandbox(move)
-        self._generate_ok(tmp)
+        _, sim = self._sandbox((self.SLUG, move))
+        self._generate_ok(sim, self.GENERATOR)
         for dut in self.DUTS:
             with self.subTest(request=dut):
-                regenerated = self._request(tmp, dut)
+                regenerated = self._request(sim, dut)
                 committed = self._request(SIM, dut)
                 self.assertEqual(self._cards(regenerated), expected)
                 self.assertEqual(
@@ -4642,13 +4574,13 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
 
         shutil.copy2(
             SIM / self.SLUG / "testbench" / "tb.json",
-            tmp / self.SLUG / "testbench" / "tb.json",
+            sim / self.SLUG / "testbench" / "tb.json",
         )
-        self._generate_ok(tmp)
+        self._generate_ok(sim, self.GENERATOR)
         for dut in self.DUTS:
             with self.subTest(request=f"{dut}, manifest restored"):
                 self.assertEqual(
-                    (tmp / self.KLT / f"request-{dut}.json").read_bytes(),
+                    (sim / self.KLT / f"request-{dut}.json").read_bytes(),
                     (SIM / self.KLT / f"request-{dut}.json").read_bytes(),
                 )
 
@@ -4658,6 +4590,10 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
         """No, two, two of different kinds, or not a transient command of its
         kind behind a card's name stops generation before a write, for each
         of the five cards."""
+
+        def restated(command: str, lines):
+            """The edit for one card: ``command`` made ``lines``."""
+            return lambda tb: self._restated(tb, command, lines)
 
         for name, command, moved, _ in self.CARDS:
             label = command.split()[2]
@@ -4674,8 +4610,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
                 ("not transient", [command.replace("meas tran", "meas ac", 1)]),
             ):
                 with self.subTest(card=name, case=case):
-                    tmp = self._sandbox(self._restated, command, lines)
-                    proc = self._generate(tmp)
+                    _, sim = self._sandbox((self.SLUG, restated(command, lines)))
+                    proc = self._generate(sim, self.GENERATOR)
                     self.assertNotEqual(
                         proc.returncode,
                         0,
@@ -4685,8 +4621,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(unittest.TestCase):
                     self.assertIn("meas tran", proc.stderr)
                     self.assertIn(label, proc.stderr)
                     written = sorted(
-                        path.relative_to(tmp).as_posix()
-                        for path in (tmp / self.KLT).rglob("request-*.json")
+                        path.relative_to(sim).as_posix()
+                        for path in (sim / self.KLT).rglob("request-*.json")
                     )
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
