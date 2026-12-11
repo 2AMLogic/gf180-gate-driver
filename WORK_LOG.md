@@ -13,6 +13,26 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-10
 
+- **PR #801**: refactor(sim): reuse the manifest fixture for post-layout grading
+- **PR #799**: refactor(sim): give the manifest-edit tests one sandbox fixture
+- **PR #797**: test(sim): check shared UVLO tran args by output, not source shape
+- **PR #794**: fix(sim): read each post-layout drive manifest once per run
+- **PR #795**: refactor(sim): check the attribution controls on one generator run
+- **PR #791**: refactor(sim): read oxide-safety wave meas cards from its manifest
+- **PR #790**: refactor(sim): read the drive UVLO probes from testbench manifests
+- **PR #787**: refactor(sim): run the PEX request byte check in one test
+- **PR #786**: refactor(sim): read the oxide-safety wave transient from its manifest
+- **PR #785**: docs(sim): point the with-UVLO klt README test paragraph at SCRIPTS
+- **Issue #800** (closed): Reuse the manifest fixture for post-layout drive grading tests
+- **Issue #798** (closed): Share the edited-manifest sandbox in KLT request tests
+- **Issue #796** (closed): Drop brittle source-shape checks from the UVLO transient tests
+- **Issue #793** (closed): Read each post-layout drive manifest once
+- **Issue #792** (closed): Generate the baseline attribution controls once in the request tests
+- **Issue #789** (closed): Read the oxide-safety fleet timing and sample cards from the bench manifest
+- **Issue #784** (closed): Read the drive UVLO probe commands from their testbench manifests
+- **Issue #783** (closed): Run the PEX request byte check once
+- **Issue #781** (closed): Read the oxide-safety fleet transient from its testbench manifest
+- **Issue #780** (closed): Stale generator enumeration in the with-UVLO klt/ README's test paragraph
 - **PR #779**: refactor(sim): share the schematic drive request builder in klt_drive
 - **Issue #778** (closed): Remove the PEX and attribution generators' dependency on the schematic CLI
 
