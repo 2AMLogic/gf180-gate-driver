@@ -4236,6 +4236,14 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                 for command in tb["analyses"]
             ]
 
+        def mixed_kind(tb):
+            # a TRIG/TARG delay appended alongside the FIND sample under the same label
+            self.assertEqual(len(commands(tb)), 1)
+            tb["analyses"].append(
+                "meas tran lockout_at_in_high TRIG v(IN) VAL=1.65 RISE=1 "
+                "TARG v(OUT) VAL=2.5 RISE=1"
+            )
+
         def unaliased(tb):
             del tb["measure"]["uvlo_lockout_at_in_high"]
 
@@ -4243,6 +4251,7 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             ("missing", missing),
             ("duplicated", duplicated),
             ("crossing", crossing),
+            ("mixed_kind", mixed_kind),
             ("unaliased", unaliased),
         ):
             for slug in (self.SCHEMATIC, self.UVLO):

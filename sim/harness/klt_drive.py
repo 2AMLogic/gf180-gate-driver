@@ -201,6 +201,53 @@ def drive_measurement_rows():
     ]
 
 
+_MEAS_KEYWORDS = frozenset(("trig", "targ", "val", "rise", "fall", "find", "at"))
+
+
+def _spelled(word):
+    keyword, equals, value = word.partition("=")
+    if keyword.lower() in _MEAS_KEYWORDS:
+        return keyword.upper() + equals + value
+    return word
+
+
+def meas_card(tb, name, label, kind):
+    """The manifest's one ``meas tran <label> <kind>`` command as the ``name`` card.
+
+    ``analyses`` is the control block the harness renders into every local
+    deck: the ``meas tran`` command it carries behind ``label`` is the one
+    the local sweep grades, so the ``name`` card is that command with its
+    meas name swapped for ``name`` and its keywords in the committed
+    requests' spelling. Keywords are matched without regard to case; nodes
+    and values are carried as written. Exactly one such transient command,
+    of the card's ``kind``, must stand behind each card (issues #789, #805):
+    with none, with two, or with one of another kind, nothing would say
+    which instant or crossing the request reports.
+    """
+    manifest_name = tb.get("name", "tb.json")
+    words = [command.split() for command in tb.get("analyses", ())]
+    named = [
+        command
+        for command in words
+        if [word.lower() for word in command[:3]] == ["meas", "tran", label.lower()]
+    ]
+    found = [
+        command
+        for command in named
+        if len(command) > 3 and command[3].lower() == kind.lower()
+    ]
+    if len(named) != 1 or len(found) != 1:
+        raise SystemExit(
+            f"{manifest_name}: analyses must carry exactly one "
+            f"`meas tran {label} {kind}` command behind the `{name}` card "
+            f"and no other `meas tran {label}` command, "
+            f"found {len(named)} named {label} ({len(found)} of kind {kind})"
+        )
+    return "." + " ".join(
+        ["meas", "tran", name, *(_spelled(word) for word in found[0][3:])]
+    )
+
+
 def uvlo_probes(tb):
     """The UVLO diagnostics, each its manifest's own mid-pulse FIND command.
 
@@ -221,15 +268,15 @@ def uvlo_probes(tb):
     Each row is a FIND, so it returns a value at every corner, UVLO-locked
     included. Rows follow request order (lockout, OUT, VDD_DRV) and carry no
     limits: which rows a bench keeps, and whether they are graded, stay the
-    caller's. Exactly one ``meas tran <alias> FIND`` command must stand
-    behind each probe -- all three, whichever rows a caller keeps: a probe
-    ``measure`` does not alias, or one with no such command or two behind
-    it, fails generation before a write -- nothing would say which instant
+    caller's. Exactly one ``meas tran <alias>`` command, of kind FIND, must
+    stand behind each probe (:func:`meas_card`, issue #805) -- all three,
+    whichever rows a caller keeps: a probe ``measure`` does not alias, or
+    one with no such command, two behind it, or another kind under the same
+    alias, fails generation before a write -- nothing would say which instant
     the request reports.
     """
     name = tb.get("name", "tb.json")
     aliases = tb.get("measure", {})
-    words = [command.split() for command in tb.get("analyses", ())]
     rows = []
     for probe in (
         "uvlo_lockout_at_in_high",
@@ -241,21 +288,9 @@ def uvlo_probes(tb):
             raise SystemExit(
                 f"{name}: measure must alias {probe} to a `meas tran` FIND command"
             )
-        found = [
-            command
-            for command in words
-            if command[:4] == ["meas", "tran", label, "FIND"]
-        ]
-        if len(found) != 1:
-            raise SystemExit(
-                f"{name}: analyses must carry exactly one "
-                f"`meas tran {label} FIND` command for {probe}, "
-                f"found {len(found)}"
-            )
-        # the manifest's command, its meas label swapped for the fleet name
-        command = found[0]
-        spice = "." + " ".join(command[:2] + [probe] + command[3:])
-        rows.append({"name": probe, "unit": "V", "spice": spice})
+        rows.append(
+            {"name": probe, "unit": "V", "spice": meas_card(tb, probe, label, "FIND")}
+        )
     return rows
 
 
