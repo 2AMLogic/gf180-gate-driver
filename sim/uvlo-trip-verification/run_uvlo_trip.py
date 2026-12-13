@@ -69,6 +69,7 @@ from harness.script_helpers import run_ngspice as _run_ngspice  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
+from harness.uvlo_limits import FALLING_TYP  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_limits import RISING_RANGE  # noqa: E402
 from harness.uvlo_transient import RESPONSE_TRAN_ARGS  # noqa: E402
@@ -87,12 +88,12 @@ TEMPS = list(DEFAULT_TEMPERATURES_C)
 DUT = HERE.parent.parent / "design" / "netlist" / "uvlo.spice"
 
 # decision record 0001 Decision 4/5 targets. The three scored bounds --
-# FALLING_RANGE, RISING_RANGE, RESPONSE_MAX_S -- are harness/uvlo_limits.py's
-# (imported above), the same single definition the `klt sim` request generator
-# in klt/gen_requests.py grades its item-5 limits with (issue #727). The
-# typicals below are stated in the record prose only; nothing is graded
-# against them.
-FALLING_TYP = 3.6
+# FALLING_RANGE, RISING_RANGE, RESPONSE_MAX_S (issue #727) -- and the typical
+# falling trip FALLING_TYP (issue #809) are harness/uvlo_limits.py's (imported
+# above), the same single definition the `klt sim` request generator in
+# klt/gen_requests.py uses for its item-5 limits and fixed response trigger.
+# The two typicals below still have only this runner's record prose as a
+# consumer; nothing is graded against them.
 RISING_TYP = 3.9
 HYST_TYP = 0.3
 

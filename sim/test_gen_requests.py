@@ -287,6 +287,21 @@ move. It now hands its one (facet, edit) pair to the inherited ``_sandbox``
 and its generators' paths, relative to the mirrored ``sim/``, to the
 inherited runner; its edits and assertions are where they were.
 
+Issue #809 moved the ratified typical falling trip (``FALLING_TYP``, 3.6 V,
+DR-0001 Decision 4) into ``harness/uvlo_limits.py`` alongside the three
+scored bounds (#727). ``run_uvlo_trip.py`` had defined ``FALLING_TYP`` for
+its target paragraph (``DR0001_TARGETS_PROSE``, #454) and
+``uvlo-trip-verification/klt/gen_requests.py`` repeated the same 3.6 V
+literal as ``RESPONSE_TRIG_V``, so updating that ratified target took two
+source edits. Both now read ``harness/uvlo_limits.py`` while keeping the
+documented extraction distinction (the standalone runner times response from
+each corner's own measured falling trip; KLT uses the fixed typical value).
+``UvloTypicalFallingTripHasOneDefinition`` verifies this behaviourally:
+moving the shared ``FALLING_TYP`` (3.6 V -> 3.7 V) moves the runner's target
+paragraph and ``request-response.json``'s trigger clause while leaving the
+runner's per-corner response extraction and the other three UVLO requests
+unchanged.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1143,6 +1158,116 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             "the study re-types its release floor; read it from "
             "harness/uvlo_limits.py",
         )
+
+
+class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
+    """The runner prose and KLT response trigger read one ``FALLING_TYP``.
+
+    Issue #809: ``run_uvlo_trip.py`` defined ``FALLING_TYP = 3.6`` for
+    ``DR0001_TARGETS_PROSE`` and ``uvlo-trip-verification/klt/gen_requests.py``
+    repeated ``RESPONSE_TRIG_V = 3.6`` for ``request-response.json``'s
+    ``.meas`` trigger. Moving ``FALLING_TYP`` into ``harness/uvlo_limits.py``
+    gives the ratified DR-0001 Decision 4 typical falling trip one definition
+    while keeping the documented response-extraction distinction: the
+    standalone runner times from each corner's own measured falling trip, and
+    KLT times from the fixed typical value.
+
+    Verified by output rather than source shape (following #796): editing
+    ``harness/uvlo_limits.py``'s ``FALLING_TYP`` from 3.6 V to 3.7 V moves the
+    runner's target paragraph and ``request-response.json``'s trigger clause
+    alone, while the runner's ``extract_response`` and the other three UVLO
+    requests keep their committed results.
+    """
+
+    PATCHED = 3.7
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.limits = _load_harness_uvlo_limits()
+        cls.levels = _load_harness_uvlo_levels()
+        cls.script = _load_run_uvlo_trip()
+
+    def test_committed_outputs_carry_the_shared_typical_falling_trip(self) -> None:
+        typ = self.limits.FALLING_TYP
+        self.assertIn(f"falling typ {typ:g}V", self.script.DR0001_TARGETS_PROSE)
+        response = json.loads((UVLO_KLT / "request-response.json").read_text())
+        (spice,) = [m["spice"] for m in response["measurements"]]
+        self.assertIn(f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1", spice)
+
+    def test_editing_shared_falling_typ_moves_runner_prose_not_extraction(self) -> None:
+        typ = self.limits.FALLING_TYP
+        committed_prose = self.script.DR0001_TARGETS_PROSE
+        old_clause = f"falling typ {typ:g}V"
+        new_clause = f"falling typ {self.PATCHED:g}V"
+        self.assertEqual(committed_prose.count(old_clause), 1)
+
+        resp_log = UvloMeasurementLevelsHaveOneDefinition._response_log()
+        corner_falling_v = 3.1
+        committed_resp = self.script.extract_response(resp_log, corner_falling_v)
+
+        with mock.patch.object(self.limits, "FALLING_TYP", self.PATCHED):
+            moved = _load_run_uvlo_trip()
+            moved_prose = moved.DR0001_TARGETS_PROSE
+            moved_resp = moved.extract_response(resp_log, corner_falling_v)
+
+        self.assertEqual(moved_prose, committed_prose.replace(old_clause, new_clause))
+        self.assertEqual(moved_resp, committed_resp)
+        self.assertAlmostEqual(
+            moved_resp["response_s"] * 1e9,
+            UvloMeasurementLevelsHaveOneDefinition._expected_response_ns(
+                corner_falling_v, self.levels.OUT_LOW_V
+            ),
+            places=6,
+        )
+
+    def test_editing_shared_falling_typ_moves_klt_response_trigger_only(self) -> None:
+        typ = self.limits.FALLING_TYP
+        generator = "uvlo-trip-verification/klt/gen_requests.py"
+        directory = "uvlo-trip-verification/klt"
+
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        tmp = pathlib.Path(tmpdir.name)
+        _mirror_generators(tmp, _sandbox_scripts(generator))
+
+        shared = tmp / "harness" / "uvlo_limits.py"
+        shared.write_text(shared.read_text() + f"\nFALLING_TYP = {self.PATCHED!r}\n")
+
+        proc = subprocess.run(
+            [sys.executable, str(tmp / generator)],
+            capture_output=True,
+            text=True,
+            cwd=tmp,
+        )
+        self.assertEqual(
+            proc.returncode, 0, f"{generator} failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
+
+        written = sorted(
+            path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[directory])
+
+        old_trig = f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1"
+        new_trig = f"TRIG v(VDD_DRV) VAL={self.PATCHED:g} FALL=1"
+        for rel in written:
+            with self.subTest(request=rel):
+                if pathlib.Path(rel).name != "request-response.json":
+                    self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+                    continue
+                regenerated = json.loads((tmp / rel).read_text())
+                committed = json.loads((SIM / rel).read_text())
+                (regen_meas,) = regenerated["measurements"]
+                (comm_meas,) = committed["measurements"]
+                self.assertEqual(comm_meas["spice"].count(old_trig), 1)
+                self.assertEqual(
+                    regen_meas["spice"], comm_meas["spice"].replace(old_trig, new_trig)
+                )
+                restored = {
+                    **regenerated,
+                    "measurements": [{**regen_meas, "spice": comm_meas["spice"]}],
+                }
+                self.assertEqual(restored, committed)
 
 
 class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
