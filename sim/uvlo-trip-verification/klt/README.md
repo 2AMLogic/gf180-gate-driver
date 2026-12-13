@@ -27,9 +27,11 @@ in a temp mirror of `sim/` holding the harness package and this script alone
 request files byte-for-byte, or if the bounds and `.meas` thresholds they carry
 stop matching what `../run_uvlo_trip.py` scores with (issue #441); since issue
 #727 it also pins that both bind the shared `harness/uvlo_limits.py` objects and
-that neither re-types a bound, since issue #744 that both bind the shared
-`harness/uvlo_levels.py` levels and that neither re-types one, and since issue
-#750 that both UVLO generators bind the shared `harness/klt_uvlo.py` builders
+that neither re-types a bound, since issue #744 (and by output across the
+startup rows since issue #812) that editing `harness/uvlo_levels.py`'s levels
+moves `../run_uvlo_trip.py`'s extraction, the trip and response requests and
+every startup row that depends on them while holding the response trigger fixed,
+and since issue #750 that both UVLO generators bind the shared `harness/klt_uvlo.py` builders
 and that neither assembles a grid of its own, and since issue #766 that the
 two rail requests take their stimulus from the harness's `vdrv` rail — read
 back off a sandbox whose rail was edited, with the §3 limits and both
