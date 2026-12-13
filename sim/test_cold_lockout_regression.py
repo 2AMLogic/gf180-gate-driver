@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+"""Tests for the T1 item 5 three-point cold-lockout regression."""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SIM = pathlib.Path(__file__).resolve().parent
+REPO = SIM.parent
+CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
+UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
+SCRIPT = CORE_KLT / "cold_lockout_regression.py"
+
+BASELINE_DRIVE_MAIN = (
+    CORE_KLT / "envelopes" / "20261028-d7a2b69-klt-sim-nominal-main.json"
+)
+BASELINE_DRIVE_SS = (
+    CORE_KLT / "envelopes" / "20261028-d7a2b69-klt-sim-nominal-ss-cold-low.json"
+)
+BASELINE_UVLO_TRIP = (
+    UVLO_KLT / "envelopes" / "20261028-d7a2b69-klt-sim-uvlo-trip.json"
+)
+REPLAY_DRIVE_SF = (
+    CORE_KLT / "envelopes" / "20261213-c35b0902-klt-sim-cold-lockout-sf.json"
+)
+REPLAY_DRIVE_SS = (
+    CORE_KLT / "envelopes" / "20261213-c35b0902-klt-sim-cold-lockout-ss.json"
+)
+REPLAY_UVLO_TRIP = (
+    UVLO_KLT / "envelopes" / "20261213-c35b0902-klt-sim-uvlo-trip-cold-lockout.json"
+)
+
+
+def _load_module():
+    spec = importlib.util.spec_from_file_location(
+        "cold_lockout_regression_for_test", SCRIPT
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ColdLockoutRequestGenerationTests(unittest.TestCase):
+    def test_generate_slices_existing_requests_and_preserves_bounds(self) -> None:
+        nominal_main = json.loads((CORE_KLT / "request-nominal-main.json").read_text())
+        ss_cold_low = json.loads(
+            (CORE_KLT / "request-nominal-ss-cold-low.json").read_text()
+        )
+        uvlo_trip = json.loads((UVLO_KLT / "request-trip.json").read_text())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp)
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "generate", str(out)],
+                check=False,
+                capture_output=True,
+                text=True,
+                cwd=REPO,
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"generate failed:\n{proc.stdout}\n{proc.stderr}",
+            )
+
+            written = sorted(p.name for p in out.glob("*.json"))
+            self.assertEqual(
+                written,
+                [
+                    "request-drive-sf-cold.json",
+                    "request-drive-ss-cold-low.json",
+                    "request-uvlo-trip-cold.json",
+                ],
+            )
+
+            sf_req = json.loads((out / "request-drive-sf-cold.json").read_text())
+            ss_req = json.loads((out / "request-drive-ss-cold-low.json").read_text())
+            trip_req = json.loads((out / "request-uvlo-trip-cold.json").read_text())
+
+            self.assertEqual(
+                (out / sf_req["netlist"]).resolve(),
+                (CORE_KLT / "body.spice").resolve(),
+            )
+            self.assertEqual(
+                (out / ss_req["netlist"]).resolve(),
+                (CORE_KLT / "body.spice").resolve(),
+            )
+            self.assertEqual(
+                (out / trip_req["netlist"]).resolve(),
+                (UVLO_KLT / "body-trip.spice").resolve(),
+            )
+
+            self.assertEqual(
+                [p["name"] for p in sf_req["corners"]["process"]], ["sf"]
+            )
+            self.assertEqual(sf_req["corners"]["temperature_c"], [-40.0])
+            self.assertEqual(
+                sf_req["corners"]["supply_v"],
+                {"vsup_logic": [2.97, 3.3], "vsup_drv": [4.5, 5.0]},
+            )
+            for key in ("engine", "models", "batch", "analysis", "measurements", "options"):
+                self.assertEqual(sf_req[key], nominal_main[key], key)
+
+            self.assertEqual(ss_req["corners"], ss_cold_low["corners"])
+            for key in ("engine", "models", "batch", "analysis", "measurements", "options"):
+                self.assertEqual(ss_req[key], ss_cold_low[key], key)
+
+            sf_meas = {m["name"]: m for m in sf_req["measurements"]}
+            ss_meas = {m["name"]: m for m in ss_req["measurements"]}
+            self.assertEqual(ss_meas["ipeak_source_a"]["limits"], {"min": 0.45})
+            self.assertEqual(sf_meas["ipeak_source_a"]["limits"], {"min": 0.5})
+            for timing in ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s"):
+                self.assertEqual(ss_meas[timing], sf_meas[timing], timing)
+                self.assertIn("limits", ss_meas[timing])
+                self.assertIn("vout_n", ss_meas[timing]["spice"])
+
+            self.assertEqual(
+                [p["name"] for p in trip_req["corners"]["process"]], ["sf", "ss"]
+            )
+            self.assertEqual(trip_req["corners"]["temperature_c"], [-40.0])
+            self.assertNotIn("supply_v", trip_req["corners"])
+            for key in ("engine", "models", "batch", "analysis", "measurements", "options"):
+                self.assertEqual(trip_req[key], uvlo_trip[key], key)
+
+    def test_generate_follows_upstream_request_generators_in_sandbox(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            sim = root / "sim"
+            shutil.copytree(
+                SIM / "harness",
+                sim / "harness",
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
+            core_klt = sim / "gate-driver-core-drive-with-uvlo" / "klt"
+            core_tb = sim / "gate-driver-core-drive-with-uvlo" / "testbench"
+            uvlo_klt = sim / "uvlo-trip-verification" / "klt"
+            for d in (core_klt, core_tb, uvlo_klt):
+                d.mkdir(parents=True, exist_ok=True)
+
+            shutil.copy2(CORE_KLT / "gen_requests.py", core_klt / "gen_requests.py")
+            shutil.copy2(SCRIPT, core_klt / SCRIPT.name)
+            shutil.copy2(CORE_KLT / "body.spice", core_klt / "body.spice")
+            shutil.copy2(UVLO_KLT / "gen_requests.py", uvlo_klt / "gen_requests.py")
+            shutil.copy2(UVLO_KLT / "body-trip.spice", uvlo_klt / "body-trip.spice")
+
+            tb = json.loads(
+                (SIM / "gate-driver-core-drive-with-uvlo/testbench/tb.json").read_text()
+            )
+            tb["analyses"] = [
+                "tran 0.2n 800n" if line.startswith("tran ") else line
+                for line in tb["analyses"]
+            ]
+            tb["checks"]["trise_s"]["max"] = 45e-9
+            (core_tb / "tb.json").write_text(json.dumps(tb, indent=2) + "\n")
+
+            subprocess.run(
+                [sys.executable, str(core_klt / "gen_requests.py")],
+                check=True,
+                cwd=sim,
+            )
+            subprocess.run(
+                [sys.executable, str(uvlo_klt / "gen_requests.py")],
+                check=True,
+                cwd=sim,
+            )
+
+            out = root / "out"
+            subprocess.run(
+                [sys.executable, str(core_klt / SCRIPT.name), "generate", str(out)],
+                check=True,
+                cwd=root,
+            )
+            sf_req = json.loads((out / "request-drive-sf-cold.json").read_text())
+            ss_req = json.loads((out / "request-drive-ss-cold-low.json").read_text())
+            self.assertEqual(sf_req["analysis"], {"kind": "tran", "args": "0.2n 800n"})
+            self.assertEqual(ss_req["analysis"], {"kind": "tran", "args": "0.2n 800n"})
+            for req in (sf_req, ss_req):
+                trise = next(m for m in req["measurements"] if m["name"] == "trise_s")
+                self.assertEqual(trise["limits"], {"max": 45e-9})
+
+    def test_generate_refuses_timing_exception_on_ss_low_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            core_klt = root / "sim" / "gate-driver-core-drive-with-uvlo" / "klt"
+            uvlo_klt = root / "sim" / "uvlo-trip-verification" / "klt"
+            core_klt.mkdir(parents=True)
+            uvlo_klt.mkdir(parents=True)
+
+            shutil.copy2(SCRIPT, core_klt / SCRIPT.name)
+            shutil.copy2(CORE_KLT / "body.spice", core_klt / "body.spice")
+            shutil.copy2(
+                CORE_KLT / "request-nominal-main.json",
+                core_klt / "request-nominal-main.json",
+            )
+            tampered = json.loads(
+                (CORE_KLT / "request-nominal-ss-cold-low.json").read_text()
+            )
+            for meas in tampered["measurements"]:
+                if meas["name"] == "trise_s":
+                    meas.pop("limits", None)
+            (core_klt / "request-nominal-ss-cold-low.json").write_text(
+                json.dumps(tampered, indent=2) + "\n"
+            )
+            shutil.copy2(UVLO_KLT / "body-trip.spice", uvlo_klt / "body-trip.spice")
+            shutil.copy2(
+                UVLO_KLT / "request-trip.json", uvlo_klt / "request-trip.json"
+            )
+
+            out = root / "out"
+            proc = subprocess.run(
+                [sys.executable, str(core_klt / SCRIPT.name), "generate", str(out)],
+                check=False,
+                capture_output=True,
+                text=True,
+                cwd=root,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("trise_s", proc.stderr)
+            self.assertFalse(out.exists())
+
+
+class ColdLockoutAnalysisTests(unittest.TestCase):
+    def test_baseline_envelopes_report_physical_lockout_and_passing_control(
+        self,
+    ) -> None:
+        mod = _load_module()
+        summary = mod.analyze_run(
+            drive_sf_path=BASELINE_DRIVE_MAIN,
+            drive_ss_path=BASELINE_DRIVE_SS,
+            uvlo_trip_path=BASELINE_UVLO_TRIP,
+            repo_root=REPO,
+        )
+        self.assertEqual(summary["closure_mismatches"], [])
+        cases = {
+            (c["process"], c["vsup_drv"]): c for c in summary["cases"]
+        }
+        self.assertEqual(
+            set(cases),
+            {("sf", 4.5), ("ss", 4.5), ("sf", 5.0)},
+        )
+
+        sf_low = cases[("sf", 4.5)]
+        self.assertEqual(sf_low["diagnosis"], "physical_lockout")
+        self.assertEqual(sf_low["lockout_state"], "asserted")
+        self.assertAlmostEqual(sf_low["falling_trip_v"], 4.526086721, places=6)
+        self.assertAlmostEqual(sf_low["rising_trip_v"], 4.8760113652, places=6)
+        self.assertEqual(sf_low["timing_disposition"], "all_four_error_absent")
+
+        ss_low = cases[("ss", 4.5)]
+        self.assertEqual(ss_low["diagnosis"], "physical_lockout")
+        self.assertEqual(ss_low["lockout_state"], "asserted")
+        self.assertAlmostEqual(ss_low["falling_trip_v"], 4.7370184223, places=6)
+        self.assertAlmostEqual(ss_low["rising_trip_v"], 5.1147614761, places=6)
+        self.assertEqual(ss_low["timing_disposition"], "all_four_error_absent")
+        self.assertEqual(ss_low["ipeak_source_status"], "pass")
+
+        sf_ctrl = cases[("sf", 5.0)]
+        self.assertEqual(sf_ctrl["diagnosis"], "released_switching")
+        self.assertEqual(sf_ctrl["lockout_state"], "released")
+        self.assertEqual(sf_ctrl["timing_disposition"], "all_four_pass")
+
+        markdown = mod.render_markdown(summary)
+        self.assertIn("physical_lockout", markdown)
+        self.assertIn("released_switching", markdown)
+        self.assertIn("4.526", markdown)
+        self.assertIn("4.737", markdown)
+
+    def test_distinguishes_measurement_discrepancy_from_physical_lockout(
+        self,
+    ) -> None:
+        mod = _load_module()
+        drive_main = json.loads(BASELINE_DRIVE_MAIN.read_text())
+        drive_ss = json.loads(BASELINE_DRIVE_SS.read_text())
+        uvlo_trip = json.loads(BASELINE_UVLO_TRIP.read_text())
+
+        for corner in drive_ss["corners"]:
+            for meas in corner["measurements"]:
+                if meas["name"] == "uvlo_lockout_at_in_high":
+                    meas["value"] = 0.001
+                elif meas["name"] == "uvlo_vout_at_in_high_v":
+                    meas["value"] = 4.499
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp)
+            p_sf = p / "sf.json"
+            p_ss = p / "ss.json"
+            p_uvlo = p / "uvlo.json"
+            p_sf.write_text(json.dumps(drive_main))
+            p_ss.write_text(json.dumps(drive_ss))
+            p_uvlo.write_text(json.dumps(uvlo_trip))
+
+            summary = mod.analyze_run(
+                drive_sf_path=p_sf,
+                drive_ss_path=p_ss,
+                uvlo_trip_path=p_uvlo,
+                repo_root=REPO,
+            )
+            ss_low = next(c for c in summary["cases"] if c["process"] == "ss")
+            self.assertEqual(ss_low["diagnosis"], "input_or_measurement_discrepancy")
+
+    def test_flags_absent_timing_marked_as_pass(self) -> None:
+        mod = _load_module()
+        drive_main = json.loads(BASELINE_DRIVE_MAIN.read_text())
+        drive_ss = copy.deepcopy(json.loads(BASELINE_DRIVE_SS.read_text()))
+        uvlo_trip = json.loads(BASELINE_UVLO_TRIP.read_text())
+
+        for corner in drive_ss["corners"]:
+            for meas in corner["measurements"]:
+                if meas["name"] == "trise_s":
+                    meas["status"] = "pass"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp)
+            p_sf = p / "sf.json"
+            p_ss = p / "ss.json"
+            p_uvlo = p / "uvlo.json"
+            p_sf.write_text(json.dumps(drive_main))
+            p_ss.write_text(json.dumps(drive_ss))
+            p_uvlo.write_text(json.dumps(uvlo_trip))
+
+            summary = mod.analyze_run(
+                drive_sf_path=p_sf,
+                drive_ss_path=p_ss,
+                uvlo_trip_path=p_uvlo,
+                repo_root=REPO,
+            )
+            ss_low = next(c for c in summary["cases"] if c["process"] == "ss")
+            self.assertEqual(ss_low["diagnosis"], "input_or_measurement_discrepancy")
+            self.assertTrue(ss_low["absent_timing_not_failed"])
+
+    def test_detects_drifted_closure_hash(self) -> None:
+        mod = _load_module()
+        drive_main = json.loads(BASELINE_DRIVE_MAIN.read_text())
+        drive_ss = json.loads(BASELINE_DRIVE_SS.read_text())
+        uvlo_trip = json.loads(BASELINE_UVLO_TRIP.read_text())
+        drive_ss["environment"]["netlist_closure"][-1]["sha256"] = "0" * 64
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp)
+            p_sf = p / "sf.json"
+            p_ss = p / "ss.json"
+            p_uvlo = p / "uvlo.json"
+            p_sf.write_text(json.dumps(drive_main))
+            p_ss.write_text(json.dumps(drive_ss))
+            p_uvlo.write_text(json.dumps(uvlo_trip))
+
+            summary = mod.analyze_run(
+                drive_sf_path=p_sf,
+                drive_ss_path=p_ss,
+                uvlo_trip_path=p_uvlo,
+                repo_root=REPO,
+            )
+            self.assertEqual(len(summary["closure_mismatches"]), 1)
+            self.assertIn(
+                "design/netlist/gate_driver_core.spice",
+                summary["closure_mismatches"][0],
+            )
+
+    def test_committed_replay_envelopes_match_live_closure_and_baseline(
+        self,
+    ) -> None:
+        mod = _load_module()
+        replay = mod.analyze_run(
+            drive_sf_path=REPLAY_DRIVE_SF,
+            drive_ss_path=REPLAY_DRIVE_SS,
+            uvlo_trip_path=REPLAY_UVLO_TRIP,
+            repo_root=REPO,
+        )
+        baseline = mod.analyze_run(
+            drive_sf_path=BASELINE_DRIVE_MAIN,
+            drive_ss_path=BASELINE_DRIVE_SS,
+            uvlo_trip_path=BASELINE_UVLO_TRIP,
+            repo_root=REPO,
+        )
+        self.assertEqual(replay["closure_mismatches"], [])
+        for key in ("drive_sf", "drive_ss", "uvlo_trip"):
+            self.assertEqual(
+                replay["provenance"][key]["netlist_identity"],
+                baseline["provenance"][key]["netlist_identity"],
+                key,
+            )
+            self.assertEqual(
+                replay["provenance"][key]["netlist_closure"],
+                baseline["provenance"][key]["netlist_closure"],
+                key,
+            )
+            self.assertEqual(replay["provenance"][key]["backend"], "batch", key)
+
+        replay_cases = {(c["process"], c["vsup_drv"]): c for c in replay["cases"]}
+        base_cases = {(c["process"], c["vsup_drv"]): c for c in baseline["cases"]}
+        self.assertEqual(set(replay_cases), {("sf", 4.5), ("ss", 4.5), ("sf", 5.0)})
+        for key, rc in replay_cases.items():
+            bc = base_cases[key]
+            self.assertEqual(rc["diagnosis"], bc["diagnosis"], key)
+            self.assertEqual(rc["lockout_state"], bc["lockout_state"], key)
+            self.assertEqual(rc["timing_disposition"], bc["timing_disposition"], key)
+            self.assertFalse(rc["absent_timing_not_failed"], key)
+            for field in (
+                "falling_trip_v",
+                "rising_trip_v",
+                "hysteresis_v",
+                "uvlo_lockout_at_in_high_v",
+                "uvlo_vout_at_in_high_v",
+                "ipeak_source_a",
+                "ipeak_sink_a",
+            ):
+                self.assertEqual(rc[field], bc[field], (key, field))
+            self.assertEqual(rc["timing"], bc["timing"], key)
+
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "report",
+                "--drive-sf",
+                str(REPLAY_DRIVE_SF),
+                "--drive-ss",
+                str(REPLAY_DRIVE_SS),
+                "--uvlo-trip",
+                str(REPLAY_UVLO_TRIP),
+                "--baseline-drive-main",
+                str(BASELINE_DRIVE_MAIN),
+                "--baseline-drive-ss",
+                str(BASELINE_DRIVE_SS),
+                "--baseline-uvlo-trip",
+                str(BASELINE_UVLO_TRIP),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            cwd=REPO,
+        )
+        self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+        self.assertIn("physical_lockout", proc.stdout)
+        self.assertIn("released_switching", proc.stdout)
+        self.assertIn("d_fall=+0.0000 mV", proc.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
