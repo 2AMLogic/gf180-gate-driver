@@ -494,7 +494,20 @@ def analyze_run(
         *_check_closure(drive_ss, "drive_ss", repo_root),
         *_check_closure(uvlo_trip, "uvlo_trip", repo_root),
     ]
+    return {
+        "closure_mismatches": closure_mismatches,
+        "provenance": {
+            "drive_sf": _extract_provenance(drive_sf, drive_sf_path),
+            "drive_ss": _extract_provenance(drive_ss, drive_ss_path),
+            "uvlo_trip": _extract_provenance(uvlo_trip, uvlo_trip_path),
+        },
+        "cases": [] if closure_mismatches else _analyze_cases(drive_sf, drive_ss, uvlo_trip),
+    }
 
+
+def _analyze_cases(
+    drive_sf: dict[str, Any], drive_ss: dict[str, Any], uvlo_trip: dict[str, Any]
+) -> list[dict[str, Any]]:
     trip_by_proc: dict[str, dict[str, float]] = {}
     for proc in UVLO_PROCESSES:
         corner = _find_corner(uvlo_trip, process=proc, temp_c=TARGET_TEMP_C)
@@ -569,15 +582,7 @@ def analyze_run(
             }
         )
 
-    return {
-        "closure_mismatches": closure_mismatches,
-        "provenance": {
-            "drive_sf": _extract_provenance(drive_sf, drive_sf_path),
-            "drive_ss": _extract_provenance(drive_ss, drive_ss_path),
-            "uvlo_trip": _extract_provenance(uvlo_trip, uvlo_trip_path),
-        },
-        "cases": cases,
-    }
+    return cases
 
 
 def _fmt_timing_cell(timing: dict[str, dict[str, Any]]) -> str:
@@ -630,15 +635,12 @@ def render_markdown(
     summary: dict[str, Any], baseline: dict[str, Any] | None = None
 ) -> str:
     errors = _evidence_errors(summary, baseline)
-    lines = []
     if errors:
-        lines.extend(["**Invalid evidence**", "", *(f"- {error}" for error in errors), ""])
-    lines.extend(
-        [
-            "| Process | Logic / drive (V) | Falling / rising trip (V) | Lockout / OUT at 200 ns (V) | Source / sink peak (A) | Timing checks (10/50/90% rail-normalised) | Diagnosis |",
-            "| --- | --- | --- | --- | --- | --- | --- |",
-        ]
-    )
+        return "**Invalid evidence**\n\n" + "".join(f"- {error}\n" for error in errors)
+    lines = [
+        "| Process | Logic / drive (V) | Falling / rising trip (V) | Lockout / OUT at 200 ns (V) | Source / sink peak (A) | Timing checks (10/50/90% rail-normalised) | Diagnosis |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
     for case in summary["cases"]:
         rails = f"{case['vsup_logic']:.2f} / {case['vsup_drv']:.2f}"
         trips = f"{case['falling_trip_v']:.3f} / {case['rising_trip_v']:.3f}"
@@ -655,7 +657,7 @@ def render_markdown(
             f"| `{case['process']}` | {rails} | {trips} | {lock} | {cur} | {timing_txt} | `{case['diagnosis']}` |"
         )
 
-    if baseline is not None and not errors:
+    if baseline is not None:
         base_cases = {
             (c["process"], c["vsup_drv"]): c for c in baseline["cases"]
         }
@@ -696,9 +698,12 @@ def main(argv: list[str] | None = None) -> int:
     p_rep.add_argument("--drive-sf", type=Path, required=True)
     p_rep.add_argument("--drive-ss", type=Path, required=True)
     p_rep.add_argument("--uvlo-trip", type=Path, required=True)
-    p_rep.add_argument("--baseline-drive-main", type=Path)
-    p_rep.add_argument("--baseline-drive-ss", type=Path)
-    p_rep.add_argument("--baseline-uvlo-trip", type=Path)
+    baseline_group = p_rep.add_argument_group(
+        "Baseline comparison (supply all three inputs or omit all three)"
+    )
+    baseline_group.add_argument("--baseline-drive-main", type=Path)
+    baseline_group.add_argument("--baseline-drive-ss", type=Path)
+    baseline_group.add_argument("--baseline-uvlo-trip", type=Path)
     p_rep.add_argument(
         "--format", choices=("markdown", "json"), default="markdown"
     )
@@ -712,26 +717,36 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return 0
 
+    baseline_inputs = {
+        "--baseline-drive-main": args.baseline_drive_main,
+        "--baseline-drive-ss": args.baseline_drive_ss,
+        "--baseline-uvlo-trip": args.baseline_uvlo_trip,
+    }
+    missing = [flag for flag, path in baseline_inputs.items() if path is None]
+    if 0 < len(missing) < len(baseline_inputs):
+        p_rep.error("incomplete baseline comparison, missing " + ", ".join(missing))
+
     summary = analyze_run(
         drive_sf_path=args.drive_sf,
         drive_ss_path=args.drive_ss,
         uvlo_trip_path=args.uvlo_trip,
     )
     baseline = None
-    if args.baseline_drive_main and args.baseline_drive_ss and args.baseline_uvlo_trip:
+    if not missing:
         baseline = analyze_run(
             drive_sf_path=args.baseline_drive_main,
             drive_ss_path=args.baseline_drive_ss,
             uvlo_trip_path=args.baseline_uvlo_trip,
         )
+    errors = _evidence_errors(summary, baseline)
     if args.format == "json":
         payload = {"replay": summary}
         if baseline is not None:
             payload["baseline"] = baseline
-        print(json.dumps(payload, indent=2))
+        print(json.dumps({"errors": errors} if errors else payload, indent=2))
     else:
         print(render_markdown(summary, baseline), end="")
-    return 1 if _evidence_errors(summary, baseline) else 0
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

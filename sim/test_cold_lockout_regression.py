@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from itertools import combinations
 
 SIM = pathlib.Path(__file__).resolve().parent
 REPO = SIM.parent
@@ -48,7 +49,9 @@ def _load_module():
     return module
 
 
-def _run_report(**overrides: pathlib.Path) -> subprocess.CompletedProcess[str]:
+def _run_report(
+    *, output_format: str | None = None, **overrides: pathlib.Path | None
+) -> subprocess.CompletedProcess[str]:
     paths = {
         "drive-sf": REPLAY_DRIVE_SF,
         "drive-ss": REPLAY_DRIVE_SS,
@@ -59,8 +62,11 @@ def _run_report(**overrides: pathlib.Path) -> subprocess.CompletedProcess[str]:
     }
     paths.update(overrides)
     command = [sys.executable, str(SCRIPT), "report"]
+    if output_format is not None:
+        command.extend(["--format", output_format])
     for name, path in paths.items():
-        command.extend([f"--{name}", str(path)])
+        if path is not None:
+            command.extend([f"--{name}", str(path)])
     return subprocess.run(command, check=False, capture_output=True, text=True, cwd=REPO)
 
 
@@ -437,12 +443,48 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
             ("uvlo-trip", "Replay"),
             ("baseline-uvlo-trip", "Baseline"),
         ):
-            with self.subTest(option=option):
-                proc = _run_report(**{option: stacked})
-                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-                self.assertIn(f"{label} uvlo_trip: wrong bench", proc.stdout)
-                self.assertIn("uvlo_stacked_ref.spice", proc.stdout)
-                self.assertNotIn("Baseline deltas", proc.stdout)
+            for fmt in ("markdown", "json"):
+                with self.subTest(option=option, fmt=fmt):
+                    proc = _run_report(output_format=fmt, **{option: stacked})
+                    self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                    diagnostic = proc.stdout
+                    if fmt == "json":
+                        diagnostic = "\n".join(json.loads(proc.stdout)["errors"])
+                    self.assertIn(f"{label} uvlo_trip: wrong bench", diagnostic)
+                    self.assertIn("uvlo_stacked_ref.spice", diagnostic)
+                    self.assertNotIn("physical_lockout", proc.stdout)
+                    self.assertNotIn("released_switching", proc.stdout)
+                    self.assertNotIn("Baseline deltas", proc.stdout)
+
+    def test_wrong_bench_is_rejected_before_reading_its_measurements(self) -> None:
+        proc = _run_report(**{"uvlo-trip": REPLAY_DRIVE_SF})
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("Replay uvlo_trip: wrong bench", proc.stdout)
+        self.assertNotIn("Traceback", proc.stderr)
+
+    def test_report_requires_all_or_none_of_the_baseline_inputs(self) -> None:
+        options = ("baseline-drive-main", "baseline-drive-ss", "baseline-uvlo-trip")
+        for count in (1, 2):
+            for missing in combinations(options, count):
+                with self.subTest(missing=missing):
+                    proc = _run_report(output_format="json", **dict.fromkeys(missing))
+                    self.assertEqual(proc.returncode, 2, proc.stderr)
+                    self.assertEqual(proc.stdout, "")
+                    missing_flags = ", ".join(f"--{name}" for name in missing)
+                    self.assertIn(f"missing {missing_flags}", proc.stderr)
+
+        for missing in ((), options):
+            with self.subTest(missing=missing):
+                proc = _run_report(output_format="json", **dict.fromkeys(missing))
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                report = json.loads(proc.stdout)
+                expected_runs = {"replay"} if missing else {"replay", "baseline"}
+                self.assertEqual(set(report), expected_runs)
+                for run in report.values():
+                    self.assertEqual(
+                        [case["diagnosis"] for case in run["cases"]],
+                        ["physical_lockout", "physical_lockout", "released_switching"],
+                    )
 
     def test_report_rejects_replay_and_baseline_netlist_identity_mismatch(
         self,
