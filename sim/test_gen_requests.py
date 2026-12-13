@@ -4844,6 +4844,89 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
                     )
 
 
+class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
+    SLUG = "level-shifter-oxide-safety-postlayout"
+    GENERATOR = f"{SLUG}/klt/gen_requests.py"
+    KLT = f"{SLUG}/klt"
+    DUTS = ("norcx", "rc")
+
+    def _written_requests(self, sim: pathlib.Path) -> list[str]:
+        return sorted(
+            path.relative_to(sim).as_posix()
+            for path in (sim / self.KLT).rglob("request-*.json")
+        )
+
+    def test_differing_stretch_bound_refuses_generation_before_writing(self) -> None:
+        for case, stretch in (
+            ("stricter min", {"min": 0.98}),
+            ("unset at stretch", {"min": None}),
+        ):
+            with self.subTest(case=case):
+                _, sim = self._sandbox(
+                    (
+                        self.SLUG,
+                        lambda tb, override=stretch: tb["checks"]["vout_hi_ratio"].update(
+                            {"stretch": override}
+                        ),
+                    )
+                )
+                proc = self._generate(sim, self.GENERATOR)
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"differing stretch bound ({case}) must fail "
+                    f"{self.GENERATOR}, but it exited 0:\n{proc.stdout}\n{proc.stderr}",
+                )
+                self.assertIn("vout_hi_ratio", proc.stderr)
+                self.assertIn("combined", proc.stderr.lower())
+                self.assertEqual(
+                    self._written_requests(sim),
+                    [],
+                    "a refused generator must write nothing",
+                )
+
+    def test_equivalent_stretch_override_reproduces_committed_requests(self) -> None:
+        _, sim = self._sandbox(
+            (
+                self.SLUG,
+                lambda tb: tb["checks"]["vout_hi_ratio"].update(
+                    {"stretch": {"min": 0.95}}
+                ),
+            )
+        )
+        self._generate_ok(sim, self.GENERATOR)
+        for dut in self.DUTS:
+            with self.subTest(request=dut):
+                self.assertEqual(
+                    (sim / self.KLT / f"request-{dut}.json").read_bytes(),
+                    (SIM / self.KLT / f"request-{dut}.json").read_bytes(),
+                )
+
+    def test_unknown_and_unbounded_checks_still_fail_before_writing(self) -> None:
+        for case, edit, expected in (
+            (
+                "unknown check",
+                lambda tb: tb["checks"].update({"unexpected_col": {"max": 1.0}}),
+                "unexpected_col",
+            ),
+            (
+                "no point bounds",
+                lambda tb: tb["checks"]["vout_hi_ratio"].pop("min"),
+                "vout_hi_ratio",
+            ),
+        ):
+            with self.subTest(case=case):
+                _, sim = self._sandbox((self.SLUG, edit))
+                proc = self._generate(sim, self.GENERATOR)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn(expected, proc.stderr)
+                self.assertEqual(
+                    self._written_requests(sim),
+                    [],
+                    "a refused generator must write nothing",
+                )
+
+
 class OxideBatchEnvelopesCoverTheGrid(unittest.TestCase):
     """Every committed oxide-safety envelope covers each DUT's grid exactly once.
 

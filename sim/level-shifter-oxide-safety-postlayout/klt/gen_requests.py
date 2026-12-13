@@ -84,6 +84,7 @@ from harness.klt_drive import (  # noqa: E402
     stretch_supply_v,
     transient_analysis,
 )
+from harness.testbench import effective_limits  # noqa: E402
 
 # The nine record columns, in the tb.json `measure` order the harness
 # records carry: the unit each is reported in (the delay columns are
@@ -190,14 +191,17 @@ def measurements(tb):
         # are exactly tb.json's four `checks`.
         check = tb["checks"].get(name)
         if check is not None:
-            limits = {}
-            if "max" in check:
-                limits["max"] = check["max"]
-            if "min" in check:
-                limits["min"] = check["min"]
-            if not limits:
+            nominal = effective_limits(check, stretch=False)
+            stretch = effective_limits(check, stretch=True)
+            if nominal != stretch:
+                raise SystemExit(
+                    f"tb.json check {name} has different nominal ({nominal}) "
+                    f"and stretch ({stretch}) limits -- the combined request "
+                    "requires a common bound across both tiers"
+                )
+            if not nominal:
                 raise SystemExit(f"tb.json check {name} carries no min/max")
-            entry["limits"] = limits
+            entry["limits"] = nominal
         out.append(entry)
     unexpected = set(tb["checks"]) - {name for name, *_ in COLUMNS}
     if unexpected:
