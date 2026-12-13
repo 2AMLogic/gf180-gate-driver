@@ -19,7 +19,9 @@ Subcommands:
   ``body.spice`` or ``body-trip.spice`` netlist.
 - ``report`` pairs the three drive cases with the standalone UVLO thresholds,
   rehashes every repo-scoped ``environment.netlist_closure`` entry against the
-  live tree, checks tool/model provenance, verifies missing timing crossings
+  live tree, requires each input slot to record the expected drive or UVLO
+  bench closure and the baseline to share the replay's netlist identity,
+  checks tool/model provenance, verifies missing timing crossings
   remain explicit failures, and classifies each point as ``physical_lockout``,
   ``released_switching``, or ``input_or_measurement_discrepancy``.
 """
@@ -46,6 +48,27 @@ SS_DRIVE_POINTS = ((2.97, 4.5),)
 UVLO_PROCESSES = ("sf", "ss")
 TIMING_ROWS = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s")
 REQUIRED_DRIVE_PROBES = ("uvlo_lockout_at_in_high", "uvlo_vout_at_in_high_v")
+# Repo-scoped netlist closure each input slot must record. Hash closure alone
+# only proves an envelope's files are intact, not that it is the expected bench.
+EXPECTED_DRIVE_CLOSURE = frozenset(
+    {
+        "sim/gate-driver-core-drive-with-uvlo/klt/body.spice",
+        "sim/gate-driver-core-drive-with-uvlo/klt/design.ngspice",
+        "design/netlist/gate_driver_core.spice",
+    }
+)
+EXPECTED_UVLO_CLOSURE = frozenset(
+    {
+        "sim/uvlo-trip-verification/klt/body-trip.spice",
+        "sim/uvlo-trip-verification/klt/design.ngspice",
+        "design/netlist/uvlo.spice",
+    }
+)
+EXPECTED_CLOSURE = {
+    "drive_sf": EXPECTED_DRIVE_CLOSURE,
+    "drive_ss": EXPECTED_DRIVE_CLOSURE,
+    "uvlo_trip": EXPECTED_UVLO_CLOSURE,
+}
 
 
 def _uvlo_levels() -> tuple[float, float]:
@@ -308,6 +331,20 @@ def _check_closure(
     if not isinstance(closure, list) or not closure:
         return [f"{label}: envelope records no environment.netlist_closure"]
     mismatches: list[str] = []
+    expected_paths = EXPECTED_CLOSURE.get(label)
+    if expected_paths is not None:
+        recorded = {
+            e.get("path")
+            for e in closure
+            if isinstance(e, dict) and e.get("scope") == "repo"
+        }
+        if recorded != expected_paths:
+            wrong = sorted(str(x) for x in recorded - expected_paths)
+            missing = sorted(expected_paths - recorded)
+            mismatches.append(
+                f"{label}: wrong bench, closure is not the expected netlist"
+                f" (unexpected: {wrong or 'none'}; missing: {missing or 'none'})"
+            )
     for entry in closure:
         if not isinstance(entry, dict) or entry.get("scope") != "repo":
             continue
@@ -563,6 +600,17 @@ def _evidence_errors(
     summary: dict[str, Any], baseline: dict[str, Any] | None
 ) -> list[str]:
     errors = []
+    if baseline is not None:
+        for key in ("drive_sf", "drive_ss", "uvlo_trip"):
+            ids = (
+                summary["provenance"][key]["netlist_identity"],
+                baseline["provenance"][key]["netlist_identity"],
+            )
+            if ids[0] != ids[1]:
+                errors.append(
+                    f"Replay and baseline {key} identify different netlists"
+                    f" (replay={ids[0]}, baseline={ids[1]})."
+                )
     for label, run in (("Replay", summary), ("Baseline", baseline)):
         if run is None:
             continue

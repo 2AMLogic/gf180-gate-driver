@@ -427,6 +427,39 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                 self.assertIn(f"closure drift for {entry['path']}", proc.stdout)
                 self.assertNotIn("Baseline deltas", proc.stdout)
 
+    def test_report_rejects_envelope_from_a_different_bench(self) -> None:
+        stacked = (
+            REPO
+            / "sim/uvlo-reference-study/envelopes"
+            / "20261106-453297f-klt-sim-uvlo-stacked-ref-trip.json"
+        )
+        for option, label in (
+            ("uvlo-trip", "Replay"),
+            ("baseline-uvlo-trip", "Baseline"),
+        ):
+            with self.subTest(option=option):
+                proc = _run_report(**{option: stacked})
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn(f"{label} uvlo_trip: wrong bench", proc.stdout)
+                self.assertIn("uvlo_stacked_ref.spice", proc.stdout)
+                self.assertNotIn("Baseline deltas", proc.stdout)
+
+    def test_report_rejects_replay_and_baseline_netlist_identity_mismatch(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            envelope = json.loads(BASELINE_UVLO_TRIP.read_text())
+            envelope["environment"]["netlist_identity"] = "sha256:" + "0" * 64
+            path = pathlib.Path(tmp) / "other-identity.json"
+            path.write_text(json.dumps(envelope))
+            proc = _run_report(**{"baseline-uvlo-trip": path})
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertIn(
+                "Replay and baseline uvlo_trip identify different netlists",
+                proc.stdout,
+            )
+            self.assertNotIn("Baseline deltas", proc.stdout)
+
     def test_report_rejects_absent_timing_marked_as_pass(self) -> None:
         for option, source, label in (
             ("drive-ss", REPLAY_DRIVE_SS, "Replay"),
