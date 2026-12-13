@@ -302,6 +302,16 @@ paragraph and ``request-response.json``'s trigger clause while leaving the
 runner's per-corner response extraction and the other three UVLO requests
 unchanged.
 
+Issue #814 regenerated under the edited default key once for both groups of
+``DefaultProcessSetHasOneDefinition``'s assertions. Since #757 two tests had
+each called ``_regenerate_under_full``, which stages the same sandbox, edits
+the same key and launches all seven generators to check the same output
+inventory: one held every default-following request to the ``full`` axis, and
+the other held the seven schematic shards byte for byte and the startup
+control to ``tt``, so a generator failure failed twice and the sandbox was
+kept twice. One test now makes the one run and keeps every assertion, each
+request under its own ``subTest``.
+
 Issue #813 narrowed what the attribution sandbox stages. ``_mirror_attribution``
 copied ``layout/`` and ``design/netlist/`` whole -- with them every historical
 DRC, LVS and ERC report, so ordinary signoff work grew the disk this test
@@ -3802,7 +3812,16 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         request = json.loads(path.read_text())
         return [entry["name"] for entry in request["corners"]["process"]]
 
-    def test_a_default_key_edit_moves_every_request_that_takes_the_default(self) -> None:
+    def test_a_default_key_edit_moves_exactly_the_requests_that_take_it(self) -> None:
+        """One regeneration under the ``full`` default classifies every request.
+
+        Each tracked request is read back off the one sandbox in one of three
+        groups, each under its own ``subTest``: a request that takes the
+        default carries the nine ``full`` processes, a schematic shard that
+        names its corners keeps its committed bytes, and the startup control
+        keeps ``tt``. Until #814 the last two groups were a second test that
+        staged the same sandbox and ran all seven generators again.
+        """
         tmp = self._regenerate_under_full()
         moved = [
             rel
@@ -3820,9 +3839,6 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                     f"{rel} takes the harness default process set and must follow "
                     "corners.DEFAULT_CORNER_SET, but did not",
                 )
-
-    def test_a_default_key_edit_leaves_named_corners_where_they_are(self) -> None:
-        tmp = self._regenerate_under_full()
         kept = [
             rel
             for files in _tracked_requests().values()
