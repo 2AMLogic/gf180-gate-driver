@@ -302,6 +302,18 @@ paragraph and ``request-response.json``'s trigger clause while leaving the
 runner's per-corner response extraction and the other three UVLO requests
 unchanged.
 
+Issue #813 narrowed what the attribution sandbox stages. ``_mirror_attribution``
+copied ``layout/`` and ``design/netlist/`` whole -- with them every historical
+DRC, LVS and ERC report, so ordinary signoff work grew the disk this test
+needs, by about 18 MiB per sandbox and two sandboxes at once in the
+sibling-CLI isolation check -- until the copy hit ``ENOSPC`` on a runner with a
+nearly full 512 MiB ``/tmp``. It now stages ``ATTRIBUTION_INPUTS``: the layout
+module and the two modules it imports, the schematic it reads and the two
+committed extracted DUTs its bodies include by path, each at its
+repository-relative path, about 0.6 MiB in all. A dependency the generator
+gains is staged there explicitly; an unstaged import or read fails in the
+sandbox on its own merits.
+
 Issue #812 retired the two source-shape checks that #744's measurement-level
 class opened with, on the operator's ruling: that the four modules bind
 ``LOCKOUT_LEVEL_V`` / ``OUT_LOW_V`` as the shared module's own objects, and
@@ -369,6 +381,22 @@ SCRIPT_INPUTS = (
     "level-shifter-oxide-safety-postlayout/testbench/tb.json",
     "gate-driver-core-drive-postlayout/testbench/tb.json",
     "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
+)
+
+# What the attribution generator reaches from the repository root, relative to
+# it: its layout module and the two ``layout/common`` modules that one imports,
+# the schematic it reads and the two committed extracted DUTs its bodies
+# include by path. Staged one file at a time, not as the whole of ``layout/``
+# and ``design/netlist`` whose committed signoff reports grow with every
+# recorded run (issue #813). A dependency the generator gains is added here;
+# an unstaged import or read fails in the sandbox on its own merits.
+ATTRIBUTION_INPUTS = (
+    "layout/gen_gate_driver_core.py",
+    "layout/common/klt_env.py",
+    "layout/common/klt_report.py",
+    "design/netlist/gate_driver_core.spice",
+    "layout/lvs/gate_driver_core.extracted.spice",
+    "layout/lvs/gate_driver_core.extracted-rc.spice",
 )
 
 # The two post-layout drive facets of issue #560: (slug, tb.json check count
@@ -444,20 +472,19 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     The attribution generator reaches the repo root from its own location:
     its layout module, the schematic and the extracts. Its sandbox is
     ``root/sim`` -- which the caller fills with ``_mirror_generators`` first,
-    with generator scripts or without -- beside ``layout`` and
-    ``design/netlist``; the generator itself, its body and the PDK switch
-    include are in neither ``SCRIPTS`` nor ``SCRIPT_INPUTS``, so they are
-    copied here into the ``klt/`` this creates rather than the one a mirrored
-    generator script would have left.
+    with generator scripts or without -- beside the ``layout`` and ``design``
+    files of ``ATTRIBUTION_INPUTS``, each at its repository-relative path; the
+    generator itself, its body and the PDK switch include are in neither
+    ``SCRIPTS`` nor ``SCRIPT_INPUTS``, so they are copied here into the
+    ``klt/`` this creates rather than the one a mirrored generator script
+    would have left.
     """
     tmp = root / "sim"
     repo = SIM.parent
-    for rel in ("layout", "design/netlist"):
-        shutil.copytree(
-            repo / rel,
-            root / rel,
-            ignore=shutil.ignore_patterns("__pycache__", "*.gds", "*.oas"),
-        )
+    for rel in ATTRIBUTION_INPUTS:
+        dest = root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(repo / rel, dest)
     klt = tmp / CORE_KLT.relative_to(SIM)
     klt.mkdir(parents=True, exist_ok=True)
     for name in ("gen_attribution_requests.py", "body.spice", "design.ngspice"):
