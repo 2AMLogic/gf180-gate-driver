@@ -189,6 +189,150 @@ multi-envelope list + `spec_rows` form `invalid_evidence`. Re-rendered with the
 new pin, no other item's `status`/`reason` changed (only report metadata and
 descriptive text).
 
+#### Cold-lockout three-point replay (issue #807, 2026-12-13)
+
+To verify whether both cold low-line item-5 timing failures reproduce against
+the current schematic netlists and paired standalone UVLO thresholds,
+[`sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py`](../../sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py)
+slices the requests emitted by both benches' current generators
+(`sim/gate-driver-core-drive-with-uvlo/klt/gen_requests.py` and
+`sim/uvlo-trip-verification/klt/gen_requests.py`) down to the two locked
+low-line points (`sf` and `ss` at −40 °C, 2.97 V / 4.50 V), the nearby passing
+control (`sf` at −40 °C, 3.30 V / 5.00 V), and the paired standalone UVLO trip
+points (`sf` and `ss` at −40 °C), pointing directly at the committed
+`body.spice` and `body-trip.spice` netlists. DR-0020 remains scoped exclusively
+to `ipeak_source_a` (`>= 0.45 A`) on `ss` low-line; all four timing checks stay
+at the §3 `< 50 ns` rail-normalised 10/50/90 % definitions, and draft DR-0022
+is not applied.
+
+Run this Bash block from the repository root. Each invocation writes its
+requests, simulator output and envelopes to a fresh directory under
+`sim/.work`. Along with exit `0`, the recipe accepts exit `4` for the
+expected drive timing errors and exit `3` for the expected out-of-range UVLO
+trips. Each simulation must produce a nonempty envelope before reporting.
+
+```bash
+(
+  set -e
+  mkdir -p sim/.work
+  run_dir=$(mktemp -d sim/.work/cold-lockout.XXXXXXXX)
+  python3 sim/gate-driver-core-drive-with-uvlo/klt/gen_requests.py
+  python3 sim/uvlo-trip-verification/klt/gen_requests.py
+  python3 sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py generate "$run_dir"
+
+  run_envelope() {
+    local request=$1 expected_status=$2 status=0
+    local envelope="$run_dir/$request.json"
+    shift 2
+    klt sim "$run_dir/request-$request.json" --backend batch --wait-for-capacity 600 \
+      -o "$run_dir/run-$request" --format json --report-out "$envelope" "$@" || status=$?
+    if [[ "$status" != 0 && "$status" != "$expected_status" ]]; then
+      printf '%s\n' "klt sim for $request exited $status (expected 0 or $expected_status)" >&2
+      return "$status"
+    fi
+    if [[ ! -s "$envelope" ]]; then
+      printf '%s\n' "klt sim for $request did not write an envelope at $envelope" >&2
+      return 1
+    fi
+  }
+
+  run_envelope drive-sf-cold 4 --hosts 2
+  run_envelope drive-ss-cold-low 4
+  run_envelope uvlo-trip-cold 3 --hosts 2
+
+  python3 sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py report \
+    --drive-sf "$run_dir/drive-sf-cold.json" \
+    --drive-ss "$run_dir/drive-ss-cold-low.json" \
+    --uvlo-trip "$run_dir/uvlo-trip-cold.json" \
+    --baseline-drive-main sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261028-d7a2b69-klt-sim-nominal-main.json \
+    --baseline-drive-ss sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261028-d7a2b69-klt-sim-nominal-ss-cold-low.json \
+    --baseline-uvlo-trip sim/uvlo-trip-verification/klt/envelopes/20261028-d7a2b69-klt-sim-uvlo-trip.json
+)
+```
+
+**Input revisions, closure hashes, and tool/model provenance:**
+
+- **Netlist closure (identical on `origin/main` at `c35b090286f9` and in all
+  2026-10-28 cited envelopes; verified intact by `klt sim --check`):**
+  - Schematic drive (`netlist_identity`
+    `sha256:d420a642f1eb0f5ab77bd68db38ae792fdab68b1bf55601d95beafab57f743ff`):
+    `sim/gate-driver-core-drive-with-uvlo/klt/body.spice`
+    (`748db69ba6837218d4bcf066a1b39b81a5c48c58fd14525aa6aff6fb29f35ccb`),
+    `sim/gate-driver-core-drive-with-uvlo/klt/design.ngspice`
+    (`7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561`),
+    `design/netlist/gate_driver_core.spice`
+    (`1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c`).
+  - Standalone UVLO trip (`netlist_identity`
+    `sha256:46138aed8815fce9308577d2608f06858e0f277bd0a8b1c684f4b16fa68d96fa`):
+    `sim/uvlo-trip-verification/klt/body-trip.spice`
+    (`fbdaefe3e5988bdd42584d7b5f34a33f15d1b267dc25b76fecf9f067c26a17f5`),
+    `sim/uvlo-trip-verification/klt/design.ngspice`
+    (`7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561`),
+    `design/netlist/uvlo.spice`
+    (`dcb299ea7da685ccc42c7fbb3ebbdcd3858626d676bf944ca815689fbb352d41`).
+  - The 2026-10-28 UVLO trip envelope shares the `d7a2b69` filename prefix with
+    the drive envelopes even though its bench first landed at `d72424f0`
+    (#377); the closure hashes and `netlist_identity` digests confirm the
+    simulated inputs are byte-identical on current `main`.
+- **Replay envelopes (append-only, `aws-batch-fleet`):**
+  [`20261213-c35b0902-klt-sim-cold-lockout-sf.json`](../../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261213-c35b0902-klt-sim-cold-lockout-sf.json)
+  (jobs `klt-sim-6126cc526d1a`, `klt-sim-6c7f7c133006`),
+  [`20261213-c35b0902-klt-sim-cold-lockout-ss.json`](../../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261213-c35b0902-klt-sim-cold-lockout-ss.json)
+  (job `klt-sim-32b8e1612aaf`), and
+  [`20261213-c35b0902-klt-sim-uvlo-trip-cold-lockout.json`](../../sim/uvlo-trip-verification/klt/envelopes/20261213-c35b0902-klt-sim-uvlo-trip-cold-lockout.json)
+  (jobs `klt-sim-fb289176737a`, `klt-sim-99919fba019e`).
+- **Provenance vs 2026-10-28 envelopes:** client `klt`
+  `0.10.3.dev41+g66af5b831e53` (was `0.8.1.dev604+g4f345a577997`); fleet runner
+  `klt 0.10.0` (`runner_compatibility: "match"`, worker-verified closure; was
+  `0.8.0` on batch and local execution for `nominal-ss-cold-low.json`);
+  simulator `ngspice-47` on client and worker (was `ngspice-46`); PDK
+  `gf180mcuD` `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` on both
+  client and worker (`pdk_stamp_comparison: "match"`; was `open_pdks
+  c6d73a35f524070e85faff4a6a9eef49553ebc2b` on 2026-10-28 batch workers and
+  `f6eeac7d…` on the local `ss` run). The December client and all five batch
+  workers recorded the same `sm141064.ngspice` digest
+  (`sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24`,
+  worker `models_lib_comparison.status: "match"`). The October
+  `nominal-main` and `uvlo-trip` envelopes report that digest at client scope,
+  and the October `ss` envelope reports it at local scope. The October
+  batch-worker model-deck digests are unavailable in those envelopes. Every
+  measured value reproduces the 2026-10-28 envelopes to all ten printed digits
+  (`0.0000 mV` / `0.0000 mA` / `0.0000 ns` delta).
+
+**Result table (−40 °C; standalone UVLO trip paired with in-core 200 ns IN-high probes):**
+
+| Process | Logic / drive (V) | Falling / rising trip (V) | Lockout / OUT at 200 ns (V) | Peak source / sink (A) | Timing checks (rail-normalised 10/50/90 %) | Diagnosis |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sf` | 2.97 / 4.50 | 4.526 / 4.876 (fail) | 4.500 / 0.334 (`asserted`) | 0.6945 (pass) / 0.9147 (pass) | `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s`: all absent (`error`) | `physical_lockout` |
+| `ss` | 2.97 / 4.50 | 4.737 / 5.115 (fail) | 4.500 / 0.240 (`asserted`) | 0.4994 (pass, DR-0020 `>= 0.45`) / 0.5951 (pass) | `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s`: all absent (`error`) | `physical_lockout` |
+| `sf` | 3.30 / 5.00 | 4.526 / 4.876 (fail) | 1.75e-7 / 5.000 (`released`) | 1.3441 (pass) / 0.9134 (pass) | `trise` 3.787 ns, `tfall` 4.779 ns, `tpdlh` 3.453 ns, `tpdhl` 3.971 ns (all `pass`) | `released_switching` |
+
+**Lockout vs discrepancy explanation:** Both low-line failures are confirmed
+**physical UVLO lockouts**, not an input or measurement mismatch. At −40 °C,
+the 4.50 V drive rail sits below **both** standalone thresholds for both
+corners (`sf`: −26.1 mV below falling `4.526 V`, −376.0 mV below rising
+`4.876 V`; `ss`: −237.0 mV below falling `4.737 V`, −614.8 mV below rising
+`5.115 V`). The in-core probe confirms `v(x3.lockout) ≈ 4.500 V` (asserted)
+during `IN`-high and `OUT` clamped at `0.334 V` (`7.4 %` of rail) and `0.240 V`
+(`5.3 %` of rail) — below the 10 % (`0.45 V`) threshold, so none of the
+10/50/90 % crossings can occur. At the `sf` 3.30/5.00 V control on the same
+process, temperature, netlist closure and rail-normalised `.meas` cards,
+`VDD_DRV = 5.00 V` clears the standalone rising trip by `+124.0 mV`,
+`v(x3.lockout)` drops to `1.75e-7 V` (`released`), `OUT` reaches `5.000 V`, and
+all four timing checks pass cleanly (`3.45–4.78 ns < 50 ns`).
+
+**Signoff reader verification:** `verification/signoff/manifest.json` and
+`verification/signoff/tier-report.json` remain unchanged (`9/11 met`, `tier:
+null`, item 5 `unmet / check_failed`). Running
+`python3 verification/signoff/check_tier_report.py` with CI's pinned `klt`
+(`0.9.3.dev1281+g33df0b128c61`, commit `33df0b128c610f5093c5e10153ce9fc8251b74a2`)
+passes (`25 pinned citation(s) checked`, `klt signoff exit 3`, exact match).
+Grading the three replay envelopes directly with the same pinned `klt signoff`
+reader renders all three `unmet / check_failed` (`sim__corner__errored_count =
+1` on both drive envelopes and `fail` on the two-corner UVLO trip envelope):
+absent crossings stay explicit timing errors, DR-0020 applies only to
+`ipeak_source_a` at `ss` low-line, and draft DR-0022 confers no grading credit.
+
 ### Item 7: `klt pex` post-layout report (issues #369, #557)
 
 `manifest.json` cites
