@@ -79,6 +79,7 @@ from harness import klt_request  # noqa: E402
 from harness.klt_drive import (  # noqa: E402
     PROCESSES,
     TEMPS_C,
+    meas_card,
     nominal_supply_v,
     stretch_supply_v,
     transient_analysis,
@@ -114,11 +115,6 @@ CARDS = (
     ("drv", "vdrv_now", "FIND"),
 )
 
-# The control keywords the two card kinds carry: the manifest spells them
-# in lower case, the committed requests in upper case.
-_KEYWORDS = frozenset(("trig", "targ", "val", "rise", "fall", "find", "at"))
-
-
 def manifest():
     """The harness manifest this request restates, loaded and sanity-checked."""
     tb = json.loads((HERE / ".." / "testbench" / "tb.json").read_text())
@@ -130,56 +126,6 @@ def manifest():
             "together with the request bodies."
         )
     return tb
-
-
-def _spelled(word):
-    """A card word as the committed requests spell it: a control keyword in
-    upper case, a node or a value as the manifest writes it."""
-    keyword, equals, value = word.partition("=")
-    if keyword.lower() in _KEYWORDS:
-        return keyword.upper() + equals + value
-    return word
-
-
-def meas_card(tb, name, label, kind):
-    """The manifest's one ``meas tran <label> <kind>`` command as the ``name`` card.
-
-    ``analyses`` is the control block the harness renders into every local
-    deck: the ``meas tran`` command it carries behind ``label`` is the one
-    the local sweep grades, so the `wave` step's ``name`` card is that
-    command with its meas name swapped for the step's and its keywords in
-    the committed requests' spelling. Keywords are matched without regard
-    to case; nodes and values are carried as written. Exactly one such
-    transient command, of the card's ``kind``, must stand behind each card
-    (issue #789): with none, with two, or with one of another kind, nothing
-    would say which instant or crossing the request reports.
-    """
-    manifest = tb.get("name", "tb.json")
-    words = [command.split() for command in tb.get("analyses", ())]
-    # Count by meas name first, whatever the operation: the local harness
-    # runs every `meas tran <label>` command, so a second definition of
-    # another kind under the same name is as ambiguous as a second of the
-    # same kind.
-    named = [
-        command
-        for command in words
-        if [word.lower() for word in command[:3]] == ["meas", "tran", label.lower()]
-    ]
-    found = [
-        command
-        for command in named
-        if len(command) > 3 and command[3].lower() == kind.lower()
-    ]
-    if len(named) != 1 or len(found) != 1:
-        raise SystemExit(
-            f"{manifest}: analyses must carry exactly one "
-            f"`meas tran {label} {kind}` command behind the `{name}` card "
-            f"and no other `meas tran {label}` command, "
-            f"found {len(named)} named {label} ({len(found)} of kind {kind})"
-        )
-    return "." + " ".join(
-        ["meas", "tran", name, *(_spelled(word) for word in found[0][3:])]
-    )
 
 
 def step_measurements(tb):

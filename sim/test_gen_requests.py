@@ -4156,6 +4156,18 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             with self.subTest(request=rel):
                 self.assertEqual((sim / rel).read_bytes(), (SIM / rel).read_bytes())
 
+    def _generate_attribution(self, edit) -> tuple[pathlib.Path, subprocess.CompletedProcess]:
+        root, sim = self._sandbox((self.SCHEMATIC, edit), attribution=True)
+        klt = sim / CORE_KLT.relative_to(SIM)
+        out = root / "attribution-out"
+        proc = subprocess.run(
+            [sys.executable, str(klt / "gen_attribution_requests.py"), str(out)],
+            capture_output=True,
+            text=True,
+            cwd=root,
+        )
+        return out, proc
+
     def test_the_attribution_controls_sample_where_the_schematic_manifest_does(
         self,
     ) -> None:
@@ -4165,17 +4177,7 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
         hierarchical lockout node -- and it must follow the schematic
         manifest the way the PEX pair's does.
         """
-        root, sim = self._sandbox(
-            (self.SCHEMATIC, self._schematic_sample), attribution=True
-        )
-        klt = sim / CORE_KLT.relative_to(SIM)
-        out = root / "attribution-out"
-        proc = subprocess.run(
-            [sys.executable, str(klt / "gen_attribution_requests.py"), str(out)],
-            capture_output=True,
-            text=True,
-            cwd=root,
-        )
+        out, proc = self._generate_attribution(self._schematic_sample)
         self.assertEqual(
             proc.returncode,
             0,
@@ -4200,11 +4202,10 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
         self,
     ) -> None:
         """No, two, or not a FIND ``meas tran`` command behind an alias stops
-        generation before a write.
+        generation before writing requests.
 
-        Every probe is read before a caller filters: the PEX generator fails
-        on the lockout probe although its filter would drop that row, so no
-        request can carry a probe its manifest no longer defines.
+        The PEX and attribution generators validate the lockout probe even
+        though they filter it out of their requests.
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
@@ -4236,6 +4237,14 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                 for command in tb["analyses"]
             ]
 
+        def mixed_kind(tb):
+            # A mixed-case TRIG/TARG delay sharing the FIND sample's label.
+            self.assertEqual(len(commands(tb)), 1)
+            tb["analyses"].append(
+                "MeAs TrAn Lockout_At_In_High TrIg v(IN) VAL=1.65 RISE=1 "
+                "TaRg v(OUT) VAL=2.5 RISE=1"
+            )
+
         def unaliased(tb):
             del tb["measure"]["uvlo_lockout_at_in_high"]
 
@@ -4243,6 +4252,7 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             ("missing", missing),
             ("duplicated", duplicated),
             ("crossing", crossing),
+            ("mixed_kind", mixed_kind),
             ("unaliased", unaliased),
         ):
             for slug in (self.SCHEMATIC, self.UVLO):
@@ -4264,6 +4274,21 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
+
+        with self.subTest(case="mixed_kind", generator="gen_attribution_requests.py"):
+            out, proc = self._generate_attribution(mixed_kind)
+            self.assertNotEqual(
+                proc.returncode,
+                0,
+                "gen_attribution_requests.py accepted a mixed-kind lockout probe:\n"
+                f"{proc.stdout}{proc.stderr}",
+            )
+            self.assertIn("uvlo_lockout_at_in_high", proc.stderr)
+            self.assertEqual(
+                list(out.rglob("request-*.json")),
+                [],
+                "a refused attribution generator must write no requests",
+            )
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
