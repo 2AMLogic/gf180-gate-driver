@@ -358,6 +358,14 @@ def _meas_map(corner: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {m["name"]: m for m in corner.get("measurements", [])}
 
 
+def _unfailed_absent_timing(timing: dict[str, dict[str, Any]]) -> list[str]:
+    return [
+        name
+        for name, row in timing.items()
+        if row["value"] is None and row["status"] not in ("error", "fail")
+    ]
+
+
 def _classify_case(
     *,
     vdrv: float,
@@ -374,10 +382,7 @@ def _classify_case(
     out_driven_high = vout_v >= 0.9 * vdrv
 
     lockout_state = "asserted" if lockout_asserted else "released"
-    absent_not_failed = any(
-        row.get("value") is None and row.get("status") not in ("error", "fail")
-        for row in timing.values()
-    )
+    absent_not_failed = bool(_unfailed_absent_timing(timing))
     all_four_absent_error = all(
         row.get("value") is None and row.get("status") == "error"
         for row in timing.values()
@@ -554,13 +559,38 @@ def _fmt_timing_cell(timing: dict[str, dict[str, Any]]) -> str:
     return "; ".join(parts)
 
 
+def _evidence_errors(
+    summary: dict[str, Any], baseline: dict[str, Any] | None
+) -> list[str]:
+    errors = []
+    for label, run in (("Replay", summary), ("Baseline", baseline)):
+        if run is None:
+            continue
+        errors.extend(f"{label} {mismatch}" for mismatch in run["closure_mismatches"])
+        for case in run["cases"]:
+            timing = case["timing"]
+            for name in _unfailed_absent_timing(timing):
+                errors.append(
+                    f"{label} {case['process']} {case['vsup_logic']:.2f} / "
+                    f"{case['vsup_drv']:.2f} V has {name}=absent ({timing[name]['status']}). "
+                    "An absent crossing must be recorded as a failure."
+                )
+    return errors
+
+
 def render_markdown(
     summary: dict[str, Any], baseline: dict[str, Any] | None = None
 ) -> str:
-    lines = [
-        "| Process | Logic / drive (V) | Falling / rising trip (V) | Lockout / OUT at 200 ns (V) | Source / sink peak (A) | Timing checks (10/50/90% rail-normalised) | Diagnosis |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
-    ]
+    errors = _evidence_errors(summary, baseline)
+    lines = []
+    if errors:
+        lines.extend(["**Invalid evidence**", "", *(f"- {error}" for error in errors), ""])
+    lines.extend(
+        [
+            "| Process | Logic / drive (V) | Falling / rising trip (V) | Lockout / OUT at 200 ns (V) | Source / sink peak (A) | Timing checks (10/50/90% rail-normalised) | Diagnosis |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
     for case in summary["cases"]:
         rails = f"{case['vsup_logic']:.2f} / {case['vsup_drv']:.2f}"
         trips = f"{case['falling_trip_v']:.3f} / {case['rising_trip_v']:.3f}"
@@ -577,7 +607,7 @@ def render_markdown(
             f"| `{case['process']}` | {rails} | {trips} | {lock} | {cur} | {timing_txt} | `{case['diagnosis']}` |"
         )
 
-    if baseline is not None:
+    if baseline is not None and not errors:
         base_cases = {
             (c["process"], c["vsup_drv"]): c for c in baseline["cases"]
         }
@@ -653,7 +683,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, indent=2))
     else:
         print(render_markdown(summary, baseline), end="")
-    return 1 if summary["closure_mismatches"] else 0
+    return 1 if _evidence_errors(summary, baseline) else 0
 
 
 if __name__ == "__main__":

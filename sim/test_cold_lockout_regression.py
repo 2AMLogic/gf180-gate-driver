@@ -48,6 +48,22 @@ def _load_module():
     return module
 
 
+def _run_report(**overrides: pathlib.Path) -> subprocess.CompletedProcess[str]:
+    paths = {
+        "drive-sf": REPLAY_DRIVE_SF,
+        "drive-ss": REPLAY_DRIVE_SS,
+        "uvlo-trip": REPLAY_UVLO_TRIP,
+        "baseline-drive-main": BASELINE_DRIVE_MAIN,
+        "baseline-drive-ss": BASELINE_DRIVE_SS,
+        "baseline-uvlo-trip": BASELINE_UVLO_TRIP,
+    }
+    paths.update(overrides)
+    command = [sys.executable, str(SCRIPT), "report"]
+    for name, path in paths.items():
+        command.extend([f"--{name}", str(path)])
+    return subprocess.run(command, check=False, capture_output=True, text=True, cwd=REPO)
+
+
 class ColdLockoutRequestGenerationTests(unittest.TestCase):
     def test_generate_slices_existing_requests_and_preserves_bounds(self) -> None:
         nominal_main = json.loads((CORE_KLT / "request-nominal-main.json").read_text())
@@ -227,6 +243,35 @@ class ColdLockoutRequestGenerationTests(unittest.TestCase):
             self.assertFalse(out.exists())
 
 
+class ColdLockoutReplayRecipeTests(unittest.TestCase):
+    def test_replay_stops_before_reporting_on_failed_or_missing_output(self) -> None:
+        readme = (REPO / "verification/signoff/README.md").read_text()
+        section = readme.split("#### Cold-lockout three-point replay", 1)[1]
+        recipe = section.split("```bash\n", 1)[1].split("\n```", 1)[0]
+        stub = """
+python3() {
+  if [[ "$2" == report ]]; then
+    echo "report was invoked"
+  fi
+}
+klt_status=$1
+klt() { return "$klt_status"; }
+"""
+        for status, diagnostic in ((42, "exited 42"), (4, "did not write an envelope")):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                proc = subprocess.run(
+                    ["bash", "-c", stub + recipe, "replay", str(status)],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    cwd=tmp,
+                )
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("drive-sf-cold", proc.stderr)
+                self.assertIn(diagnostic, proc.stderr)
+                self.assertNotIn("report was invoked", proc.stdout)
+
+
 class ColdLockoutAnalysisTests(unittest.TestCase):
     def test_baseline_envelopes_report_physical_lockout_and_passing_control(
         self,
@@ -364,6 +409,46 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                 summary["closure_mismatches"][0],
             )
 
+    def test_report_rejects_closure_drift(self) -> None:
+        for option, source, label in (
+            ("drive-sf", REPLAY_DRIVE_SF, "Replay"),
+            ("baseline-drive-main", BASELINE_DRIVE_MAIN, "Baseline"),
+        ):
+            with self.subTest(option=option), tempfile.TemporaryDirectory() as tmp:
+                envelope = json.loads(source.read_text())
+                entry = envelope["environment"]["netlist_closure"][0]
+                entry["sha256"] = "0" * 64
+                path = pathlib.Path(tmp) / "drifted-envelope.json"
+                path.write_text(json.dumps(envelope))
+
+                proc = _run_report(**{option: path})
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn(f"{label} drive_sf", proc.stdout)
+                self.assertIn(f"closure drift for {entry['path']}", proc.stdout)
+                self.assertNotIn("Baseline deltas", proc.stdout)
+
+    def test_report_rejects_absent_timing_marked_as_pass(self) -> None:
+        for option, source, label in (
+            ("drive-ss", REPLAY_DRIVE_SS, "Replay"),
+            ("baseline-drive-ss", BASELINE_DRIVE_SS, "Baseline"),
+        ):
+            with self.subTest(option=option), tempfile.TemporaryDirectory() as tmp:
+                envelope = json.loads(source.read_text())
+                timing = next(
+                    row for row in envelope["corners"][0]["measurements"]
+                    if row["name"] == "trise_s"
+                )
+                self.assertIsNone(timing["value"])
+                timing["status"] = "pass"
+                path = pathlib.Path(tmp) / "invalid-timing-envelope.json"
+                path.write_text(json.dumps(envelope))
+
+                proc = _run_report(**{option: path})
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn(f"{label} ss 2.97 / 4.50 V", proc.stdout)
+                self.assertIn("trise_s=absent (pass)", proc.stdout)
+                self.assertNotIn("Baseline deltas", proc.stdout)
+
     def test_committed_replay_envelopes_match_live_closure_and_baseline(
         self,
     ) -> None:
@@ -415,32 +500,10 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                 self.assertEqual(rc[field], bc[field], (key, field))
             self.assertEqual(rc["timing"], bc["timing"], key)
 
-        proc = subprocess.run(
-            [
-                sys.executable,
-                str(SCRIPT),
-                "report",
-                "--drive-sf",
-                str(REPLAY_DRIVE_SF),
-                "--drive-ss",
-                str(REPLAY_DRIVE_SS),
-                "--uvlo-trip",
-                str(REPLAY_UVLO_TRIP),
-                "--baseline-drive-main",
-                str(BASELINE_DRIVE_MAIN),
-                "--baseline-drive-ss",
-                str(BASELINE_DRIVE_SS),
-                "--baseline-uvlo-trip",
-                str(BASELINE_UVLO_TRIP),
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-            cwd=REPO,
-        )
+        proc = _run_report()
         self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
-        self.assertIn("physical_lockout", proc.stdout)
-        self.assertIn("released_switching", proc.stdout)
+        self.assertEqual(proc.stdout.count("`physical_lockout`"), 2)
+        self.assertEqual(proc.stdout.count("`released_switching`"), 1)
         self.assertIn("d_fall=+0.0000 mV", proc.stdout)
 
 

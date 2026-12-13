@@ -205,33 +205,49 @@ to `ipeak_source_a` (`>= 0.45 A`) on `ss` low-line; all four timing checks stay
 at the §3 `< 50 ns` rail-normalised 10/50/90 % definitions, and draft DR-0022
 is not applied.
 
-**Reproduction command** (run from repository root; `klt sim` exits `4` on the
-errored drive requests and `3` on the out-of-range UVLO trip request while
-writing each JSON envelope):
+Run this Bash block from the repository root. Each invocation writes its
+requests, simulator output and envelopes to a fresh directory under
+`sim/.work`. Along with exit `0`, the recipe accepts exit `4` for the
+expected drive timing errors and exit `3` for the expected out-of-range UVLO
+trips. Each simulation must produce a nonempty envelope before reporting.
 
 ```bash
-run_dir=sim/.work/cold-lockout
-python3 sim/gate-driver-core-drive-with-uvlo/klt/gen_requests.py
-python3 sim/uvlo-trip-verification/klt/gen_requests.py
-python3 sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py generate "$run_dir"
+(
+  set -e
+  mkdir -p sim/.work
+  run_dir=$(mktemp -d sim/.work/cold-lockout.XXXXXXXX)
+  python3 sim/gate-driver-core-drive-with-uvlo/klt/gen_requests.py
+  python3 sim/uvlo-trip-verification/klt/gen_requests.py
+  python3 sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py generate "$run_dir"
 
-klt sim "$run_dir/request-drive-sf-cold.json" --backend batch --hosts 2 --wait-for-capacity 600 \
-  -o "$run_dir/run-drive-sf" --format json \
-  --report-out sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261213-c35b0902-klt-sim-cold-lockout-sf.json || true
-klt sim "$run_dir/request-drive-ss-cold-low.json" --backend batch --wait-for-capacity 600 \
-  -o "$run_dir/run-drive-ss" --format json \
-  --report-out sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261213-c35b0902-klt-sim-cold-lockout-ss.json || true
-klt sim "$run_dir/request-uvlo-trip-cold.json" --backend batch --hosts 2 --wait-for-capacity 600 \
-  -o "$run_dir/run-uvlo-trip" --format json \
-  --report-out sim/uvlo-trip-verification/klt/envelopes/20261213-c35b0902-klt-sim-uvlo-trip-cold-lockout.json || true
+  run_envelope() {
+    local request=$1 expected_status=$2 status=0
+    local envelope="$run_dir/$request.json"
+    shift 2
+    klt sim "$run_dir/request-$request.json" --backend batch --wait-for-capacity 600 \
+      -o "$run_dir/run-$request" --format json --report-out "$envelope" "$@" || status=$?
+    if [[ "$status" != 0 && "$status" != "$expected_status" ]]; then
+      printf '%s\n' "klt sim for $request exited $status (expected 0 or $expected_status)" >&2
+      return "$status"
+    fi
+    if [[ ! -s "$envelope" ]]; then
+      printf '%s\n' "klt sim for $request did not write an envelope at $envelope" >&2
+      return 1
+    fi
+  }
 
-python3 sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py report \
-  --drive-sf sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261213-c35b0902-klt-sim-cold-lockout-sf.json \
-  --drive-ss sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261213-c35b0902-klt-sim-cold-lockout-ss.json \
-  --uvlo-trip sim/uvlo-trip-verification/klt/envelopes/20261213-c35b0902-klt-sim-uvlo-trip-cold-lockout.json \
-  --baseline-drive-main sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261028-d7a2b69-klt-sim-nominal-main.json \
-  --baseline-drive-ss sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261028-d7a2b69-klt-sim-nominal-ss-cold-low.json \
-  --baseline-uvlo-trip sim/uvlo-trip-verification/klt/envelopes/20261028-d7a2b69-klt-sim-uvlo-trip.json
+  run_envelope drive-sf-cold 4 --hosts 2
+  run_envelope drive-ss-cold-low 4
+  run_envelope uvlo-trip-cold 3 --hosts 2
+
+  python3 sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py report \
+    --drive-sf "$run_dir/drive-sf-cold.json" \
+    --drive-ss "$run_dir/drive-ss-cold-low.json" \
+    --uvlo-trip "$run_dir/uvlo-trip-cold.json" \
+    --baseline-drive-main sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261028-d7a2b69-klt-sim-nominal-main.json \
+    --baseline-drive-ss sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261028-d7a2b69-klt-sim-nominal-ss-cold-low.json \
+    --baseline-uvlo-trip sim/uvlo-trip-verification/klt/envelopes/20261028-d7a2b69-klt-sim-uvlo-trip.json
+)
 ```
 
 **Input revisions, closure hashes, and tool/model provenance:**
@@ -273,12 +289,15 @@ python3 sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py repo
   `gf180mcuD` `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` on both
   client and worker (`pdk_stamp_comparison: "match"`; was `open_pdks
   c6d73a35f524070e85faff4a6a9eef49553ebc2b` on 2026-10-28 batch workers and
-  `f6eeac7d…` on the local `ss` run). Model deck `sm141064.ngspice` hashes
-  identically across client, worker and 2026-10-28
+  `f6eeac7d…` on the local `ss` run). The December client and all five batch
+  workers recorded the same `sm141064.ngspice` digest
   (`sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24`,
-  `models_lib_comparison: "match"`). Every measured value reproduces the
-  2026-10-28 envelopes to all ten printed digits (`0.0000 mV` / `0.0000 mA` /
-  `0.0000 ns` delta).
+  worker `models_lib_comparison.status: "match"`). The October
+  `nominal-main` and `uvlo-trip` envelopes report that digest at client scope,
+  and the October `ss` envelope reports it at local scope. The October
+  batch-worker model-deck digests are unavailable in those envelopes. Every
+  measured value reproduces the 2026-10-28 envelopes to all ten printed digits
+  (`0.0000 mV` / `0.0000 mA` / `0.0000 ns` delta).
 
 **Result table (−40 °C; standalone UVLO trip paired with in-core 200 ns IN-high probes):**
 
