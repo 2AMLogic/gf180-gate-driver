@@ -34,7 +34,10 @@ rows -- the trip request's through klt_uvlo.trip(), the response row's
 directly -- are harness/uvlo_transient.py's (issue #768), the same arguments
 ../run_uvlo_trip.py's hysteresis and response decks run, so local
 verification and sign-off share one resolution and end time. The response
-trigger is deliberately this generator's own, not a shared level: see
+trigger choice is deliberately this generator's own (fixed typical falling
+trip vs. ../run_uvlo_trip.py's per-corner measured trip, so it is not a
+shared measurement level in harness/uvlo_levels.py), while its numeric value
+comes from harness/uvlo_limits.py's FALLING_TYP (issue #809): see
 RESPONSE_TRIG_V.
 
 The rail rows' *stimulus* is the harness's; their *grading* is the spec's
@@ -66,16 +69,18 @@ from harness.corners import supply_points  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
+from harness.uvlo_limits import FALLING_TYP  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_transient import RESPONSE_TRAN_ARGS  # noqa: E402
 
 # Response time is timed from VDD_DRV crossing the ratified typical falling trip
-# (3.6 V, DR-0001 Decision 4) to OUT reaching the shared OUT-low proxy. The
-# harness times from each corner's own measured trip; over the 1 ns step edge the
-# two differ by at most ~1 ns against a 500 ns bound, so the trigger stays here
-# rather than in harness/uvlo_levels.py. (A literal: klt requires VAL to be a
-# number.)
-RESPONSE_TRIG_V = 3.6
+# (DR-0001 Decision 4, harness/uvlo_limits.py's FALLING_TYP, issue #809) to OUT
+# reaching the shared OUT-low proxy. The harness times from each corner's own
+# measured trip; over the 1 ns step edge the two differ by at most ~1 ns against
+# a 500 ns bound, so the trigger choice stays here rather than in
+# harness/uvlo_levels.py while its numeric value is shared with run_uvlo_trip.py
+# through uvlo_limits.py.
+RESPONSE_TRIG_V = FALLING_TYP
 
 
 def response():

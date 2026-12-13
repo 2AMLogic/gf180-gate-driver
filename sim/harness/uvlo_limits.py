@@ -1,18 +1,21 @@
-"""The one definition of the UVLO's ratified grading limits (issue #727).
+"""The one definition of the UVLO's shared DR-0001 targets (issues #727, #809).
 
 Decision record 0001 Decisions 4-5 ratify three bounds a UVLO trip-point
-result is *scored* against: the worst-case corner range of the falling
+result is *scored* against -- the worst-case corner range of the falling
 (turn-off) trip voltage, that of the rising (turn-on) trip voltage, and the
-maximum response time. Two execution paths grade ``design/uvlo.sch`` with
-them, and until this module each carried its own literal copy:
+maximum response time -- plus the typical falling trip voltage (3.6 V). Two
+execution paths consume these figures for ``design/uvlo.sch``, and until this
+module each carried its own literal copy:
 
 * ``uvlo-trip-verification/run_uvlo_trip.py`` -- the standalone ngspice
-  runner, whose ``build_record()`` verdicts every corner against them and
-  renders them into the target paragraph of the append-only record
-  (``DR0001_TARGETS_PROSE``);
+  runner, whose ``build_record()`` verdicts every corner against the three
+  scored bounds and renders them alongside ``FALLING_TYP`` into the target
+  paragraph of the append-only record (``DR0001_TARGETS_PROSE``);
 * ``uvlo-trip-verification/klt/gen_requests.py`` -- the ``klt sim`` request
-  generator, which writes them as the graded ``limits`` of the item-5 trip and
-  response requests (and, through its ``trip()``, of the reference study's).
+  generator, which writes the scored bounds as the graded ``limits`` of the
+  item-5 trip and response requests (and, through ``harness/klt_uvlo.py``'s
+  ``trip()``, of the reference study's) and uses ``FALLING_TYP`` as the fixed
+  response trigger (``RESPONSE_TRIG_V``).
 
 They agreed only because ``sim/test_gen_requests.py`` compared the committed
 request bytes with the runner's constants, which finds a missed edit only
@@ -25,16 +28,22 @@ pull in ``pdk.py``, ``klt``, ngspice or a located PDK. Each range is a
 ``script_helpers.range_verdict``; the generator derives klt's
 ``{"min": ..., "max": ...}`` dicts from them, since klt wants plain numbers.
 
-Deliberately not here: the typical figures DR-0001 Decision 4 also states
-(falling typ, rising typ, hysteresis typ). Nothing is graded against those --
-only the runner's record prose says them -- so they stay beside
-``DR0001_TARGETS_PROSE``. The measurement levels -- the lockout crossing and
-the OUT-low proxy both paths share are ``uvlo_levels.py``'s (issue #744), the
-response trigger each path picks its own -- and the drive-rail bounds
-(spec/gate-driver.md Sec.3) are *how* each path measures and *what rail* it
-asserts, not UVLO targets.
+Deliberately not here: the other typical figures DR-0001 Decision 4 states
+(rising typ, hysteresis typ). Nothing is graded against those and only the
+runner's record prose states them, so they stay beside ``DR0001_TARGETS_PROSE``.
+The measurement levels -- the lockout crossing and the OUT-low proxy both paths
+share are ``uvlo_levels.py``'s (issue #744); the standalone runner still times
+response from each corner's own measured falling trip while KLT uses the fixed
+``FALLING_TYP`` here -- and the drive-rail bounds (spec/gate-driver.md Sec.3)
+are *how* each path measures and *what rail* it asserts, not UVLO targets.
 """
 
+#: DR-0001 Decision 4, falling (turn-off) trip voltage: typical value, volts.
+#: Rendered into ``run_uvlo_trip.py``'s target paragraph and used as the fixed
+#: KLT response trigger (``klt/gen_requests.py``'s ``RESPONSE_TRIG_V``); the
+#: standalone runner's ``extract_response()`` still times from each corner's
+#: own measured falling trip.
+FALLING_TYP: float = 3.6
 #: DR-0001 Decision 4, falling (turn-off) trip voltage: worst-case corner
 #: range, volts, as ``(low, high)``.
 FALLING_RANGE: tuple[float, float] = (3.3, 3.9)
