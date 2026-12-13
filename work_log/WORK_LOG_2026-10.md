@@ -2,6 +2,10 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-13
+
+- **PR #296**: chore(loom): drop onIdle [auditor] — follow the fleet idle-role setting
+
 ### 2026-10-09
 
 - **PR #292**: README: status refresh, spec table, reproduction steps; attest T1 item 10 (#289)
