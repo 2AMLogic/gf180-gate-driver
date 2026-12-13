@@ -43,9 +43,11 @@ REPO_ROOT = HERE.parents[2]
 UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
 
 TARGET_TEMP_C = -40.0
-SF_DRIVE_POINTS = ((2.97, 4.5), (3.3, 5.0))
-SS_DRIVE_POINTS = ((2.97, 4.5),)
-UVLO_PROCESSES = ("sf", "ss")
+OPERATING_POINTS = (
+    ("sf", 2.97, 4.5),
+    ("ss", 2.97, 4.5),
+    ("sf", 3.3, 5.0),
+)
 TIMING_ROWS = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s")
 REQUIRED_DRIVE_PROBES = ("uvlo_lockout_at_in_high", "uvlo_vout_at_in_high_v")
 # Repo-scoped netlist closure each input slot must record. Hash closure alone
@@ -85,6 +87,21 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1 << 16), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _drive_points_for(process: str) -> tuple[tuple[float, float], ...]:
+    points = tuple(
+        dict.fromkeys(
+            (vlogic, vdrv) for proc, vlogic, vdrv in OPERATING_POINTS if proc == process
+        )
+    )
+    if not points:
+        raise ValueError(f"no operating points configured for process {process!r}")
+    return points
+
+
+def _uvlo_processes() -> tuple[str, ...]:
+    return tuple(dict.fromkeys(proc for proc, _, _ in OPERATING_POINTS))
 
 
 def _select_process(
@@ -209,62 +226,57 @@ def generate(
     _validate_drive_measurements(nominal_main, ss_cold_low)
     _validate_uvlo_trip_measurements(uvlo_trip)
 
-    sf_req = copy.deepcopy(nominal_main)
-    sf_req["netlist"] = os.path.relpath(core_klt / nominal_main["netlist"], outdir)
-    sf_req["corners"] = {
-        "process": _select_process(
-            nominal_main["corners"]["process"], ("sf",), "request-nominal-main.json"
+    drive_sources = (
+        ("sf", nominal_main, "request-nominal-main.json", "request-drive-sf-cold.json"),
+        (
+            "ss",
+            ss_cold_low,
+            "request-nominal-ss-cold-low.json",
+            "request-drive-ss-cold-low.json",
         ),
-        "temperature_c": _select_temperature(
-            nominal_main["corners"]["temperature_c"],
-            TARGET_TEMP_C,
-            "request-nominal-main.json",
-        ),
-        "supply_v": _select_tied_rails(
-            nominal_main["corners"]["supply_v"],
-            SF_DRIVE_POINTS,
-            "request-nominal-main.json",
-        ),
-    }
+    )
+    uvlo_processes = _uvlo_processes()
+    supported_processes = {proc for proc, _, _, _ in drive_sources}
+    unsupported = [proc for proc in uvlo_processes if proc not in supported_processes]
+    if unsupported:
+        raise ValueError(f"unsupported drive process(es) {unsupported}")
 
-    ss_req = copy.deepcopy(ss_cold_low)
-    ss_req["netlist"] = os.path.relpath(core_klt / ss_cold_low["netlist"], outdir)
-    ss_req["corners"] = {
-        "process": _select_process(
-            ss_cold_low["corners"]["process"],
-            ("ss",),
-            "request-nominal-ss-cold-low.json",
-        ),
-        "temperature_c": _select_temperature(
-            ss_cold_low["corners"]["temperature_c"],
-            TARGET_TEMP_C,
-            "request-nominal-ss-cold-low.json",
-        ),
-        "supply_v": _select_tied_rails(
-            ss_cold_low["corners"]["supply_v"],
-            SS_DRIVE_POINTS,
-            "request-nominal-ss-cold-low.json",
-        ),
-    }
+    payloads: list[tuple[str, dict[str, Any]]] = []
+    for proc, source_req, source_label, filename in drive_sources:
+        req = copy.deepcopy(source_req)
+        req["netlist"] = os.path.relpath(core_klt / source_req["netlist"], outdir)
+        req["corners"] = {
+            "process": _select_process(
+                source_req["corners"]["process"], (proc,), source_label
+            ),
+            "temperature_c": _select_temperature(
+                source_req["corners"]["temperature_c"],
+                TARGET_TEMP_C,
+                source_label,
+            ),
+            "supply_v": _select_tied_rails(
+                source_req["corners"]["supply_v"],
+                _drive_points_for(proc),
+                source_label,
+            ),
+        }
+        payloads.append((filename, req))
 
     trip_req = copy.deepcopy(uvlo_trip)
     trip_req["netlist"] = os.path.relpath(uvlo_klt / uvlo_trip["netlist"], outdir)
     trip_req["corners"] = {
         "process": _select_process(
-            uvlo_trip["corners"]["process"], UVLO_PROCESSES, "request-trip.json"
+            uvlo_trip["corners"]["process"], uvlo_processes, "request-trip.json"
         ),
         "temperature_c": _select_temperature(
             uvlo_trip["corners"]["temperature_c"], TARGET_TEMP_C, "request-trip.json"
         ),
     }
+    payloads.append(("request-uvlo-trip-cold.json", trip_req))
 
     outdir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
-    for filename, payload in (
-        ("request-drive-sf-cold.json", sf_req),
-        ("request-drive-ss-cold-low.json", ss_req),
-        ("request-uvlo-trip-cold.json", trip_req),
-    ):
+    for filename, payload in payloads:
         dest = outdir / filename
         dest.write_text(json.dumps(payload, indent=2) + "\n")
         written[filename] = dest
@@ -508,8 +520,17 @@ def analyze_run(
 def _analyze_cases(
     drive_sf: dict[str, Any], drive_ss: dict[str, Any], uvlo_trip: dict[str, Any]
 ) -> list[dict[str, Any]]:
+    drive_envelopes = {
+        "sf": drive_sf,
+        "ss": drive_ss,
+    }
+    uvlo_processes = _uvlo_processes()
+    unsupported = [proc for proc in uvlo_processes if proc not in drive_envelopes]
+    if unsupported:
+        raise ValueError(f"unsupported drive process(es) {unsupported}")
+
     trip_by_proc: dict[str, dict[str, float]] = {}
-    for proc in UVLO_PROCESSES:
+    for proc in uvlo_processes:
         corner = _find_corner(uvlo_trip, process=proc, temp_c=TARGET_TEMP_C)
         mm = _meas_map(corner)
         trip_by_proc[proc] = {
@@ -520,15 +541,10 @@ def _analyze_cases(
             "rising_status": mm["rising_trip_v"]["status"],
         }
 
-    specs = (
-        ("sf", 2.97, 4.5, drive_sf),
-        ("ss", 2.97, 4.5, drive_ss),
-        ("sf", 3.3, 5.0, drive_sf),
-    )
     cases: list[dict[str, Any]] = []
-    for proc, vlogic, vdrv, env_doc in specs:
+    for proc, vlogic, vdrv in OPERATING_POINTS:
         corner = _find_corner(
-            env_doc,
+            drive_envelopes[proc],
             process=proc,
             temp_c=TARGET_TEMP_C,
             vlogic=vlogic,
@@ -659,12 +675,12 @@ def render_markdown(
 
     if baseline is not None:
         base_cases = {
-            (c["process"], c["vsup_drv"]): c for c in baseline["cases"]
+            (c["process"], c["vsup_logic"], c["vsup_drv"]): c for c in baseline["cases"]
         }
         lines.append("")
         lines.append("Baseline deltas (replay minus 2026-10-28 committed envelopes):")
         for case in summary["cases"]:
-            ref = base_cases[(case["process"], case["vsup_drv"])]
+            ref = base_cases[(case["process"], case["vsup_logic"], case["vsup_drv"])]
             d_fall = (case["falling_trip_v"] - ref["falling_trip_v"]) * 1e3
             d_rise = (case["rising_trip_v"] - ref["rising_trip_v"]) * 1e3
             d_vout = (
