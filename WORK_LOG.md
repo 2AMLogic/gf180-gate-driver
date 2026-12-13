@@ -11,6 +11,11 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-13
+
+- **PR #806**: refactor(sim): share transient meas_card validation across UVLO and oxide-safety requests
+- **Issue #805** (closed): Share transient measurement validation between UVLO and oxide-safety requests
+
 ### 2026-12-10
 
 - **PR #801**: refactor(sim): reuse the manifest fixture for post-layout grading
@@ -477,8 +482,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 ### 2026-10-14
 
 - **Issue #251** (closed): README: embed the fleet burndown chart (one line)
-
-### 2026-10-13
-
-- **PR #296**: chore(loom): drop onIdle [auditor] — follow the fleet idle-role setting
 
