@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-13
 
+- **PR #811**: test: add three-point cold-lockout regression and live replay
+- **PR #815**: test(sim): stage the attribution inputs file by file, not by tree
+- **PR #810**: refactor(sim): share UVLO typical falling trip in uvlo_limits
+- **Issue #807** (closed): T1 item 5 — reproduce both cold lockouts against the current UVLO trip sweep
+- **Issue #813** (closed): Stage only the attribution test’s layout and netlist inputs
+- **Issue #809** (closed): Define the typical UVLO falling trip once for records and KLT
 - **PR #806**: refactor(sim): share transient meas_card validation across UVLO and oxide-safety requests
 - **Issue #805** (closed): Share transient measurement validation between UVLO and oxide-safety requests
 
