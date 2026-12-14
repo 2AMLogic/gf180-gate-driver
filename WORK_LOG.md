@@ -13,6 +13,14 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-13
 
+- **PR #818**: refactor(sim): use effective_limits in oxide-safety request generator
+- **PR #822**: refactor(sim): share cold-lockout operating points in replay script
+- **PR #817**: refactor(sim): check the default-key edit on one regeneration
+- **PR #819**: test(sim): check shared UVLO measurement levels by output
+- **Issue #816** (closed): Use the shared bound resolver for combined oxide-safety requests
+- **Issue #821** (closed): Share cold-lockout operating points between requests and reports
+- **Issue #814** (closed): Regenerate KLT requests once for the default process-set regression
+- **Issue #812** (closed): Test shared UVLO measurement levels through their outputs
 - **PR #811**: test: add three-point cold-lockout regression and live replay
 - **PR #815**: test(sim): stage the attribution inputs file by file, not by tree
 - **PR #810**: refactor(sim): share UVLO typical falling trip in uvlo_limits
@@ -484,8 +492,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 ### 2026-10-15
 
 - **PR #299**: Bump Repo Skills 0.19.5 -> 0.24.1
-
-### 2026-10-14
-
-- **Issue #251** (closed): README: embed the fleet burndown chart (one line)
 

@@ -5,12 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-13T07:13:36Z (snapshot; compare against live labels)_
+_Generated: 2026-12-14T07:28:29Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#803**: chore(loom): resync installed Loom to v0.20.125 *(held: champion critical-file hold)*
 
 ## Very Important
 
@@ -41,24 +41,18 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#702**: Link the root README to the graded signoff items and remove the stale breakdown
-- **#812**: Test shared UVLO measurement levels through their outputs
-- **#814**: Regenerate KLT requests once for the default process-set regression
-- **#816**: Use the shared bound resolver for combined oxide-safety requests
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
-- **#817**: refactor(sim): check the default-key edit on one regeneration
-- **#819**: test(sim): check shared UVLO measurement levels by output
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#803**: chore(loom): resync installed Loom to v0.20.125
-- **#818**: refactor(sim): use effective_limits in oxide-safety request generator — closes #816
+- **#803**: chore(loom): resync installed Loom to v0.20.125 *(held: champion critical-file hold)*
 
 ## Proposed
 
@@ -78,14 +72,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 3 |
-| Approved PRs awaiting merge | 2 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 1 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
