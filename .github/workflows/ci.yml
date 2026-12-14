@@ -194,7 +194,7 @@ jobs:
           set -euo pipefail
           dir=.loom/hooks/tests
           skip=()                       # none: a suite that cannot run here must self-skip with exit 0
-          expected=22                   # suites on disk; a resync that adds or drops one updates it
+          expected=23                   # suites on disk; a resync that adds or drops one updates it
           suites=("${dir}"/test-*.sh)
           [ "${#suites[@]}" -eq "${expected}" ] || { echo "FAIL: expected ${expected} suites, found ${#suites[@]}"; exit 1; }
           for name in "${skip[@]}"; do
