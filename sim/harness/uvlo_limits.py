@@ -10,7 +10,7 @@ module each carried its own literal copy:
 * ``uvlo-trip-verification/run_uvlo_trip.py`` -- the standalone ngspice
   runner, whose ``build_record()`` verdicts every corner against the three
   scored bounds and renders them alongside ``FALLING_TYP`` into the target
-  paragraph of the append-only record (``DR0001_TARGETS_PROSE``);
+  paragraph of the append-only record (``_dr0001_targets_prose()``);
 * ``uvlo-trip-verification/klt/gen_requests.py`` -- the ``klt sim`` request
   generator, which writes the scored bounds as the graded ``limits`` of the
   item-5 trip and response requests (and, through ``harness/klt_uvlo.py``'s
@@ -30,7 +30,8 @@ pull in ``pdk.py``, ``klt``, ngspice or a located PDK. Each range is a
 
 Deliberately not here: the other typical figures DR-0001 Decision 4 states
 (rising typ, hysteresis typ). Nothing is graded against those and only the
-runner's record prose states them, so they stay beside ``DR0001_TARGETS_PROSE``.
+runner's record prose states them, so they stay in ``run_uvlo_trip.py``, beside
+``_dr0001_targets_prose()``.
 The measurement levels -- the lockout crossing and the OUT-low proxy both paths
 share are ``uvlo_levels.py``'s (issue #744); the standalone runner still times
 response from each corner's own measured falling trip while KLT uses the fixed

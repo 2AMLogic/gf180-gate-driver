@@ -339,22 +339,36 @@ graded dead-init) beside the standalone extraction checks and the trip and
 response requests, while keeping the generator's fixed response trigger
 independent.
 
+Issue #829 replaced the last source-shape check in
+``UvloRecordProseRendersTheRatifiedTargets`` with an output one, on the ruling
+#796 and #812 made: the check located the DR-0001 target paragraph by the
+literal assignment ``DR0001_TARGETS_PROSE = (`` and its closing line, so an
+ordinary type annotation on that assignment failed CI while the rendered
+paragraph -- which the byte comparison pins -- was unchanged. The paragraph is
+now rendered by ``run_uvlo_trip.py``'s ``_dr0001_targets_prose()``, the
+function ``build_record`` calls, and the class edits each target on the runner
+and renders again: the rising and hysteresis typicals, either end of both trip
+ranges, and each of the response limit's two occurrences must move their own
+phrase and nothing else. The typical falling trip stays with
+``UvloTypicalFallingTripHasOneDefinition``'s edit of the shared module.
+
 Issue #831 retired the source scan #745's sweep-axis class closed with, on
-the same grounds: it located the literal ``SECTIONS = `` / ``TEMPS = ``
+the same ruling: it located the literal ``SECTIONS = `` / ``TEMPS = ``
 spelling in two modules and required the right-hand side to name
 ``harness/corners.py`` without a digit, and forbade either UVLO generator to
 assign an axis at all. A type annotation on the runner's ``TEMPS`` failed it
 while the value, every deck and every request stayed as they were, and a
 scan keyed on two assignment names cannot see a re-typed axis assigned under
-another name. ``UvloSweepAxesHaveOneDefinition`` now makes the one check that can tell an
-axis *read* off the harness from a re-typed copy that agrees with it today:
-a sandbox harness gets its default temperatures replaced and its ordered
-``mos`` set reversed, the standalone runner is loaded out of that tree with
-the campaign replaced, both UVLO generators run in it, and the runner's two
-campaign axes and every written request's grid are read back -- with the
-study's explicit ``tt`` / 27 C negative control keeping its single point.
-The identity and equality checks, the committed-byte comparison and the
-other UVLO classes stay, and hold the entry points to the one definition.
+another name. ``UvloSweepAxesHaveOneDefinition`` now makes the one check
+that can tell an axis *read* off the harness from a re-typed copy that
+agrees with it today: a sandbox harness gets its default temperatures
+replaced and its ordered ``mos`` set reversed, the standalone runner is
+loaded out of that tree with the campaign replaced, both UVLO generators run
+in it, and the runner's two campaign axes and every written request's grid
+are read back -- with the study's explicit ``tt`` / 27 C negative control
+keeping its single point. The identity and equality checks, the
+committed-byte comparison and the other UVLO classes stay, and hold the
+entry points to the one definition.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -1258,14 +1272,14 @@ class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
 
     def test_committed_outputs_carry_the_shared_typical_falling_trip(self) -> None:
         typ = self.limits.FALLING_TYP
-        self.assertIn(f"falling typ {typ:g}V", self.script.DR0001_TARGETS_PROSE)
+        self.assertIn(f"falling typ {typ:g}V", self.script._dr0001_targets_prose())
         response = json.loads((UVLO_KLT / "request-response.json").read_text())
         (spice,) = [m["spice"] for m in response["measurements"]]
         self.assertIn(f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1", spice)
 
     def test_editing_shared_falling_typ_moves_runner_prose_not_extraction(self) -> None:
         typ = self.limits.FALLING_TYP
-        committed_prose = self.script.DR0001_TARGETS_PROSE
+        committed_prose = self.script._dr0001_targets_prose()
         old_clause = f"falling typ {typ:g}V"
         new_clause = f"falling typ {self.PATCHED:g}V"
         self.assertEqual(committed_prose.count(old_clause), 1)
@@ -1276,7 +1290,7 @@ class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
 
         with mock.patch.object(self.limits, "FALLING_TYP", self.PATCHED):
             moved = _load_run_uvlo_trip()
-            moved_prose = moved.DR0001_TARGETS_PROSE
+            moved_prose = moved._dr0001_targets_prose()
             moved_resp = moved.extract_response(resp_log, corner_falling_v)
 
         self.assertEqual(moved_prose, committed_prose.replace(old_clause, new_clause))
@@ -2498,10 +2512,17 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
     append-only evidence.
 
     The paragraph is now rendered from those constants
-    (``DR0001_TARGETS_PROSE``), and this is the check that the rendering equals,
-    byte for byte, what the committed record already says. That equality is the
-    whole test the issue asks for: wiring the constants up must not reword cited
-    evidence by so much as a character.
+    (``_dr0001_targets_prose()``, the function ``build_record`` calls), and the
+    byte comparison is the check that the rendering equals, byte for byte, what
+    the committed record already says. That equality is the whole test the
+    issue asks for: wiring the constants up must not reword cited evidence by
+    so much as a character.
+
+    Issue #829: the class's other check used to read the paragraph's *source*
+    for a re-typed figure, locating the assignment by its literal text -- so an
+    ordinary type annotation failed CI while the rendered paragraph, pinned
+    below, was unchanged. It now edits each target on the runner and renders
+    again, the way #796 and #812 replaced their source scans.
 
     Pinned against the **newest** committed record rather than all of them: if
     DR-0001 is ever amended, the constants change, a fresh run supersedes, and
@@ -2535,7 +2556,7 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
             f"once (found {len(committed)} lines starting {prefix!r})",
         )
         self.assertEqual(
-            self.script.DR0001_TARGETS_PROSE,
+            self.script._dr0001_targets_prose(),
             committed[0],
             "run_uvlo_trip.py no longer renders the DR-0001 Decision 4/5 paragraph "
             f"as {record.name} states it. Either the rendering regressed (fix the "
@@ -2545,38 +2566,76 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
             "superseding record is what this pins against.",
         )
 
-    def test_prose_source_re_types_none_of_the_ratified_figures(self) -> None:
-        """No ratified figure is written as a literal inside the paragraph.
+    def test_editing_a_target_moves_only_its_own_phrases(self) -> None:
+        """Each ratified figure in the paragraph is read off its constant.
 
         Guards the direction the byte comparison cannot: an edit that re-typed
-        ``3.6V`` back into the f-string would still equal the committed record
-        today, and would still be the second source of truth this issue exists
-        to remove. So this asserts over the *source* of the assignment, where a
-        re-typed figure is visible and an interpolated one is not.
-        """
-        source = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
-        _, _, after = source.partition("DR0001_TARGETS_PROSE = (")
-        block, closed, _ = after.partition("\n)\n")
-        self.assertTrue(closed, "could not locate the DR0001_TARGETS_PROSE assignment")
+        ``3.9V`` back into the paragraph would still equal the committed record
+        today, and would still be the second source of truth issue #454 exists
+        to remove. So each target is changed on the runner and the paragraph
+        rendered again: the change must move every phrase stating that figure
+        -- the response limit is stated twice -- and nothing else. Checked by
+        output, as #796 and #812 did for the transient arguments and the
+        measurement levels: the paragraph's source is never read, so the
+        renderer may carry an annotation or any other spelling that renders the
+        same text.
 
+        Each phrase is derived from the runner's value, so the test follows a
+        later ratified amendment without an edit. The typical falling trip is
+        ``UvloTypicalFallingTripHasOneDefinition``'s: the runner binds it from
+        ``harness/uvlo_limits.py`` at import.
+        """
         s = self.script
+        committed = s._dr0001_targets_prose()
         falling_lo, falling_hi = s.FALLING_RANGE
         rising_lo, rising_hi = s.RISING_RANGE
-        for figure in (
-            f"{s.FALLING_TYP:g}V",
-            f"{s.RISING_TYP:g}V",
-            f"{s.HYST_TYP * 1e3:g}mV",
-            f"{s.RESPONSE_MAX_S * 1e9:g}ns",
-            f"{falling_lo:g}-{falling_hi:g}",
-            f"{rising_lo:g}-{rising_hi:g}",
-        ):
-            self.assertNotIn(
-                figure,
-                block,
-                f"{figure!r} is hard-coded in the DR0001_TARGETS_PROSE f-string; "
-                "interpolate the constant from the DR-0001 block instead so the "
-                "record prose cannot drift from what the verdict logic grades.",
-            )
+
+        def volts(value: float) -> str:
+            return f"{value:g}V"
+
+        def millivolts(value: float) -> str:
+            return f"{value * 1e3:g}mV"
+
+        def nanoseconds(value: float) -> str:
+            return f"{value * 1e9:g}ns"
+
+        def corner_range(bounds: tuple[float, float]) -> str:
+            low, high = bounds
+            return f"{low:g}-{high:g}V"
+
+        range_label = "worst-case corner range "
+        edits = (
+            ("RISING_TYP", s.RISING_TYP + 0.1, volts, "rising typ "),
+            ("HYST_TYP", s.HYST_TYP + 0.1, millivolts, "hysteresis typ "),
+            ("FALLING_RANGE", (falling_lo + 0.1, falling_hi), corner_range, range_label),
+            ("FALLING_RANGE", (falling_lo, falling_hi + 0.1), corner_range, range_label),
+            ("RISING_RANGE", (rising_lo + 0.1, rising_hi), corner_range, range_label),
+            ("RISING_RANGE", (rising_lo, rising_hi + 0.1), corner_range, range_label),
+            (
+                "RESPONSE_MAX_S",
+                s.RESPONSE_MAX_S + 100e-9,
+                nanoseconds,
+                "response time < ",
+                "response time is under ",
+            ),
+        )
+        for name, patched, figure, *labels in edits:
+            original = getattr(s, name)
+            old, new = figure(original), figure(patched)
+            with self.subTest(target=name, original=original, patched=patched):
+                expected = committed
+                for label in labels:
+                    self.assertEqual(committed.count(label + old), 1, label + old)
+                    expected = expected.replace(label + old, label + new)
+                with mock.patch.object(s, name, patched):
+                    self.assertEqual(
+                        s._dr0001_targets_prose(),
+                        expected,
+                        f"editing {name} from {original!r} to {patched!r} did not move "
+                        f"{[label + old for label in labels]} to {new} and nothing else: "
+                        "a figure left behind is re-typed in the paragraph instead of "
+                        "read off the constant",
+                    )
 
 
 class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
