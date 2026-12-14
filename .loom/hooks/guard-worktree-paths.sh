@@ -56,7 +56,7 @@
 # through a symlinked ancestor (the common case for `/tmp` on macOS, which is a
 # symlink to `/private/tmp`) never string-matches and the deny silently misses.
 MAIN_ROOT="$(CDPATH='' cd -- "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd -P)" || \
-MAIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd -P 2>/dev/null || echo ".")"
+MAIN_ROOT="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd -P 2>/dev/null || echo ".")"
 # ...and the LOGICAL spelling of the same root (symlinks intact). Both are kept
 # because the canonicalization of the TARGET path degrades to lexical
 # normalization on a host without python3/GNU realpath (or an install that
