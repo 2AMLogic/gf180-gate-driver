@@ -393,6 +393,22 @@ copy, as ``UvloTypicalFallingTripHasOneDefinition`` appends its
 every UVLO request's grid, and every unsharded request's process,
 temperature and supply axes.
 
+Issue #832 retired the two source-shape checks that #778's schematic class
+opened with, on the operator's ruling: that the item-5, PEX and attribution
+CLIs bind ``schematic_request`` / ``pex_measurements`` / ``manifest`` as the
+shared module's own objects, and that none of their sources defines a builder,
+loads a module by file path, imports the item-5 CLI or puts its directory on
+the import path. An attribution CLI that imported the filter under a private
+name and forwarded to it from a local function emitted identical controls yet
+failed both -- the identity check on the wrapper, the scan on the ``def`` --
+and the scan could not see a sibling load made through ``runpy``.
+``SchematicDriveGeneratorsShareTheHarnessBuilder`` now holds the bench to the
+one builder from what the CLIs write: the seven shards and the PEX pair are
+the shared builder over their corners, the attribution controls are too
+(``GeneratorsReproduceCommittedRequests``, #792), and the attribution entry
+point regenerates from a tree holding no item-5 CLI -- which is what refuses a
+dependency on that script, however it is loaded.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -679,23 +695,6 @@ def _load_oxide_safety_generator():
         SIM / "level-shifter-oxide-safety-postlayout" / "klt" / "gen_requests.py",
         "oxide_safety_gen_for_test",
     )
-
-
-def _load_core_klt_cli(filename: str):
-    """Import one of the schematic drive bench's CLIs by path, fresh.
-
-    ``filename`` is relative to ``CORE_KLT``: ``gen_requests.py`` (the item-5
-    shards), ``pex/gen_pex_requests.py`` or ``gen_attribution_requests.py`` --
-    the three CLIs ``SchematicDriveGeneratorsShareTheHarnessBuilder`` loads
-    in-process to compare the names they bind with ``harness.klt_drive``'s own
-    objects. Their ``klt/`` directory is not a package and the ``gen_requests``
-    basename is shared with the other generators, so each is loaded under a
-    module name of its own. All three are stdlib-only at import time -- the
-    attribution CLI's layout module needs nothing but the standard library --
-    so this stays a PDK-free test.
-    """
-    stem = pathlib.Path(filename).stem
-    return _load_by_path(CORE_KLT / filename, f"core_klt_{stem}_for_test")
 
 
 def _load_harness_uvlo_limits():
@@ -3535,23 +3534,30 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
     The committed-byte comparison runs the PEX generator from a sandbox
     holding the harness, its manifest and its own script alone, which is what
-    refuses that import. This class pins what those bytes cannot show: that
-    the builder and filter each CLI binds *is* the shared module's own object
-    (a CLI that wrapped or re-implemented them would still reproduce today's
-    bytes), that no CLI defines a builder or loads another generator, that
-    every committed schematic request -- the seven shards and the PEX pair --
-    is the shared builder over its corners, and that the attribution entry
-    point -- the one the byte comparison does not run -- regenerates from a
-    tree holding no item-5 CLI. The attribution controls are compared with
-    the same builder by ``GeneratorsReproduceCommittedRequests`` (issue #792),
-    on the one run of the entry point from the ordinary checkout.
+    refuses that import. This class holds the bench to the one builder from
+    what the CLIs write: every committed schematic request -- the seven shards
+    and the PEX pair -- is the shared builder over its corners, and the
+    attribution entry point -- the one the byte comparison does not run --
+    regenerates from a tree holding no item-5 CLI. The attribution controls are
+    compared with the same builder by ``GeneratorsReproduceCommittedRequests``
+    (issue #792), on the one run of the entry point from the ordinary checkout.
+
+    Until #832 the class also pinned the form of the CLIs' calls, retired on
+    the operator's ruling: that the builder and filter each CLI binds *is* the
+    shared module's own object, and that no CLI's source defines a builder,
+    loads a module by file path, imports the item-5 CLI or puts its directory
+    on the import path. A CLI that imported the filter under a private name and
+    forwarded to it from a local function emitted the same bytes and failed
+    both, and the scan could not see a sibling load made through ``runpy``.
+    The byte comparisons and the isolated regeneration stay: the latter runs
+    the attribution CLI from a tree holding no item-5 CLI, so a dependency on
+    that script fails it however it is loaded.
     """
 
-    #: The bench's three CLIs, relative to ``CORE_KLT``.
+    #: The item-5 and attribution CLIs, relative to ``CORE_KLT``: the one the
+    #: attribution sandbox is staged with and without, and the one run there.
     ITEM5 = "gen_requests.py"
-    PEX = "pex/gen_pex_requests.py"
     ATTRIBUTION = "gen_attribution_requests.py"
-    CLIS = (ITEM5, PEX, ATTRIBUTION)
 
     # The item-5 shards, typed out on purpose: the expected corners must not
     # be read off the CLI under test. Rail points are (logic V, drive V).
@@ -3606,7 +3612,6 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.klt_drive = _load_harness_klt_drive()
         cls.tb = cls.klt_drive.manifest(CORE_KLT)
-        cls.cli = {name: _load_core_klt_cli(name) for name in cls.CLIS}
 
     @staticmethod
     def _rendered(request) -> bytes:
@@ -3624,60 +3629,6 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
             tier,
             overrides=overrides,
         )
-
-    def test_each_cli_binds_the_shared_helpers(self) -> None:
-        """``is``: a CLI that wrapped or re-implemented the builder or the
-        probe filter would still reproduce today's bytes."""
-        self.assertIs(
-            self.cli[self.ITEM5].schematic_request,
-            self.klt_drive.schematic_request,
-            "gen_requests.py's schematic_request is not harness/klt_drive.py's "
-            "own builder; import it rather than defining or wrapping it",
-        )
-        self.assertIs(self.cli[self.ITEM5].manifest, self.klt_drive.manifest)
-        self.assertIs(
-            self.cli[self.PEX].klt_drive,
-            self.klt_drive,
-            "pex/gen_pex_requests.py does not import harness/klt_drive.py itself",
-        )
-        attribution = self.cli[self.ATTRIBUTION]
-        self.assertIs(attribution.schematic_request, self.klt_drive.schematic_request)
-        self.assertIs(attribution.pex_measurements, self.klt_drive.pex_measurements)
-        self.assertIs(attribution.manifest, self.klt_drive.manifest)
-
-    def test_no_cli_builds_a_request_of_its_own_or_loads_another_generator(
-        self,
-    ) -> None:
-        """Asserted over the source: the request is assembled in one place.
-
-        The byte comparison holds that only while the committed bytes stand
-        still, and the attribution controls are not committed at all: a CLI
-        that went back to building its own requests -- or to importing the
-        item-5 CLI for the builder -- would reproduce them exactly.
-        """
-        for name in self.CLIS:
-            source = (CORE_KLT / name).read_text()
-            for pattern, does in (
-                (
-                    r"(?m)^\s*def (schematic_measurements|schematic_request"
-                    r"|measurements|request|pex_measurements)\(",
-                    "builds a request of its own",
-                ),
-                (r"\bimportlib\b", "loads a module by file path"),
-                (
-                    r"(?m)^\s*(?:from|import)\s+gen_requests\b",
-                    "imports the item-5 CLI",
-                ),
-                (
-                    r"sys\.path\.insert\([^)\n]*HERE\.parent\b",
-                    "puts the item-5 CLI's directory on the import path",
-                ),
-            ):
-                self.assertIsNone(
-                    re.search(pattern, source),
-                    f"{name} {does}; the schematic drive request is "
-                    "harness/klt_drive.py's to assemble",
-                )
 
     def test_every_committed_shard_is_the_shared_builder_over_its_corners(
         self,
