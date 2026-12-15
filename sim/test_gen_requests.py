@@ -179,16 +179,10 @@ and ``gen_attribution_requests.py`` imported the builder and the probe filter
 from that CLI out of the script directory, so the #424 breakage was one item-5
 signature change away from repeating, and the byte comparison's sandbox
 copied the CLI in as its last sibling exception. The schematic request builder
-and the PEX probe filter now live in ``harness/klt_drive.py``
-(``schematic_request``, ``pex_measurements``); all three CLIs import them
-directly and pass the schematic bench's manifest, the sibling allowlist is
-gone, and ``SchematicDriveGeneratorsShareTheHarnessBuilder`` pins what the
-bytes cannot show: the CLIs bind the shared helpers and none imports the
-item-5 CLI, every committed schematic request is the shared builder over its
-corners, and that the attribution entry point regenerates from a tree holding
-no item-5 CLI. The PEX entry point's own run from such a tree is the byte
-comparison's (issue #783), from a sandbox holding the harness, its manifest
-and the PEX script alone.
+(``schematic_request``) and PEX probe filter (``pex_measurements``) now live
+in ``harness/klt_drive.py``. The committed-byte comparison runs the PEX
+generator with its harness and manifest in a sandbox without the item-5 CLI
+(#783).
 
 Issue #781 did the same for the oxide-safety requests' `wave` step, the one
 transient command #761 left typed out: the step-based facet takes its
@@ -393,21 +387,25 @@ copy, as ``UvloTypicalFallingTripHasOneDefinition`` appends its
 every UVLO request's grid, and every unsharded request's process,
 temperature and supply axes.
 
-Issue #832 retired the two source-shape checks that #778's schematic class
-opened with, on the operator's ruling: that the item-5, PEX and attribution
-CLIs bind ``schematic_request`` / ``pex_measurements`` / ``manifest`` as the
-shared module's own objects, and that none of their sources defines a builder,
-loads a module by file path, imports the item-5 CLI or puts its directory on
-the import path. An attribution CLI that imported the filter under a private
-name and forwarded to it from a local function emitted identical controls yet
-failed both -- the identity check on the wrapper, the scan on the ``def`` --
-and the scan could not see a sibling load made through ``runpy``.
-``SchematicDriveGeneratorsShareTheHarnessBuilder`` now holds the bench to the
-one builder from what the CLIs write: the seven shards and the PEX pair are
-the shared builder over their corners, the attribution controls are too
-(``GeneratorsReproduceCommittedRequests``, #792), and the attribution entry
-point regenerates from a tree holding no item-5 CLI -- which is what refuses a
-dependency on that script, however it is loaded.
+Issue #824 retired the two structural tests that #760's drive class opened
+with, on the operator's ruling: that both post-layout CLIs bind
+``write_requests`` -- and the with-UVLO CLI its ``uvlo_probes`` -- as the
+shared module's own objects, and that neither CLI's source defines a
+``measurements`` / ``request`` / ``write_requests`` function or mentions
+``importlib``. A with-UVLO CLI that imported the harness by name and
+delegated through a forwarding function reproduced every request byte yet
+failed both. The isolated CLI regeneration already refuses a CLI that
+reaches for its sibling's script, the builder comparison holds every
+committed request to ``harness.klt_drive.request()`` byte for byte, the
+probe order and bounds check holds the with-UVLO rows to their manifest,
+and ``PostlayoutDriveClisReadTheirManifestOnce`` (#793) fails a second
+manifest read; the class's in-process CLI loader went with the two tests.
+
+After #832, ``SchematicDriveGeneratorsShareTheHarnessBuilder`` compares the
+seven committed item-5 shards and both PEX requests with the shared builder's
+output. It also verifies that attribution generates identical files with and
+without the item-5 CLI. ``GeneratorsReproduceCommittedRequests`` compares the
+attribution requests with the builder's output (#792).
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -675,14 +673,6 @@ def _load_run_uvlo_trip():
     )
 
 
-def _load_postlayout_drive_generator(slug: str):
-    """The post-layout drive CLI ``sim/<slug>/klt/gen_requests.py``, for
-    ``slug`` one of ``POSTLAYOUT_DRIVE_FACETS``."""
-    return _load_by_path(
-        SIM / slug / "klt" / "gen_requests.py", "postlayout_drive_gen_for_test"
-    )
-
-
 def _load_oxide_safety_generator():
     """Import the oxide-safety postlayout CLI by path, fresh.
 
@@ -729,9 +719,7 @@ def _load_harness_klt_uvlo():
 
 
 def _load_harness_klt_drive():
-    """The CLIs bind ``write_requests`` from this object, the one
-    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` compares their names
-    against."""
+    """Load the shared drive module used to build expected requests."""
     return _load_harness("klt_drive")
 
 
@@ -3283,14 +3271,23 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
     The committed-byte comparison runs each CLI from a sandbox holding the
     harness, its manifest and its own script alone, which is what refuses a
-    by-path load. This class pins what those bytes cannot show: that the
-    ``write_requests`` both CLIs bind *is* the shared module's own object (a
-    CLI that wrapped or re-implemented the writer would still reproduce
-    today's bytes), that neither CLI assembles a request itself, and that
-    every committed request is the shared builder over its body -- the plain
+    by-path load, and the manifest-edit classes read every bound, probe and
+    transient command of a request back to a manifest. This class holds every
+    committed request to the shared builder over its body -- the plain
     facet's four over the base rows alone, the with-UVLO facet's four with the
     three 200 ns probes appended after them, at the bounds of its own
     manifest.
+
+    Issue #824 retired the two structural checks the class opened with, on
+    the operator's ruling: that the ``write_requests`` both CLIs bind *is*
+    the shared module's own object, as is the with-UVLO CLI's
+    ``uvlo_probes``, and that neither CLI's source defines a
+    ``measurements`` / ``request`` / ``write_requests`` function or mentions
+    ``importlib``. A CLI that imported the harness by name and delegated
+    through a forwarding function reproduced every request byte yet failed
+    both. The isolated regeneration, the builder comparison and the probe
+    order and bounds checks stay, and hold the two CLIs to the one builder
+    from what they write.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -3301,51 +3298,11 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.klt_drive = _load_harness_klt_drive()
-        cls.drive = _load_postlayout_drive_generator(cls.DRIVE)
-        cls.uvlo = _load_postlayout_drive_generator(cls.UVLO)
 
     @staticmethod
     def _rendered(request) -> bytes:
         """A request as its generator writes it: the committed bytes' shape."""
         return (json.dumps(request, indent=2) + "\n").encode()
-
-    def test_both_clis_bind_the_shared_writer(self) -> None:
-        """``is``: a CLI that wrapped or re-implemented ``write_requests`` --
-        or re-typed the UVLO probes it appends -- would still reproduce
-        today's bytes."""
-        for label, module in (
-            (self.DRIVE, self.drive),
-            (self.UVLO, self.uvlo),
-        ):
-            self.assertIs(
-                module.write_requests,
-                self.klt_drive.write_requests,
-                f"{label}'s write_requests is not harness/klt_drive.py's own "
-                "writer; import it rather than defining or wrapping it",
-            )
-        self.assertIs(self.uvlo.uvlo_probes, self.klt_drive.uvlo_probes)
-
-    def test_neither_cli_assembles_a_request_of_its_own(self) -> None:
-        """Asserted over the source: the assembly lives in one place.
-
-        The byte comparison holds that only while the committed bytes stand
-        still; a CLI that went back to building its own requests -- or to
-        loading its sibling by file path -- would reproduce them exactly.
-        """
-        for slug in (self.DRIVE, self.UVLO):
-            source = (SIM / slug / "klt" / "gen_requests.py").read_text()
-            for pattern, does in (
-                (
-                    r"(?m)^\s*def (measurements|request|write_requests)\(",
-                    "builds a request of its own",
-                ),
-                (r"\bimportlib\b", "loads a module by file path"),
-            ):
-                self.assertIsNone(
-                    re.search(pattern, source),
-                    f"{slug}/klt/gen_requests.py {does}; the post-layout drive "
-                    "request is harness/klt_drive.py's to assemble",
-                )
 
     def test_every_committed_request_is_the_shared_builder_over_its_body(
         self,
@@ -3403,16 +3360,16 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
     """Each post-layout drive CLI parses its tb.json once per run (#793).
 
-    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` pins that both CLIs
-    write through the harness's one writer, and the manifest-edit classes
-    read every bound, probe command and transient command of a request back
-    to a manifest -- but none of them says how many times one run reads that
-    manifest to feed the writer. Until #793 the with-UVLO CLI read its
-    ``testbench/tb.json`` once itself, for its three probe rows (#784), and
-    ``write_requests`` reopened the same file for the transient command
-    (#761) and the bounds (#686). A manifest saved between the two reads
-    produced four valid-looking requests that each mixed two revisions of
-    the testbench: the probes of the first read, the sweep duration of the
+    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds both CLIs'
+    committed requests to the harness's one builder, and the manifest-edit
+    classes read every bound, probe command and transient command of a
+    request back to a manifest -- but none of them says how many times one
+    run reads that manifest to feed the writer. Until #793 the with-UVLO CLI
+    read its ``testbench/tb.json`` once itself, for its three probe rows
+    (#784), and ``write_requests`` reopened the same file for the transient
+    command (#761) and the bounds (#686). A manifest saved between the two
+    reads produced four valid-looking requests that each mixed two revisions
+    of the testbench: the probes of the first read, the sweep duration of the
     second. The writer now takes the manifest its caller parsed, so these
     tests load each CLI under a loader that returns a later revision of the
     manifest on a second call and read the requests back.
@@ -3516,42 +3473,11 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
 
 
 class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
-    """The schematic drive CLIs build requests through one harness builder (#778).
+    """Compare schematic drive requests and check attribution in isolation.
 
-    ``pex/gen_pex_requests.py`` reached the schematic request builder and the
-    PEX probe filter through the item-5 CLI, ``../gen_requests.py``, imported
-    as a module by putting its directory on ``sys.path``, and
-    ``gen_attribution_requests.py`` imported both names from that CLI out of
-    the script directory. The item-5 CLI's signature and imports were thereby
-    part of item-7 regeneration -- the #424 breakage, one change away from
-    repeating -- and the byte comparison's sandbox copied the CLI beside the
-    PEX generator as its last sibling exception.
-
-    The builder and the filter now live in ``harness/klt_drive.py``
-    (``schematic_request``, ``pex_measurements``): the item-5 CLI calls the
-    builder with its seven shard selections, and both item-7 CLIs import it
-    directly and pass the schematic bench's own manifest.
-
-    The committed-byte comparison runs the PEX generator from a sandbox
-    holding the harness, its manifest and its own script alone, which is what
-    refuses that import. This class holds the bench to the one builder from
-    what the CLIs write: every committed schematic request -- the seven shards
-    and the PEX pair -- is the shared builder over its corners, and the
-    attribution entry point -- the one the byte comparison does not run --
-    regenerates from a tree holding no item-5 CLI. The attribution controls are
-    compared with the same builder by ``GeneratorsReproduceCommittedRequests``
-    (issue #792), on the one run of the entry point from the ordinary checkout.
-
-    Until #832 the class also pinned the form of the CLIs' calls, retired on
-    the operator's ruling: that the builder and filter each CLI binds *is* the
-    shared module's own object, and that no CLI's source defines a builder,
-    loads a module by file path, imports the item-5 CLI or puts its directory
-    on the import path. A CLI that imported the filter under a private name and
-    forwarded to it from a local function emitted the same bytes and failed
-    both, and the scan could not see a sibling load made through ``runpy``.
-    The byte comparisons and the isolated regeneration stay: the latter runs
-    the attribution CLI from a tree holding no item-5 CLI, so a dependency on
-    that script fails it however it is loaded.
+    Each committed item-5 shard and PEX request must match the shared builder's
+    output byte for byte at its specified corners. The attribution CLI must
+    produce the same nine files in sandboxes with and without the item-5 CLI.
     """
 
     #: The item-5 and attribution CLIs, relative to ``CORE_KLT``: the one the
