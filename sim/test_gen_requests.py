@@ -2846,6 +2846,18 @@ class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
                     self.assertIn("historical", line.lower(), line)
 
 
+# Preserve double-quoted text when stripping an ngspice end-of-line comment.
+# A dollar sign starts a comment at the start of a field.
+_SPICE_INLINE_COMMENT_RE = re.compile(r'("[^"]*")|(?:;|//|(?:^|[\s,])\$).*')
+_OPTIONS_CARD_RE = re.compile(r"(?i)^\.options?\b")
+# ngspice honors the option after whitespace, or after one comma that directly
+# follows a token. A comma after whitespace, a doubled comma, or a comma
+# straight after the directive leaves the default in force (ngspice 47).
+_RELTOL_ASSIGNMENT_RE = re.compile(
+    r"(?i)(?:(?<=\s)|(?<=[^\s,],))reltol\s*=\s*([^\s,]+)"
+)
+
+
 class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     """The UVLO trip decks and their record run and disclose one ``reltol``.
 
@@ -2869,6 +2881,10 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     Issue #896: the record is ``SyntheticUvloRecord``'s, rendered over the
     passing grid the verdict and target classes use; the class had kept its
     own copy of the results and record metadata.
+
+    Issue #907: ``_tolerance_options`` counts ``reltol`` assignments on
+    ``.options`` cards only. It had matched every line mentioning ``reltol``,
+    so a comment documenting the default failed both decks over prose.
     """
 
     LINE_PREFIX = "  - Transient tolerance: reltol="
@@ -2885,7 +2901,42 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
 
     @staticmethod
     def _tolerance_options(deck: str) -> list[str]:
-        return [line for line in deck.splitlines() if "reltol" in line.lower()]
+        """Every ``reltol`` assignment on an ``.options`` card, one per setting.
+
+        Each setting is reported in canonical form (lower-case, no whitespace
+        around ``=``) and found on its own, so a second one sharing a
+        multi-option card is still counted.
+        """
+        cards: list[str] = []
+        continued = False
+        for raw_line in deck.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            # ngspice prefixes the next nonblank physical line with "+" before
+            # it interprets comments. Even a comment can consume a continuation.
+            if continued:
+                line = "+" + line
+            if line.startswith(("*", "$")):
+                continue
+            continued = line.endswith(r"\\")
+            line = line.removesuffix(r"\\")
+            if not line or line.startswith("//"):
+                continue
+            # A standalone semicolon ends the preceding card, even when its
+            # own text is empty after comment removal.
+            line = _SPICE_INLINE_COMMENT_RE.sub(r"\1", line)
+            if cards and line.startswith("+"):
+                cards[-1] += " " + line[1:]
+            else:
+                cards.append(line)
+
+        return [
+            f"reltol={value.lower()}"
+            for card in cards
+            if (directive := _OPTIONS_CARD_RE.match(card))
+            for value in _RELTOL_ASSIGNMENT_RE.findall(card[directive.end() :])
+        ]
 
     def _staged_decks(self) -> dict[str, str]:
         """Both decks ``_run_corner`` stages, read before the simulator call."""
@@ -2922,7 +2973,7 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
         """Each deck carries exactly one tolerance option; the record agrees."""
         self.assertEqual(
             {tag: self._tolerance_options(deck) for tag, deck in decks.items()},
-            {tag: [f".options reltol={value}"] for tag in ("hysteresis", "response")},
+            {tag: [f"reltol={value}"] for tag in ("hysteresis", "response")},
         )
         self.assertEqual(
             self._tolerance_line(body),
@@ -2966,6 +3017,154 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
             self._assert_convention(
                 self._staged_decks(), body, self.MOVED_VALUE, self.MOVED_SOURCE
             )
+
+    def test_the_matcher_counts_only_assignments_on_option_cards(self) -> None:
+        """Issue #907: prose and look-alike option names set nothing; a
+        second assignment is counted wherever on the card it sits."""
+        for case, lines, expected in (
+            (
+                "a comment documenting the default",
+                [".options reltol=1e-4", "* reltol=1e-4 is the harness default"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "option names that merely contain reltol",
+                [
+                    ".options reltol=1e-4",
+                    ".options xreltol=1e-3 reltol_scale=2 x-reltol=3e-4",
+                ],
+                ["reltol=1e-4"],
+            ),
+            (
+                "one setting among other options, spaced and mixed-case",
+                [".OPTIONS abstol=1e-9 RELTOL = 1e-4 itl4=50"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a mixed-case second setting on the same card",
+                [".options reltol=1e-4 abstol=1e-9 RELTOL = 2e-4"],
+                ["reltol=1e-4", "reltol=2e-4"],
+            ),
+            (
+                "a comma separating options",
+                [".options abstol=1e-9,reltol=1e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a comma after whitespace sets nothing",
+                [".options abstol=1e-9 ,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a comma straight after the directive sets nothing",
+                [".options,reltol=1e-4", ".option ,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a doubled comma sets nothing",
+                [".options abstol=1e-9,,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a comma opening a continuation sets nothing",
+                [".options abstol=1e-9", "+ ,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a comma followed by whitespace still sets it",
+                [".options abstol=1e-9 , reltol=1e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a second card",
+                [".options reltol=1e-4", ".OPTION RELTOL=2e-4"],
+                ["reltol=1e-4", "reltol=2e-4"],
+            ),
+            (
+                "a duplicate on a continued card",
+                [
+                    ".options reltol=1e-4",
+                    ".options abstol=1e-9 ; currents",
+                    "+ RELTOL = 7e-4",
+                ],
+                ["reltol=1e-4", "reltol=7e-4"],
+            ),
+            (
+                "a setting split across lines of one card",
+                [".option abstol=1e-9", "* solver settings", "+ reltol", "+ = 2e-4"],
+                ["reltol=2e-4"],
+            ),
+            (
+                "a continuation belongs to the preceding card",
+                [".options reltol=1e-4", ".param x=1", "+ reltol=7e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a semicolon on its own line ends the preceding card",
+                [".options abstol=1e-9", "; comment", "+ reltol=7e-4"],
+                [],
+            ),
+            (
+                "a duplicate after a trailing double backslash",
+                [".options reltol=1e-4", ".options abstol=1e-9 \\\\", "  RELTOL = 7e-4"],
+                ["reltol=1e-4", "reltol=7e-4"],
+            ),
+            (
+                "the sole setting on a backslash-continued line",
+                [".options abstol=1e-9 \\\\", "  reltol=1e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a single trailing backslash does not continue",
+                [".options abstol=1e-9 \\", "  reltol=1e-4"],
+                [],
+            ),
+            ("the card only in a comment", ["* .options reltol=1e-4"], []),
+            ("not an options card", [".param reltol=1e-4"], []),
+        ):
+            with self.subTest(case=case):
+                self.assertEqual(self._tolerance_options("\n".join(lines)), expected)
+
+    def test_inline_comments_end_at_the_physical_line(self) -> None:
+        for marker in (";", "$", "//"):
+            with self.subTest(marker=marker):
+                comment = f"{marker} expected reltol=3e-4"
+                self.assertEqual(
+                    self._tolerance_options(f".options abstol=1e-9 {comment}"), []
+                )
+                card = f".options reltol=1e-4 {comment}\n+ reltol=2e-4 {comment}"
+                self.assertEqual(
+                    self._tolerance_options(card), ["reltol=1e-4", "reltol=2e-4"]
+                )
+                quoted = f'.options solver_note="text {marker} text" reltol=1e-4'
+                self.assertEqual(self._tolerance_options(quoted), ["reltol=1e-4"])
+
+    def test_backslash_continuation_is_consumed_by_a_comment_line(self) -> None:
+        for marker in ("*", "$", "//", ";"):
+            with self.subTest(marker=marker):
+                comment = f"{marker} temperature for this corner"
+                deck = "\n".join([
+                    ".options reltol=1e-4",
+                    r".temp 27 \\",
+                    comment,
+                    ".options reltol=7e-4",
+                ])
+                self.assertEqual(
+                    self._tolerance_options(deck), ["reltol=1e-4", "reltol=7e-4"]
+                )
+                deck = "\n".join([r".options abstol=1e-9 \\", comment, "  reltol=1e-4"])
+                self.assertEqual(self._tolerance_options(deck), [])
+
+    def test_backslash_continuation_uses_the_physical_line_ending(self) -> None:
+        for marker in (";", "$", "//"):
+            comment = f"{marker} tolerances"
+            for line, expected in (
+                (rf".options abstol=1e-9 {comment} \\", ["reltol=1e-4", "reltol=7e-4"]),
+                (rf".options abstol=1e-9 \\ {comment}", ["reltol=1e-4"]),
+            ):
+                with self.subTest(line=line):
+                    deck = "\n".join([".options reltol=1e-4", line, "  RELTOL=7e-4"])
+                    self.assertEqual(self._tolerance_options(deck), expected)
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
