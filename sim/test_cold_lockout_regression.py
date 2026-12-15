@@ -399,6 +399,62 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
         self.assertIn("Replay uvlo_trip: wrong bench", proc.stdout)
         self.assertNotIn("Traceback", proc.stderr)
 
+    def test_report_rejects_malformed_closure_path_without_a_traceback(
+        self,
+    ) -> None:
+        body_path = (CORE_KLT / "body.spice").relative_to(REPO).as_posix()
+        for bad_path in ([body_path], {"path": body_path}):
+            for fmt in ("markdown", "json"):
+                with self.subTest(bad_path=bad_path, fmt=fmt):
+                    with tempfile.TemporaryDirectory() as tmp:
+                        envelope = json.loads(REPLAY_DRIVE_SF.read_text())
+                        for entry in envelope["environment"]["netlist_closure"]:
+                            if entry["path"] == body_path:
+                                entry["path"] = bad_path
+                        path = pathlib.Path(tmp) / "malformed-closure-envelope.json"
+                        path.write_text(json.dumps(envelope))
+
+                        proc = _run_report(output_format=fmt, **{"drive-sf": path})
+                        self.assertEqual(
+                            proc.returncode, 1, proc.stdout + proc.stderr
+                        )
+                        diagnostic = proc.stdout
+                        if fmt == "json":
+                            diagnostic = "\n".join(json.loads(proc.stdout)["errors"])
+                        self.assertIn(
+                            "Replay drive_sf: malformed closure entry", diagnostic
+                        )
+                        self.assertNotIn("Traceback", proc.stderr)
+                        self.assertNotIn("Baseline deltas", proc.stdout)
+
+    def test_report_keeps_reporting_well_formed_entries_beside_a_malformed_one(
+        self,
+    ) -> None:
+        body_path = (CORE_KLT / "body.spice").relative_to(REPO).as_posix()
+        ngspice_path = "sim/gate-driver-core-drive-with-uvlo/klt/design.ngspice"
+        with tempfile.TemporaryDirectory() as tmp:
+            envelope = json.loads(REPLAY_DRIVE_SF.read_text())
+            for entry in envelope["environment"]["netlist_closure"]:
+                if entry["path"] == body_path:
+                    entry["path"] = [body_path]
+                elif entry["path"] == ngspice_path:
+                    entry["sha256"] = "0" * 64
+            path = pathlib.Path(tmp) / "malformed-and-drifted-envelope.json"
+            path.write_text(json.dumps(envelope))
+
+            proc = _run_report(output_format="json", **{"drive-sf": path})
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            errors = json.loads(proc.stdout)["errors"]
+            for expected in (
+                "Replay drive_sf: wrong bench",
+                "Replay drive_sf: malformed closure entry",
+                f"Replay drive_sf: closure drift for {ngspice_path} (",
+            ):
+                self.assertTrue(
+                    any(error.startswith(expected) for error in errors),
+                    (expected, errors),
+                )
+
     def test_report_requires_all_or_none_of_the_baseline_inputs(self) -> None:
         options = ("baseline-drive-main", "baseline-drive-ss", "baseline-uvlo-trip")
         for count in (1, 2):
