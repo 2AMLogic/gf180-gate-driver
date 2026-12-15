@@ -147,10 +147,12 @@ def check_netlist_closure(envelope: dict, repo_root: Path) -> list[str]:
         target = repo_root / rel if isinstance(rel, str) else None
         if target is None or not target.is_file():
             failures.append(f"netlist_closure lists a file that does not exist: {rel!r}")
-        elif sha256_file(target) != f"sha256:{listed}":
+            continue
+        actual = sha256_file(target)
+        if actual != f"sha256:{listed}":
             failures.append(
                 f"netlist_closure: stale simulation input {rel} -- envelope simulated sha256:{listed} "
-                f"but the live file is {sha256_file(target)}; re-run the sim and refresh the envelope"
+                f"but the live file is {actual}; re-run the sim and refresh the envelope"
             )
     return failures
 
