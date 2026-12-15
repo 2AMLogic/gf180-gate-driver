@@ -387,50 +387,32 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
             self.assertEqual(ss_low["diagnosis"], "input_or_measurement_discrepancy")
             self.assertTrue(ss_low["absent_timing_not_failed"])
 
-    def test_detects_drifted_closure_hash(self) -> None:
-        mod = _load_module()
-        drive_main = json.loads(BASELINE_DRIVE_MAIN.read_text())
-        drive_ss = json.loads(BASELINE_DRIVE_SS.read_text())
-        uvlo_trip = json.loads(BASELINE_UVLO_TRIP.read_text())
-        drive_ss["environment"]["netlist_closure"][-1]["sha256"] = "0" * 64
-
-        with tempfile.TemporaryDirectory() as tmp:
-            p = pathlib.Path(tmp)
-            p_sf = p / "sf.json"
-            p_ss = p / "ss.json"
-            p_uvlo = p / "uvlo.json"
-            p_sf.write_text(json.dumps(drive_main))
-            p_ss.write_text(json.dumps(drive_ss))
-            p_uvlo.write_text(json.dumps(uvlo_trip))
-
-            summary = mod.analyze_run(
-                drive_sf_path=p_sf,
-                drive_ss_path=p_ss,
-                uvlo_trip_path=p_uvlo,
-                repo_root=REPO,
-            )
-            self.assertEqual(len(summary["closure_mismatches"]), 1)
-            self.assertIn(
-                "design/netlist/gate_driver_core.spice",
-                summary["closure_mismatches"][0],
-            )
-
     def test_report_rejects_closure_drift(self) -> None:
-        for option, source, label in (
-            ("drive-sf", REPLAY_DRIVE_SF, "Replay"),
-            ("baseline-drive-main", BASELINE_DRIVE_MAIN, "Baseline"),
+        body_path = (CORE_KLT / "body.spice").relative_to(REPO).as_posix()
+        dut_path = "design/netlist/gate_driver_core.spice"
+        for option, source, label, closure_path in (
+            ("drive-sf", REPLAY_DRIVE_SF, "Replay drive_sf", body_path),
+            ("baseline-drive-main", BASELINE_DRIVE_MAIN, "Baseline drive_sf", body_path),
+            ("baseline-drive-ss", BASELINE_DRIVE_SS, "Baseline drive_ss", dut_path),
         ):
             with self.subTest(option=option), tempfile.TemporaryDirectory() as tmp:
                 envelope = json.loads(source.read_text())
-                entry = envelope["environment"]["netlist_closure"][0]
-                entry["sha256"] = "0" * 64
+                closure = {
+                    entry["path"]: entry
+                    for entry in envelope["environment"]["netlist_closure"]
+                }
+                self.assertIn(closure_path, closure)
+                closure[closure_path]["sha256"] = "0" * 64
                 path = pathlib.Path(tmp) / "drifted-envelope.json"
                 path.write_text(json.dumps(envelope))
 
                 proc = _run_report(**{option: path})
                 self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-                self.assertIn(f"{label} drive_sf", proc.stdout)
-                self.assertIn(f"closure drift for {entry['path']}", proc.stdout)
+                drift = [
+                    line for line in proc.stdout.splitlines() if "closure drift" in line
+                ]
+                self.assertEqual(len(drift), 1, proc.stdout)
+                self.assertIn(f"{label}: closure drift for {closure_path} (", drift[0])
                 self.assertNotIn("Baseline deltas", proc.stdout)
 
     def test_report_rejects_envelope_from_a_different_bench(self) -> None:
