@@ -407,6 +407,21 @@ output. It also verifies that attribution generates identical files with and
 without the item-5 CLI. ``GeneratorsReproduceCommittedRequests`` compares the
 attribution requests with the builder's output (#792).
 
+Issue #835 retired the two structural checks #727's grading-limit class
+opened with, on the operator's ruling: that the runner's names are the shared
+module's own objects, and that no entry point's source re-types a bound -- a
+scan that located the literal ``FALLING_LIMITS = `` / ``RISING_LIMITS = `` /
+``RELEASE_FLOOR_V = `` spellings and required the first line of each to carry
+no digit. Annotating the derived mapping failed the scan while emitting
+identical requests, and a bound copied into a ``dict()`` call across several
+lines passed it. ``UvloGradingLimitsHaveOneDefinition`` now makes the one
+check that can tell a limit *read* off the harness from a stale copy that
+agrees with it today: editing each trip minimum, trip maximum and the
+response maximum independently fails its runner verdict on a passing
+synthetic corner. With all three limits patched together, the JSON written by
+both generators carries the edited trip windows, sign-off response maximum and
+study release floors. The test also checks those files with the committed limits.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1043,7 +1058,8 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
     Before that they were two sets of literals that agreed only because this
     class compared them. It stays as the byte-side half of the check -- read
     off the committed requests, which are what the sign-off grader actually
-    sees -- while ``UvloGradingLimitsHaveOneDefinition`` pins the import.
+    sees -- while ``UvloGradingLimitsHaveOneDefinition`` follows an edit to the
+    shared module through the runner's verdicts and both generators' limits.
 
     ``uvlo-reference-study/klt/gen_startup_requests.py`` (issue #556) grades the
     DR-0024 startup grid against the same ratified falling-trip floor, lockout
@@ -1143,114 +1159,161 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
 
 
 class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
-    """The runner and the KLT generator grade against the same three objects.
+    """The runner's verdicts and both generators' limits read one definition.
 
     Issue #727: ``run_uvlo_trip.py`` and ``klt/gen_requests.py`` each carried
     a literal copy of DR-0001's scored bounds and agreed only because
     ``UvloRequestsRestateTheHarnessScript`` compared the committed request
     bytes with the runner's constants -- a check that fires after the two
     sources have already diverged. Both now import ``harness/uvlo_limits.py``.
-    That class stays as the byte-side half; this one pins the structure: the
-    runner's names *are* the shared module's objects, the generator's requests
-    carry the shared values, and neither entry point re-types a bound. Since
-    issue #750 the klt-shaped ``limits`` dicts are ``harness/klt_uvlo.py``'s
-    (the shared trip builder both generators bind), so the source scan follows
-    them there, and the study's release floor is read off the shared module
-    too.
+    That class stays as the byte-side half; this one holds every use site to
+    the shared module from what it grades: the standalone runner's three
+    per-corner verdicts, the trip limits both generators' requests carry
+    (``harness/klt_uvlo.py``'s, the shared trip builder both bind since issue
+    #750), the sign-off response maximum and the reference study's release
+    floor.
+
+    Issue #835 retired the two structural checks the class opened with, on
+    the operator's ruling: that the runner's names *are* the shared module's
+    objects, and that no entry point's source re-types a bound -- a scan over
+    how ``klt_uvlo.py``'s ``FALLING_LIMITS`` / ``RISING_LIMITS`` and the
+    study's ``RELEASE_FLOOR_V`` are spelled. Annotating the derived mapping
+    failed the scan while emitting identical requests, and a bound copied into
+    a ``dict()`` call written across several lines passed it. As #796 and #812
+    did for the transient arguments and the measurement levels, the one
+    behavioural test that replaces them edits the shared limits and reads the
+    verdicts and the requests back -- the committed limits read off the same
+    use sites first, so the ratified figures stay held -- and is the one check
+    that can tell a limit *read* off the harness from a stale copy that agrees
+    with it today.
     """
 
-    GRADED = ("FALLING_RANGE", "RISING_RANGE", "RESPONSE_MAX_S")
-
+    # The generated JSON must reflect a change to both ends of each trip window
+    # as well as the response maximum.
+    PATCHED = {
+        "FALLING_RANGE": (3.7, 4.0),
+        "RISING_RANGE": (4.0, 4.3),
+        "RESPONSE_MAX_S": 100e-9,
+    }
+    # One synthetic corner: inside all three committed windows -- the figures
+    # ``UvloRecordStatesThisRunsVerdict`` renders -- so it passes as committed
+    # and fails on whichever limit is edited.
+    RESULT = {
+        "hysteresis": {"falling_v": 3.6, "rising_v": 3.9, "hysteresis_v": 0.3},
+        "response": {"response_s": 150e-9, "note": ""},
+    }
     @classmethod
     def setUpClass(cls) -> None:
         cls.limits = _load_harness_uvlo_limits()
         cls.uvlo = _load_harness_klt_uvlo()
         cls.script = _load_run_uvlo_trip()
-        cls.gen = _load_uvlo_trip_generator()
 
-    def test_runner_binds_the_shared_module(self) -> None:
-        """``is``, not ``==``: a re-typed ``3.3`` would compare equal."""
-        for name in self.GRADED:
-            self.assertIs(
-                getattr(self.script, name),
-                getattr(self.limits, name),
-                f"run_uvlo_trip.py's {name} is not harness/uvlo_limits.py's "
-                "own object; import it rather than defining it",
-            )
+    def _verdicts(self, script) -> dict:
+        """``build_record``'s per-metric verdict on the synthetic corner.
 
-    def test_generator_grades_with_the_shared_module(self) -> None:
-        falling_lo, falling_hi = self.limits.FALLING_RANGE
-        rising_lo, rising_hi = self.limits.RISING_RANGE
-        trip = {
-            m["name"]: m["limits"]
-            for m in self.gen.trip()["measurements"]
-            if "limits" in m
-        }
-        self.assertEqual(trip["falling_trip_v"], {"min": falling_lo, "max": falling_hi})
-        self.assertEqual(trip["rising_trip_v"], {"min": rising_lo, "max": rising_hi})
-        response = [m["limits"] for m in self.gen.response()["measurements"]]
-        self.assertEqual(response, [{"max": self.limits.RESPONSE_MAX_S}])
-
-    def test_no_entry_point_re_types_a_graded_bound(self) -> None:
-        """Asserted over the source, where a re-typed figure is visible.
-
-        At run time ``{"min": 3.3}`` and ``{"min": FALLING_RANGE[0]}`` are the
-        same float, so the two checks above cannot tell a derived bound from a
-        re-typed one that happens to agree today -- the second source of truth
-        this issue exists to remove.
+        The record needs a result at every corner of the runner's grid, so
+        the same one stands at each; one corner's verdicts are read.
         """
-        runner = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
-        self.assertIsNone(
-            re.search(r"(?m)^\s*(?:FALLING_RANGE|RISING_RANGE|RESPONSE_MAX_S)\s*=", runner),
-            "run_uvlo_trip.py assigns a graded bound of its own; it is "
-            "harness/uvlo_limits.py's to define",
+        results = {
+            (section, temp): self.RESULT
+            for section in script.SECTIONS
+            for temp in script.TEMPS
+        }
+        _, verdicts = script.build_record(
+            "20260102-030405-abcdef0",
+            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
+            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
+            "ngspice-47 : fake",
+            results,
         )
-        generator = (UVLO_KLT / "gen_requests.py").read_text()
-        study = (STARTUP_KLT / "gen_startup_requests.py").read_text()
-        shared = (SIM / "harness" / "klt_uvlo.py").read_text()
-        for name in ("FALLING_LIMITS", "RISING_LIMITS"):
-            _, sep, after = shared.partition(f"{name} = ")
-            self.assertTrue(sep, f"could not locate the {name} assignment")
-            self.assertIsNone(
-                re.search(r"(?<!\[)\d", after.partition("\n")[0]),
-                f"{name} re-types a bound; derive it from harness/uvlo_limits.py",
-            )
-            # The generators bind the shared builder; neither keeps a copy.
-            for label, source in (
-                ("klt/gen_requests.py", generator),
-                ("klt/gen_startup_requests.py", study),
-            ):
-                self.assertIsNone(
-                    re.search(rf"(?m)^\s*{name}\s*=", source),
-                    f"{label} assigns {name} of its own; it is "
-                    "harness/klt_uvlo.py's, derived from harness/uvlo_limits.py",
-                )
-        # The trip rows' limits dicts live in the shared builder; the response
-        # row's stay in the generator. Scan both.
-        for label, source in (
-            ("klt/gen_requests.py", generator),
-            ("harness/klt_uvlo.py", shared),
+        return verdicts[(script.SECTIONS[0], script.TEMPS[0])]
+
+    def _assert_written_limits(self, limits) -> None:
+        """Read the graded limits from the files each generator's main writes."""
+        falling_min, falling_max = limits.FALLING_RANGE
+        rising_min, rising_max = limits.RISING_RANGE
+        trip = {
+            "falling_trip_v": {"min": falling_min, "max": falling_max},
+            "rising_trip_v": {"min": rising_min, "max": rising_max},
+        }
+        signoff = {
+            "request-trip.json": trip,
+            "request-response.json": {"response_s": {"max": limits.RESPONSE_MAX_S}},
+        }
+        study = {
+            "request-trip.json": trip,
+            "request-bandgap-trip.json": trip,
+            "request-bandgap-pdk-r-trip.json": trip,
+            "request-bandgap-pdk-r-trip-mc0.json": trip,
+            "request-startup-ramp-slow.json": {"release_v": {"min": falling_min}},
+            "request-startup-brownout.json": {"rerelease_v": {"min": falling_min}},
+        }
+        for generator, requests in (
+            (_load_uvlo_trip_generator(), signoff),
+            (_load_startup_generator(), study),
         ):
-            self.assertIsNone(
-                re.search(r'"limits"\s*:\s*\{[^}]*\d', source),
-                f"{label}: a measurement's limits re-type a bound; read it "
-                "from harness/uvlo_limits.py",
-            )
-        # The study's release floor is the falling-trip window's own floor.
-        _, sep, after = study.partition("RELEASE_FLOOR_V = ")
-        self.assertTrue(sep, "could not locate the study's RELEASE_FLOOR_V assignment")
-        floor = after.partition("\n")[0]
-        self.assertIn(
-            "FALLING_RANGE",
-            floor,
-            "the study's release floor does not read harness/uvlo_limits.py; "
-            "it is the falling-trip window's to define",
+            with tempfile.TemporaryDirectory() as tmpdir:
+                output = pathlib.Path(tmpdir)
+                with mock.patch.object(generator, "HERE", output):
+                    generator.main()
+                for filename, expected in requests.items():
+                    with self.subTest(generator=generator.__name__, request=filename):
+                        rows = json.loads((output / filename).read_text())["measurements"]
+                        actual = {
+                            row["name"]: row.get("limits")
+                            for row in rows
+                            if row["name"] in expected
+                        }
+                        self.assertEqual(actual, expected)
+
+    def test_shared_limits_move_the_verdicts_and_the_requests(self) -> None:
+        passing = {
+            "falling": "PASS",
+            "rising": "PASS",
+            "response": "PASS",
+            "overall": "PASS",
+        }
+        self.assertEqual(self._verdicts(self.script), passing)
+
+        # Move one endpoint at a time past the reading. In each maximum case
+        # the committed minimum still admits the reading.
+        falling_min, falling_max = self.limits.FALLING_RANGE
+        rising_min, rising_max = self.limits.RISING_RANGE
+        cases = (
+            ("FALLING_RANGE", "falling", "min", (3.7, falling_max)),
+            ("FALLING_RANGE", "falling", "max", (falling_min, 3.5)),
+            ("RISING_RANGE", "rising", "min", (4.0, rising_max)),
+            ("RISING_RANGE", "rising", "max", (rising_min, 3.8)),
+            ("RESPONSE_MAX_S", "response", "max", self.PATCHED["RESPONSE_MAX_S"]),
         )
-        self.assertIsNone(
-            re.search(r"(?<!\[)\d", floor),
-            "the study re-types its release floor; read it from "
-            "harness/uvlo_limits.py",
-        )
+        for name, metric, bound, value in cases:
+            with self.subTest(verdict=metric, bound=bound):
+                with mock.patch.object(self.limits, name, value):
+                    moved = self._verdicts(_load_run_uvlo_trip())
+                self.assertEqual(
+                    moved,
+                    {**passing, metric: "FAIL", "overall": "FAIL"},
+                    f"editing {name} to {value!r} should fail only the {metric} verdict",
+                )
+
+        with self.subTest(limits="committed"):
+            self._assert_written_limits(self.limits)
+        patched = SimpleNamespace(**self.PATCHED)
+        for name in ("FALLING_RANGE", "RISING_RANGE"):
+            for committed_bound, patched_bound in zip(
+                getattr(self.limits, name), getattr(patched, name)
+            ):
+                self.assertNotEqual(committed_bound, patched_bound, name)
+        with mock.patch.multiple(self.limits, **self.PATCHED):
+            # klt_uvlo binds the trip limits at import, as the generator binds
+            # its response maximum and the study its release floor, so the
+            # shared builder is re-loaded on top of the patched module before
+            # the generators that import it. The cleanup reload puts the
+            # committed limits back once the patch is undone.
+            self.addCleanup(importlib.reload, self.uvlo)
+            importlib.reload(self.uvlo)
+            with self.subTest(limits="patched"):
+                self._assert_written_limits(patched)
 
 
 class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
