@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #862**: test(sim): override the default corner set by append in the KLT sandbox
+- **PR #850**: test(sim): replace UVLO grading-limit scans with verdict and request checks
+- **PR #861**: test: override the drive rail by name in the UVLO rail sandboxes
+- **Issue #857** (closed): Set the default process selector directly in the KLT regression sandbox
+- **Issue #835** (closed): Replace UVLO grading-limit source scans with verdict and request checks
+- **Issue #856** (closed): Override the drive rail by name in UVLO test sandboxes
 - **PR #848**: test(sim): retire schematic-drive source-shape checks
 - **PR #851**: ci: remove the empty hook-suite skip list from the test job
 - **PR #847**: test(sim): retire the UVLO rail-table import-identity test
