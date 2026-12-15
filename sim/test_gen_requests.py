@@ -393,6 +393,19 @@ copy, as ``UvloTypicalFallingTripHasOneDefinition`` appends its
 every UVLO request's grid, and every unsharded request's process,
 temperature and supply axes.
 
+Issue #842 retired the identity check #745's sweep-axis class opened with, on
+the operator's ruling: that the runner's ``CORNERS`` / ``CORNER_SETS`` /
+``DEFAULT_TEMPERATURES_C`` and ``harness/klt_uvlo.py``'s
+``DEFAULT_TEMPERATURES_C`` be the shared module's own objects. A consumer
+reaching the same tables through the ``corners`` module reads the same axes
+and emits identical requests yet failed the attribute-identity check.
+``UvloSweepAxesHaveOneDefinition`` now pins the read by behaviour alone: beside
+the two axis edits, the sandbox ``corners.py`` gets the first MOS section of
+its ``tt`` bundle replaced, and that section is read back off the runner's
+campaign arguments and the ``tt`` entry of every written request -- which is
+what refuses a runner that takes the ``mos`` order off the harness but its
+sections out of a private table, without constraining import style.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1651,20 +1664,30 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     or the sign-off path exercised. Both entry points now read the axes off
     the harness: the process axis as the MOS section of each corner in the
     ordered ``mos`` set, the temperature axis as ``DEFAULT_TEMPERATURES_C``.
-    This class pins the structure -- the runner's tables are the harness
-    module's own objects, both entry points' axes equal the harness's, the
-    runner hands exactly those to its campaign, and a harness axis edit
-    reaches that campaign and every request both generators write -- while
-    the committed-byte comparison still pins the rendered requests. Since
-    issue #750 the KLT side's one ``TEMPS`` is ``harness/klt_uvlo.py``'s, the
-    UVLO envelope both generators build on; the generators leave the axis to
-    it. Until #831 the last of those pins was a scan of the entry points'
+    This class pins the structure -- both entry points' axes equal the
+    harness's, the runner hands exactly those to its campaign, and a harness
+    axis edit reaches that campaign and every request both generators write
+    -- while the committed-byte comparison still pins the rendered requests.
+    Since issue #750 the KLT side's one ``TEMPS`` is ``harness/klt_uvlo.py``'s,
+    the UVLO envelope both generators build on; the generators leave the axis
+    to it. Until #831 the last of those pins was a scan of the entry points'
     source for an axis assignment that does not read the harness, which a
     type annotation on the runner's ``TEMPS`` failed without moving a deck
     or a request; it is now the behavioural check that edits the harness,
     since #840 by appending both axis edits to the sandbox ``corners.py``
     rather than matching the literal text of the definitions there, which a
     change of quote style failed without moving a request.
+
+    Issue #842 retired the identity check the class opened with, on the
+    operator's ruling: that the runner's ``CORNERS`` / ``CORNER_SETS`` /
+    ``DEFAULT_TEMPERATURES_C`` and ``harness/klt_uvlo.py``'s
+    ``DEFAULT_TEMPERATURES_C`` be the shared module's own objects. Reaching
+    the same tables through the ``corners`` module reads the same axes and
+    emits identical requests yet failed the attribute-identity check. The
+    behavioural test now replaces the first MOS section of the sandbox's
+    ``tt`` bundle as well, and reads it back off the runner's campaign
+    arguments and the ``tt`` entry of every written request, which holds
+    every consumer to the one definition without constraining import style.
     """
 
     # What every committed record and request was measured over: the order is
@@ -1675,11 +1698,15 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     # The edited sandbox fixture's axes, typed out on purpose: the expected
     # axes must not be read off the very sandbox under test. The ordered
     # `mos` set reversed -- as the requests name their corners, and as the
-    # runner's first section of each bundle (`tt`'s is `typical`) -- and
-    # default temperatures that leave 27 C out, so that the study control's
-    # single 27 C point is demonstrably its own.
+    # runner's first section of each bundle -- and default temperatures that
+    # leave 27 C out, so that the study control's single 27 C point is
+    # demonstrably its own. `tt`'s first MOS section is replaced by a name no
+    # bundle carries: `tt` is last in the reversed order, so a runner that
+    # takes the order off the harness but its sections out of a private table
+    # hands over the committed `typical` there and fails.
     EDITED_MOS = ["sf", "fs", "ss", "ff", "tt"]
-    EDITED_SECTIONS = ["sf", "fs", "ss", "ff", "typical"]
+    EDITED_TT_SECTION = "typical-edited"
+    EDITED_SECTIONS = ["sf", "fs", "ss", "ff", EDITED_TT_SECTION]
     EDITED_TEMPS = [-40.0, 0.0, 150.0]
     # The two UVLO generators, relative to sim/, whose every written request
     # is read back under the edited fixture.
@@ -1759,19 +1786,6 @@ print(json.dumps(
         )
         return json.loads(proc.stdout)
 
-    def test_runner_binds_the_harness_corner_tables(self) -> None:
-        """``is``, not ``==``: a re-typed table would compare equal."""
-        for name in ("CORNERS", "CORNER_SETS", "DEFAULT_TEMPERATURES_C"):
-            self.assertIs(
-                getattr(self.script, name),
-                getattr(self.corners, name),
-                f"run_uvlo_trip.py's {name} is not harness/corners.py's own "
-                "object; import it rather than defining it",
-            )
-        self.assertIs(
-            self.uvlo.DEFAULT_TEMPERATURES_C, self.corners.DEFAULT_TEMPERATURES_C
-        )
-
     def test_process_axis_is_the_mos_section_of_each_mos_corner(self) -> None:
         """``sections[0]`` -- the MOS-first order the harness documents -- of
         every corner in the ordered ``mos`` set: the standalone deck varies
@@ -1842,14 +1856,19 @@ print(json.dumps(
         happens to agree today -- the second source of truth issue #745
         exists to remove. The sandbox harness gets both axes edited, its
         default temperatures replaced and its ordered ``mos`` set reversed,
-        and the three consumers run out of that tree: the standalone runner
-        with its campaign replaced, and both UVLO generators, whose every
-        written request is read back. The runner's process axis is the first
-        section of each reversed bundle, so a runner handing over the whole
-        bundle, another of its sections or the corner's *name* (``tt``, not
-        ``typical``) fails here; the study's negative control names its
-        ``tt`` / 27 C point explicitly, 27 C being outside the edited axis,
-        and keeps it.
+        and its ``tt`` bundle's first MOS section replaced; the three
+        consumers run out of that tree: the standalone runner with its
+        campaign replaced, and both UVLO generators, whose every written
+        request is read back. The runner's process axis is the first section
+        of each reversed bundle, so a runner handing over the whole bundle,
+        another of its sections or the corner's *name* (``tt``, not
+        ``typical``) fails here -- and, since #842, so does one that takes
+        the order off the harness but the sections out of a private table of
+        the committed values: ``tt`` comes last in the reversed order, and
+        its section is the edited one only if read off the bundle. The study's
+        negative control names its ``tt`` / 27 C point explicitly, 27 C being
+        outside the edited axis, and keeps it; its ``tt`` entry carries the
+        edited section like every other request's.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
@@ -1864,6 +1883,11 @@ print(json.dumps(
             corners.read_text()
             + f"\nDEFAULT_TEMPERATURES_C = {tuple(self.EDITED_TEMPS)!r}\n"
             f"\nCORNER_SETS['mos'] = {tuple(self.EDITED_MOS)!r}\n"
+            "\nimport dataclasses\n"
+            "CORNERS['tt'] = dataclasses.replace(\n"
+            "    CORNERS['tt'],\n"
+            f"    sections=({self.EDITED_TT_SECTION!r},) + CORNERS['tt'].sections[1:],\n"
+            ")\n"
         )
 
         with self.subTest(consumer="run_uvlo_trip.py"):
@@ -1904,6 +1928,14 @@ print(json.dumps(
                             [entry["name"] for entry in grid["process"]], names
                         )
                         self.assertEqual(grid["temperature_c"], temps)
+                        self.assertEqual(
+                            [
+                                entry["sections"][0]
+                                for entry in grid["process"]
+                                if entry["name"] == "tt"
+                            ],
+                            [self.EDITED_TT_SECTION],
+                        )
 
 
 class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
