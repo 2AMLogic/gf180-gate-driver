@@ -355,31 +355,35 @@ def _check_closure(
     entries = netlist_closure.repo_scoped_entries(envelope)
     if entries is None:
         return [f"{label}: envelope records no environment.netlist_closure"]
+    well_formed: list[dict[str, Any]] = []
+    malformed: list[str] = []
+    for entry in entries:
+        if isinstance(entry.get("path"), str) and isinstance(entry.get("sha256"), str):
+            well_formed.append(entry)
+        else:
+            malformed.append(f"{label}: malformed closure entry {entry!r}")
     mismatches: list[str] = []
     expected_paths = EXPECTED_CLOSURE.get(label)
     if expected_paths is not None:
-        recorded = {e.get("path") for e in entries}
+        recorded = {entry["path"] for entry in well_formed}
         if recorded != expected_paths:
-            wrong = sorted(str(x) for x in recorded - expected_paths)
+            wrong = sorted(recorded - expected_paths)
             missing = sorted(expected_paths - recorded)
             mismatches.append(
                 f"{label}: wrong bench, closure is not the expected netlist"
                 f" (unexpected: {wrong or 'none'}; missing: {missing or 'none'})"
             )
-    for entry in entries:
-        rel = entry.get("path")
-        expected = entry.get("sha256")
-        if not isinstance(rel, str) or not isinstance(expected, str):
-            mismatches.append(f"{label}: malformed closure entry {entry!r}")
-            continue
+    mismatches.extend(malformed)
+    for entry in well_formed:
         target = netlist_closure.live_file(repo_root, entry)
         if target is None:
-            mismatches.append(f"{label}: missing closure file {rel}")
+            mismatches.append(f"{label}: missing closure file {entry['path']}")
             continue
         actual = netlist_closure.sha256_file(target)
-        if actual != expected:
+        if actual != entry["sha256"]:
             mismatches.append(
-                f"{label}: closure drift for {rel} (envelope={expected}, live={actual})"
+                f"{label}: closure drift for {entry['path']} "
+                f"(envelope={entry['sha256']}, live={actual})"
             )
     return mismatches
 
