@@ -551,15 +551,25 @@ class ReportDriftDiff(unittest.TestCase):
         fresh = self.report()
         fresh["build"]["git_commit"] = "bbbb"
         with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.json"
+            manifest.write_text(json.dumps({"evidence": {}}), encoding="utf-8")
             report = Path(tmp) / "tier-report.json"
             report.write_text(json.dumps(self.report()), encoding="utf-8")
             with contextlib.ExitStack() as stack:
+                stack.enter_context(mock.patch.object(c, "MANIFEST", manifest))
                 stack.enter_context(mock.patch.object(c, "TIER_REPORT", report))
                 stack.enter_context(mock.patch.object(c, "render_fresh_report", return_value=(3, fresh, "")))
                 stack.enter_context(mock.patch.object(sys, "argv", ["check_tier_report.py"]))
                 out = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
                 self.assertEqual(c.main(), 1)
         text = out.getvalue()
+        self.assertEqual(
+            text.splitlines()[:2],
+            [
+                "pin anchor     : 0 pinned citation(s) checked",
+                "fresh render   : klt signoff exit 3 (0 = tier T1, 3 = rendered with honest unmet items)",
+            ],
+        )
         prefix = "FAIL: committed tier-report.json is stale: "
         self.assertIn(prefix, text)
         diagnostic = text.split(prefix, 1)[1]
