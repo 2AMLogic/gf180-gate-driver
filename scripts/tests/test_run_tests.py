@@ -20,6 +20,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 RUN_TESTS = ROOT / "scripts" / "run_tests.py"
@@ -39,12 +40,12 @@ REPORT_SOURCE = (
 
 
 def run_in_scratch_repo(sources):
-    """git init + git add ``sources`` in a scratch dir (no commit needed --
-    discovery reads the staged index), then run run_tests.py with that dir as
-    cwd and stdout a pipe. Returns the CompletedProcess."""
+    """git init + git add ``sources`` (filename -> module source) in a scratch
+    dir (no commit needed -- discovery reads the staged index), then run
+    run_tests.py with that dir as cwd and stdout a pipe. The child environment
+    never carries PYTHONUNBUFFERED. Returns the CompletedProcess."""
     with tempfile.TemporaryDirectory() as tmpdir:
         env = os.environ.copy()
-        env.update(sources.get("__extra_env__", {}))
         # Measured against the unflushed script (issue #499): with
         # PYTHONUNBUFFERED inherited the headers order correctly anyway, so
         # without this scrub the ordering tests are a false green.
@@ -52,8 +53,6 @@ def run_in_scratch_repo(sources):
         env["GIT_CONFIG_GLOBAL"] = os.devnull
         env["GIT_CONFIG_SYSTEM"] = os.devnull
         for name, source in sources.items():
-            if name.startswith("__"):
-                continue
             path = Path(tmpdir) / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source)
@@ -104,25 +103,19 @@ class HeaderOrderingTests(unittest.TestCase):
         self.assert_header_precedes(proc, PASS_MODULE, PASS_MARK)
         self.assert_header_precedes(proc, FAIL_MODULE, FAIL_MARK)
 
-    def test_all_passing_scratch_repo_headers_still_ordered(self):
-        proc = run_in_scratch_repo(
-            {PASS_MODULE: PASS_SOURCE, "test_bbb_pass.py":
-             PASS_SOURCE.replace(PASS_MARK, "BBB-PASS-MARK")})
+    def test_all_passing_headers_ordered_and_env_scrubbed(self):
+        # With PYTHONUNBUFFERED=1 in the surrounding environment the buffered
+        # path must still be exercised: the fixture's scrub drops it before
+        # the child env, so the grandchild modules see it unset and the
+        # ordering assertions cannot be satisfied by the env var alone.
+        with mock.patch.dict(os.environ, {"PYTHONUNBUFFERED": "1"}):
+            proc = run_in_scratch_repo(
+                {PASS_MODULE: PASS_SOURCE,
+                 "test_env_report.py": REPORT_SOURCE})
         self.assertEqual(proc.returncode, 0, proc.stdout)
         self.assert_header_precedes(proc, PASS_MODULE, PASS_MARK)
-        self.assert_header_precedes(proc, "test_bbb_pass.py", "BBB-PASS-MARK")
-
-    def test_child_env_scrubbed_of_pythonunbuffered(self):
-        # With PYTHONUNBUFFERED=1 in the surrounding environment the buffered
-        # path must still be exercised: the scrub drops it before the child
-        # env, so the grandchild modules see it unset and the ordering
-        # assertion below cannot be satisfied by the env var alone.
-        proc = run_in_scratch_repo(
-            {PASS_MODULE: PASS_SOURCE, "test_env_report.py": REPORT_SOURCE,
-             "__extra_env__": {"PYTHONUNBUFFERED": "1"}})
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertIn("PYTHONUNBUFFERED=<unset>", proc.stdout.splitlines())
         self.assert_header_precedes(proc, "test_env_report.py", "ENV-REPORT-MARK")
+        self.assertIn("PYTHONUNBUFFERED=<unset>", proc.stdout.splitlines())
 
 
 if __name__ == "__main__":
