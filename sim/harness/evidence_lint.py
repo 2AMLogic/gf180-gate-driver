@@ -197,6 +197,21 @@ class Experiment:
     strays: list = field(default_factory=list)       # [Problem]
 
 
+@dataclass
+class LoadedRecord:
+    """One ``records/<record-id>.md`` as read and parsed once per lint run.
+
+    ``error`` is set when the file could not be read; ``text``, ``fields`` and
+    ``duplicates`` are then empty, the record contributes no supersession
+    link, and ``check_record`` reports it in record order.
+    """
+
+    text: str = ""
+    fields: dict = field(default_factory=dict)       # name -> RecordField
+    duplicates: list[str] = field(default_factory=list)
+    error: str | None = None
+
+
 # --- parsing ----------------------------------------------------------------
 
 
@@ -377,22 +392,44 @@ def _resolve_supersedes_target(
     return None
 
 
-def _superseded_record_ids(root: Path, experiment: Experiment) -> set[str]:
+def load_records(root: Path, experiment: Experiment) -> dict:
+    """Read and parse every record of ``experiment`` exactly once.
+
+    Both the supersession prepass (``_superseded_record_ids``) and the
+    per-record validation (``check_record``) work from this one collection,
+    so chain membership and diagnostics always reflect the same version of a
+    record: reading each file twice per run let the two disagree whenever a
+    record changed in between (issue #870). A record that could not be read
+    is still an entry -- with ``error`` set -- so it is reported in record
+    order rather than silently dropped.
+    """
+    loaded: dict = {}  # record-id -> LoadedRecord
+    for record_id, path in experiment.records.items():
+        try:
+            text = (root / path).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            loaded[record_id] = LoadedRecord(error=str(exc))
+            continue
+        fields, duplicates = parse_fields(text)
+        loaded[record_id] = LoadedRecord(text=text, fields=fields, duplicates=duplicates)
+    return loaded
+
+
+def _superseded_record_ids(experiment: Experiment, loaded: dict) -> set[str]:
     """Record ids named in some *other* record's **Supersedes** field.
 
     A record in this set is no longer the head of its supersession chain --
     a later record has already taken over as the current, citable evidence
     for the claim, so the log-count-vs-predecessor check in ``check_record``
-    does not re-litigate it (see that check's docstring note on why).
+    does not re-litigate it (see that check's docstring note on why). An
+    unreadable record names nothing: a successor whose text cannot be read
+    cannot exempt its predecessor from the head rule.
     """
     superseded: set[str] = set()
-    for record_id, path in experiment.records.items():
-        try:
-            text = (root / path).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+    for record_id, record in loaded.items():
+        if record.error is not None:
             continue
-        fields, _ = parse_fields(text)
-        supersedes = fields.get("Supersedes")
+        supersedes = record.fields.get("Supersedes")
         if supersedes is None or not supersedes.value:
             continue
         target = _resolve_supersedes_target(supersedes.value, record_id, experiment)
@@ -494,9 +531,15 @@ def check_record(
     root: Path,
     experiment: Experiment,
     record_id: str,
+    record: LoadedRecord,
     superseded_ids: frozenset = frozenset(),
 ) -> list:
-    """Every problem with one ``records/<record-id>.md`` and its siblings."""
+    """Every problem with one ``records/<record-id>.md`` and its siblings.
+
+    ``record`` is the one copy ``load_records`` read -- the same the
+    supersession prepass saw -- so an unreadable record is reported here, in
+    record order, and never re-read.
+    """
     path = experiment.records[record_id]
     problems: list = []
 
@@ -504,13 +547,11 @@ def check_record(
     if reason:
         problems.append(Problem(path, f"filename: {reason}"))
 
-    try:
-        text = (root / path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        return problems + [Problem(path, f"unreadable: {exc}")]
+    if record.error is not None:
+        return problems + [Problem(path, f"unreadable: {record.error}")]
 
-    fields, duplicates = parse_fields(text)
-    for name in duplicates:
+    fields = record.fields
+    for name in record.duplicates:
         problems.append(Problem(path, f"field **{name}** appears more than once"))
     for name in REQUIRED_FIELDS:
         found = fields.get(name)
@@ -537,7 +578,7 @@ def check_record(
         problems += _check_supersedes(path, experiment, record_id, supersedes.value)
 
     envelope_problems, envelope_backed = _check_cited_envelopes(
-        root, experiment, path, text, fields
+        root, experiment, path, record.text, fields
     )
     problems += envelope_problems
 
@@ -674,9 +715,12 @@ def check_experiments(root: Path, experiments: dict) -> list:
         experiment = experiments[slug]
         problems += experiment.strays
         problems += merge_manifest_evidence(root, experiment)
-        superseded_ids = _superseded_record_ids(root, experiment)
+        loaded = load_records(root, experiment)
+        superseded_ids = _superseded_record_ids(experiment, loaded)
         for record_id in sorted(experiment.records):
-            problems += check_record(root, experiment, record_id, superseded_ids)
+            problems += check_record(
+                root, experiment, record_id, loaded[record_id], superseded_ids
+            )
         # Orphans: evidence with no record is evidence nobody can cite.
         for record_id in sorted(experiment.snapshots):
             if record_id not in experiment.records:
