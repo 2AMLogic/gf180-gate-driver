@@ -477,18 +477,14 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                     missing_flags = ", ".join(f"--{name}" for name in missing)
                     self.assertIn(f"missing {missing_flags}", proc.stderr)
 
-        for missing in ((), options):
-            with self.subTest(missing=missing):
-                proc = _run_report(output_format="json", **dict.fromkeys(missing))
-                self.assertEqual(proc.returncode, 0, proc.stderr)
-                report = json.loads(proc.stdout)
-                expected_runs = {"replay"} if missing else {"replay", "baseline"}
-                self.assertEqual(set(report), expected_runs)
-                for run in report.values():
-                    self.assertEqual(
-                        [case["diagnosis"] for case in run["cases"]],
-                        ["physical_lockout", "physical_lockout", "released_switching"],
-                    )
+        proc = _run_report(output_format="json", **dict.fromkeys(options))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(set(report), {"replay"})
+        self.assertEqual(
+            [case["diagnosis"] for case in report["replay"]["cases"]],
+            ["physical_lockout", "physical_lockout", "released_switching"],
+        )
 
     def test_report_rejects_replay_and_baseline_netlist_identity_mismatch(
         self,
@@ -547,19 +543,17 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
     def test_committed_baseline_and_replay_envelopes_match_live_closure(
         self,
     ) -> None:
-        mod = _load_module()
-        replay = mod.analyze_run(
-            drive_sf_path=REPLAY_DRIVE_SF,
-            drive_ss_path=REPLAY_DRIVE_SS,
-            uvlo_trip_path=REPLAY_UVLO_TRIP,
-            repo_root=REPO,
-        )
-        baseline = mod.analyze_run(
-            drive_sf_path=BASELINE_DRIVE_MAIN,
-            drive_ss_path=BASELINE_DRIVE_SS,
-            uvlo_trip_path=BASELINE_UVLO_TRIP,
-            repo_root=REPO,
-        )
+        proc = _run_report(output_format="json")
+        self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+        report = json.loads(proc.stdout)
+        self.assertEqual(set(report), {"replay", "baseline"})
+        replay = report["replay"]
+        baseline = report["baseline"]
+        for run in (replay, baseline):
+            self.assertEqual(
+                [case["diagnosis"] for case in run["cases"]],
+                ["physical_lockout", "physical_lockout", "released_switching"],
+            )
         self.assertEqual(replay["closure_mismatches"], [])
         self.assertEqual(baseline["closure_mismatches"], [])
         for key in ("drive_sf", "drive_ss", "uvlo_trip"):
