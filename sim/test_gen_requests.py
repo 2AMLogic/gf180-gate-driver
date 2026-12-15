@@ -403,9 +403,10 @@ manifest read; the class's in-process CLI loader went with the two tests.
 
 After #832, ``SchematicDriveGeneratorsShareTheHarnessBuilder`` compares the
 seven committed item-5 shards and both PEX requests with the shared builder's
-output. It also verifies that attribution generates identical files with and
-without the item-5 CLI. ``GeneratorsReproduceCommittedRequests`` compares the
-attribution requests with the builder's output (#792).
+output, and verifies that attribution generates identical files with and
+without the item-5 CLI. Since #875 the same test also holds the bare tree's
+attribution requests against the builder's output (#792) and checks their
+bodies and the derived DUT.
 
 Issue #835 retired the two structural checks #727's grading-limit class
 opened with, on the operator's ruling: that the runner's names are the shared
@@ -434,6 +435,19 @@ callback, so cleanup, script isolation and failure reporting have one
 implementation; the trip and reference-study CLIs still run in separate
 mirrors, and ``UvloRailRequestsTakeTheHarnessRailStimulus`` (#766) keeps its
 own fixture, whose missing-stretch refusal case needs the unchecked exit.
+
+Issue #875 made the isolation check's bare tree the one run of the attribution
+CLI. Since #792 ``test_attribution_changes_only_the_dut_at_the_stretch_corner``
+had generated the four controls from the ordinary checkout for its request,
+body and derived-netlist assertions, while
+``SchematicDriveGeneratorsShareTheHarnessBuilder`` ran the same CLI in two
+scratch trees, with and without the item-5 CLI, to compare the nine outputs
+byte for byte, so the controls were generated three times and a generator
+failure failed both tests. The isolation check keeps both runs and the
+nine-file parity; the outputs of its bare tree, which holds no generator
+script, now feed the content assertions, with the expected switch include and
+DUT read off that tree, and the committed stretch PEX request stays the
+independent comparison.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -825,117 +839,6 @@ def _without_window(row: dict) -> dict:
 
 
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
-    def test_attribution_changes_only_the_dut_at_the_stretch_corner(self):
-        """One run of the attribution CLI feeds every check on its outputs.
-
-        The four controls are the committed stretch PEX request at its one
-        ss / 27 C / 3.3 V logic / 6 V drive corner with only the DUT changed:
-        a control's stimulus and limits are the PEX request's, its body
-        resolves to the PDK switch include and the leg's own DUT, declares
-        the logic ground and keeps the stimulus, and the derived DUT models
-        the four UVLO resistors as poly arrays. A control is also the shared
-        builder through the PEX probe filter at that point, byte for byte,
-        which covers the fields the PEX comparison does not name. Until #792
-        the builder comparison ran the CLI a second time, in
-        ``SchematicDriveGeneratorsShareTheHarnessBuilder``.
-        """
-        klt_drive = _load_harness_klt_drive()
-        tb = klt_drive.manifest(CORE_KLT)
-        built = klt_drive.schematic_request(
-            tb, ["ss"], [27.0], [3.3], [6.0], "stretch"
-        )
-        built["measurements"] = klt_drive.pex_measurements(built["measurements"])
-        schematic = SIM.parent / "design/netlist/gate_driver_core.spice"
-        extracts = SIM.parent / "layout/lvs"
-        with tempfile.TemporaryDirectory() as tmp:
-            out = pathlib.Path(tmp)
-            proc = subprocess.run(
-                [sys.executable, str(CORE_KLT / "gen_attribution_requests.py"), str(out)],
-                capture_output=True,
-                text=True,
-                cwd=SIM.parent,
-            )
-            self.assertEqual(
-                proc.returncode,
-                0,
-                f"gen_attribution_requests.py failed:\n{proc.stdout}{proc.stderr}",
-            )
-            derived = out / "gate_driver_core-poly.spice"
-            duts = (
-                schematic,
-                extracts / "gate_driver_core.extracted.spice",
-                extracts / "gate_driver_core.extracted-rc.spice",
-                derived,
-            )
-            stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
-            ignore = ("*", ".include", ".global")
-            original = (CORE_KLT / "body.spice").read_text().splitlines()
-            stimulus = [line for line in original if not line.startswith(ignore)]
-            for leg, dut in zip("abcd", duts):
-                with self.subTest(leg=leg):
-                    request = out / f"request-{leg}.json"
-                    req = json.loads(request.read_text())
-                    self.assertEqual(
-                        req["corners"],
-                        {
-                            "process": [
-                                next(
-                                    p
-                                    for p in stretch["corners"]["process"]
-                                    if p["name"] == "ss"
-                                )
-                            ],
-                            "temperature_c": [27.0],
-                            "supply_v": stretch["corners"]["supply_v"],
-                        },
-                    )
-                    for key in ("engine", "models", "analysis", "options", "measurements"):
-                        self.assertEqual(req[key], stretch[key])
-                    built["netlist"] = f"body-{leg}.spice"
-                    self.assertEqual(
-                        (json.dumps(built, indent=2) + "\n").encode(),
-                        request.read_bytes(),
-                        f"request-{leg}.json is not the shared builder at the "
-                        "stretch point",
-                    )
-                    body = (out / req["netlist"]).read_text().splitlines()
-                    includes = [
-                        (out / line.split('"')[1]).resolve()
-                        for line in body
-                        if line.startswith(".include ")
-                    ]
-                    self.assertEqual(includes, [CORE_KLT / "design.ngspice", dut])
-                    self.assertIn(".global GND_LOGIC", body)
-                    self.assertEqual(
-                        [line for line in body if not line.startswith(ignore)], stimulus
-                    )
-
-            original = schematic.read_text().splitlines()
-            modeled = iter(derived.read_text().splitlines())
-            arrays = {"Rref": (12, 80), "R1": (16, 66), "R2": (3, 80), "Rfb": (240, 80)}
-            for line in original:
-                fields = line.split()
-                if not fields or fields[0] not in arrays:
-                    self.assertEqual(next(modeled), line)
-                    continue
-                count, length = arrays[fields[0]]
-                name, first, last = fields[:3]
-                nodes = [first] + [f"{name}_n{i}" for i in range(1, count)] + [last]
-                for index, (a, b) in enumerate(zip(nodes, nodes[1:])):
-                    self.assertEqual(
-                        next(modeled).split(),
-                        [
-                            f"X{name}_{index}",
-                            a,
-                            b,
-                            "GND_LOGIC",
-                            "ppolyf_u",
-                            f"r_length={length}u",
-                            "r_width=0.42u",
-                        ],
-                    )
-            self.assertIsNone(next(modeled, None))
-
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
         owners: dict[str, str] = {}
@@ -3557,7 +3460,10 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
     Each committed item-5 shard and PEX request must match the shared builder's
     output byte for byte at its specified corners. The attribution CLI must
-    produce the same nine files in sandboxes with and without the item-5 CLI.
+    produce the same nine files in sandboxes with and without the item-5 CLI,
+    and in the tree without it those must be the four controls -- the committed
+    stretch PEX request with only the DUT changed -- with their bodies and the
+    derived poly DUT.
     """
 
     #: The item-5 and attribution CLIs, relative to ``CORE_KLT``: the one the
@@ -3700,6 +3606,18 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         script is the item-5 CLI. The PEX entry point's own run from such a
         tree is the byte comparison's, from a sandbox holding the harness, the
         manifests and the PEX script alone.
+
+        The bare tree's nine outputs then feed every check on what the CLI
+        wrote. Until #875 those checks read a third run of the CLI, from the
+        ordinary checkout, so a generator failure failed both tests. The four
+        controls are the committed stretch PEX request at its one ss / 27 C / 3.3 V
+        logic / 6 V drive corner with only the DUT changed: a control's
+        stimulus and limits are the PEX request's, its body resolves to the
+        PDK switch include and the leg's own DUT -- both staged in that tree
+        -- declares the logic ground and keeps the stimulus, and the derived
+        DUT models the four UVLO resistors as poly arrays. A control is also
+        the shared builder through the PEX probe filter at that point, byte
+        for byte, which covers the fields the PEX comparison does not name.
         """
         klt = CORE_KLT.relative_to(SIM)
         sandboxes = []
@@ -3758,6 +3676,88 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                 self.assertEqual(
                     (bare / name).read_bytes(), (baseline / name).read_bytes()
                 )
+
+        built = self._schematic(["ss"], [27.0], [self.STRETCH], "stretch")
+        built["measurements"] = self.klt_drive.pex_measurements(
+            built["measurements"]
+        )
+        switch = without / "sim" / klt / "design.ngspice"
+        derived = bare / "gate_driver_core-poly.spice"
+        duts = (
+            without / "design/netlist/gate_driver_core.spice",
+            without / "layout/lvs/gate_driver_core.extracted.spice",
+            without / "layout/lvs/gate_driver_core.extracted-rc.spice",
+            derived,
+        )
+        stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
+        ignore = ("*", ".include", ".global")
+        original = (CORE_KLT / "body.spice").read_text().splitlines()
+        stimulus = [line for line in original if not line.startswith(ignore)]
+        for leg, dut in zip("abcd", duts):
+            with self.subTest(leg=leg):
+                request = bare / f"request-{leg}.json"
+                req = json.loads(request.read_text())
+                self.assertEqual(
+                    req["corners"],
+                    {
+                        "process": [
+                            next(
+                                p
+                                for p in stretch["corners"]["process"]
+                                if p["name"] == "ss"
+                            )
+                        ],
+                        "temperature_c": [27.0],
+                        "supply_v": stretch["corners"]["supply_v"],
+                    },
+                )
+                for key in ("engine", "models", "analysis", "options", "measurements"):
+                    self.assertEqual(req[key], stretch[key])
+                built["netlist"] = f"body-{leg}.spice"
+                self.assertEqual(
+                    self._rendered(built),
+                    request.read_bytes(),
+                    f"request-{leg}.json is not the shared builder at the "
+                    "stretch point",
+                )
+                body = (bare / req["netlist"]).read_text().splitlines()
+                includes = [
+                    (bare / line.split('"')[1]).resolve()
+                    for line in body
+                    if line.startswith(".include ")
+                ]
+                self.assertEqual(includes, [switch.resolve(), dut.resolve()])
+                self.assertIn(".global GND_LOGIC", body)
+                self.assertEqual(
+                    [line for line in body if not line.startswith(ignore)], stimulus
+                )
+
+        schematic = SIM.parent / "design/netlist/gate_driver_core.spice"
+        original = schematic.read_text().splitlines()
+        modeled = iter(derived.read_text().splitlines())
+        arrays = {"Rref": (12, 80), "R1": (16, 66), "R2": (3, 80), "Rfb": (240, 80)}
+        for line in original:
+            fields = line.split()
+            if not fields or fields[0] not in arrays:
+                self.assertEqual(next(modeled), line)
+                continue
+            count, length = arrays[fields[0]]
+            name, first, last = fields[:3]
+            nodes = [first] + [f"{name}_n{i}" for i in range(1, count)] + [last]
+            for index, (a, b) in enumerate(zip(nodes, nodes[1:])):
+                self.assertEqual(
+                    next(modeled).split(),
+                    [
+                        f"X{name}_{index}",
+                        a,
+                        b,
+                        "GND_LOGIC",
+                        "ppolyf_u",
+                        f"r_length={length}u",
+                        "r_width=0.42u",
+                    ],
+                )
+        self.assertIsNone(next(modeled, None))
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
