@@ -4450,8 +4450,8 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             tokens = command.split()
             ats = [
                 index
-                for index, token in enumerate(tokens)
-                if token.partition("=")[0].lower() == "at"
+                for index, token in enumerate(tokens[5:], start=5)
+                if token.lower().startswith("at=")
             ]
             self.assertEqual(len(ats), 1, f"{command!r}: one AT= argument")
             tokens[ats[0]] = f"AT={at}"
