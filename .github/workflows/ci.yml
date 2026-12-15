@@ -154,39 +154,30 @@ jobs:
         # parsing needed here.
         #
         # The suite set is discovered, not wired: every .loom/hooks/tests/
-        # test-*.sh on disk runs here unless it is in `skip` below, where its
-        # line carries the reason it is not run (#620's "run it or name it"
-        # contract, kept by construction since #717 rather than by a hand-kept
-        # list plus a static checker -- two hand lists drifted and turned main
-        # red, #659/#661). Three things fail the step with no edit here:
-        #   - a suite added or removed (a resync): the `expected` count pin,
-        #     so a deleted suite cannot pass silently;
-        #   - a `skip` entry with no file: the loop names it;
-        #   - a `skip` entry whose suite passes on this runner: remove it.
+        # test-*.sh on disk runs here (#620's "run it or name it" contract,
+        # kept by construction since #717 rather than by a hand-kept list
+        # plus a static checker -- two hand lists drifted and turned main
+        # red, #659/#661). There is no workflow-level skip list (#834): a
+        # suite that cannot run on this runner prints its reason and exits 0
+        # itself (test-guard-mcp-tools.sh outside the Loom source tree), and
+        # a new suite needing a dependency this runner lacks gets a scoped
+        # applicability check of its own or its dependency supplied here.
+        # A suite added or removed (a resync) fails the step with no edit
+        # here, on the `expected` count pin, so a deleted suite cannot pass
+        # silently.
         # Order is glob (alphabetical) order. `== <name>` precedes each
         # suite's output so the log names the failing one; `set -e` stops at
         # the first failure, as the hand-wired list did.
         run: |
           set -euo pipefail
           dir=.loom/hooks/tests
-          skip=()                       # none: a suite that cannot run here must self-skip with exit 0
           expected=22                   # suites on disk; a resync that adds or drops one updates it
           suites=("${dir}"/test-*.sh)
           [ "${#suites[@]}" -eq "${expected}" ] || { echo "FAIL: expected ${expected} suites, found ${#suites[@]}"; exit 1; }
-          for name in "${skip[@]}"; do
-            [ -f "${dir}/${name}" ] || { echo "FAIL: skip entry ${name} has no file"; exit 1; }
-          done
           for suite in "${suites[@]}"; do
             name="$(basename "${suite}")"
             echo "== ${name}"
-            case " ${skip[*]} " in
-              *" ${name} "*)
-                if bash "${suite}" >/dev/null 2>&1; then
-                  echo "FAIL: ${name} passes on this runner -- remove it from skip"; exit 1
-                fi
-                echo "SKIP ${name}";;
-              *) bash "${suite}" ;;
-            esac
+            bash "${suite}"
           done
 
   signoff:
