@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #911**: test(sim): count only .options reltol assignments in UVLO decks
+- **PR #922**: test(sim): reuse cold-lockout JSON report for committed evidence
+- **PR #921**: refactor(sim): classify cold-lockout cases from one return path
+- **Issue #907** (closed): Count only solver tolerance assignments in the UVLO deck test
+- **Issue #920** (closed): Reuse the full cold-lockout JSON report for committed evidence assertions
+- **Issue #918** (closed): Remove the redundant absent-timing branch from cold-lockout classification
 - **PR #919**: test(signoff): use a scratch manifest in the tier-report drift test
 - **PR #917**: test(sim): check both attribution manifest edits in one generator run
 - **PR #915**: perf(signoff): hash the body netlist once per simulation citation
