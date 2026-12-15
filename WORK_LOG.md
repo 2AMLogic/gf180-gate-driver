@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #898**: test(sim): fold baseline cold-lockout checks into the replay test
+- **PR #891**: test(sim): empty the stretch grid through rail values, not source text
+- **PR #889**: refactor(sim): share repo-scoped netlist closure checks across signoff and cold-lockout
+- **Issue #893** (closed): Check the item-5 baseline and cold-lockout replay together
+- **Issue #888** (closed): Remove literal source matching from the empty stretch grid test
+- **Issue #887** (closed): Share repo-scoped netlist closure checks across signoff and cold-lockout reports
 - **PR #886**: test(sim): fold the DUT-hash drift case into the report CLI test
 - **PR #885**: refactor(sim): share the staged request generator launcher
 - **PR #880**: test(signoff): fold the build-drift assertions into the exit test
