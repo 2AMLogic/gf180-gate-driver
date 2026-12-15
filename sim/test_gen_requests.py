@@ -462,6 +462,22 @@ script, now feed the content assertions, with the expected switch include and
 DUT read off that tree, and the committed stretch PEX request stays the
 independent comparison.
 
+Issue #896 stood the standalone UVLO record classes on one synthetic fixture
+and moved the DR-0001 target checks onto the rendered record.
+``UvloRecordStatesThisRunsVerdict`` (#662) and
+``UvloDecksAndRecordReuseTheHarnessReltol`` (#736) each built the same
+fifteen nominal results and the same record metadata, and the target classes
+read the paragraph off ``run_uvlo_trip.py``'s private
+``_dr0001_targets_prose()`` instead of the record ``build_record`` writes --
+so deleting the line that inserts the paragraph into the results section left
+all 85 tests green. ``SyntheticUvloRecord`` renders ``build_record`` over a
+passing grid once for the verdict, tolerance, target and typical-falling-trip
+classes; ``_targets_paragraph`` requires the DR-0001 paragraph exactly once
+in the rendered body, which the byte comparison, #829's target mutations and
+#809's runner mutation now read. The presence check #809 opened with went
+with its two halves: the runner mutation already requires the committed
+phrase once, the KLT mutation the committed trigger once.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1241,7 +1257,71 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
                 self._assert_written_limits(patched)
 
 
-class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
+class SyntheticUvloRecord(unittest.TestCase):
+    """The shared fixture of the classes that render the standalone UVLO record.
+
+    Issue #896. ``UvloRecordStatesThisRunsVerdict`` (#662) and
+    ``UvloDecksAndRecordReuseTheHarnessReltol`` (#736) each built the same
+    fifteen nominal results and the same record metadata -- ID, stamp, PDK
+    and simulator -- and the target classes read the DR-0001 paragraph off
+    the runner's private renderer rather than the record, so dropping the
+    line that inserts the paragraph into ``build_record``'s results section
+    left every test green. ``_render`` is ``build_record`` over ``script``'s
+    whole grid of passing synthetic corners (3.6 V falling / 3.9 V rising /
+    0.3 V hysteresis / 150 ns), ``rising_v_by_corner`` replacing the rising
+    voltage at the corners it names; ``_targets_paragraph`` reads the DR-0001
+    Decision 4/5 targets back off the rendered body, the copy a reader sees,
+    and requires them exactly once. A fixture, not a test: no ``test_*``
+    method is defined here.
+    """
+
+    RECORD_ID = "20260102-030405-abcdef0"
+    TARGETS_PREFIX = "Decision record 0001 Decision 4:"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.script = _load_run_uvlo_trip()
+
+    def _render(
+        self, rising_v_by_corner: dict | None = None, script=None
+    ) -> tuple[str, dict]:
+        """``build_record``'s ``(body, verdicts)``; ``script`` is the runner to render."""
+        s = self.script if script is None else script
+        results = {}
+        for section in s.SECTIONS:
+            for temp in s.TEMPS:
+                results[(section, temp)] = {
+                    "hysteresis": {
+                        "falling_v": 3.6,
+                        "rising_v": (rising_v_by_corner or {}).get((section, temp), 3.9),
+                        "hysteresis_v": 0.3,
+                    },
+                    "response": {"response_s": 150e-9, "note": ""},
+                }
+        return s.build_record(
+            self.RECORD_ID,
+            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
+            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
+            "ngspice-47 : fake",
+            results,
+        )
+
+    def _targets_paragraph(self, body: str) -> str:
+        """The DR-0001 Decision 4/5 target paragraph a record body carries once."""
+        paragraphs = [
+            line for line in body.splitlines() if line.startswith(self.TARGETS_PREFIX)
+        ]
+        self.assertEqual(
+            len(paragraphs),
+            1,
+            "build_record should render the DR-0001 Decision 4/5 targets into the "
+            f"record exactly once (found {len(paragraphs)} lines starting "
+            f"{self.TARGETS_PREFIX!r})",
+        )
+        return paragraphs[0]
+
+
+class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
     """The runner prose and KLT response trigger read one ``FALLING_TYP``.
 
     Issue #809: ``run_uvlo_trip.py`` defined ``FALLING_TYP = 3.6`` for
@@ -1258,26 +1338,26 @@ class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
     runner's target paragraph and ``request-response.json``'s trigger clause
     alone, while the runner's ``extract_response`` and the other three UVLO
     requests keep their committed results.
+
+    Issue #896: the runner's paragraph is read off the record
+    ``SyntheticUvloRecord`` renders under the edit, and the presence check
+    the class opened with is gone -- this mutation already requires the
+    committed phrase exactly once, the KLT one the committed trigger exactly
+    once.
     """
 
     PATCHED = 3.7
 
     @classmethod
     def setUpClass(cls) -> None:
+        super().setUpClass()
         cls.limits = _load_harness_uvlo_limits()
         cls.levels = _load_harness_uvlo_levels()
-        cls.script = _load_run_uvlo_trip()
-
-    def test_committed_outputs_carry_the_shared_typical_falling_trip(self) -> None:
-        typ = self.limits.FALLING_TYP
-        self.assertIn(f"falling typ {typ:g}V", self.script._dr0001_targets_prose())
-        response = json.loads((UVLO_KLT / "request-response.json").read_text())
-        (spice,) = [m["spice"] for m in response["measurements"]]
-        self.assertIn(f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1", spice)
 
     def test_editing_shared_falling_typ_moves_runner_prose_not_extraction(self) -> None:
         typ = self.limits.FALLING_TYP
-        committed_prose = self.script._dr0001_targets_prose()
+        body, _ = self._render()
+        committed_prose = self._targets_paragraph(body)
         old_clause = f"falling typ {typ:g}V"
         new_clause = f"falling typ {self.PATCHED:g}V"
         self.assertEqual(committed_prose.count(old_clause), 1)
@@ -1288,7 +1368,8 @@ class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
 
         with mock.patch.object(self.limits, "FALLING_TYP", self.PATCHED):
             moved = _load_run_uvlo_trip()
-            moved_prose = moved._dr0001_targets_prose()
+            moved_body, _ = self._render(script=moved)
+            moved_prose = self._targets_paragraph(moved_body)
             moved_resp = moved.extract_response(resp_log, corner_falling_v)
 
         self.assertEqual(moved_prose, committed_prose.replace(old_clause, new_clause))
@@ -2492,7 +2573,7 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
                 self.assertEqual(rows[request][0], reference, (name, request))
 
 
-class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
+class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
     """The DR-0001 figures in a UVLO record come from the script's own block.
 
     Issue #454: ``run_uvlo_trip.py``'s ``# decision record 0001 Decision 4/5
@@ -2517,15 +2598,17 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
     below, was unchanged. It now edits each target on the runner and renders
     again, the way #796 and #812 replaced their source scans.
 
+    Issue #896: both checks read the paragraph off the record
+    ``SyntheticUvloRecord`` renders -- through ``_targets_paragraph``, which
+    requires it exactly once -- rather than off the private renderer, so a
+    ``build_record`` that stops inserting the paragraph into its results
+    section fails here; every test had stayed green with that line deleted.
+
     Pinned against the **newest** committed record rather than all of them: if
     DR-0001 is ever amended, the constants change, a fresh run supersedes, and
     the newest record is again what the script renders -- while the superseded
     records correctly keep stating the figures they were measured against.
     """
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
 
     @staticmethod
     def _newest_record() -> pathlib.Path:
@@ -2538,25 +2621,28 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
 
     def test_prose_matches_the_newest_committed_record_byte_for_byte(self) -> None:
         record = self._newest_record()
-        prefix = "Decision record 0001 Decision 4:"
         committed = [
-            line for line in record.read_text().splitlines() if line.startswith(prefix)
+            line
+            for line in record.read_text().splitlines()
+            if line.startswith(self.TARGETS_PREFIX)
         ]
         self.assertEqual(
             len(committed),
             1,
             f"{record.name} should state the DR-0001 Decision 4/5 targets exactly "
-            f"once (found {len(committed)} lines starting {prefix!r})",
+            f"once (found {len(committed)} lines starting {self.TARGETS_PREFIX!r})",
         )
+        body, _ = self._render()
         self.assertEqual(
-            self.script._dr0001_targets_prose(),
+            self._targets_paragraph(body),
             committed[0],
             "run_uvlo_trip.py no longer renders the DR-0001 Decision 4/5 paragraph "
-            f"as {record.name} states it. Either the rendering regressed (fix the "
-            "f-string -- the committed record is cited, append-only evidence and "
-            "does not move), or DR-0001 itself was amended, in which case the new "
-            "figures belong in the constants, the claim must be re-run, and the "
-            "superseding record is what this pins against.",
+            f"into its record as {record.name} states it. Either the rendering "
+            "regressed (fix the f-string -- the committed record is cited, "
+            "append-only evidence and does not move), or DR-0001 itself was "
+            "amended, in which case the new figures belong in the constants, the "
+            "claim must be re-run, and the superseding record is what this pins "
+            "against.",
         )
 
     def test_editing_a_target_moves_only_its_own_phrases(self) -> None:
@@ -2579,7 +2665,8 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
         ``harness/uvlo_limits.py`` at import.
         """
         s = self.script
-        committed = s._dr0001_targets_prose()
+        body, _ = self._render()
+        committed = self._targets_paragraph(body)
         falling_lo, falling_hi = s.FALLING_RANGE
         rising_lo, rising_hi = s.RISING_RANGE
 
@@ -2621,8 +2708,9 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
                     self.assertEqual(committed.count(label + old), 1, label + old)
                     expected = expected.replace(label + old, label + new)
                 with mock.patch.object(s, name, patched):
+                    moved_body, _ = self._render()
                     self.assertEqual(
-                        s._dr0001_targets_prose(),
+                        self._targets_paragraph(moved_body),
                         expected,
                         f"editing {name} from {original!r} to {patched!r} did not move "
                         f"{[label + old for label in labels]} to {new} and nothing else: "
@@ -2631,7 +2719,7 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
                     )
 
 
-class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
+class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
     """The UVLO trip record's closing verdict is computed from this run's rows.
 
     Issue #662: ``run_uvlo_trip.py``'s ``build_record`` ended every record with
@@ -2647,6 +2735,10 @@ class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
     issue names: every corner at 3.6 V falling / 3.9 V rising / 0.3 V
     hysteresis / 150 ns, then the same with only the slow/cold (``ss_-40c``)
     rising voltage raised to the original campaign's 5.115 V.
+
+    Issue #896: both renders come off ``SyntheticUvloRecord``, whose
+    ``rising_v_by_corner`` is that slow/cold override; the passing grid and
+    record metadata are the ones the tolerance and target classes render too.
     """
 
     ANALYSIS = "spec/decision-records/0018-uvlo-comparator-pvt-measurement.md"
@@ -2663,30 +2755,6 @@ class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
         "false-trip",
         "low-line",
     )
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
-
-    def _render(self, rising_v_by_corner: dict | None = None) -> tuple[str, dict]:
-        results = {}
-        for section in self.script.SECTIONS:
-            for temp in self.script.TEMPS:
-                results[(section, temp)] = {
-                    "hysteresis": {
-                        "falling_v": 3.6,
-                        "rising_v": (rising_v_by_corner or {}).get((section, temp), 3.9),
-                        "hysteresis_v": 0.3,
-                    },
-                    "response": {"response_s": 150e-9, "note": ""},
-                }
-        return self.script.build_record(
-            "20260102-030405-abcdef0",
-            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
-            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
-            "ngspice-47 : fake",
-            results,
-        )
 
     @staticmethod
     def _corner_row(body: str, corner_id: str) -> list[str]:
@@ -2750,7 +2818,7 @@ class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
                     self.assertIn("historical", line.lower(), line)
 
 
-class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
+class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     """The UVLO trip decks and their record run and disclose one ``reltol``.
 
     Issue #736: ``run_uvlo_trip.py`` stages two transient decks per corner
@@ -2769,16 +2837,19 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
     against the **newest committed record**, as
     ``UvloRecordProseRendersTheRatifiedTargets`` does: wiring the constants
     up must not reword cited, append-only evidence by so much as a character.
+
+    Issue #896: the record is ``SyntheticUvloRecord``'s, rendered over the
+    passing grid the verdict and target classes use; the class had kept its
+    own copy of the results and record metadata.
     """
 
-    RECORD_ID = "20260102-030405-abcdef0"
     LINE_PREFIX = "  - Transient tolerance: reltol="
     MOVED_VALUE = "2e-4"
     MOVED_SOURCE = "moved default (test)"
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
+        super().setUpClass()
         # The load above put sim/ on sys.path; stdlib-only like the script.
         from harness import runner as harness_runner
 
@@ -2810,24 +2881,6 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
                 self.script._run_corner(deck, pdk, "typical", 27.0, tag)
         return decks
 
-    def _render(self) -> str:
-        results = {
-            (section, temp): {
-                "hysteresis": {"falling_v": 3.6, "rising_v": 3.9, "hysteresis_v": 0.3},
-                "response": {"response_s": 150e-9, "note": ""},
-            }
-            for section in self.script.SECTIONS
-            for temp in self.script.TEMPS
-        }
-        body, _ = self.script.build_record(
-            self.RECORD_ID,
-            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
-            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
-            "ngspice-47 : fake",
-            results,
-        )
-        return body
-
     def _tolerance_line(self, body: str) -> str:
         lines = [
             line for line in body.splitlines() if line.startswith(self.LINE_PREFIX)
@@ -2850,9 +2903,10 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
         )
 
     def test_both_decks_and_the_record_carry_the_harness_default(self) -> None:
+        body, _ = self._render()
         self._assert_convention(
             self._staged_decks(),
-            self._render(),
+            body,
             self.runner.DEFAULT_TRAN_RELTOL,
             self.runner.RELTOL_SOURCE_DEFAULT,
         )
@@ -2864,9 +2918,10 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
             for line in record.read_text().splitlines()
             if line.startswith(self.LINE_PREFIX)
         ]
+        body, _ = self._render()
         self.assertEqual(
             committed,
-            [self._tolerance_line(self._render())],
+            [self._tolerance_line(body)],
             f"run_uvlo_trip.py no longer renders the transient-tolerance line as "
             f"{record.name} states it. Either the rendering regressed (fix the "
             "f-string -- the committed record is cited, append-only evidence and "
@@ -2879,8 +2934,9 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
         with mock.patch.object(
             self.runner, "DEFAULT_TRAN_RELTOL", self.MOVED_VALUE
         ), mock.patch.object(self.runner, "RELTOL_SOURCE_DEFAULT", self.MOVED_SOURCE):
+            body, _ = self._render()
             self._assert_convention(
-                self._staged_decks(), self._render(), self.MOVED_VALUE, self.MOVED_SOURCE
+                self._staged_decks(), body, self.MOVED_VALUE, self.MOVED_SOURCE
             )
 
 
