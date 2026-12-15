@@ -13,7 +13,8 @@ the live tree instead, in two passes:
 1. **Pin anchor.** For every manifest citation, re-resolve which committed
    artifact the pin refers to (per envelope kind -- see ``INPUT_PATH_FIELDS``)
    and recompute its sha256. A manifest citing an artifact that has since
-   changed fails here rather than rotting.
+   changed fails here rather than rotting, and so does a manifest with no
+   evidence object at all, before the grader is re-run.
 2. **Report reproducibility.** Re-run ``klt signoff --manifest ... --format
    json`` and compare the fresh grading against the committed
    ``tier-report.json``. Any drift -- an envelope edited, a pin changed, a
@@ -230,17 +231,25 @@ def check_inventory_hashes(artifact: Path, repo_root: Path) -> list[str]:
     return failures
 
 
-def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> list[str]:
+def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> tuple[list[str], int | None]:
     """Pass 1: every pinned citation names the live artifact it pins.
 
-    Returns a list of human-readable failure messages (empty = pass).
+    Returns ``(failures, citation_count)``: the human-readable failure
+    messages (empty = pass) and the number of citations this pass expanded
+    and checked, each compound member on its own -- the count the CLI
+    summary reports, taken from the one traversal that anchored them.
+    ``citation_count`` is ``None`` when the manifest carries no evidence
+    object: nothing was checked, and the caller reports ``failures`` and
+    stops instead of grading.
     """
     failures: list[str] = []
     evidence = manifest.get("evidence")
     if not isinstance(evidence, dict):
-        return [f"manifest has no evidence object: {MANIFEST}"]
+        return [f"manifest has no evidence object: {MANIFEST}"], None
+    citation_count = 0
     for item_id, raw_entry in sorted(evidence.items()):
         for label, entry in _citation_entries(item_id, raw_entry):
+            citation_count += 1
             if not isinstance(entry, dict) or not isinstance(entry.get("file"), str):
                 failures.append(f"item {label}: entry is not file-backed (object with 'file')")
                 continue
@@ -305,7 +314,7 @@ def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> list[str]:
                 failures += [f"item {label}: {m}" for m in check_netlist_closure(envelope, repo_root)]
             if declared and artifact.name.endswith(INVENTORY_SUFFIX):
                 failures += [f"item {label}: {m}" for m in check_inventory_hashes(artifact, repo_root)]
-    return failures
+    return failures, citation_count
 
 
 def render_fresh_report(klt: str) -> tuple[int, dict | None, str]:
@@ -382,7 +391,6 @@ def main() -> int:
     parser.add_argument("--klt", default="klt", help="klt binary to re-run the grading with (default: PATH)")
     args = parser.parse_args()
 
-    failures: list[str] = []
     try:
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -394,11 +402,11 @@ def main() -> int:
         print(f"FAIL: cannot read committed tier report {TIER_REPORT}: {exc}")
         return 1
 
-    failures += anchor_citations(manifest)
-    citation_count = sum(
-        len(_citation_entries(item_id, entry))
-        for item_id, entry in manifest.get("evidence", {}).items()
-    )
+    failures, citation_count = anchor_citations(manifest)
+    if citation_count is None:
+        for failure in failures:
+            print(f"FAIL: {failure}")
+        return 1
     print(f"pin anchor     : {citation_count} pinned citation(s) checked")
 
     exit_code, fresh, detail = render_fresh_report(args.klt)
