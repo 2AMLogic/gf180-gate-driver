@@ -2832,8 +2832,11 @@ class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
                     self.assertIn("historical", line.lower(), line)
 
 
-_OPTIONS_CARD_RE = re.compile(r"(?i)^\s*\.options?\b")
-_RELTOL_ASSIGNMENT_RE = re.compile(r"(?i)\breltol\s*=\s*\S+")
+# Preserve double-quoted text when stripping an ngspice end-of-line comment.
+# A dollar sign starts a comment at the start of a field.
+_SPICE_INLINE_COMMENT_RE = re.compile(r'("[^"]*")|(?:;|//|(?:^|[\s,])\$).*')
+_OPTIONS_CARD_RE = re.compile(r"(?i)^\.options?\b")
+_RELTOL_ASSIGNMENT_RE = re.compile(r"(?i)[\s,]reltol\s*=\s*([^\s,]+)")
 
 
 class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
@@ -2885,11 +2888,24 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
         around ``=``) and found on its own, so a second one sharing a
         multi-option card is still counted.
         """
+        cards: list[str] = []
+        for raw_line in deck.splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith(("*", "$", "//")):
+                continue
+            # A standalone semicolon ends the preceding card, even when its
+            # own text is empty after comment removal.
+            line = _SPICE_INLINE_COMMENT_RE.sub(r"\1", line)
+            if line.startswith("+") and cards:
+                cards[-1] += " " + line[1:]
+            else:
+                cards.append(line)
+
         return [
-            "".join(match.group().split()).lower()
-            for line in deck.splitlines()
-            if _OPTIONS_CARD_RE.match(line)
-            for match in _RELTOL_ASSIGNMENT_RE.finditer(line)
+            f"reltol={value.lower()}"
+            for card in cards
+            if _OPTIONS_CARD_RE.match(card)
+            for value in _RELTOL_ASSIGNMENT_RE.findall(card)
         ]
 
     def _staged_decks(self) -> dict[str, str]:
@@ -2983,7 +2999,10 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
             ),
             (
                 "option names that merely contain reltol",
-                [".options reltol=1e-4", ".options xreltol=1e-3 reltol_scale=2"],
+                [
+                    ".options reltol=1e-4",
+                    ".options xreltol=1e-3 reltol_scale=2 x-reltol=3e-4",
+                ],
                 ["reltol=1e-4"],
             ),
             (
@@ -2997,15 +3016,58 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
                 ["reltol=1e-4", "reltol=2e-4"],
             ),
             (
+                "a comma separating options",
+                [".options abstol=1e-9,reltol=1e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
                 "a second card",
                 [".options reltol=1e-4", ".OPTION RELTOL=2e-4"],
                 ["reltol=1e-4", "reltol=2e-4"],
+            ),
+            (
+                "a duplicate on a continued card",
+                [
+                    ".options reltol=1e-4",
+                    ".options abstol=1e-9 ; currents",
+                    "+ RELTOL = 7e-4",
+                ],
+                ["reltol=1e-4", "reltol=7e-4"],
+            ),
+            (
+                "a setting split across lines of one card",
+                [".option abstol=1e-9", "* solver settings", "+ reltol", "+ = 2e-4"],
+                ["reltol=2e-4"],
+            ),
+            (
+                "a continuation belongs to the preceding card",
+                [".options reltol=1e-4", ".param x=1", "+ reltol=7e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a semicolon on its own line ends the preceding card",
+                [".options abstol=1e-9", "; comment", "+ reltol=7e-4"],
+                [],
             ),
             ("the card only in a comment", ["* .options reltol=1e-4"], []),
             ("not an options card", [".param reltol=1e-4"], []),
         ):
             with self.subTest(case=case):
                 self.assertEqual(self._tolerance_options("\n".join(lines)), expected)
+
+    def test_inline_comments_end_at_the_physical_line(self) -> None:
+        for marker in (";", "$", "//"):
+            with self.subTest(marker=marker):
+                comment = f"{marker} expected reltol=3e-4"
+                self.assertEqual(
+                    self._tolerance_options(f".options abstol=1e-9 {comment}"), []
+                )
+                card = f".options reltol=1e-4 {comment}\n+ reltol=2e-4 {comment}"
+                self.assertEqual(
+                    self._tolerance_options(card), ["reltol=1e-4", "reltol=2e-4"]
+                )
+                quoted = f'.options solver_note="text {marker} text" reltol=1e-4'
+                self.assertEqual(self._tolerance_options(quoted), ["reltol=1e-4"])
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
