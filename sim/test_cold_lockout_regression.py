@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import importlib.util
+import io
 import json
 import pathlib
 import shutil
@@ -13,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from itertools import combinations
+from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
 REPO = SIM.parent
@@ -49,9 +52,9 @@ def _load_module():
     return module
 
 
-def _run_report(
+def _report_argv(
     *, output_format: str | None = None, **overrides: pathlib.Path | None
-) -> subprocess.CompletedProcess[str]:
+) -> list[str]:
     paths = {
         "drive-sf": REPLAY_DRIVE_SF,
         "drive-ss": REPLAY_DRIVE_SS,
@@ -61,12 +64,20 @@ def _run_report(
         "baseline-uvlo-trip": BASELINE_UVLO_TRIP,
     }
     paths.update(overrides)
-    command = [sys.executable, str(SCRIPT), "report"]
+    command = ["report"]
     if output_format is not None:
         command.extend(["--format", output_format])
     for name, path in paths.items():
         if path is not None:
             command.extend([f"--{name}", str(path)])
+    return command
+
+
+def _run_report(
+    *, output_format: str | None = None, **overrides: pathlib.Path | None
+) -> subprocess.CompletedProcess[str]:
+    command = [sys.executable, str(SCRIPT)]
+    command.extend(_report_argv(output_format=output_format, **overrides))
     return subprocess.run(command, check=False, capture_output=True, text=True, cwd=REPO)
 
 
@@ -517,6 +528,22 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                 self.assertIn("trise_s=absent (pass)", proc.stdout)
                 self.assertNotIn("Baseline deltas", proc.stdout)
 
+    def test_markdown_report_collects_evidence_errors_once(self) -> None:
+        mod = _load_module()
+        for label, overrides, rc_expected, text_expected in (
+            ("valid", {}, 0, "| Process |"),
+            ("wrong bench", {"uvlo-trip": REPLAY_DRIVE_SF}, 1, "**Invalid evidence**"),
+        ):
+            with self.subTest(label=label):
+                stdout = io.StringIO()
+                with mock.patch.object(
+                    mod, "_evidence_errors", wraps=mod._evidence_errors
+                ) as collect, contextlib.redirect_stdout(stdout):
+                    rc = mod.main(_report_argv(**overrides))
+                self.assertEqual(rc, rc_expected, stdout.getvalue())
+                self.assertIn(text_expected, stdout.getvalue())
+                self.assertEqual(collect.call_count, 1)
+
     def test_committed_baseline_and_replay_envelopes_match_live_closure(
         self,
     ) -> None:
@@ -574,11 +601,21 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
         self.assertEqual(sf_ctrl["lockout_state"], "released")
         self.assertEqual(sf_ctrl["timing_disposition"], "all_four_pass")
 
-        markdown = mod.render_markdown(baseline)
-        self.assertIn("physical_lockout", markdown)
-        self.assertIn("released_switching", markdown)
-        self.assertIn("4.526", markdown)
-        self.assertIn("4.737", markdown)
+        proc = _run_report(
+            **{
+                "drive-sf": BASELINE_DRIVE_MAIN,
+                "drive-ss": BASELINE_DRIVE_SS,
+                "uvlo-trip": BASELINE_UVLO_TRIP,
+                "baseline-drive-main": None,
+                "baseline-drive-ss": None,
+                "baseline-uvlo-trip": None,
+            }
+        )
+        self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+        self.assertIn("physical_lockout", proc.stdout)
+        self.assertIn("released_switching", proc.stdout)
+        self.assertIn("4.526", proc.stdout)
+        self.assertIn("4.737", proc.stdout)
 
         for key, rc in replay_cases.items():
             bc = base_cases[key]
