@@ -133,7 +133,9 @@ def envelope_kind(envelope: dict) -> str | None:
     return None
 
 
-def check_netlist_closure(envelope: dict, repo_root: Path) -> list[str]:
+def check_netlist_closure(
+    envelope: dict, repo_root: Path, body_path: Path, body_digest: str
+) -> list[str]:
     """Every repo-scoped file a ``klt sim`` envelope says it simulated is still live.
 
     The body netlist is the envelope's anchored input; the DUT it ``.include``s
@@ -141,7 +143,8 @@ def check_netlist_closure(envelope: dict, repo_root: Path) -> list[str]:
     ``design/netlist/*.spice`` would leave a corner envelope looking fresh.
     Which entries count and how each is read is ``harness.netlist_closure``'s
     (issue #887), shared with the cold-lockout report; the failures keep the
-    manifest item's label and the ``sha256:`` form of the pins.
+    manifest item's label and the ``sha256:`` form of the pins. For the
+    resolved body path, compare the digest already read for this citation.
     """
     entries = netlist_closure.repo_scoped_entries(envelope)
     if entries is None:
@@ -153,7 +156,7 @@ def check_netlist_closure(envelope: dict, repo_root: Path) -> list[str]:
         if target is None:
             failures.append(f"netlist_closure lists a file that does not exist: {rel!r}")
             continue
-        actual = sha256_file(target)
+        actual = body_digest if target.resolve() == body_path else sha256_file(target)
         if actual != f"sha256:{listed}":
             failures.append(
                 f"netlist_closure: stale simulation input {rel} -- envelope simulated sha256:{listed} "
@@ -317,7 +320,10 @@ def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> tuple[list[
                 )
                 continue
             if kind == "sim":
-                failures += [f"item {label}: {m}" for m in check_netlist_closure(envelope, repo_root)]
+                for message in check_netlist_closure(
+                    envelope, repo_root, artifact, actual
+                ):
+                    failures.append(f"item {label}: {message}")
             if declared and artifact.name.endswith(INVENTORY_SUFFIX):
                 failures += [f"item {label}: {m}" for m in check_inventory_hashes(artifact, repo_root)]
     return failures, citation_count
