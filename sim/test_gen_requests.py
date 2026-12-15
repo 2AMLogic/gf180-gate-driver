@@ -2850,7 +2850,12 @@ class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
 # A dollar sign starts a comment at the start of a field.
 _SPICE_INLINE_COMMENT_RE = re.compile(r'("[^"]*")|(?:;|//|(?:^|[\s,])\$).*')
 _OPTIONS_CARD_RE = re.compile(r"(?i)^\.options?\b")
-_RELTOL_ASSIGNMENT_RE = re.compile(r"(?i)[\s,]reltol\s*=\s*([^\s,]+)")
+# ngspice honors the option after whitespace, or after one comma that directly
+# follows a token. A comma after whitespace, a doubled comma, or a comma
+# straight after the directive leaves the default in force (ngspice 47).
+_RELTOL_ASSIGNMENT_RE = re.compile(
+    r"(?i)(?:(?<=\s)|(?<=[^\s,],))reltol\s*=\s*([^\s,]+)"
+)
 
 
 class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
@@ -2929,8 +2934,8 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
         return [
             f"reltol={value.lower()}"
             for card in cards
-            if _OPTIONS_CARD_RE.match(card)
-            for value in _RELTOL_ASSIGNMENT_RE.findall(card)
+            if (directive := _OPTIONS_CARD_RE.match(card))
+            for value in _RELTOL_ASSIGNMENT_RE.findall(card[directive.end() :])
         ]
 
     def _staged_decks(self) -> dict[str, str]:
@@ -3043,6 +3048,31 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
             (
                 "a comma separating options",
                 [".options abstol=1e-9,reltol=1e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a comma after whitespace sets nothing",
+                [".options abstol=1e-9 ,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a comma straight after the directive sets nothing",
+                [".options,reltol=1e-4", ".option ,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a doubled comma sets nothing",
+                [".options abstol=1e-9,,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a comma opening a continuation sets nothing",
+                [".options abstol=1e-9", "+ ,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a comma followed by whitespace still sets it",
+                [".options abstol=1e-9 , reltol=1e-4"],
                 ["reltol=1e-4"],
             ),
             (
