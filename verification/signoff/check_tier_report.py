@@ -50,7 +50,10 @@ Stdlib-only, like everything in this repo. CI installs klt from the pinned
 source commit in `.github/workflows/ci.yml` (the PyPI 0.5.0 wheel predates
 the eleventh tiers item and the report schema this record uses):
 ``klt signoff`` reads JSON envelopes and parses the bundled tiers doc, it
-never touches the klayout module or a PDK.
+never touches the klayout module or a PDK. The one import from outside this
+directory is the stdlib-only ``sim/harness/netlist_closure.py``, which holds
+the repo-scoped netlist-closure selection and live-file hashing this checker
+shares with the cold-lockout report (issue #887).
 
 Usage (repo root or anywhere beneath it)::
 
@@ -62,16 +65,19 @@ from __future__ import annotations
 
 import argparse
 import difflib
-import hashlib
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SIGNOFF_DIR = Path(__file__).resolve().parent
 MANIFEST = SIGNOFF_DIR / "manifest.json"
 TIER_REPORT = SIGNOFF_DIR / "tier-report.json"
+
+sys.path.insert(0, str(REPO_ROOT / "sim"))
+from harness import netlist_closure  # noqa: E402
 
 # Which envelope field names the artifact a citation's ``content_hash`` pins,
 # and how that field resolves. Keys are resolved by :func:`envelope_kind` from
@@ -97,11 +103,8 @@ DIFF_MAX_LINES = 60
 
 
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 16), b""):
-            digest.update(chunk)
-    return "sha256:" + digest.hexdigest()
+    """Streamed digest in the ``sha256:<hex>`` form manifest pins and inventory listings carry."""
+    return "sha256:" + netlist_closure.sha256_file(path)
 
 
 def envelope_kind(envelope: dict) -> str | None:
@@ -136,17 +139,18 @@ def check_netlist_closure(envelope: dict, repo_root: Path) -> list[str]:
     The body netlist is the envelope's anchored input; the DUT it ``.include``s
     is only named in ``environment.netlist_closure``. Without this, editing
     ``design/netlist/*.spice`` would leave a corner envelope looking fresh.
+    Which entries count and how each is read is ``harness.netlist_closure``'s
+    (issue #887), shared with the cold-lockout report; the failures keep the
+    manifest item's label and the ``sha256:`` form of the pins.
     """
-    closure = (envelope.get("environment") or {}).get("netlist_closure")
-    if not isinstance(closure, list) or not closure:
+    entries = netlist_closure.repo_scoped_entries(envelope)
+    if entries is None:
         return ["sim envelope records no environment.netlist_closure to anchor"]
     failures: list[str] = []
-    for entry in closure:
-        if not isinstance(entry, dict) or entry.get("scope") != "repo":
-            continue
+    for entry in entries:
         rel, listed = entry.get("path"), entry.get("sha256")
-        target = repo_root / rel if isinstance(rel, str) else None
-        if target is None or not target.is_file():
+        target = netlist_closure.live_file(repo_root, entry)
+        if target is None:
             failures.append(f"netlist_closure lists a file that does not exist: {rel!r}")
             continue
         actual = sha256_file(target)

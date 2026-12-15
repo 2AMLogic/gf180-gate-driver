@@ -594,6 +594,40 @@ a temp mirror of `sim/` and fails if any output moves a byte. **Editing
 harness and the `klt sim` requests can no longer disagree about what `ss` means,
 and a change to either one surfaces the graded evidence that must be re-run.
 
+## Netlist closure freshness: `harness/netlist_closure.py`
+
+A `klt sim` report records under `environment.netlist_closure` one
+`{path, scope, sha256}` entry per netlist file it actually simulated -- the
+body netlist and every file it `.include`s. A manifest pin is graded against
+the envelope's own recorded `provenance.input.content_hash`, so two committed
+values still agree after a netlist has been edited; re-hashing the closure
+against the live tree is what ties a committed report to the bytes it ran
+against. Two commands do that for the T1 item 5 evidence, and until issue
+#887 each carried its own copy of the two steps involved -- pick the entries
+whose `scope` is `repo`, resolve each `path` against the repo root and stream
+its SHA-256:
+
+| Name | What |
+|---|---|
+| `repo_scoped_entries(envelope)` | The closure entries that name a repository file, in recorded order: `None` when the envelope records no closure at all, `[]` when it records one that names no repository file. |
+| `live_file(repo_root, entry)` | Where a repo-scoped entry's `path` lives under the repo root, or `None` when it is not a string or is not a file there. The path is taken as recorded, never resolved or searched for. |
+| `sha256_file(path)` | Streamed SHA-256 of a file's bytes as bare hex, the form the envelope records. |
+
+The consumers are
+[`verification/signoff/check_tier_report.py`](../../verification/signoff/check_tier_report.py)
+(the freshness gate behind the `signoff` CI job) and
+[`sim/gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py`](../gate-driver-core-drive-with-uvlo/klt/cold_lockout_regression.py)
+(the `report` half of the cold-lockout replay). Each keeps its own verdict and
+diagnostic: the checker reports under the manifest item label and adds the
+`sha256:` prefix its pins carry, and the report labels every message with its
+input slot, checks each slot's paths against the expected bench, and compares
+the bare digest. Stdlib-only -- ``hashlib`` and ``pathlib`` for the work --
+so both still run on the PDK-free CI runner; the cold-lockout script imports
+it on the `report` path only, because its `generate` runs from a copy of the
+script beside its request inputs with no harness package present. The shared
+contract is pinned by
+[`sim/test_harness_netlist_closure.py`](../test_harness_netlist_closure.py).
+
 ## The UVLO grading limits: `harness/uvlo_limits.py`
 
 Three constants -- the ratified falling-trip and rising-trip corner ranges and
