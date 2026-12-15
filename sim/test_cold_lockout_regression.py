@@ -279,51 +279,6 @@ klt() { return "$klt_status"; }
 
 
 class ColdLockoutAnalysisTests(unittest.TestCase):
-    def test_baseline_envelopes_report_physical_lockout_and_passing_control(
-        self,
-    ) -> None:
-        mod = _load_module()
-        summary = mod.analyze_run(
-            drive_sf_path=BASELINE_DRIVE_MAIN,
-            drive_ss_path=BASELINE_DRIVE_SS,
-            uvlo_trip_path=BASELINE_UVLO_TRIP,
-            repo_root=REPO,
-        )
-        self.assertEqual(summary["closure_mismatches"], [])
-        cases = {
-            (c["process"], c["vsup_drv"]): c for c in summary["cases"]
-        }
-        self.assertEqual(
-            set(cases),
-            {("sf", 4.5), ("ss", 4.5), ("sf", 5.0)},
-        )
-
-        sf_low = cases[("sf", 4.5)]
-        self.assertEqual(sf_low["diagnosis"], "physical_lockout")
-        self.assertEqual(sf_low["lockout_state"], "asserted")
-        self.assertAlmostEqual(sf_low["falling_trip_v"], 4.526086721, places=6)
-        self.assertAlmostEqual(sf_low["rising_trip_v"], 4.8760113652, places=6)
-        self.assertEqual(sf_low["timing_disposition"], "all_four_error_absent")
-
-        ss_low = cases[("ss", 4.5)]
-        self.assertEqual(ss_low["diagnosis"], "physical_lockout")
-        self.assertEqual(ss_low["lockout_state"], "asserted")
-        self.assertAlmostEqual(ss_low["falling_trip_v"], 4.7370184223, places=6)
-        self.assertAlmostEqual(ss_low["rising_trip_v"], 5.1147614761, places=6)
-        self.assertEqual(ss_low["timing_disposition"], "all_four_error_absent")
-        self.assertEqual(ss_low["ipeak_source_status"], "pass")
-
-        sf_ctrl = cases[("sf", 5.0)]
-        self.assertEqual(sf_ctrl["diagnosis"], "released_switching")
-        self.assertEqual(sf_ctrl["lockout_state"], "released")
-        self.assertEqual(sf_ctrl["timing_disposition"], "all_four_pass")
-
-        markdown = mod.render_markdown(summary)
-        self.assertIn("physical_lockout", markdown)
-        self.assertIn("released_switching", markdown)
-        self.assertIn("4.526", markdown)
-        self.assertIn("4.737", markdown)
-
     def test_distinguishes_measurement_discrepancy_from_physical_lockout(
         self,
     ) -> None:
@@ -506,7 +461,7 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                 self.assertIn("trise_s=absent (pass)", proc.stdout)
                 self.assertNotIn("Baseline deltas", proc.stdout)
 
-    def test_committed_replay_envelopes_match_live_closure_and_baseline(
+    def test_committed_baseline_and_replay_envelopes_match_live_closure(
         self,
     ) -> None:
         mod = _load_module()
@@ -523,6 +478,7 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
             repo_root=REPO,
         )
         self.assertEqual(replay["closure_mismatches"], [])
+        self.assertEqual(baseline["closure_mismatches"], [])
         for key in ("drive_sf", "drive_ss", "uvlo_trip"):
             self.assertEqual(
                 replay["provenance"][key]["netlist_identity"],
@@ -538,7 +494,36 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
 
         replay_cases = {(c["process"], c["vsup_drv"]): c for c in replay["cases"]}
         base_cases = {(c["process"], c["vsup_drv"]): c for c in baseline["cases"]}
-        self.assertEqual(set(replay_cases), {("sf", 4.5), ("ss", 4.5), ("sf", 5.0)})
+        points = {("sf", 4.5), ("ss", 4.5), ("sf", 5.0)}
+        self.assertEqual(set(replay_cases), points)
+        self.assertEqual(set(base_cases), points)
+
+        sf_low = base_cases[("sf", 4.5)]
+        self.assertEqual(sf_low["diagnosis"], "physical_lockout")
+        self.assertEqual(sf_low["lockout_state"], "asserted")
+        self.assertAlmostEqual(sf_low["falling_trip_v"], 4.526086721, places=6)
+        self.assertAlmostEqual(sf_low["rising_trip_v"], 4.8760113652, places=6)
+        self.assertEqual(sf_low["timing_disposition"], "all_four_error_absent")
+
+        ss_low = base_cases[("ss", 4.5)]
+        self.assertEqual(ss_low["diagnosis"], "physical_lockout")
+        self.assertEqual(ss_low["lockout_state"], "asserted")
+        self.assertAlmostEqual(ss_low["falling_trip_v"], 4.7370184223, places=6)
+        self.assertAlmostEqual(ss_low["rising_trip_v"], 5.1147614761, places=6)
+        self.assertEqual(ss_low["timing_disposition"], "all_four_error_absent")
+        self.assertEqual(ss_low["ipeak_source_status"], "pass")
+
+        sf_ctrl = base_cases[("sf", 5.0)]
+        self.assertEqual(sf_ctrl["diagnosis"], "released_switching")
+        self.assertEqual(sf_ctrl["lockout_state"], "released")
+        self.assertEqual(sf_ctrl["timing_disposition"], "all_four_pass")
+
+        markdown = mod.render_markdown(baseline)
+        self.assertIn("physical_lockout", markdown)
+        self.assertIn("released_switching", markdown)
+        self.assertIn("4.526", markdown)
+        self.assertIn("4.737", markdown)
+
         for key, rc in replay_cases.items():
             bc = base_cases[key]
             self.assertEqual(rc["diagnosis"], bc["diagnosis"], key)
