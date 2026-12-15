@@ -36,7 +36,6 @@ with no harness package present.
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import os
 import sys
@@ -119,7 +118,7 @@ def _uvlo_processes() -> tuple[str, ...]:
 def _select_process(
     entries: list[dict[str, Any]], names: tuple[str, ...], source_label: str
 ) -> list[dict[str, Any]]:
-    by_name = {entry["name"]: copy.deepcopy(entry) for entry in entries}
+    by_name = {entry["name"]: entry for entry in entries}
     missing = [name for name in names if name not in by_name]
     if missing:
         raise ValueError(f"{source_label}: missing process corner(s) {missing}")
@@ -254,29 +253,21 @@ def generate(
         raise ValueError(f"unsupported drive process(es) {unsupported}")
 
     payloads: list[tuple[str, dict[str, Any]]] = []
-    for proc, source_req, source_label, filename in drive_sources:
-        req = copy.deepcopy(source_req)
-        req["netlist"] = os.path.relpath(core_klt / source_req["netlist"], outdir)
+    for proc, req, source_label, filename in drive_sources:
+        req["netlist"] = os.path.relpath(core_klt / req["netlist"], outdir)
         req["corners"] = {
-            "process": _select_process(
-                source_req["corners"]["process"], (proc,), source_label
-            ),
+            "process": _select_process(req["corners"]["process"], (proc,), source_label),
             "temperature_c": _select_temperature(
-                source_req["corners"]["temperature_c"],
-                TARGET_TEMP_C,
-                source_label,
+                req["corners"]["temperature_c"], TARGET_TEMP_C, source_label
             ),
             "supply_v": _select_tied_rails(
-                source_req["corners"]["supply_v"],
-                _drive_points_for(proc),
-                source_label,
+                req["corners"]["supply_v"], _drive_points_for(proc), source_label
             ),
         }
         payloads.append((filename, req))
 
-    trip_req = copy.deepcopy(uvlo_trip)
-    trip_req["netlist"] = os.path.relpath(uvlo_klt / uvlo_trip["netlist"], outdir)
-    trip_req["corners"] = {
+    uvlo_trip["netlist"] = os.path.relpath(uvlo_klt / uvlo_trip["netlist"], outdir)
+    uvlo_trip["corners"] = {
         "process": _select_process(
             uvlo_trip["corners"]["process"], uvlo_processes, "request-trip.json"
         ),
@@ -284,7 +275,7 @@ def generate(
             uvlo_trip["corners"]["temperature_c"], TARGET_TEMP_C, "request-trip.json"
         ),
     }
-    payloads.append(("request-uvlo-trip-cold.json", trip_req))
+    payloads.append(("request-uvlo-trip-cold.json", uvlo_trip))
 
     outdir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
