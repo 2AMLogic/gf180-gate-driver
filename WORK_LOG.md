@@ -13,6 +13,13 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #919**: test(signoff): use a scratch manifest in the tier-report drift test
+- **PR #917**: test(sim): check both attribution manifest edits in one generator run
+- **PR #915**: perf(signoff): hash the body netlist once per simulation citation
+- **Issue #916** (closed): Use a scratch manifest in the signoff report-drift regression
+- **Issue #913** (closed): Check both attribution manifest edits in one generator run
+- **Issue #912** (closed): Reuse the item 5 body netlist digest within each signoff citation
+- **Issue #906** (closed): Match lockout command casing in the UVLO invalid-card fixture
 - **PR #910**: refactor(sim): render cold-lockout report from one evidence pass
 - **PR #909**: test(sim): match the lockout card without regard to case in the UVLO invalid-card fixture
 - **PR #903**: test(sim): read the UVLO DR-0001 targets off the rendered record
