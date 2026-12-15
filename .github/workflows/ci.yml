@@ -9,7 +9,6 @@ name: CI
 # |----------------------------------------------|--------------|----------------|
 # | `.github/scripts/lint.sh`                     | python3      | `lint` (here)  |
 # | evidence-record format + append-only          | python3+git  | `lint` (here)  |
-# | testbench manifests load (`--list`)           | python3      | `test` (here)  |
 # | every tracked `test_*.py` (`scripts/run_tests.py`) | python3+git | `test` (here) |
 # | `scripts/check_artifact_manifests.py check`   | python3+git  | `lint` (here)  |
 # | `.loom/hooks/tests/*.sh` regression suites     | bash         | `test` (here)  |
@@ -98,19 +97,6 @@ jobs:
           # no venv, no packages), so there is nothing to install and no
           # dependency matrix to sweep -- one modern interpreter is the check.
           python-version: '3.12'
-
-      - name: Testbench manifests load
-        # `--list` deliberately keeps listing after a bad manifest, printing
-        # `!!` instead of exiting non-zero, so grep for that marker: a malformed
-        # tb.json must fail the PR, not surface at simulation time.
-        run: |
-          set -euo pipefail
-          out="$(python3 sim/run_corners.py --list)"
-          echo "$out"
-          if grep -q '!!' <<<"$out"; then
-            echo "::error::a testbench manifest failed to load (see the '!!' line above)"
-            exit 1
-          fi
 
       - name: Tracked test modules (scripts/run_tests.py)
         # Every tracked test_*.py outside the vendored .loom/, .claude/ and

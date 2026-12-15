@@ -393,6 +393,20 @@ copy, as ``UvloTypicalFallingTripHasOneDefinition`` appends its
 every UVLO request's grid, and every unsharded request's process,
 temperature and supply axes.
 
+Issue #824 retired the two structural tests that #760's drive class opened
+with, on the operator's ruling: that both post-layout CLIs bind
+``write_requests`` -- and the with-UVLO CLI its ``uvlo_probes`` -- as the
+shared module's own objects, and that neither CLI's source defines a
+``measurements`` / ``request`` / ``write_requests`` function or mentions
+``importlib``. A with-UVLO CLI that imported the harness by name and
+delegated through a forwarding function reproduced every request byte yet
+failed both. The isolated CLI regeneration already refuses a CLI that
+reaches for its sibling's script, the builder comparison holds every
+committed request to ``harness.klt_drive.request()`` byte for byte, the
+probe order and bounds check holds the with-UVLO rows to their manifest,
+and ``PostlayoutDriveClisReadTheirManifestOnce`` (#793) fails a second
+manifest read; the class's in-process CLI loader went with the two tests.
+
 Issue #835 retired the two structural checks #727's grading-limit class
 opened with, on the operator's ruling: that the runner's names are the shared
 module's own objects, and that no entry point's source re-types a bound -- a
@@ -674,14 +688,6 @@ def _load_run_uvlo_trip():
     )
 
 
-def _load_postlayout_drive_generator(slug: str):
-    """The post-layout drive CLI ``sim/<slug>/klt/gen_requests.py``, for
-    ``slug`` one of ``POSTLAYOUT_DRIVE_FACETS``."""
-    return _load_by_path(
-        SIM / slug / "klt" / "gen_requests.py", "postlayout_drive_gen_for_test"
-    )
-
-
 def _load_oxide_safety_generator():
     """Import the oxide-safety postlayout CLI by path, fresh.
 
@@ -745,9 +751,9 @@ def _load_harness_klt_uvlo():
 
 
 def _load_harness_klt_drive():
-    """The CLIs bind ``write_requests`` from this object, the one
-    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` compares their names
-    against."""
+    """The shared drive module: the builder the committed-request comparisons
+    call, and the object ``SchematicDriveGeneratorsShareTheHarnessBuilder``
+    compares the schematic CLIs' names against."""
     return _load_harness("klt_drive")
 
 
@@ -3352,14 +3358,23 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
     The committed-byte comparison runs each CLI from a sandbox holding the
     harness, its manifest and its own script alone, which is what refuses a
-    by-path load. This class pins what those bytes cannot show: that the
-    ``write_requests`` both CLIs bind *is* the shared module's own object (a
-    CLI that wrapped or re-implemented the writer would still reproduce
-    today's bytes), that neither CLI assembles a request itself, and that
-    every committed request is the shared builder over its body -- the plain
+    by-path load, and the manifest-edit classes read every bound, probe and
+    transient command of a request back to a manifest. This class holds every
+    committed request to the shared builder over its body -- the plain
     facet's four over the base rows alone, the with-UVLO facet's four with the
     three 200 ns probes appended after them, at the bounds of its own
     manifest.
+
+    Issue #824 retired the two structural checks the class opened with, on
+    the operator's ruling: that the ``write_requests`` both CLIs bind *is*
+    the shared module's own object, as is the with-UVLO CLI's
+    ``uvlo_probes``, and that neither CLI's source defines a
+    ``measurements`` / ``request`` / ``write_requests`` function or mentions
+    ``importlib``. A CLI that imported the harness by name and delegated
+    through a forwarding function reproduced every request byte yet failed
+    both. The isolated regeneration, the builder comparison and the probe
+    order and bounds checks stay, and hold the two CLIs to the one builder
+    from what they write.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -3370,51 +3385,11 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.klt_drive = _load_harness_klt_drive()
-        cls.drive = _load_postlayout_drive_generator(cls.DRIVE)
-        cls.uvlo = _load_postlayout_drive_generator(cls.UVLO)
 
     @staticmethod
     def _rendered(request) -> bytes:
         """A request as its generator writes it: the committed bytes' shape."""
         return (json.dumps(request, indent=2) + "\n").encode()
-
-    def test_both_clis_bind_the_shared_writer(self) -> None:
-        """``is``: a CLI that wrapped or re-implemented ``write_requests`` --
-        or re-typed the UVLO probes it appends -- would still reproduce
-        today's bytes."""
-        for label, module in (
-            (self.DRIVE, self.drive),
-            (self.UVLO, self.uvlo),
-        ):
-            self.assertIs(
-                module.write_requests,
-                self.klt_drive.write_requests,
-                f"{label}'s write_requests is not harness/klt_drive.py's own "
-                "writer; import it rather than defining or wrapping it",
-            )
-        self.assertIs(self.uvlo.uvlo_probes, self.klt_drive.uvlo_probes)
-
-    def test_neither_cli_assembles_a_request_of_its_own(self) -> None:
-        """Asserted over the source: the assembly lives in one place.
-
-        The byte comparison holds that only while the committed bytes stand
-        still; a CLI that went back to building its own requests -- or to
-        loading its sibling by file path -- would reproduce them exactly.
-        """
-        for slug in (self.DRIVE, self.UVLO):
-            source = (SIM / slug / "klt" / "gen_requests.py").read_text()
-            for pattern, does in (
-                (
-                    r"(?m)^\s*def (measurements|request|write_requests)\(",
-                    "builds a request of its own",
-                ),
-                (r"\bimportlib\b", "loads a module by file path"),
-            ):
-                self.assertIsNone(
-                    re.search(pattern, source),
-                    f"{slug}/klt/gen_requests.py {does}; the post-layout drive "
-                    "request is harness/klt_drive.py's to assemble",
-                )
 
     def test_every_committed_request_is_the_shared_builder_over_its_body(
         self,
@@ -3472,16 +3447,16 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
     """Each post-layout drive CLI parses its tb.json once per run (#793).
 
-    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` pins that both CLIs
-    write through the harness's one writer, and the manifest-edit classes
-    read every bound, probe command and transient command of a request back
-    to a manifest -- but none of them says how many times one run reads that
-    manifest to feed the writer. Until #793 the with-UVLO CLI read its
-    ``testbench/tb.json`` once itself, for its three probe rows (#784), and
-    ``write_requests`` reopened the same file for the transient command
-    (#761) and the bounds (#686). A manifest saved between the two reads
-    produced four valid-looking requests that each mixed two revisions of
-    the testbench: the probes of the first read, the sweep duration of the
+    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds both CLIs'
+    committed requests to the harness's one builder, and the manifest-edit
+    classes read every bound, probe command and transient command of a
+    request back to a manifest -- but none of them says how many times one
+    run reads that manifest to feed the writer. Until #793 the with-UVLO CLI
+    read its ``testbench/tb.json`` once itself, for its three probe rows
+    (#784), and ``write_requests`` reopened the same file for the transient
+    command (#761) and the bounds (#686). A manifest saved between the two
+    reads produced four valid-looking requests that each mixed two revisions
+    of the testbench: the probes of the first read, the sweep duration of the
     second. The writer now takes the manifest its caller parsed, so these
     tests load each CLI under a loader that returns a later revision of the
     manifest on a second call and read the requests back.
