@@ -271,7 +271,7 @@ that gives each call a fresh mirror with the named manifests edited, and one
 generator invocation with its one success diagnostic. The per-class edits and
 assertions, the two calls that run the attribution CLI itself -- with its
 output-directory argument, from the repo root -- and the byte comparison's
-one-generator sandbox (``_sandbox_scripts``) are where they were.
+one-generator sandbox are where they were.
 
 Issue #800 stood ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686) on
 the same fixture. It had kept its own ``_sandbox``, ``_generate`` and
@@ -548,16 +548,6 @@ def _tracked_requests() -> dict[str, list[str]]:
     return {directory: sorted(files) for directory, files in tracked.items()}
 
 
-def _sandbox_scripts(script_rel: str) -> tuple[str, ...]:
-    """The generator scripts ``script_rel``'s sandbox holds: itself, alone.
-
-    No sibling exception remains (issues #750, #760 and #778): a generator
-    that loads another generator's script fails the byte comparison on its
-    own merits, in a tree holding the harness and only its own script.
-    """
-    return (script_rel,)
-
-
 def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
     """Mirror the parts of ``sim/`` the named generators need into ``tmp``.
 
@@ -565,9 +555,7 @@ def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
     harness module fails on its own merits rather than on a short copy list;
     each named generator script at its real relative path; and the non-script
     generator inputs listed in SCRIPT_INPUTS. The byte comparison names one
-    generator at a time (``_sandbox_scripts``), so its sandbox holds the
-    harness and only that generator's own script, and nothing can quietly
-    depend on a sibling script having been mirrored beside it.
+    generator at a time, so a dependency on a sibling script fails in isolation.
     """
     shutil.copytree(
         SIM / "harness",
@@ -612,6 +600,20 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     return tmp
 
 
+def _run_generator(
+    sim: pathlib.Path, script_rel: str
+) -> subprocess.CompletedProcess[str]:
+    """Run a generator from the staged sim/ tree and capture its output."""
+    # Normal script invocation keeps the generator's directory on sys.path.
+    return subprocess.run(
+        [sys.executable, str(sim / script_rel)],
+        cwd=sim,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 def _run_in_sandbox(
     case: unittest.TestCase,
     script_rel: str,
@@ -625,30 +627,19 @@ def _run_in_sandbox(
     setup -- the temporary tree, the one-generator mirror, the generator
     subprocess and its failure message -- so a change to how an isolated CLI
     is staged, run or reported had three places to move. The mirror holds the
-    harness and ``script_rel`` alone (``_sandbox_scripts``), and its cleanup
-    is registered on ``case``. ``edit``, when given, rewrites the mirrored
-    tree before the launch; what a class edits there, and what it reads back
-    off the written requests, stay the class's own.
+    harness and ``script_rel`` alone. The test case owns cleanup and can use
+    ``edit`` to change the mirrored inputs before the generator runs.
     """
     # (not TestCase.enterContext -- that is 3.11+, and the harness targets
     # python3 >= 3.9, sim/harness/README.md)
     tmpdir = tempfile.TemporaryDirectory()
     case.addCleanup(tmpdir.cleanup)
     tmp = pathlib.Path(tmpdir.name)
-    _mirror_generators(tmp, _sandbox_scripts(script_rel))
+    _mirror_generators(tmp, (script_rel,))
     if edit is not None:
         edit(tmp)
 
-    proc = subprocess.run(
-        [sys.executable, str(tmp / script_rel)],
-        capture_output=True,
-        text=True,
-        # Not -I: isolated mode would also drop the script's own directory
-        # from sys.path, which the documented `python3 <script>` invocation
-        # keeps. An empty cwd that is not the sandbox is enough isolation
-        # here.
-        cwd=tmp,
-    )
+    proc = _run_generator(tmp, script_rel)
     case.assertEqual(
         proc.returncode,
         0,
@@ -670,8 +661,8 @@ class EditedManifestSandbox(unittest.TestCase):
     or reported had four places to move.
     ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686) carried a fifth
     copy -- one manifest per sandbox -- until #800. ``_sandbox`` gives each
-    call a fresh mirror with the named manifests edited, and ``_generate`` /
-    ``_generate_ok`` run one script in it; which manifests a class edits, and
+    call a fresh mirror with the named manifests edited, and ``_generate_ok``
+    checks that the script succeeds. Which manifests a class edits, and
     what it reads back off the requests, stay the class's own. A fixture, not
     a test: no ``test_*`` method is defined here.
     """
@@ -699,24 +690,9 @@ class EditedManifestSandbox(unittest.TestCase):
             tb_path.write_text(json.dumps(tb, indent=2) + "\n")
         return root, sim
 
-    @staticmethod
-    def _generate(sim: pathlib.Path, script: str) -> subprocess.CompletedProcess:
-        """Run the generator at ``sim / script`` with ``sim`` as its working
-        directory; return it unchecked.
-
-        The same isolation stance as ``_run_in_sandbox``: ``cwd``, not
-        ``python -I``.
-        """
-        return subprocess.run(
-            [sys.executable, str(sim / script)],
-            capture_output=True,
-            text=True,
-            cwd=sim,
-        )
-
     def _generate_ok(self, sim: pathlib.Path, script: str) -> None:
-        """``_generate``, and a non-zero exit fails the test with its output."""
-        proc = self._generate(sim, script)
+        """Run the generator and report its output if it fails."""
+        proc = _run_generator(sim, script)
         self.assertEqual(
             proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
         )
@@ -1971,13 +1947,7 @@ print(json.dumps(
         for script in self.GENERATORS:
             directory = pathlib.Path(script).parent.as_posix()
             with self.subTest(generator=script):
-                proc = subprocess.run(
-                    [sys.executable, str(tmp / script)],
-                    capture_output=True,
-                    text=True,
-                    # same isolation stance as _run_in_sandbox
-                    cwd=tmp,
-                )
+                proc = _run_generator(tmp, script)
                 self.assertEqual(
                     proc.returncode,
                     0,
@@ -2211,7 +2181,7 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, _sandbox_scripts(self.GENERATOR))
+        _mirror_generators(tmp, (self.GENERATOR,))
         corners = tmp / "harness" / "corners.py"
         fields = ", ".join(f"{name}={value!r}" for name, value in vdrv_fields.items())
         corners.write_text(
@@ -2224,21 +2194,11 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         )
         return tmp
 
-    def _generate(self, tmp: pathlib.Path) -> subprocess.CompletedProcess:
-        """Run the generator in the sandbox; return it unchecked."""
-        return subprocess.run(
-            [sys.executable, str(tmp / self.GENERATOR)],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=tmp,
-        )
-
     def test_a_harness_rail_edit_moves_the_stimulus_and_only_the_stimulus(self) -> None:
         # A +/-12 % vdrv and a 6.1 V stretch point: both leave Sec.3's band at
         # the top end, so the grading limits must not follow them.
         tmp = self._sandbox(tolerance=0.12, extra_v=(6.1,))
-        proc = self._generate(tmp)
+        proc = _run_generator(tmp, self.GENERATOR)
         self.assertEqual(
             proc.returncode, 0, f"failed to run:\n{proc.stdout}\n{proc.stderr}"
         )
@@ -2264,7 +2224,7 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         """No ``extra_v``: no stretch voltage to assert, so the generator says
         so rather than emitting a stretch request with an empty axis."""
         tmp = self._sandbox(extra_v=())
-        proc = self._generate(tmp)
+        proc = _run_generator(tmp, self.GENERATOR)
         self.assertNotEqual(
             proc.returncode,
             0,
@@ -3334,7 +3294,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(EditedManifestSandbox):
             tb["checks"]["n6_max_v"] = {"max": 6.6, "description": "no such row"}
 
         _, sim = self._sandbox((self.DRIVE, orphan_check))
-        proc = self._generate(sim, self.GENERATORS[self.DRIVE])
+        proc = _run_generator(sim, self.GENERATORS[self.DRIVE])
         self.assertNotEqual(
             proc.returncode,
             0,
@@ -3881,13 +3841,7 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         for script in self.GENERATORS:
             directory = pathlib.Path(script).parent.as_posix()
             with self.subTest(generator=script):
-                proc = subprocess.run(
-                    [sys.executable, str(tmp / script)],
-                    capture_output=True,
-                    text=True,
-                    # same isolation stance as _run_in_sandbox
-                    cwd=tmp,
-                )
+                proc = _run_generator(tmp, script)
                 self.assertEqual(
                     proc.returncode,
                     0,
@@ -4001,13 +3955,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
 
         tracked = _tracked_requests()
         for script in SCRIPTS:
-            proc = subprocess.run(
-                [sys.executable, str(tmp / script)],
-                capture_output=True,
-                text=True,
-                # same isolation stance as _run_in_sandbox
-                cwd=tmp,
-            )
+            proc = _run_generator(tmp, script)
             self.assertEqual(
                 proc.returncode,
                 0,
@@ -4239,7 +4187,7 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
                 with self.subTest(case=label, facet=slug):
                     _, sim = self._sandbox((slug, edit))
                     for script in scripts:
-                        proc = self._generate(sim, script)
+                        proc = _run_generator(sim, script)
                         self.assertNotEqual(
                             proc.returncode,
                             0,
@@ -4397,7 +4345,7 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
         for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
             with self.subTest(case=label):
                 _, sim = self._sandbox((self.SLUG, edit))
-                proc = self._generate(sim, self.GENERATOR)
+                proc = _run_generator(sim, self.GENERATOR)
                 self.assertNotEqual(
                     proc.returncode,
                     0,
@@ -4676,7 +4624,7 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                 with self.subTest(case=case, facet=slug):
                     _, sim = self._sandbox((slug, edit))
                     for script in self.GENERATORS[slug]:
-                        proc = self._generate(sim, script)
+                        proc = _run_generator(sim, script)
                         self.assertNotEqual(
                             proc.returncode,
                             0,
@@ -4856,13 +4804,7 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
         tb = json.loads(tb_path.read_text())
         tb["measure"]["t_plh_ns"] = "t_plh*1e6"
         tb_path.write_text(json.dumps(tb, indent=2) + "\n")
-        proc = subprocess.run(
-            [sys.executable, str(tmp / self.SLUG / "klt" / "gen_requests.py")],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=tmp,
-        )
+        proc = _run_generator(tmp, f"{self.SLUG}/klt/gen_requests.py")
         self.assertNotEqual(
             proc.returncode,
             0,
@@ -5039,7 +4981,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
             ):
                 with self.subTest(card=name, case=case):
                     _, sim = self._sandbox((self.SLUG, restated(command, lines)))
-                    proc = self._generate(sim, self.GENERATOR)
+                    proc = _run_generator(sim, self.GENERATOR)
                     self.assertNotEqual(
                         proc.returncode,
                         0,
@@ -5083,7 +5025,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
                         ),
                     )
                 )
-                proc = self._generate(sim, self.GENERATOR)
+                proc = _run_generator(sim, self.GENERATOR)
                 self.assertNotEqual(
                     proc.returncode,
                     0,
@@ -5130,7 +5072,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
         ):
             with self.subTest(case=case):
                 _, sim = self._sandbox((self.SLUG, edit))
-                proc = self._generate(sim, self.GENERATOR)
+                proc = _run_generator(sim, self.GENERATOR)
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertIn(expected, proc.stderr)
                 self.assertEqual(
