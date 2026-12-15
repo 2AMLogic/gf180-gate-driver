@@ -11,6 +11,18 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-15
+
+- **PR #837**: test(sim): append UVLO tran overrides instead of matching assignments
+- **Issue #836** (closed): Remove the exact assignment match from the UVLO transient test
+
+### 2026-12-14
+
+- **PR #833**: test(sim): replace UVLO axis source scan with harness-edit check
+- **PR #830**: test(sim): check UVLO target edits through the rendered paragraph
+- **Issue #831** (closed): Test UVLO sweep axes through campaign inputs and generated requests
+- **Issue #829** (closed): Test UVLO target updates through the rendered report paragraph
+
 ### 2026-12-13
 
 - **PR #818**: refactor(sim): use effective_limits in oxide-safety request generator
