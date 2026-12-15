@@ -24,13 +24,19 @@ Subcommands:
   checks tool/model provenance, verifies missing timing crossings
   remain explicit failures, and classifies each point as ``physical_lockout``,
   ``released_switching``, or ``input_or_measurement_discrepancy``.
+
+The repo-scoped closure selection and live-file hashing behind the rehash
+come from ``sim/harness/netlist_closure.py`` (issue #887), which
+``verification/signoff/check_tier_report.py`` anchors the cited item-5
+envelopes with too. This script imports it on the ``report`` path only, so
+``generate`` still runs from a copy of this file beside its request inputs
+with no harness package present.
 """
 
 from __future__ import annotations
 
 import argparse
 import copy
-import hashlib
 import json
 import os
 import sys
@@ -81,12 +87,18 @@ def _uvlo_levels() -> tuple[float, float]:
     return LOCKOUT_LEVEL_V, OUT_LOW_V
 
 
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 16), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def _netlist_closure():
+    """The shared closure selection and hashing, imported by ``report`` only.
+
+    ``generate`` runs from an isolated copy of this script beside its request
+    inputs, with no harness package next to it, so the import cannot happen at
+    module load.
+    """
+    if str(SIM) not in sys.path:
+        sys.path.insert(0, str(SIM))
+    from harness import netlist_closure
+
+    return netlist_closure
 
 
 def _drive_points_for(process: str) -> tuple[tuple[float, float], ...]:
@@ -339,17 +351,14 @@ def _extract_provenance(envelope: dict[str, Any], path: Path) -> dict[str, Any]:
 def _check_closure(
     envelope: dict[str, Any], label: str, repo_root: Path
 ) -> list[str]:
-    closure = (envelope.get("environment") or {}).get("netlist_closure")
-    if not isinstance(closure, list) or not closure:
+    netlist_closure = _netlist_closure()
+    entries = netlist_closure.repo_scoped_entries(envelope)
+    if entries is None:
         return [f"{label}: envelope records no environment.netlist_closure"]
     mismatches: list[str] = []
     expected_paths = EXPECTED_CLOSURE.get(label)
     if expected_paths is not None:
-        recorded = {
-            e.get("path")
-            for e in closure
-            if isinstance(e, dict) and e.get("scope") == "repo"
-        }
+        recorded = {e.get("path") for e in entries}
         if recorded != expected_paths:
             wrong = sorted(str(x) for x in recorded - expected_paths)
             missing = sorted(expected_paths - recorded)
@@ -357,19 +366,17 @@ def _check_closure(
                 f"{label}: wrong bench, closure is not the expected netlist"
                 f" (unexpected: {wrong or 'none'}; missing: {missing or 'none'})"
             )
-    for entry in closure:
-        if not isinstance(entry, dict) or entry.get("scope") != "repo":
-            continue
+    for entry in entries:
         rel = entry.get("path")
         expected = entry.get("sha256")
         if not isinstance(rel, str) or not isinstance(expected, str):
             mismatches.append(f"{label}: malformed closure entry {entry!r}")
             continue
-        target = repo_root / rel
-        if not target.is_file():
+        target = netlist_closure.live_file(repo_root, entry)
+        if target is None:
             mismatches.append(f"{label}: missing closure file {rel}")
             continue
-        actual = _sha256_file(target)
+        actual = netlist_closure.sha256_file(target)
         if actual != expected:
             mismatches.append(
                 f"{label}: closure drift for {rel} (envelope={expected}, live={actual})"
