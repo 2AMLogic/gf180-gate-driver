@@ -434,7 +434,7 @@ def _classify_case(
     lockout_v: float,
     vout_v: float,
     timing: dict[str, dict[str, Any]],
-) -> tuple[str, str, str, bool]:
+) -> tuple[str, str, str]:
     lockout_level_v, out_low_v = _uvlo_levels()
     lockout_asserted = lockout_v >= lockout_level_v
     lockout_released = lockout_v < lockout_level_v
@@ -442,7 +442,6 @@ def _classify_case(
     out_driven_high = vout_v >= 0.9 * vdrv
 
     lockout_state = "asserted" if lockout_asserted else "released"
-    absent_not_failed = bool(_unfailed_absent_timing(timing))
     all_four_absent_error = all(
         row.get("value") is None and row.get("status") == "error"
         for row in timing.values()
@@ -459,46 +458,24 @@ def _classify_case(
     else:
         timing_disposition = "mixed_or_failed"
 
-    if absent_not_failed:
-        return (
-            "input_or_measurement_discrepancy",
-            lockout_state,
-            timing_disposition,
-            True,
-        )
-
     if (
         vdrv < falling_trip_v
         and lockout_asserted
         and out_clamped_low
         and all_four_absent_error
     ):
-        return (
-            "physical_lockout",
-            lockout_state,
-            timing_disposition,
-            False,
-        )
-
-    if (
+        diagnosis = "physical_lockout"
+    elif (
         vdrv > rising_trip_v
         and lockout_released
         and out_driven_high
         and all_four_pass
     ):
-        return (
-            "released_switching",
-            lockout_state,
-            timing_disposition,
-            False,
-        )
+        diagnosis = "released_switching"
+    else:
+        diagnosis = "input_or_measurement_discrepancy"
 
-    return (
-        "input_or_measurement_discrepancy",
-        lockout_state,
-        timing_disposition,
-        False,
-    )
+    return diagnosis, lockout_state, timing_disposition
 
 
 def analyze_run(
@@ -572,15 +549,13 @@ def _analyze_cases(
         lockout_v = float(mm["uvlo_lockout_at_in_high"]["value"])
         vout_v = float(mm["uvlo_vout_at_in_high_v"]["value"])
         trip = trip_by_proc[proc]
-        diagnosis, lockout_state, timing_disposition, absent_not_failed = (
-            _classify_case(
-                vdrv=vdrv,
-                falling_trip_v=trip["falling_trip_v"],
-                rising_trip_v=trip["rising_trip_v"],
-                lockout_v=lockout_v,
-                vout_v=vout_v,
-                timing=timing,
-            )
+        diagnosis, lockout_state, timing_disposition = _classify_case(
+            vdrv=vdrv,
+            falling_trip_v=trip["falling_trip_v"],
+            rising_trip_v=trip["rising_trip_v"],
+            lockout_v=lockout_v,
+            vout_v=vout_v,
+            timing=timing,
         )
         cases.append(
             {
@@ -604,7 +579,7 @@ def _analyze_cases(
                 "ipeak_sink_status": mm["ipeak_sink_a"]["status"],
                 "timing": timing,
                 "timing_disposition": timing_disposition,
-                "absent_timing_not_failed": absent_not_failed,
+                "absent_timing_not_failed": bool(_unfailed_absent_timing(timing)),
                 "diagnosis": diagnosis,
             }
         )
