@@ -191,10 +191,12 @@ transient command #761 left typed out: the step-based facet takes its
 facet's own manifest carried that command as the one ``analyses`` entry the
 harness simulates. The step now takes it through
 ``harness/klt_drive.transient_analysis`` like the drive requests, and
-``OxideSafetyRequestsFollowTheManifestTransientCommand`` edits a sandbox
-manifest's stop time, regenerates, and reads ``analysis`` back off both
-requests' `wave` steps with every other field held where it was, and
-fails generation on a manifest with no, a bare, or two ``tran`` commands.
+``OxideSafetyRequestsFollowTheManifestTransientCommand`` checks that binding
+in process, fails generation on a manifest with no, a bare, or two ``tran``
+commands, and -- since #934, through
+``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run -- edits a
+sandbox manifest's stop time, regenerates, and reads ``analysis`` back off
+both requests' `wave` steps with every other field held where it was.
 
 Issue #789 did the same for the five timing and sample cards of that same
 `wave` step, the measurements #781 left typed out beside its transient: the
@@ -208,8 +210,9 @@ one. The generator now reads each card off its manifest command and renders
 it under the step's name (``hi`` / ``lo`` / ``drv`` for the three samples),
 and ``OxideSafetyRequestsFollowTheManifestMeasCards`` edits all five sandbox
 commands, regenerates, and reads the cards back off both requests with
-every other field held where it was, and fails generation on a card with
-no, two, or not a transient command of its kind behind its name.
+every other field held where it was -- beside the #781 class's stop time in
+one sandbox since #934 -- and fails generation on a card with no, two, or
+not a transient command of its kind behind its name.
 
 Issue #784 did the same for the UVLO probes every drive request with UVLO
 carries. ``harness/klt_drive.uvlo_probes`` typed the three ``FIND`` commands
@@ -540,6 +543,22 @@ DR-0020's shard keeping its 0.45 A floor under the ceiling and DR-0016's
 hot slow shard its 0.85 A sink floor; the eight post-layout requests with
 their committed bounds, their manifests being unedited. The #721 test keeps
 the check of the committed requests against the committed manifest alone.
+
+Issue #934 ran the oxide-safety generator's two valid manifest edits through
+one sandbox. The #781 class staged the harness and the generator to
+lengthen the manifest's sweep and held both requests to their committed
+documents with ``analysis`` put back; the #789 class staged the same inputs
+to move the five cards and held the same two to them with the cards put
+back; and each restored the manifest and launched the generator a second
+time to compare the same two files byte for byte, so the pair cost two
+sandboxes and four generator launches and compared every request twice.
+``OxideSafetyRequestsFollowTheManifestMeasCards`` now applies both edits to
+the one sandbox -- the stop time to 250 ns, each card to its moved command
+-- and runs the generator once: each request's ``analysis`` and cards are
+asserted on their own, then the whole request is held to its committed
+document under the two edits; the manifest restored in that sandbox, the
+one second launch reproduces both committed requests byte for byte. The
+#781 class keeps the in-process helper check and its refusals.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -4510,9 +4529,12 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
     submitting 200 ns requests, and neither the byte comparison nor
     ``OxideSafetyRequestsMatchManifestAndGrid`` -- both against the committed
     manifest -- could see it. The generator now builds the step's ``analysis``
-    with ``harness/klt_drive.transient_analysis`` off its own manifest, so
-    these tests edit a sandbox manifest, regenerate, and read ``analysis``
-    back off both requests' `wave` steps.
+    with ``harness/klt_drive.transient_analysis`` off its own manifest: this
+    class checks that binding in process and fails generation on a manifest
+    with no, a bare, or two ``tran`` commands; the edit of a sandbox manifest
+    is regenerated and read back off both requests' `wave` steps, since #934,
+    in ``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run beside
+    the five card edits.
     """
 
     SLUG = "level-shifter-oxide-safety-postlayout"
@@ -4521,12 +4543,6 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
     DUTS = ("norcx", "rc")
     COMMITTED = "tran 20p 200n"
     MOVED = {"kind": "tran", "args": "20p 250n"}
-
-    def _request(self, root: pathlib.Path, dut: str) -> dict:
-        """One of the two requests under ``root``'s sim/ mirror."""
-        return json.loads(
-            (root / self.KLT / f"request-{dut}.json").read_text()
-        )
 
     @staticmethod
     def _wave(request: dict) -> dict:
@@ -4541,45 +4557,9 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
             for analysis in tb["analyses"]
         ]
 
-    def test_a_longer_manifest_command_moves_both_wave_steps(self) -> None:
-        """The issue's reproduction: one stop-time edit, both extraction variants.
-
-        Lengthening the manifest's sweep (200 ns -> 250 ns) moves the `wave`
-        step's ``analysis`` of the no-RC and the RC request alike and no other
-        JSON field of either; restoring the manifest reproduces both committed
-        requests byte for byte.
-        """
-        _, sim = self._sandbox(
-            (self.SLUG, lambda tb: self._retran(tb, "tran 20p 250n"))
-        )
-        self._generate_ok(sim, self.GENERATOR)
-        for dut in self.DUTS:
-            with self.subTest(request=dut):
-                regenerated = self._request(sim, dut)
-                self.assertEqual(self._wave(regenerated)["analysis"], self.MOVED)
-                committed = self._request(SIM, dut)
-                restored = {
-                    **regenerated,
-                    "analysis_steps": [
-                        {
-                            **self._wave(regenerated),
-                            "analysis": self._wave(committed)["analysis"],
-                        }
-                    ],
-                }
-                self.assertEqual(restored, committed)
-
-        shutil.copy2(
-            SIM / self.SLUG / "testbench" / "tb.json",
-            sim / self.SLUG / "testbench" / "tb.json",
-        )
-        self._generate_ok(sim, self.GENERATOR)
-        for dut in self.DUTS:
-            with self.subTest(request=f"{dut}, manifest restored"):
-                self.assertEqual(
-                    (sim / self.KLT / f"request-{dut}.json").read_bytes(),
-                    (SIM / self.KLT / f"request-{dut}.json").read_bytes(),
-                )
+    def _lengthen(self, tb) -> None:
+        """The edit: the sweep's stop time, 200 ns -> 250 ns."""
+        self._retran(tb, "tran 20p 250n")
 
     def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
         """No, a bare, or two ``tran`` commands stop generation before a write."""
@@ -4623,7 +4603,7 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
         generator = _load_oxide_safety_generator()
         self.assertIs(generator.transient_analysis, klt_drive.transient_analysis)
         tb = generator.manifest()
-        self._retran(tb, "tran 20p 250n")
+        self._lengthen(tb)
         self.assertEqual(
             self._wave(generator.request("body.spice", tb))["analysis"], self.MOVED
         )
@@ -5233,13 +5213,26 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
     requests -- could see it. The generator now reads each card off its
     manifest command and renders it under the step's name, so these tests
     edit sandbox commands, regenerate, and read the cards back off both
-    requests' `wave` steps.
+    requests' `wave` steps -- since #934 through one sandbox and the one
+    generator run beside the #781 class's stop-time edit -- and fail
+    generation on a card with no, two, or not a transient command of its
+    kind behind its name.
     """
 
     SLUG = "level-shifter-oxide-safety-postlayout"
     GENERATOR = f"{SLUG}/klt/gen_requests.py"
     KLT = f"{SLUG}/klt"
     DUTS = ("norcx", "rc")
+    #: The #781 class's transient edit -- its ``_lengthen`` and ``_retran``
+    #: read ``COMMITTED`` off ``self`` -- with the `wave` step reader and the
+    #: ``analysis`` the edit moves to, so the combined run applies the same
+    #: lengthening beside the card edits and the two classes cannot disagree
+    #: about it either.
+    COMMITTED = OxideSafetyRequestsFollowTheManifestTransientCommand.COMMITTED
+    MOVED = OxideSafetyRequestsFollowTheManifestTransientCommand.MOVED
+    _retran = OxideSafetyRequestsFollowTheManifestTransientCommand._retran
+    _lengthen = OxideSafetyRequestsFollowTheManifestTransientCommand._lengthen
+    _wave = staticmethod(OxideSafetyRequestsFollowTheManifestTransientCommand._wave)
     #: The five cards, as (step name, committed manifest command, moved
     #: manifest command, the card the moved command renders), typed out on
     #: purpose: the expectation is read off neither the generator nor the
@@ -5293,20 +5286,25 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
         step = request["analysis_steps"][0]
         return {m["name"]: m["spice"] for m in step["measurements"] if "spice" in m}
 
-    @staticmethod
-    def _with_cards(request: dict, cards: dict) -> dict:
-        """``request`` with its `wave` step's cards replaced by ``cards``, so
-        two requests that differ only in those cards compare equal."""
-        step = request["analysis_steps"][0]
+    @classmethod
+    def _edited(cls, committed: dict, cards: dict) -> dict:
+        """A committed request under the two edits: the `wave` step's
+        ``analysis`` moved and that step's cards carrying ``cards``, so a
+        regenerated request that moved anything else compares unequal."""
+
+        def edited(row):
+            if row["name"] in cards:
+                return {**row, "spice": cards[row["name"]]}
+            return row
+
+        step = committed["analysis_steps"][0]
         return {
-            **request,
+            **committed,
             "analysis_steps": [
                 {
                     **step,
-                    "measurements": [
-                        {**m, "spice": cards[m["name"]]} if m["name"] in cards else m
-                        for m in step["measurements"]
-                    ],
+                    "analysis": cls.MOVED,
+                    "measurements": [edited(m) for m in step["measurements"]],
                 }
             ],
         }
@@ -5320,31 +5318,36 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
             for line in (lines if analysis == command else [analysis])
         ]
 
-    def test_moved_manifest_commands_move_their_cards_in_both_wave_steps(self) -> None:
-        """The issue's reproduction: the moved commands, both extraction variants.
+    def _move(self, tb) -> None:
+        """The edit: each card's committed command made its moved one."""
+        for _, command, moved, _ in self.CARDS:
+            self._restated(tb, command, [moved])
 
-        Every card of the no-RC and the RC request's `wave` step is its moved
-        manifest command under the step's name, and no other JSON field of
-        either request moves -- the ``wave.hi / wave.drv`` ratios included.
-        Restoring the manifest reproduces both committed requests byte for
+    def test_a_longer_command_and_moved_cards_move_both_wave_steps(self) -> None:
+        """The issue's reproduction: both edits, both extraction variants.
+
+        One sandbox carries the #781 class's lengthening -- the stop time,
+        200 ns -> 250 ns -- and this class's five card edits, on disjoint
+        ``analyses`` lines, and the generator runs once (#934). Each of the
+        no-RC and the RC request is read back for its `wave` step's
+        ``analysis`` and for its five cards on their own, two output fields,
+        and then held whole to its committed document under those two edits,
+        so a corner, a bound, the ``wave.hi / wave.drv`` ratios or any other
+        request field that moved besides them fails here. Restoring the
+        manifest in that sandbox reproduces both committed requests byte for
         byte.
         """
-
-        def move(tb) -> None:
-            for _, command, moved, _ in self.CARDS:
-                self._restated(tb, command, [moved])
-
         expected = {name: card for name, _, _, card in self.CARDS}
-        _, sim = self._sandbox((self.SLUG, move))
+        _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
         self._generate_ok(sim, self.GENERATOR)
         for dut in self.DUTS:
             with self.subTest(request=dut):
                 regenerated = self._request(sim, dut)
                 committed = self._request(SIM, dut)
+                self.assertEqual(self._wave(regenerated)["analysis"], self.MOVED)
                 self.assertEqual(self._cards(regenerated), expected)
-                self.assertEqual(
-                    self._with_cards(regenerated, self._cards(committed)), committed
-                )
+                # and nothing but the two edits moves
+                self.assertEqual(regenerated, self._edited(committed, expected))
 
         shutil.copy2(
             SIM / self.SLUG / "testbench" / "tb.json",
