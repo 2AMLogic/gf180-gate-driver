@@ -3886,9 +3886,12 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         klt = tmp / CORE_KLT.relative_to(SIM)
 
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        self.assertEqual(source.count("extra_v=(6.0,)"), 1)
-        corners.write_text(source.replace("extra_v=(6.0,)", "extra_v=()"))
+        corners.write_text(
+            corners.read_text()
+            + "\nimport dataclasses\n"
+            "\nDEFAULT_RAILS = tuple("
+            "dataclasses.replace(rail, extra_v=()) for rail in DEFAULT_RAILS)\n"
+        )
 
         out = root / "attribution-out"
         for argv in (
