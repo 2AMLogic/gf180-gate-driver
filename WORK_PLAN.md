@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-15T03:44:35Z (snapshot; compare against live labels)_
+_Generated: 2026-12-15T06:15:55Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -69,6 +69,8 @@ Issues carrying `loom:curated`.
 - **#832**: Retire schematic-drive request tests that reject equivalent calls to the shared builder *(hermit)* *(held)*
 - **#834**: Let hook regression suites handle their own CI skips *(hermit)* *(held)*
 - **#835**: Replace UVLO grading-limit source scans with verdict and request checks *(hermit)* *(held)*
+- **#839**: Retire the UVLO rail request import-identity test *(hermit)* *(held)*
+- **#842**: Retire direct-import assertions for the UVLO sweep axes *(hermit)* *(held)*
 
 ## Epics
 
@@ -87,6 +89,6 @@ _None._
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 1 |
-| Architect / Hermit proposals | 7 |
+| Architect / Hermit proposals | 9 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

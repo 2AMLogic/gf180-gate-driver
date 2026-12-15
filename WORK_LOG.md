@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #841**: test(sim): append corner-axis overrides instead of matching source text
+- **Issue #840** (closed): Remove exact corner-axis source matching from two generator tests
 - **PR #837**: test(sim): append UVLO tran overrides instead of matching assignments
 - **Issue #836** (closed): Remove the exact assignment match from the UVLO transient test
 
