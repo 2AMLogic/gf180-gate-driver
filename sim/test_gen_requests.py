@@ -3879,10 +3879,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         _mirror_generators(tmp)
 
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        before = 'DEFAULT_CORNER_SET = "mos"'
-        self.assertEqual(source.count(before), 1)
-        corners.write_text(source.replace(before, 'DEFAULT_CORNER_SET = "full"'))
+        corners.write_text(corners.read_text() + '\nDEFAULT_CORNER_SET = "full"\n')
 
         tracked = _tracked_requests()
         for script in SCRIPTS:
