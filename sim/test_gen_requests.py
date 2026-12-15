@@ -381,6 +381,18 @@ its ``FALLING_TYP``, and reads the same twenty requests back: the five trip
 and one response requests move in ``analysis.args`` alone, the twelve startup
 and two rail requests keep their bytes.
 
+Issue #840 took the exact source match out of the two harness-grid edits, on
+the same ruling. ``UvloSweepAxesHaveOneDefinition`` and
+``UnshardedDriveRequestsFollowTheHarnessGrid`` each located the literal
+``(-40.0, 27.0, 125.0)`` and ``"mos": (...)`` text in the sandbox copy of
+``harness/corners.py`` and required each exactly once, so switching the MOS
+table to single quotes failed both fixtures before either exercised a
+consumer, while no request moved. Both now append their edited axes to that
+copy, as ``UvloTypicalFallingTripHasOneDefinition`` appends its
+``FALLING_TYP``, and read the same axes back: the runner's campaign axes and
+every UVLO request's grid, and every unsharded request's process,
+temperature and supply axes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1649,7 +1661,10 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     it. Until #831 the last of those pins was a scan of the entry points'
     source for an axis assignment that does not read the harness, which a
     type annotation on the runner's ``TEMPS`` failed without moving a deck
-    or a request; it is now the behavioural check that edits the harness.
+    or a request; it is now the behavioural check that edits the harness,
+    since #840 by appending both axis edits to the sandbox ``corners.py``
+    rather than matching the literal text of the definitions there, which a
+    change of quote style failed without moving a request.
     """
 
     # What every committed record and request was measured over: the order is
@@ -1845,15 +1860,11 @@ print(json.dumps(
         shutil.copy2(SIM / runner, tmp / runner)
 
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        for before, after in (
-            ("(-40.0, 27.0, 125.0)", "(-40.0, 0.0, 150.0)"),
-            ('"mos": ("tt", "ff", "ss", "fs", "sf"),',
-             '"mos": ("sf", "fs", "ss", "ff", "tt"),'),
-        ):
-            self.assertEqual(source.count(before), 1, before)
-            source = source.replace(before, after)
-        corners.write_text(source)
+        corners.write_text(
+            corners.read_text()
+            + f"\nDEFAULT_TEMPERATURES_C = {tuple(self.EDITED_TEMPS)!r}\n"
+            f"\nCORNER_SETS['mos'] = {tuple(self.EDITED_MOS)!r}\n"
+        )
 
         with self.subTest(consumer="run_uvlo_trip.py"):
             axes = self._campaign_axes(tmp)
@@ -3805,6 +3816,11 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
     ``harness/corners.py`` moved neither request path. They now read the grid
     through ``harness/klt_drive.py``, so this edits the sandbox harness grid
     on every axis, regenerates, and reads the axes back off the requests.
+    Since #840 the edits are appended to the sandbox ``corners.py`` rather
+    than matched as its literal source text, which a change of quote style
+    failed without moving a request; the rails are rebuilt on the edited
+    tolerance, since the module's own ``DEFAULT_RAILS`` bound the committed
+    one where it was defined.
     Before #755 the oxide-safety generator still restated the grid as four
     literals; its checks are tier-independent, so its one request per DUT
     carries the nominal and the stretch rail points together, read back here
@@ -3833,19 +3849,20 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
 
         # Widen every axis of the sandbox grid: one more MOS corner, one more
         # temperature, +/-5 % rails, and a second opt-in vdrv stretch point.
+        # The rails are rebuilt on the edited tolerance: the module's own
+        # DEFAULT_RAILS bound the committed one where it was defined, so the
+        # override would not reach them otherwise.
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        for before, after in (
-            ('"mos": ("tt", "ff", "ss", "fs", "sf"),',
-             '"mos": ("tt", "ff", "ss", "fs", "sf", "res_ss"),'),
-            ("(-40.0, 27.0, 125.0)", "(-40.0, 27.0, 85.0, 125.0)"),
-            ("DEFAULT_SUPPLY_TOLERANCE: float = 0.10",
-             "DEFAULT_SUPPLY_TOLERANCE: float = 0.05"),
-            ("extra_v=(6.0,)", "extra_v=(6.0, 6.6)"),
-        ):
-            self.assertEqual(source.count(before), 1, before)
-            source = source.replace(before, after)
-        corners.write_text(source)
+        corners.write_text(
+            corners.read_text()
+            + f"\nCORNER_SETS['mos'] = {tuple(self.PROCESSES)!r}\n"
+            f"\nDEFAULT_TEMPERATURES_C = {tuple(self.TEMPERATURES)!r}\n"
+            "\nDEFAULT_SUPPLY_TOLERANCE = 0.05\n"
+            "\nDEFAULT_RAILS = (\n"
+            '    Rail("vlogic", 3.3, DEFAULT_SUPPLY_TOLERANCE),\n'
+            '    Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=(6.0, 6.6)),\n'
+            ")\n"
+        )
 
         expected = {
             "nominal": {
