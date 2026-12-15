@@ -370,6 +370,17 @@ keeping its single point. The identity and equality checks, the
 committed-byte comparison and the other UVLO classes stay, and hold the
 entry points to the one definition.
 
+Issue #836 took the exact assignment match out of the transient class's
+generator edit, on the same ruling. ``_regenerate`` located each constant's
+literal ``NAME: str = "value"`` in the sandbox copy of
+``harness/uvlo_transient.py`` and required it exactly once, so switching the
+trip constant to single quotes failed the generator regression before either
+generator ran, while no deck or request moved. It now appends the two
+overrides to that copy, as ``UvloTypicalFallingTripHasOneDefinition`` appends
+its ``FALLING_TYP``, and reads the same twenty requests back: the five trip
+and one response requests move in ``analysis.args`` alone, the twelve startup
+and two rail requests keep their bytes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -2180,6 +2191,13 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     deck or request, and a render site hardcoded to today's value already
     fails one of the two behavioural tests, which do not care how a module
     imports or documents the command.
+
+    Issue #836 held the generator half's own edit of the shared module to
+    that ruling. It located each constant's literal assignment in the sandbox
+    copy and required it exactly once, so changing the trip constant's quotes
+    failed the generator regression before either generator ran, while no
+    deck or request moved. It now appends the two overrides to that copy and
+    reads the same twenty requests back.
     """
 
     ARGS = ("TRIP_TRAN_ARGS", "RESPONSE_TRAN_ARGS")
@@ -2282,7 +2300,11 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         carries ``PATCHED``; return how many of its committed requests
         restate a deck.
 
-        Each restating request is its committed bytes but for ``analysis``;
+        The two overrides are appended to the mirrored module, as
+        ``UvloTypicalFallingTripHasOneDefinition`` appends its ``FALLING_TYP``
+        (#809), so the sandbox copy is edited without regard to how the
+        module spells, annotates or quotes either assignment. Each
+        restating request is its committed bytes but for ``analysis``;
         every other request keeps its committed bytes whole.
         """
         generator = f"{directory}/{script}"
@@ -2291,12 +2313,10 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         tmp = pathlib.Path(tmpdir.name)
         _mirror_generators(tmp, _sandbox_scripts(generator))
         shared = tmp / "harness" / "uvlo_transient.py"
-        source = shared.read_text()
-        for name, value in self.PATCHED.items():
-            assignment = f'{name}: str = "{getattr(self.transient, name)}"'
-            self.assertEqual(source.count(assignment), 1, name)
-            source = source.replace(assignment, f'{name}: str = "{value}"')
-        shared.write_text(source)
+        shared.write_text(
+            shared.read_text()
+            + "".join(f"\n{name} = {value!r}\n" for name, value in self.PATCHED.items())
+        )
 
         proc = subprocess.run(
             [sys.executable, str(tmp / generator)],
