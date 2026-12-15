@@ -13,6 +13,18 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #848**: test(sim): retire schematic-drive source-shape checks
+- **PR #851**: ci: remove the empty hook-suite skip list from the test job
+- **PR #847**: test(sim): retire the UVLO rail-table import-identity test
+- **PR #845**: test(sim): retire post-layout drive CLI writer-binding tests
+- **PR #846**: ci: drop the standalone testbench manifest --list check
+- **PR #844**: ci: drop the unconditional --check-env step from the PDK-free test job
+- **Issue #832** (closed): Retire schematic-drive request tests that reject equivalent calls to the shared builder
+- **Issue #834** (closed): Let hook regression suites handle their own CI skips
+- **Issue #839** (closed): Retire the UVLO rail request import-identity test
+- **Issue #824** (closed): Retire post-layout request tests that reject equivalent writer calls
+- **Issue #825** (closed): Remove the redundant CI testbench manifest listing check
+- **Issue #827** (closed): Stop printing simulator setup instructions on PDK-free runners
 - **PR #841**: test(sim): append corner-axis overrides instead of matching source text
 - **Issue #840** (closed): Remove exact corner-axis source matching from two generator tests
 - **PR #837**: test(sim): append UVLO tran overrides instead of matching assignments
