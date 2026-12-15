@@ -4445,19 +4445,42 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     EXTRACTED_AT = "250n"
 
     def _resample(self, tb, at: str) -> None:
-        """The edit: the three probe commands' sample time, 200 ns -> ``at``.
+        """The edit: the three probe commands' sample time -> ``at``.
 
         Only the ``meas tran`` FIND lines move; the ``tran`` command, the
-        timing rows and the ``measure`` aliases stay as committed.
+        timing rows and the ``measure`` aliases stay as committed. A probe
+        card is found and rewritten by its tokens, the way ``meas_card``
+        reads them (issue #895): the ``FIND`` kind without regard to case,
+        the ``AT=`` argument whatever its value, and whatever whitespace
+        separates the tokens. Matching the committed spelling instead let a
+        respelled manifest -- ``fInD``, a tab before ``At=`` -- leave every
+        generated request byte-identical while both probe tests failed
+        here, at the card count.
         """
 
         def is_probe(command):
-            return command.split()[3:4] == ["FIND"]
+            tokens = command.split()
+            return (
+                [token.lower() for token in tokens[:2]] == ["meas", "tran"]
+                and len(tokens) > 3
+                and tokens[3].lower() == "find"
+            )
+
+        def resampled(command):
+            tokens = command.split()
+            ats = [
+                index
+                for index, token in enumerate(tokens[5:], start=5)
+                if token.lower().startswith("at=")
+            ]
+            self.assertEqual(len(ats), 1, f"{command!r}: one AT= argument")
+            tokens[ats[0]] = f"AT={at}"
+            return " ".join(tokens)
 
         probes = [command for command in tb["analyses"] if is_probe(command)]
         self.assertEqual(len(probes), 3)
         tb["analyses"] = [
-            command.replace(" AT=200n", f" AT={at}") if is_probe(command) else command
+            resampled(command) if is_probe(command) else command
             for command in tb["analyses"]
         ]
 
