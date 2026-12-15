@@ -4782,20 +4782,26 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
         generation before writing requests.
 
         The PEX and attribution generators validate the lockout probe even
-        though they filter it out of their requests.
+        though they filter it out of their requests. The lockout card is
+        found, removed and replaced by its tokens the way ``meas_card``
+        reads them (issue #906): the first three whitespace-separated tokens
+        without regard to case, label included. Matching the committed
+        spelling instead let a respelled manifest -- ``MeAs tRaN`` -- keep
+        its card through the missing edit, which the generator then
+        accepted, and hid it from the duplicated, crossing and mixed-kind
+        edits, which failed at their own card count.
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
+        def is_lockout(command):
+            return [token.lower() for token in command.split()[:3]] == lockout
+
         def commands(tb):
-            return [
-                command for command in tb["analyses"] if command.split()[:3] == lockout
-            ]
+            return [command for command in tb["analyses"] if is_lockout(command)]
 
         def missing(tb):
             tb["analyses"] = [
-                command
-                for command in tb["analyses"]
-                if command.split()[:3] != lockout
+                command for command in tb["analyses"] if not is_lockout(command)
             ]
 
         def duplicated(tb):
@@ -4810,7 +4816,7 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                 "TARG v(OUT) VAL=2.5 RISE=1"
             )
             tb["analyses"] = [
-                delay if command.split()[:3] == lockout else command
+                delay if is_lockout(command) else command
                 for command in tb["analyses"]
             ]
 

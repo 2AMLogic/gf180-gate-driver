@@ -658,12 +658,13 @@ def _evidence_errors(
     return errors
 
 
-def render_markdown(
-    summary: dict[str, Any], baseline: dict[str, Any] | None = None
+def _render_invalid_evidence(errors: list[str]) -> str:
+    return "**Invalid evidence**\n\n" + "".join(f"- {error}\n" for error in errors)
+
+
+def _render_table(
+    summary: dict[str, Any], baseline: dict[str, Any] | None
 ) -> str:
-    errors = _evidence_errors(summary, baseline)
-    if errors:
-        return "**Invalid evidence**\n\n" + "".join(f"- {error}\n" for error in errors)
     lines = [
         "| Process | Logic / drive (V) | Falling / rising trip (V) | Lockout / OUT at 200 ns (V) | Source / sink peak (A) | Timing checks (10/50/90% rail-normalised) | Diagnosis |",
         "| --- | --- | --- | --- | --- | --- | --- |",
@@ -772,7 +773,12 @@ def main(argv: list[str] | None = None) -> int:
             payload["baseline"] = baseline
         print(json.dumps({"errors": errors} if errors else payload, indent=2))
     else:
-        print(render_markdown(summary, baseline), end="")
+        report = (
+            _render_invalid_evidence(errors)
+            if errors
+            else _render_table(summary, baseline)
+        )
+        print(report, end="")
     return 1 if errors else 0
 
 
