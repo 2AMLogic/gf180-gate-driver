@@ -462,6 +462,19 @@ script, now feed the content assertions, with the expected switch include and
 DUT read off that tree, and the committed stretch PEX request stays the
 independent comparison.
 
+Issue #897 stood the manifest edit of
+``GeneratorsReproduceCommittedRequests`` (#721) on the same fixture.
+``test_shard_and_pex_limits_follow_the_schematic_manifest`` had kept its own
+mirror, ``tb.json`` rewrite and two ``check=True`` generator launches beside
+the classes on ``EditedManifestSandbox``, so a change to how an edited
+manifest is isolated, run or reported still had a sixth place to move, and a
+failing generator raised a bare ``CalledProcessError`` instead of the
+fixture's diagnostic, which names the script with its captured stdout and
+stderr. It now hands its one (facet, edit) pair to ``_sandbox`` and the
+schematic generators' paths, relative to the mirrored ``sim/``, to
+``_generate_ok``; the edit, the committed-request check and the independent
+comparison over all nine regenerated outputs are where they were.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -674,7 +687,9 @@ class EditedManifestSandbox(unittest.TestCase):
     success message -- so a change to how an edited manifest is isolated, run
     or reported had four places to move.
     ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686) carried a fifth
-    copy -- one manifest per sandbox -- until #800. ``_sandbox`` gives each
+    copy -- one manifest per sandbox -- until #800, and the manifest edit of
+    ``GeneratorsReproduceCommittedRequests`` (#721) a sixth -- two
+    ``check=True`` launches -- until #897. ``_sandbox`` gives each
     call a fresh mirror with the named manifests edited, and ``_generate_ok``
     checks that the script succeeds. Which manifests a class edits, and
     what it reads back off the requests, stay the class's own. A fixture, not
@@ -827,7 +842,15 @@ def _without_window(row: dict) -> dict:
     return {**row, "spice": _WINDOW.sub("FROM=* TO=*", row["spice"])}
 
 
-class GeneratorsReproduceCommittedRequests(unittest.TestCase):
+class GeneratorsReproduceCommittedRequests(EditedManifestSandbox):
+    #: The schematic drive bench the manifest edit below stages through the
+    #: fixture: its facet slug and its two generators, relative to sim/.
+    SCHEMATIC = "gate-driver-core-drive-with-uvlo"
+    SCHEMATIC_GENERATORS = (
+        f"{SCHEMATIC}/klt/gen_requests.py",
+        f"{SCHEMATIC}/klt/pex/gen_pex_requests.py",
+    )
+
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
         owners: dict[str, str] = {}
@@ -954,21 +977,18 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
 
     def test_shard_and_pex_limits_follow_the_schematic_manifest(self) -> None:
         self._assert_schematic_drive_limits(CORE_KLT)
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmp = pathlib.Path(tmpdir)
-            _mirror_generators(tmp)
-            klt = tmp / CORE_KLT.relative_to(SIM)
-            manifest = klt.parent / "testbench" / "tb.json"
-            tb = json.loads(manifest.read_text())
+
+        def tighten(tb):
             # Tighten the floor at both tiers and add a ceiling that also
             # applies on the DR-0020 shard.
             tb["checks"]["ipeak_source_a"].update(
                 min=0.6, max=2.0, stretch={"min": 1.1}
             )
-            manifest.write_text(json.dumps(tb))
-            for script in ("gen_requests.py", "pex/gen_pex_requests.py"):
-                subprocess.run([sys.executable, str(klt / script)], check=True, cwd=tmp)
-            self._assert_schematic_drive_limits(klt)
+
+        _, sim = self._sandbox((self.SCHEMATIC, tighten))
+        for script in self.SCHEMATIC_GENERATORS:
+            self._generate_ok(sim, script)
+        self._assert_schematic_drive_limits(sim / CORE_KLT.relative_to(SIM))
 
 
 class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
