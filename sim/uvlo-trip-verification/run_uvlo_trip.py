@@ -144,58 +144,56 @@ STEP_STOP_S = 2000e-9
 # --------------------------------------------------------------------------
 
 
-def _dut_fragment() -> str:
-    return DUT.read_text(encoding="utf-8")
+def _deck(stimulus: str, tran_args: str, prints: str) -> str:
+    """One standalone deck, everything but the corner shim `_run_corner` adds.
 
-
-def _boundary_stimulus() -> str:
+    Both decks of a grid point differ only in `stimulus` (the experiment's
+    own `vsup` line under its header comment), `tran_args` (its one `tran`
+    command) and `prints` (the `print` lines its extractor reads); the
+    ground source, the OUT boundary condition, the DUT and the `.control`
+    scaffolding around them are written once, here.
+    """
     return (
+        stimulus
+        + "vgnd GND_DRV 0 dc 0\n"
         "* Minimal OUT boundary condition (see testbench/uvlo_trip_tb.spice's\n"
         "* header for why): a weak attempt to hold OUT high, plus a small\n"
         "* gate-load-scale capacitance.\n"
         "rpu VDD_DRV OUT 100k\n"
         "cload OUT GND_DRV 6f\n"
+        + DUT.read_text(encoding="utf-8")
+        + "\n.control\n"
+        + _control_preamble()
+        + f"tran {tran_args}\n"
+        + prints
+        + "quit\n.endc\n"
     )
 
 
 def _hysteresis_deck() -> str:
-    return (
+    return _deck(
         "* Triangle-wave VDD_DRV ramp: 0V -> 6V over 20us, then back to 0V\n"
         "* over another 20us -- quasi-static relative to the comparator's own\n"
         "* bandwidth (see module docstring for why a transient ramp, not a\n"
         "* .dc sweep).\n"
-        "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)\n"
-        "vgnd GND_DRV 0 dc 0\n"
-        + _boundary_stimulus()
-        + _dut_fragment()
-        + "\n.control\n"
-        + _control_preamble()
-        + f"tran {TRIP_TRAN_ARGS}\n"
+        "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)\n",
+        TRIP_TRAN_ARGS,
         "print v(VDD_DRV) v(ndiv) v(nref)\n"
-        "print v(lockout) v(uvlo_ok) v(OUT)\n"
-        "quit\n"
-        ".endc\n"
+        "print v(lockout) v(uvlo_ok) v(OUT)\n",
     )
 
 
 def _response_deck() -> str:
-    return (
+    return _deck(
         f"* Fast VDD_DRV step: {STEP_HIGH_V}V (released at every measured\n"
         f"* corner) held until {STEP_EDGE_START_S * 1e9:g}ns, then a "
         f"{(STEP_EDGE_END_S - STEP_EDGE_START_S) * 1e9:g}ns edge down to\n"
         f"* {STEP_LOW_V}V (locked out at every measured corner) -- decision\n"
         "* record 0001 Decision 5's <500ns response-time target.\n"
         f"vsup VDD_DRV 0 pwl(0 {STEP_HIGH_V:g} {STEP_EDGE_START_S:g} {STEP_HIGH_V:g}"
-        f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g} {STEP_STOP_S:g} {STEP_LOW_V:g})\n"
-        "vgnd GND_DRV 0 dc 0\n"
-        + _boundary_stimulus()
-        + _dut_fragment()
-        + "\n.control\n"
-        + _control_preamble()
-        + f"tran {RESPONSE_TRAN_ARGS}\n"
-        "print v(VDD_DRV) v(lockout) v(OUT)\n"
-        "quit\n"
-        ".endc\n"
+        f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g} {STEP_STOP_S:g} {STEP_LOW_V:g})\n",
+        RESPONSE_TRAN_ARGS,
+        "print v(VDD_DRV) v(lockout) v(OUT)\n",
     )
 
 
