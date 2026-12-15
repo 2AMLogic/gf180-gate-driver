@@ -296,6 +296,28 @@ class SimEnvelopeNetlistClosure(unittest.TestCase):
         failures = self.r.anchor(self.manifest)
         self.assertEqual(len(failures), 1)
         self.assertIn("stale simulation input design/dut.spice", failures[0])
+        self.assertIn(f"but the live file is {sha(b'EDITED')}", failures[0])
+
+    def test_stale_dut_message_names_the_digest_that_decided(self):
+        stale, restored = sha(b"EDITED"), sha(b"DUT")
+        dut = self.r.root / "design/dut.spice"
+        real_sha256_file = c.sha256_file
+        first_read = True
+
+        def sha256_file_racing_a_restore(path):
+            nonlocal first_read
+            if path == dut and first_read:
+                first_read = False
+                return stale
+            return real_sha256_file(path)
+
+        with mock.patch.object(c, "sha256_file", side_effect=sha256_file_racing_a_restore) as hashed:
+            failures = self.r.anchor(self.manifest)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("stale simulation input design/dut.spice", failures[0])
+        self.assertIn(f"but the live file is {stale}", failures[0])
+        self.assertNotIn(f"but the live file is {restored}", failures[0])
+        self.assertEqual(hashed.call_args_list.count(mock.call(dut)), 1)
 
     def test_missing_closure_fails(self):
         env = json.loads((self.r.root / "sim/k/env.json").read_text())
