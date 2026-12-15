@@ -499,6 +499,23 @@ class LintBase(unittest.TestCase):
         paths, _ = el.list_evidence_paths(self.root)
         return el.check_experiments(self.root, el.collect_experiments(paths))
 
+    def lint_counting_record_reads(self):
+        """``lint()``, plus the ``records/<record-id>.md`` files it read, in
+        order (issue #870: one read per record per run)."""
+        from unittest import mock
+
+        original = Path.read_text
+        reads: list = []
+
+        def read_text(path, *args, **kwargs):
+            if path.parent == self.records and path.suffix == el.RECORD_SUFFIX:
+                reads.append(path.name)
+            return original(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", read_text):
+            problems = self.lint()
+        return problems, reads
+
 
 class ManifestBackedLint(LintBase):
     """``evidence_lint`` accepts a record whose bytes live in the store."""
@@ -544,7 +561,24 @@ class ManifestBackedLint(LintBase):
         self.manifest(old, self.names(old, logs=("ff_27c_nosupply.log", "ss_27c_nosupply.log")))
         self.record(new, supersedes=old)
         self.manifest(new, self.names(new, logs=("ff_27c_nosupply.log",)))
-        self.assertTrue(any("fewer than its" in str(p) for p in self.lint()))
+        problems, reads = self.lint_counting_record_reads()
+        self.assertTrue(any("fewer than its" in str(p) for p in problems))
+        self.assertCountEqual(reads, [f"{old}.md", f"{new}.md"])
+
+    def test_unreadable_successor_cannot_exempt_its_predecessor(self):
+        old, mid, new = "20261001-000000-abc1234", "20261015-000000-abc1234", self.RID
+        self.record(old)
+        self.manifest(old, self.names(old, logs=("ff_27c_nosupply.log", "ss_27c_nosupply.log")))
+        self.record(mid, supersedes=old)
+        self.manifest(mid, self.names(mid, logs=("ff_27c_nosupply.log",)))
+        (self.records / f"{new}.md").write_bytes(b"\xff\xfe not utf-8")
+        problems, reads = self.lint_counting_record_reads()
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn(f"{mid}.md: ", str(problems[0]))
+        self.assertIn("fewer than its", str(problems[0]))
+        self.assertIn(f"{new}.md: ", str(problems[1]))
+        self.assertIn("unreadable", str(problems[1]))
+        self.assertCountEqual(reads, [f"{old}.md", f"{mid}.md", f"{new}.md"])
 
     def test_unreadable_manifest_is_a_problem(self):
         self.record(self.RID)
