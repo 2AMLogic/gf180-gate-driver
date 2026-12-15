@@ -130,7 +130,8 @@ facet that lengthened its local sweep went on submitting 700 ns requests and no
 comparison could see it. ``harness/klt_drive.py`` now translates the manifest's
 single ``tran`` command into the request's ``analysis``, and a fifth drive test
 class edits a sandbox manifest's stop time, regenerates, and reads ``analysis``
-back off every drive request, the attribution controls included, and fails
+back off every drive request, the attribution controls included (their
+check, since #913, is the #784 class's one attribution run), and fails
 generation on a manifest with no, a bare, or two ``tran`` commands.
 
 Issue #766 did the same for the one sweep the #731 work left restated: the
@@ -490,6 +491,19 @@ in the rendered body, which the byte comparison, #829's target mutations and
 #809's runner mutation now read. The presence check #809 opened with went
 with its two halves: the runner mutation already requires the committed
 phrase once, the KLT mutation the committed trigger once.
+
+Issue #913 ran the attribution controls' two manifest edits through one CLI
+run. The #761 class staged the attribution sandbox to lengthen the schematic
+manifest's sweep and read ``analysis`` back off the four controls, and the
+#784 class staged it again to resample its probes and read the probe rows
+back; each run also compared the engine, models, options and measurement
+rows with the committed stretch PEX request and checked the one ss / 27 C
+stretch corner, so a setup failure failed both tests and the comparisons
+were kept twice. ``DriveRequestsFollowTheManifestUvloProbes`` now applies
+both edits to the one sandbox manifest and runs the CLI once through
+``_generate_attribution``; the stop time and the probe command are output
+fields of their own, so each is still asserted on its own for every leg
+beside the shared comparisons.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -4369,45 +4383,6 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
                         (SIM / self.DRIVE / "klt" / name).read_bytes(),
                     )
 
-    def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
-        """The four controls stand on the schematic bench's request builder."""
-        root, sim = self._sandbox((self.SCHEMATIC, self._lengthen), attribution=True)
-        klt = sim / CORE_KLT.relative_to(SIM)
-        out = root / "attribution-out"
-        proc = subprocess.run(
-            [sys.executable, str(klt / "gen_attribution_requests.py"), str(out)],
-            capture_output=True,
-            text=True,
-            cwd=root,
-        )
-        self.assertEqual(
-            proc.returncode,
-            0,
-            f"gen_attribution_requests.py failed:\n{proc.stdout}\n{proc.stderr}",
-        )
-        self.assertEqual(len(list(out.glob("request-*.json"))), 4)
-        # the envelope and probe rows are the committed PEX control's; the
-        # corner is the controls' own ss / 27 C stretch point
-        stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
-        for leg in "abcd":
-            with self.subTest(leg=leg):
-                req = json.loads((out / f"request-{leg}.json").read_text())
-                self.assertEqual(req["analysis"], self.MOVED)
-                for key in ("engine", "models", "options", "measurements"):
-                    self.assertEqual(req[key], stretch[key], key)
-                self.assertEqual(
-                    req["corners"],
-                    {
-                        "process": [
-                            entry
-                            for entry in stretch["corners"]["process"]
-                            if entry["name"] == "ss"
-                        ],
-                        "temperature_c": [27.0],
-                        "supply_v": stretch["corners"]["supply_v"],
-                    },
-                )
-
     def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
         """No, a bare, or two ``tran`` commands stop generation before a write."""
 
@@ -4631,7 +4606,8 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     the input pulse, and no comparison could see it. ``uvlo_probes`` now
     reads each probe's command through its manifest alias, so these tests
     edit a sandbox sample time, regenerate, and read the probes back off
-    the requests.
+    the requests. The four attribution controls take that edit and the #761
+    class's transient edit through the one CLI run (#913).
     """
 
     # The three drive facets and their generators: the #761 class's, so the
@@ -4641,6 +4617,14 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     DRIVE = DriveRequestsFollowTheManifestTransientCommand.DRIVE
     UVLO = DriveRequestsFollowTheManifestTransientCommand.UVLO
     GENERATORS = DriveRequestsFollowTheManifestTransientCommand.GENERATORS
+    #: That class's transient edit -- its ``_lengthen`` reads ``_retran``
+    #: and ``COMMITTED`` off ``self`` -- and the ``analysis`` it moves to,
+    #: so the attribution run applies the same lengthening beside the probe
+    #: edit and the two classes cannot disagree about it either.
+    COMMITTED = DriveRequestsFollowTheManifestTransientCommand.COMMITTED
+    MOVED = DriveRequestsFollowTheManifestTransientCommand.MOVED
+    _retran = DriveRequestsFollowTheManifestTransientCommand._retran
+    _lengthen = DriveRequestsFollowTheManifestTransientCommand._lengthen
     #: Each bench's probes as its requests carry them -- (fleet measurement
     #: name, probed node) -- typed out on purpose: the expectation must not
     #: be read off the generator or the manifest under test. The schematic
@@ -4786,8 +4770,12 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             with self.subTest(request=rel):
                 self.assertEqual((sim / rel).read_bytes(), (SIM / rel).read_bytes())
 
-    def _generate_attribution(self, edit) -> tuple[pathlib.Path, subprocess.CompletedProcess]:
-        root, sim = self._sandbox((self.SCHEMATIC, edit), attribution=True)
+    def _generate_attribution(
+        self, *edits
+    ) -> tuple[pathlib.Path, subprocess.CompletedProcess]:
+        root, sim = self._sandbox(
+            *((self.SCHEMATIC, edit) for edit in edits), attribution=True
+        )
         klt = sim / CORE_KLT.relative_to(SIM)
         out = root / "attribution-out"
         proc = subprocess.run(
@@ -4798,34 +4786,51 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
         )
         return out, proc
 
-    def test_the_attribution_controls_sample_where_the_schematic_manifest_does(
-        self,
-    ) -> None:
+    def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
         """The four controls stand on the schematic bench's request builder.
 
-        Through the shared filter they keep one probe -- OUT, never the
-        hierarchical lockout node -- and it must follow the schematic
-        manifest the way the PEX pair's does.
+        Both manifest edits reach them through the one CLI run (#913): the
+        sweep lengthened to 800 ns (#761) and the probes resampled to 225 ns,
+        on disjoint ``analyses`` lines. Through the shared filter they keep
+        one probe -- OUT, never the hierarchical lockout node -- and it must
+        follow the schematic manifest the way the PEX pair's does. The stop
+        time and the probe command are output fields of their own, so each
+        is read back on its own for every leg, beside the comparisons the
+        two edits share with the committed PEX control.
         """
-        out, proc = self._generate_attribution(self._schematic_sample)
+        out, proc = self._generate_attribution(self._lengthen, self._schematic_sample)
         self.assertEqual(
             proc.returncode,
             0,
             f"gen_attribution_requests.py failed:\n{proc.stdout}{proc.stderr}",
         )
         self.assertEqual(len(list(out.glob("request-*.json"))), 4)
-        # the envelope and every graded row are the committed PEX control's
+        # the envelope and every graded row are the committed PEX control's;
+        # the corner is the controls' own ss / 27 C stretch point
         stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
         expected = self._probe_rows(self.FLAT_PROBES, self.SCHEMATIC_AT)
         for leg in "abcd":
             with self.subTest(leg=leg):
                 req = json.loads((out / f"request-{leg}.json").read_text())
+                self.assertEqual(req["analysis"], self.MOVED)
                 self.assertEqual(self._probes(req), expected)
-                for key in ("engine", "models", "analysis", "options"):
-                    self.assertEqual(req[key], stretch[key], key)
                 self.assertEqual(
                     self._without_probes(req)["measurements"],
                     self._without_probes(stretch)["measurements"],
+                )
+                for key in ("engine", "models", "options"):
+                    self.assertEqual(req[key], stretch[key], key)
+                self.assertEqual(
+                    req["corners"],
+                    {
+                        "process": [
+                            entry
+                            for entry in stretch["corners"]["process"]
+                            if entry["name"] == "ss"
+                        ],
+                        "temperature_c": [27.0],
+                        "supply_v": stretch["corners"]["supply_v"],
+                    },
                 )
 
     def test_generation_refuses_a_probe_without_exactly_one_find_command(

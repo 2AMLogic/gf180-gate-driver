@@ -271,7 +271,7 @@ class SimEnvelopeNetlistClosure(unittest.TestCase):
         self.r.write("design/dut.spice", b"DUT")
         self.pin = sha(b"BODY")
         closure = [
-            {"path": "sim/k/body.spice", "scope": "repo", "sha256": hashlib.sha256(b"BODY").hexdigest()},
+            {"path": "sim/k/../k/body.spice", "scope": "repo", "sha256": hashlib.sha256(b"BODY").hexdigest()},
             {"path": "design/dut.spice", "scope": "repo", "sha256": hashlib.sha256(b"DUT").hexdigest()},
         ]
         env = {
@@ -284,12 +284,27 @@ class SimEnvelopeNetlistClosure(unittest.TestCase):
         self.r.write("sim/k/env.json", json.dumps(env))
         self.manifest = self.r.manifest(**{"5": [{"file": "sim/k/env.json", "content_hash": self.pin}]})
 
-    def test_fresh_envelope_anchors(self):
-        self.assertEqual(self.r.anchor(self.manifest), [])
+    def test_hashes_body_and_dut_once_per_citation(self):
+        self.manifest["evidence"]["5"] *= 2
+        with mock.patch.object(c, "sha256_file", wraps=c.sha256_file) as hashed:
+            self.assertEqual(self.r.anchor(self.manifest), [])
+        per_citation = [
+            mock.call(self.r.root / "sim/k/body.spice"),
+            mock.call(self.r.root / "design/dut.spice"),
+        ]
+        self.assertEqual(hashed.call_args_list, per_citation * 2)
 
     def test_editing_the_body_netlist_is_stale(self):
         self.r.write("sim/k/body.spice", b"EDITED")
         self.assertTrue(any("stale citation" in f for f in self.r.anchor(self.manifest)))
+
+    def test_fresh_manifest_pin_still_checks_body_closure_hash(self):
+        self.r.write("sim/k/body.spice", b"EDITED")
+        self.manifest["evidence"]["5"][0]["content_hash"] = sha(b"EDITED")
+        failures = self.r.anchor(self.manifest)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("stale simulation input sim/k/../k/body.spice", failures[0])
+        self.assertIn(f"but the live file is {sha(b'EDITED')}", failures[0])
 
     def test_editing_the_included_dut_is_stale(self):
         self.r.write("design/dut.spice", b"EDITED")
