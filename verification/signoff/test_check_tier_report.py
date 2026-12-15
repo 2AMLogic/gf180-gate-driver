@@ -427,12 +427,6 @@ class ReportDriftDiff(unittest.TestCase):
         reordered["build"] = {key: committed["build"][key] for key in reversed(list(committed["build"]))}
         self.assertIsNone(c.first_difference(self.report(), reordered))
 
-    def test_build_field_change_shows_both_values(self):
-        message = self.drift(lambda fresh: fresh["build"].__setitem__("git_commit", "bbbb"))
-        minus, plus = self.sides(message)
-        self.assertEqual(minus, ['"git_commit": "aaaa",'])
-        self.assertEqual(plus, ['"git_commit": "bbbb",'])
-
     def test_item_text_change_shows_both_texts(self):
         def edit(fresh):
             fresh["items"][0]["text"] = "edited text"
@@ -474,16 +468,6 @@ class ReportDriftDiff(unittest.TestCase):
         minus, plus = self.sides(c.first_difference(fresh, committed))
         self.assertIn('"title": "Layout"', minus)
         self.assertNotIn('"title": "Layout"', plus)
-
-    def test_sides_are_labeled_committed_then_fresh(self):
-        lines = self.drift(lambda fresh: fresh["build"].__setitem__("git_commit", "bbbb")).splitlines()
-        self.assertFalse(lines[0].startswith(("-", "+", "@")), lines[0])
-        self.assertTrue(lines[1].startswith("--- committed"), lines[1])
-        self.assertTrue(lines[2].startswith("+++ fresh"), lines[2])
-
-    def test_small_diff_is_not_marked_truncated(self):
-        message = self.drift(lambda fresh: fresh["build"].__setitem__("git_commit", "bbbb"))
-        self.assertNotIn("truncat", message)
 
     def test_diff_is_bounded_to_whole_hunks_and_says_so(self):
         committed = self.many_hunk_report()
@@ -530,8 +514,17 @@ class ReportDriftDiff(unittest.TestCase):
                 out = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
                 self.assertEqual(c.main(), 1)
         text = out.getvalue()
-        self.assertIn("FAIL: committed tier-report.json is stale: ", text)
-        minus, plus = self.sides(text)
+        prefix = "FAIL: committed tier-report.json is stale: "
+        self.assertIn(prefix, text)
+        diagnostic = text.split(prefix, 1)[1]
+        summary, committed_header, fresh_header, *_ = diagnostic.splitlines()
+        self.assertEqual(
+            summary, "parsed reports differ; unified diff of both as indented, sorted JSON (- committed, + fresh):"
+        )
+        self.assertEqual(committed_header, "--- committed tier-report.json")
+        self.assertEqual(fresh_header, "+++ fresh klt signoff render")
+        self.assertNotIn("truncat", diagnostic)
+        minus, plus = self.sides(diagnostic)
         self.assertEqual(minus, ['"git_commit": "aaaa",'])
         self.assertEqual(plus, ['"git_commit": "bbbb",'])
 
