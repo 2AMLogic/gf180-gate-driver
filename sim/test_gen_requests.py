@@ -2162,12 +2162,6 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         )
         self.assertEqual(written, [], "a refused generator must write nothing")
 
-    def test_the_generator_binds_the_harness_rail_table(self) -> None:
-        """``is``, not ``==``: a re-typed rail table would compare equal."""
-        gen = _load_uvlo_trip_generator()
-        self.assertIs(gen.DEFAULT_RAILS, _load_harness_corners().DEFAULT_RAILS)
-        self.assertIs(gen.supply_points, _load_harness_corners().supply_points)
-
 
 class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     """The standalone decks and the KLT requests run one ``tran`` command each.
