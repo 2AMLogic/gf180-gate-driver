@@ -1308,17 +1308,21 @@ class SyntheticUvloRecord(unittest.TestCase):
 
     def _targets_paragraph(self, body: str) -> str:
         """The DR-0001 Decision 4/5 target paragraph a record body carries once."""
-        paragraphs = [
-            line for line in body.splitlines() if line.startswith(self.TARGETS_PREFIX)
+        lines = body.split("\n")
+        starts = [
+            index for index, line in enumerate(lines) if line.startswith(self.TARGETS_PREFIX)
         ]
         self.assertEqual(
-            len(paragraphs),
+            len(starts),
             1,
-            "build_record should render the DR-0001 Decision 4/5 targets into the "
-            f"record exactly once (found {len(paragraphs)} lines starting "
-            f"{self.TARGETS_PREFIX!r})",
+            f"expected exactly one DR-0001 target paragraph, found {len(starts)} "
+            f"lines starting {self.TARGETS_PREFIX!r}",
         )
-        return paragraphs[0]
+        start = starts[0]
+        end = start + 1
+        while end < len(lines) and lines[end].strip(" \t"):
+            end += 1
+        return "\n".join(lines[start:end])
 
 
 class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
@@ -2621,21 +2625,11 @@ class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
 
     def test_prose_matches_the_newest_committed_record_byte_for_byte(self) -> None:
         record = self._newest_record()
-        committed = [
-            line
-            for line in record.read_text().splitlines()
-            if line.startswith(self.TARGETS_PREFIX)
-        ]
-        self.assertEqual(
-            len(committed),
-            1,
-            f"{record.name} should state the DR-0001 Decision 4/5 targets exactly "
-            f"once (found {len(committed)} lines starting {self.TARGETS_PREFIX!r})",
-        )
+        committed = self._targets_paragraph(record.read_text())
         body, _ = self._render()
         self.assertEqual(
             self._targets_paragraph(body),
-            committed[0],
+            committed,
             "run_uvlo_trip.py no longer renders the DR-0001 Decision 4/5 paragraph "
             f"into its record as {record.name} states it. Either the rendering "
             "regressed (fix the f-string -- the committed record is cited, "
