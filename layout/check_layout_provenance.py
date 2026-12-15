@@ -331,19 +331,24 @@ def run_check(
     try:
         host_version = klt_runner(klt)
     except KltVersionError as exc:
-        host_version = None
         lines.append(f"klt version    : skipped ({exc}) -- advisory arm only")
-    if host_version is None:
-        lines.append("klt version    : no klt on PATH -- version-drift advisory arm skipped (not a failure)")
     else:
-        advisory = klt_drift_advisory(provenance, host_version)
-        if advisory:
-            lines.append(f"klt version    : {host_version}")
-            lines.append(advisory)
+        if host_version is None:
+            lines.append(
+                "klt version    : no klt on PATH -- version-drift advisory arm skipped (not a failure)"
+            )
         else:
-            recorded = (provenance.get("tools") or {}).get("klt_version")
-            lines.append(f"klt version    : {host_version} matches the recorded build" if host_version == recorded
-                         else f"klt version    : {host_version} (no recorded klt_version to compare)")
+            advisory = klt_drift_advisory(provenance, host_version)
+            if advisory:
+                lines.append(f"klt version    : {host_version}")
+                lines.append(advisory)
+            else:
+                recorded = (provenance.get("tools") or {}).get("klt_version")
+                lines.append(
+                    f"klt version    : {host_version} matches the recorded build"
+                    if host_version == recorded
+                    else f"klt version    : {host_version} (no recorded klt_version to compare)"
+                )
 
     if failures:
         for failure in failures:

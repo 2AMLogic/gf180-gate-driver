@@ -206,7 +206,8 @@ class KltVersionArm(unittest.TestCase):
     def test_absent_klt_is_skipped_cleanly(self):
         code, out = self.r.check(klt_runner=NO_KLT)
         self.assertEqual(code, 0, out)
-        self.assertIn("skip", out.lower())
+        self.assertIn("no klt on PATH", out)
+        self.assertNotIn("skipped (klt --version", out)
 
     def test_failing_klt_version_is_skipped_cleanly(self):
         def failing(binary):
@@ -214,7 +215,8 @@ class KltVersionArm(unittest.TestCase):
 
         code, out = self.r.check(klt_runner=failing)
         self.assertEqual(code, 0, out)
-        self.assertIn("skip", out.lower())
+        self.assertIn("skipped (klt --version exited 1)", out)
+        self.assertNotIn("no klt on PATH", out)
 
 
 class GeneratorDepsPin(unittest.TestCase):
