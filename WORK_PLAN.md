@@ -5,12 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-14T16:43:46Z (snapshot; compare against live labels)_
+_Generated: 2026-12-15T03:44:35Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#803**: chore(loom): resync installed Loom to v0.20.125 *(held: champion critical-file hold)*
+- **#828**: chore(loom): resync installed Loom to v0.20.136 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -52,7 +52,7 @@ PRs waiting on Judge (`loom:review-requested`).
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#803**: chore(loom): resync installed Loom to v0.20.125 *(held: champion critical-file hold)*
+- **#828**: chore(loom): resync installed Loom to v0.20.136 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -64,7 +64,11 @@ Issues carrying `loom:curated`.
 
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
 - **#824**: Retire post-layout request tests that reject equivalent writer calls *(hermit)* *(held)*
-- **#825**: Remove the redundant CI testbench manifest listing check *(hermit)*
+- **#825**: Remove the redundant CI testbench manifest listing check *(hermit)* *(held)*
+- **#827**: Stop printing simulator setup instructions on PDK-free runners *(hermit)* *(held)*
+- **#832**: Retire schematic-drive request tests that reject equivalent calls to the shared builder *(hermit)* *(held)*
+- **#834**: Let hook regression suites handle their own CI skips *(hermit)* *(held)*
+- **#835**: Replace UVLO grading-limit source scans with verdict and request checks *(hermit)* *(held)*
 
 ## Epics
 
@@ -83,6 +87,6 @@ _None._
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 1 |
-| Architect / Hermit proposals | 3 |
+| Architect / Hermit proposals | 7 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

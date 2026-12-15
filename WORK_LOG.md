@@ -489,7 +489,3 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 - **PR #303**: Bump Repo Skills 0.24.1 -> 0.24.3
 
-### 2026-10-15
-
-- **PR #299**: Bump Repo Skills 0.19.5 -> 0.24.1
-
