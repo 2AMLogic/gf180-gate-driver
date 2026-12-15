@@ -13,6 +13,13 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #910**: refactor(sim): render cold-lockout report from one evidence pass
+- **PR #909**: test(sim): match the lockout card without regard to case in the UVLO invalid-card fixture
+- **PR #903**: test(sim): read the UVLO DR-0001 targets off the rendered record
+- **PR #901**: test(sim): resample the UVLO probe cards by token, not committed spelling
+- **Issue #908** (closed): Validate cold-lockout evidence once per report
+- **Issue #896** (closed): Check UVLO targets in the rendered record with the shared corner fixture
+- **Issue #895** (closed): Set UVLO probe sample times without matching manifest spelling
 - **PR #902**: refactor(sim): reuse the manifest fixture for schematic drive limits
 - **PR #900**: fix(sim): validate cold-lockout closure entries before comparing bench paths
 - **PR #899**: test(signoff): anchor the committed manifest in one regression test

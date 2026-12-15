@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-15T18:45:49Z (snapshot; compare against live labels)_
+_Generated: 2026-12-15T19:55:39Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -40,15 +40,14 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#887**: Share repo-scoped netlist closure checks across signoff and cold-lockout reports
-- **#888**: Remove literal source matching from the empty stretch grid test
+- **#907**: Count only solver tolerance assignments in the UVLO deck test
+- **#912**: Reuse the item 5 body netlist digest within each signoff citation
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
-- **#889**: refactor(sim): share repo-scoped netlist closure checks across signoff and cold-lockout
 
 ## Approved (Awaiting Merge)
 
@@ -86,7 +85,7 @@ _None._
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 2 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 1 |
 | Architect / Hermit proposals | 7 |
