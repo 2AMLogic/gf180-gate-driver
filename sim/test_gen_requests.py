@@ -416,11 +416,11 @@ no digit. Annotating the derived mapping failed the scan while emitting
 identical requests, and a bound copied into a ``dict()`` call across several
 lines passed it. ``UvloGradingLimitsHaveOneDefinition`` now makes the one
 check that can tell a limit *read* off the harness from a stale copy that
-agrees with it today: each shared limit edited alone fails the standalone
-runner's verdict that reads it on a passing synthetic corner, and all three
-edited together move the trip limits of both generators' requests, the
-sign-off response maximum and the study's two release floors to the edited
-figures alone, with the committed limits read back off the same use sites.
+agrees with it today: editing each trip minimum, trip maximum and the
+response maximum independently fails its runner verdict on a passing
+synthetic corner. With all three limits patched together, the JSON written by
+both generators carries the edited trip windows, sign-off response maximum and
+study release floors. The test also checks those files with the committed limits.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -1207,14 +1207,11 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
     with it today.
     """
 
-    # The three shared limits edited, typed out on purpose: the expected
-    # verdicts and limits must not be read off the very module under test.
-    # Each trip window's floor is raised past the synthetic corner's own trip
-    # and the response maximum tightened under its response, so that each
-    # limit alone fails the verdict that reads it.
+    # The generated JSON must reflect a change to both ends of each trip window
+    # as well as the response maximum.
     PATCHED = {
-        "FALLING_RANGE": (3.7, 3.9),
-        "RISING_RANGE": (4.0, 4.2),
+        "FALLING_RANGE": (3.7, 4.0),
+        "RISING_RANGE": (4.0, 4.3),
         "RESPONSE_MAX_S": 100e-9,
     }
     # One synthetic corner: inside all three committed windows -- the figures
@@ -1224,20 +1221,11 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
         "hysteresis": {"falling_v": 3.6, "rising_v": 3.9, "hysteresis_v": 0.3},
         "response": {"response_s": 150e-9, "note": ""},
     }
-    # Which verdict reads which shared limit.
-    VERDICTS = (
-        ("FALLING_RANGE", "falling"),
-        ("RISING_RANGE", "rising"),
-        ("RESPONSE_MAX_S", "response"),
-    )
-
     @classmethod
     def setUpClass(cls) -> None:
         cls.limits = _load_harness_uvlo_limits()
         cls.uvlo = _load_harness_klt_uvlo()
         cls.script = _load_run_uvlo_trip()
-        cls.gen = _load_uvlo_trip_generator()
-        cls.startup = _load_startup_generator()
 
     def _verdicts(self, script) -> dict:
         """``build_record``'s per-metric verdict on the synthetic corner.
@@ -1259,43 +1247,43 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
         )
         return verdicts[(script.SECTIONS[0], script.TEMPS[0])]
 
-    @staticmethod
-    def _limit(rows, name) -> dict:
-        return next(row for row in rows if row["name"] == name)["limits"]
-
-    def _graded(self, gen, startup) -> dict:
-        """Every limit the two generators grade a shared bound with, by use
-        site, as the generators build it."""
-        return {
-            "trip falling": self._limit(gen.trip()["measurements"], "falling_trip_v"),
-            "trip rising": self._limit(gen.trip()["measurements"], "rising_trip_v"),
-            "study trip falling": self._limit(
-                startup.trip()["measurements"], "falling_trip_v"
-            ),
-            "study trip rising": self._limit(
-                startup.trip()["measurements"], "rising_trip_v"
-            ),
-            "response": self._limit(gen.response()["measurements"], "response_s"),
-            "slow-ramp release": self._limit(startup.ramp_slow("0", "1n"), "release_v"),
-            "brownout re-release": self._limit(startup.brownout(), "rerelease_v"),
+    def _assert_written_limits(self, limits) -> None:
+        """Read the graded limits from the files each generator's main writes."""
+        falling_min, falling_max = limits.FALLING_RANGE
+        rising_min, rising_max = limits.RISING_RANGE
+        trip = {
+            "falling_trip_v": {"min": falling_min, "max": falling_max},
+            "rising_trip_v": {"min": rising_min, "max": rising_max},
         }
-
-    @staticmethod
-    def _expected(limits) -> dict:
-        """What ``_graded`` builds when the shared module says ``limits``: the
-        two trip windows on each trip request, the response maximum on the
-        response row and the falling window's floor on each release."""
-        falling = {"min": limits.FALLING_RANGE[0], "max": limits.FALLING_RANGE[1]}
-        rising = {"min": limits.RISING_RANGE[0], "max": limits.RISING_RANGE[1]}
-        return {
-            "trip falling": falling,
-            "trip rising": rising,
-            "study trip falling": falling,
-            "study trip rising": rising,
-            "response": {"max": limits.RESPONSE_MAX_S},
-            "slow-ramp release": {"min": limits.FALLING_RANGE[0]},
-            "brownout re-release": {"min": limits.FALLING_RANGE[0]},
+        signoff = {
+            "request-trip.json": trip,
+            "request-response.json": {"response_s": {"max": limits.RESPONSE_MAX_S}},
         }
+        study = {
+            "request-trip.json": trip,
+            "request-bandgap-trip.json": trip,
+            "request-bandgap-pdk-r-trip.json": trip,
+            "request-bandgap-pdk-r-trip-mc0.json": trip,
+            "request-startup-ramp-slow.json": {"release_v": {"min": falling_min}},
+            "request-startup-brownout.json": {"rerelease_v": {"min": falling_min}},
+        }
+        for generator, requests in (
+            (_load_uvlo_trip_generator(), signoff),
+            (_load_startup_generator(), study),
+        ):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                output = pathlib.Path(tmpdir)
+                with mock.patch.object(generator, "HERE", output):
+                    generator.main()
+                for filename, expected in requests.items():
+                    with self.subTest(generator=generator.__name__, request=filename):
+                        rows = json.loads((output / filename).read_text())["measurements"]
+                        actual = {
+                            row["name"]: row.get("limits")
+                            for row in rows
+                            if row["name"] in expected
+                        }
+                        self.assertEqual(actual, expected)
 
     def test_shared_limits_move_the_verdicts_and_the_requests(self) -> None:
         passing = {
@@ -1306,24 +1294,35 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
         }
         self.assertEqual(self._verdicts(self.script), passing)
 
-        # The standalone runner: each limit edited alone fails the one verdict
-        # that reads it and no other.
-        for name, metric in self.VERDICTS:
-            with self.subTest(verdict=metric):
-                self.assertNotEqual(getattr(self.limits, name), self.PATCHED[name])
-                with mock.patch.object(self.limits, name, self.PATCHED[name]):
+        # Move one endpoint at a time past the reading. In each maximum case
+        # the committed minimum still admits the reading.
+        falling_min, falling_max = self.limits.FALLING_RANGE
+        rising_min, rising_max = self.limits.RISING_RANGE
+        cases = (
+            ("FALLING_RANGE", "falling", "min", (3.7, falling_max)),
+            ("FALLING_RANGE", "falling", "max", (falling_min, 3.5)),
+            ("RISING_RANGE", "rising", "min", (4.0, rising_max)),
+            ("RISING_RANGE", "rising", "max", (rising_min, 3.8)),
+            ("RESPONSE_MAX_S", "response", "max", self.PATCHED["RESPONSE_MAX_S"]),
+        )
+        for name, metric, bound, value in cases:
+            with self.subTest(verdict=metric, bound=bound):
+                with mock.patch.object(self.limits, name, value):
                     moved = self._verdicts(_load_run_uvlo_trip())
                 self.assertEqual(
                     moved,
                     {**passing, metric: "FAIL", "overall": "FAIL"},
-                    f"editing {name} to {self.PATCHED[name]!r} did not fail the "
-                    f"{metric} verdict alone: that verdict is not read off "
-                    "harness/uvlo_limits.py",
+                    f"editing {name} to {value!r} should fail only the {metric} verdict",
                 )
 
-        # Both generators: all three limits edited together, read back exact.
-        committed = self._graded(self.gen, self.startup)
-        self.assertEqual(committed, self._expected(self.limits))
+        with self.subTest(limits="committed"):
+            self._assert_written_limits(self.limits)
+        patched = SimpleNamespace(**self.PATCHED)
+        for name in ("FALLING_RANGE", "RISING_RANGE"):
+            for committed_bound, patched_bound in zip(
+                getattr(self.limits, name), getattr(patched, name)
+            ):
+                self.assertNotEqual(committed_bound, patched_bound, name)
         with mock.patch.multiple(self.limits, **self.PATCHED):
             # klt_uvlo binds the trip limits at import, as the generator binds
             # its response maximum and the study its release floor, so the
@@ -1332,12 +1331,8 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             # committed limits back once the patch is undone.
             self.addCleanup(importlib.reload, self.uvlo)
             importlib.reload(self.uvlo)
-            moved = self._graded(_load_uvlo_trip_generator(), _load_startup_generator())
-        expected = self._expected(SimpleNamespace(**self.PATCHED))
-        self.assertEqual(moved, expected)
-        for site in expected:
-            with self.subTest(use_site=site):
-                self.assertNotEqual(moved[site], committed[site])
+            with self.subTest(limits="patched"):
+                self._assert_written_limits(patched)
 
 
 class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
