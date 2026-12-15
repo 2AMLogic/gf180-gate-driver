@@ -223,8 +223,9 @@ and a seventh drive test class edits a sandbox sample time per bench,
 regenerates, and reads the probes back off the seven shards, the PEX pair,
 the four attribution controls and the four extracted requests with every
 other field identical -- through one sandbox with the #761 class's stop
-time since #925 -- and fails generation on a probe with no, two, or not a
-FIND command behind its alias.
+time since #925 and the schematic manifest's source-current bound edit
+since #932 -- and fails generation on a probe with no, two, or not a FIND
+command behind its alias.
 
 Issue #792 generated the attribution controls once for the checks that use
 the ordinary checkout.
@@ -472,10 +473,12 @@ the classes on ``EditedManifestSandbox``, so a change to how an edited
 manifest is isolated, run or reported still had a sixth place to move, and a
 failing generator raised a bare ``CalledProcessError`` instead of the
 fixture's diagnostic, which names the script with its captured stdout and
-stderr. It now hands its one (facet, edit) pair to ``_sandbox`` and the
+stderr. It handed its one (facet, edit) pair to ``_sandbox`` and the
 schematic generators' paths, relative to the mirrored ``sim/``, to
 ``_generate_ok``; the edit, the committed-request check and the independent
-comparison over all nine regenerated outputs are where they were.
+comparison over all nine regenerated outputs were where they were, until
+#932 moved the edit into ``DriveRequestsFollowTheManifestUvloProbes``'s
+combined run and left the test the committed-request check alone.
 
 Issue #896 stood the standalone UVLO record classes on one synthetic fixture
 and moved the DR-0001 target checks onto the rendered record.
@@ -519,6 +522,24 @@ bench -- and runs the four generators once: each request's ``analysis``
 and probes are asserted on their own, then the whole request is held to
 its committed document under the two edits. The #761 class keeps the
 one-facet isolation and its refusals.
+
+Issue #932 ran the schematic manifest's source-current bound edit through
+that one sandbox too. ``test_shard_and_pex_limits_follow_the_schematic_manifest``
+had staged a second mirror of the harness and the two schematic generators
+to tighten the manifest's ``ipeak_source_a`` -- a 0.6 A nominal floor, a
+1.1 A stretch floor, a 2.0 A ceiling -- and read the graded rows of the
+nine regenerated requests back against the edited manifest: the same nine
+requests the #925 run regenerates from the same generators, so the pair
+cost two sandboxes and six generator launches.
+``DriveRequestsFollowTheManifestUvloProbes`` now tightens that bound on the
+sandbox's schematic manifest beside the stop time and the sample time, and
+the one run holds each of the 17 requests to its committed document under
+the three edits: the nine schematic requests with the tightened
+``ipeak_source_a`` row at their tier, typed out beside the probes,
+DR-0020's shard keeping its 0.45 A floor under the ceiling and DR-0016's
+hot slow shard its 0.85 A sink floor; the eight post-layout requests with
+their committed bounds, their manifests being unedited. The #721 test keeps
+the check of the committed requests against the committed manifest alone.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -734,11 +755,14 @@ class EditedManifestSandbox(unittest.TestCase):
     ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686) carried a fifth
     copy -- one manifest per sandbox -- until #800, and the manifest edit of
     ``GeneratorsReproduceCommittedRequests`` (#721) a sixth -- two
-    ``check=True`` launches -- until #897. ``_sandbox`` gives each
-    call a fresh mirror with the named manifests edited, and ``_generate_ok``
-    checks that the script succeeds. Which manifests a class edits, and
-    what it reads back off the requests, stay the class's own. A fixture, not
-    a test: no ``test_*`` method is defined here.
+    ``check=True`` launches -- until #897, which stood it here; #932 moved
+    that edit into ``DriveRequestsFollowTheManifestUvloProbes``'s combined
+    run and the class back off this fixture, its one limit test left
+    reading the committed tree. ``_sandbox`` gives each call a fresh mirror
+    with the named manifests edited, and ``_generate_ok`` checks that the
+    script succeeds. Which manifests a class edits, and what it reads back
+    off the requests, stay the class's own. A fixture, not a test: no
+    ``test_*`` method is defined here.
     """
 
     def _sandbox(self, *edits, attribution=False) -> tuple[pathlib.Path, pathlib.Path]:
@@ -887,15 +911,7 @@ def _without_window(row: dict) -> dict:
     return {**row, "spice": _WINDOW.sub("FROM=* TO=*", row["spice"])}
 
 
-class GeneratorsReproduceCommittedRequests(EditedManifestSandbox):
-    #: The schematic drive bench the manifest edit below stages through the
-    #: fixture: its facet slug and its two generators, relative to sim/.
-    SCHEMATIC = "gate-driver-core-drive-with-uvlo"
-    SCHEMATIC_GENERATORS = (
-        f"{SCHEMATIC}/klt/gen_requests.py",
-        f"{SCHEMATIC}/klt/pex/gen_pex_requests.py",
-    )
-
+class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
         owners: dict[str, str] = {}
@@ -983,8 +999,19 @@ class GeneratorsReproduceCommittedRequests(EditedManifestSandbox):
             names = [m["name"] for m in req["measurements"]]
             self.assertNotIn("uvlo_lockout_at_in_high", names)
 
-    def _assert_schematic_drive_limits(self, klt):
-        checks = json.loads((klt.parent / "testbench/tb.json").read_text())["checks"]
+    def test_shard_and_pex_limits_follow_the_schematic_manifest(self) -> None:
+        """The nine committed requests carry their manifest's bounds, the
+        two ratified exceptions aside.
+
+        Read off the committed tree alone. The edit that once ran here --
+        the source-current floor tightened at both tiers under an added
+        ceiling -- runs through
+        ``DriveRequestsFollowTheManifestUvloProbes``'s combined sandbox since
+        #932, which holds the nine regenerated requests to these committed
+        documents under it.
+        """
+        manifest = CORE_KLT.parent / "testbench" / "tb.json"
+        checks = json.loads(manifest.read_text())["checks"]
         drive_rows = {
             "trise_s",
             "tfall_s",
@@ -997,11 +1024,10 @@ class GeneratorsReproduceCommittedRequests(EditedManifestSandbox):
             "request-nominal-ss-cold-low.json": {"ipeak_source_a": {"min": 0.45}},
             "request-stretch-hot-slow.json": {"ipeak_sink_a": {"min": 0.85}},
         }
-        for committed in (
+        for path in (
             *CORE_KLT.glob("request-*.json"),
             *CORE_KLT.glob("pex/request-*.json"),
         ):
-            path = klt / committed.relative_to(CORE_KLT)
             with self.subTest(request=path):
                 req = json.loads(path.read_text())
                 graded = {
@@ -1019,21 +1045,6 @@ class GeneratorsReproduceCommittedRequests(EditedManifestSandbox):
                     }
                     expected.update(exceptions.get(path.name, {}).get(name, {}))
                     self.assertEqual(limits, expected, name)
-
-    def test_shard_and_pex_limits_follow_the_schematic_manifest(self) -> None:
-        self._assert_schematic_drive_limits(CORE_KLT)
-
-        def tighten(tb):
-            # Tighten the floor at both tiers and add a ceiling that also
-            # applies on the DR-0020 shard.
-            tb["checks"]["ipeak_source_a"].update(
-                min=0.6, max=2.0, stretch={"min": 1.1}
-            )
-
-        _, sim = self._sandbox((self.SCHEMATIC, tighten))
-        for script in self.SCHEMATIC_GENERATORS:
-            self._generate_ok(sim, script)
-        self._assert_schematic_drive_limits(sim / CORE_KLT.relative_to(SIM))
 
 
 class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
@@ -4356,7 +4367,8 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
     read ``analysis`` back off the requests: here one facet's edit against
     the other post-layout bench's committed bytes; over every drive request,
     since #925, in ``DriveRequestsFollowTheManifestUvloProbes``'s combined
-    run beside the probe edit.
+    run beside the probe edit and, since #932, the schematic manifest's
+    source-current bound edit.
     """
 
     SCHEMATIC = "gate-driver-core-drive-with-uvlo"
@@ -4636,7 +4648,9 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     class's transient edit through the one CLI run (#913); since #925 the
     seventeen drive requests take both through the one sandbox and the four
     generator runs as well, each read back for its ``analysis`` and its
-    probes on its own.
+    probes on its own, and since #932 the schematic manifest's
+    source-current bounds are tightened in that sandbox too, each read back
+    for its graded rows as well.
     """
 
     # The three drive facets and their generators: the #761 class's, so the
@@ -4676,6 +4690,20 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     #: The sample times the edits move each manifest's probes to.
     SCHEMATIC_AT = "225n"
     EXTRACTED_AT = "250n"
+    #: The ``ipeak_source_a`` limits a schematic request carries under the
+    #: edit at its tier, and the one shard whose ratified floor stays
+    #: beneath the new ceiling -- typed out on purpose like the probes, so
+    #: the expectation is read neither off the manifest under test nor off
+    #: the generator. DR-0020 keeps the 0.45 A floor of the ss / -40 C
+    #: low-line shard; DR-0016's 0.85 A sink floor on the hot slow stretch
+    #: shard is no part of the edit, the sink row being untouched, and stays
+    #: the committed one.
+    TIGHTENED_SOURCE = {
+        "nominal": {"min": 0.6, "max": 2.0},
+        "stretch": {"min": 1.1, "max": 2.0},
+    }
+    DR_0020_SHARD = "request-nominal-ss-cold-low.json"
+    DR_0020_SOURCE = {"min": 0.45, "max": 2.0}
 
     def _resample(self, tb, at: str) -> None:
         """The edit: the three probe commands' sample time -> ``at``.
@@ -4725,6 +4753,14 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
         """The extracted edit: the probes' sample time, 200 ns -> 250 ns."""
         self._resample(tb, self.EXTRACTED_AT)
 
+    def _tighten(self, tb) -> None:
+        """The edit: the source-current floor raised at both tiers and a
+        ceiling added -- 0.5 A -> 0.6 A nominal, 1.0 A -> 1.1 A stretch,
+        2.0 A at both. Only ``checks`` move: the ``analyses`` lines the
+        other two edits rewrite stay as committed. The ceiling applies on
+        the DR-0020 shard too, under its own floor."""
+        tb["checks"]["ipeak_source_a"].update(min=0.6, max=2.0, stretch={"min": 1.1})
+
     @classmethod
     def _probe_rows(cls, probes, at: str) -> dict:
         """The probe rows a request carries when its manifest samples at ``at``."""
@@ -4741,6 +4777,27 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             if m["name"].startswith("uvlo_")
         }
 
+    @staticmethod
+    def _limits(request: dict) -> dict:
+        """A request's graded rows: ``{measurement name: limits}``."""
+        return {
+            m["name"]: m["limits"] for m in request["measurements"] if "limits" in m
+        }
+
+    @classmethod
+    def _source_limits(cls, rel: str) -> dict:
+        """The graded rows the request ``rel`` carries differently under
+        the edit: the schematic bench's ``ipeak_source_a`` at its tier,
+        DR-0020's shard keeping its ratified floor; none for the post-layout
+        benches, whose manifests the sandbox leaves as committed."""
+        if not rel.startswith(f"{cls.SCHEMATIC}/"):
+            return {}
+        name = pathlib.Path(rel).name
+        if name == cls.DR_0020_SHARD:
+            return {"ipeak_source_a": cls.DR_0020_SOURCE}
+        tier = "stretch" if name.startswith("request-stretch") else "nominal"
+        return {"ipeak_source_a": cls.TIGHTENED_SOURCE[tier]}
+
     @classmethod
     def _without_probes(cls, request: dict) -> dict:
         """A request with its probe commands blanked, so two requests that
@@ -4754,38 +4811,55 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
         }
 
     @classmethod
-    def _edited(cls, committed: dict, probes: dict) -> dict:
-        """A committed request under the two edits: the ``analysis`` moved
-        and the probe rows carrying ``probes``, so a regenerated request
-        that moved anything else compares unequal."""
+    def _edited(cls, committed: dict, probes: dict, limits: dict) -> dict:
+        """A committed request under the three edits: the ``analysis``
+        moved, the probe rows carrying ``probes`` and the graded rows named
+        in ``limits`` carrying those, so a regenerated request that moved
+        anything else compares unequal."""
+
+        def edited(row):
+            if row["name"] in probes:
+                return {**row, "spice": probes[row["name"]]}
+            if row["name"] in limits:
+                return {**row, "limits": limits[row["name"]]}
+            return row
+
         return {
             **committed,
             "analysis": cls.MOVED,
-            "measurements": [
-                {**m, "spice": probes[m["name"]]} if m["name"] in probes else m
-                for m in committed["measurements"]
-            ],
+            "measurements": [edited(m) for m in committed["measurements"]],
         }
 
-    def test_a_longer_command_and_later_samples_move_every_drive_request(self) -> None:
-        """The issue's reproduction: both edits, three manifests, all 17 requests.
+    def test_a_longer_command_later_samples_and_tighter_limits_move_every_drive_request(
+        self,
+    ) -> None:
+        """Three edits, three manifests, all 17 requests.
 
         One sandbox carries the #761 class's lengthening on all three
-        manifests -- the stop time, 700 ns -> 800 ns -- and this class's
+        manifests -- the stop time, 700 ns -> 800 ns -- this class's
         resampling on the two with-uvlo ones -- the schematic bench's probes
-        to 225 ns, the extracted bench's to 250 ns -- and the four
-        generators run once (#925). Each of the seven shards, the two PEX
-        requests and the eight post-layout requests is read back for its
-        ``analysis`` and for its probes on its own, two output fields, and
-        then held whole to its committed document under those two edits, so
-        a corner, a bound, an option or the PEX pair's host count that moved
-        besides them fails here. The PEX pair keeps the flat OUT probe
-        alone. The plain drive facet's manifest carries no probe: there the
-        analysis is the only change.
+        to 225 ns, the extracted bench's to 250 ns -- and, since #932, the
+        schematic manifest's source-current bounds tightened: the floor
+        0.5 A -> 0.6 A nominal and 1.0 A -> 1.1 A stretch, a 2.0 A ceiling
+        at both tiers. The four generators run once. Each of the seven
+        shards, the two PEX requests and the eight post-layout requests is
+        read back for its ``analysis``, its probes and its graded rows on
+        their own, three output fields, and then held whole to its committed
+        document under those three edits, so a corner, another bound, an
+        option or the PEX pair's host count that moved besides them fails
+        here. The nine schematic requests take the tightened
+        ``ipeak_source_a`` row at their tier: DR-0020's shard keeps its
+        ratified 0.45 A floor under the ceiling, and DR-0016's hot slow
+        stretch shard its 0.85 A sink floor, the sink row being no part of
+        the edit. The post-layout benches' manifests are not edited, so
+        their graded rows stay the committed ones. The PEX pair keeps the
+        flat OUT probe alone, and the plain drive facet's manifest carries
+        no probe: there the analysis is the only change.
         """
         _, sim = self._sandbox(
             (self.SCHEMATIC, self._lengthen),
             (self.SCHEMATIC, self._schematic_sample),
+            (self.SCHEMATIC, self._tighten),
             (self.DRIVE, self._lengthen),
             (self.UVLO, self._lengthen),
             (self.UVLO, self._extracted_sample),
@@ -4811,10 +4885,16 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                 with self.subTest(request=rel):
                     regenerated = json.loads((sim / rel).read_text())
                     committed = json.loads((SIM / rel).read_text())
+                    limits = self._source_limits(rel)
                     self.assertEqual(regenerated["analysis"], self.MOVED)
                     self.assertEqual(self._probes(regenerated), probes)
-                    # and nothing but the two edits moves
-                    self.assertEqual(regenerated, self._edited(committed, probes))
+                    self.assertEqual(
+                        self._limits(regenerated), {**self._limits(committed), **limits}
+                    )
+                    # and nothing but the three edits moves
+                    self.assertEqual(
+                        regenerated, self._edited(committed, probes, limits)
+                    )
         # 7 schematic shards + 2 PEX + 4 + 4 post-layout requests
         self.assertEqual(moved, 17)
 
