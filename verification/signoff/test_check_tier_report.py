@@ -631,11 +631,12 @@ class CliSummary(unittest.TestCase):
 
 
 class CommittedTree(unittest.TestCase):
-    def test_committed_manifest_is_anchored(self):
-        manifest = json.loads(c.MANIFEST.read_text(encoding="utf-8"))
-        failures, citation_count = c.anchor_citations(manifest)
-        self.assertEqual(failures, [])
-        self.assertEqual(citation_count, expanded_citations(manifest))
+    """Committed-tree checks that do not repeat the live-tree traversal.
+
+    The committed manifest's anchoring and citation count are asserted once,
+    in ``CliSummary.test_committed_manifest_still_passes_with_its_citation_count``,
+    which drives the same anchor pass via ``main`` (issue #892).
+    """
 
     def test_inventory_paths_exist(self):
         for name in ("design-sources.inventory.md", "testbenches.inventory.md"):
