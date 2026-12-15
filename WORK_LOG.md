@@ -13,6 +13,30 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #886**: test(sim): fold the DUT-hash drift case into the report CLI test
+- **PR #885**: refactor(sim): share the staged request generator launcher
+- **PR #880**: test(signoff): fold the build-drift assertions into the exit test
+- **PR #882**: test(sim): check attribution outputs from the isolated bare tree
+- **PR #881**: fix(signoff): count citations in the anchor pass and fail cleanly on a missing evidence object
+- **PR #853**: test(sim): pin UVLO sweep axes by a tt section edit, not identity
+- **PR #879**: fix: report failed klt version probes once
+- **PR #877**: fix(sim): read each simulation evidence record once during lint
+- **PR #872**: fix(signoff): report the compared digest for stale simulation inputs
+- **PR #869**: test: check full series resistor cards in both combine modes
+- **PR #867**: refactor(sim): run the isolated CLI sandboxes through one helper
+- **PR #863**: test(run_tests): merge the two all-passing scratch-repo scenarios
+- **Issue #884** (closed): Exercise cold-lockout hash mismatches through the report CLI
+- **Issue #883** (closed): Share request generator subprocess setup across test sandboxes
+- **Issue #873** (closed): Consolidate the signoff build-drift assertions in the exit test
+- **Issue #875** (closed): Reuse the isolated attribution run for output checks
+- **Issue #874** (closed): Count signoff citations during the anchor pass
+- **Issue #842** (closed): Retire direct-import assertions for the UVLO sweep axes
+- **Issue #876** (closed): Keep failed klt version probes out of the missing-binary path
+- **Issue #870** (closed): Read each simulation evidence record once during lint
+- **Issue #866** (closed): Reuse the checked digest in stale simulation input diagnostics
+- **Issue #865** (closed): Consolidate extracted-DUT series resistor regression checks
+- **Issue #864** (closed): Reuse the committed-request CLI fixture for two harness overrides
+- **Issue #860** (closed): Combine the passing test-runner header checks
 - **PR #862**: test(sim): override the default corner set by append in the KLT sandbox
 - **PR #850**: test(sim): replace UVLO grading-limit scans with verdict and request checks
 - **PR #861**: test: override the drive rail by name in the UVLO rail sandboxes

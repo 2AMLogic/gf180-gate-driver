@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-15T16:58:21Z (snapshot; compare against live labels)_
+_Generated: 2026-12-15T18:45:49Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -40,31 +40,21 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#824**: Retire post-layout request tests that reject equivalent writer calls
-- **#825**: Remove the redundant CI testbench manifest listing check
-- **#827**: Stop printing simulator setup instructions on PDK-free runners
-- **#832**: Retire schematic-drive request tests that reject equivalent calls to the shared builder
-- **#834**: Let hook regression suites handle their own CI skips
-- **#835**: Replace UVLO grading-limit source scans with verdict and request checks
-- **#839**: Retire the UVLO rail request import-identity test
-- **#842**: Retire direct-import assertions for the UVLO sweep axes
+- **#887**: Share repo-scoped netlist closure checks across signoff and cold-lockout reports
+- **#888**: Remove literal source matching from the empty stretch grid test
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
-- **#845**: test(sim): retire post-layout drive CLI writer-binding tests
-- **#846**: ci: drop the standalone testbench manifest --list check
-- **#847**: test(sim): retire the UVLO rail-table import-identity test
-- **#848**: test(sim): retire schematic-drive source-shape checks
+- **#889**: refactor(sim): share repo-scoped netlist closure checks across signoff and cold-lockout
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#828**: chore(loom): resync installed Loom to v0.20.136 *(held: champion merge-risk hold)*
-- **#844**: ci: drop the unconditional --check-env step from the PDK-free test job — closes #827
 
 ## Proposed
 
@@ -75,6 +65,12 @@ Issues carrying `loom:curated`.
 ## Proposed (Architect / Hermit)
 
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
+- **#852**: Verify INDRV mismatch family prose through rendered output *(hermit)* *(held)*
+- **#854**: Run layout provenance regression tests once in CI *(hermit)* *(held)*
+- **#855**: Verify shared UVLO request builders through generated JSON *(hermit)* *(held)*
+- **#858**: Check the shared drive bound resolver through consumer outputs *(hermit)* *(held)*
+- **#871**: Trace the oxide-safety wave analysis through the fleet request CLI *(hermit)* *(held)*
+- **#878**: Verify mismatch exception bounds through rendered reports *(hermit)* *(held)*
 
 ## Epics
 
@@ -88,11 +84,11 @@ _None._
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 8 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 5 |
-| Approved PRs awaiting merge | 2 |
+| PRs awaiting review | 2 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 1 |
-| Architect / Hermit proposals | 1 |
+| Architect / Hermit proposals | 7 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
