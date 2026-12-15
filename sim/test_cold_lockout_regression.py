@@ -388,15 +388,21 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
             self.assertTrue(ss_low["absent_timing_not_failed"])
 
     def test_report_rejects_closure_drift(self) -> None:
-        for option, source, label, key, index in (
-            ("drive-sf", REPLAY_DRIVE_SF, "Replay", "drive_sf", 0),
-            ("baseline-drive-main", BASELINE_DRIVE_MAIN, "Baseline", "drive_sf", 0),
-            ("baseline-drive-ss", BASELINE_DRIVE_SS, "Baseline", "drive_ss", -1),
+        body_path = (CORE_KLT / "body.spice").relative_to(REPO).as_posix()
+        dut_path = "design/netlist/gate_driver_core.spice"
+        for option, source, label, closure_path in (
+            ("drive-sf", REPLAY_DRIVE_SF, "Replay drive_sf", body_path),
+            ("baseline-drive-main", BASELINE_DRIVE_MAIN, "Baseline drive_sf", body_path),
+            ("baseline-drive-ss", BASELINE_DRIVE_SS, "Baseline drive_ss", dut_path),
         ):
             with self.subTest(option=option), tempfile.TemporaryDirectory() as tmp:
                 envelope = json.loads(source.read_text())
-                entry = envelope["environment"]["netlist_closure"][index]
-                entry["sha256"] = "0" * 64
+                closure = {
+                    entry["path"]: entry
+                    for entry in envelope["environment"]["netlist_closure"]
+                }
+                self.assertIn(closure_path, closure)
+                closure[closure_path]["sha256"] = "0" * 64
                 path = pathlib.Path(tmp) / "drifted-envelope.json"
                 path.write_text(json.dumps(envelope))
 
@@ -406,7 +412,7 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                     line for line in proc.stdout.splitlines() if "closure drift" in line
                 ]
                 self.assertEqual(len(drift), 1, proc.stdout)
-                self.assertIn(f"{label} {key}: closure drift for {entry['path']}", drift[0])
+                self.assertIn(f"{label}: closure drift for {closure_path} (", drift[0])
                 self.assertNotIn("Baseline deltas", proc.stdout)
 
     def test_report_rejects_envelope_from_a_different_bench(self) -> None:
