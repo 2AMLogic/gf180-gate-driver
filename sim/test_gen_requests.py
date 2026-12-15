@@ -2072,8 +2072,6 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
 
     GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
     DIRECTORY = "uvlo-trip-verification/klt"
-    # The harness's vdrv rail definition in corners.py, verbatim.
-    VDRV = 'Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=(6.0,))'
     # request file -- the stimulus the edited rail yields -- the Sec.3 limit
     # it must keep (the nominal band; the exact stretch point).
     RAIL_REQUESTS = (
@@ -2082,17 +2080,32 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
     )
     TRANSIENTS = ("request-trip.json", "request-response.json")
 
-    def _sandbox(self, rail: str) -> pathlib.Path:
+    def _sandbox(self, **vdrv_fields) -> pathlib.Path:
         """A mirror of sim/ holding the harness and the UVLO generator alone,
-        with its ``harness/corners.py`` vdrv rail definition replaced by ``rail``."""
+        with the ``vdrv`` rail of its ``harness/corners.py`` carrying
+        ``vdrv_fields``.
+
+        The override is appended to the mirrored module, as
+        ``UvloTransientArgumentsHaveOneDefinition`` appends its step sizes
+        (#836): it rebuilds ``DEFAULT_RAILS`` with ``dataclasses.replace`` for
+        the rail named ``vdrv`` and every other rail as it stands, so the
+        sandbox copy is edited without regard to how the module spells,
+        formats or annotates the rail, and keeps the fields not named here.
+        """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         tmp = pathlib.Path(tmpdir.name)
         _mirror_generators(tmp, _sandbox_scripts(self.GENERATOR))
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        self.assertEqual(source.count(self.VDRV), 1)
-        corners.write_text(source.replace(self.VDRV, rail))
+        fields = ", ".join(f"{name}={value!r}" for name, value in vdrv_fields.items())
+        corners.write_text(
+            corners.read_text()
+            + "\nimport dataclasses\n"
+            "\nDEFAULT_RAILS = tuple(\n"
+            f"    dataclasses.replace(rail, {fields}) if rail.name == 'vdrv' else rail\n"
+            "    for rail in DEFAULT_RAILS\n"
+            ")\n"
+        )
         return tmp
 
     def _generate(self, tmp: pathlib.Path) -> subprocess.CompletedProcess:
@@ -2108,7 +2121,7 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
     def test_a_harness_rail_edit_moves_the_stimulus_and_only_the_stimulus(self) -> None:
         # A +/-12 % vdrv and a 6.1 V stretch point: both leave Sec.3's band at
         # the top end, so the grading limits must not follow them.
-        tmp = self._sandbox('Rail("vdrv", 5.0, 0.12, extra_v=(6.1,))')
+        tmp = self._sandbox(tolerance=0.12, extra_v=(6.1,))
         proc = self._generate(tmp)
         self.assertEqual(
             proc.returncode, 0, f"failed to run:\n{proc.stdout}\n{proc.stderr}"
@@ -2134,7 +2147,7 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
     def test_a_rail_without_a_stretch_point_fails_generation_before_a_write(self) -> None:
         """No ``extra_v``: no stretch voltage to assert, so the generator says
         so rather than emitting a stretch request with an empty axis."""
-        tmp = self._sandbox('Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=())')
+        tmp = self._sandbox(extra_v=())
         proc = self._generate(tmp)
         self.assertNotEqual(
             proc.returncode,
