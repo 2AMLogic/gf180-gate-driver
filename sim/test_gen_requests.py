@@ -2832,6 +2832,10 @@ class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
                     self.assertIn("historical", line.lower(), line)
 
 
+_OPTIONS_CARD_RE = re.compile(r"(?i)^\s*\.options?\b")
+_RELTOL_ASSIGNMENT_RE = re.compile(r"(?i)\breltol\s*=\s*\S+")
+
+
 class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     """The UVLO trip decks and their record run and disclose one ``reltol``.
 
@@ -2855,6 +2859,10 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     Issue #896: the record is ``SyntheticUvloRecord``'s, rendered over the
     passing grid the verdict and target classes use; the class had kept its
     own copy of the results and record metadata.
+
+    Issue #907: ``_tolerance_options`` counts ``reltol`` assignments on
+    ``.options`` cards only. It had matched every line mentioning ``reltol``,
+    so a comment documenting the default failed both decks over prose.
     """
 
     LINE_PREFIX = "  - Transient tolerance: reltol="
@@ -2871,7 +2879,18 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
 
     @staticmethod
     def _tolerance_options(deck: str) -> list[str]:
-        return [line for line in deck.splitlines() if "reltol" in line.lower()]
+        """Every ``reltol`` assignment on an ``.options`` card, one per setting.
+
+        Each setting is reported in canonical form (lower-case, no whitespace
+        around ``=``) and found on its own, so a second one sharing a
+        multi-option card is still counted.
+        """
+        return [
+            "".join(match.group().split()).lower()
+            for line in deck.splitlines()
+            if _OPTIONS_CARD_RE.match(line)
+            for match in _RELTOL_ASSIGNMENT_RE.finditer(line)
+        ]
 
     def _staged_decks(self) -> dict[str, str]:
         """Both decks ``_run_corner`` stages, read before the simulator call."""
@@ -2908,7 +2927,7 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
         """Each deck carries exactly one tolerance option; the record agrees."""
         self.assertEqual(
             {tag: self._tolerance_options(deck) for tag, deck in decks.items()},
-            {tag: [f".options reltol={value}"] for tag in ("hysteresis", "response")},
+            {tag: [f"reltol={value}"] for tag in ("hysteresis", "response")},
         )
         self.assertEqual(
             self._tolerance_line(body),
@@ -2952,6 +2971,41 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
             self._assert_convention(
                 self._staged_decks(), body, self.MOVED_VALUE, self.MOVED_SOURCE
             )
+
+    def test_the_matcher_counts_only_assignments_on_option_cards(self) -> None:
+        """Issue #907: prose and look-alike option names set nothing; a
+        second assignment is counted wherever on the card it sits."""
+        for case, lines, expected in (
+            (
+                "a comment documenting the default",
+                [".options reltol=1e-4", "* reltol=1e-4 is the harness default"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "option names that merely contain reltol",
+                [".options reltol=1e-4", ".options xreltol=1e-3 reltol_scale=2"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "one setting among other options, spaced and mixed-case",
+                [".OPTIONS abstol=1e-9 RELTOL = 1e-4 itl4=50"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a mixed-case second setting on the same card",
+                [".options reltol=1e-4 abstol=1e-9 RELTOL = 2e-4"],
+                ["reltol=1e-4", "reltol=2e-4"],
+            ),
+            (
+                "a second card",
+                [".options reltol=1e-4", ".OPTION RELTOL=2e-4"],
+                ["reltol=1e-4", "reltol=2e-4"],
+            ),
+            ("the card only in a comment", ["* .options reltol=1e-4"], []),
+            ("not an options card", [".param reltol=1e-4"], []),
+        ):
+            with self.subTest(case=case):
+                self.assertEqual(self._tolerance_options("\n".join(lines)), expected)
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
