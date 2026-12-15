@@ -2835,8 +2835,6 @@ class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
 # Preserve double-quoted text when stripping an ngspice end-of-line comment.
 # A dollar sign starts a comment at the start of a field.
 _SPICE_INLINE_COMMENT_RE = re.compile(r'("[^"]*")|(?:;|//|(?:^|[\s,])\$).*')
-# ngspice joins the next line to a card that ends in two backslashes.
-_SPICE_BACKSLASH_CONTINUATION_RE = re.compile(r"\\\\\s*$")
 _OPTIONS_CARD_RE = re.compile(r"(?i)^\.options?\b")
 _RELTOL_ASSIGNMENT_RE = re.compile(r"(?i)[\s,]reltol\s*=\s*([^\s,]+)")
 
@@ -2894,20 +2892,25 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
         continued = False
         for raw_line in deck.splitlines():
             line = raw_line.strip()
-            if not line or line.startswith(("*", "$", "//")):
+            if not line:
+                continue
+            # ngspice prefixes the next nonblank physical line with "+" before
+            # it interprets comments. Even a comment can consume a continuation.
+            if continued:
+                line = "+" + line
+            if line.startswith(("*", "$")):
+                continue
+            continued = line.endswith(r"\\")
+            line = line.removesuffix(r"\\")
+            if not line or line.startswith("//"):
                 continue
             # A standalone semicolon ends the preceding card, even when its
             # own text is empty after comment removal.
             line = _SPICE_INLINE_COMMENT_RE.sub(r"\1", line)
-            # A trailing double backslash joins the next line, with or
-            # without a leading "+".
-            ends_continued = bool(_SPICE_BACKSLASH_CONTINUATION_RE.search(line))
-            line = _SPICE_BACKSLASH_CONTINUATION_RE.sub("", line)
-            if cards and (continued or line.startswith("+")):
-                cards[-1] += " " + line.removeprefix("+")
+            if cards and line.startswith("+"):
+                cards[-1] += " " + line[1:]
             else:
                 cards.append(line)
-            continued = ends_continued
 
         return [
             f"reltol={value.lower()}"
@@ -3091,6 +3094,33 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
                 )
                 quoted = f'.options solver_note="text {marker} text" reltol=1e-4'
                 self.assertEqual(self._tolerance_options(quoted), ["reltol=1e-4"])
+
+    def test_backslash_continuation_is_consumed_by_a_comment_line(self) -> None:
+        for marker in ("*", "$", "//", ";"):
+            with self.subTest(marker=marker):
+                comment = f"{marker} temperature for this corner"
+                deck = "\n".join([
+                    ".options reltol=1e-4",
+                    r".temp 27 \\",
+                    comment,
+                    ".options reltol=7e-4",
+                ])
+                self.assertEqual(
+                    self._tolerance_options(deck), ["reltol=1e-4", "reltol=7e-4"]
+                )
+                deck = "\n".join([r".options abstol=1e-9 \\", comment, "  reltol=1e-4"])
+                self.assertEqual(self._tolerance_options(deck), [])
+
+    def test_backslash_continuation_uses_the_physical_line_ending(self) -> None:
+        for marker in (";", "$", "//"):
+            comment = f"{marker} tolerances"
+            for line, expected in (
+                (rf".options abstol=1e-9 {comment} \\", ["reltol=1e-4", "reltol=7e-4"]),
+                (rf".options abstol=1e-9 \\ {comment}", ["reltol=1e-4"]),
+            ):
+                with self.subTest(line=line):
+                    deck = "\n".join([".options reltol=1e-4", line, "  RELTOL=7e-4"])
+                    self.assertEqual(self._tolerance_options(deck), expected)
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
