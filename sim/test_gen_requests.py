@@ -2835,6 +2835,8 @@ class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
 # Preserve double-quoted text when stripping an ngspice end-of-line comment.
 # A dollar sign starts a comment at the start of a field.
 _SPICE_INLINE_COMMENT_RE = re.compile(r'("[^"]*")|(?:;|//|(?:^|[\s,])\$).*')
+# ngspice joins the next line to a card that ends in two backslashes.
+_SPICE_BACKSLASH_CONTINUATION_RE = re.compile(r"\\\\\s*$")
 _OPTIONS_CARD_RE = re.compile(r"(?i)^\.options?\b")
 _RELTOL_ASSIGNMENT_RE = re.compile(r"(?i)[\s,]reltol\s*=\s*([^\s,]+)")
 
@@ -2889,6 +2891,7 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
         multi-option card is still counted.
         """
         cards: list[str] = []
+        continued = False
         for raw_line in deck.splitlines():
             line = raw_line.strip()
             if not line or line.startswith(("*", "$", "//")):
@@ -2896,10 +2899,15 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
             # A standalone semicolon ends the preceding card, even when its
             # own text is empty after comment removal.
             line = _SPICE_INLINE_COMMENT_RE.sub(r"\1", line)
-            if line.startswith("+") and cards:
-                cards[-1] += " " + line[1:]
+            # A trailing double backslash joins the next line, with or
+            # without a leading "+".
+            ends_continued = bool(_SPICE_BACKSLASH_CONTINUATION_RE.search(line))
+            line = _SPICE_BACKSLASH_CONTINUATION_RE.sub("", line)
+            if cards and (continued or line.startswith("+")):
+                cards[-1] += " " + line.removeprefix("+")
             else:
                 cards.append(line)
+            continued = ends_continued
 
         return [
             f"reltol={value.lower()}"
@@ -3047,6 +3055,21 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
             (
                 "a semicolon on its own line ends the preceding card",
                 [".options abstol=1e-9", "; comment", "+ reltol=7e-4"],
+                [],
+            ),
+            (
+                "a duplicate after a trailing double backslash",
+                [".options reltol=1e-4", ".options abstol=1e-9 \\\\", "  RELTOL = 7e-4"],
+                ["reltol=1e-4", "reltol=7e-4"],
+            ),
+            (
+                "the sole setting on a backslash-continued line",
+                [".options abstol=1e-9 \\\\", "  reltol=1e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a single trailing backslash does not continue",
+                [".options abstol=1e-9 \\", "  reltol=1e-4"],
                 [],
             ),
             ("the card only in a comment", ["* .options reltol=1e-4"], []),
