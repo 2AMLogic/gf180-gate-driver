@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #902**: refactor(sim): reuse the manifest fixture for schematic drive limits
+- **PR #900**: fix(sim): validate cold-lockout closure entries before comparing bench paths
+- **PR #899**: test(signoff): anchor the committed manifest in one regression test
+- **Issue #897** (closed): Reuse the manifest fixture for the item 5 and item 7 drive limits regression
+- **Issue #894** (closed): Report malformed closure paths in cold-lockout verification
+- **Issue #892** (closed): Run the committed signoff manifest through one regression test
 - **PR #898**: test(sim): fold baseline cold-lockout checks into the replay test
 - **PR #891**: test(sim): empty the stretch grid through rail values, not source text
 - **PR #889**: refactor(sim): share repo-scoped netlist closure checks across signoff and cold-lockout
