@@ -130,8 +130,8 @@ facet that lengthened its local sweep went on submitting 700 ns requests and no
 comparison could see it. ``harness/klt_drive.py`` now translates the manifest's
 single ``tran`` command into the request's ``analysis``, and a fifth drive test
 class edits a sandbox manifest's stop time, regenerates, and reads ``analysis``
-back off every drive request, the attribution controls included (their
-check, since #913, is the #784 class's one attribution run), and fails
+back off the requests -- every drive request and the attribution controls
+through the #784 class's combined runs, since #913 and #925 -- and fails
 generation on a manifest with no, a bare, or two ``tran`` commands.
 
 Issue #766 did the same for the one sweep the #731 work left restated: the
@@ -222,8 +222,9 @@ pulse. The helper now reads each probe's command through its manifest alias,
 and a seventh drive test class edits a sandbox sample time per bench,
 regenerates, and reads the probes back off the seven shards, the PEX pair,
 the four attribution controls and the four extracted requests with every
-other field identical and the plain drive requests byte-for-byte, and fails
-generation on a probe with no, two, or not a FIND command behind its alias.
+other field identical -- through one sandbox with the #761 class's stop
+time since #925 -- and fails generation on a probe with no, two, or not a
+FIND command behind its alias.
 
 Issue #792 generated the attribution controls once for the checks that use
 the ordinary checkout.
@@ -504,6 +505,20 @@ both edits to the one sandbox manifest and runs the CLI once through
 ``_generate_attribution``; the stop time and the probe command are output
 fields of their own, so each is still asserted on its own for every leg
 beside the shared comparisons.
+
+Issue #925 ran the four drive generators' two valid manifest edits through
+one sandbox. The #761 class staged the harness and the four drive entry
+points to lengthen all three manifests and held the 17 requests to their
+committed documents with ``analysis`` put back; the #784 class staged the
+same four to resample both with-uvlo manifests and held the same 17 to
+them with the probe commands blanked, so the pair cost two sandboxes and
+eight generator launches and compared every request twice.
+``DriveRequestsFollowTheManifestUvloProbes`` now applies both edits to the
+one sandbox -- the stop time on all three manifests, the sample time per
+bench -- and runs the four generators once: each request's ``analysis``
+and probes are asserted on their own, then the whole request is held to
+its committed document under the two edits. The #761 class keeps the
+one-facet isolation and its refusals.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -4139,13 +4154,15 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
     comparison could see it. ``harness/klt_drive.py`` now translates the
     single ``tran`` command of each builder's own manifest into the request's
     ``analysis``, so these tests edit a sandbox manifest, regenerate, and
-    read ``analysis`` back off the requests.
+    read ``analysis`` back off the requests: here one facet's edit against
+    the other post-layout bench's committed bytes; over every drive request,
+    since #925, in ``DriveRequestsFollowTheManifestUvloProbes``'s combined
+    run beside the probe edit.
     """
 
     SCHEMATIC = "gate-driver-core-drive-with-uvlo"
     DRIVE = "gate-driver-core-drive-postlayout"
     UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
-    FACETS = (SCHEMATIC, DRIVE, UVLO)
     #: Each facet's generators, relative to sim/: the builders that read the
     #: facet's manifest into a request.
     GENERATORS = {
@@ -4170,27 +4187,6 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
     def _lengthen(self, tb) -> None:
         """The edit: the sweep's stop time, 700 ns -> 800 ns."""
         self._retran(tb, "tran 0.1n 800n")
-
-    def test_a_longer_manifest_command_moves_every_drive_request(self) -> None:
-        """The issue's reproduction: three manifest stop times, all 17 requests."""
-        _, sim = self._sandbox(*((slug, self._lengthen) for slug in self.FACETS))
-        tracked = _tracked_requests()
-        moved = 0
-        for scripts in self.GENERATORS.values():
-            for script in scripts:
-                self._generate_ok(sim, script)
-                directory = pathlib.Path(script).parent.as_posix()
-                for rel in tracked[directory]:
-                    moved += 1
-                    with self.subTest(request=rel):
-                        regenerated = json.loads((sim / rel).read_text())
-                        self.assertEqual(regenerated["analysis"], self.MOVED)
-                        # and nothing but the analysis moves
-                        committed = json.loads((SIM / rel).read_text())
-                        restored = {**regenerated, "analysis": committed["analysis"]}
-                        self.assertEqual(restored, committed)
-        # 7 schematic shards + 2 PEX + 4 + 4 post-layout requests
-        self.assertEqual(moved, 17)
 
     def test_one_facets_command_moves_only_its_own_requests(self) -> None:
         """One with-uvlo manifest edit, both post-layout benches.
@@ -4438,7 +4434,10 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     reads each probe's command through its manifest alias, so these tests
     edit a sandbox sample time, regenerate, and read the probes back off
     the requests. The four attribution controls take that edit and the #761
-    class's transient edit through the one CLI run (#913).
+    class's transient edit through the one CLI run (#913); since #925 the
+    seventeen drive requests take both through the one sandbox and the four
+    generator runs as well, each read back for its ``analysis`` and its
+    probes on its own.
     """
 
     # The three drive facets and their generators: the #761 class's, so the
@@ -4450,8 +4449,9 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     GENERATORS = DriveRequestsFollowTheManifestTransientCommand.GENERATORS
     #: That class's transient edit -- its ``_lengthen`` reads ``_retran``
     #: and ``COMMITTED`` off ``self`` -- and the ``analysis`` it moves to,
-    #: so the attribution run applies the same lengthening beside the probe
-    #: edit and the two classes cannot disagree about it either.
+    #: so the attribution and the combined runs apply the same lengthening
+    #: beside the probe edit and the two classes cannot disagree about it
+    #: either.
     COMMITTED = DriveRequestsFollowTheManifestTransientCommand.COMMITTED
     MOVED = DriveRequestsFollowTheManifestTransientCommand.MOVED
     _retran = DriveRequestsFollowTheManifestTransientCommand._retran
@@ -4554,19 +4554,41 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             ],
         }
 
-    def test_a_later_manifest_sample_moves_every_uvlo_probe(self) -> None:
-        """The issue's reproduction: two sample times, both with-uvlo benches.
+    @classmethod
+    def _edited(cls, committed: dict, probes: dict) -> dict:
+        """A committed request under the two edits: the ``analysis`` moved
+        and the probe rows carrying ``probes``, so a regenerated request
+        that moved anything else compares unequal."""
+        return {
+            **committed,
+            "analysis": cls.MOVED,
+            "measurements": [
+                {**m, "spice": probes[m["name"]]} if m["name"] in probes else m
+                for m in committed["measurements"]
+            ],
+        }
 
-        The schematic manifest's probes move to 225 ns and the extracted
-        manifest's to 250 ns, and every drive generator regenerates. The
-        seven shards, the two PEX requests and the four extracted requests
-        must carry their own manifest's time -- each bench its own -- with
-        nothing else in the request moving, while the drive facet's four
-        requests, whose manifest carries no probe, reproduce their committed
-        bytes.
+    def test_a_longer_command_and_later_samples_move_every_drive_request(self) -> None:
+        """The issue's reproduction: both edits, three manifests, all 17 requests.
+
+        One sandbox carries the #761 class's lengthening on all three
+        manifests -- the stop time, 700 ns -> 800 ns -- and this class's
+        resampling on the two with-uvlo ones -- the schematic bench's probes
+        to 225 ns, the extracted bench's to 250 ns -- and the four
+        generators run once (#925). Each of the seven shards, the two PEX
+        requests and the eight post-layout requests is read back for its
+        ``analysis`` and for its probes on its own, two output fields, and
+        then held whole to its committed document under those two edits, so
+        a corner, a bound, an option or the PEX pair's host count that moved
+        besides them fails here. The PEX pair keeps the flat OUT probe
+        alone. The plain drive facet's manifest carries no probe: there the
+        analysis is the only change.
         """
         _, sim = self._sandbox(
+            (self.SCHEMATIC, self._lengthen),
             (self.SCHEMATIC, self._schematic_sample),
+            (self.DRIVE, self._lengthen),
+            (self.UVLO, self._lengthen),
             (self.UVLO, self._extracted_sample),
         )
         for scripts in self.GENERATORS.values():
@@ -4580,6 +4602,7 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             f"{self.UVLO}/klt": self._probe_rows(
                 self.EXTRACTED_PROBES, self.EXTRACTED_AT
             ),
+            f"{self.DRIVE}/klt": {},
         }
         tracked = _tracked_requests()
         moved = 0
@@ -4589,17 +4612,12 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                 with self.subTest(request=rel):
                     regenerated = json.loads((sim / rel).read_text())
                     committed = json.loads((SIM / rel).read_text())
+                    self.assertEqual(regenerated["analysis"], self.MOVED)
                     self.assertEqual(self._probes(regenerated), probes)
-                    # and nothing but the probe commands moves
-                    self.assertEqual(
-                        self._without_probes(regenerated),
-                        self._without_probes(committed),
-                    )
-        # 7 schematic shards + 2 PEX + 4 extracted requests
-        self.assertEqual(moved, 13)
-        for rel in tracked[f"{self.DRIVE}/klt"]:
-            with self.subTest(request=rel):
-                self.assertEqual((sim / rel).read_bytes(), (SIM / rel).read_bytes())
+                    # and nothing but the two edits moves
+                    self.assertEqual(regenerated, self._edited(committed, probes))
+        # 7 schematic shards + 2 PEX + 4 + 4 post-layout requests
+        self.assertEqual(moved, 17)
 
     def _generate_attribution(
         self, *edits
