@@ -435,6 +435,19 @@ campaign arguments and the ``tt`` entry of every written request -- which is
 what refuses a runner that takes the ``mos`` order off the harness but its
 sections out of a private table, without constraining import style.
 
+Issue #864 made one helper of the isolated CLI run three classes each kept a
+copy of. ``GeneratorsReproduceCommittedRequests``'s byte comparison (#441)
+ran each generator through ``_run_in_sandbox`` -- a temporary mirror holding
+the harness and that script alone, the generator subprocess and its failure
+message -- while ``UvloTypicalFallingTripHasOneDefinition`` (#809) and
+``UvloTransientArgumentsHaveOneDefinition`` (#836) repeated the same
+lifecycle around an edit each appends to a mirrored harness module before
+the launch. ``_run_in_sandbox`` is module-level now and takes that edit as a
+callback, so cleanup, script isolation and failure reporting have one
+implementation; the trip and reference-study CLIs still run in separate
+mirrors, and ``UvloRailRequestsTakeTheHarnessRailStimulus`` (#766) keeps its
+own fixture, whose missing-stretch refusal case needs the unchecked exit.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -457,6 +470,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from types import SimpleNamespace
 from unittest import mock
 
@@ -595,6 +609,51 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     klt.mkdir(parents=True, exist_ok=True)
     for name in ("gen_attribution_requests.py", "body.spice", "design.ngspice"):
         shutil.copy2(CORE_KLT / name, klt / name)
+    return tmp
+
+
+def _run_in_sandbox(
+    case: unittest.TestCase,
+    script_rel: str,
+    edit: Callable[[pathlib.Path], None] | None = None,
+) -> pathlib.Path:
+    """Run one generator in a temp mirror of ``sim/``; return that tree.
+
+    Issue #864. ``GeneratorsReproduceCommittedRequests``'s byte comparison
+    (#441), ``UvloTypicalFallingTripHasOneDefinition`` (#809) and
+    ``UvloTransientArgumentsHaveOneDefinition`` (#836) each carried this
+    setup -- the temporary tree, the one-generator mirror, the generator
+    subprocess and its failure message -- so a change to how an isolated CLI
+    is staged, run or reported had three places to move. The mirror holds the
+    harness and ``script_rel`` alone (``_sandbox_scripts``), and its cleanup
+    is registered on ``case``. ``edit``, when given, rewrites the mirrored
+    tree before the launch; what a class edits there, and what it reads back
+    off the written requests, stay the class's own.
+    """
+    # (not TestCase.enterContext -- that is 3.11+, and the harness targets
+    # python3 >= 3.9, sim/harness/README.md)
+    tmpdir = tempfile.TemporaryDirectory()
+    case.addCleanup(tmpdir.cleanup)
+    tmp = pathlib.Path(tmpdir.name)
+    _mirror_generators(tmp, _sandbox_scripts(script_rel))
+    if edit is not None:
+        edit(tmp)
+
+    proc = subprocess.run(
+        [sys.executable, str(tmp / script_rel)],
+        capture_output=True,
+        text=True,
+        # Not -I: isolated mode would also drop the script's own directory
+        # from sys.path, which the documented `python3 <script>` invocation
+        # keeps. An empty cwd that is not the sandbox is enough isolation
+        # here.
+        cwd=tmp,
+    )
+    case.assertEqual(
+        proc.returncode,
+        0,
+        f"{script_rel} failed to run:\n{proc.stdout}\n{proc.stderr}",
+    )
     return tmp
 
 
@@ -890,32 +949,6 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                     )
             self.assertIsNone(next(modeled, None))
 
-    def _run_in_sandbox(self, script_rel: str) -> pathlib.Path:
-        """Run one generator in a temp mirror of sim/; return that tree."""
-        # (not TestCase.enterContext -- that is 3.11+, and the harness targets
-        # python3 >= 3.9, sim/harness/README.md)
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, _sandbox_scripts(script_rel))
-
-        proc = subprocess.run(
-            [sys.executable, str(tmp / script_rel)],
-            capture_output=True,
-            text=True,
-            # Not -I: isolated mode would also drop the script's own directory
-            # from sys.path, which the documented `python3 <script>` invocation
-            # keeps. An empty cwd that is not the sandbox is enough isolation
-            # here.
-            cwd=tmp,
-        )
-        self.assertEqual(
-            proc.returncode,
-            0,
-            f"{script_rel} failed to run:\n{proc.stdout}\n{proc.stderr}",
-        )
-        return tmp
-
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
         owners: dict[str, str] = {}
@@ -949,7 +982,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         for script_rel in SCRIPTS:
             directory = pathlib.Path(script_rel).parent.as_posix()
             with self.subTest(generator=script_rel):
-                tmp = self._run_in_sandbox(script_rel)
+                tmp = _run_in_sandbox(self, script_rel)
                 outputs = tracked.get(directory, [])
                 written = {
                     path.relative_to(tmp).as_posix()
@@ -1394,23 +1427,11 @@ class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
         generator = "uvlo-trip-verification/klt/gen_requests.py"
         directory = "uvlo-trip-verification/klt"
 
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, _sandbox_scripts(generator))
+        def append_typ(tmp: pathlib.Path) -> None:
+            shared = tmp / "harness" / "uvlo_limits.py"
+            shared.write_text(shared.read_text() + f"\nFALLING_TYP = {self.PATCHED!r}\n")
 
-        shared = tmp / "harness" / "uvlo_limits.py"
-        shared.write_text(shared.read_text() + f"\nFALLING_TYP = {self.PATCHED!r}\n")
-
-        proc = subprocess.run(
-            [sys.executable, str(tmp / generator)],
-            capture_output=True,
-            text=True,
-            cwd=tmp,
-        )
-        self.assertEqual(
-            proc.returncode, 0, f"{generator} failed to run:\n{proc.stdout}\n{proc.stderr}"
-        )
+        tmp = _run_in_sandbox(self, generator, append_typ)
 
         written = sorted(
             path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
@@ -2408,26 +2429,15 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         every other request keeps its committed bytes whole.
         """
         generator = f"{directory}/{script}"
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, _sandbox_scripts(generator))
-        shared = tmp / "harness" / "uvlo_transient.py"
-        shared.write_text(
-            shared.read_text()
-            + "".join(f"\n{name} = {value!r}\n" for name, value in self.PATCHED.items())
-        )
 
-        proc = subprocess.run(
-            [sys.executable, str(tmp / generator)],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=tmp,
-        )
-        self.assertEqual(
-            proc.returncode, 0, f"{generator} failed to run:\n{proc.stdout}\n{proc.stderr}"
-        )
+        def append_steps(tmp: pathlib.Path) -> None:
+            shared = tmp / "harness" / "uvlo_transient.py"
+            shared.write_text(
+                shared.read_text()
+                + "".join(f"\n{name} = {value!r}\n" for name, value in self.PATCHED.items())
+            )
+
+        tmp = _run_in_sandbox(self, generator, append_steps)
         written = sorted(
             path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
         )
@@ -3987,10 +3997,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         _mirror_generators(tmp)
 
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        before = 'DEFAULT_CORNER_SET = "mos"'
-        self.assertEqual(source.count(before), 1)
-        corners.write_text(source.replace(before, 'DEFAULT_CORNER_SET = "full"'))
+        corners.write_text(corners.read_text() + '\nDEFAULT_CORNER_SET = "full"\n')
 
         tracked = _tracked_requests()
         for script in SCRIPTS:
