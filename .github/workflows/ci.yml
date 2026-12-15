@@ -16,12 +16,9 @@ name: CI
 #
 # Deliberate exclusion: actually *running* the PVT sweep needs ngspice and
 # the gf180mcu PDK, neither of which belongs on the pull_request path (a
-# multi-GB PDK fetch should not gate every PR). `--check-env` is exercised
-# here but its exit code is not gated on, since this runner never has the
-# PDK installed -- it is expected to report "PDK: MISSING" with the install
-# hint, which is the documented, correct behavior (sim/harness/README.md),
-# not a bug. `sim/` results are append-only evidence (CLAUDE.md) produced
-# deliberately by a human or agent, never minted by a CI robot.
+# multi-GB PDK fetch should not gate every PR). `sim/` results are
+# append-only evidence (CLAUDE.md) produced deliberately by a human or
+# agent, never minted by a CI robot.
 #
 # Evidence-record *format* linting (the schema in sim/README.md) is step 4 of
 # `.github/scripts/lint.sh` -- CI does not mint evidence, but it does check the
@@ -156,13 +153,6 @@ jobs:
           python3 layout/lvs/mk_extracted_dut.py --check \
             --extract layout/lvs/reports/gate_driver_core/20261114-194121-cbf0cd4.pex-extract.json \
             -o layout/lvs/gate_driver_core.extracted-rc.spice
-
-      - name: Environment check (informational -- no PDK on this runner)
-        # sim/harness/README.md's documented contract: --check-env exits 3
-        # and prints an actionable install hint when the PDK is absent. That
-        # is not a CI failure; the PDK-required sweep runs on a developer or
-        # agent box with the PDK installed (sim/env.sh, --check-env).
-        run: python3 sim/run_corners.py --check-env || true
 
       - name: Hook regression suites
         # .loom/hooks/ is vendored and deliberately excluded from the `lint`
