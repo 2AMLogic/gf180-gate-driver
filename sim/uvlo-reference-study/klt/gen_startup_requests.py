@@ -29,7 +29,8 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   regeneration cannot move the case without the control matched to it. Since
   issue #987 every dead-init run comes from _deadinit(): its transient stop
   is also the end of its settled window, the 2 V pair sharing one stop and
-  the 5 V case keeping its own;
+  the 5 V case keeping its own; and since issue #991 every settled row of
+  every dead-init run starts at the one DEADINIT_SETTLED_START;
 
 plus the four trip requests of the three earlier studies in this directory
 (request-trip.json, request-bandgap-trip.json,
@@ -236,25 +237,35 @@ def _t_alive():
     )
 
 
+# The start of the dead-init settled window (issue #991): one value for
+# every settled row of every dead-init run -- the core-alive average, the
+# 2 V pair's below-window checks and the 5 V case's report-only lockout row
+# -- so no row of a request reads a different portion of the settling trace
+# than its companions. The brownout's own windows (#986, #990) belong to a
+# different stimulus.
+DEADINIT_SETTLED_START = "150u"
+
+
 def deadinit(graded_output, to_s):
-    """The dead-init measurements over the settled window ``150u``..``to_s``:
-    ``to_s`` is the transient's own stop (issue #987), so no row can ask
-    for samples past the end of the run."""
+    """The dead-init measurements over the settled window
+    ``DEADINIT_SETTLED_START``..``to_s``: the start is the shared one (issue
+    #991) and ``to_s`` is the transient's own stop (issue #987), so no row
+    can ask for samples past the end of the run."""
     meas = [
-        _nvref_settled("150u", to_s),
+        _nvref_settled(DEADINIT_SETTLED_START, to_s),
         _t_alive(),
     ]
     if graded_output:
         # 2.0 V rail: below the window, so the output state is graded too,
         # with the stuck-rail holds' own checks. At 5.0 V released is the
         # correct settled state, so only the restart is graded there.
-        meas += _below_window("150u", to_s)
+        meas += _below_window(DEADINIT_SETTLED_START, to_s)
     else:
         meas.append(
             _meas(
                 "lockout_settled",
                 f".meas tran lockout_settled AVG v(lockout) "
-                f"FROM=150u TO={to_s}",
+                f"FROM={DEADINIT_SETTLED_START} TO={to_s}",
                 "V",
             )
         )
