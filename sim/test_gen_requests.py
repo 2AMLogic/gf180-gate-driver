@@ -727,6 +727,21 @@ own at 195 us: in each the transient stop and the windowed rows move
 together, nothing else in the request does, and every other request keeps
 its bytes. The #943 class's step edit overrides the step alone.
 
+Issue #990 tied the brown-out's recovery window to its transient stop, as
+#972 did the ramps and holds and #987 the dead-init runs.
+``gen_startup_requests.py`` typed the brown-out request's stop twice -- as
+the transient's own stop (``tran 5n 180u``) and again inside ``brownout()``
+as the end of the post-ramp ``nvref_settled`` window -- so a transient
+shortened and regenerated left the recovery check asking for samples past
+the end of the run with every test green, while the plan grades the core
+alive again after the re-ramp. ``brownout()`` takes the stop now and
+``_brownout()`` hands the request's one ``to_s`` to both.
+``StartupBrownoutSharesOneStop`` reads the parity off the committed request
+-- the recovery row ends where the transient stops -- and regenerates in a
+sandbox with the stop at 175 us: the transient stop and the recovery row
+move together, the hold probes (#986) and the re-release crossing keep
+their bytes, and every other request keeps its bytes.
+
 Issue #991 gave the dead-init settled window one start, as #987 gave it its
 end. ``gen_startup_requests.py`` typed the 150 us start three times inside
 ``deadinit()`` -- as the core-alive average's, the 2 V pair's below-window
@@ -1934,7 +1949,7 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
                 "hold_below": by_name(startup.hold_below("0", "1n")),
                 "ramp_slow": by_name(startup.ramp_slow("0", "1n")),
                 "hold_5v": by_name(startup.hold_5v("0", "1n")),
-                "brownout": by_name(startup.brownout()),
+                "brownout": by_name(startup.brownout("1n")),
                 "deadinit": by_name(startup.deadinit(True, "1n")),
             }
 
@@ -3224,9 +3239,9 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
     the committed requests, which survives a deliberate re-pin, and an edit
     of the one stop in a sandbox, which the bytes cannot show. The brownout
     (several observation windows) and the dead-init runs (the 2 V pair's
-    matched case and control, issue #943) keep their own transients; the
-    dead-init stops are tied to their windows by
-    ``StartupDeadInitRunsShareOneStop`` (issue #987).
+    matched case and control, issue #943) keep their own transients; their
+    stops are tied to their windows by ``StartupBrownoutSharesOneStop``
+    (issue #990) and ``StartupDeadInitRunsShareOneStop`` (issue #987).
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -3594,6 +3609,143 @@ class StartupDeadInitRunsShareOneStop(unittest.TestCase):
             (self.FIVE_VOLT,),
             self.PATCHED_FIVE_VOLT,
         )
+
+
+class StartupBrownoutSharesOneStop(unittest.TestCase):
+    """The brown-out transient's stop is the end of its recovery window.
+
+    Issue #990: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    the brown-out request's stop time twice -- as the transient's own stop
+    (``tran 5n 180u``) and again inside ``brownout()``, which hard-coded
+    ``180u`` as the end of the post-ramp ``nvref_settled`` window -- and the
+    byte comparison above holds the request to what its generator writes
+    today, so a transient shortened and regenerated left the recovery check
+    asking for samples past the end of the run with every test green, while
+    the plan grades the core alive again after the re-ramp. ``brownout()``
+    takes the stop now and ``_brownout()`` hands the request's one ``to_s``
+    to both, as ``_ramp_or_hold()`` does the ramps and holds (#972) and
+    ``_deadinit()`` the dead-init runs (#987).
+
+    The request's other windows are not the stop and must not follow it: the
+    two hold probes over the 1.5 V park (#986) and the re-release crossing
+    keep their fixed times, so this class reads the parity off the recovery
+    row alone rather than off every windowed row as #972's and #987's
+    classes do.
+
+    On the pattern of those classes: the parity off the committed request,
+    which survives a deliberate re-pin, and an edit of the one stop in a
+    sandbox, which the bytes cannot show.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    BROWNOUT = "request-startup-brownout.json"
+    HELPER = "_brownout"
+    RECOVERY = "nvref_settled"
+    STEP = "5n"
+    # The edit is the issue's own: the stop, 180 us -> 175 us.
+    PATCHED = "175u"
+
+    def _recovery(self, request: dict) -> dict:
+        """The request's one post-ramp ``nvref_settled`` row."""
+        rows = [
+            row for row in request["measurements"] if row["name"] == self.RECOVERY
+        ]
+        self.assertEqual(len(rows), 1)
+        return rows[0]
+
+    def test_the_recovery_window_ends_at_the_transient_stop(self) -> None:
+        """Off the committed file: the post-ramp ``nvref_settled`` row ends
+        where the transient stops."""
+        request = json.loads((STARTUP_KLT / self.BROWNOUT).read_text())
+        stop = request["analysis"]["args"].split()[1]
+        self.assertEqual(
+            _window_ends({"measurements": [self._recovery(request)]}), [stop]
+        )
+
+    def test_a_single_stop_edit_moves_the_transient_and_its_recovery_row(
+        self,
+    ) -> None:
+        """The generator, run once with the brown-out's one stop at 175 us:
+        its transient stop and the recovery row move together, the hold
+        probes and the re-release crossing keep their rows, and the other
+        fifteen requests keep their bytes.
+
+        Issue #976: the override is installed above the script's entry-point
+        guard, so the sandbox launcher's one run is the edited one and every
+        request read back was written by it. Appended below the guard with a
+        second ``main()``, it ran after the normal entry point had already
+        written all sixteen requests, and a request the edited run dropped
+        passed the file-set check and the byte comparison on the first run's
+        file."""
+        def shorten_stop(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            head, guard = script.read_text().split(
+                '\nif __name__ == "__main__":\n', 1
+            )
+            script.write_text(
+                f"{head}\n_unshortened = {self.HELPER}"
+                + "\n\n\ndef "
+                + self.HELPER
+                + "(netlist, step, to_s):\n"
+                f"    to_s = {self.PATCHED!r}\n"
+                "    return _unshortened(netlist, step, to_s)\n\n"
+                '\nif __name__ == "__main__":\n' + guard
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, shorten_stop)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        moved = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if pathlib.Path(rel).name != self.BROWNOUT:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                moved += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                self.assertEqual(
+                    request["analysis"],
+                    {"kind": "tran", "args": f"{self.STEP} {self.PATCHED}"},
+                )
+                original_stop = before["analysis"]["args"].split()[1]
+                recovery = self._recovery(request)
+                self.assertEqual(
+                    _window_ends({"measurements": [recovery]}), [self.PATCHED]
+                )
+                self.assertEqual(
+                    recovery,
+                    {
+                        **self._recovery(before),
+                        "spice": self._recovery(before)["spice"].replace(
+                            f" TO={original_stop}", f" TO={self.PATCHED}"
+                        ),
+                    },
+                )
+                # The hold probes and the re-release crossing carry no stop:
+                # their rows keep their bytes.
+                def others(req: dict) -> list:
+                    return [
+                        row for row in req["measurements"]
+                        if row["name"] != self.RECOVERY
+                    ]
+
+                self.assertEqual(others(request), others(before))
+                self.assertEqual(
+                    {
+                        **request,
+                        "analysis": before["analysis"],
+                        "measurements": before["measurements"],
+                    },
+                    before,
+                )
+        self.assertEqual(moved, 1)
 
 
 class StartupDeadInitRunsShareOneSettledStart(unittest.TestCase):
