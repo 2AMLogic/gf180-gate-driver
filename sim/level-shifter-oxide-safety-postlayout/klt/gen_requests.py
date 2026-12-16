@@ -243,9 +243,7 @@ def main():
     tb = manifest()
     for body, suffix in (("body.spice", "-norcx"), ("body-rc.spice", "-rc")):
         name = f"request{suffix}.json"
-        (HERE / name).write_text(
-            json.dumps(request(body, tb), indent=2) + "\n"
-        )
+        klt_request.write_request(HERE / name, request(body, tb))
 
 
 if __name__ == "__main__":

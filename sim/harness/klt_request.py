@@ -30,7 +30,9 @@ mutate the request it is handed (``pex/gen_pex_requests.py`` re-points
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from .corners import CORNERS, CORNER_SETS, DEFAULT_CORNER_SET
@@ -56,6 +58,11 @@ CAPACITY_WAIT_S = 1800
 TIMEOUT_S = 3000
 KEEP_ARTIFACTS = False
 NGSPICE_INIT: tuple[str, ...] = ("set measureprec=10", "set numdgt=10")
+
+
+def write_request(path: Path, request: dict[str, Any]) -> None:
+    """Preserve key order, two-space indentation and the final newline in request files."""
+    path.write_text(json.dumps(request, indent=2) + "\n")
 
 
 def process_entries(names: Iterable[str] | None = None) -> list[dict[str, Any]]:
@@ -84,9 +91,7 @@ def envelope(
 ) -> dict[str, Any]:
     """A complete `klt sim` request: the shared envelope around four fields.
 
-    Key order is the order the committed ``request-*.json`` files carry, and both
-    generators write ``json.dumps(..., indent=2)`` straight into the tree, so it
-    is part of the committed bytes -- do not reorder.
+    ``write_request`` preserves this key order in the committed ``request-*.json`` files.
     """
     return _request(
         netlist,

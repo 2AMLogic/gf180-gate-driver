@@ -13,7 +13,6 @@ measurement rows are the PEX requests' and only the DUT differs between legs.
 """
 
 import argparse
-import json
 import os
 import sys
 from pathlib import Path
@@ -27,6 +26,7 @@ from harness.klt_drive import (  # noqa: E402
     pex_measurements,
     schematic_request,
 )
+from harness.klt_request import write_request  # noqa: E402
 import gen_gate_driver_core as layout  # noqa: E402
 
 SCHEMATIC = ROOT / "design/netlist/gate_driver_core.spice"
@@ -91,7 +91,7 @@ def generate(out):
         req["netlist"] = f"body-{leg}.spice"
         body = template.replace(dut_include, f'.include "{os.path.relpath(dut, out)}"')
         (out / req["netlist"]).write_text(body)
-        (out / f"request-{leg}.json").write_text(json.dumps(req, indent=2) + "\n")
+        write_request(out / f"request-{leg}.json", req)
 
 
 if __name__ == "__main__":

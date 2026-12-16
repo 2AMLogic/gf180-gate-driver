@@ -20,13 +20,13 @@ own grid (sim/harness/klt_drive.py, issue #731), not restated here.
 schematic DUT wrapped as `.subckt gate_driver_core` and instantiated as `xdut` --
 the swap point `klt pex` re-points at the extracted netlist.
 """
-import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))  # sim/, for the harness package
 from harness import klt_drive  # noqa: E402
+from harness.klt_request import write_request  # noqa: E402
 
 
 def main():
@@ -53,7 +53,7 @@ def main():
         # klt pex has no --hosts flag; shard via the request so each job fits the
         # fleet's whole-job ceiling and survives a Spot reclaim.
         req.setdefault("remote", {})["hosts"] = hosts
-        (HERE / f"request-{tier}.json").write_text(json.dumps(req, indent=2) + "\n")
+        write_request(HERE / f"request-{tier}.json", req)
 
 
 if __name__ == "__main__":

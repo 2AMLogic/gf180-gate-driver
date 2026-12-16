@@ -42,13 +42,13 @@ directly with this bench's manifest; neither imports this script, so a change
 here cannot break item-7 regeneration (#424). sim/test_gen_requests.py pins
 that every generator still reproduces its committed request bytes.
 """
-import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.klt_drive import manifest, schematic_request  # noqa: E402
+from harness.klt_request import write_request  # noqa: E402
 
 
 def main():
@@ -62,9 +62,7 @@ def main():
         req = schematic_request(
             tb, processes, temps, vlogic, vdrv, tier, overrides=overrides
         )
-        (HERE / f"request-{tier}-{shard}.json").write_text(
-            json.dumps(req, indent=2) + "\n"
-        )
+        write_request(HERE / f"request-{tier}-{shard}.json", req)
 
     all_temps = [-40.0, 27.0, 125.0]
     nominal_rails = [lo, mid, hi]

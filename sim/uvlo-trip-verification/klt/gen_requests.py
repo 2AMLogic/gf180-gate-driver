@@ -58,7 +58,6 @@ sim/test_gen_requests.py asserts that this generator still reproduces its
 committed request bytes, from a sandbox holding the harness package and this
 script alone.
 """
-import json
 import sys
 from pathlib import Path
 
@@ -66,6 +65,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.corners import DEFAULT_RAILS  # noqa: E402
 from harness.corners import supply_points  # noqa: E402
+from harness.klt_request import write_request  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
@@ -148,7 +148,7 @@ def main():
         **rail_requests(),
     }
     for name, req in reqs.items():
-        (HERE / name).write_text(json.dumps(req, indent=2) + "\n")
+        write_request(HERE / name, req)
 
 
 if __name__ == "__main__":

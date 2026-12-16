@@ -61,12 +61,12 @@ Bounds stay literals (klt wants plain numbers), and
 sim/test_gen_requests.py pins these generators to their committed request
 bytes.
 """
-import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
+from harness.klt_request import write_request  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
@@ -351,7 +351,7 @@ def main():
         ),
     }
     for name, req in reqs.items():
-        (HERE / name).write_text(json.dumps(req, indent=2) + "\n")
+        write_request(HERE / name, req)
 
 
 if __name__ == "__main__":
