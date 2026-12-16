@@ -752,6 +752,17 @@ entry points loaded against it -- to read the endpoint, the ``tran`` line and
 the response request back; the stimulus class renders the response ``vsup``
 phrase from the shared stop.
 
+Issue #1006 made the UVLO trip step and stop numbers in the same module,
+``TRIP_STEP_S`` and ``TRIP_STOP_S``, rendered by its ``trip_tran_args`` --
+which the standalone runner hands its triangle's end, so the stop is put
+later only for a ramp that outlasts the window, where the runner had split
+the ``tran`` string and decoded the stop through its own table of SPICE
+suffixes to decide that. The transient class now edits the step as a number,
+reads both decks and all twenty requests back as the formatter renders it,
+and moves the stop to read the hysteresis deck and the trip request back;
+the stimulus class reads the hysteresis deck's ``tran`` line off the shared
+numbers and covers a ramp ending before, at and after the stop.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -2618,37 +2629,62 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     2500 ns and loads both entry points against it, so the endpoint, the
     ``tran`` line and the response request are read back as the module
     renders them.
+
+    Issue #1006: the trip step and stop are numbers. ``TRIP_TRAN_ARGS`` was
+    one string, ``"10n 40u"``, which the runner split and decoded through its
+    own table of SPICE suffixes to tell whether its triangle outlasted the
+    shared stop. They are the module's ``TRIP_STEP_S`` and ``TRIP_STOP_S``
+    now, in seconds, and ``trip_tran_args`` is their one rendering -- the
+    step in nanoseconds, the stop the later of the shared window and the
+    ramp end a caller hands it -- read at the point of use, so both entry
+    points follow an edit of either number without the module's source being
+    re-run. The step edit moves the number and reads the command back off
+    both decks and all twenty requests as the formatter renders it; the stop
+    edit moves the hysteresis deck and the trip request together; the ramp
+    ending before, at and after the stop is
+    ``UvloStimulusWaveformsHaveOneDefinition``'s.
     """
 
-    ARGS = ("TRIP_TRAN_ARGS", "RESPONSE_TRAN_ARGS")
-    # The edit: the step sizes, with the end times the stimuli fill held.
-    PATCHED = {"TRIP_TRAN_ARGS": "12n 40u", "RESPONSE_TRAN_ARGS": "0.08n 2000n"}
-    # The other edit (#993): the response stop, 2000 ns -> 2500 ns, with the
-    # step sizes as committed.
+    # The two shared ``tran`` argument tails, by the rendering that carries
+    # each: the trip command is the formatter's default window, the response
+    # command the named string constant (#993).
+    ARGS = ("trip", "response")
+    # The edit: the step sizes, 10 ns -> 12 ns and 0.05 ns -> 0.08 ns, with
+    # the end times the stimuli fill held. The trip step is the shared
+    # module's number, in seconds (#1006); the response arguments are the
+    # module's string.
+    PATCHED = {"TRIP_STEP_S": 12e-9, "RESPONSE_TRAN_ARGS": "0.08n 2000n"}
+    # What each shared command says under the step edit.
+    EDITED = {"trip": "12n 40u", "response": "0.08n 2000n"}
+    # The response stop edit (#993): 2000 ns -> 2500 ns, with the step sizes
+    # as committed.
     MOVED_STOP_S = 2500e-9
     MOVED_STOP = "2500n"
-    # The standalone decks, by the runner's own tag -- the shared name each
+    # The trip stop edit (#1006): 40 us -> 50 us, with the step as committed.
+    MOVED_TRIP_STOP_S = 50e-6
+    MOVED_TRIP_STOP = "50u"
+    # The standalone decks, by the runner's own tag -- the shared command each
     # control block's one `tran` line carries.
-    DECKS = {"hysteresis": "TRIP_TRAN_ARGS", "response": "RESPONSE_TRAN_ARGS"}
+    DECKS = {"hysteresis": "trip", "response": "response"}
     # The two UVLO generators, relative to sim/, and the request files that
-    # restate a standalone deck -- the shared argument each carries. Every
+    # restate a standalone deck -- the shared command each carries. Every
     # other committed request of theirs is its own experiment: the study's
     # startup analyses and the op drive-rail rows.
     SHARED = {
         "uvlo-trip-verification/klt": (
             "gen_requests.py",
             {
-                "request-trip.json": "TRIP_TRAN_ARGS",
-                "request-response.json": "RESPONSE_TRAN_ARGS",
+                "request-trip.json": "trip",
+                "request-response.json": "response",
             },
         ),
         "uvlo-reference-study/klt": (
             "gen_startup_requests.py",
             {
-                "request-trip.json": "TRIP_TRAN_ARGS",
-                "request-bandgap-trip.json": "TRIP_TRAN_ARGS",
-                "request-bandgap-pdk-r-trip.json": "TRIP_TRAN_ARGS",
-                "request-bandgap-pdk-r-trip-mc0.json": "TRIP_TRAN_ARGS",
+                "request-trip.json": "trip",
+                "request-bandgap-trip.json": "trip",
+                "request-bandgap-pdk-r-trip.json": "trip",
+                "request-bandgap-pdk-r-trip-mc0.json": "trip",
             },
         ),
     }
@@ -2668,29 +2704,41 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
             tag: getattr(module, f"_{tag}_deck")(dut) for tag in ("hysteresis", "response")
         }
 
+    @staticmethod
+    def _tran_args(transient, key: str) -> str:
+        """The shared ``tran`` arguments ``transient`` renders for ``key``.
+
+        ``trip`` is the formatter's default window -- ``trip_tran_args`` with
+        no ramp end, the step and stop as it spells them; ``response`` is
+        ``RESPONSE_TRAN_ARGS``.
+        """
+        if key == "trip":
+            return transient.trip_tran_args()
+        return transient.RESPONSE_TRAN_ARGS
+
     def test_committed_bytes_carry_the_shared_arguments(self) -> None:
         """What stands today: each deck's one ``tran`` line and the six
-        requests that restate the two decks carry the shared strings, no
-        other committed UVLO request does, and (#993) the response source
-        card holds its low level to the stop that deck's ``tran`` line
-        names -- the shared stop in nanoseconds there, in seconds on the
-        card."""
-        shared = {name: getattr(self.transient, name) for name in self.ARGS}
+        requests that restate the two decks carry the shared commands -- the
+        trip one ``10n 40u``, the formatter's rendering of the committed step
+        and stop -- no other committed UVLO request does, and (#993) the
+        response source card holds its low level to the stop that deck's
+        ``tran`` line names -- the shared stop in nanoseconds there, in
+        seconds on the card."""
+        shared = {key: self._tran_args(self.transient, key) for key in self.ARGS}
+        self.assertEqual(shared["trip"], "10n 40u")
         decks = self._decks(self.script)
-        for tag, name in self.DECKS.items():
-            self.assertEqual(decks[tag].count(f"tran {shared[name]}\n"), 1, tag)
-        _, stop = shared["RESPONSE_TRAN_ARGS"].split()
+        for tag, key in self.DECKS.items():
+            self.assertEqual(decks[tag].count(f"tran {shared[key]}\n"), 1, tag)
+        _, stop = shared["response"].split()
         stop_s = self.transient.RESPONSE_STOP_S
         self.assertEqual(stop, f"{stop_s * 1e9:g}n")
         self.assertEqual(
             decks["response"].count(f" {stop_s:g} {self.script.STEP_LOW_V:g})\n"), 1
         )
-        self.assertEqual(
-            self.uvlo.trip()["analysis"], {"kind": "tran", "args": shared["TRIP_TRAN_ARGS"]}
-        )
+        self.assertEqual(self.uvlo.trip()["analysis"], {"kind": "tran", "args": shared["trip"]})
         self.assertEqual(
             self.gen.response()["analysis"],
-            {"kind": "tran", "args": shared["RESPONSE_TRAN_ARGS"]},
+            {"kind": "tran", "args": shared["response"]},
         )
         restating = 0
         for directory, (_, files) in self.SHARED.items():
@@ -2716,20 +2764,21 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         """``_hysteresis_deck`` and ``_response_deck`` read the shared names.
 
         The runner is loaded a second time with the shared module saying
-        12 ns / 0.08 ns. Each deck is its committed rendering with the one
-        ``tran`` line swapped and nothing else moved.
+        12 ns / 0.08 ns -- the trip step as its number (#1006), the response
+        arguments as their string. Each deck is its committed rendering with
+        the one ``tran`` line swapped -- ``12n 40u`` for the hysteresis deck
+        -- and nothing else moved.
         """
         committed = self._decks(self.script)
         with mock.patch.multiple(self.transient, **self.PATCHED):
+            edited = {key: self._tran_args(self.transient, key) for key in self.ARGS}
             moved = self._decks(_load_run_uvlo_trip())
-        for tag, name in self.DECKS.items():
+        self.assertEqual(edited, self.EDITED)
+        for tag, key in self.DECKS.items():
             with self.subTest(deck=tag):
-                line = f"tran {getattr(self.transient, name)}\n"
+                line = f"tran {self._tran_args(self.transient, key)}\n"
                 self.assertEqual(committed[tag].count(line), 1)
-                self.assertEqual(
-                    moved[tag],
-                    committed[tag].replace(line, f"tran {self.PATCHED[name]}\n"),
-                )
+                self.assertEqual(moved[tag], committed[tag].replace(line, f"tran {edited[key]}\n"))
 
     @staticmethod
     def _shared_saying(stop_s: float) -> ModuleType:
@@ -2790,6 +2839,35 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         )
         self.assertEqual({**request, "analysis": committed_request["analysis"]}, committed_request)
 
+    def test_a_shared_trip_stop_edit_moves_the_hysteresis_deck_and_trip_request(self) -> None:
+        """Issue #1006: ``TRIP_STOP_S`` ends the window of the hysteresis deck
+        and of every trip request.
+
+        The shared stop at 50 us, with the runner re-loaded and the shared
+        builder read against it: the standalone hysteresis deck is its
+        committed rendering with the ``tran`` stop (``40u`` -> ``50u``) moved
+        and nothing else, the response deck keeps its bytes, and the trip
+        request is its committed analysis with the stop moved.
+        """
+        committed = self._decks(self.script)
+        committed_request = self.uvlo.trip()
+        with mock.patch.object(self.transient, "TRIP_STOP_S", self.MOVED_TRIP_STOP_S):
+            moved = self._decks(_load_run_uvlo_trip())
+            request = self.uvlo.trip()
+            self.assertEqual(
+                self._tran_args(self.transient, "trip"), f"10n {self.MOVED_TRIP_STOP}"
+            )
+        old_tran = f"tran {self._tran_args(self.transient, 'trip')}\n"
+        new_tran = f"tran 10n {self.MOVED_TRIP_STOP}\n"
+        self.assertEqual(old_tran, "tran 10n 40u\n")
+        self.assertEqual(committed["hysteresis"].count(old_tran), 1)
+        self.assertEqual(moved["hysteresis"], committed["hysteresis"].replace(old_tran, new_tran))
+        self.assertEqual(moved["response"], committed["response"])
+        self.assertEqual(
+            request["analysis"], {"kind": "tran", "args": f"10n {self.MOVED_TRIP_STOP}"}
+        )
+        self.assertEqual({**request, "analysis": committed_request["analysis"]}, committed_request)
+
     def _regenerate(self, directory: str, script: str) -> int:
         """Run ``script`` in a sandbox whose ``harness/uvlo_transient.py``
         carries ``PATCHED``; return how many of its committed requests
@@ -2799,8 +2877,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         ``UvloTypicalFallingTripHasOneDefinition`` appends its ``FALLING_TYP``
         (#809), so the sandbox copy is edited without regard to how the
         module spells, annotates or quotes either assignment. Each
-        restating request is its committed bytes but for ``analysis``;
-        every other request keeps its committed bytes whole.
+        restating request is its committed bytes but for ``analysis``, which
+        says ``EDITED``; every other request keeps its committed bytes whole.
         """
         generator = f"{directory}/{script}"
 
@@ -2827,7 +2905,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 restating += 1
                 regenerated = json.loads((tmp / rel).read_text())
                 self.assertEqual(
-                    regenerated["analysis"], {"kind": "tran", "args": self.PATCHED[name]}
+                    regenerated["analysis"], {"kind": "tran", "args": self.EDITED[name]}
                 )
                 committed = json.loads((SIM / rel).read_text())
                 self.assertEqual({**regenerated, "analysis": committed["analysis"]}, committed)
@@ -4070,6 +4148,13 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
     of that stop, with the ``tran`` line and the response request that move
     with it, is ``UvloTransientArgumentsHaveOneDefinition``'s; the four
     settings here stay the runner's own.
+
+    Issue #1006: the hysteresis deck's ``tran`` line is the shared
+    formatter's -- ``uvlo_transient.trip_tran_args`` given the triangle's
+    end -- so its stop is the shared stop (``TRIP_STOP_S``) or the ramp's
+    end, whichever is later, and ``_phrases`` reads the shared step and stop
+    for that line. A ramp ending before, at and after the stop is read off
+    the deck at the committed step and stop and at an edited pair.
     """
 
     EXTRACTION_PREFIX = "- **Extraction method**: "
@@ -4146,19 +4231,22 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
 
     def _phrases(self, **settings) -> dict[str, tuple[str, ...]]:
         """Every phrase in the three renderings that states a waveform figure,
-        rendered at ``settings`` -- the runner's four stimulus constants."""
+        rendered at ``settings`` -- the runner's four stimulus constants, with
+        the shared trip step and stop and the response stop as committed."""
         peak, edge_s, start_s, end_s = (settings[name] for name in self.SETTINGS)
         edge_us = edge_s * 1e6
         edge_ns = (end_s - start_s) * 1e9
         high = self.script.STEP_HIGH_V
         low = self.script.STEP_LOW_V
         stop = self.transient.RESPONSE_STOP_S
+        step_ns = self.transient.TRIP_STEP_S * 1e9
+        window_us = self.transient.TRIP_STOP_S * 1e6
         return {
             "hysteresis deck": (
                 f"* Triangle-wave VDD_DRV ramp: 0V -> {peak:g}V over {edge_us:g}us, "
                 f"then back to 0V\n* over another {edge_us:g}us -- quasi-static",
                 f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {peak:g} {2 * edge_us:g}u 0)\n",
-                f"tran 10n {max(40, 2 * edge_us):g}u\n",
+                f"tran {step_ns:g}n {max(window_us, 2 * edge_us):g}u\n",
             ),
             "response deck": (
                 f"* corner) held until {start_s * 1e9:g}ns, then a {edge_ns:g}ns edge "
@@ -4207,13 +4295,25 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
                     )
 
     def test_ramp_extends_only_the_shared_stop_it_outlasts(self) -> None:
-        with mock.patch.object(self.script, "TRIP_TRAN_ARGS", "12n 50000n"):
-            for edge_s, expected in ((20e-6, "12n 50000n"), (30e-6, "12n 60u")):
-                with self.subTest(edge_s=edge_s), mock.patch.object(
-                    self.script, "RAMP_EDGE_S", edge_s
-                ):
-                    deck = self.script._hysteresis_deck(_committed_uvlo_dut())
-                    self.assertEqual(self._line(deck, "tran "), f"tran {expected}")
+        """Issue #1006: the runner hands the shared formatter its triangle's
+        end, and the formatter keeps the shared stop for a ramp ending before
+        it or at it and moves the stop alone for one that outlasts it -- at
+        the committed 10 ns / 40 us, and with the shared step and stop edited
+        to 12 ns / 50 us."""
+        for step_s, stop_s, cases in (
+            (10e-9, 40e-6, ((10e-6, "10n 40u"), (20e-6, "10n 40u"), (30e-6, "10n 60u"))),
+            (
+                12e-9,
+                50e-6,
+                ((15e-6, "12n 50u"), (20e-6, "12n 50u"), (25e-6, "12n 50u"), (30e-6, "12n 60u")),
+            ),
+        ):
+            with mock.patch.multiple(self.transient, TRIP_STEP_S=step_s, TRIP_STOP_S=stop_s):
+                for edge_s, expected in cases:
+                    with self.subTest(step_s=step_s, stop_s=stop_s, edge_s=edge_s):
+                        with mock.patch.object(self.script, "RAMP_EDGE_S", edge_s):
+                            deck = self.script._hysteresis_deck(_committed_uvlo_dut())
+                            self.assertEqual(self._line(deck, "tran "), f"tran {expected}")
 
 
 class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):

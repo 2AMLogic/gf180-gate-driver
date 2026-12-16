@@ -75,7 +75,7 @@ from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_limits import RISING_RANGE  # noqa: E402
 from harness.uvlo_transient import RESPONSE_STOP_S  # noqa: E402
 from harness.uvlo_transient import RESPONSE_TRAN_ARGS  # noqa: E402
-from harness.uvlo_transient import TRIP_TRAN_ARGS  # noqa: E402
+from harness.uvlo_transient import trip_tran_args  # noqa: E402
 
 # gf180mcu top-level MOS `.LIB` sections in sm141064.ngspice -- same five
 # names sim/harness/corners.py's module docstring confirms already bundle
@@ -191,25 +191,11 @@ def _deck(stimulus: str, tran_args: str, prints: str, dut: str) -> str:
     )
 
 
-def _trip_tran_args(ramp_end_us: float) -> str:
-    """Keep the shared step and window, extending the stop for a longer ramp."""
-    step, stop = TRIP_TRAN_ARGS.split()
-    value = stop.lower().removesuffix("s")
-    # SPICE times can be bare seconds or use an engineering suffix.
-    scale_us = {"m": 1e3, "u": 1.0, "n": 1e-3, "p": 1e-6, "f": 1e-9}
-    if value[-1] in scale_us:
-        stop_us = float(value[:-1]) * scale_us[value[-1]]
-    else:
-        stop_us = float(value) * 1e6
-    if ramp_end_us > stop_us:
-        return f"{step} {ramp_end_us:g}u"
-    return TRIP_TRAN_ARGS
-
-
 def _hysteresis_deck(dut: str) -> str:
     """The triangle-wave deck body, rendered from the DUT text `dut`."""
+    ramp_end_s = 2 * RAMP_EDGE_S
     edge_us = RAMP_EDGE_S * 1e6
-    ramp_end_us = 2 * edge_us
+    ramp_end_us = ramp_end_s * 1e6
     return _deck(
         f"* Triangle-wave VDD_DRV ramp: 0V -> {RAMP_PEAK_V:g}V over {edge_us:g}us, "
         f"then back to 0V\n"
@@ -218,7 +204,7 @@ def _hysteresis_deck(dut: str) -> str:
         "* bandwidth (see module docstring for why a transient ramp, not a\n"
         "* .dc sweep).\n"
         f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {RAMP_PEAK_V:g} {ramp_end_us:g}u 0)\n",
-        _trip_tran_args(ramp_end_us),
+        trip_tran_args(ramp_end_s),
         "print v(VDD_DRV) v(ndiv) v(nref)\n"
         "print v(lockout) v(uvlo_ok) v(OUT)\n",
         dut,
