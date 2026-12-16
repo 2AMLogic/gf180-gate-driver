@@ -696,6 +696,21 @@ transient stop and both settled rows move together, nothing else in it
 does, and the other fifteen requests keep their bytes. The brownout and
 the dead-init runs keep their own transients.
 
+Issue #986 gave the brownout's two hold readings one window.
+``gen_startup_requests.py`` typed the 1.5 V hold's observation window into
+both of ``brownout()``'s hold cards, the graded ``hold_out_max`` and the
+report-only ``hold_lockout_min``, and the same byte comparison let an edit
+move one and leave the other on the old window with every test green,
+while the README presents the two together. The window is a local of
+``brownout()`` now.
+``StartupBrownoutHoldSharesOneWindow`` reads the parity off the committed
+request -- both readings over the same window -- and regenerates in a
+sandbox with the window's end at 100 us: both hold cards move in ``TO=``
+alone, the re-release and settled rows and everything else in the request
+keep their bytes, and so do the other fifteen requests. The window being a
+local, there is no name to rebind: the edit is the issue's own, the first
+``TO=105u`` in the sandbox script changed by value.
+
 Issue #987 tied the dead-init runs' settled windows to their transient
 stops, as #972 did the ramps and holds. ``gen_startup_requests.py`` typed
 each dead-init stop twice -- as the transient's own stop (the 2 V pair's
@@ -727,6 +742,49 @@ sandbox with the stop at 175 us: the transient stop and the recovery row
 move together, the hold probes (#986) and the re-release crossing keep
 their bytes, and every other request keeps its bytes.
 
+Issue #991 gave the dead-init settled window one start, as #987 gave it its
+end. ``gen_startup_requests.py`` typed the 150 us start three times inside
+``deadinit()`` -- as the core-alive average's, the 2 V pair's below-window
+checks' and the 5 V case's report-only lockout row's -- so an edit to one
+copy and a regeneration left the rows of a request reading different
+portions of the settling trace with every test green, the byte comparison
+holding each request to what its generator writes today. Every settled row
+``deadinit()`` builds reads ``DEADINIT_SETTLED_START`` now.
+``StartupDeadInitRunsShareOneSettledStart`` reads the parity off the
+committed three -- every windowed row of every one starts at the same value
+-- and regenerates in a sandbox with the shared start at 160 us: all eight
+windowed rows move, their ends and the transients stay, nothing else in the
+three requests changes, and the other thirteen requests keep their bytes.
+
+Issue #993 made the UVLO response stop one number in
+``harness/uvlo_transient.py``: ``RESPONSE_TRAN_ARGS`` is its
+``RESPONSE_STOP_S`` in nanoseconds, and ``run_uvlo_trip.py``'s response deck
+ends its low hold at the same stop in seconds, where the runner had typed
+``2000e-9`` a second time. The transient class reads the deck's endpoint as
+the seconds of the stop its ``tran`` line names, and moves the stop -- the
+module's own source run with that one assignment made to say 2500 ns, both
+entry points loaded against it -- to read the endpoint, the ``tran`` line and
+the response request back; the stimulus class renders the response ``vsup``
+phrase from the shared stop.
+
+Issue #1002 gave the three stuck-rail holds one timing, as #991 gave the
+dead-init runs one start. ``gen_startup_requests.py`` typed the 10 ns step,
+the 120 us settled-window start and the 220 us stop into each of the three
+call sites -- the 2 V and 3 V holds grading the below-window checks, the
+5 V hold the released state -- so an edit to one and a regeneration left
+the other two reporting a different slice of the same hold protocol with
+every test green, the byte comparison holding each request to what its
+generator writes today. The three are ``_hold()`` now, ``_ramp_or_hold()``
+over the one ``HOLD_TRAN_STEP``, ``HOLD_SETTLED_START`` and
+``HOLD_TRAN_STOP``.
+``StartupStuckRailHoldsShareOneTiming`` reads the parity off the committed
+three -- the same step and stop, every windowed row starting at the same
+value and ending where the transient stops -- and regenerates in a sandbox
+once per shared value edited: the start at 130 us (the issue's own edit),
+the stop at 200 us and the step at 5 ns. Each edit moves all three holds
+and only in what that value sets, each row keeping its measurements and
+limits, and the other thirteen requests keep their bytes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -752,7 +810,7 @@ import unittest
 import uuid
 from collections.abc import Callable
 from functools import partial
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
@@ -1095,6 +1153,20 @@ STARTUP_BELOW_WINDOW_REQUESTS = {
     "request-startup-deadinit-2v0-nokick.json",
 }
 
+# The startup stimuli that report the settled lockout average (issue #999):
+# the five power-on ramps, which grade it as the released end state, and the
+# 5.0 V dead-init case, which grades only the restart and reports it.
+STARTUP_RAMP_REQUESTS = {
+    "request-startup-ramp-slow.json",
+    "request-startup-ramp-harness.json",
+    "request-startup-ramp-fast.json",
+    "request-startup-ramp-vfast.json",
+    "request-startup-ramp-1ns.json",
+}
+STARTUP_LOCKOUT_SETTLED_REQUESTS = STARTUP_RAMP_REQUESTS | {
+    "request-startup-deadinit-5v0.json",
+}
+
 
 def _without_window(row: dict) -> dict:
     """A measurement row with its observation window blanked, so two rows
@@ -1106,6 +1178,15 @@ def _window_ends(request: dict) -> list[str]:
     """The ``TO=`` end of every windowed row of a request, in row order."""
     return [
         window.split("TO=")[1]
+        for row in request["measurements"]
+        for window in _WINDOW.findall(row["spice"])
+    ]
+
+
+def _window_starts(request: dict) -> list[str]:
+    """The ``FROM=`` start of every windowed row of a request, in row order."""
+    return [
+        window.split("FROM=")[1].partition(" TO=")[0]
         for row in request["measurements"]
         for window in _WINDOW.findall(row["spice"])
     ]
@@ -2570,11 +2651,29 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     failed the generator regression before either generator ran, while no
     deck or request moved. It now appends the two overrides to that copy and
     reads the same twenty requests back.
+
+    Issue #993: the response stop is one number. ``RESPONSE_TRAN_ARGS`` was a
+    string of its own in the shared module while ``run_uvlo_trip.py`` typed
+    ``2000e-9`` again as ``STEP_STOP_S``, the end of its source card's low
+    hold, so a stop edited there moved the ``tran`` line of the standalone
+    deck and the response request and left that deck's waveform ending at the
+    old time. The stop is the module's ``RESPONSE_STOP_S`` now, formatted
+    into ``RESPONSE_TRAN_ARGS`` in nanoseconds and read by the standalone
+    source card in seconds. The committed-output check reads the deck's
+    endpoint as the seconds of the stop its ``tran`` line names; the stop
+    edit runs the module's own source with that one assignment made to say
+    2500 ns and loads both entry points against it, so the endpoint, the
+    ``tran`` line and the response request are read back as the module
+    renders them.
     """
 
     ARGS = ("TRIP_TRAN_ARGS", "RESPONSE_TRAN_ARGS")
     # The edit: the step sizes, with the end times the stimuli fill held.
     PATCHED = {"TRIP_TRAN_ARGS": "12n 40u", "RESPONSE_TRAN_ARGS": "0.08n 2000n"}
+    # The other edit (#993): the response stop, 2000 ns -> 2500 ns, with the
+    # step sizes as committed.
+    MOVED_STOP_S = 2500e-9
+    MOVED_STOP = "2500n"
     # The standalone decks, by the runner's own tag -- the shared name each
     # control block's one `tran` line carries.
     DECKS = {"hysteresis": "TRIP_TRAN_ARGS", "response": "RESPONSE_TRAN_ARGS"}
@@ -2618,12 +2717,21 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
     def test_committed_bytes_carry_the_shared_arguments(self) -> None:
         """What stands today: each deck's one ``tran`` line and the six
-        requests that restate the two decks carry the shared strings, and no
-        other committed UVLO request does."""
+        requests that restate the two decks carry the shared strings, no
+        other committed UVLO request does, and (#993) the response source
+        card holds its low level to the stop that deck's ``tran`` line
+        names -- the shared stop in nanoseconds there, in seconds on the
+        card."""
         shared = {name: getattr(self.transient, name) for name in self.ARGS}
         decks = self._decks(self.script)
         for tag, name in self.DECKS.items():
             self.assertEqual(decks[tag].count(f"tran {shared[name]}\n"), 1, tag)
+        _, stop = shared["RESPONSE_TRAN_ARGS"].split()
+        stop_s = self.transient.RESPONSE_STOP_S
+        self.assertEqual(stop, f"{stop_s * 1e9:g}n")
+        self.assertEqual(
+            decks["response"].count(f" {stop_s:g} {self.script.STEP_LOW_V:g})\n"), 1
+        )
         self.assertEqual(
             self.uvlo.trip()["analysis"], {"kind": "tran", "args": shared["TRIP_TRAN_ARGS"]}
         )
@@ -2669,6 +2777,65 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                     moved[tag],
                     committed[tag].replace(line, f"tran {self.PATCHED[name]}\n"),
                 )
+
+    @staticmethod
+    def _shared_saying(stop_s: float) -> ModuleType:
+        """``harness/uvlo_transient.py`` with ``RESPONSE_STOP_S`` saying ``stop_s``.
+
+        The module's source runs as written, in a namespace that stores
+        ``stop_s`` for that one assignment however the module spells,
+        annotates or quotes it (#796, #836), so ``RESPONSE_TRAN_ARGS`` is the
+        module's own formatting of the stop. A module object of its own,
+        which no entry point binds until it is loaded against it.
+        """
+        path = SIM / "harness" / "uvlo_transient.py"
+
+        class Namespace(dict):
+            def __setitem__(self, name: str, value) -> None:
+                super().__setitem__(name, stop_s if name == "RESPONSE_STOP_S" else value)
+
+        namespace = Namespace(__name__="harness.uvlo_transient", __file__=str(path))
+        exec(compile(path.read_text(), str(path), "exec"), namespace)
+        module = ModuleType("harness.uvlo_transient")
+        vars(module).update(namespace)
+        return module
+
+    def test_a_shared_stop_edit_moves_the_response_deck_and_request_together(self) -> None:
+        """Issue #993: ``RESPONSE_STOP_S`` ends the source card and the ``tran``.
+
+        The shared module saying 2500 ns, with both entry points loaded
+        against it: the standalone response deck is its committed rendering
+        with the low hold's endpoint (``2e-06`` -> ``2.5e-06``) and the
+        ``tran`` stop (``2000n`` -> ``2500n``) moved and nothing else, the
+        hysteresis deck keeps its bytes, and the response request is its
+        committed analysis with the stop moved.
+        """
+        committed = self._decks(self.script)
+        committed_request = self.gen.response()
+        shared = self._shared_saying(self.MOVED_STOP_S)
+        with mock.patch.dict(sys.modules, {"harness.uvlo_transient": shared}):
+            decks = self._decks(_load_run_uvlo_trip())
+            request = _load_uvlo_trip_generator().response()
+
+        step, stop = self.transient.RESPONSE_TRAN_ARGS.split()
+        low = self.script.STEP_LOW_V
+        old_tran = f"tran {step} {stop}\n"
+        new_tran = f"tran {step} {self.MOVED_STOP}\n"
+        old_hold = f" {self.transient.RESPONSE_STOP_S:g} {low:g})\n"
+        new_hold = f" {self.MOVED_STOP_S:g} {low:g})\n"
+        self.assertEqual(new_hold, " 2.5e-06 1.8)\n")
+        self.assertEqual(shared.RESPONSE_TRAN_ARGS, f"{step} {self.MOVED_STOP}")
+        self.assertEqual(committed["response"].count(old_tran), 1)
+        self.assertEqual(committed["response"].count(old_hold), 1)
+        self.assertEqual(
+            decks["response"],
+            committed["response"].replace(old_tran, new_tran).replace(old_hold, new_hold),
+        )
+        self.assertEqual(decks["hysteresis"], committed["hysteresis"])
+        self.assertEqual(
+            request["analysis"], {"kind": "tran", "args": f"{step} {self.MOVED_STOP}"}
+        )
+        self.assertEqual({**request, "analysis": committed_request["analysis"]}, committed_request)
 
     def _regenerate(self, directory: str, script: str) -> int:
         """Run ``script`` in a sandbox whose ``harness/uvlo_transient.py``
@@ -2833,17 +3000,19 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
 
     ``uvlo-reference-study/klt/gen_startup_requests.py`` builds the settled
     core-alive row (``nvref_settled``) and the below-window output checks
-    (``lockout_min``, ``out_max``) from one helper each (issue #737), so an
-    edit to a shared expression or its metadata reaches every stimulus that
-    carries the row -- the graded dead-init case and its MKICK-deleted
-    negative control included, not just the stuck-rail holds. The
-    byte-for-byte pin above holds that only while the committed bytes stand
-    still; this reads the parity off the committed requests, so it survives
-    a deliberate re-pin.
+    (``lockout_min``, ``out_max``) from one helper each (issue #737), and the
+    settled lockout average (``lockout_settled``) from one card that takes
+    the caller's grade (issue #999), so an edit to a shared expression or
+    its metadata reaches every stimulus that carries the row -- the graded
+    dead-init case and its MKICK-deleted negative control included, not just
+    the stuck-rail holds. The byte-for-byte pin above holds that only while
+    the committed bytes stand still; this reads the parity off the committed
+    requests, so it survives a deliberate re-pin.
     """
 
     @classmethod
     def setUpClass(cls) -> None:
+        cls.levels = _load_harness_uvlo_levels()
         cls.startup = {
             path.name: json.loads(path.read_text())
             for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
@@ -2881,6 +3050,35 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
             for request in sorted(carrying):
                 self.assertEqual(len(rows[request]), 1, (name, request))
                 self.assertEqual(rows[request][0], reference, (name, request))
+
+    def test_the_settled_lockout_average_is_one_definition(self) -> None:
+        """The five ramps and the 5 V dead-init case carry exactly one row
+        each, the same card but for the window, and no other stimulus
+        carries it. The grade is asserted apart from the card (issue #999):
+        the ramps' reading is the released-state check -- one maximum limit
+        at the lockout level, on the ``uvlo`` row -- and the 5 V dead-init
+        reading carries neither, reported alone."""
+        rows = self._rows_named("lockout_settled")
+        carrying = {request for request, found in rows.items() if found}
+        self.assertEqual(carrying, STARTUP_LOCKOUT_SETTLED_REQUESTS)
+        for request in sorted(carrying):
+            self.assertEqual(len(rows[request]), 1, request)
+        ramp = rows["request-startup-ramp-slow.json"][0]
+        for request in sorted(carrying):
+            self.assertEqual(rows[request][0]["spice"], ramp["spice"], request)
+
+        for request in sorted(STARTUP_RAMP_REQUESTS):
+            self.assertEqual(rows[request][0], ramp, request)
+        self.assertEqual(ramp["spec_row"], "uvlo")
+        self.assertEqual(ramp["limits"], {"max": self.levels.LOCKOUT_LEVEL_V})
+        self.assertEqual(
+            rows["request-startup-deadinit-5v0.json"][0],
+            {
+                key: value
+                for key, value in ramp.items()
+                if key not in ("limits", "spec_row")
+            },
+        )
 
 
 class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
@@ -3146,6 +3344,112 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
                         "measurements": before["measurements"],
                     },
                     before,
+                )
+        self.assertEqual(moved, 1)
+
+
+class StartupBrownoutHoldSharesOneWindow(unittest.TestCase):
+    """The brown-out's two hold readings look through one window.
+
+    Issue #986: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    the 1.5 V hold's observation window (``FROM=70u TO=105u``) into each of
+    ``brownout()``'s two hold cards -- the graded ``hold_out_max`` and the
+    report-only ``hold_lockout_min`` -- and the byte comparison above holds
+    the request to what its generator writes today, so an edit and a
+    regeneration moved one reading and left the other on the old window
+    with every test green, while the README presents the two together: the
+    lockout minimum sitting at the rail is why OUT is the graded
+    discriminator there. The window is one local of ``brownout()`` now, and
+    both cards read it.
+
+    Two checks, on the pattern of #943's and #972's classes: the parity off
+    the committed request, which survives a deliberate re-pin, and the
+    issue's own edit in a sandbox, which the bytes cannot show. The
+    re-release crossing (``TD=110u``) and the post-ramp settled window are
+    the request's other two checks, with times of their own: #972 leaves
+    the brownout its own transient, and this class leaves them theirs.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    BROWNOUT = "request-startup-brownout.json"
+    GRADED = "hold_out_max"
+    REPORTED = "hold_lockout_min"
+    # The edit is the issue's own: the hold window's end, 105 us -> 100 us.
+    COMMITTED_END = "TO=105u"
+    PATCHED_END = "TO=100u"
+
+    @staticmethod
+    def _rows_called(request: dict, name: str) -> list[dict]:
+        return [row for row in request["measurements"] if row["name"] == name]
+
+    def test_both_hold_readings_look_through_one_window(self) -> None:
+        """Off the committed request: each hold reading is there once, over
+        exactly one window, and the two windows are the same bytes."""
+        request = json.loads((STARTUP_KLT / self.BROWNOUT).read_text())
+        windows = []
+        for name in (self.GRADED, self.REPORTED):
+            (row,) = self._rows_called(request, name)
+            (window,) = _WINDOW.findall(row["spice"])
+            windows.append(window)
+        self.assertEqual(windows[0], windows[1])
+
+    def test_a_single_window_edit_moves_both_hold_readings(self) -> None:
+        """The generator, run once with the hold window's end at 100 us:
+        both hold cards move in ``TO=`` alone, the re-release and settled
+        rows keep their committed bytes, nothing else in the request does;
+        the other fifteen requests keep their committed bytes.
+
+        The window is a local of ``brownout()``, as the issue keeps it, so
+        there is no module name to rebind the way #943's and #972's edits
+        do: the edit is the issue's own, applied by value -- the first
+        ``TO=105u`` in the sandbox script, the shared definition's and the
+        only one, wherever the script states it and however it is quoted.
+        On the two typed cards that first one is the OUT card's, and the
+        lockout card stays at 105 us."""
+        def shorten_hold(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            script.write_text(
+                script.read_text().replace(self.COMMITTED_END, self.PATCHED_END, 1)
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, shorten_hold)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        moved = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if pathlib.Path(rel).name != self.BROWNOUT:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                moved += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                for name in (self.GRADED, self.REPORTED):
+                    (row,) = self._rows_called(request, name)
+                    self.assertEqual(
+                        _WINDOW.findall(row["spice"]),
+                        ["FROM=70u " + self.PATCHED_END],
+                        f"{name} did not follow the hold window's edit "
+                        f"({self.COMMITTED_END} -> {self.PATCHED_END})",
+                    )
+                expected_measurements = [
+                    {
+                        **row,
+                        "spice": row["spice"].replace(
+                            self.COMMITTED_END, self.PATCHED_END
+                        ),
+                    }
+                    for row in before["measurements"]
+                ]
+                self.assertEqual(request["measurements"], expected_measurements)
+                self.assertEqual(
+                    {**request, "measurements": before["measurements"]}, before
                 )
         self.assertEqual(moved, 1)
 
@@ -3442,6 +3746,245 @@ class StartupBrownoutSharesOneStop(unittest.TestCase):
                     before,
                 )
         self.assertEqual(moved, 1)
+
+
+class StartupDeadInitRunsShareOneSettledStart(unittest.TestCase):
+    """Every settled row of every dead-init run starts at the one start.
+
+    Issue #991: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    the 150 us start of the dead-init settled window three times inside
+    ``deadinit()`` -- as the core-alive average's ``FROM=``, as the 2 V
+    pair's below-window checks' and as the 5 V case's report-only lockout
+    row's -- and the byte comparison above holds each request to what its
+    generator writes today, so an edit to one copy and a regeneration left
+    the rows of a request reading different portions of the settling trace
+    with every test green. #987 tied each window's end to its own transient
+    stop; the start is the one ``DEADINIT_SETTLED_START`` now, read by every
+    windowed row ``deadinit()`` builds.
+
+    On the pattern of #987's class: the parity off the committed requests,
+    which survives a deliberate re-pin, and an edit of the one start in a
+    sandbox, which the bytes cannot show. The brownout's windows (#986,
+    #990) are another stimulus's and are not read here.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    CASE = "request-startup-deadinit-2v0.json"
+    CONTROL = "request-startup-deadinit-2v0-nokick.json"
+    PAIR = (CASE, CONTROL)
+    FIVE_VOLT = "request-startup-deadinit-5v0.json"
+    RUNS = PAIR + (FIVE_VOLT,)
+    START = "DEADINIT_SETTLED_START"
+    # The edit is the issue's own: the shared start, 150 us -> 160 us.
+    PATCHED = "160u"
+
+    def test_every_settled_row_starts_at_one_value(self) -> None:
+        """Off the committed files: each of the three carries windowed rows
+        -- the pair's three each and the 5 V case's two, eight in all -- and
+        every one of them, across the three requests alike, starts at the
+        same value."""
+        starts = []
+        for name in self.RUNS:
+            with self.subTest(request=name):
+                request = json.loads((STARTUP_KLT / name).read_text())
+                found = _window_starts(request)
+                self.assertTrue(found, f"{name} carries no settled window")
+                starts += found
+        self.assertEqual(len(set(starts)), 1, starts)
+
+    def test_a_shared_start_edit_moves_every_windowed_row(self) -> None:
+        """The generator, run once with the shared start at 160 us: every
+        windowed row of the three -- the pair's three each and the 5 V
+        case's two -- now starts at 160 us, its end, the transient and the
+        unwindowed ``t_alive`` crossing where they were, and nothing else in
+        the three changes; the other thirteen requests keep their committed
+        bytes.
+
+        Issue #976: the override is installed above the script's entry-point
+        guard, so the sandbox launcher's one run is the edited one and every
+        request read back was written by it."""
+
+        def install_start(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            head, guard = script.read_text().split(
+                '\nif __name__ == "__main__":\n', 1
+            )
+            script.write_text(
+                f"{head}\n{self.START} = {self.PATCHED!r}\n\n"
+                '\nif __name__ == "__main__":\n' + guard
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, install_start)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        seen = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if pathlib.Path(rel).name not in self.RUNS:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                seen += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                starts = _window_starts(before)
+                self.assertTrue(starts, rel)
+                (original_start,) = set(starts)
+                self.assertEqual(_window_starts(request), [self.PATCHED] * len(starts))
+                self.assertEqual(_window_ends(request), _window_ends(before))
+                self.assertEqual(
+                    request["measurements"],
+                    [
+                        {
+                            **row,
+                            "spice": row["spice"].replace(
+                                f" FROM={original_start}", f" FROM={self.PATCHED}"
+                            ),
+                        }
+                        for row in before["measurements"]
+                    ],
+                )
+                self.assertEqual(
+                    {**request, "measurements": before["measurements"]}, before
+                )
+        self.assertEqual(seen, len(self.RUNS))
+
+
+class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
+    """The three stuck-rail holds state one timing.
+
+    Issue #1002: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    the 10 ns step, the 120 us settled-window start and the 220 us stop into
+    each of the three stuck-rail call sites -- the 2 V and 3 V holds, which
+    grade the below-window checks, and the 5 V hold, which grades the
+    released state -- and the byte comparison above holds each request to
+    what its generator writes today, so a timing edit to one and a
+    regeneration left the other two reporting a different slice of the same
+    hold protocol with every test green. All three DUT bodies park at 20 us
+    and carry the rail to 220 us: one timing. The three are ``_hold()`` now,
+    ``_ramp_or_hold()`` (#972) over the one ``HOLD_TRAN_STEP``,
+    ``HOLD_SETTLED_START`` and ``HOLD_TRAN_STOP``.
+
+    On the pattern of #987's and #991's classes: the parity off the committed
+    requests, which survives a deliberate re-pin, and an edit of each shared
+    value in a sandbox, which the bytes cannot show. The five ramps reach
+    ``_ramp_or_hold()`` with timings of their own (#972), as the brownout
+    (#986) and the dead-init runs (#987, #991) keep theirs.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    TWO_VOLT = "request-startup-hold-2v0.json"
+    THREE_VOLT = "request-startup-hold-3v0.json"
+    FIVE_VOLT = "request-startup-hold-5v0.json"
+    HOLDS = (TWO_VOLT, THREE_VOLT, FIVE_VOLT)
+    STEP = "HOLD_TRAN_STEP"
+    START = "HOLD_SETTLED_START"
+    STOP = "HOLD_TRAN_STOP"
+    # The edits: the window start is the issue's own, 120 us -> 130 us; the
+    # stop, 220 us -> 200 us, inside the bodies' own 220 us parking; the
+    # step, 10 ns -> 5 ns, #976's.
+    EDITS = ((STEP, "5n"), (START, "130u"), (STOP, "200u"))
+
+    def test_the_three_holds_share_one_timing(self) -> None:
+        """Off the committed files: each of the three carries windowed rows
+        ending where its transient stops, and across the three the step, the
+        stop and the start of every row are the same."""
+        timings = {}
+        for name in self.HOLDS:
+            with self.subTest(request=name):
+                request = json.loads((STARTUP_KLT / name).read_text())
+                step, stop = request["analysis"]["args"].split()
+                starts = _window_starts(request)
+                self.assertTrue(starts, f"{name} carries no settled window")
+                self.assertEqual(_window_ends(request), [stop] * len(starts))
+                timings[name] = (step, stop, set(starts))
+        for name, timing in timings.items():
+            self.assertEqual(timing, timings[self.TWO_VOLT], name)
+
+    def _regenerated(self, above_guard: str) -> tuple[pathlib.Path, list[str]]:
+        """The generator run once in a sandbox with ``above_guard`` written
+        into the mirrored script above its entry-point guard (issue #976: the
+        sandbox launcher's one run is the edited one, and every request read
+        back was written by it). Returns the tree and the requests it wrote.
+        """
+        def install(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            head, guard = script.read_text().split(
+                '\nif __name__ == "__main__":\n', 1
+            )
+            script.write_text(
+                f"{head}\n{above_guard}\n\n"
+                '\nif __name__ == "__main__":\n' + guard
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, install)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        return tmp, written
+
+    def _replayed(self, before: dict, edited: str, patched: str) -> dict:
+        """The committed request as the generator writes it once the shared
+        ``edited`` value reads ``patched``: the step moves the transient
+        alone, the stop moves the transient and every windowed row's ``TO=``
+        with it (#972), the start moves every windowed row's ``FROM=``
+        alone. Each row keeps its name, unit and limits."""
+        step, stop = before["analysis"]["args"].split()
+        moved = None
+        if edited == self.STEP:
+            step = patched
+        elif edited == self.STOP:
+            moved = (f" TO={stop}", f" TO={patched}")
+            stop = patched
+        else:
+            (start,) = set(_window_starts(before))
+            moved = (f" FROM={start}", f" FROM={patched}")
+
+        def replayed(row: dict) -> dict:
+            if moved is None:
+                return row
+            return {**row, "spice": row["spice"].replace(*moved)}
+
+        return {
+            **before,
+            "analysis": {"kind": "tran", "args": f"{step} {stop}"},
+            "measurements": [replayed(row) for row in before["measurements"]],
+        }
+
+    def test_a_shared_timing_edit_moves_all_three_holds(self) -> None:
+        """The generator, run once per shared value edited: in all three
+        holds alike the value moves wherever it is set -- ``analysis`` alone
+        for the step, the transient stop with every windowed row's ``TO=``
+        for the stop, every windowed row's ``FROM=`` alone for the start --
+        and nothing else in them changes, each row keeping its measurements
+        and limits; the other thirteen requests keep their committed
+        bytes."""
+        for edited, patched in self.EDITS:
+            with self.subTest(edited=edited):
+                tmp, written = self._regenerated(f"{edited} = {patched!r}")
+                seen = 0
+                for rel in written:
+                    with self.subTest(edited=edited, request=rel):
+                        after = (tmp / rel).read_bytes()
+                        committed = (SIM / rel).read_bytes()
+                        if pathlib.Path(rel).name not in self.HOLDS:
+                            self.assertEqual(after, committed)
+                            continue
+                        seen += 1
+                        before = json.loads(committed)
+                        self.assertEqual(
+                            json.loads(after),
+                            self._replayed(before, edited, patched),
+                        )
+                self.assertEqual(seen, len(self.HOLDS))
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
@@ -3864,6 +4407,16 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
     stimulus settings is changed on the runner and both decks and the record
     are rendered again. Every phrase stating that setting's figure moves, and
     nothing else in the three renderings does.
+
+    Issue #993: the response hold's end is not a setting of the runner's.
+    ``_response_deck`` typed ``2000e-9`` a second time beside the shared
+    ``tran`` stop, so the two ``2000 ns`` agreed only because nobody had yet
+    edited one. The endpoint is ``harness/uvlo_transient.py``'s
+    ``RESPONSE_STOP_S`` now -- the number that module also formats into
+    ``RESPONSE_TRAN_ARGS`` -- and ``_phrases`` reads it from there. The edit
+    of that stop, with the ``tran`` line and the response request that move
+    with it, is ``UvloTransientArgumentsHaveOneDefinition``'s; the four
+    settings here stay the runner's own.
     """
 
     EXTRACTION_PREFIX = "- **Extraction method**: "
@@ -3885,6 +4438,11 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
         ),
     }
     SETTINGS = ("RAMP_PEAK_V", "RAMP_EDGE_S", "STEP_EDGE_START_S", "STEP_EDGE_END_S")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.transient = _load_harness_uvlo_transient()
 
     def _sites(self, script=None) -> dict[str, str]:
         """The hysteresis deck, the response deck and the record ``script`` renders."""
@@ -3941,7 +4499,7 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
         edge_ns = (end_s - start_s) * 1e9
         high = self.script.STEP_HIGH_V
         low = self.script.STEP_LOW_V
-        stop = self.script.STEP_STOP_S
+        stop = self.transient.RESPONSE_STOP_S
         return {
             "hysteresis deck": (
                 f"* Triangle-wave VDD_DRV ramp: 0V -> {peak:g}V over {edge_us:g}us, "

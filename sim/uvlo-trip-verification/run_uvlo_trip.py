@@ -73,6 +73,7 @@ from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 from harness.uvlo_limits import FALLING_TYP  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_limits import RISING_RANGE  # noqa: E402
+from harness.uvlo_transient import RESPONSE_STOP_S  # noqa: E402
 from harness.uvlo_transient import RESPONSE_TRAN_ARGS  # noqa: E402
 from harness.uvlo_transient import TRIP_TRAN_ARGS  # noqa: E402
 
@@ -140,7 +141,10 @@ STEP_HIGH_V = 6.0
 STEP_LOW_V = 1.8
 STEP_EDGE_START_S = 500e-9
 STEP_EDGE_END_S = 501e-9
-STEP_STOP_S = 2000e-9
+# The low hold ends at the response deck's analysis stop,
+# harness/uvlo_transient.py's RESPONSE_STOP_S (imported above) -- the number
+# that module also formats into RESPONSE_TRAN_ARGS -- so one edit to the stop
+# moves the source card and the `tran` line together (issue #993).
 
 
 # --------------------------------------------------------------------------
@@ -230,7 +234,7 @@ def _response_deck(dut: str) -> str:
         f"* {STEP_LOW_V}V (locked out at every measured corner) -- decision\n"
         "* record 0001 Decision 5's <500ns response-time target.\n"
         f"vsup VDD_DRV 0 pwl(0 {STEP_HIGH_V:g} {STEP_EDGE_START_S:g} {STEP_HIGH_V:g}"
-        f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g} {STEP_STOP_S:g} {STEP_LOW_V:g})\n",
+        f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g} {RESPONSE_STOP_S:g} {STEP_LOW_V:g})\n",
         RESPONSE_TRAN_ARGS,
         "print v(VDD_DRV) v(lockout) v(OUT)\n",
         dut,

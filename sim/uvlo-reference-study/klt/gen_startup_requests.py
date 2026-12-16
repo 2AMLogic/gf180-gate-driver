@@ -11,7 +11,8 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
   edge of ../../uvlo-trip-verification/klt/body-response.spice;
 * three power-ons to a stuck rail (2.0 / 3.0 / 5.0 V), the dynamic form of
-  record 0024's settled six-row table;
+  record 0024's settled six-row table, all from _hold() over the one step,
+  settled-window start and stop since issue #1002;
 * one brown-out: 6 V -> 1.5 V in 1 ns, hold, re-ramp (the partially
   discharged state -- 1.5 V is below the core's regulation headroom but not
   0 V); since issue #990 it comes from _brownout(): its transient stop is
@@ -31,7 +32,8 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   regeneration cannot move the case without the control matched to it. Since
   issue #987 every dead-init run comes from _deadinit(): its transient stop
   is also the end of its settled window, the 2 V pair sharing one stop and
-  the 5 V case keeping its own;
+  the 5 V case keeping its own; and since issue #991 every settled row of
+  every dead-init run starts at the one DEADINIT_SETTLED_START;
 
 plus the four trip requests of the three earlier studies in this directory
 (request-trip.json, request-bandgap-trip.json,
@@ -127,15 +129,27 @@ def _below_window(from_s, to_s):
     ]
 
 
+def _lockout_settled(from_s, to_s, graded):
+    """The settled lockout average over ``from_s``..``to_s``, one card for
+    every stimulus that reports it (issue #999). ``graded`` is the caller's:
+    a ramp that parks at 6 V must be released, so its reading is the graded
+    check -- the maximum limit on the ``uvlo`` row -- while the 5 V dead-init
+    run grades only the restart (``deadinit``) and reports the reading
+    alone."""
+    return _meas(
+        "lockout_settled",
+        f".meas tran lockout_settled AVG v(lockout) FROM={from_s} TO={to_s}",
+        "V",
+        {"max": LOCKOUT_LEVEL_V} if graded else None,
+        "uvlo" if graded else None,
+    )
+
+
 def _settled(from_s, to_s):
     """Core-alive and released-end-state grades for a ramp that parks at 6 V."""
     return [
         _nvref_settled(from_s, to_s),
-        _meas(
-            "lockout_settled",
-            f".meas tran lockout_settled AVG v(lockout) FROM={from_s} TO={to_s}",
-            "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
-        ),
+        _lockout_settled(from_s, to_s, graded=True),
     ]
 
 
@@ -194,16 +208,43 @@ def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
     )
 
 
+# The timing of the three stuck-rail holds (issue #1002): one step, one
+# settled-window start and one transient stop for the 2 V, 3 V and 5 V
+# requests alike -- all three DUT bodies park at 20 us and carry the rail to
+# 220 us -- so a timing edit cannot leave one of them reporting a different
+# slice of the same hold protocol. The stop ends the settled window too
+# (issue #972). The ramps', the brownout's and the dead-init runs' timings
+# belong to other stimuli.
+HOLD_TRAN_STEP = "10n"
+HOLD_SETTLED_START = "120u"
+HOLD_TRAN_STOP = "220u"
+
+
+def _hold(netlist, meas):
+    """One stuck-rail hold (issue #1002): ``_ramp_or_hold`` over the holds'
+    one step, settled-window start and stop, so the 2 V, 3 V and 5 V
+    requests share a timing. ``meas`` grades the parked state -- the
+    below-window checks at 2 V and 3 V, the released state at 5 V."""
+    return _ramp_or_hold(
+        netlist, HOLD_TRAN_STEP, HOLD_SETTLED_START, HOLD_TRAN_STOP, meas,
+    )
+
+
 def brownout(to_s):
     """The brown-out measurements. The hold probes and the re-release
     crossing keep their own fixed times; the post-ramp recovery window
     ``150u``..``to_s`` ends at the transient's own stop (issue #990), so the
     core-alive grade cannot ask for samples past the end of the run."""
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
+    # The 1.5 V hold's observation window, stated once for both hold
+    # readings (issue #986): the graded OUT maximum and the reported lockout
+    # minimum describe the same slice of the hold, and the README presents
+    # them together.
+    hold_window = "FROM=70u TO=105u"
     return [
         _meas(
             "hold_out_max",
-            ".meas tran hold_out_max MAX v(OUT) FROM=70u TO=105u",
+            f".meas tran hold_out_max MAX v(OUT) {hold_window}",
             "V", {"max": OUT_LOW_V}, "uvlo",
         ),
         # Reported, not graded: at a 1.5 V rail the inverters' own high level
@@ -211,7 +252,7 @@ def brownout(to_s):
         # the rail by rpu on a wrongful release -- is the discriminator.
         _meas(
             "hold_lockout_min",
-            ".meas tran hold_lockout_min MIN v(lockout) FROM=70u TO=105u",
+            f".meas tran hold_lockout_min MIN v(lockout) {hold_window}",
             "V",
         ),
         _meas(
@@ -249,27 +290,32 @@ def _t_alive():
     )
 
 
+# The start of the dead-init settled window (issue #991): one value for
+# every settled row of every dead-init run -- the core-alive average, the
+# 2 V pair's below-window checks and the 5 V case's report-only lockout row
+# -- so no row of a request reads a different portion of the settling trace
+# than its companions. The brownout's own windows (#986, #990) belong to a
+# different stimulus.
+DEADINIT_SETTLED_START = "150u"
+
+
 def deadinit(graded_output, to_s):
-    """The dead-init measurements over the settled window ``150u``..``to_s``:
-    ``to_s`` is the transient's own stop (issue #987), so no row can ask
-    for samples past the end of the run."""
+    """The dead-init measurements over the settled window
+    ``DEADINIT_SETTLED_START``..``to_s``: the start is the shared one (issue
+    #991) and ``to_s`` is the transient's own stop (issue #987), so no row
+    can ask for samples past the end of the run."""
     meas = [
-        _nvref_settled("150u", to_s),
+        _nvref_settled(DEADINIT_SETTLED_START, to_s),
         _t_alive(),
     ]
     if graded_output:
         # 2.0 V rail: below the window, so the output state is graded too,
         # with the stuck-rail holds' own checks. At 5.0 V released is the
         # correct settled state, so only the restart is graded there.
-        meas += _below_window("150u", to_s)
+        meas += _below_window(DEADINIT_SETTLED_START, to_s)
     else:
         meas.append(
-            _meas(
-                "lockout_settled",
-                f".meas tran lockout_settled AVG v(lockout) "
-                f"FROM=150u TO={to_s}",
-                "V",
-            )
+            _lockout_settled(DEADINIT_SETTLED_START, to_s, graded=False)
         )
     return meas
 
@@ -356,14 +402,14 @@ def main():
             [_t_alive()],
         ),
         # Stuck rails: the dynamic form of 0024's settled table.
-        "request-startup-hold-2v0.json": _ramp_or_hold(
-            "body-startup-hold-2v0.spice", "10n", "120u", "220u", hold_below,
+        "request-startup-hold-2v0.json": _hold(
+            "body-startup-hold-2v0.spice", hold_below,
         ),
-        "request-startup-hold-3v0.json": _ramp_or_hold(
-            "body-startup-hold-3v0.spice", "10n", "120u", "220u", hold_below,
+        "request-startup-hold-3v0.json": _hold(
+            "body-startup-hold-3v0.spice", hold_below,
         ),
-        "request-startup-hold-5v0.json": _ramp_or_hold(
-            "body-startup-hold-5v0.spice", "10n", "120u", "220u", hold_5v,
+        "request-startup-hold-5v0.json": _hold(
+            "body-startup-hold-5v0.spice", hold_5v,
         ),
         # Brown-out and re-ramp from a partially discharged rail.
         "request-startup-brownout.json": _brownout(
