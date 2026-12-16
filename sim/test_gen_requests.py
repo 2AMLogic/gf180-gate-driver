@@ -600,6 +600,23 @@ single point, are their only differences -- and regenerates in a sandbox
 with the pair's shared step at 5 ns: the two move in ``analysis`` alone and
 the other fourteen requests keep their bytes.
 
+Issue #858 replaced the import-identity test the drive resolver class opened
+with by an output one, on the operator's ruling, as #824 and #842 retired
+the identity checks of the builder and sweep-axis classes.
+``DriveGeneratorsShareTheHarnessResolver`` (#733) held ``report``'s and
+``klt_drive``'s ``effective_limits`` to ``harness.testbench``'s own object,
+so a consumer that reached the same resolver through the ``testbench``
+module -- and graded the same numbers -- failed on an attribute error,
+while the call sites were never run. The class now wraps the resolver of
+the sandbox ``testbench.py`` to move a resolved nominal 0.5 A floor to
+0.625 A, runs the schematic CLI and both post-layout drive CLIs in that
+sandbox, and reads the floor back off the three nominal requests no
+decision record overrides and the failure limit off a nominal point
+measured at 0.6 A, judged by ``report.evaluate_checks`` in a fresh process
+from the same sandbox. The resolver's contract stays with
+``test_harness_checks.py`` and the committed bytes with the comparison
+above.
+
 Issue #871 replaced the #781 class's in-process identity check with an
 output one, on the operator's ruling.
 ``assertIs(generator.transient_analysis, klt_drive.transient_analysis)``
@@ -4379,26 +4396,151 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             self.assertEqual(self._process_names(tmp / self.STARTUP_CONTROL), ["tt"])
 
 
-class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
+class DriveGeneratorsShareTheHarnessResolver(EditedManifestSandbox):
     """Both drive paths resolve bounds with the harness's one function (#733).
 
     ``PostlayoutDriveRequestsMatchTheirManifests`` restates the inheritance
     rule on purpose, as an oracle for the committed bytes. This pins the
     structure behind it: the schematic and the post-layout drive builders --
     both ``harness/klt_drive.py``'s, since #760 for the post-layout CLIs and
-    #778 for the schematic ones -- call ``harness.testbench.effective_limits``,
-    the very object ``report.evaluate_checks`` imports to judge the local
-    evidence, so one edit to the rule moves a request and its record together.
+    #778 for the schematic ones -- and ``report.evaluate_checks``, which
+    judges the local evidence, each take a check's bound from
+    ``harness.testbench.effective_limits``, so one edit to the rule moves a
+    request and its record together.
+
+    Verified by output, not by import identity (issue #858, the operator's
+    ruling of 2026-12-16). Until then the one test here held
+    ``report.effective_limits`` and ``klt_drive.effective_limits`` to the
+    resolver's own object, so a consumer that reached the same function
+    through the ``testbench`` module -- grading the same numbers -- failed on
+    an attribute error, while no call site was ever run. The sandbox copy of
+    ``harness/testbench.py`` now gets its resolver wrapped, as #836 and #840
+    append their edits to a mirrored module: ``WRAPPER`` resolves the
+    manifests' nominal ``COMMITTED_FLOOR_A`` source-current floor to
+    ``MOVED_FLOOR_A``. The three drive CLIs run in that sandbox -- the
+    schematic one, and each post-layout bench's -- and the ``ipeak_source_a``
+    floor is read back off the three nominal requests in ``REQUESTS``, the
+    ones no decision record overrides (DR-0020 lowers
+    ``request-nominal-ss-cold-low.json``'s). Then ``EVALUATOR`` runs
+    ``report.evaluate_checks`` from the same sandbox in a fresh process on
+    one nominal result measured at ``MEASURED_A`` -- between the two floors,
+    so it clears the committed one and misses the wrapped one -- graded by
+    the plain drive bench's manifest, and its failures are read back. A
+    path that re-types the rule, or reads it from a module of its own,
+    leaves its floor at 0.5 A or its verdict empty and fails here; how a
+    path imports the resolver is no longer its concern. The resolver's own
+    contract stays with ``test_harness_checks.py``'s ``EffectiveLimitsTests``.
     """
 
-    def test_both_generators_and_the_evaluator_import_one_resolver(self) -> None:
-        sys.path.insert(0, str(SIM))  # sim/, for the harness package
-        from harness import report
-        from harness import testbench as tb_mod
+    SCHEMATIC = "gate-driver-core-drive-with-uvlo"
+    DRIVE = "gate-driver-core-drive-postlayout"
+    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
+    REQUESTS = {
+        f"{SCHEMATIC}/klt/gen_requests.py": f"{SCHEMATIC}/klt/request-nominal-main.json",
+        f"{DRIVE}/klt/gen_requests.py": f"{DRIVE}/klt/request-nominal.json",
+        f"{UVLO}/klt/gen_requests.py": f"{UVLO}/klt/request-nominal.json",
+    }
+    COMMITTED_FLOOR_A = 0.5
+    MOVED_FLOOR_A = 0.625
+    MEASURED_A = 0.6
+    WRAPPER = f"""
+_committed = effective_limits
 
-        resolver = tb_mod.effective_limits
-        self.assertIs(report.effective_limits, resolver)
-        self.assertIs(_load_harness_klt_drive().effective_limits, resolver)
+
+def effective_limits(check, stretch):
+    limits = _committed(check, stretch)
+    if not stretch and limits.get("min") == {COMMITTED_FLOOR_A!r}:
+        limits["min"] = {MOVED_FLOOR_A!r}
+    return limits
+"""
+    EVALUATOR = """
+import json
+import pathlib
+import sys
+
+sim = pathlib.Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(sim))
+from harness import report
+from harness.corners import CORNERS, PvtPoint, Rail
+from harness.runner import PointResult
+
+manifest = json.loads((sim / sys.argv[2] / "testbench" / "tb.json").read_text())
+point = PvtPoint(
+    corner=CORNERS["tt"], temp_c=27.0, supplies={"vlogic": 3.3, "vdrv": 5.0}
+)
+measured = PointResult(
+    point=point,
+    status="ok",
+    measurements={"ipeak_source_a": float(sys.argv[3])},
+)
+rails = (Rail("vlogic", 3.3, 0.10), Rail("vdrv", 5.0, 0.10, extra_v=(6.0,)))
+print(json.dumps(report.evaluate_checks(
+    {"ipeak_source_a": manifest["checks"]["ipeak_source_a"]}, [measured], {}, rails)))
+"""
+
+    def _wrap_resolver(self, sim: pathlib.Path) -> None:
+        """Give the sandbox's resolver module its temporary input."""
+        testbench = sim / "harness" / "testbench.py"
+        testbench.write_text(testbench.read_text() + self.WRAPPER)
+
+    def _floor(self, sim: pathlib.Path, request: str):
+        """The ``ipeak_source_a`` limits of the sandbox ``request``."""
+        rows = {
+            row["name"]: row
+            for row in json.loads((sim / request).read_text())["measurements"]
+        }
+        return rows["ipeak_source_a"].get("limits")
+
+    def _verdict(self, sim: pathlib.Path, slug: str) -> list[dict]:
+        """The local evaluator's failures on the nominal point."""
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                self.EVALUATOR,
+                str(sim),
+                slug,
+                str(self.MEASURED_A),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=sim,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            "report.evaluate_checks failed to run in the sandbox:\n"
+            f"{proc.stdout}{proc.stderr}",
+        )
+        return json.loads(proc.stdout)
+
+    def test_the_resolved_floor_reaches_each_drive_request_and_the_local_verdict(
+        self,
+    ) -> None:
+        _, sim = self._sandbox()
+        self._wrap_resolver(sim)
+        for script in self.REQUESTS:
+            self._generate_ok(sim, script)
+        for request in self.REQUESTS.values():
+            with self.subTest(request=request):
+                self.assertEqual(
+                    self._floor(sim, request), {"min": self.MOVED_FLOOR_A}
+                )
+        with self.subTest(consumer="report.evaluate_checks"):
+            self.assertEqual(
+                self._verdict(sim, self.DRIVE),
+                [
+                    {
+                        "measurement": "ipeak_source_a",
+                        "kind": "min",
+                        "bound": "nominal",
+                        "limit": self.MOVED_FLOOR_A,
+                        "value": self.MEASURED_A,
+                        "at": "tt_27c_vlogic3p30v-vdrv5p00v",
+                    }
+                ],
+            )
 
 
 class DriveRequestsFollowTheManifestTransientCommand(
