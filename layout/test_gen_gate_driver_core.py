@@ -71,6 +71,7 @@ total drawn width ``W*m``, independent of ``nf``.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sys
@@ -81,6 +82,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_gate_driver_core  # noqa: E402  (path set above)
+import check_layout_provenance  # noqa: E402  (path set above)
 from check_gate_driver_core import (  # noqa: E402  (path set above)
     devices_verdict,
     expected_devices,
@@ -1213,6 +1215,27 @@ class GeneratorDepModulesTest(unittest.TestCase):
                 handle.write("import argparse\nimport json\n")
             entries = _generator_dep_modules(gen)
         self.assertEqual(entries, [])
+
+    def test_committed_writer_entries_are_the_checkers_live_closure(self):
+        # #966: both sides call the one shared walk, so on the committed tree
+        # the writer's entries and the checker's live closure name the same
+        # modules at the same repo-relative paths -- the walker itself
+        # included, being a layout/common/ module the generator imports --
+        # and the committed record is exactly what the writer emits today.
+        checker = check_layout_provenance
+        with open(checker.PROVENANCE, encoding="utf-8") as handle:
+            record = json.load(handle)
+        repo_root = checker.REPO_ROOT
+        live = checker.import_closure.common_import_closure(
+            repo_root / record["generator"]["path"]
+        )
+        entries = _generator_dep_modules()
+        self.assertEqual(
+            {e["module"]: e["path"] for e in entries},
+            {module: path.relative_to(repo_root).as_posix() for module, path in live.items()},
+        )
+        self.assertLessEqual({"import_closure", "klt_env", "klt_report"}, set(live))
+        self.assertEqual(record["generator_deps"], entries)
 
 
 if __name__ == "__main__":

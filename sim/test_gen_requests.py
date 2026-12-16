@@ -739,14 +739,15 @@ SCRIPT_INPUTS = (
 )
 
 # What the attribution generator reaches from the repository root, relative to
-# it: its layout module and the two ``layout/common`` modules that one imports,
-# the schematic it reads and the two committed extracted DUTs its bodies
-# include by path. Staged one file at a time, not as the whole of ``layout/``
-# and ``design/netlist`` whose committed signoff reports grow with every
-# recorded run (issue #813). A dependency the generator gains is added here;
-# an unstaged import or read fails in the sandbox on its own merits.
+# it: its layout module and the three ``layout/common`` modules that one
+# imports, the schematic it reads and the two committed extracted DUTs its
+# bodies include by path. Staged one file at a time, not as the whole of
+# ``layout/`` and ``design/netlist`` whose committed signoff reports grow with
+# every recorded run (issue #813). A dependency the generator gains is added
+# here; an unstaged import or read fails in the sandbox on its own merits.
 ATTRIBUTION_INPUTS = (
     "layout/gen_gate_driver_core.py",
+    "layout/common/import_closure.py",
     "layout/common/klt_env.py",
     "layout/common/klt_report.py",
     "design/netlist/gate_driver_core.spice",
