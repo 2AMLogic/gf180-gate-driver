@@ -1417,7 +1417,7 @@ class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
         self.assert_reported_without_interpretation(section)
 
     def test_a_zero_residual_is_not_called_larger_than_the_spread(self):
-        section = self.finding_section(fixture.render_with_reference_delta("indrv", 0.0))
+        section = self.finding_section(fixture.render_with_zero_residual("indrv"))
         self.assertIn(
             "differs from that record by up to **0 µV** at the worst point. "
             f"{self.SPREAD}",
@@ -1456,7 +1456,7 @@ class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
     def test_the_verdict_line_does_not_attribute_the_residual_either(self):
         for body in (
             fixture.render("indrv", "clean", False),
-            fixture.render_with_reference_delta("indrv", 0.0),
+            fixture.render_with_zero_residual("indrv"),
         ):
             with self.subTest(verdict=body.splitlines()[0]):
                 self.assertNotIn("ngspice-47 effect", body)
