@@ -173,8 +173,24 @@ def _deck(stimulus: str, tran_args: str, prints: str) -> str:
     )
 
 
+def _trip_tran_args(ramp_end_us: float) -> str:
+    """Keep the shared step and window, extending the stop for a longer ramp."""
+    step, stop = TRIP_TRAN_ARGS.split()
+    value = stop.lower().removesuffix("s")
+    # SPICE times can be bare seconds or use an engineering suffix.
+    scale_us = {"m": 1e3, "u": 1.0, "n": 1e-3, "p": 1e-6, "f": 1e-9}
+    if value[-1] in scale_us:
+        stop_us = float(value[:-1]) * scale_us[value[-1]]
+    else:
+        stop_us = float(value) * 1e6
+    if ramp_end_us > stop_us:
+        return f"{step} {ramp_end_us:g}u"
+    return TRIP_TRAN_ARGS
+
+
 def _hysteresis_deck() -> str:
     edge_us = RAMP_EDGE_S * 1e6
+    ramp_end_us = 2 * edge_us
     return _deck(
         f"* Triangle-wave VDD_DRV ramp: 0V -> {RAMP_PEAK_V:g}V over {edge_us:g}us, "
         f"then back to 0V\n"
@@ -182,8 +198,8 @@ def _hysteresis_deck() -> str:
         "comparator's own\n"
         "* bandwidth (see module docstring for why a transient ramp, not a\n"
         "* .dc sweep).\n"
-        f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {RAMP_PEAK_V:g} {2 * edge_us:g}u 0)\n",
-        TRIP_TRAN_ARGS,
+        f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {RAMP_PEAK_V:g} {ramp_end_us:g}u 0)\n",
+        _trip_tran_args(ramp_end_us),
         "print v(VDD_DRV) v(ndiv) v(nref)\n"
         "print v(lockout) v(uvlo_ok) v(OUT)\n",
     )

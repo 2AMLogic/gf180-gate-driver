@@ -3576,6 +3576,7 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
                 f"* Triangle-wave VDD_DRV ramp: 0V -> {peak:g}V over {edge_us:g}us, "
                 f"then back to 0V\n* over another {edge_us:g}us -- quasi-static",
                 f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {peak:g} {2 * edge_us:g}u 0)\n",
+                f"tran 10n {max(40, 2 * edge_us):g}u\n",
             ),
             "response deck": (
                 f"* corner) held until {start_s * 1e9:g}ns, then a {edge_ns:g}ns edge "
@@ -3622,6 +3623,15 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
                         f"editing {name} did not move every phrase stating it in the "
                         f"{site}, and nothing else",
                     )
+
+    def test_ramp_extends_only_the_shared_stop_it_outlasts(self) -> None:
+        with mock.patch.object(self.script, "TRIP_TRAN_ARGS", "12n 50000n"):
+            for edge_s, expected in ((20e-6, "12n 50000n"), (30e-6, "12n 60u")):
+                with self.subTest(edge_s=edge_s), mock.patch.object(
+                    self.script, "RAMP_EDGE_S", edge_s
+                ):
+                    deck = self.script._hysteresis_deck()
+                    self.assertEqual(self._line(deck, "tran "), f"tran {expected}")
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
