@@ -11,6 +11,37 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-16
+
+- **PR #964**: refactor(sim): read the unsharded grid axes off the default-key regeneration
+- **Issue #963** (closed): Exercise corner-set selection and grid edits in one KLT regeneration
+- **PR #962**: refactor(sim): share the KLT request JSON writer
+- **Issue #961** (closed): Use one JSON writer for generated KLT requests
+- **PR #960**: test(sim): read the UVLO startup grid and dead-init payloads off the committed requests
+- **Issue #958** (closed): Check UVLO startup initial conditions in generated requests
+- **PR #951**: test(sim): check the oxide-safety shared parser through both emitted requests
+- **Issue #871** (closed): Trace the oxide-safety wave analysis through the fleet request CLI
+- **PR #957**: test(sim): drive mismatch report fixtures through the reference-log lookup
+- **Issue #954** (closed): Drive mismatch report tests with reference log inputs
+- **PR #953**: test(sim): check the UVLO requests through marked shared builders instead of import identity
+- **Issue #855** (closed): Verify shared UVLO request builders through generated JSON
+- **PR #952**: test(sim): replace the bound prose source scan with a render check
+- **Issue #878** (closed): Verify mismatch exception bounds through rendered reports
+- **PR #950**: test(sim): check the drive bound resolver through consumer outputs
+- **Issue #858** (closed): Check the shared drive bound resolver through consumer outputs
+- **PR #949**: test(sim): check INDRV mismatch families through rendered output
+- **Issue #852** (closed): Verify INDRV mismatch family prose through rendered output
+- **PR #947**: test(sim): reuse the manifest restatement for both stop-time edits
+- **Issue #946** (closed): Reuse the manifest command editor in request generator tests
+- **PR #945**: refactor(sim): define the UVLO 2 V dead-init case and control once
+- **Issue #943** (closed): Share the 2 V UVLO startup settings with its no-kick control
+- **PR #944**: test(sim): check both post-layout single-facet edits in one sandbox
+- **Issue #942** (closed): Share the single-facet manifest fixture for post-layout drive and UVLO
+- **PR #939**: test(sim): match the UVLO deck reltol card by exact line
+- **Issue #936** (closed): Simplify UVLO reltol deck test: drop test-side ngspice card parser
+- **PR #940**: test(sim): consolidate malformed tran checks across five generators
+- **Issue #938** (closed): Use one rejection test for malformed transient commands in fleet request generators
+
 ### 2026-12-15
 
 - **PR #935**: test(sim): check both oxide-safety wave edits in one generator run
