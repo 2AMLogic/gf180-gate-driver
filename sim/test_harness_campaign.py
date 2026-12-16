@@ -40,6 +40,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM_DIR))
@@ -48,6 +49,7 @@ import mismatch_body_fixture as fixture  # noqa: E402
 from harness import campaign  # noqa: E402
 from harness import cli as harness_cli  # noqa: E402
 from harness import corners as corners_mod  # noqa: E402
+from harness import montecarlo as harness_montecarlo  # noqa: E402
 from harness import report as harness_report  # noqa: E402
 from harness import runner as harness_runner  # noqa: E402
 from harness.corners import CORNERS, PvtPoint, Rail  # noqa: E402
@@ -940,33 +942,31 @@ class RecordBodyGoldenTests(unittest.TestCase):
         self.assertNotIn("noticeably less", body)
         self.assertNotIn("already absorbs the measured local-mismatch spread", body)
 
+    _SYNTHETIC_FAMILIES = ("fake_nfet", "fake_pfet")
+
     def test_indrv_item1_re_types_none_of_the_mismatch_families(self):
-        # Source-level guard (issue #464): the goldens compare *output*, so an
-        # edit that re-typed a family name as a literal in the item-1 record
-        # paragraph would render identical bytes and still pass them --
-        # silently restoring the second source of truth the interpolation
-        # removes. Locate the add() call by `ast` so this does not rot when
-        # the file shifts; read the families as the runner sees them, through
-        # its own `mc_mod` import.
-        path = SIM_DIR / "gate-driver-indrv-mismatch" / "run_indrv_mismatch.py"
-        source = path.read_text()
-        tree = ast.parse(source)
-        calls = [
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and getattr(node.func, "id", "") == "add"
-            and node.args
-            and "MOSFET local mismatch" in (ast.get_source_segment(source, node.args[0]) or "")
-        ]
-        self.assertEqual(len(calls), 1, "could not locate the item-1 add() call")
-        segment = ast.get_source_segment(source, calls[0])
-        for family in fixture.load_runner("indrv").mc_mod.MISMATCH_FAMILIES:
-            self.assertNotIn(
-                f"`{family}`", segment,
-                f"{family!r} is hard-coded in the item-1 record paragraph; "
-                "interpolate harness.montecarlo.MISMATCH_FAMILIES instead so the "
-                "record prose cannot drift from the families a run perturbs.",
-            )
+        # Output guard (issue #464, moved from a source scan to the render by
+        # #852): the goldens compare *output*, so an edit that re-typed a
+        # family name as a literal in the item-1 record paragraph would
+        # render identical bytes and still pass them -- silently restoring
+        # the second source of truth the interpolation removes. Swap the
+        # shared tuple for names no literal could contain and read the
+        # wrapper clause back from the render: it must list exactly those,
+        # in order, however the paragraph is built.
+        with mock.patch.object(
+            harness_montecarlo, "MISMATCH_FAMILIES", self._SYNTHETIC_FAMILIES
+        ):
+            body = fixture.render("indrv", "clean", smoke=False)
+        clause = re.search(r"wrappers named (.+?) whose MOS instance line", body)
+        self.assertIsNotNone(clause, "could not locate the item-1 wrapper clause")
+        self.assertEqual(
+            clause.group(1),
+            ", ".join(f"`{name}`" for name in self._SYNTHETIC_FAMILIES),
+            "the item-1 wrapper clause does not follow "
+            "harness.montecarlo.MISMATCH_FAMILIES; interpolate it instead of "
+            "re-typing the family names so the record prose cannot drift "
+            "from the families a run perturbs.",
+        )
 
     def test_indrv_build_record_body_interpolates_the_exception_bound(self):
         # Source-level guard (issue #520): #509 interpolated the Exception 2/3
