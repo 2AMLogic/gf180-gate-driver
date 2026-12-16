@@ -126,15 +126,27 @@ def _below_window(from_s, to_s):
     ]
 
 
+def _lockout_settled(from_s, to_s, graded):
+    """The settled lockout average over ``from_s``..``to_s``, one card for
+    every stimulus that reports it (issue #999). ``graded`` is the caller's:
+    a ramp that parks at 6 V must be released, so its reading is the graded
+    check -- the maximum limit on the ``uvlo`` row -- while the 5 V dead-init
+    run grades only the restart (``deadinit``) and reports the reading
+    alone."""
+    return _meas(
+        "lockout_settled",
+        f".meas tran lockout_settled AVG v(lockout) FROM={from_s} TO={to_s}",
+        "V",
+        {"max": LOCKOUT_LEVEL_V} if graded else None,
+        "uvlo" if graded else None,
+    )
+
+
 def _settled(from_s, to_s):
     """Core-alive and released-end-state grades for a ramp that parks at 6 V."""
     return [
         _nvref_settled(from_s, to_s),
-        _meas(
-            "lockout_settled",
-            f".meas tran lockout_settled AVG v(lockout) FROM={from_s} TO={to_s}",
-            "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
-        ),
+        _lockout_settled(from_s, to_s, graded=True),
     ]
 
 
@@ -262,12 +274,7 @@ def deadinit(graded_output, to_s):
         meas += _below_window(DEADINIT_SETTLED_START, to_s)
     else:
         meas.append(
-            _meas(
-                "lockout_settled",
-                f".meas tran lockout_settled AVG v(lockout) "
-                f"FROM={DEADINIT_SETTLED_START} TO={to_s}",
-                "V",
-            )
+            _lockout_settled(DEADINIT_SETTLED_START, to_s, graded=False)
         )
     return meas
 
