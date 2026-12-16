@@ -13,6 +13,15 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-16
 
+- **PR #988**: refactor(sim): tie the UVLO dead-init measurement windows to the transient stop
+- **PR #985**: fix(sim): render UVLO sweep decks and snapshot from one DUT read
+- **PR #984**: test(sim): run the UVLO ramp-stop regression with one generation pass
+- **PR #977**: refactor(sim): define UVLO trip stimuli once for decks and record
+- **Issue #992** (closed): Use one start time for the UVLO dead-init measurements
+- **Issue #987** (closed): Tie dead-init measurement windows to the transient stop
+- **Issue #983** (closed): Reuse one DUT snapshot for the standalone UVLO sweep
+- **Issue #980** (closed): Run the UVLO ramp-stop regression with one generation pass
+- **Issue #975** (closed): Render UVLO record waveforms from the standalone stimulus settings
 - **PR #979**: test(sim): install the dead-init step edit before the generator runs
 - **PR #974**: refactor(sim): give the UVLO startup ramps and holds one stop
 - **Issue #976** (closed): Generate startup requests once under the dead-init step edit
@@ -622,4 +631,3 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **Issue #309** (closed): Consolidate helpers copy-pasted across sim/*/run_*.py experiment scripts
 - **PR #310**: refactor(sim): share fmt/parse_dc_tables/column across experiment scripts
 - **PR #307**: Bump Repo Skills 0.24.3 -> 0.24.7
-
