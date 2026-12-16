@@ -130,8 +130,10 @@ facet that lengthened its local sweep went on submitting 700 ns requests and no
 comparison could see it. ``harness/klt_drive.py`` now translates the manifest's
 single ``tran`` command into the request's ``analysis``, and a fifth drive test
 class edits a sandbox manifest's stop time, regenerates, and reads ``analysis``
-back off the requests -- every drive request and the attribution controls
-through the #784 class's combined runs, since #913 and #925.
+back off the requests -- one with-uvlo facet's edit against the other
+post-layout bench's committed bytes through the #686 class's single-facet run,
+since #942, and every drive request and the attribution controls through the
+#784 class's combined runs, since #913 and #925.
 ``GeneratorsRejectMalformedTransientCommands`` checks missing, bare, and
 duplicate ``tran`` commands across the drive and oxide-safety CLIs.
 
@@ -558,6 +560,25 @@ asserted on their own, then the whole request is held to its committed
 document under the two edits; the manifest restored in that sandbox, the
 one second launch reproduces both committed requests byte for byte. The
 #781 class keeps the in-process helper check.
+
+Issue #942 ran the post-layout benches' two single-facet edits through one
+sandbox. The #686 class staged the harness and the two post-layout entry
+points to tighten the with-uvlo manifest's ``n3_max_v`` ceiling and read
+the bound back off the four with-uvlo requests, the drive facet's four
+held byte for byte; the #761 class staged the same two to lengthen that
+manifest's sweep and read ``analysis`` back off the same four, the same
+four drive requests held the same way, so the pair cost two sandboxes and
+four generator launches for one facet's isolation. The #686 test now
+applies both edits to the one sandbox manifest and runs each generator
+once: each with-uvlo request's ``analysis`` and ``n3_max_v`` ceiling are
+asserted on their own, beside the adjacent, opposite-side and probe
+bounds, and the drive facet's four are held to their committed bytes. The
+edit -- ``COMMITTED``, ``MOVED``, ``_retran`` and ``_lengthen`` -- moved
+onto ``DriveTransientEdit``, the fixture the #686 and #761 classes stand
+on, since the #686 class precedes the #761 class and cannot alias it the
+way the #784 class does. The #761 class keeps the in-process helper check
+and ``COMMITTED``; the refusals, which restate each drive manifest from
+that line, are ``GeneratorsRejectMalformedTransientCommands``'s since #938.
 
 Issue #943 built the 2 V dead-init case and its MKICK-deleted negative
 control from one request definition. ``gen_startup_requests.py`` typed the
@@ -3306,7 +3327,43 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
         )
 
 
-class PostlayoutDriveGeneratorsReadTheirManifests(EditedManifestSandbox):
+class DriveTransientEdit:
+    """The drive manifests' transient edit (#761), one definition for two
+    classes.
+
+    ``COMMITTED`` is the one ``tran`` line the three drive manifests carry
+    and ``MOVED`` the ``analysis`` their requests hold once ``_lengthen``
+    has swapped it, through ``_retran``, which insists on finding that line
+    exactly once: the sweep's stop time, 700 ns -> 800 ns.
+    ``GeneratorsRejectMalformedTransientCommands`` (#938) reads ``COMMITTED``
+    off the #761 class for the drive manifests it restates. Since #942
+    ``PostlayoutDriveGeneratorsReadTheirManifests`` applies the same
+    lengthening in its single-facet run, beside the #686 taper-bound edit;
+    that class precedes the #761 class in this file, so it cannot borrow the
+    edit the way ``DriveRequestsFollowTheManifestUvloProbes`` does, by
+    aliasing the later class's attributes. A fixture, not a test: no
+    ``test_*`` method is defined here.
+    """
+
+    COMMITTED = "tran 0.1n 700n"
+    MOVED = {"kind": "tran", "args": "0.1n 800n"}
+
+    def _retran(self, tb, command: str) -> None:
+        """Swap the manifest's one committed ``tran`` line for ``command``."""
+        self.assertEqual(tb["analyses"].count(self.COMMITTED), 1)
+        tb["analyses"] = [
+            command if analysis == self.COMMITTED else analysis
+            for analysis in tb["analyses"]
+        ]
+
+    def _lengthen(self, tb) -> None:
+        """The edit: the sweep's stop time, 700 ns -> 800 ns."""
+        self._retran(tb, "tran 0.1n 800n")
+
+
+class PostlayoutDriveGeneratorsReadTheirManifests(
+    DriveTransientEdit, EditedManifestSandbox
+):
     """A manifest edit alone moves the post-layout drive requests (issue #686).
 
     ``PostlayoutDriveRequestsMatchTheirManifests`` compares the committed
@@ -3320,6 +3377,13 @@ class PostlayoutDriveGeneratorsReadTheirManifests(EditedManifestSandbox):
     bounds are now read from each bench's own ``testbench/tb.json`` at
     generate time, so these tests edit a sandbox manifest, regenerate, and
     read the bound back off the regenerated request.
+
+    Since #942 the single-facet test also applies the #761 class's
+    lengthening to the same sandbox manifest -- the class stands on
+    ``DriveTransientEdit`` -- and reads each with-uvlo request's
+    ``analysis`` back beside its bounds, so one sandbox and two generator
+    runs carry both edits' isolation checks: the #925 run edits all three
+    manifests alike and cannot tell a facet's own command from a writer's.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -3331,36 +3395,50 @@ class PostlayoutDriveGeneratorsReadTheirManifests(EditedManifestSandbox):
     TIERS = ("nominal", "stretch")
     SUFFIXES = ("", "-rc")
 
-    def _rows(self, sim: pathlib.Path, slug: str, tier: str, suffix: str):
-        req = json.loads(
+    def _request(self, sim: pathlib.Path, slug: str, tier: str, suffix: str = ""):
+        return json.loads(
             (sim / slug / "klt" / f"request-{tier}{suffix}.json").read_text()
         )
+
+    def _rows(self, sim: pathlib.Path, slug: str, tier: str, suffix: str):
+        req = self._request(sim, slug, tier, suffix)
         return {m["name"]: m for m in req["measurements"]}
 
     def _limits(self, sim: pathlib.Path, slug: str, tier: str, suffix: str = ""):
         rows = self._rows(sim, slug, tier, suffix)
         return {name: row.get("limits") for name, row in rows.items()}
 
-    def test_a_tightened_taper_bound_moves_its_own_facets_four_requests(self) -> None:
-        """The issue's reproduction: one with-uvlo manifest edit, both benches.
+    def test_a_tightened_taper_bound_and_a_longer_command_move_their_own_facets_four_requests(
+        self,
+    ) -> None:
+        """The issue's reproduction: one with-uvlo manifest, two edits, both
+        benches.
 
-        Tighten ``n3_max_v`` in the with-uvlo manifest only and regenerate
-        both benches. The four with-uvlo requests must carry 6.5 V on that
-        one check -- the adjacent taper nodes, the other side of the same
-        check and the three UVLO probes keeping their own manifest bounds --
-        while the drive facet's four requests, whose manifest did not move,
-        reproduce their committed bytes.
+        Tighten ``n3_max_v`` and lengthen the ``tran`` command in the
+        with-uvlo manifest only -- a bound and a command, on disjoint parts
+        of the one ``tb.json`` -- and regenerate both benches, each
+        generator once. Both post-layout CLIs write through the harness's
+        one builder (since #760), so each must take the bound and the
+        command from the manifest of the facet being written, never from a
+        writer's own: the four with-uvlo requests must carry the 800 ns
+        stop time in ``analysis`` and 6.5 V on that one check, each read
+        back on its own -- the adjacent taper nodes, the other side of the
+        same check and the three UVLO probes keeping their own manifest
+        bounds -- while the drive facet's four requests, whose manifest
+        did not move, reproduce their committed bytes.
         """
         def tighten(tb):
             tb["checks"]["n3_max_v"]["max"] = 6.5
 
-        _, sim = self._sandbox((self.UVLO, tighten))
+        _, sim = self._sandbox((self.UVLO, tighten), (self.UVLO, self._lengthen))
         self._generate_ok(sim, self.GENERATORS[self.DRIVE])
         self._generate_ok(sim, self.GENERATORS[self.UVLO])
         drive_klt = pathlib.Path(self.DRIVE) / "klt"
         for tier in self.TIERS:
             for suffix in self.SUFFIXES:
                 with self.subTest(request=f"{tier}{suffix}"):
+                    uvlo = self._request(sim, self.UVLO, tier, suffix)
+                    self.assertEqual(uvlo["analysis"], self.MOVED)
                     limits = self._limits(sim, self.UVLO, tier, suffix)
                     self.assertEqual(limits["n3_max_v"], {"max": 6.5})
                     for adjacent in ("n2_max_v", "n4_max_v"):
@@ -4311,7 +4389,9 @@ class DriveGeneratorsShareTheHarnessResolver(unittest.TestCase):
         self.assertIs(_load_harness_klt_drive().effective_limits, resolver)
 
 
-class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
+class DriveRequestsFollowTheManifestTransientCommand(
+    DriveTransientEdit, EditedManifestSandbox
+):
     """The drive requests run the ``tran`` command their manifest runs (#761).
 
     The classes above read every bound and sweep axis of a drive request back
@@ -4321,12 +4401,19 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
     lengthened its local sweep went on submitting 700 ns requests and no
     comparison could see it. ``harness/klt_drive.py`` now translates the
     single ``tran`` command of each builder's own manifest into the request's
-    ``analysis``, so these tests edit a sandbox manifest, regenerate, and
-    read ``analysis`` back off the requests: here one facet's edit against
-    the other post-layout bench's committed bytes; over every drive request,
-    since #925, in ``DriveRequestsFollowTheManifestUvloProbes``'s combined
-    run beside the probe edit and, since #932, the schematic manifest's
-    source-current bound edit.
+    ``analysis``, so the manifest-edit classes edit a sandbox manifest,
+    regenerate, and read ``analysis`` back off the requests: one facet's
+    edit against the other post-layout bench's committed bytes, since #942,
+    in ``PostlayoutDriveGeneratorsReadTheirManifests``'s single-facet run
+    beside the taper-bound edit; over every drive request, since #925, in
+    ``DriveRequestsFollowTheManifestUvloProbes``'s combined run beside the
+    probe edit and, since #932, the schematic manifest's source-current
+    bound edit. The edit itself -- ``COMMITTED``, ``MOVED``, ``_retran`` and
+    ``_lengthen`` -- is ``DriveTransientEdit``'s, which this class and the
+    #686 class stand on; what stays here is the in-process check of the
+    shared helper and ``COMMITTED``, the line the refusals restate each
+    drive manifest from -- ``GeneratorsRejectMalformedTransientCommands``'s
+    since #938.
     """
 
     SCHEMATIC = "gate-driver-core-drive-with-uvlo"
@@ -4342,42 +4429,6 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
         DRIVE: ("gate-driver-core-drive-postlayout/klt/gen_requests.py",),
         UVLO: ("gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",),
     }
-    COMMITTED = "tran 0.1n 700n"
-    MOVED = {"kind": "tran", "args": "0.1n 800n"}
-
-    def _retran(self, tb, command: str) -> None:
-        """Swap the manifest's one committed ``tran`` line for ``command``."""
-        self.assertEqual(tb["analyses"].count(self.COMMITTED), 1)
-        tb["analyses"] = [
-            command if analysis == self.COMMITTED else analysis
-            for analysis in tb["analyses"]
-        ]
-
-    def _lengthen(self, tb) -> None:
-        """The edit: the sweep's stop time, 700 ns -> 800 ns."""
-        self._retran(tb, "tran 0.1n 800n")
-
-    def test_one_facets_command_moves_only_its_own_requests(self) -> None:
-        """One with-uvlo manifest edit, both post-layout benches.
-
-        Both post-layout CLIs write through the harness's one builder (since
-        #760), so the command must come from the manifest of the facet being
-        written, never from a writer's own: the four with-uvlo requests move,
-        the drive facet's four reproduce their committed bytes.
-        """
-        _, sim = self._sandbox((self.UVLO, self._lengthen))
-        for slug in (self.DRIVE, self.UVLO):
-            self._generate_ok(sim, self.GENERATORS[slug][0])
-        for tier in ("nominal", "stretch"):
-            for suffix in ("", "-rc"):
-                name = f"request-{tier}{suffix}.json"
-                with self.subTest(request=name):
-                    uvlo = json.loads((sim / self.UVLO / "klt" / name).read_text())
-                    self.assertEqual(uvlo["analysis"], self.MOVED)
-                    self.assertEqual(
-                        (sim / self.DRIVE / "klt" / name).read_bytes(),
-                        (SIM / self.DRIVE / "klt" / name).read_bytes(),
-                    )
 
     def test_both_drive_paths_translate_the_command_with_the_shared_helper(self) -> None:
         sys.path.insert(0, str(SIM))  # sim/, for the harness package
