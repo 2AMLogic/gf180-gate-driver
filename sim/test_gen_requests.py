@@ -573,12 +573,20 @@ applies both edits to the one sandbox manifest and runs each generator
 once: each with-uvlo request's ``analysis`` and ``n3_max_v`` ceiling are
 asserted on their own, beside the adjacent, opposite-side and probe
 bounds, and the drive facet's four are held to their committed bytes. The
-edit -- ``COMMITTED``, ``MOVED``, ``_retran`` and ``_lengthen`` -- moved
-onto ``DriveTransientEdit``, the fixture the #686 and #761 classes stand
-on, since the #686 class precedes the #761 class and cannot alias it the
-way the #784 class does. The #761 class keeps the in-process helper check
-and ``COMMITTED``; the refusals, which restate each drive manifest from
-that line, are ``GeneratorsRejectMalformedTransientCommands``'s since #938.
+edit -- ``COMMITTED``, ``MOVED`` and ``_lengthen`` -- moved onto
+``DriveTransientEdit``, the fixture the #686 and #761 classes stand on,
+since the #686 class precedes the #761 class and cannot alias it. The #761
+class keeps the in-process helper check and ``COMMITTED``; the refusals,
+which restate each drive manifest from that line, are
+``GeneratorsRejectMalformedTransientCommands``'s since #938.
+
+Issue #946 gave the two stop-time edits -- the drive manifests' and the
+oxide-safety manifest's, which each carried a ``_retran`` of their own --
+to ``EditedManifestSandbox._restated``, the one-line restatement the
+refusals and the measurement cards already ran, and stood the #784 class
+on ``DriveTransientEdit`` as the #686 class is, rather than on the #761
+class's attributes. Both edits keep their own stop times and expected
+``analysis``: 700 ns -> 800 ns and 200 ns -> 250 ns.
 
 Issue #943 built the 2 V dead-init case and its MKICK-deleted negative
 control from one request definition. ``gen_startup_requests.py`` typed the
@@ -3328,37 +3336,31 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
 
 
 class DriveTransientEdit:
-    """The drive manifests' transient edit (#761), one definition for two
-    classes.
+    """The drive manifests' transient edit (#761), one definition for the
+    three classes that apply it.
 
     ``COMMITTED`` is the one ``tran`` line the three drive manifests carry
     and ``MOVED`` the ``analysis`` their requests hold once ``_lengthen``
-    has swapped it, through ``_retran``, which insists on finding that line
-    exactly once: the sweep's stop time, 700 ns -> 800 ns.
-    ``GeneratorsRejectMalformedTransientCommands`` (#938) reads ``COMMITTED``
-    off the #761 class for the drive manifests it restates. Since #942
-    ``PostlayoutDriveGeneratorsReadTheirManifests`` applies the same
-    lengthening in its single-facet run, beside the #686 taper-bound edit;
-    that class precedes the #761 class in this file, so it cannot borrow the
-    edit the way ``DriveRequestsFollowTheManifestUvloProbes`` does, by
-    aliasing the later class's attributes. A fixture, not a test: no
-    ``test_*`` method is defined here.
+    has swapped it, through ``_restated`` -- ``EditedManifestSandbox``'s,
+    which every class standing here stands on too -- a restatement that
+    insists on finding that line exactly once: the sweep's stop time,
+    700 ns -> 800 ns. ``GeneratorsRejectMalformedTransientCommands`` (#938)
+    reads ``COMMITTED`` off the #761 class for the drive manifests it
+    restates. Since #942 ``PostlayoutDriveGeneratorsReadTheirManifests``
+    applies the same lengthening in its single-facet run, beside the #686
+    taper-bound edit; that class precedes the #761 class in this file, so
+    it cannot borrow the edit by aliasing the later class's attributes, as
+    ``DriveRequestsFollowTheManifestUvloProbes`` did until #946 stood it
+    here as well. A fixture, not a test: no ``test_*`` method is defined
+    here.
     """
 
     COMMITTED = "tran 0.1n 700n"
     MOVED = {"kind": "tran", "args": "0.1n 800n"}
 
-    def _retran(self, tb, command: str) -> None:
-        """Swap the manifest's one committed ``tran`` line for ``command``."""
-        self.assertEqual(tb["analyses"].count(self.COMMITTED), 1)
-        tb["analyses"] = [
-            command if analysis == self.COMMITTED else analysis
-            for analysis in tb["analyses"]
-        ]
-
     def _lengthen(self, tb) -> None:
         """The edit: the sweep's stop time, 700 ns -> 800 ns."""
-        self._retran(tb, "tran 0.1n 800n")
+        self._restated(tb, self.COMMITTED, ["tran 0.1n 800n"])
 
 
 class PostlayoutDriveGeneratorsReadTheirManifests(
@@ -4408,12 +4410,12 @@ class DriveRequestsFollowTheManifestTransientCommand(
     beside the taper-bound edit; over every drive request, since #925, in
     ``DriveRequestsFollowTheManifestUvloProbes``'s combined run beside the
     probe edit and, since #932, the schematic manifest's source-current
-    bound edit. The edit itself -- ``COMMITTED``, ``MOVED``, ``_retran`` and
-    ``_lengthen`` -- is ``DriveTransientEdit``'s, which this class and the
-    #686 class stand on; what stays here is the in-process check of the
-    shared helper and ``COMMITTED``, the line the refusals restate each
-    drive manifest from -- ``GeneratorsRejectMalformedTransientCommands``'s
-    since #938.
+    bound edit. The edit itself -- ``COMMITTED``, ``MOVED`` and ``_lengthen``
+    -- is ``DriveTransientEdit``'s, which this class, the #686 class and,
+    since #946, the #784 class stand on; what stays here is the in-process
+    check of the shared helper and ``COMMITTED``, the line the refusals
+    restate each drive manifest from --
+    ``GeneratorsRejectMalformedTransientCommands``'s since #938.
     """
 
     SCHEMATIC = "gate-driver-core-drive-with-uvlo"
@@ -4498,17 +4500,9 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
         """The request's one `wave` step."""
         return request["analysis_steps"][0]
 
-    def _retran(self, tb, command: str) -> None:
-        """Swap the manifest's one committed ``tran`` line for ``command``."""
-        self.assertEqual(tb["analyses"].count(self.COMMITTED), 1)
-        tb["analyses"] = [
-            command if analysis == self.COMMITTED else analysis
-            for analysis in tb["analyses"]
-        ]
-
     def _lengthen(self, tb) -> None:
         """The edit: the sweep's stop time, 200 ns -> 250 ns."""
-        self._retran(tb, "tran 20p 250n")
+        self._restated(tb, self.COMMITTED, ["tran 20p 250n"])
 
     def test_the_generator_translates_the_command_with_the_shared_helper(self) -> None:
         """``is``: a generator that typed the command out, or re-implemented
@@ -4558,7 +4552,9 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
                             )
 
 
-class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
+class DriveRequestsFollowTheManifestUvloProbes(
+    DriveTransientEdit, EditedManifestSandbox
+):
     """The drive requests sample UVLO where their manifest samples (#784).
 
     The classes above read every bound, sweep axis and transient command of
@@ -4579,7 +4575,9 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     generator runs as well, each read back for its ``analysis`` and its
     probes on its own, and since #932 the schematic manifest's
     source-current bounds are tightened in that sandbox too, each read back
-    for its graded rows as well.
+    for its graded rows as well. Since #946 the class stands on
+    ``DriveTransientEdit`` for that edit, as the #686 class does, rather
+    than aliasing the #761 class's.
     """
 
     # The three drive facets and their generators: the #761 class's, so the
@@ -4589,15 +4587,6 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     DRIVE = DriveRequestsFollowTheManifestTransientCommand.DRIVE
     UVLO = DriveRequestsFollowTheManifestTransientCommand.UVLO
     GENERATORS = DriveRequestsFollowTheManifestTransientCommand.GENERATORS
-    #: That class's transient edit -- its ``_lengthen`` reads ``_retran``
-    #: and ``COMMITTED`` off ``self`` -- and the ``analysis`` it moves to,
-    #: so the attribution and the combined runs apply the same lengthening
-    #: beside the probe edit and the two classes cannot disagree about it
-    #: either.
-    COMMITTED = DriveRequestsFollowTheManifestTransientCommand.COMMITTED
-    MOVED = DriveRequestsFollowTheManifestTransientCommand.MOVED
-    _retran = DriveRequestsFollowTheManifestTransientCommand._retran
-    _lengthen = DriveRequestsFollowTheManifestTransientCommand._lengthen
     #: Each bench's probes as its requests carry them -- (fleet measurement
     #: name, probed node) -- typed out on purpose: the expectation must not
     #: be read off the generator or the manifest under test. The schematic
@@ -5172,14 +5161,13 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
     GENERATOR = f"{SLUG}/klt/gen_requests.py"
     KLT = f"{SLUG}/klt"
     DUTS = ("norcx", "rc")
-    #: The #781 class's transient edit -- its ``_lengthen`` and ``_retran``
-    #: read ``COMMITTED`` off ``self`` -- with the `wave` step reader and the
-    #: ``analysis`` the edit moves to, so the combined run applies the same
-    #: lengthening beside the card edits and the two classes cannot disagree
-    #: about it either.
+    #: The #781 class's transient edit -- its ``_lengthen`` reads ``COMMITTED``
+    #: off ``self`` -- with the `wave` step reader and the ``analysis`` the
+    #: edit moves to, so the combined run applies the same lengthening
+    #: beside the card edits and the two classes cannot disagree about it
+    #: either.
     COMMITTED = OxideSafetyRequestsFollowTheManifestTransientCommand.COMMITTED
     MOVED = OxideSafetyRequestsFollowTheManifestTransientCommand.MOVED
-    _retran = OxideSafetyRequestsFollowTheManifestTransientCommand._retran
     _lengthen = OxideSafetyRequestsFollowTheManifestTransientCommand._lengthen
     _wave = staticmethod(OxideSafetyRequestsFollowTheManifestTransientCommand._wave)
     #: The five cards, as (step name, committed manifest command, moved
