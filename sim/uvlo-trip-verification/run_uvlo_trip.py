@@ -46,6 +46,7 @@ Usage:
 
 from __future__ import annotations
 
+import functools
 import sys
 import tempfile
 from pathlib import Path
@@ -147,14 +148,27 @@ STEP_STOP_S = 2000e-9
 # --------------------------------------------------------------------------
 
 
-def _deck(stimulus: str, tran_args: str, prints: str) -> str:
+def _dut_text(data: bytes) -> str:
+    """The DUT bytes `main` captured as the text a deck splices in.
+
+    Decoded the way ``Path.read_text`` decoded the live netlist on every
+    render before issue #983 -- UTF-8, every line ending normalized to
+    ``\\n`` -- so rendering from one read leaves each deck body byte for byte
+    what the per-leg reads staged.
+    """
+    return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _deck(stimulus: str, tran_args: str, prints: str, dut: str) -> str:
     """One standalone deck, everything but the corner shim `_run_corner` adds.
 
     Both decks of a grid point differ only in `stimulus` (the experiment's
     own `vsup` line under its header comment), `tran_args` (its one `tran`
     command) and `prints` (the `print` lines its extractor reads); the
     ground source, the OUT boundary condition, the DUT and the `.control`
-    scaffolding around them are written once, here.
+    scaffolding around them are written once, here. `dut` is the DUT text
+    (`_dut_text` of the bytes `main` captured before the first corner,
+    issue #983); nothing on this path reads the live netlist.
     """
     return (
         stimulus
@@ -164,7 +178,7 @@ def _deck(stimulus: str, tran_args: str, prints: str) -> str:
         "* gate-load-scale capacitance.\n"
         "rpu VDD_DRV OUT 100k\n"
         "cload OUT GND_DRV 6f\n"
-        + DUT.read_text(encoding="utf-8")
+        + dut
         + "\n.control\n"
         + _control_preamble()
         + f"tran {tran_args}\n"
@@ -188,7 +202,8 @@ def _trip_tran_args(ramp_end_us: float) -> str:
     return TRIP_TRAN_ARGS
 
 
-def _hysteresis_deck() -> str:
+def _hysteresis_deck(dut: str) -> str:
+    """The triangle-wave deck body, rendered from the DUT text `dut`."""
     edge_us = RAMP_EDGE_S * 1e6
     ramp_end_us = 2 * edge_us
     return _deck(
@@ -202,10 +217,12 @@ def _hysteresis_deck() -> str:
         _trip_tran_args(ramp_end_us),
         "print v(VDD_DRV) v(ndiv) v(nref)\n"
         "print v(lockout) v(uvlo_ok) v(OUT)\n",
+        dut,
     )
 
 
-def _response_deck() -> str:
+def _response_deck(dut: str) -> str:
+    """The step deck body, rendered from the DUT text `dut`."""
     return _deck(
         f"* Fast VDD_DRV step: {STEP_HIGH_V}V (released at every measured\n"
         f"* corner) held until {STEP_EDGE_START_S * 1e9:g}ns, then a "
@@ -216,6 +233,7 @@ def _response_deck() -> str:
         f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g} {STEP_STOP_S:g} {STEP_LOW_V:g})\n",
         RESPONSE_TRAN_ARGS,
         "print v(VDD_DRV) v(lockout) v(OUT)\n",
+        dut,
     )
 
 
@@ -493,7 +511,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
 
 
 def _run_point(
-    pdk: harness_pdk.Pdk, section: str, temp_c: float
+    pdk: harness_pdk.Pdk, section: str, temp_c: float, *, hysteresis: str, response: str
 ) -> tuple[str, str, dict]:
     """One grid point: *two* decks, filed as a single corner log.
 
@@ -503,11 +521,17 @@ def _run_point(
     1 ns `VDD_DRV` step, see the module docstring), so a grid point is two
     ngspice runs whose raw output is concatenated into one log. The
     concatenation stays here rather than in the shared driver.
+
+    `hysteresis` and `response` are the two deck bodies, each rendered once
+    by `main` from the DUT it captured before the first corner (issue #983);
+    `main` binds them to this hook. What still varies leg by leg -- the
+    corner shim, the temperature, the transient tolerance -- is added per
+    leg by `_run_corner`, as before.
     """
-    hyst_log = _run_corner(_hysteresis_deck(), pdk, section, temp_c, "hysteresis")
+    hyst_log = _run_corner(hysteresis, pdk, section, temp_c, "hysteresis")
     hyst = extract_hysteresis(hyst_log)
 
-    resp_log = _run_corner(_response_deck(), pdk, section, temp_c, "response")
+    resp_log = _run_corner(response, pdk, section, temp_c, "response")
     resp = extract_response(resp_log, hyst["falling_v"])
 
     combined_log = (
@@ -540,16 +564,31 @@ def _summarize(verdicts: dict) -> list[str]:
 
 
 def main() -> int:
+    # One read of the DUT, before the campaign opens its first corner
+    # (issue #983). Both deck bodies are rendered from these bytes once, and
+    # the same bytes are what the record freezes as its netlist snapshot --
+    # so an edit to design/netlist/uvlo.spice while the sweep runs cannot put
+    # one circuit in a corner's hysteresis leg, another in its response leg,
+    # and a third in the snapshot that is meant to identify both.
+    dut = DUT.read_bytes()
+    text = _dut_text(dut)
     return harness_campaign.run_device_main(
         here=HERE,
         repo_root=harness_pdk.REPO_ROOT,
         # Unlike the other two device runners this experiment composes its
         # decks in a temp dir per point (`_run_corner`); what a record freezes
-        # as its netlist snapshot is the DUT itself.
+        # as its netlist snapshot is the DUT itself. `deck` stays the live
+        # path -- only its basename reaches the corner-log headers -- and
+        # `deck_bytes` is the copy read above that actually gets frozen.
         deck=DUT,
+        deck_bytes=dut,
         process_corners=SECTIONS,
         temperatures_c=TEMPS,
-        run_point=_run_point,
+        run_point=functools.partial(
+            _run_point,
+            hysteresis=_hysteresis_deck(text),
+            response=_response_deck(text),
+        ),
         build_record_body=build_record,
         summarize=_summarize,
         progress_detail=_progress_detail,

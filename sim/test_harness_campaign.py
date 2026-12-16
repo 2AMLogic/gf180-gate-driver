@@ -2116,6 +2116,164 @@ class RunnerHookSmokeTests(unittest.TestCase):
         )
 
 
+class UvloRunnerFreezesOneDutTests(_PatchedEnvCase):
+    """`run_uvlo_trip.py` stages every deck, and its snapshot, from one read.
+
+    Issue #983: the runner rendered its hysteresis and response deck bodies
+    at each of the grid's corners, and every render reread the live
+    `design/netlist/uvlo.spice`; `campaign.run_device_main` then copied that
+    same live file into the record's netlist snapshot after the grid had
+    finished. An edit to the netlist during the sweep could put one circuit
+    in a corner's hysteresis leg, another in its response leg, and a third
+    in the snapshot that is supposed to identify both -- and nothing in the
+    evidence would say so.
+
+    What stands: the runner's real `main()` drives the real
+    `campaign.run_device_main` -- grid loop, corner-log writer and snapshot
+    writer -- over a scratch DUT, stopped at the boundary `_PatchedEnvCase`
+    already stubs (PDK/ngspice discovery, git provenance, the record-id
+    mint, the evidence store). The simulator is a fake that reads each
+    staged deck before "running" it and, once the first leg is staged, edits
+    the DUT the way a concurrent netlist edit would; the two extractors are
+    stubbed too, because the deck a leg stages, not the number it measures,
+    is what is under test. Every deck the sweep stages and the snapshot it
+    freezes must carry the DUT the sweep started from.
+
+    Loaded by path the way `RunnerHookSmokeTests` loads it: stdlib-only at
+    import, so this stays PDK-free like the rest of the suite.
+    """
+
+    MANIFEST = Path("sim/.evidence/manifests/fake-uvlo/uvlo.json")
+    DUT_AT_START = (
+        "* scratch uvlo.spice as the sweep found it\n"
+        ".subckt uvlo VDD_DRV GND_DRV OUT\n"
+        "r1 VDD_DRV OUT 1k\n"
+        ".ends uvlo\n"
+    )
+    DUT_EDITED = (
+        "* scratch uvlo.spice, edited while the sweep ran\n"
+        ".subckt uvlo VDD_DRV GND_DRV OUT\n"
+        "r1 VDD_DRV OUT 2k\n"
+        ".ends uvlo\n"
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.here = self.root / "sim" / "uvlo-trip-verification"
+        (self.here / "records").mkdir(parents=True)
+        self.stage = self.root / "stage"
+        self.stage.mkdir()
+        self.dut = self.root / "design" / "netlist" / "uvlo.spice"
+        self.dut.parent.mkdir(parents=True)
+        self.dut.write_text(self.DUT_AT_START, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location(
+            "run_uvlo_trip_for_freeze_test",
+            SIM_DIR / "uvlo-trip-verification" / "run_uvlo_trip.py",
+        )
+        self.runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.runner)
+        self._patch((
+            (campaign.harness_pdk, "find_pdk", lambda: _PDK),
+            (campaign.harness_pdk, "REPO_ROOT", self.root),
+            (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
+            (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
+            (campaign.evidence_store, "stage_dir", lambda *a, **k: self.stage),
+            (campaign.evidence_store, "commit_run_or_exit", self._record_commit),
+            (campaign.report, "git_provenance", self._fake_git),
+            (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
+            (self.runner, "HERE", self.here),
+            (self.runner, "DUT", self.dut),
+        ))
+
+    def _sweep(self, edit_after_leg=None):
+        """The runner's `main()` over the scratch DUT, the simulator faked.
+
+        Returns the run's exit code, its console output and the decks the
+        fake simulator was handed, `(tag, deck text)` in grid order. Once
+        `edit_after_leg` decks are staged the fake edits the DUT source.
+        """
+        staged = []
+
+        def fake_run_ngspice(work, deck_name, label):
+            staged.append(
+                (Path(deck_name).stem, (work / deck_name).read_text(encoding="utf-8"))
+            )
+            if edit_after_leg == len(staged):
+                self.dut.write_text(self.DUT_EDITED, encoding="utf-8")
+            return ""
+
+        def trips(log):
+            return {"rising_v": 3.9, "falling_v": 3.6, "hysteresis_v": 0.3}
+
+        def response(log, falling_v):
+            return {"response_s": 150e-9, "note": ""}
+
+        self._patch((
+            (self.runner, "_run_ngspice", fake_run_ngspice),
+            (self.runner, "extract_hysteresis", trips),
+            (self.runner, "extract_response", response),
+        ))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = self.runner.main()
+        return SimpleNamespace(code=code, out=buf.getvalue(), staged=staged)
+
+    def _points(self):
+        return len(self.runner.SECTIONS) * len(self.runner.TEMPS)
+
+    def _snapshot(self):
+        return (self.stage / "netlist-snapshots" / f"{self.RECORD}.spice").read_bytes()
+
+    @staticmethod
+    def _cards(decks, prefix):
+        """The distinct lines opening with ``prefix`` across ``decks``."""
+        lines = (line for deck in decks for line in deck.splitlines())
+        return {line for line in lines if line.startswith(prefix)}
+
+    def test_an_edit_after_the_first_leg_reaches_no_deck_nor_the_snapshot(self):
+        run = self._sweep(edit_after_leg=1)
+        self.assertEqual(run.code, 0, run.out)
+        # The edit really did land mid-sweep, after one leg was staged.
+        self.assertEqual(self.dut.read_text(encoding="utf-8"), self.DUT_EDITED)
+        self.assertEqual(
+            [tag for tag, _ in run.staged], ["hysteresis", "response"] * self._points()
+        )
+        for leg, (tag, deck) in enumerate(run.staged, start=1):
+            with self.subTest(leg=leg, tag=tag):
+                self.assertIn(self.DUT_AT_START, deck)
+                self.assertNotIn(self.DUT_EDITED, deck)
+        self.assertEqual(self._snapshot(), self.DUT_AT_START.encode("utf-8"))
+
+    def test_an_unedited_dut_is_the_live_file_in_every_deck_and_the_snapshot(self):
+        run = self._sweep()
+        self.assertEqual(run.code, 0, run.out)
+        self.assertEqual(len(run.staged), 2 * self._points())
+        for tag, deck in run.staged:
+            with self.subTest(tag=tag):
+                self.assertEqual(deck.count(self.DUT_AT_START), 1)
+        self.assertEqual(self._snapshot(), self.dut.read_bytes())
+
+    def test_every_corner_log_header_still_names_the_dut_by_its_basename(self):
+        self._sweep()
+        logs = sorted((self.stage / "corners" / self.RECORD).glob("*.log"))
+        self.assertEqual(len(logs), self._points())
+        for log in logs:
+            with self.subTest(log=log.name):
+                text = log.read_text(encoding="utf-8")
+                self.assertIn("* testbench : uvlo.spice\n", text)
+
+    def test_the_corner_shim_is_still_staged_per_leg(self):
+        run = self._sweep()
+        for tag in ("hysteresis", "response"):
+            decks = [deck for tag_, deck in run.staged if tag_ == tag]
+            with self.subTest(tag=tag):
+                self.assertEqual(len(set(decks)), self._points())
+                temps = self._cards(decks, ".temp ")
+                self.assertEqual(len(temps), len(self.runner.TEMPS))
+                libs = self._cards(decks, ".lib ")
+                self.assertEqual(len(libs), len(self.runner.SECTIONS))
+
+
 class CliDisclosureTests(_PatchedEnvCase):
     """`run_corners.py` discloses a dirty input tree like the envelope (#541).
 

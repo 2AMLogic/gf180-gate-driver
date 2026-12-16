@@ -545,7 +545,7 @@ pair, freezing `deck` as the record's netlist snapshot, and
 
 What stays in a device script: the deck, what a grid point runs and extracts
 (`run_point`), and the record's own narrative (`build_record_body`) and
-closing summary (`summarize`). Two optional hooks cover the rest of the
+closing summary (`summarize`). Three optional keywords cover the rest of the
 spread:
 
 - `corner_key` -- the corner's name, used as both the `results` key and the
@@ -555,11 +555,19 @@ spread:
   bundle) and passes `lambda c: c.name`.
 - `progress_detail` -- the text after `<corner-id>: ` on a progress line;
   the default is the bare `ok` two of the three runners print.
+- `deck_bytes` -- what `deck` held when the runner read it *before* its first
+  corner. By default the snapshot is a copy of `deck` taken once the grid is
+  over; a runner that renders its decks from one early read of `deck` passes
+  those bytes, so the snapshot is the file every deck was rendered from
+  rather than whatever an edit left at the path later (issue #983). Only
+  `deck`'s basename reaches the log headers either way.
 
 A runner whose grid point is *several* ngspice runs concatenates their logs
 inside its own `run_point` rather than teaching the driver about it --
 `run_uvlo_trip.py` files its hysteresis and response-time decks as one corner
-log that way.
+log that way, and is the one runner that passes `deck_bytes`: its `main()`
+reads `design/netlist/uvlo.spice` once, renders both deck bodies from that
+copy, and hands the same bytes to the driver for the snapshot.
 
 **A dirty input tree is disclosed by every recorded run.** Before
 #450 only `run_low_side_power_switch.py` printed the "record will not be

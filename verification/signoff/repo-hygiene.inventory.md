@@ -40,7 +40,7 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
-| `sim/harness/README.md` | `sha256:6dd11303b877670dc2baccf32c5e0dfc6ffed610f305d8a0b65c9b72c9658005` |
+| `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
 | `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
 | `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
 
@@ -1846,3 +1846,15 @@ against the findings above; the refreshed row is in the table:
 
 The envelope's member rows were re-attested with the CI-pinned klt
 (`33df0b12`). The other listed files are unchanged.
+
+## Re-audit for issue #983 (2026-12-16)
+
+The shared device runner section of `sim/harness/README.md` now documents
+`deck_bytes`. The UVLO runner reads its DUT once before the first corner
+and uses that copy for both deck bodies and the netlist snapshot. I checked
+the README diff against the runner and harness changes. The edit preserves
+the reproduction commands, spec limits, and evidence layout.
+
+The README hash in the reproduction table moves from `6dd11303…` to
+`783c5e03…`. The CI-pinned klt (`33df0b12`) re-attested the staged inventory
+and passed all 13 checks.
