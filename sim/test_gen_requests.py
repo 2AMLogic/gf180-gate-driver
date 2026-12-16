@@ -681,6 +681,21 @@ or carrying a fixed list of its own, still fails -- with the edited
 temperatures and their tier's rail points. The fixed-grid callers' check
 keeps its own fixture.
 
+Issue #972 gave the five power-on ramps and three stuck-rail holds of the
+startup grid one stop each. ``gen_startup_requests.py`` typed each of the
+eight requests' stop time twice -- as the transient's own stop and again
+as the end of the settled window its measurements are taken over -- and
+the byte comparison above holds each request to what its generator writes
+today, so an edit and a regeneration moved the transient and left the
+settled window on the old stop with every test green, while the plan
+grades the settled state after the ramp or during the hold.
+``StartupRampsAndHoldsShareOneStop`` reads the parity off the committed
+eight -- every windowed row ends where the transient stops -- and
+regenerates in a sandbox with the slow ramp's one stop at 260 us: its
+transient stop and both settled rows move together, nothing else in it
+does, and the other fifteen requests keep their bytes. The brownout and
+the dead-init runs keep their own transients.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -2932,6 +2947,125 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
                 before = json.loads(committed)
                 self.assertEqual({**request, "analysis": before["analysis"]}, before)
         self.assertEqual(moved, 2)
+
+
+class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
+    """The five power-on ramps and three stuck-rail holds state one stop.
+
+    Issue #972: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    each of the eight requests' stop time twice -- as the transient's own
+    stop (``tran 100n 240u``) and again as the end of the settled window
+    its measurements are taken over (``ramp_slow("220u", "240u")``) -- and
+    the byte comparison above holds each request to what its generator
+    writes today, so an edit and a regeneration moved the transient and
+    left the settled window on the old stop with every test green, while
+    the plan grades the settled state after the ramp or during the hold.
+    The eight are ``_ramp_or_hold()`` now: one ``to_s`` reaches both the
+    transient and the measurement builder.
+
+    Two checks, on the pattern of #737's and #943's classes: the parity off
+    the committed requests, which survives a deliberate re-pin, and an edit
+    of the one stop in a sandbox, which the bytes cannot show. The brownout
+    (several observation windows) and the dead-init runs (the 2 V pair's
+    matched case and control, issue #943) keep their own transients.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    RAMPS_AND_HOLDS = (
+        "request-startup-ramp-slow.json",
+        "request-startup-ramp-harness.json",
+        "request-startup-ramp-fast.json",
+        "request-startup-ramp-vfast.json",
+        "request-startup-ramp-1ns.json",
+        "request-startup-hold-2v0.json",
+        "request-startup-hold-3v0.json",
+        "request-startup-hold-5v0.json",
+    )
+    SLOW = "request-startup-ramp-slow.json"
+    SLOW_BODY = "body-startup-ramp-slow.spice"
+    HELPER = "_ramp_or_hold"
+    # The edit is the issue's own: the slow ramp's stop, 240 us -> 260 us.
+    PATCHED = "260u"
+
+    @staticmethod
+    def _window_ends(request: dict) -> list[str]:
+        """The ``TO=`` end of every windowed row, in row order."""
+        return [
+            window.split("TO=")[1]
+            for row in request["measurements"]
+            for window in _WINDOW.findall(row["spice"])
+        ]
+
+    def test_each_settled_window_ends_at_the_transient_stop(self) -> None:
+        """Off the committed files: each of the eight carries windowed rows,
+        and every one of them ends where its transient stops."""
+        for name in self.RAMPS_AND_HOLDS:
+            with self.subTest(request=name):
+                request = json.loads((STARTUP_KLT / name).read_text())
+                stop = request["analysis"]["args"].split()[1]
+                ends = self._window_ends(request)
+                self.assertTrue(ends, f"{name} carries no settled window")
+                self.assertEqual(set(ends), {stop})
+
+    def test_a_single_stop_edit_moves_the_transient_and_its_settled_rows(
+        self,
+    ) -> None:
+        """The generator, regenerated with the slow ramp's one stop at
+        260 us: its transient stop and both settled rows move together and
+        nothing else in it does; the other fifteen requests keep their
+        committed bytes."""
+        def stretch_stop(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            script.write_text(
+                script.read_text()
+                + f"\n_unstretched = {self.HELPER}"
+                + "\n\n\ndef "
+                + self.HELPER
+                + "(netlist, step, from_s, to_s, meas, extra=()):\n"
+                f"    if netlist == {self.SLOW_BODY!r}:\n"
+                f"        to_s = {self.PATCHED!r}\n"
+                "    return _unstretched(netlist, step, from_s, to_s, meas, extra)\n"
+                # The script's own ``__main__`` block has already run by the
+                # time the appended lines execute, so the edit runs it again.
+                + "\nmain()\n"
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, stretch_stop)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        moved = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if pathlib.Path(rel).name != self.SLOW:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                moved += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                self.assertEqual(
+                    request["analysis"],
+                    {"kind": "tran", "args": f"100n {self.PATCHED}"},
+                )
+                self.assertEqual(self._window_ends(request), [self.PATCHED] * 2)
+                self.assertEqual(
+                    [_without_window(row) for row in request["measurements"]],
+                    [_without_window(row) for row in before["measurements"]],
+                )
+                self.assertEqual(
+                    {
+                        **request,
+                        "analysis": before["analysis"],
+                        "measurements": before["measurements"],
+                    },
+                    before,
+                )
+        self.assertEqual(moved, 1)
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):

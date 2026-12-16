@@ -173,6 +173,18 @@ def hold_5v(from_s, to_s):
     ]
 
 
+def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
+    """One power-on ramp or stuck-rail hold (issue #972): the transient
+    runs to ``to_s`` and the settled window ``meas`` builds ends at the same
+    ``to_s``, so the two endpoints that must agree -- the plan grades the
+    settled state after the ramp or during the hold -- are one value, not
+    one per builder. ``extra`` rows follow the settled ones."""
+    return base(
+        netlist, {"kind": "tran", "args": f"{step} {to_s}"},
+        meas(from_s, to_s) + list(extra),
+    )
+
+
 def brownout():
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     return [
@@ -282,41 +294,34 @@ def main():
     tran = lambda args: {"kind": "tran", "args": args}  # noqa: E731
     reqs = {
         # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
-        "request-startup-ramp-slow.json": base(
-            "body-startup-ramp-slow.spice", tran("100n 240u"),
-            ramp_slow("220u", "240u"),
+        "request-startup-ramp-slow.json": _ramp_or_hold(
+            "body-startup-ramp-slow.spice", "100n", "220u", "240u", ramp_slow,
         ),
-        "request-startup-ramp-harness.json": base(
-            "body-startup-ramp-harness.spice", tran("10n 60u"),
-            ramp_slow("50u", "60u"),
+        "request-startup-ramp-harness.json": _ramp_or_hold(
+            "body-startup-ramp-harness.spice", "10n", "50u", "60u", ramp_slow,
         ),
         # Fast: no comparator can assert inside the ramp's own sub-us window
         # crossing, so a no-crossing .meas would read as a false error; the
         # settled end state is graded instead (plan states this per rate).
-        "request-startup-ramp-fast.json": base(
-            "body-startup-ramp-fast.spice", tran("1n 60u"),
-            _settled("50u", "60u"),
+        "request-startup-ramp-fast.json": _ramp_or_hold(
+            "body-startup-ramp-fast.spice", "1n", "50u", "60u", _settled,
         ),
-        "request-startup-ramp-vfast.json": base(
-            "body-startup-ramp-vfast.spice", tran("0.1n 20u"),
-            _settled("18u", "20u"),
+        "request-startup-ramp-vfast.json": _ramp_or_hold(
+            "body-startup-ramp-vfast.spice", "0.1n", "18u", "20u", _settled,
         ),
-        "request-startup-ramp-1ns.json": base(
-            "body-startup-ramp-1ns.spice", tran("0.1n 40u"),
-            _settled("30u", "40u") + [_t_alive()],
+        "request-startup-ramp-1ns.json": _ramp_or_hold(
+            "body-startup-ramp-1ns.spice", "0.1n", "30u", "40u", _settled,
+            [_t_alive()],
         ),
         # Stuck rails: the dynamic form of 0024's settled table.
-        "request-startup-hold-2v0.json": base(
-            "body-startup-hold-2v0.spice", tran("10n 220u"),
-            hold_below("120u", "220u"),
+        "request-startup-hold-2v0.json": _ramp_or_hold(
+            "body-startup-hold-2v0.spice", "10n", "120u", "220u", hold_below,
         ),
-        "request-startup-hold-3v0.json": base(
-            "body-startup-hold-3v0.spice", tran("10n 220u"),
-            hold_below("120u", "220u"),
+        "request-startup-hold-3v0.json": _ramp_or_hold(
+            "body-startup-hold-3v0.spice", "10n", "120u", "220u", hold_below,
         ),
-        "request-startup-hold-5v0.json": base(
-            "body-startup-hold-5v0.spice", tran("10n 220u"),
-            hold_5v("120u", "220u"),
+        "request-startup-hold-5v0.json": _ramp_or_hold(
+            "body-startup-hold-5v0.spice", "10n", "120u", "220u", hold_5v,
         ),
         # Brown-out and re-ramp from a partially discharged rail.
         "request-startup-brownout.json": base(
