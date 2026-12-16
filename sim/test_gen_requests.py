@@ -2912,20 +2912,28 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
                 )
 
     def test_a_shared_step_edit_moves_the_pair_alone(self) -> None:
-        """The generator, regenerated with the pair's step at 5 ns: the case
+        """The generator, run once under the pair's step at 5 ns: the case
         and the control move in ``analysis`` alone, and the other fourteen
-        requests keep their committed bytes."""
-        def append_step(tmp: pathlib.Path) -> None:
+        requests keep their committed bytes.
+
+        Issue #976: the override is installed above the script's entry-point
+        guard, so the sandbox launcher's one run is the edited one and every
+        request read back was written by it. Appended below the guard with a
+        second ``main()``, it ran after the normal entry point had already
+        written all sixteen requests, and a request the edited run dropped
+        passed the file-set check and the byte comparison on the first run's
+        file."""
+        def install_step(tmp: pathlib.Path) -> None:
             script = tmp / self.GENERATOR
+            head, guard = script.read_text().split(
+                '\nif __name__ == "__main__":\n', 1
+            )
             script.write_text(
-                script.read_text()
-                + f"\n{self.STEP} = {self.PATCHED!r}\n"
-                # The script's own ``__main__`` block has already run by the
-                # time the appended lines execute, so the edit runs it again.
-                + "\nmain()\n"
+                f"{head}\n{self.STEP} = {self.PATCHED!r}\n\n\n"
+                '\nif __name__ == "__main__":\n' + guard
             )
 
-        tmp = _run_in_sandbox(self, self.GENERATOR, append_step)
+        tmp = _run_in_sandbox(self, self.GENERATOR, install_step)
         written = sorted(
             path.relative_to(tmp).as_posix()
             for path in (tmp / self.DIRECTORY).rglob("request-*.json")
