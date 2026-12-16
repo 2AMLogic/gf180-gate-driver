@@ -5,12 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-16T19:41:35Z (snapshot; compare against live labels)_
+_Generated: 2026-12-16T20:57:29Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#965**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -40,19 +40,21 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#975**: Render UVLO record waveforms from the standalone stimulus settings
+- **#976**: Generate startup requests once under the dead-init step edit
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
+- **#977**: refactor(sim): define UVLO trip stimuli once for decks and record
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#965**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -70,7 +72,7 @@ Issues carrying `loom:curated`.
 - **#955**: Check UVLO study trip parity without a second JSON renderer *(hermit)* *(held)*
 - **#956**: Verify the drive transient parser in emitted requests *(hermit)* *(held)*
 - **#959**: Compare post-layout drive requests without a second JSON formatter *(hermit)* *(held)*
-- **#966**: Share the generator import walk used to write and verify layout provenance *(hermit)*
+- **#969**: Skip the discarded SPICE file in post-layout RC extraction *(hermit)* *(held)*
 
 ## Epics
 
@@ -80,14 +82,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 0 |
+| PRs awaiting review | 2 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 1 |
 | Architect / Hermit proposals | 9 |
 | Active epics | 0 |
