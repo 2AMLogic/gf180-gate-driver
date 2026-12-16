@@ -3019,24 +3019,32 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
     def test_a_single_stop_edit_moves_the_transient_and_its_settled_rows(
         self,
     ) -> None:
-        """The generator, regenerated with the slow ramp's one stop at
+        """The generator, run once with the slow ramp's one stop at
         260 us: its transient stop and both settled rows move together and
         nothing else in it does; the other fifteen requests keep their
-        committed bytes."""
+        committed bytes.
+
+        Issue #980: the override is installed above the script's entry-point
+        guard, so the sandbox launcher's one run is the edited one and every
+        request read back was written by it. Appended below the guard with a
+        second ``main()``, it ran after the normal entry point had already
+        written all sixteen requests, and a request the edited run dropped
+        passed the file-set check and the byte comparison on the first run's
+        file."""
         def stretch_stop(tmp: pathlib.Path) -> None:
             script = tmp / self.GENERATOR
+            head, guard = script.read_text().split(
+                '\nif __name__ == "__main__":\n', 1
+            )
             script.write_text(
-                script.read_text()
-                + f"\n_unstretched = {self.HELPER}"
+                f"{head}\n_unstretched = {self.HELPER}"
                 + "\n\n\ndef "
                 + self.HELPER
                 + "(netlist, step, from_s, to_s, meas, extra=()):\n"
                 f"    if netlist == {self.SLOW_BODY!r}:\n"
                 f"        to_s = {self.PATCHED!r}\n"
-                "    return _unstretched(netlist, step, from_s, to_s, meas, extra)\n"
-                # The script's own ``__main__`` block has already run by the
-                # time the appended lines execute, so the edit runs it again.
-                + "\nmain()\n"
+                "    return _unstretched(netlist, step, from_s, to_s, meas, extra)\n\n"
+                '\nif __name__ == "__main__":\n' + guard
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, stretch_stop)
