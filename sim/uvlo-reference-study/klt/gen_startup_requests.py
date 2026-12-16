@@ -173,6 +173,10 @@ def hold_5v(from_s, to_s):
     ]
 
 
+def tran(args):
+    return {"kind": "tran", "args": args}
+
+
 def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
     """One power-on ramp or stuck-rail hold (issue #972): the transient
     runs to ``to_s`` and the settled window ``meas`` builds ends at the same
@@ -180,7 +184,7 @@ def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
     settled state after the ramp or during the hold -- are one value, not
     one per builder. ``extra`` rows follow the settled ones."""
     return base(
-        netlist, {"kind": "tran", "args": f"{step} {to_s}"},
+        netlist, tran(f"{step} {to_s}"),
         meas(from_s, to_s) + list(extra),
     )
 
@@ -291,7 +295,6 @@ def trip_mc0(netlist):
 
 
 def main():
-    tran = lambda args: {"kind": "tran", "args": args}  # noqa: E731
     reqs = {
         # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
         "request-startup-ramp-slow.json": _ramp_or_hold(

@@ -3053,10 +3053,17 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
                     {"kind": "tran", "args": f"100n {self.PATCHED}"},
                 )
                 self.assertEqual(self._window_ends(request), [self.PATCHED] * 2)
-                self.assertEqual(
-                    [_without_window(row) for row in request["measurements"]],
-                    [_without_window(row) for row in before["measurements"]],
-                )
+                original_stop = before["analysis"]["args"].split()[1]
+                expected_measurements = [
+                    {
+                        **row,
+                        "spice": row["spice"].replace(
+                            f" TO={original_stop}", f" TO={self.PATCHED}"
+                        ),
+                    }
+                    for row in before["measurements"]
+                ]
+                self.assertEqual(request["measurements"], expected_measurements)
                 self.assertEqual(
                     {
                         **request,
