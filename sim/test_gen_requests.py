@@ -1001,6 +1001,13 @@ def _load_run_uvlo_trip():
     )
 
 
+def _committed_uvlo_dut() -> str:
+    """``design/netlist/uvlo.spice`` as the standalone runner read it on
+    every render before #983: ``Path.read_text`` of the live file."""
+    netlist = SIM.parent / "design" / "netlist" / "uvlo.spice"
+    return netlist.read_text(encoding="utf-8")
+
+
 def _load_harness_uvlo_limits():
     return _load_harness("uvlo_limits")
 
@@ -1987,7 +1994,11 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
         sandbox in-process would still bind the real ``harness.corners`` and
         read the committed axes -- the sandbox edit would never reach it.
         The driver puts the sandbox first on ``sys.path``, replaces
-        ``campaign.run_device_main`` and calls the runner's ``main()``.
+        ``campaign.run_device_main`` and calls the runner's ``main()``. It
+        also points the runner's ``DUT`` at a scratch netlist inside the
+        sandbox: ``main()`` reads the DUT once before it hands the axes over
+        (#983), and the sandbox is ``sim/`` itself, so the path the runner
+        resolves from its own place lies outside it.
         """
         driver = """
 import importlib.util
@@ -2005,6 +2016,10 @@ spec = importlib.util.spec_from_file_location(
 )
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
+
+dut = sim / "scratch-uvlo.spice"
+dut.write_text("* scratch DUT for the axis check")
+runner.DUT = dut
 
 captured = {}
 
@@ -2555,8 +2570,11 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
     @staticmethod
     def _decks(module) -> dict:
-        """Both standalone decks ``module`` composes, by tag."""
-        return {tag: getattr(module, f"_{tag}_deck")() for tag in ("hysteresis", "response")}
+        """Both standalone decks ``module`` composes from the committed DUT, by tag."""
+        dut = _committed_uvlo_dut()
+        return {
+            tag: getattr(module, f"_{tag}_deck")(dut) for tag in ("hysteresis", "response")
+        }
 
     def test_committed_bytes_carry_the_shared_arguments(self) -> None:
         """What stands today: each deck's one ``tran`` line and the six
@@ -3385,9 +3403,10 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
             model_lib="/pdk/sm141064.ngspice",
         )
         with mock.patch.object(self.script, "_run_ngspice", fake_run_ngspice):
+            dut = _committed_uvlo_dut()
             for tag, deck in (
-                ("hysteresis", self.script._hysteresis_deck()),
-                ("response", self.script._response_deck()),
+                ("hysteresis", self.script._hysteresis_deck(dut)),
+                ("response", self.script._response_deck(dut)),
             ):
                 self.script._run_corner(deck, pdk, "typical", 27.0, tag)
         return decks
@@ -3528,9 +3547,10 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
         """The hysteresis deck, the response deck and the record ``script`` renders."""
         s = self.script if script is None else script
         body, _ = self._render(script=s)
+        dut = _committed_uvlo_dut()
         return {
-            "hysteresis deck": s._hysteresis_deck(),
-            "response deck": s._response_deck(),
+            "hysteresis deck": s._hysteresis_deck(dut),
+            "response deck": s._response_deck(dut),
             "record": body,
         }
 
@@ -3638,8 +3658,74 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
                 with self.subTest(edge_s=edge_s), mock.patch.object(
                     self.script, "RAMP_EDGE_S", edge_s
                 ):
-                    deck = self.script._hysteresis_deck()
+                    deck = self.script._hysteresis_deck(_committed_uvlo_dut())
                     self.assertEqual(self._line(deck, "tran "), f"tran {expected}")
+
+
+class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):
+    """The standalone UVLO decks are rendered from a DUT text handed to them.
+
+    Issue #983: ``_deck`` read ``design/netlist/uvlo.spice`` itself, so every
+    render was a fresh read of the live file -- once per leg, 30 times a
+    sweep -- and the campaign copied the same live file into the record's
+    snapshot after the grid. ``_deck`` now splices the ``dut`` text it is
+    given, and ``main`` captures that text once, before the first corner.
+
+    What stands: ``_dut_text`` of the committed netlist's bytes is exactly
+    what ``Path.read_text`` made of them, so the body each deck renders for
+    the committed DUT is byte for byte the one the per-leg reads staged --
+    for CRLF and CR line endings too; the DUT sits once, between the OUT
+    boundary condition and the ``.control`` block; and a deck's whole
+    dependence on the DUT is that splice, so rendering from another DUT
+    moves exactly it and nothing else. The sweep-level consequence -- an
+    edit after the first leg reaching neither a deck nor the snapshot -- is
+    ``UvloRunnerFreezesOneDutTests`` in ``test_harness_campaign.py``.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.script = _load_run_uvlo_trip()
+        cls.dut = _committed_uvlo_dut()
+
+    def test_dut_text_is_what_read_text_made_of_the_same_bytes(self) -> None:
+        self.assertEqual(self.script._dut_text(self.script.DUT.read_bytes()), self.dut)
+        for raw in (
+            b"* crlf\n.subckt a\r\nr1 1 0 1k\r\n.ends a\r\n",
+            b"* lone cr\n.subckt a\r\nr1 1 0 1k\rends a\n",
+            b"* nothing to normalize\n.subckt a\n.ends a\n",
+        ):
+            with self.subTest(raw=raw), tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "uvlo.spice"
+                path.write_bytes(raw)
+                self.assertNotIn("\r", self.script._dut_text(raw))
+                self.assertEqual(
+                    self.script._dut_text(raw), path.read_text(encoding="utf-8")
+                )
+
+    def test_each_deck_splices_the_dut_once_right_before_the_control_block(self) -> None:
+        for tag, deck in (
+            ("hysteresis", self.script._hysteresis_deck(self.dut)),
+            ("response", self.script._response_deck(self.dut)),
+        ):
+            with self.subTest(deck=tag):
+                self.assertEqual(deck.count(self.dut), 1)
+                before, after = deck.split(self.dut)
+                self.assertTrue(before.endswith("cload OUT GND_DRV 6f\n"), before)
+                self.assertTrue(after.startswith("\n.control\n"), after)
+
+    def test_the_dut_splice_is_a_deck_s_only_dependence_on_the_dut(self) -> None:
+        """Rendering from another DUT moves exactly the splice: the committed
+        file on disk is not consulted for either rendering."""
+        other = ".subckt scratch_uvlo_for_test\n.ends scratch_uvlo_for_test\n"
+        self.assertNotIn(other, self.dut)
+        for tag, render in (
+            ("hysteresis", self.script._hysteresis_deck),
+            ("response", self.script._response_deck),
+        ):
+            with self.subTest(deck=tag):
+                committed = render(self.dut)
+                self.assertEqual(committed.count(self.dut), 1)
+                self.assertEqual(render(other), committed.replace(self.dut, other))
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
