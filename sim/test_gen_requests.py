@@ -712,6 +712,20 @@ own at 195 us: in each the transient stop and the windowed rows move
 together, nothing else in the request does, and every other request keeps
 its bytes. The #943 class's step edit overrides the step alone.
 
+Issue #991 gave the dead-init settled window one start, as #987 gave it its
+end. ``gen_startup_requests.py`` typed the 150 us start three times inside
+``deadinit()`` -- as the core-alive average's, the 2 V pair's below-window
+checks' and the 5 V case's report-only lockout row's -- so an edit to one
+copy and a regeneration left the rows of a request reading different
+portions of the settling trace with every test green, the byte comparison
+holding each request to what its generator writes today. Every settled row
+``deadinit()`` builds reads ``DEADINIT_SETTLED_START`` now.
+``StartupDeadInitRunsShareOneSettledStart`` reads the parity off the
+committed three -- every windowed row of every one starts at the same value
+-- and regenerates in a sandbox with the shared start at 160 us: all eight
+windowed rows move, their ends and the transients stay, nothing else in the
+three requests changes, and the other thirteen requests keep their bytes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1091,6 +1105,15 @@ def _window_ends(request: dict) -> list[str]:
     """The ``TO=`` end of every windowed row of a request, in row order."""
     return [
         window.split("TO=")[1]
+        for row in request["measurements"]
+        for window in _WINDOW.findall(row["spice"])
+    ]
+
+
+def _window_starts(request: dict) -> list[str]:
+    """The ``FROM=`` start of every windowed row of a request, in row order."""
+    return [
+        window.split("FROM=")[1].partition(" TO=")[0]
         for row in request["measurements"]
         for window in _WINDOW.findall(row["spice"])
     ]
@@ -3290,6 +3313,113 @@ class StartupDeadInitRunsShareOneStop(unittest.TestCase):
             (self.FIVE_VOLT,),
             self.PATCHED_FIVE_VOLT,
         )
+
+
+class StartupDeadInitRunsShareOneSettledStart(unittest.TestCase):
+    """Every settled row of every dead-init run starts at the one start.
+
+    Issue #991: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    the 150 us start of the dead-init settled window three times inside
+    ``deadinit()`` -- as the core-alive average's ``FROM=``, as the 2 V
+    pair's below-window checks' and as the 5 V case's report-only lockout
+    row's -- and the byte comparison above holds each request to what its
+    generator writes today, so an edit to one copy and a regeneration left
+    the rows of a request reading different portions of the settling trace
+    with every test green. #987 tied each window's end to its own transient
+    stop; the start is the one ``DEADINIT_SETTLED_START`` now, read by every
+    windowed row ``deadinit()`` builds.
+
+    On the pattern of #987's class: the parity off the committed requests,
+    which survives a deliberate re-pin, and an edit of the one start in a
+    sandbox, which the bytes cannot show. The brownout's windows (#986,
+    #990) are another stimulus's and are not read here.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    CASE = "request-startup-deadinit-2v0.json"
+    CONTROL = "request-startup-deadinit-2v0-nokick.json"
+    PAIR = (CASE, CONTROL)
+    FIVE_VOLT = "request-startup-deadinit-5v0.json"
+    RUNS = PAIR + (FIVE_VOLT,)
+    START = "DEADINIT_SETTLED_START"
+    # The edit is the issue's own: the shared start, 150 us -> 160 us.
+    PATCHED = "160u"
+
+    def test_every_settled_row_starts_at_one_value(self) -> None:
+        """Off the committed files: each of the three carries windowed rows
+        -- the pair's three each and the 5 V case's two, eight in all -- and
+        every one of them, across the three requests alike, starts at the
+        same value."""
+        starts = []
+        for name in self.RUNS:
+            with self.subTest(request=name):
+                request = json.loads((STARTUP_KLT / name).read_text())
+                found = _window_starts(request)
+                self.assertTrue(found, f"{name} carries no settled window")
+                starts += found
+        self.assertEqual(len(set(starts)), 1, starts)
+
+    def test_a_shared_start_edit_moves_every_windowed_row(self) -> None:
+        """The generator, run once with the shared start at 160 us: every
+        windowed row of the three -- the pair's three each and the 5 V
+        case's two -- now starts at 160 us, its end, the transient and the
+        unwindowed ``t_alive`` crossing where they were, and nothing else in
+        the three changes; the other thirteen requests keep their committed
+        bytes.
+
+        Issue #976: the override is installed above the script's entry-point
+        guard, so the sandbox launcher's one run is the edited one and every
+        request read back was written by it."""
+
+        def install_start(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            head, guard = script.read_text().split(
+                '\nif __name__ == "__main__":\n', 1
+            )
+            script.write_text(
+                f"{head}\n{self.START} = {self.PATCHED!r}\n\n"
+                '\nif __name__ == "__main__":\n' + guard
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, install_start)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        seen = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if pathlib.Path(rel).name not in self.RUNS:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                seen += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                starts = _window_starts(before)
+                self.assertTrue(starts, rel)
+                (original_start,) = set(starts)
+                self.assertEqual(_window_starts(request), [self.PATCHED] * len(starts))
+                self.assertEqual(_window_ends(request), _window_ends(before))
+                self.assertEqual(
+                    request["measurements"],
+                    [
+                        {
+                            **row,
+                            "spice": row["spice"].replace(
+                                f" FROM={original_start}", f" FROM={self.PATCHED}"
+                            ),
+                        }
+                        for row in before["measurements"]
+                    ],
+                )
+                self.assertEqual(
+                    {**request, "measurements": before["measurements"]}, before
+                )
+        self.assertEqual(seen, len(self.RUNS))
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
