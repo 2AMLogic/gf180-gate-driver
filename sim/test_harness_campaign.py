@@ -52,6 +52,7 @@ from harness import corners as corners_mod  # noqa: E402
 from harness import montecarlo as harness_montecarlo  # noqa: E402
 from harness import report as harness_report  # noqa: E402
 from harness import runner as harness_runner  # noqa: E402
+from harness import script_helpers  # noqa: E402
 from harness.corners import CORNERS, PvtPoint, Rail  # noqa: E402
 from harness.montecarlo import CONTROL_SAMPLE, MismatchSample, sample_seed  # noqa: E402
 from harness.pdk import Pdk  # noqa: E402
@@ -101,64 +102,6 @@ def _outcome(values, control=5.0, baseline=5.0, statuses=None) -> campaign.Point
         for i, (v, status) in enumerate(zip(values, statuses))
     ]
     return campaign.PointOutcome(_POINT, _result(_POINT, baseline), controls, samples)
-
-
-# Bound figures an editor might re-type into `build_record_body` prose (issue
-# #520): the positive `≤ <n> mV` shape (the `:.0f` on `EXCEPTION*_BOUND_V *
-# 1000` form #509 established) and the negative `−<n>.mmm mV` margin shape
-# (U+2212 minus, `:.3f`, same source). Value-agnostic on purpose: a decision
-# record that re-ratifies a bound must not also require remembering to widen
-# this guard.
-_BOUND_PROSE_LITERALS = (
-    re.compile(r"(?:≤|<=)\s*\d"),
-    re.compile(r"−\d+\.\d{3}\s*mV"),
-)
-
-# f-strings inside `build_record_body` whose bound prose #509's curation
-# ratified to stay literal: the **Claim** paragraph (one per runner) and inb's
-# `over_rail` glossary footnote. A constant part containing any of these
-# anchors exempts its whole f-string; plain non-f strings, table headers and
-# docstrings are not f-strings and are never scanned.
-_RATIFIED_BOUND_PROSE_ANCHORS = (
-    "**Claim**",
-    "`over_rail` is the measured peak minus",
-)
-
-
-def _fstring_bound_prose_violations(dirname, filename):
-    """Literal bound figures re-typed into ``build_record_body`` f-strings.
-
-    Source-level guard (issue #520): the goldens compare *output*, so an edit
-    that re-types ``≤ {EXCEPTION*_BOUND_V * 1000:.0f} mV`` back into a literal
-    renders byte-identical prose and still passes them -- the blind spot
-    #464's family-name guard covers, one interpolation layer over. Returns
-    ``(line, excerpt)`` pairs for every f-string constant part under
-    ``build_record_body`` matching a re-typed bound shape.
-    """
-    path = SIM_DIR / dirname / filename
-    source = path.read_text()
-    fn = next(
-        node for node in ast.parse(source).body
-        if isinstance(node, ast.FunctionDef) and node.name == "build_record_body"
-    )
-    violations = []
-    for node in ast.walk(fn):
-        if not isinstance(node, ast.JoinedStr):
-            continue
-        constants = [
-            part.value for part in node.values
-            if isinstance(part, ast.Constant) and isinstance(part.value, str)
-        ]
-        if any(
-            anchor in text
-            for text in constants
-            for anchor in _RATIFIED_BOUND_PROSE_ANCHORS
-        ):
-            continue
-        for text in constants:
-            if any(pattern.search(text) for pattern in _BOUND_PROSE_LITERALS):
-                violations.append((node.lineno, text.strip()))
-    return violations
 
 
 class StubRunner:
@@ -968,47 +911,6 @@ class RecordBodyGoldenTests(unittest.TestCase):
             "from the families a run perturbs.",
         )
 
-    def test_indrv_build_record_body_interpolates_the_exception_bound(self):
-        # Source-level guard (issue #520): #509 interpolated the Exception 2/3
-        # bounds out of this runner's record prose, and the goldens cannot
-        # catch an edit that re-types a literal -- it renders identical bytes
-        # and still passes them. Same reasoning as the family-name guard
-        # above, one interpolation layer over.
-        self.assertEqual(
-            [],
-            _fstring_bound_prose_violations(
-                "gate-driver-indrv-mismatch", "run_indrv_mismatch.py"
-            ),
-            "a bound figure is re-typed as a literal in an indrv "
-            "build_record_body f-string; interpolate EXCEPTION1/2/3_BOUND_V "
-            "from sim/harness/script_helpers.py instead (#509)",
-        )
-
-    def test_inb_build_record_body_interpolates_the_exception_bound(self):
-        # As above, for the inb runner's Exception 1 bound prose (#520).
-        self.assertEqual(
-            [],
-            _fstring_bound_prose_violations(
-                "level-shifter-inb-mismatch", "run_inb_mismatch.py"
-            ),
-            "a bound figure is re-typed as a literal in an inb "
-            "build_record_body f-string; interpolate EXCEPTION1_BOUND_V from "
-            "sim/harness/script_helpers.py instead (#509)",
-        )
-
-    def test_output_stage_build_record_body_interpolates_the_exception_bound(self):
-        # As above, for the output-stage runner's Exception 2 bound prose
-        # (#520).
-        self.assertEqual(
-            [],
-            _fstring_bound_prose_violations(
-                "output-stage-taper-mismatch", "run_output_stage_mismatch.py"
-            ),
-            "a bound figure is re-typed as a literal in an output-stage "
-            "build_record_body f-string; interpolate EXCEPTION2_BOUND_V from "
-            "sim/harness/script_helpers.py instead (#509)",
-        )
-
     # Issue #725: each transient runner's verdict sentence typed "inside ...
     # with N mV of the bound still unspent" next to a verdict word computed
     # from `within`, so an over-bound draw read "FAIL ... inside the bound".
@@ -1044,6 +946,78 @@ class RecordBodyGoldenTests(unittest.TestCase):
             "indrv", "indrv_max_v"
         )
         self.assertNotIn("absorbs", text)
+
+
+class ExceptionBoundRenderTests(unittest.TestCase):
+    """The mismatch runners' record prose follows the configured exception
+    bound (issue #520, re-worked by #878).
+
+    #509 replaced the `≤ <n> mV` ceilings and `−<n>.mmm mV` margin thresholds
+    re-typed into the runners' `build_record_body` prose with interpolations
+    of the shared `EXCEPTION*_BOUND_V` constants in
+    ``sim/harness/script_helpers.py``. The goldens in
+    ``RecordBodyGoldenTests`` compare *output*, so an edit that re-types one
+    of those interpolations back into its default literal renders the same
+    bytes and passes them.
+
+    #520 closed that blind spot by scanning the runners' source for the
+    literal shapes, which also flagged prose #509 had deliberately left
+    literal. These tests instead render the PDK-free fixtures with the bound
+    patched to a non-default value and read the figures off each live-bound
+    line: a re-typed literal keeps the default figure and fails here, while a
+    byte-preserving edit to literal prose changes no output and passes. The
+    default renders, literal prose included, stay pinned by the goldens.
+
+    ``LIVE_BOUND_LINES`` is one row per line #509 interpolated: the runner,
+    the opening of the line, and whether it also carries the signed margin
+    threshold (``inb`` states its bound as an over-rail ceiling only, and
+    ``indrv``'s spread line carries the ceiling only). Each varied limit sits
+    close enough to its default that every verdict stays on the branch the
+    default render takes, so only the bound prose moves.
+    """
+
+    BOUND_MV = {"inb": 44, "taper": 185, "indrv": 12}
+
+    BOUND_NAME = {
+        "inb": "EXCEPTION1_BOUND_V",
+        "taper": "EXCEPTION2_BOUND_V",
+        "indrv": "EXCEPTION3_BOUND_V",
+    }
+
+    LIVE_BOUND_LINES = (
+        ("inb", "**Overall:", False),
+        ("inb", "**Worst draw vs. the ratified bound**", False),
+        ("taper", "**Overall:", True),
+        ("taper", "**Worst draw vs. the ratified bound**", True),
+        ("indrv", "**Spread**", False),
+        ("indrv", "**Overall:", True),
+        ("indrv", "**Worst draw vs. the ratified bound**", True),
+    )
+
+    def _render_with_bound_mv(self, key, bound_mv):
+        """`fixture.render(key, "clean", False)` under a patched shared bound.
+
+        `fixture.render` loads a fresh runner module on every call, and each
+        runner aliases its `EXCEPTION*_BOUND_V` from `script_helpers` at
+        import, so the patch reaches the record prose through the runner's
+        own name.
+        """
+        with mock.patch.object(script_helpers, self.BOUND_NAME[key], bound_mv / 1000):
+            return fixture.render(key, "clean", False)
+
+    def test_live_bound_lines_follow_the_configured_exception_bound(self):
+        for key, opening, has_threshold in self.LIVE_BOUND_LINES:
+            with self.subTest(runner=key, line=opening):
+                bound_mv = self.BOUND_MV[key]
+                default_mv = getattr(script_helpers, self.BOUND_NAME[key]) * 1000
+                text = self._render_with_bound_mv(key, bound_mv)
+                lines = [line for line in text.splitlines() if opening in line]
+                self.assertEqual(len(lines), 1, f"expected exactly one {opening!r} line")
+                self.assertIn(f"≤ {bound_mv} mV", lines[0])
+                self.assertNotIn(f"≤ {default_mv:.0f} mV", lines[0])
+                if has_threshold:
+                    self.assertIn(f"−{bound_mv:.3f} mV", lines[0])
+                    self.assertNotIn(f"−{default_mv:.3f} mV", lines[0])
 
 
 class RonwNoConvergedDrawTests(unittest.TestCase):
