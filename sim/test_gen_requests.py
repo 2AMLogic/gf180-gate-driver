@@ -634,11 +634,10 @@ arguments -- beside the stop time and the five cards, and holds each
 request's `wave` ``analysis`` to ``20p 250n 0``: either import style reaches
 the wrapper, a private copy of the parser does not, and the one generator
 run carries it. The sandbox's parser is restored with its manifest before
-the byte comparison. The #781 class, left with no test, is the
-``OxideTransientEdit`` fixture -- its ``COMMITTED``, ``MOVED`` and
-``_lengthen``, as ``DriveTransientEdit``'s for the drive manifests (#942) --
-that the #789 class and ``GeneratorsRejectMalformedTransientCommands`` stand
-on; the dedicated in-process generator loader went with the identity check.
+the byte comparison. The #789 class and
+``GeneratorsRejectMalformedTransientCommands`` share the #781 manifest edit
+through the ``OxideTransientEdit`` fixture. The dedicated in-process
+generator loader went with the identity check.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -4628,11 +4627,8 @@ class OxideTransientEdit:
     """The oxide-safety manifest's transient edit (#781), one definition for
     the classes that apply it.
 
-    ``COMMITTED`` is the one ``tran`` line the manifest carries and ``MOVED``
-    the ``analysis`` the requests hold once ``_lengthen`` has swapped it,
-    through ``_restated`` -- ``EditedManifestSandbox``'s, which every class
-    standing here stands on too -- a restatement that insists on finding
-    that line exactly once: the sweep's stop time, 200 ns -> 250 ns.
+    ``_lengthen`` uses ``_restated`` to find the manifest's ``COMMITTED``
+    command exactly once and extend its stop time from 200 ns to 250 ns.
     ``_wave`` reads the step the edit moves back off a request; ``SLUG``,
     ``GENERATOR`` and ``KLT`` name the generator whose manifest carries the
     line. ``GeneratorsRejectMalformedTransientCommands`` (#938) restates the
@@ -4648,7 +4644,6 @@ class OxideTransientEdit:
     GENERATOR = f"{SLUG}/klt/gen_requests.py"
     KLT = f"{SLUG}/klt"
     COMMITTED = "tran 20p 200n"
-    MOVED = {"kind": "tran", "args": "20p 250n"}
 
     @staticmethod
     def _wave(request: dict) -> dict:
@@ -5307,10 +5302,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     """
 
     DUTS = ("norcx", "rc")
-    #: The `wave` step's ``analysis`` under the combined run's edits:
-    #: ``MOVED``, the lengthened command, with the zero start time the
-    #: sandbox wrapper (:meth:`_wrap_parser`) appends to the shared
-    #: parser's result -- typed out on purpose, as ``CARDS`` is.
+    #: The edited manifest supplies the stop time. The sandbox's parser
+    #: wrapper supplies the zero start time.
     WRAPPED = {"kind": "tran", "args": "20p 250n 0"}
     #: The five cards, as (step name, committed manifest command, moved
     #: manifest command, the card the moved command renders), typed out on
@@ -5427,8 +5420,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         the RC request is read back for its `wave` step's ``analysis`` and
         for its five cards on their own, two output fields -- ``WRAPPED``
         being the lengthened command, so the manifest edit reached it, with
-        the zero start time, so the shared parser produced it, where a copy
-        of the parser in the generator leaves ``MOVED`` -- and then held
+        the zero start time, so the shared parser produced it -- and then held
         whole to its committed document under those edits, so a corner, a
         bound, the ``wave.hi / wave.drv`` ratios or any other request field
         that moved besides them fails here. Restoring the manifest and the
