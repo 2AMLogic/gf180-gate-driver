@@ -1131,6 +1131,20 @@ STARTUP_BELOW_WINDOW_REQUESTS = {
     "request-startup-deadinit-2v0-nokick.json",
 }
 
+# The startup stimuli that report the settled lockout average (issue #999):
+# the five power-on ramps, which grade it as the released end state, and the
+# 5.0 V dead-init case, which grades only the restart and reports it.
+STARTUP_RAMP_REQUESTS = {
+    "request-startup-ramp-slow.json",
+    "request-startup-ramp-harness.json",
+    "request-startup-ramp-fast.json",
+    "request-startup-ramp-vfast.json",
+    "request-startup-ramp-1ns.json",
+}
+STARTUP_LOCKOUT_SETTLED_REQUESTS = STARTUP_RAMP_REQUESTS | {
+    "request-startup-deadinit-5v0.json",
+}
+
 
 def _without_window(row: dict) -> dict:
     """A measurement row with its observation window blanked, so two rows
@@ -3031,17 +3045,19 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
 
     ``uvlo-reference-study/klt/gen_startup_requests.py`` builds the settled
     core-alive row (``nvref_settled``) and the below-window output checks
-    (``lockout_min``, ``out_max``) from one helper each (issue #737), so an
-    edit to a shared expression or its metadata reaches every stimulus that
-    carries the row -- the graded dead-init case and its MKICK-deleted
-    negative control included, not just the stuck-rail holds. The
-    byte-for-byte pin above holds that only while the committed bytes stand
-    still; this reads the parity off the committed requests, so it survives
-    a deliberate re-pin.
+    (``lockout_min``, ``out_max``) from one helper each (issue #737), and the
+    settled lockout average (``lockout_settled``) from one card that takes
+    the caller's grade (issue #999), so an edit to a shared expression or
+    its metadata reaches every stimulus that carries the row -- the graded
+    dead-init case and its MKICK-deleted negative control included, not just
+    the stuck-rail holds. The byte-for-byte pin above holds that only while
+    the committed bytes stand still; this reads the parity off the committed
+    requests, so it survives a deliberate re-pin.
     """
 
     @classmethod
     def setUpClass(cls) -> None:
+        cls.levels = _load_harness_uvlo_levels()
         cls.startup = {
             path.name: json.loads(path.read_text())
             for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
@@ -3079,6 +3095,35 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
             for request in sorted(carrying):
                 self.assertEqual(len(rows[request]), 1, (name, request))
                 self.assertEqual(rows[request][0], reference, (name, request))
+
+    def test_the_settled_lockout_average_is_one_definition(self) -> None:
+        """The five ramps and the 5 V dead-init case carry exactly one row
+        each, the same card but for the window, and no other stimulus
+        carries it. The grade is asserted apart from the card (issue #999):
+        the ramps' reading is the released-state check -- one maximum limit
+        at the lockout level, on the ``uvlo`` row -- and the 5 V dead-init
+        reading carries neither, reported alone."""
+        rows = self._rows_named("lockout_settled")
+        carrying = {request for request, found in rows.items() if found}
+        self.assertEqual(carrying, STARTUP_LOCKOUT_SETTLED_REQUESTS)
+        for request in sorted(carrying):
+            self.assertEqual(len(rows[request]), 1, request)
+        ramp = rows["request-startup-ramp-slow.json"][0]
+        for request in sorted(carrying):
+            self.assertEqual(rows[request][0]["spice"], ramp["spice"], request)
+
+        for request in sorted(STARTUP_RAMP_REQUESTS):
+            self.assertEqual(rows[request][0], ramp, request)
+        self.assertEqual(ramp["spec_row"], "uvlo")
+        self.assertEqual(ramp["limits"], {"max": self.levels.LOCKOUT_LEVEL_V})
+        self.assertEqual(
+            rows["request-startup-deadinit-5v0.json"][0],
+            {
+                key: value
+                for key, value in ramp.items()
+                if key not in ("limits", "spec_row")
+            },
+        )
 
 
 class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
