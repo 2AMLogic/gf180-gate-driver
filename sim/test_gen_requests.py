@@ -130,7 +130,8 @@ facet that lengthened its local sweep went on submitting 700 ns requests and no
 comparison could see it. ``harness/klt_drive.py`` now translates the manifest's
 single ``tran`` command into the request's ``analysis``, and a fifth drive test
 class edits a sandbox manifest's stop time, regenerates, and reads ``analysis``
-back off every drive request, the attribution controls included, and fails
+back off the requests -- every drive request and the attribution controls
+through the #784 class's combined runs, since #913 and #925 -- and fails
 generation on a manifest with no, a bare, or two ``tran`` commands.
 
 Issue #766 did the same for the one sweep the #731 work left restated: the
@@ -179,16 +180,10 @@ and ``gen_attribution_requests.py`` imported the builder and the probe filter
 from that CLI out of the script directory, so the #424 breakage was one item-5
 signature change away from repeating, and the byte comparison's sandbox
 copied the CLI in as its last sibling exception. The schematic request builder
-and the PEX probe filter now live in ``harness/klt_drive.py``
-(``schematic_request``, ``pex_measurements``); all three CLIs import them
-directly and pass the schematic bench's manifest, the sibling allowlist is
-gone, and ``SchematicDriveGeneratorsShareTheHarnessBuilder`` pins what the
-bytes cannot show: the CLIs bind the shared helpers and none imports the
-item-5 CLI, every committed schematic request is the shared builder over its
-corners, and that the attribution entry point regenerates from a tree holding
-no item-5 CLI. The PEX entry point's own run from such a tree is the byte
-comparison's (issue #783), from a sandbox holding the harness, its manifest
-and the PEX script alone.
+(``schematic_request``) and PEX probe filter (``pex_measurements``) now live
+in ``harness/klt_drive.py``. The committed-byte comparison runs the PEX
+generator with its harness and manifest in a sandbox without the item-5 CLI
+(#783).
 
 Issue #781 did the same for the oxide-safety requests' `wave` step, the one
 transient command #761 left typed out: the step-based facet takes its
@@ -196,10 +191,12 @@ transient command #761 left typed out: the step-based facet takes its
 facet's own manifest carried that command as the one ``analyses`` entry the
 harness simulates. The step now takes it through
 ``harness/klt_drive.transient_analysis`` like the drive requests, and
-``OxideSafetyRequestsFollowTheManifestTransientCommand`` edits a sandbox
-manifest's stop time, regenerates, and reads ``analysis`` back off both
-requests' `wave` steps with every other field held where it was, and
-fails generation on a manifest with no, a bare, or two ``tran`` commands.
+``OxideSafetyRequestsFollowTheManifestTransientCommand`` checks that binding
+in process, fails generation on a manifest with no, a bare, or two ``tran``
+commands, and -- since #934, through
+``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run -- edits a
+sandbox manifest's stop time, regenerates, and reads ``analysis`` back off
+both requests' `wave` steps with every other field held where it was.
 
 Issue #789 did the same for the five timing and sample cards of that same
 `wave` step, the measurements #781 left typed out beside its transient: the
@@ -213,8 +210,9 @@ one. The generator now reads each card off its manifest command and renders
 it under the step's name (``hi`` / ``lo`` / ``drv`` for the three samples),
 and ``OxideSafetyRequestsFollowTheManifestMeasCards`` edits all five sandbox
 commands, regenerates, and reads the cards back off both requests with
-every other field held where it was, and fails generation on a card with
-no, two, or not a transient command of its kind behind its name.
+every other field held where it was -- beside the #781 class's stop time in
+one sandbox since #934 -- and fails generation on a card with no, two, or
+not a transient command of its kind behind its name.
 
 Issue #784 did the same for the UVLO probes every drive request with UVLO
 carries. ``harness/klt_drive.uvlo_probes`` typed the three ``FIND`` commands
@@ -227,8 +225,10 @@ pulse. The helper now reads each probe's command through its manifest alias,
 and a seventh drive test class edits a sandbox sample time per bench,
 regenerates, and reads the probes back off the seven shards, the PEX pair,
 the four attribution controls and the four extracted requests with every
-other field identical and the plain drive requests byte-for-byte, and fails
-generation on a probe with no, two, or not a FIND command behind its alias.
+other field identical -- through one sandbox with the #761 class's stop
+time since #925 and the schematic manifest's source-current bound edit
+since #932 -- and fails generation on a probe with no, two, or not a FIND
+command behind its alias.
 
 Issue #792 generated the attribution controls once for the checks that use
 the ordinary checkout.
@@ -277,7 +277,7 @@ that gives each call a fresh mirror with the named manifests edited, and one
 generator invocation with its one success diagnostic. The per-class edits and
 assertions, the two calls that run the attribution CLI itself -- with its
 output-directory argument, from the repo root -- and the byte comparison's
-one-generator sandbox (``_sandbox_scripts``) are where they were.
+one-generator sandbox are where they were.
 
 Issue #800 stood ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686) on
 the same fixture. It had kept its own ``_sandbox``, ``_generate`` and
@@ -339,6 +339,227 @@ graded dead-init) beside the standalone extraction checks and the trip and
 response requests, while keeping the generator's fixed response trigger
 independent.
 
+Issue #829 replaced the last source-shape check in
+``UvloRecordProseRendersTheRatifiedTargets`` with an output one, on the ruling
+#796 and #812 made: the check located the DR-0001 target paragraph by the
+literal assignment ``DR0001_TARGETS_PROSE = (`` and its closing line, so an
+ordinary type annotation on that assignment failed CI while the rendered
+paragraph -- which the byte comparison pins -- was unchanged. The paragraph is
+now rendered by ``run_uvlo_trip.py``'s ``_dr0001_targets_prose()``, the
+function ``build_record`` calls, and the class edits each target on the runner
+and renders again: the rising and hysteresis typicals, either end of both trip
+ranges, and each of the response limit's two occurrences must move their own
+phrase and nothing else. The typical falling trip stays with
+``UvloTypicalFallingTripHasOneDefinition``'s edit of the shared module.
+
+Issue #831 retired the source scan #745's sweep-axis class closed with, on
+the same ruling: it located the literal ``SECTIONS = `` / ``TEMPS = ``
+spelling in two modules and required the right-hand side to name
+``harness/corners.py`` without a digit, and forbade either UVLO generator to
+assign an axis at all. A type annotation on the runner's ``TEMPS`` failed it
+while the value, every deck and every request stayed as they were, and a
+scan keyed on two assignment names cannot see a re-typed axis assigned under
+another name. ``UvloSweepAxesHaveOneDefinition`` now makes the one check
+that can tell an axis *read* off the harness from a re-typed copy that
+agrees with it today: a sandbox harness gets its default temperatures
+replaced and its ordered ``mos`` set reversed, the standalone runner is
+loaded out of that tree with the campaign replaced, both UVLO generators run
+in it, and the runner's two campaign axes and every written request's grid
+are read back -- with the study's explicit ``tt`` / 27 C negative control
+keeping its single point. The identity and equality checks, the
+committed-byte comparison and the other UVLO classes stay, and hold the
+entry points to the one definition.
+
+Issue #836 took the exact assignment match out of the transient class's
+generator edit, on the same ruling. ``_regenerate`` located each constant's
+literal ``NAME: str = "value"`` in the sandbox copy of
+``harness/uvlo_transient.py`` and required it exactly once, so switching the
+trip constant to single quotes failed the generator regression before either
+generator ran, while no deck or request moved. It now appends the two
+overrides to that copy, as ``UvloTypicalFallingTripHasOneDefinition`` appends
+its ``FALLING_TYP``, and reads the same twenty requests back: the five trip
+and one response requests move in ``analysis.args`` alone, the twelve startup
+and two rail requests keep their bytes.
+
+Issue #840 took the exact source match out of the two harness-grid edits, on
+the same ruling. ``UvloSweepAxesHaveOneDefinition`` and
+``UnshardedDriveRequestsFollowTheHarnessGrid`` each located the literal
+``(-40.0, 27.0, 125.0)`` and ``"mos": (...)`` text in the sandbox copy of
+``harness/corners.py`` and required each exactly once, so switching the MOS
+table to single quotes failed both fixtures before either exercised a
+consumer, while no request moved. Both now append their edited axes to that
+copy, as ``UvloTypicalFallingTripHasOneDefinition`` appends its
+``FALLING_TYP``, and read the same axes back: the runner's campaign axes and
+every UVLO request's grid, and every unsharded request's process,
+temperature and supply axes.
+
+Issue #824 retired the two structural tests that #760's drive class opened
+with, on the operator's ruling: that both post-layout CLIs bind
+``write_requests`` -- and the with-UVLO CLI its ``uvlo_probes`` -- as the
+shared module's own objects, and that neither CLI's source defines a
+``measurements`` / ``request`` / ``write_requests`` function or mentions
+``importlib``. A with-UVLO CLI that imported the harness by name and
+delegated through a forwarding function reproduced every request byte yet
+failed both. The isolated CLI regeneration already refuses a CLI that
+reaches for its sibling's script, the builder comparison holds every
+committed request to ``harness.klt_drive.request()`` byte for byte, the
+probe order and bounds check holds the with-UVLO rows to their manifest,
+and ``PostlayoutDriveClisReadTheirManifestOnce`` (#793) fails a second
+manifest read; the class's in-process CLI loader went with the two tests.
+
+After #832, ``SchematicDriveGeneratorsShareTheHarnessBuilder`` compares the
+seven committed item-5 shards and both PEX requests with the shared builder's
+output, and verifies that attribution generates identical files with and
+without the item-5 CLI. Since #875 the same test also holds the bare tree's
+attribution requests against the builder's output (#792) and checks their
+bodies and the derived DUT.
+
+Issue #835 retired the two structural checks #727's grading-limit class
+opened with, on the operator's ruling: that the runner's names are the shared
+module's own objects, and that no entry point's source re-types a bound -- a
+scan that located the literal ``FALLING_LIMITS = `` / ``RISING_LIMITS = `` /
+``RELEASE_FLOOR_V = `` spellings and required the first line of each to carry
+no digit. Annotating the derived mapping failed the scan while emitting
+identical requests, and a bound copied into a ``dict()`` call across several
+lines passed it. ``UvloGradingLimitsHaveOneDefinition`` now makes the one
+check that can tell a limit *read* off the harness from a stale copy that
+agrees with it today: editing each trip minimum, trip maximum and the
+response maximum independently fails its runner verdict on a passing
+synthetic corner. With all three limits patched together, the JSON written by
+both generators carries the edited trip windows, sign-off response maximum and
+study release floors. The test also checks those files with the committed limits.
+
+Issue #842 retired the identity check #745's sweep-axis class opened with, on
+the operator's ruling: that the runner's ``CORNERS`` / ``CORNER_SETS`` /
+``DEFAULT_TEMPERATURES_C`` and ``harness/klt_uvlo.py``'s
+``DEFAULT_TEMPERATURES_C`` be the shared module's own objects. A consumer
+reaching the same tables through the ``corners`` module reads the same axes
+and emits identical requests yet failed the attribute-identity check.
+``UvloSweepAxesHaveOneDefinition`` now pins the read by behaviour alone: beside
+the two axis edits, the sandbox ``corners.py`` gets the first MOS section of
+its ``tt`` bundle replaced, and that section is read back off the runner's
+campaign arguments and the ``tt`` entry of every written request -- which is
+what refuses a runner that takes the ``mos`` order off the harness but its
+sections out of a private table, without constraining import style.
+
+Issue #864 made one helper of the isolated CLI run three classes each kept a
+copy of. ``GeneratorsReproduceCommittedRequests``'s byte comparison (#441)
+ran each generator through ``_run_in_sandbox`` -- a temporary mirror holding
+the harness and that script alone, the generator subprocess and its failure
+message -- while ``UvloTypicalFallingTripHasOneDefinition`` (#809) and
+``UvloTransientArgumentsHaveOneDefinition`` (#836) repeated the same
+lifecycle around an edit each appends to a mirrored harness module before
+the launch. ``_run_in_sandbox`` is module-level now and takes that edit as a
+callback, so cleanup, script isolation and failure reporting have one
+implementation; the trip and reference-study CLIs still run in separate
+mirrors, and ``UvloRailRequestsTakeTheHarnessRailStimulus`` (#766) keeps its
+own fixture, whose missing-stretch refusal case needs the unchecked exit.
+
+Issue #875 made the isolation check's bare tree the one run of the attribution
+CLI. Since #792 ``test_attribution_changes_only_the_dut_at_the_stretch_corner``
+had generated the four controls from the ordinary checkout for its request,
+body and derived-netlist assertions, while
+``SchematicDriveGeneratorsShareTheHarnessBuilder`` ran the same CLI in two
+scratch trees, with and without the item-5 CLI, to compare the nine outputs
+byte for byte, so the controls were generated three times and a generator
+failure failed both tests. The isolation check keeps both runs and the
+nine-file parity; the outputs of its bare tree, which holds no generator
+script, now feed the content assertions, with the expected switch include and
+DUT read off that tree, and the committed stretch PEX request stays the
+independent comparison.
+
+Issue #897 stood the manifest edit of
+``GeneratorsReproduceCommittedRequests`` (#721) on the same fixture.
+``test_shard_and_pex_limits_follow_the_schematic_manifest`` had kept its own
+mirror, ``tb.json`` rewrite and two ``check=True`` generator launches beside
+the classes on ``EditedManifestSandbox``, so a change to how an edited
+manifest is isolated, run or reported still had a sixth place to move, and a
+failing generator raised a bare ``CalledProcessError`` instead of the
+fixture's diagnostic, which names the script with its captured stdout and
+stderr. It handed its one (facet, edit) pair to ``_sandbox`` and the
+schematic generators' paths, relative to the mirrored ``sim/``, to
+``_generate_ok``; the edit, the committed-request check and the independent
+comparison over all nine regenerated outputs were where they were, until
+#932 moved the edit into ``DriveRequestsFollowTheManifestUvloProbes``'s
+combined run and left the test the committed-request check alone.
+
+Issue #896 stood the standalone UVLO record classes on one synthetic fixture
+and moved the DR-0001 target checks onto the rendered record.
+``UvloRecordStatesThisRunsVerdict`` (#662) and
+``UvloDecksAndRecordReuseTheHarnessReltol`` (#736) each built the same
+fifteen nominal results and the same record metadata, and the target classes
+read the paragraph off ``run_uvlo_trip.py``'s private
+``_dr0001_targets_prose()`` instead of the record ``build_record`` writes --
+so deleting the line that inserts the paragraph into the results section left
+all 85 tests green. ``SyntheticUvloRecord`` renders ``build_record`` over a
+passing grid once for the verdict, tolerance, target and typical-falling-trip
+classes; ``_targets_paragraph`` requires the DR-0001 paragraph exactly once
+in the rendered body, which the byte comparison, #829's target mutations and
+#809's runner mutation now read. The presence check #809 opened with went
+with its two halves: the runner mutation already requires the committed
+phrase once, the KLT mutation the committed trigger once.
+
+Issue #913 ran the attribution controls' two manifest edits through one CLI
+run. The #761 class staged the attribution sandbox to lengthen the schematic
+manifest's sweep and read ``analysis`` back off the four controls, and the
+#784 class staged it again to resample its probes and read the probe rows
+back; each run also compared the engine, models, options and measurement
+rows with the committed stretch PEX request and checked the one ss / 27 C
+stretch corner, so a setup failure failed both tests and the comparisons
+were kept twice. ``DriveRequestsFollowTheManifestUvloProbes`` now applies
+both edits to the one sandbox manifest and runs the CLI once through
+``_generate_attribution``; the stop time and the probe command are output
+fields of their own, so each is still asserted on its own for every leg
+beside the shared comparisons.
+
+Issue #925 ran the four drive generators' two valid manifest edits through
+one sandbox. The #761 class staged the harness and the four drive entry
+points to lengthen all three manifests and held the 17 requests to their
+committed documents with ``analysis`` put back; the #784 class staged the
+same four to resample both with-uvlo manifests and held the same 17 to
+them with the probe commands blanked, so the pair cost two sandboxes and
+eight generator launches and compared every request twice.
+``DriveRequestsFollowTheManifestUvloProbes`` now applies both edits to the
+one sandbox -- the stop time on all three manifests, the sample time per
+bench -- and runs the four generators once: each request's ``analysis``
+and probes are asserted on their own, then the whole request is held to
+its committed document under the two edits. The #761 class keeps the
+one-facet isolation and its refusals.
+
+Issue #932 ran the schematic manifest's source-current bound edit through
+that one sandbox too. ``test_shard_and_pex_limits_follow_the_schematic_manifest``
+had staged a second mirror of the harness and the two schematic generators
+to tighten the manifest's ``ipeak_source_a`` -- a 0.6 A nominal floor, a
+1.1 A stretch floor, a 2.0 A ceiling -- and read the graded rows of the
+nine regenerated requests back against the edited manifest: the same nine
+requests the #925 run regenerates from the same generators, so the pair
+cost two sandboxes and six generator launches.
+``DriveRequestsFollowTheManifestUvloProbes`` now tightens that bound on the
+sandbox's schematic manifest beside the stop time and the sample time, and
+the one run holds each of the 17 requests to its committed document under
+the three edits: the nine schematic requests with the tightened
+``ipeak_source_a`` row at their tier, typed out beside the probes,
+DR-0020's shard keeping its 0.45 A floor under the ceiling and DR-0016's
+hot slow shard its 0.85 A sink floor; the eight post-layout requests with
+their committed bounds, their manifests being unedited. The #721 test keeps
+the check of the committed requests against the committed manifest alone.
+
+Issue #934 ran the oxide-safety generator's two valid manifest edits through
+one sandbox. The #781 class staged the harness and the generator to
+lengthen the manifest's sweep and held both requests to their committed
+documents with ``analysis`` put back; the #789 class staged the same inputs
+to move the five cards and held the same two to them with the cards put
+back; and each restored the manifest and launched the generator a second
+time to compare the same two files byte for byte, so the pair cost two
+sandboxes and four generator launches and compared every request twice.
+``OxideSafetyRequestsFollowTheManifestMeasCards`` now applies both edits to
+the one sandbox -- the stop time to 250 ns, each card to its moved command
+-- and runs the generator once: each request's ``analysis`` and cards are
+asserted on their own, then the whole request is held to its committed
+document under the two edits; the manifest restored in that sandbox, the
+one second launch reproduces both committed requests byte for byte. The
+#781 class keeps the in-process helper check and its refusals.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -361,6 +582,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from types import SimpleNamespace
 from unittest import mock
 
@@ -438,16 +660,6 @@ def _tracked_requests() -> dict[str, list[str]]:
     return {directory: sorted(files) for directory, files in tracked.items()}
 
 
-def _sandbox_scripts(script_rel: str) -> tuple[str, ...]:
-    """The generator scripts ``script_rel``'s sandbox holds: itself, alone.
-
-    No sibling exception remains (issues #750, #760 and #778): a generator
-    that loads another generator's script fails the byte comparison on its
-    own merits, in a tree holding the harness and only its own script.
-    """
-    return (script_rel,)
-
-
 def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
     """Mirror the parts of ``sim/`` the named generators need into ``tmp``.
 
@@ -455,9 +667,7 @@ def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
     harness module fails on its own merits rather than on a short copy list;
     each named generator script at its real relative path; and the non-script
     generator inputs listed in SCRIPT_INPUTS. The byte comparison names one
-    generator at a time (``_sandbox_scripts``), so its sandbox holds the
-    harness and only that generator's own script, and nothing can quietly
-    depend on a sibling script having been mirrored beside it.
+    generator at a time, so a dependency on a sibling script fails in isolation.
     """
     shutil.copytree(
         SIM / "harness",
@@ -502,6 +712,54 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     return tmp
 
 
+def _run_generator(
+    sim: pathlib.Path, script_rel: str
+) -> subprocess.CompletedProcess[str]:
+    """Run a generator from the staged sim/ tree and capture its output."""
+    # Normal script invocation keeps the generator's directory on sys.path.
+    return subprocess.run(
+        [sys.executable, str(sim / script_rel)],
+        cwd=sim,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _run_in_sandbox(
+    case: unittest.TestCase,
+    script_rel: str,
+    edit: Callable[[pathlib.Path], None] | None = None,
+) -> pathlib.Path:
+    """Run one generator in a temp mirror of ``sim/``; return that tree.
+
+    Issue #864. ``GeneratorsReproduceCommittedRequests``'s byte comparison
+    (#441), ``UvloTypicalFallingTripHasOneDefinition`` (#809) and
+    ``UvloTransientArgumentsHaveOneDefinition`` (#836) each carried this
+    setup -- the temporary tree, the one-generator mirror, the generator
+    subprocess and its failure message -- so a change to how an isolated CLI
+    is staged, run or reported had three places to move. The mirror holds the
+    harness and ``script_rel`` alone. The test case owns cleanup and can use
+    ``edit`` to change the mirrored inputs before the generator runs.
+    """
+    # (not TestCase.enterContext -- that is 3.11+, and the harness targets
+    # python3 >= 3.9, sim/harness/README.md)
+    tmpdir = tempfile.TemporaryDirectory()
+    case.addCleanup(tmpdir.cleanup)
+    tmp = pathlib.Path(tmpdir.name)
+    _mirror_generators(tmp, (script_rel,))
+    if edit is not None:
+        edit(tmp)
+
+    proc = _run_generator(tmp, script_rel)
+    case.assertEqual(
+        proc.returncode,
+        0,
+        f"{script_rel} failed to run:\n{proc.stdout}\n{proc.stderr}",
+    )
+    return tmp
+
+
 class EditedManifestSandbox(unittest.TestCase):
     """The shared setup of the classes that edit a manifest and regenerate.
 
@@ -514,11 +772,16 @@ class EditedManifestSandbox(unittest.TestCase):
     success message -- so a change to how an edited manifest is isolated, run
     or reported had four places to move.
     ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686) carried a fifth
-    copy -- one manifest per sandbox -- until #800. ``_sandbox`` gives each
-    call a fresh mirror with the named manifests edited, and ``_generate`` /
-    ``_generate_ok`` run one script in it; which manifests a class edits, and
-    what it reads back off the requests, stay the class's own. A fixture, not
-    a test: no ``test_*`` method is defined here.
+    copy -- one manifest per sandbox -- until #800, and the manifest edit of
+    ``GeneratorsReproduceCommittedRequests`` (#721) a sixth -- two
+    ``check=True`` launches -- until #897, which stood it here; #932 moved
+    that edit into ``DriveRequestsFollowTheManifestUvloProbes``'s combined
+    run and the class back off this fixture, its one limit test left
+    reading the committed tree. ``_sandbox`` gives each call a fresh mirror
+    with the named manifests edited, and ``_generate_ok`` checks that the
+    script succeeds. Which manifests a class edits, and what it reads back
+    off the requests, stay the class's own. A fixture, not a test: no
+    ``test_*`` method is defined here.
     """
 
     def _sandbox(self, *edits, attribution=False) -> tuple[pathlib.Path, pathlib.Path]:
@@ -544,24 +807,9 @@ class EditedManifestSandbox(unittest.TestCase):
             tb_path.write_text(json.dumps(tb, indent=2) + "\n")
         return root, sim
 
-    @staticmethod
-    def _generate(sim: pathlib.Path, script: str) -> subprocess.CompletedProcess:
-        """Run the generator at ``sim / script`` with ``sim`` as its working
-        directory; return it unchecked.
-
-        The same isolation stance as ``_run_in_sandbox``: ``cwd``, not
-        ``python -I``.
-        """
-        return subprocess.run(
-            [sys.executable, str(sim / script)],
-            capture_output=True,
-            text=True,
-            cwd=sim,
-        )
-
     def _generate_ok(self, sim: pathlib.Path, script: str) -> None:
-        """``_generate``, and a non-zero exit fails the test with its output."""
-        proc = self._generate(sim, script)
+        """Run the generator and report its output if it fails."""
+        proc = _run_generator(sim, script)
         self.assertEqual(
             proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
         )
@@ -605,14 +853,6 @@ def _load_run_uvlo_trip():
     )
 
 
-def _load_postlayout_drive_generator(slug: str):
-    """The post-layout drive CLI ``sim/<slug>/klt/gen_requests.py``, for
-    ``slug`` one of ``POSTLAYOUT_DRIVE_FACETS``."""
-    return _load_by_path(
-        SIM / slug / "klt" / "gen_requests.py", "postlayout_drive_gen_for_test"
-    )
-
-
 def _load_oxide_safety_generator():
     """Import the oxide-safety postlayout CLI by path, fresh.
 
@@ -625,23 +865,6 @@ def _load_oxide_safety_generator():
         SIM / "level-shifter-oxide-safety-postlayout" / "klt" / "gen_requests.py",
         "oxide_safety_gen_for_test",
     )
-
-
-def _load_core_klt_cli(filename: str):
-    """Import one of the schematic drive bench's CLIs by path, fresh.
-
-    ``filename`` is relative to ``CORE_KLT``: ``gen_requests.py`` (the item-5
-    shards), ``pex/gen_pex_requests.py`` or ``gen_attribution_requests.py`` --
-    the three CLIs ``SchematicDriveGeneratorsShareTheHarnessBuilder`` loads
-    in-process to compare the names they bind with ``harness.klt_drive``'s own
-    objects. Their ``klt/`` directory is not a package and the ``gen_requests``
-    basename is shared with the other generators, so each is loaded under a
-    module name of its own. All three are stdlib-only at import time -- the
-    attribution CLI's layout module needs nothing but the standard library --
-    so this stays a PDK-free test.
-    """
-    stem = pathlib.Path(filename).stem
-    return _load_by_path(CORE_KLT / filename, f"core_klt_{stem}_for_test")
 
 
 def _load_harness_uvlo_limits():
@@ -676,9 +899,7 @@ def _load_harness_klt_uvlo():
 
 
 def _load_harness_klt_drive():
-    """The CLIs bind ``write_requests`` from this object, the one
-    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` compares their names
-    against."""
+    """Load the shared drive module used to build expected requests."""
     return _load_harness("klt_drive")
 
 
@@ -710,143 +931,6 @@ def _without_window(row: dict) -> dict:
 
 
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
-    def test_attribution_changes_only_the_dut_at_the_stretch_corner(self):
-        """One run of the attribution CLI feeds every check on its outputs.
-
-        The four controls are the committed stretch PEX request at its one
-        ss / 27 C / 3.3 V logic / 6 V drive corner with only the DUT changed:
-        a control's stimulus and limits are the PEX request's, its body
-        resolves to the PDK switch include and the leg's own DUT, declares
-        the logic ground and keeps the stimulus, and the derived DUT models
-        the four UVLO resistors as poly arrays. A control is also the shared
-        builder through the PEX probe filter at that point, byte for byte,
-        which covers the fields the PEX comparison does not name. Until #792
-        the builder comparison ran the CLI a second time, in
-        ``SchematicDriveGeneratorsShareTheHarnessBuilder``.
-        """
-        klt_drive = _load_harness_klt_drive()
-        tb = klt_drive.manifest(CORE_KLT)
-        built = klt_drive.schematic_request(
-            tb, ["ss"], [27.0], [3.3], [6.0], "stretch"
-        )
-        built["measurements"] = klt_drive.pex_measurements(built["measurements"])
-        schematic = SIM.parent / "design/netlist/gate_driver_core.spice"
-        extracts = SIM.parent / "layout/lvs"
-        with tempfile.TemporaryDirectory() as tmp:
-            out = pathlib.Path(tmp)
-            proc = subprocess.run(
-                [sys.executable, str(CORE_KLT / "gen_attribution_requests.py"), str(out)],
-                capture_output=True,
-                text=True,
-                cwd=SIM.parent,
-            )
-            self.assertEqual(
-                proc.returncode,
-                0,
-                f"gen_attribution_requests.py failed:\n{proc.stdout}{proc.stderr}",
-            )
-            derived = out / "gate_driver_core-poly.spice"
-            duts = (
-                schematic,
-                extracts / "gate_driver_core.extracted.spice",
-                extracts / "gate_driver_core.extracted-rc.spice",
-                derived,
-            )
-            stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
-            ignore = ("*", ".include", ".global")
-            original = (CORE_KLT / "body.spice").read_text().splitlines()
-            stimulus = [line for line in original if not line.startswith(ignore)]
-            for leg, dut in zip("abcd", duts):
-                with self.subTest(leg=leg):
-                    request = out / f"request-{leg}.json"
-                    req = json.loads(request.read_text())
-                    self.assertEqual(
-                        req["corners"],
-                        {
-                            "process": [
-                                next(
-                                    p
-                                    for p in stretch["corners"]["process"]
-                                    if p["name"] == "ss"
-                                )
-                            ],
-                            "temperature_c": [27.0],
-                            "supply_v": stretch["corners"]["supply_v"],
-                        },
-                    )
-                    for key in ("engine", "models", "analysis", "options", "measurements"):
-                        self.assertEqual(req[key], stretch[key])
-                    built["netlist"] = f"body-{leg}.spice"
-                    self.assertEqual(
-                        (json.dumps(built, indent=2) + "\n").encode(),
-                        request.read_bytes(),
-                        f"request-{leg}.json is not the shared builder at the "
-                        "stretch point",
-                    )
-                    body = (out / req["netlist"]).read_text().splitlines()
-                    includes = [
-                        (out / line.split('"')[1]).resolve()
-                        for line in body
-                        if line.startswith(".include ")
-                    ]
-                    self.assertEqual(includes, [CORE_KLT / "design.ngspice", dut])
-                    self.assertIn(".global GND_LOGIC", body)
-                    self.assertEqual(
-                        [line for line in body if not line.startswith(ignore)], stimulus
-                    )
-
-            original = schematic.read_text().splitlines()
-            modeled = iter(derived.read_text().splitlines())
-            arrays = {"Rref": (12, 80), "R1": (16, 66), "R2": (3, 80), "Rfb": (240, 80)}
-            for line in original:
-                fields = line.split()
-                if not fields or fields[0] not in arrays:
-                    self.assertEqual(next(modeled), line)
-                    continue
-                count, length = arrays[fields[0]]
-                name, first, last = fields[:3]
-                nodes = [first] + [f"{name}_n{i}" for i in range(1, count)] + [last]
-                for index, (a, b) in enumerate(zip(nodes, nodes[1:])):
-                    self.assertEqual(
-                        next(modeled).split(),
-                        [
-                            f"X{name}_{index}",
-                            a,
-                            b,
-                            "GND_LOGIC",
-                            "ppolyf_u",
-                            f"r_length={length}u",
-                            "r_width=0.42u",
-                        ],
-                    )
-            self.assertIsNone(next(modeled, None))
-
-    def _run_in_sandbox(self, script_rel: str) -> pathlib.Path:
-        """Run one generator in a temp mirror of sim/; return that tree."""
-        # (not TestCase.enterContext -- that is 3.11+, and the harness targets
-        # python3 >= 3.9, sim/harness/README.md)
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, _sandbox_scripts(script_rel))
-
-        proc = subprocess.run(
-            [sys.executable, str(tmp / script_rel)],
-            capture_output=True,
-            text=True,
-            # Not -I: isolated mode would also drop the script's own directory
-            # from sys.path, which the documented `python3 <script>` invocation
-            # keeps. An empty cwd that is not the sandbox is enough isolation
-            # here.
-            cwd=tmp,
-        )
-        self.assertEqual(
-            proc.returncode,
-            0,
-            f"{script_rel} failed to run:\n{proc.stdout}\n{proc.stderr}",
-        )
-        return tmp
-
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
         owners: dict[str, str] = {}
@@ -880,7 +964,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         for script_rel in SCRIPTS:
             directory = pathlib.Path(script_rel).parent.as_posix()
             with self.subTest(generator=script_rel):
-                tmp = self._run_in_sandbox(script_rel)
+                tmp = _run_in_sandbox(self, script_rel)
                 outputs = tracked.get(directory, [])
                 written = {
                     path.relative_to(tmp).as_posix()
@@ -934,8 +1018,19 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             names = [m["name"] for m in req["measurements"]]
             self.assertNotIn("uvlo_lockout_at_in_high", names)
 
-    def _assert_schematic_drive_limits(self, klt):
-        checks = json.loads((klt.parent / "testbench/tb.json").read_text())["checks"]
+    def test_shard_and_pex_limits_follow_the_schematic_manifest(self) -> None:
+        """The nine committed requests carry their manifest's bounds, the
+        two ratified exceptions aside.
+
+        Read off the committed tree alone. The edit that once ran here --
+        the source-current floor tightened at both tiers under an added
+        ceiling -- runs through
+        ``DriveRequestsFollowTheManifestUvloProbes``'s combined sandbox since
+        #932, which holds the nine regenerated requests to these committed
+        documents under it.
+        """
+        manifest = CORE_KLT.parent / "testbench" / "tb.json"
+        checks = json.loads(manifest.read_text())["checks"]
         drive_rows = {
             "trise_s",
             "tfall_s",
@@ -948,11 +1043,10 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             "request-nominal-ss-cold-low.json": {"ipeak_source_a": {"min": 0.45}},
             "request-stretch-hot-slow.json": {"ipeak_sink_a": {"min": 0.85}},
         }
-        for committed in (
+        for path in (
             *CORE_KLT.glob("request-*.json"),
             *CORE_KLT.glob("pex/request-*.json"),
         ):
-            path = klt / committed.relative_to(CORE_KLT)
             with self.subTest(request=path):
                 req = json.loads(path.read_text())
                 graded = {
@@ -971,24 +1065,6 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                     expected.update(exceptions.get(path.name, {}).get(name, {}))
                     self.assertEqual(limits, expected, name)
 
-    def test_shard_and_pex_limits_follow_the_schematic_manifest(self) -> None:
-        self._assert_schematic_drive_limits(CORE_KLT)
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmp = pathlib.Path(tmpdir)
-            _mirror_generators(tmp)
-            klt = tmp / CORE_KLT.relative_to(SIM)
-            manifest = klt.parent / "testbench" / "tb.json"
-            tb = json.loads(manifest.read_text())
-            # Tighten the floor at both tiers and add a ceiling that also
-            # applies on the DR-0020 shard.
-            tb["checks"]["ipeak_source_a"].update(
-                min=0.6, max=2.0, stretch={"min": 1.1}
-            )
-            manifest.write_text(json.dumps(tb))
-            for script in ("gen_requests.py", "pex/gen_pex_requests.py"):
-                subprocess.run([sys.executable, str(klt / script)], check=True, cwd=tmp)
-            self._assert_schematic_drive_limits(klt)
-
 
 class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
     """The UVLO requests still score what ``run_uvlo_trip.py`` scores.
@@ -1002,7 +1078,8 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
     Before that they were two sets of literals that agreed only because this
     class compared them. It stays as the byte-side half of the check -- read
     off the committed requests, which are what the sign-off grader actually
-    sees -- while ``UvloGradingLimitsHaveOneDefinition`` pins the import.
+    sees -- while ``UvloGradingLimitsHaveOneDefinition`` follows an edit to the
+    shared module through the runner's verdicts and both generators' limits.
 
     ``uvlo-reference-study/klt/gen_startup_requests.py`` (issue #556) grades the
     DR-0024 startup grid against the same ratified falling-trip floor, lockout
@@ -1102,117 +1179,232 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
 
 
 class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
-    """The runner and the KLT generator grade against the same three objects.
+    """The runner's verdicts and both generators' limits read one definition.
 
     Issue #727: ``run_uvlo_trip.py`` and ``klt/gen_requests.py`` each carried
     a literal copy of DR-0001's scored bounds and agreed only because
     ``UvloRequestsRestateTheHarnessScript`` compared the committed request
     bytes with the runner's constants -- a check that fires after the two
     sources have already diverged. Both now import ``harness/uvlo_limits.py``.
-    That class stays as the byte-side half; this one pins the structure: the
-    runner's names *are* the shared module's objects, the generator's requests
-    carry the shared values, and neither entry point re-types a bound. Since
-    issue #750 the klt-shaped ``limits`` dicts are ``harness/klt_uvlo.py``'s
-    (the shared trip builder both generators bind), so the source scan follows
-    them there, and the study's release floor is read off the shared module
-    too.
+    That class stays as the byte-side half; this one holds every use site to
+    the shared module from what it grades: the standalone runner's three
+    per-corner verdicts, the trip limits both generators' requests carry
+    (``harness/klt_uvlo.py``'s, the shared trip builder both bind since issue
+    #750), the sign-off response maximum and the reference study's release
+    floor.
+
+    Issue #835 retired the two structural checks the class opened with, on
+    the operator's ruling: that the runner's names *are* the shared module's
+    objects, and that no entry point's source re-types a bound -- a scan over
+    how ``klt_uvlo.py``'s ``FALLING_LIMITS`` / ``RISING_LIMITS`` and the
+    study's ``RELEASE_FLOOR_V`` are spelled. Annotating the derived mapping
+    failed the scan while emitting identical requests, and a bound copied into
+    a ``dict()`` call written across several lines passed it. As #796 and #812
+    did for the transient arguments and the measurement levels, the one
+    behavioural test that replaces them edits the shared limits and reads the
+    verdicts and the requests back -- the committed limits read off the same
+    use sites first, so the ratified figures stay held -- and is the one check
+    that can tell a limit *read* off the harness from a stale copy that agrees
+    with it today.
     """
 
-    GRADED = ("FALLING_RANGE", "RISING_RANGE", "RESPONSE_MAX_S")
-
+    # The generated JSON must reflect a change to both ends of each trip window
+    # as well as the response maximum.
+    PATCHED = {
+        "FALLING_RANGE": (3.7, 4.0),
+        "RISING_RANGE": (4.0, 4.3),
+        "RESPONSE_MAX_S": 100e-9,
+    }
+    # One synthetic corner: inside all three committed windows -- the figures
+    # ``UvloRecordStatesThisRunsVerdict`` renders -- so it passes as committed
+    # and fails on whichever limit is edited.
+    RESULT = {
+        "hysteresis": {"falling_v": 3.6, "rising_v": 3.9, "hysteresis_v": 0.3},
+        "response": {"response_s": 150e-9, "note": ""},
+    }
     @classmethod
     def setUpClass(cls) -> None:
         cls.limits = _load_harness_uvlo_limits()
         cls.uvlo = _load_harness_klt_uvlo()
         cls.script = _load_run_uvlo_trip()
-        cls.gen = _load_uvlo_trip_generator()
 
-    def test_runner_binds_the_shared_module(self) -> None:
-        """``is``, not ``==``: a re-typed ``3.3`` would compare equal."""
-        for name in self.GRADED:
-            self.assertIs(
-                getattr(self.script, name),
-                getattr(self.limits, name),
-                f"run_uvlo_trip.py's {name} is not harness/uvlo_limits.py's "
-                "own object; import it rather than defining it",
-            )
+    def _verdicts(self, script) -> dict:
+        """``build_record``'s per-metric verdict on the synthetic corner.
 
-    def test_generator_grades_with_the_shared_module(self) -> None:
-        falling_lo, falling_hi = self.limits.FALLING_RANGE
-        rising_lo, rising_hi = self.limits.RISING_RANGE
-        trip = {
-            m["name"]: m["limits"]
-            for m in self.gen.trip()["measurements"]
-            if "limits" in m
-        }
-        self.assertEqual(trip["falling_trip_v"], {"min": falling_lo, "max": falling_hi})
-        self.assertEqual(trip["rising_trip_v"], {"min": rising_lo, "max": rising_hi})
-        response = [m["limits"] for m in self.gen.response()["measurements"]]
-        self.assertEqual(response, [{"max": self.limits.RESPONSE_MAX_S}])
-
-    def test_no_entry_point_re_types_a_graded_bound(self) -> None:
-        """Asserted over the source, where a re-typed figure is visible.
-
-        At run time ``{"min": 3.3}`` and ``{"min": FALLING_RANGE[0]}`` are the
-        same float, so the two checks above cannot tell a derived bound from a
-        re-typed one that happens to agree today -- the second source of truth
-        this issue exists to remove.
+        The record needs a result at every corner of the runner's grid, so
+        the same one stands at each; one corner's verdicts are read.
         """
-        runner = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
-        self.assertIsNone(
-            re.search(r"(?m)^\s*(?:FALLING_RANGE|RISING_RANGE|RESPONSE_MAX_S)\s*=", runner),
-            "run_uvlo_trip.py assigns a graded bound of its own; it is "
-            "harness/uvlo_limits.py's to define",
+        results = {
+            (section, temp): self.RESULT
+            for section in script.SECTIONS
+            for temp in script.TEMPS
+        }
+        _, verdicts = script.build_record(
+            "20260102-030405-abcdef0",
+            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
+            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
+            "ngspice-47 : fake",
+            results,
         )
-        generator = (UVLO_KLT / "gen_requests.py").read_text()
-        study = (STARTUP_KLT / "gen_startup_requests.py").read_text()
-        shared = (SIM / "harness" / "klt_uvlo.py").read_text()
-        for name in ("FALLING_LIMITS", "RISING_LIMITS"):
-            _, sep, after = shared.partition(f"{name} = ")
-            self.assertTrue(sep, f"could not locate the {name} assignment")
-            self.assertIsNone(
-                re.search(r"(?<!\[)\d", after.partition("\n")[0]),
-                f"{name} re-types a bound; derive it from harness/uvlo_limits.py",
-            )
-            # The generators bind the shared builder; neither keeps a copy.
-            for label, source in (
-                ("klt/gen_requests.py", generator),
-                ("klt/gen_startup_requests.py", study),
-            ):
-                self.assertIsNone(
-                    re.search(rf"(?m)^\s*{name}\s*=", source),
-                    f"{label} assigns {name} of its own; it is "
-                    "harness/klt_uvlo.py's, derived from harness/uvlo_limits.py",
-                )
-        # The trip rows' limits dicts live in the shared builder; the response
-        # row's stay in the generator. Scan both.
-        for label, source in (
-            ("klt/gen_requests.py", generator),
-            ("harness/klt_uvlo.py", shared),
+        return verdicts[(script.SECTIONS[0], script.TEMPS[0])]
+
+    def _assert_written_limits(self, limits) -> None:
+        """Read the graded limits from the files each generator's main writes."""
+        falling_min, falling_max = limits.FALLING_RANGE
+        rising_min, rising_max = limits.RISING_RANGE
+        trip = {
+            "falling_trip_v": {"min": falling_min, "max": falling_max},
+            "rising_trip_v": {"min": rising_min, "max": rising_max},
+        }
+        signoff = {
+            "request-trip.json": trip,
+            "request-response.json": {"response_s": {"max": limits.RESPONSE_MAX_S}},
+        }
+        study = {
+            "request-trip.json": trip,
+            "request-bandgap-trip.json": trip,
+            "request-bandgap-pdk-r-trip.json": trip,
+            "request-bandgap-pdk-r-trip-mc0.json": trip,
+            "request-startup-ramp-slow.json": {"release_v": {"min": falling_min}},
+            "request-startup-brownout.json": {"rerelease_v": {"min": falling_min}},
+        }
+        for generator, requests in (
+            (_load_uvlo_trip_generator(), signoff),
+            (_load_startup_generator(), study),
         ):
-            self.assertIsNone(
-                re.search(r'"limits"\s*:\s*\{[^}]*\d', source),
-                f"{label}: a measurement's limits re-type a bound; read it "
-                "from harness/uvlo_limits.py",
-            )
-        # The study's release floor is the falling-trip window's own floor.
-        _, sep, after = study.partition("RELEASE_FLOOR_V = ")
-        self.assertTrue(sep, "could not locate the study's RELEASE_FLOOR_V assignment")
-        floor = after.partition("\n")[0]
-        self.assertIn(
-            "FALLING_RANGE",
-            floor,
-            "the study's release floor does not read harness/uvlo_limits.py; "
-            "it is the falling-trip window's to define",
+            with tempfile.TemporaryDirectory() as tmpdir:
+                output = pathlib.Path(tmpdir)
+                with mock.patch.object(generator, "HERE", output):
+                    generator.main()
+                for filename, expected in requests.items():
+                    with self.subTest(generator=generator.__name__, request=filename):
+                        rows = json.loads((output / filename).read_text())["measurements"]
+                        actual = {
+                            row["name"]: row.get("limits")
+                            for row in rows
+                            if row["name"] in expected
+                        }
+                        self.assertEqual(actual, expected)
+
+    def test_shared_limits_move_the_verdicts_and_the_requests(self) -> None:
+        passing = {
+            "falling": "PASS",
+            "rising": "PASS",
+            "response": "PASS",
+            "overall": "PASS",
+        }
+        self.assertEqual(self._verdicts(self.script), passing)
+
+        # Move one endpoint at a time past the reading. In each maximum case
+        # the committed minimum still admits the reading.
+        falling_min, falling_max = self.limits.FALLING_RANGE
+        rising_min, rising_max = self.limits.RISING_RANGE
+        cases = (
+            ("FALLING_RANGE", "falling", "min", (3.7, falling_max)),
+            ("FALLING_RANGE", "falling", "max", (falling_min, 3.5)),
+            ("RISING_RANGE", "rising", "min", (4.0, rising_max)),
+            ("RISING_RANGE", "rising", "max", (rising_min, 3.8)),
+            ("RESPONSE_MAX_S", "response", "max", self.PATCHED["RESPONSE_MAX_S"]),
         )
-        self.assertIsNone(
-            re.search(r"(?<!\[)\d", floor),
-            "the study re-types its release floor; read it from "
-            "harness/uvlo_limits.py",
-        )
+        for name, metric, bound, value in cases:
+            with self.subTest(verdict=metric, bound=bound):
+                with mock.patch.object(self.limits, name, value):
+                    moved = self._verdicts(_load_run_uvlo_trip())
+                self.assertEqual(
+                    moved,
+                    {**passing, metric: "FAIL", "overall": "FAIL"},
+                    f"editing {name} to {value!r} should fail only the {metric} verdict",
+                )
+
+        with self.subTest(limits="committed"):
+            self._assert_written_limits(self.limits)
+        patched = SimpleNamespace(**self.PATCHED)
+        for name in ("FALLING_RANGE", "RISING_RANGE"):
+            for committed_bound, patched_bound in zip(
+                getattr(self.limits, name), getattr(patched, name)
+            ):
+                self.assertNotEqual(committed_bound, patched_bound, name)
+        with mock.patch.multiple(self.limits, **self.PATCHED):
+            # klt_uvlo binds the trip limits at import, as the generator binds
+            # its response maximum and the study its release floor, so the
+            # shared builder is re-loaded on top of the patched module before
+            # the generators that import it. The cleanup reload puts the
+            # committed limits back once the patch is undone.
+            self.addCleanup(importlib.reload, self.uvlo)
+            importlib.reload(self.uvlo)
+            with self.subTest(limits="patched"):
+                self._assert_written_limits(patched)
 
 
-class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
+class SyntheticUvloRecord(unittest.TestCase):
+    """The shared fixture of the classes that render the standalone UVLO record.
+
+    Issue #896. ``UvloRecordStatesThisRunsVerdict`` (#662) and
+    ``UvloDecksAndRecordReuseTheHarnessReltol`` (#736) each built the same
+    fifteen nominal results and the same record metadata -- ID, stamp, PDK
+    and simulator -- and the target classes read the DR-0001 paragraph off
+    the runner's private renderer rather than the record, so dropping the
+    line that inserts the paragraph into ``build_record``'s results section
+    left every test green. ``_render`` is ``build_record`` over ``script``'s
+    whole grid of passing synthetic corners (3.6 V falling / 3.9 V rising /
+    0.3 V hysteresis / 150 ns), ``rising_v_by_corner`` replacing the rising
+    voltage at the corners it names; ``_targets_paragraph`` reads the DR-0001
+    Decision 4/5 targets back off the rendered body, the copy a reader sees,
+    and requires them exactly once. A fixture, not a test: no ``test_*``
+    method is defined here.
+    """
+
+    RECORD_ID = "20260102-030405-abcdef0"
+    TARGETS_PREFIX = "Decision record 0001 Decision 4:"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.script = _load_run_uvlo_trip()
+
+    def _render(
+        self, rising_v_by_corner: dict | None = None, script=None
+    ) -> tuple[str, dict]:
+        """``build_record``'s ``(body, verdicts)``; ``script`` is the runner to render."""
+        s = self.script if script is None else script
+        results = {}
+        for section in s.SECTIONS:
+            for temp in s.TEMPS:
+                results[(section, temp)] = {
+                    "hysteresis": {
+                        "falling_v": 3.6,
+                        "rising_v": (rising_v_by_corner or {}).get((section, temp), 3.9),
+                        "hysteresis_v": 0.3,
+                    },
+                    "response": {"response_s": 150e-9, "note": ""},
+                }
+        return s.build_record(
+            self.RECORD_ID,
+            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
+            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
+            "ngspice-47 : fake",
+            results,
+        )
+
+    def _targets_paragraph(self, body: str) -> str:
+        """The DR-0001 Decision 4/5 target paragraph a record body carries once."""
+        lines = body.split("\n")
+        starts = [
+            index for index, line in enumerate(lines) if line.startswith(self.TARGETS_PREFIX)
+        ]
+        self.assertEqual(
+            len(starts),
+            1,
+            f"expected exactly one DR-0001 target paragraph, found {len(starts)} "
+            f"lines starting {self.TARGETS_PREFIX!r}",
+        )
+        start = starts[0]
+        end = start + 1
+        while end < len(lines) and lines[end].strip(" \t"):
+            end += 1
+        return "\n".join(lines[start:end])
+
+
+class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
     """The runner prose and KLT response trigger read one ``FALLING_TYP``.
 
     Issue #809: ``run_uvlo_trip.py`` defined ``FALLING_TYP = 3.6`` for
@@ -1229,26 +1421,26 @@ class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
     runner's target paragraph and ``request-response.json``'s trigger clause
     alone, while the runner's ``extract_response`` and the other three UVLO
     requests keep their committed results.
+
+    Issue #896: the runner's paragraph is read off the record
+    ``SyntheticUvloRecord`` renders under the edit, and the presence check
+    the class opened with is gone -- this mutation already requires the
+    committed phrase exactly once, the KLT one the committed trigger exactly
+    once.
     """
 
     PATCHED = 3.7
 
     @classmethod
     def setUpClass(cls) -> None:
+        super().setUpClass()
         cls.limits = _load_harness_uvlo_limits()
         cls.levels = _load_harness_uvlo_levels()
-        cls.script = _load_run_uvlo_trip()
-
-    def test_committed_outputs_carry_the_shared_typical_falling_trip(self) -> None:
-        typ = self.limits.FALLING_TYP
-        self.assertIn(f"falling typ {typ:g}V", self.script.DR0001_TARGETS_PROSE)
-        response = json.loads((UVLO_KLT / "request-response.json").read_text())
-        (spice,) = [m["spice"] for m in response["measurements"]]
-        self.assertIn(f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1", spice)
 
     def test_editing_shared_falling_typ_moves_runner_prose_not_extraction(self) -> None:
         typ = self.limits.FALLING_TYP
-        committed_prose = self.script.DR0001_TARGETS_PROSE
+        body, _ = self._render()
+        committed_prose = self._targets_paragraph(body)
         old_clause = f"falling typ {typ:g}V"
         new_clause = f"falling typ {self.PATCHED:g}V"
         self.assertEqual(committed_prose.count(old_clause), 1)
@@ -1259,7 +1451,8 @@ class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
 
         with mock.patch.object(self.limits, "FALLING_TYP", self.PATCHED):
             moved = _load_run_uvlo_trip()
-            moved_prose = moved.DR0001_TARGETS_PROSE
+            moved_body, _ = self._render(script=moved)
+            moved_prose = self._targets_paragraph(moved_body)
             moved_resp = moved.extract_response(resp_log, corner_falling_v)
 
         self.assertEqual(moved_prose, committed_prose.replace(old_clause, new_clause))
@@ -1277,23 +1470,11 @@ class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
         generator = "uvlo-trip-verification/klt/gen_requests.py"
         directory = "uvlo-trip-verification/klt"
 
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, _sandbox_scripts(generator))
+        def append_typ(tmp: pathlib.Path) -> None:
+            shared = tmp / "harness" / "uvlo_limits.py"
+            shared.write_text(shared.read_text() + f"\nFALLING_TYP = {self.PATCHED!r}\n")
 
-        shared = tmp / "harness" / "uvlo_limits.py"
-        shared.write_text(shared.read_text() + f"\nFALLING_TYP = {self.PATCHED!r}\n")
-
-        proc = subprocess.run(
-            [sys.executable, str(tmp / generator)],
-            capture_output=True,
-            text=True,
-            cwd=tmp,
-        )
-        self.assertEqual(
-            proc.returncode, 0, f"{generator} failed to run:\n{proc.stdout}\n{proc.stderr}"
-        )
+        tmp = _run_in_sandbox(self, generator, append_typ)
 
         written = sorted(
             path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
@@ -1597,21 +1778,59 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     or the sign-off path exercised. Both entry points now read the axes off
     the harness: the process axis as the MOS section of each corner in the
     ordered ``mos`` set, the temperature axis as ``DEFAULT_TEMPERATURES_C``.
-    This class pins the structure -- the runner's tables are the harness
-    module's own objects, both entry points' axes equal the harness's, the
-    runner hands exactly those to its campaign, and neither entry point
-    re-types an axis -- while the committed-byte comparison still pins the
-    rendered requests. Since issue #750 the KLT side's one ``TEMPS`` is
-    ``harness/klt_uvlo.py``'s, the UVLO envelope both generators build on;
-    the generators leave the axis to it.
+    This class pins the structure -- both entry points' axes equal the
+    harness's, the runner hands exactly those to its campaign, and a harness
+    axis edit reaches that campaign and every request both generators write
+    -- while the committed-byte comparison still pins the rendered requests.
+    Since issue #750 the KLT side's one ``TEMPS`` is ``harness/klt_uvlo.py``'s,
+    the UVLO envelope both generators build on; the generators leave the axis
+    to it. Until #831 the last of those pins was a scan of the entry points'
+    source for an axis assignment that does not read the harness, which a
+    type annotation on the runner's ``TEMPS`` failed without moving a deck
+    or a request; it is now the behavioural check that edits the harness,
+    since #840 by appending both axis edits to the sandbox ``corners.py``
+    rather than matching the literal text of the definitions there, which a
+    change of quote style failed without moving a request.
+
+    Issue #842 retired the identity check the class opened with, on the
+    operator's ruling: that the runner's ``CORNERS`` / ``CORNER_SETS`` /
+    ``DEFAULT_TEMPERATURES_C`` and ``harness/klt_uvlo.py``'s
+    ``DEFAULT_TEMPERATURES_C`` be the shared module's own objects. Reaching
+    the same tables through the ``corners`` module reads the same axes and
+    emits identical requests yet failed the attribute-identity check. The
+    behavioural test now replaces the first MOS section of the sandbox's
+    ``tt`` bundle as well, and reads it back off the runner's campaign
+    arguments and the ``tt`` entry of every written request, which holds
+    every consumer to the one definition without constraining import style.
     """
 
     # What every committed record and request was measured over: the order is
     # the one the records' corner ids (`typical_-40c_nosupply`, ...) carry.
     SECTIONS = ["typical", "ff", "ss", "fs", "sf"]
     TEMPS = [-40.0, 27.0, 125.0]
-    # The harness name each axis assignment must read, per entry point.
-    HARNESS_NAME = {"SECTIONS": "CORNERS", "TEMPS": "DEFAULT_TEMPERATURES_C"}
+
+    # The edited sandbox fixture's axes, typed out on purpose: the expected
+    # axes must not be read off the very sandbox under test. The ordered
+    # `mos` set reversed -- as the requests name their corners, and as the
+    # runner's first section of each bundle -- and default temperatures that
+    # leave 27 C out, so that the study control's single 27 C point is
+    # demonstrably its own. `tt`'s first MOS section is replaced by a name no
+    # bundle carries: `tt` is last in the reversed order, so a runner that
+    # takes the order off the harness but its sections out of a private table
+    # hands over the committed `typical` there and fails.
+    EDITED_MOS = ["sf", "fs", "ss", "ff", "tt"]
+    EDITED_TT_SECTION = "typical-edited"
+    EDITED_SECTIONS = ["sf", "fs", "ss", "ff", EDITED_TT_SECTION]
+    EDITED_TEMPS = [-40.0, 0.0, 150.0]
+    # The two UVLO generators, relative to sim/, whose every written request
+    # is read back under the edited fixture.
+    GENERATORS = (
+        "uvlo-trip-verification/klt/gen_requests.py",
+        "uvlo-reference-study/klt/gen_startup_requests.py",
+    )
+    # The study's negative control: the one request that names its point
+    # (`process=["tt"], temps=[27.0]`) and must keep it.
+    CONTROL = "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -1620,18 +1839,66 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
         cls.script = _load_run_uvlo_trip()
         cls.gen = _load_uvlo_trip_generator()
 
-    def test_runner_binds_the_harness_corner_tables(self) -> None:
-        """``is``, not ``==``: a re-typed table would compare equal."""
-        for name in ("CORNERS", "CORNER_SETS", "DEFAULT_TEMPERATURES_C"):
-            self.assertIs(
-                getattr(self.script, name),
-                getattr(self.corners, name),
-                f"run_uvlo_trip.py's {name} is not harness/corners.py's own "
-                "object; import it rather than defining it",
-            )
-        self.assertIs(
-            self.uvlo.DEFAULT_TEMPERATURES_C, self.corners.DEFAULT_TEMPERATURES_C
+    def _campaign_axes(self, sim: pathlib.Path) -> dict:
+        """The two grid axes the runner at ``sim`` hands its campaign.
+
+        Loaded in a subprocess beside ``sim``'s own harness, never in this
+        process: ``harness.*`` here is the ``sys.modules``-cached object of
+        the real ``sim/`` (``_load_harness``), so a runner loaded from a
+        sandbox in-process would still bind the real ``harness.corners`` and
+        read the committed axes -- the sandbox edit would never reach it.
+        The driver puts the sandbox first on ``sys.path``, replaces
+        ``campaign.run_device_main`` and calls the runner's ``main()``.
+        """
+        driver = """
+import importlib.util
+import json
+import pathlib
+import sys
+from unittest import mock
+
+sim = pathlib.Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(sim))
+from harness import campaign
+
+spec = importlib.util.spec_from_file_location(
+    "run_uvlo_trip_in_sandbox", sim / "uvlo-trip-verification" / "run_uvlo_trip.py"
+)
+runner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runner)
+
+captured = {}
+
+
+def fake(**kwargs):
+    captured.update(kwargs)
+    return 0
+
+
+with mock.patch.object(campaign, "run_device_main", fake):
+    code = runner.main()
+print(json.dumps(
+    {
+        "code": code,
+        "process_corners": captured["process_corners"],
+        "temperatures_c": captured["temperatures_c"],
+    }
+))
+"""
+        proc = subprocess.run(
+            [sys.executable, "-c", driver, str(sim)],
+            capture_output=True,
+            text=True,
+            # same isolation stance as _run_in_sandbox
+            cwd=sim,
         )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            "run_uvlo_trip.py failed to load in its sandbox:\n"
+            f"{proc.stdout}\n{proc.stderr}",
+        )
+        return json.loads(proc.stdout)
 
     def test_process_axis_is_the_mos_section_of_each_mos_corner(self) -> None:
         """``sections[0]`` -- the MOS-first order the harness documents -- of
@@ -1693,50 +1960,90 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
         override = startup.base("body.spice", analysis, [], temps=[27.0])
         self.assertEqual(override["corners"]["temperature_c"], [27.0])
 
-    def test_no_entry_point_re_types_an_axis(self) -> None:
-        """Asserted over the source, where a re-typed axis is visible.
+    def test_a_harness_axis_edit_reaches_the_runner_and_every_request(self) -> None:
+        """The one check that tells an axis read off the harness from a
+        re-typed copy: change the harness, and every consumer moves.
 
         At run time ``["typical", "ff", "ss", "fs", "sf"]`` and
         ``[-40.0, 27.0, 125.0]`` compare equal to the derived lists, so the
         checks above cannot tell a derived axis from a re-typed one that
-        happens to agree today -- the second source of truth this issue
-        exists to remove.
+        happens to agree today -- the second source of truth issue #745
+        exists to remove. The sandbox harness gets both axes edited, its
+        default temperatures replaced and its ordered ``mos`` set reversed,
+        and its ``tt`` bundle's first MOS section replaced; the three
+        consumers run out of that tree: the standalone runner with its
+        campaign replaced, and both UVLO generators, whose every written
+        request is read back. The runner's process axis is the first section
+        of each reversed bundle, so a runner handing over the whole bundle,
+        another of its sections or the corner's *name* (``tt``, not
+        ``typical``) fails here -- and, since #842, so does one that takes
+        the order off the harness but the sections out of a private table of
+        the committed values: ``tt`` comes last in the reversed order, and
+        its section is the edited one only if read off the bundle. The study's
+        negative control names its ``tt`` / 27 C point explicitly, 27 C being
+        outside the edited axis, and keeps it; its ``tt`` entry carries the
+        edited section like every other request's.
         """
-        runner = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
-        shared = (SIM / "harness" / "klt_uvlo.py").read_text()
-        for name, source, axes in (
-            ("run_uvlo_trip.py", runner, ("SECTIONS", "TEMPS")),
-            ("harness/klt_uvlo.py", shared, ("TEMPS",)),
-        ):
-            for axis in axes:
-                _, sep, after = source.partition(f"{axis} = ")
-                self.assertTrue(sep, f"could not locate {name}'s {axis} assignment")
-                rhs = after.partition("\n")[0]
-                self.assertIn(
-                    self.HARNESS_NAME[axis],
-                    rhs,
-                    f"{name}'s {axis} does not read harness/corners.py; it is "
-                    "the harness's to define",
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        tmp = pathlib.Path(tmpdir.name)
+        _mirror_generators(tmp, self.GENERATORS)
+        # The runner is no generator, so the mirror does not carry it.
+        runner = "uvlo-trip-verification/run_uvlo_trip.py"
+        shutil.copy2(SIM / runner, tmp / runner)
+
+        corners = tmp / "harness" / "corners.py"
+        corners.write_text(
+            corners.read_text()
+            + f"\nDEFAULT_TEMPERATURES_C = {tuple(self.EDITED_TEMPS)!r}\n"
+            f"\nCORNER_SETS['mos'] = {tuple(self.EDITED_MOS)!r}\n"
+            "\nimport dataclasses\n"
+            "CORNERS['tt'] = dataclasses.replace(\n"
+            "    CORNERS['tt'],\n"
+            f"    sections=({self.EDITED_TT_SECTION!r},) + CORNERS['tt'].sections[1:],\n"
+            ")\n"
+        )
+
+        with self.subTest(consumer="run_uvlo_trip.py"):
+            axes = self._campaign_axes(tmp)
+            self.assertEqual(axes["code"], 0)
+            self.assertEqual(axes["process_corners"], self.EDITED_SECTIONS)
+            self.assertEqual(axes["temperatures_c"], self.EDITED_TEMPS)
+
+        tracked = _tracked_requests()
+        for script in self.GENERATORS:
+            directory = pathlib.Path(script).parent.as_posix()
+            with self.subTest(generator=script):
+                proc = _run_generator(tmp, script)
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}",
                 )
-                # A digit not behind ``[``: ``sections[0]`` indexes, it does
-                # not re-type a temperature.
-                self.assertIsNone(
-                    re.search(r"(?<!\[)\d", rhs),
-                    f"{name}'s {axis} re-types an axis; it is harness/corners.py's "
-                    "to define",
+                written = sorted(
+                    path.relative_to(tmp).as_posix()
+                    for path in (tmp / directory).rglob("request-*.json")
                 )
-        # The two UVLO generators leave the axis to the shared envelope: until
-        # issue #750 the trip generator carried the KLT side's TEMPS and the
-        # study bound its copy off it.
-        for label, path in (
-            ("klt/gen_requests.py", UVLO_KLT / "gen_requests.py"),
-            ("klt/gen_startup_requests.py", STARTUP_KLT / "gen_startup_requests.py"),
-        ):
-            self.assertIsNone(
-                re.search(r"(?m)^\s*(?:SECTIONS|TEMPS)\s*=", path.read_text()),
-                f"{label} assigns a sweep axis of its own; since issue #750 "
-                "it is harness/klt_uvlo.py's to read from harness/corners.py",
-            )
+                self.assertEqual(written, tracked[directory])
+                for rel in written:
+                    with self.subTest(request=rel):
+                        if rel == self.CONTROL:
+                            names, temps = ["tt"], [27.0]
+                        else:
+                            names, temps = self.EDITED_MOS, self.EDITED_TEMPS
+                        grid = json.loads((tmp / rel).read_text())["corners"]
+                        self.assertEqual(
+                            [entry["name"] for entry in grid["process"]], names
+                        )
+                        self.assertEqual(grid["temperature_c"], temps)
+                        self.assertEqual(
+                            [
+                                entry["sections"][0]
+                                for entry in grid["process"]
+                                if entry["name"] == "tt"
+                            ],
+                            [self.EDITED_TT_SECTION],
+                        )
 
 
 class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
@@ -1918,8 +2225,6 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
 
     GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
     DIRECTORY = "uvlo-trip-verification/klt"
-    # The harness's vdrv rail definition in corners.py, verbatim.
-    VDRV = 'Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=(6.0,))'
     # request file -- the stimulus the edited rail yields -- the Sec.3 limit
     # it must keep (the nominal band; the exact stretch point).
     RAIL_REQUESTS = (
@@ -1928,34 +2233,39 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
     )
     TRANSIENTS = ("request-trip.json", "request-response.json")
 
-    def _sandbox(self, rail: str) -> pathlib.Path:
+    def _sandbox(self, **vdrv_fields) -> pathlib.Path:
         """A mirror of sim/ holding the harness and the UVLO generator alone,
-        with its ``harness/corners.py`` vdrv rail definition replaced by ``rail``."""
+        with the ``vdrv`` rail of its ``harness/corners.py`` carrying
+        ``vdrv_fields``.
+
+        The override is appended to the mirrored module, as
+        ``UvloTransientArgumentsHaveOneDefinition`` appends its step sizes
+        (#836): it rebuilds ``DEFAULT_RAILS`` with ``dataclasses.replace`` for
+        the rail named ``vdrv`` and every other rail as it stands, so the
+        sandbox copy is edited without regard to how the module spells,
+        formats or annotates the rail, and keeps the fields not named here.
+        """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, _sandbox_scripts(self.GENERATOR))
+        _mirror_generators(tmp, (self.GENERATOR,))
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        self.assertEqual(source.count(self.VDRV), 1)
-        corners.write_text(source.replace(self.VDRV, rail))
-        return tmp
-
-    def _generate(self, tmp: pathlib.Path) -> subprocess.CompletedProcess:
-        """Run the generator in the sandbox; return it unchecked."""
-        return subprocess.run(
-            [sys.executable, str(tmp / self.GENERATOR)],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=tmp,
+        fields = ", ".join(f"{name}={value!r}" for name, value in vdrv_fields.items())
+        corners.write_text(
+            corners.read_text()
+            + "\nimport dataclasses\n"
+            "\nDEFAULT_RAILS = tuple(\n"
+            f"    dataclasses.replace(rail, {fields}) if rail.name == 'vdrv' else rail\n"
+            "    for rail in DEFAULT_RAILS\n"
+            ")\n"
         )
+        return tmp
 
     def test_a_harness_rail_edit_moves_the_stimulus_and_only_the_stimulus(self) -> None:
         # A +/-12 % vdrv and a 6.1 V stretch point: both leave Sec.3's band at
         # the top end, so the grading limits must not follow them.
-        tmp = self._sandbox('Rail("vdrv", 5.0, 0.12, extra_v=(6.1,))')
-        proc = self._generate(tmp)
+        tmp = self._sandbox(tolerance=0.12, extra_v=(6.1,))
+        proc = _run_generator(tmp, self.GENERATOR)
         self.assertEqual(
             proc.returncode, 0, f"failed to run:\n{proc.stdout}\n{proc.stderr}"
         )
@@ -1980,8 +2290,8 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
     def test_a_rail_without_a_stretch_point_fails_generation_before_a_write(self) -> None:
         """No ``extra_v``: no stretch voltage to assert, so the generator says
         so rather than emitting a stretch request with an empty axis."""
-        tmp = self._sandbox('Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=())')
-        proc = self._generate(tmp)
+        tmp = self._sandbox(extra_v=())
+        proc = _run_generator(tmp, self.GENERATOR)
         self.assertNotEqual(
             proc.returncode,
             0,
@@ -1994,12 +2304,6 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
             path.relative_to(tmp).as_posix() for path in tmp.rglob("request-*.json")
         )
         self.assertEqual(written, [], "a refused generator must write nothing")
-
-    def test_the_generator_binds_the_harness_rail_table(self) -> None:
-        """``is``, not ``==``: a re-typed rail table would compare equal."""
-        gen = _load_uvlo_trip_generator()
-        self.assertIs(gen.DEFAULT_RAILS, _load_harness_corners().DEFAULT_RAILS)
-        self.assertIs(gen.supply_points, _load_harness_corners().supply_points)
 
 
 class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
@@ -2035,6 +2339,13 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     deck or request, and a render site hardcoded to today's value already
     fails one of the two behavioural tests, which do not care how a module
     imports or documents the command.
+
+    Issue #836 held the generator half's own edit of the shared module to
+    that ruling. It located each constant's literal assignment in the sandbox
+    copy and required it exactly once, so changing the trip constant's quotes
+    failed the generator regression before either generator ran, while no
+    deck or request moved. It now appends the two overrides to that copy and
+    reads the same twenty requests back.
     """
 
     ARGS = ("TRIP_TRAN_ARGS", "RESPONSE_TRAN_ARGS")
@@ -2137,32 +2448,23 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         carries ``PATCHED``; return how many of its committed requests
         restate a deck.
 
-        Each restating request is its committed bytes but for ``analysis``;
+        The two overrides are appended to the mirrored module, as
+        ``UvloTypicalFallingTripHasOneDefinition`` appends its ``FALLING_TYP``
+        (#809), so the sandbox copy is edited without regard to how the
+        module spells, annotates or quotes either assignment. Each
+        restating request is its committed bytes but for ``analysis``;
         every other request keeps its committed bytes whole.
         """
         generator = f"{directory}/{script}"
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, _sandbox_scripts(generator))
-        shared = tmp / "harness" / "uvlo_transient.py"
-        source = shared.read_text()
-        for name, value in self.PATCHED.items():
-            assignment = f'{name}: str = "{getattr(self.transient, name)}"'
-            self.assertEqual(source.count(assignment), 1, name)
-            source = source.replace(assignment, f'{name}: str = "{value}"')
-        shared.write_text(source)
 
-        proc = subprocess.run(
-            [sys.executable, str(tmp / generator)],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=tmp,
-        )
-        self.assertEqual(
-            proc.returncode, 0, f"{generator} failed to run:\n{proc.stdout}\n{proc.stderr}"
-        )
+        def append_steps(tmp: pathlib.Path) -> None:
+            shared = tmp / "harness" / "uvlo_transient.py"
+            shared.write_text(
+                shared.read_text()
+                + "".join(f"\n{name} = {value!r}\n" for name, value in self.PATCHED.items())
+            )
+
+        tmp = _run_in_sandbox(self, generator, append_steps)
         written = sorted(
             path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
         )
@@ -2354,7 +2656,7 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
                 self.assertEqual(rows[request][0], reference, (name, request))
 
 
-class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
+class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
     """The DR-0001 figures in a UVLO record come from the script's own block.
 
     Issue #454: ``run_uvlo_trip.py``'s ``# decision record 0001 Decision 4/5
@@ -2367,20 +2669,29 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
     append-only evidence.
 
     The paragraph is now rendered from those constants
-    (``DR0001_TARGETS_PROSE``), and this is the check that the rendering equals,
-    byte for byte, what the committed record already says. That equality is the
-    whole test the issue asks for: wiring the constants up must not reword cited
-    evidence by so much as a character.
+    (``_dr0001_targets_prose()``, the function ``build_record`` calls), and the
+    byte comparison is the check that the rendering equals, byte for byte, what
+    the committed record already says. That equality is the whole test the
+    issue asks for: wiring the constants up must not reword cited evidence by
+    so much as a character.
+
+    Issue #829: the class's other check used to read the paragraph's *source*
+    for a re-typed figure, locating the assignment by its literal text -- so an
+    ordinary type annotation failed CI while the rendered paragraph, pinned
+    below, was unchanged. It now edits each target on the runner and renders
+    again, the way #796 and #812 replaced their source scans.
+
+    Issue #896: both checks read the paragraph off the record
+    ``SyntheticUvloRecord`` renders -- through ``_targets_paragraph``, which
+    requires it exactly once -- rather than off the private renderer, so a
+    ``build_record`` that stops inserting the paragraph into its results
+    section fails here; every test had stayed green with that line deleted.
 
     Pinned against the **newest** committed record rather than all of them: if
     DR-0001 is ever amended, the constants change, a fresh run supersedes, and
     the newest record is again what the script renders -- while the superseded
     records correctly keep stating the figures they were measured against.
     """
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
 
     @staticmethod
     def _newest_record() -> pathlib.Path:
@@ -2393,62 +2704,95 @@ class UvloRecordProseRendersTheRatifiedTargets(unittest.TestCase):
 
     def test_prose_matches_the_newest_committed_record_byte_for_byte(self) -> None:
         record = self._newest_record()
-        prefix = "Decision record 0001 Decision 4:"
-        committed = [
-            line for line in record.read_text().splitlines() if line.startswith(prefix)
-        ]
+        committed = self._targets_paragraph(record.read_text())
+        body, _ = self._render()
         self.assertEqual(
-            len(committed),
-            1,
-            f"{record.name} should state the DR-0001 Decision 4/5 targets exactly "
-            f"once (found {len(committed)} lines starting {prefix!r})",
-        )
-        self.assertEqual(
-            self.script.DR0001_TARGETS_PROSE,
-            committed[0],
+            self._targets_paragraph(body),
+            committed,
             "run_uvlo_trip.py no longer renders the DR-0001 Decision 4/5 paragraph "
-            f"as {record.name} states it. Either the rendering regressed (fix the "
-            "f-string -- the committed record is cited, append-only evidence and "
-            "does not move), or DR-0001 itself was amended, in which case the new "
-            "figures belong in the constants, the claim must be re-run, and the "
-            "superseding record is what this pins against.",
+            f"into its record as {record.name} states it. Either the rendering "
+            "regressed (fix the f-string -- the committed record is cited, "
+            "append-only evidence and does not move), or DR-0001 itself was "
+            "amended, in which case the new figures belong in the constants, the "
+            "claim must be re-run, and the superseding record is what this pins "
+            "against.",
         )
 
-    def test_prose_source_re_types_none_of_the_ratified_figures(self) -> None:
-        """No ratified figure is written as a literal inside the paragraph.
+    def test_editing_a_target_moves_only_its_own_phrases(self) -> None:
+        """Each ratified figure in the paragraph is read off its constant.
 
         Guards the direction the byte comparison cannot: an edit that re-typed
-        ``3.6V`` back into the f-string would still equal the committed record
-        today, and would still be the second source of truth this issue exists
-        to remove. So this asserts over the *source* of the assignment, where a
-        re-typed figure is visible and an interpolated one is not.
-        """
-        source = (SIM / "uvlo-trip-verification" / "run_uvlo_trip.py").read_text()
-        _, _, after = source.partition("DR0001_TARGETS_PROSE = (")
-        block, closed, _ = after.partition("\n)\n")
-        self.assertTrue(closed, "could not locate the DR0001_TARGETS_PROSE assignment")
+        ``3.9V`` back into the paragraph would still equal the committed record
+        today, and would still be the second source of truth issue #454 exists
+        to remove. So each target is changed on the runner and the paragraph
+        rendered again: the change must move every phrase stating that figure
+        -- the response limit is stated twice -- and nothing else. Checked by
+        output, as #796 and #812 did for the transient arguments and the
+        measurement levels: the paragraph's source is never read, so the
+        renderer may carry an annotation or any other spelling that renders the
+        same text.
 
+        Each phrase is derived from the runner's value, so the test follows a
+        later ratified amendment without an edit. The typical falling trip is
+        ``UvloTypicalFallingTripHasOneDefinition``'s: the runner binds it from
+        ``harness/uvlo_limits.py`` at import.
+        """
         s = self.script
+        body, _ = self._render()
+        committed = self._targets_paragraph(body)
         falling_lo, falling_hi = s.FALLING_RANGE
         rising_lo, rising_hi = s.RISING_RANGE
-        for figure in (
-            f"{s.FALLING_TYP:g}V",
-            f"{s.RISING_TYP:g}V",
-            f"{s.HYST_TYP * 1e3:g}mV",
-            f"{s.RESPONSE_MAX_S * 1e9:g}ns",
-            f"{falling_lo:g}-{falling_hi:g}",
-            f"{rising_lo:g}-{rising_hi:g}",
-        ):
-            self.assertNotIn(
-                figure,
-                block,
-                f"{figure!r} is hard-coded in the DR0001_TARGETS_PROSE f-string; "
-                "interpolate the constant from the DR-0001 block instead so the "
-                "record prose cannot drift from what the verdict logic grades.",
-            )
+
+        def volts(value: float) -> str:
+            return f"{value:g}V"
+
+        def millivolts(value: float) -> str:
+            return f"{value * 1e3:g}mV"
+
+        def nanoseconds(value: float) -> str:
+            return f"{value * 1e9:g}ns"
+
+        def corner_range(bounds: tuple[float, float]) -> str:
+            low, high = bounds
+            return f"{low:g}-{high:g}V"
+
+        range_label = "worst-case corner range "
+        edits = (
+            ("RISING_TYP", s.RISING_TYP + 0.1, volts, "rising typ "),
+            ("HYST_TYP", s.HYST_TYP + 0.1, millivolts, "hysteresis typ "),
+            ("FALLING_RANGE", (falling_lo + 0.1, falling_hi), corner_range, range_label),
+            ("FALLING_RANGE", (falling_lo, falling_hi + 0.1), corner_range, range_label),
+            ("RISING_RANGE", (rising_lo + 0.1, rising_hi), corner_range, range_label),
+            ("RISING_RANGE", (rising_lo, rising_hi + 0.1), corner_range, range_label),
+            (
+                "RESPONSE_MAX_S",
+                s.RESPONSE_MAX_S + 100e-9,
+                nanoseconds,
+                "response time < ",
+                "response time is under ",
+            ),
+        )
+        for name, patched, figure, *labels in edits:
+            original = getattr(s, name)
+            old, new = figure(original), figure(patched)
+            with self.subTest(target=name, original=original, patched=patched):
+                expected = committed
+                for label in labels:
+                    self.assertEqual(committed.count(label + old), 1, label + old)
+                    expected = expected.replace(label + old, label + new)
+                with mock.patch.object(s, name, patched):
+                    moved_body, _ = self._render()
+                    self.assertEqual(
+                        self._targets_paragraph(moved_body),
+                        expected,
+                        f"editing {name} from {original!r} to {patched!r} did not move "
+                        f"{[label + old for label in labels]} to {new} and nothing else: "
+                        "a figure left behind is re-typed in the paragraph instead of "
+                        "read off the constant",
+                    )
 
 
-class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
+class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
     """The UVLO trip record's closing verdict is computed from this run's rows.
 
     Issue #662: ``run_uvlo_trip.py``'s ``build_record`` ended every record with
@@ -2464,6 +2808,10 @@ class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
     issue names: every corner at 3.6 V falling / 3.9 V rising / 0.3 V
     hysteresis / 150 ns, then the same with only the slow/cold (``ss_-40c``)
     rising voltage raised to the original campaign's 5.115 V.
+
+    Issue #896: both renders come off ``SyntheticUvloRecord``, whose
+    ``rising_v_by_corner`` is that slow/cold override; the passing grid and
+    record metadata are the ones the tolerance and target classes render too.
     """
 
     ANALYSIS = "spec/decision-records/0018-uvlo-comparator-pvt-measurement.md"
@@ -2480,30 +2828,6 @@ class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
         "false-trip",
         "low-line",
     )
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
-
-    def _render(self, rising_v_by_corner: dict | None = None) -> tuple[str, dict]:
-        results = {}
-        for section in self.script.SECTIONS:
-            for temp in self.script.TEMPS:
-                results[(section, temp)] = {
-                    "hysteresis": {
-                        "falling_v": 3.6,
-                        "rising_v": (rising_v_by_corner or {}).get((section, temp), 3.9),
-                        "hysteresis_v": 0.3,
-                    },
-                    "response": {"response_s": 150e-9, "note": ""},
-                }
-        return self.script.build_record(
-            "20260102-030405-abcdef0",
-            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
-            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
-            "ngspice-47 : fake",
-            results,
-        )
 
     @staticmethod
     def _corner_row(body: str, corner_id: str) -> list[str]:
@@ -2567,7 +2891,19 @@ class UvloRecordStatesThisRunsVerdict(unittest.TestCase):
                     self.assertIn("historical", line.lower(), line)
 
 
-class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
+# Preserve double-quoted text when stripping an ngspice end-of-line comment.
+# A dollar sign starts a comment at the start of a field.
+_SPICE_INLINE_COMMENT_RE = re.compile(r'("[^"]*")|(?:;|//|(?:^|[\s,])\$).*')
+_OPTIONS_CARD_RE = re.compile(r"(?i)^\.options?\b")
+# ngspice honors the option after whitespace, or after one comma that directly
+# follows a token. A comma after whitespace, a doubled comma, or a comma
+# straight after the directive leaves the default in force (ngspice 47).
+_RELTOL_ASSIGNMENT_RE = re.compile(
+    r"(?i)(?:(?<=\s)|(?<=[^\s,],))reltol\s*=\s*([^\s,]+)"
+)
+
+
+class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     """The UVLO trip decks and their record run and disclose one ``reltol``.
 
     Issue #736: ``run_uvlo_trip.py`` stages two transient decks per corner
@@ -2586,16 +2922,23 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
     against the **newest committed record**, as
     ``UvloRecordProseRendersTheRatifiedTargets`` does: wiring the constants
     up must not reword cited, append-only evidence by so much as a character.
+
+    Issue #896: the record is ``SyntheticUvloRecord``'s, rendered over the
+    passing grid the verdict and target classes use; the class had kept its
+    own copy of the results and record metadata.
+
+    Issue #907: ``_tolerance_options`` counts ``reltol`` assignments on
+    ``.options`` cards only. It had matched every line mentioning ``reltol``,
+    so a comment documenting the default failed both decks over prose.
     """
 
-    RECORD_ID = "20260102-030405-abcdef0"
     LINE_PREFIX = "  - Transient tolerance: reltol="
     MOVED_VALUE = "2e-4"
     MOVED_SOURCE = "moved default (test)"
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
+        super().setUpClass()
         # The load above put sim/ on sys.path; stdlib-only like the script.
         from harness import runner as harness_runner
 
@@ -2603,7 +2946,42 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
 
     @staticmethod
     def _tolerance_options(deck: str) -> list[str]:
-        return [line for line in deck.splitlines() if "reltol" in line.lower()]
+        """Every ``reltol`` assignment on an ``.options`` card, one per setting.
+
+        Each setting is reported in canonical form (lower-case, no whitespace
+        around ``=``) and found on its own, so a second one sharing a
+        multi-option card is still counted.
+        """
+        cards: list[str] = []
+        continued = False
+        for raw_line in deck.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            # ngspice prefixes the next nonblank physical line with "+" before
+            # it interprets comments. Even a comment can consume a continuation.
+            if continued:
+                line = "+" + line
+            if line.startswith(("*", "$")):
+                continue
+            continued = line.endswith(r"\\")
+            line = line.removesuffix(r"\\")
+            if not line or line.startswith("//"):
+                continue
+            # A standalone semicolon ends the preceding card, even when its
+            # own text is empty after comment removal.
+            line = _SPICE_INLINE_COMMENT_RE.sub(r"\1", line)
+            if cards and line.startswith("+"):
+                cards[-1] += " " + line[1:]
+            else:
+                cards.append(line)
+
+        return [
+            f"reltol={value.lower()}"
+            for card in cards
+            if (directive := _OPTIONS_CARD_RE.match(card))
+            for value in _RELTOL_ASSIGNMENT_RE.findall(card[directive.end() :])
+        ]
 
     def _staged_decks(self) -> dict[str, str]:
         """Both decks ``_run_corner`` stages, read before the simulator call."""
@@ -2627,24 +3005,6 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
                 self.script._run_corner(deck, pdk, "typical", 27.0, tag)
         return decks
 
-    def _render(self) -> str:
-        results = {
-            (section, temp): {
-                "hysteresis": {"falling_v": 3.6, "rising_v": 3.9, "hysteresis_v": 0.3},
-                "response": {"response_s": 150e-9, "note": ""},
-            }
-            for section in self.script.SECTIONS
-            for temp in self.script.TEMPS
-        }
-        body, _ = self.script.build_record(
-            self.RECORD_ID,
-            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
-            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
-            "ngspice-47 : fake",
-            results,
-        )
-        return body
-
     def _tolerance_line(self, body: str) -> str:
         lines = [
             line for line in body.splitlines() if line.startswith(self.LINE_PREFIX)
@@ -2658,7 +3018,7 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
         """Each deck carries exactly one tolerance option; the record agrees."""
         self.assertEqual(
             {tag: self._tolerance_options(deck) for tag, deck in decks.items()},
-            {tag: [f".options reltol={value}"] for tag in ("hysteresis", "response")},
+            {tag: [f"reltol={value}"] for tag in ("hysteresis", "response")},
         )
         self.assertEqual(
             self._tolerance_line(body),
@@ -2667,9 +3027,10 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
         )
 
     def test_both_decks_and_the_record_carry_the_harness_default(self) -> None:
+        body, _ = self._render()
         self._assert_convention(
             self._staged_decks(),
-            self._render(),
+            body,
             self.runner.DEFAULT_TRAN_RELTOL,
             self.runner.RELTOL_SOURCE_DEFAULT,
         )
@@ -2681,9 +3042,10 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
             for line in record.read_text().splitlines()
             if line.startswith(self.LINE_PREFIX)
         ]
+        body, _ = self._render()
         self.assertEqual(
             committed,
-            [self._tolerance_line(self._render())],
+            [self._tolerance_line(body)],
             f"run_uvlo_trip.py no longer renders the transient-tolerance line as "
             f"{record.name} states it. Either the rendering regressed (fix the "
             "f-string -- the committed record is cited, append-only evidence and "
@@ -2696,9 +3058,158 @@ class UvloDecksAndRecordReuseTheHarnessReltol(unittest.TestCase):
         with mock.patch.object(
             self.runner, "DEFAULT_TRAN_RELTOL", self.MOVED_VALUE
         ), mock.patch.object(self.runner, "RELTOL_SOURCE_DEFAULT", self.MOVED_SOURCE):
+            body, _ = self._render()
             self._assert_convention(
-                self._staged_decks(), self._render(), self.MOVED_VALUE, self.MOVED_SOURCE
+                self._staged_decks(), body, self.MOVED_VALUE, self.MOVED_SOURCE
             )
+
+    def test_the_matcher_counts_only_assignments_on_option_cards(self) -> None:
+        """Issue #907: prose and look-alike option names set nothing; a
+        second assignment is counted wherever on the card it sits."""
+        for case, lines, expected in (
+            (
+                "a comment documenting the default",
+                [".options reltol=1e-4", "* reltol=1e-4 is the harness default"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "option names that merely contain reltol",
+                [
+                    ".options reltol=1e-4",
+                    ".options xreltol=1e-3 reltol_scale=2 x-reltol=3e-4",
+                ],
+                ["reltol=1e-4"],
+            ),
+            (
+                "one setting among other options, spaced and mixed-case",
+                [".OPTIONS abstol=1e-9 RELTOL = 1e-4 itl4=50"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a mixed-case second setting on the same card",
+                [".options reltol=1e-4 abstol=1e-9 RELTOL = 2e-4"],
+                ["reltol=1e-4", "reltol=2e-4"],
+            ),
+            (
+                "a comma separating options",
+                [".options abstol=1e-9,reltol=1e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a comma after whitespace sets nothing",
+                [".options abstol=1e-9 ,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a comma straight after the directive sets nothing",
+                [".options,reltol=1e-4", ".option ,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a doubled comma sets nothing",
+                [".options abstol=1e-9,,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a comma opening a continuation sets nothing",
+                [".options abstol=1e-9", "+ ,reltol=1e-4"],
+                [],
+            ),
+            (
+                "a comma followed by whitespace still sets it",
+                [".options abstol=1e-9 , reltol=1e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a second card",
+                [".options reltol=1e-4", ".OPTION RELTOL=2e-4"],
+                ["reltol=1e-4", "reltol=2e-4"],
+            ),
+            (
+                "a duplicate on a continued card",
+                [
+                    ".options reltol=1e-4",
+                    ".options abstol=1e-9 ; currents",
+                    "+ RELTOL = 7e-4",
+                ],
+                ["reltol=1e-4", "reltol=7e-4"],
+            ),
+            (
+                "a setting split across lines of one card",
+                [".option abstol=1e-9", "* solver settings", "+ reltol", "+ = 2e-4"],
+                ["reltol=2e-4"],
+            ),
+            (
+                "a continuation belongs to the preceding card",
+                [".options reltol=1e-4", ".param x=1", "+ reltol=7e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a semicolon on its own line ends the preceding card",
+                [".options abstol=1e-9", "; comment", "+ reltol=7e-4"],
+                [],
+            ),
+            (
+                "a duplicate after a trailing double backslash",
+                [".options reltol=1e-4", ".options abstol=1e-9 \\\\", "  RELTOL = 7e-4"],
+                ["reltol=1e-4", "reltol=7e-4"],
+            ),
+            (
+                "the sole setting on a backslash-continued line",
+                [".options abstol=1e-9 \\\\", "  reltol=1e-4"],
+                ["reltol=1e-4"],
+            ),
+            (
+                "a single trailing backslash does not continue",
+                [".options abstol=1e-9 \\", "  reltol=1e-4"],
+                [],
+            ),
+            ("the card only in a comment", ["* .options reltol=1e-4"], []),
+            ("not an options card", [".param reltol=1e-4"], []),
+        ):
+            with self.subTest(case=case):
+                self.assertEqual(self._tolerance_options("\n".join(lines)), expected)
+
+    def test_inline_comments_end_at_the_physical_line(self) -> None:
+        for marker in (";", "$", "//"):
+            with self.subTest(marker=marker):
+                comment = f"{marker} expected reltol=3e-4"
+                self.assertEqual(
+                    self._tolerance_options(f".options abstol=1e-9 {comment}"), []
+                )
+                card = f".options reltol=1e-4 {comment}\n+ reltol=2e-4 {comment}"
+                self.assertEqual(
+                    self._tolerance_options(card), ["reltol=1e-4", "reltol=2e-4"]
+                )
+                quoted = f'.options solver_note="text {marker} text" reltol=1e-4'
+                self.assertEqual(self._tolerance_options(quoted), ["reltol=1e-4"])
+
+    def test_backslash_continuation_is_consumed_by_a_comment_line(self) -> None:
+        for marker in ("*", "$", "//", ";"):
+            with self.subTest(marker=marker):
+                comment = f"{marker} temperature for this corner"
+                deck = "\n".join([
+                    ".options reltol=1e-4",
+                    r".temp 27 \\",
+                    comment,
+                    ".options reltol=7e-4",
+                ])
+                self.assertEqual(
+                    self._tolerance_options(deck), ["reltol=1e-4", "reltol=7e-4"]
+                )
+                deck = "\n".join([r".options abstol=1e-9 \\", comment, "  reltol=1e-4"])
+                self.assertEqual(self._tolerance_options(deck), [])
+
+    def test_backslash_continuation_uses_the_physical_line_ending(self) -> None:
+        for marker in (";", "$", "//"):
+            comment = f"{marker} tolerances"
+            for line, expected in (
+                (rf".options abstol=1e-9 {comment} \\", ["reltol=1e-4", "reltol=7e-4"]),
+                (rf".options abstol=1e-9 \\ {comment}", ["reltol=1e-4"]),
+            ):
+                with self.subTest(line=line):
+                    deck = "\n".join([".options reltol=1e-4", line, "  RELTOL=7e-4"])
+                    self.assertEqual(self._tolerance_options(deck), expected)
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
@@ -3014,7 +3525,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(EditedManifestSandbox):
             tb["checks"]["n6_max_v"] = {"max": 6.6, "description": "no such row"}
 
         _, sim = self._sandbox((self.DRIVE, orphan_check))
-        proc = self._generate(sim, self.GENERATORS[self.DRIVE])
+        proc = _run_generator(sim, self.GENERATORS[self.DRIVE])
         self.assertNotEqual(
             proc.returncode,
             0,
@@ -3063,14 +3574,23 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
     The committed-byte comparison runs each CLI from a sandbox holding the
     harness, its manifest and its own script alone, which is what refuses a
-    by-path load. This class pins what those bytes cannot show: that the
-    ``write_requests`` both CLIs bind *is* the shared module's own object (a
-    CLI that wrapped or re-implemented the writer would still reproduce
-    today's bytes), that neither CLI assembles a request itself, and that
-    every committed request is the shared builder over its body -- the plain
+    by-path load, and the manifest-edit classes read every bound, probe and
+    transient command of a request back to a manifest. This class holds every
+    committed request to the shared builder over its body -- the plain
     facet's four over the base rows alone, the with-UVLO facet's four with the
     three 200 ns probes appended after them, at the bounds of its own
     manifest.
+
+    Issue #824 retired the two structural checks the class opened with, on
+    the operator's ruling: that the ``write_requests`` both CLIs bind *is*
+    the shared module's own object, as is the with-UVLO CLI's
+    ``uvlo_probes``, and that neither CLI's source defines a
+    ``measurements`` / ``request`` / ``write_requests`` function or mentions
+    ``importlib``. A CLI that imported the harness by name and delegated
+    through a forwarding function reproduced every request byte yet failed
+    both. The isolated regeneration, the builder comparison and the probe
+    order and bounds checks stay, and hold the two CLIs to the one builder
+    from what they write.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -3081,51 +3601,11 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.klt_drive = _load_harness_klt_drive()
-        cls.drive = _load_postlayout_drive_generator(cls.DRIVE)
-        cls.uvlo = _load_postlayout_drive_generator(cls.UVLO)
 
     @staticmethod
     def _rendered(request) -> bytes:
         """A request as its generator writes it: the committed bytes' shape."""
         return (json.dumps(request, indent=2) + "\n").encode()
-
-    def test_both_clis_bind_the_shared_writer(self) -> None:
-        """``is``: a CLI that wrapped or re-implemented ``write_requests`` --
-        or re-typed the UVLO probes it appends -- would still reproduce
-        today's bytes."""
-        for label, module in (
-            (self.DRIVE, self.drive),
-            (self.UVLO, self.uvlo),
-        ):
-            self.assertIs(
-                module.write_requests,
-                self.klt_drive.write_requests,
-                f"{label}'s write_requests is not harness/klt_drive.py's own "
-                "writer; import it rather than defining or wrapping it",
-            )
-        self.assertIs(self.uvlo.uvlo_probes, self.klt_drive.uvlo_probes)
-
-    def test_neither_cli_assembles_a_request_of_its_own(self) -> None:
-        """Asserted over the source: the assembly lives in one place.
-
-        The byte comparison holds that only while the committed bytes stand
-        still; a CLI that went back to building its own requests -- or to
-        loading its sibling by file path -- would reproduce them exactly.
-        """
-        for slug in (self.DRIVE, self.UVLO):
-            source = (SIM / slug / "klt" / "gen_requests.py").read_text()
-            for pattern, does in (
-                (
-                    r"(?m)^\s*def (measurements|request|write_requests)\(",
-                    "builds a request of its own",
-                ),
-                (r"\bimportlib\b", "loads a module by file path"),
-            ):
-                self.assertIsNone(
-                    re.search(pattern, source),
-                    f"{slug}/klt/gen_requests.py {does}; the post-layout drive "
-                    "request is harness/klt_drive.py's to assemble",
-                )
 
     def test_every_committed_request_is_the_shared_builder_over_its_body(
         self,
@@ -3183,16 +3663,16 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
     """Each post-layout drive CLI parses its tb.json once per run (#793).
 
-    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` pins that both CLIs
-    write through the harness's one writer, and the manifest-edit classes
-    read every bound, probe command and transient command of a request back
-    to a manifest -- but none of them says how many times one run reads that
-    manifest to feed the writer. Until #793 the with-UVLO CLI read its
-    ``testbench/tb.json`` once itself, for its three probe rows (#784), and
-    ``write_requests`` reopened the same file for the transient command
-    (#761) and the bounds (#686). A manifest saved between the two reads
-    produced four valid-looking requests that each mixed two revisions of
-    the testbench: the probes of the first read, the sweep duration of the
+    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds both CLIs'
+    committed requests to the harness's one builder, and the manifest-edit
+    classes read every bound, probe command and transient command of a
+    request back to a manifest -- but none of them says how many times one
+    run reads that manifest to feed the writer. Until #793 the with-UVLO CLI
+    read its ``testbench/tb.json`` once itself, for its three probe rows
+    (#784), and ``write_requests`` reopened the same file for the transient
+    command (#761) and the bounds (#686). A manifest saved between the two
+    reads produced four valid-looking requests that each mixed two revisions
+    of the testbench: the probes of the first read, the sweep duration of the
     second. The writer now takes the manifest its caller parsed, so these
     tests load each CLI under a loader that returns a later revision of the
     manifest on a second call and read the requests back.
@@ -3296,41 +3776,20 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
 
 
 class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
-    """The schematic drive CLIs build requests through one harness builder (#778).
+    """Compare schematic drive requests and check attribution in isolation.
 
-    ``pex/gen_pex_requests.py`` reached the schematic request builder and the
-    PEX probe filter through the item-5 CLI, ``../gen_requests.py``, imported
-    as a module by putting its directory on ``sys.path``, and
-    ``gen_attribution_requests.py`` imported both names from that CLI out of
-    the script directory. The item-5 CLI's signature and imports were thereby
-    part of item-7 regeneration -- the #424 breakage, one change away from
-    repeating -- and the byte comparison's sandbox copied the CLI beside the
-    PEX generator as its last sibling exception.
-
-    The builder and the filter now live in ``harness/klt_drive.py``
-    (``schematic_request``, ``pex_measurements``): the item-5 CLI calls the
-    builder with its seven shard selections, and both item-7 CLIs import it
-    directly and pass the schematic bench's own manifest.
-
-    The committed-byte comparison runs the PEX generator from a sandbox
-    holding the harness, its manifest and its own script alone, which is what
-    refuses that import. This class pins what those bytes cannot show: that
-    the builder and filter each CLI binds *is* the shared module's own object
-    (a CLI that wrapped or re-implemented them would still reproduce today's
-    bytes), that no CLI defines a builder or loads another generator, that
-    every committed schematic request -- the seven shards and the PEX pair --
-    is the shared builder over its corners, and that the attribution entry
-    point -- the one the byte comparison does not run -- regenerates from a
-    tree holding no item-5 CLI. The attribution controls are compared with
-    the same builder by ``GeneratorsReproduceCommittedRequests`` (issue #792),
-    on the one run of the entry point from the ordinary checkout.
+    Each committed item-5 shard and PEX request must match the shared builder's
+    output byte for byte at its specified corners. The attribution CLI must
+    produce the same nine files in sandboxes with and without the item-5 CLI,
+    and in the tree without it those must be the four controls -- the committed
+    stretch PEX request with only the DUT changed -- with their bodies and the
+    derived poly DUT.
     """
 
-    #: The bench's three CLIs, relative to ``CORE_KLT``.
+    #: The item-5 and attribution CLIs, relative to ``CORE_KLT``: the one the
+    #: attribution sandbox is staged with and without, and the one run there.
     ITEM5 = "gen_requests.py"
-    PEX = "pex/gen_pex_requests.py"
     ATTRIBUTION = "gen_attribution_requests.py"
-    CLIS = (ITEM5, PEX, ATTRIBUTION)
 
     # The item-5 shards, typed out on purpose: the expected corners must not
     # be read off the CLI under test. Rail points are (logic V, drive V).
@@ -3385,7 +3844,6 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.klt_drive = _load_harness_klt_drive()
         cls.tb = cls.klt_drive.manifest(CORE_KLT)
-        cls.cli = {name: _load_core_klt_cli(name) for name in cls.CLIS}
 
     @staticmethod
     def _rendered(request) -> bytes:
@@ -3403,60 +3861,6 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
             tier,
             overrides=overrides,
         )
-
-    def test_each_cli_binds_the_shared_helpers(self) -> None:
-        """``is``: a CLI that wrapped or re-implemented the builder or the
-        probe filter would still reproduce today's bytes."""
-        self.assertIs(
-            self.cli[self.ITEM5].schematic_request,
-            self.klt_drive.schematic_request,
-            "gen_requests.py's schematic_request is not harness/klt_drive.py's "
-            "own builder; import it rather than defining or wrapping it",
-        )
-        self.assertIs(self.cli[self.ITEM5].manifest, self.klt_drive.manifest)
-        self.assertIs(
-            self.cli[self.PEX].klt_drive,
-            self.klt_drive,
-            "pex/gen_pex_requests.py does not import harness/klt_drive.py itself",
-        )
-        attribution = self.cli[self.ATTRIBUTION]
-        self.assertIs(attribution.schematic_request, self.klt_drive.schematic_request)
-        self.assertIs(attribution.pex_measurements, self.klt_drive.pex_measurements)
-        self.assertIs(attribution.manifest, self.klt_drive.manifest)
-
-    def test_no_cli_builds_a_request_of_its_own_or_loads_another_generator(
-        self,
-    ) -> None:
-        """Asserted over the source: the request is assembled in one place.
-
-        The byte comparison holds that only while the committed bytes stand
-        still, and the attribution controls are not committed at all: a CLI
-        that went back to building its own requests -- or to importing the
-        item-5 CLI for the builder -- would reproduce them exactly.
-        """
-        for name in self.CLIS:
-            source = (CORE_KLT / name).read_text()
-            for pattern, does in (
-                (
-                    r"(?m)^\s*def (schematic_measurements|schematic_request"
-                    r"|measurements|request|pex_measurements)\(",
-                    "builds a request of its own",
-                ),
-                (r"\bimportlib\b", "loads a module by file path"),
-                (
-                    r"(?m)^\s*(?:from|import)\s+gen_requests\b",
-                    "imports the item-5 CLI",
-                ),
-                (
-                    r"sys\.path\.insert\([^)\n]*HERE\.parent\b",
-                    "puts the item-5 CLI's directory on the import path",
-                ),
-            ):
-                self.assertIsNone(
-                    re.search(pattern, source),
-                    f"{name} {does}; the schematic drive request is "
-                    "harness/klt_drive.py's to assemble",
-                )
 
     def test_every_committed_shard_is_the_shared_builder_over_its_corners(
         self,
@@ -3522,6 +3926,18 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         script is the item-5 CLI. The PEX entry point's own run from such a
         tree is the byte comparison's, from a sandbox holding the harness, the
         manifests and the PEX script alone.
+
+        The bare tree's nine outputs then feed every check on what the CLI
+        wrote. Until #875 those checks read a third run of the CLI, from the
+        ordinary checkout, so a generator failure failed both tests. The four
+        controls are the committed stretch PEX request at its one ss / 27 C / 3.3 V
+        logic / 6 V drive corner with only the DUT changed: a control's
+        stimulus and limits are the PEX request's, its body resolves to the
+        PDK switch include and the leg's own DUT -- both staged in that tree
+        -- declares the logic ground and keeps the stimulus, and the derived
+        DUT models the four UVLO resistors as poly arrays. A control is also
+        the shared builder through the PEX probe filter at that point, byte
+        for byte, which covers the fields the PEX comparison does not name.
         """
         klt = CORE_KLT.relative_to(SIM)
         sandboxes = []
@@ -3581,6 +3997,88 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                     (bare / name).read_bytes(), (baseline / name).read_bytes()
                 )
 
+        built = self._schematic(["ss"], [27.0], [self.STRETCH], "stretch")
+        built["measurements"] = self.klt_drive.pex_measurements(
+            built["measurements"]
+        )
+        switch = without / "sim" / klt / "design.ngspice"
+        derived = bare / "gate_driver_core-poly.spice"
+        duts = (
+            without / "design/netlist/gate_driver_core.spice",
+            without / "layout/lvs/gate_driver_core.extracted.spice",
+            without / "layout/lvs/gate_driver_core.extracted-rc.spice",
+            derived,
+        )
+        stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
+        ignore = ("*", ".include", ".global")
+        original = (CORE_KLT / "body.spice").read_text().splitlines()
+        stimulus = [line for line in original if not line.startswith(ignore)]
+        for leg, dut in zip("abcd", duts):
+            with self.subTest(leg=leg):
+                request = bare / f"request-{leg}.json"
+                req = json.loads(request.read_text())
+                self.assertEqual(
+                    req["corners"],
+                    {
+                        "process": [
+                            next(
+                                p
+                                for p in stretch["corners"]["process"]
+                                if p["name"] == "ss"
+                            )
+                        ],
+                        "temperature_c": [27.0],
+                        "supply_v": stretch["corners"]["supply_v"],
+                    },
+                )
+                for key in ("engine", "models", "analysis", "options", "measurements"):
+                    self.assertEqual(req[key], stretch[key])
+                built["netlist"] = f"body-{leg}.spice"
+                self.assertEqual(
+                    self._rendered(built),
+                    request.read_bytes(),
+                    f"request-{leg}.json is not the shared builder at the "
+                    "stretch point",
+                )
+                body = (bare / req["netlist"]).read_text().splitlines()
+                includes = [
+                    (bare / line.split('"')[1]).resolve()
+                    for line in body
+                    if line.startswith(".include ")
+                ]
+                self.assertEqual(includes, [switch.resolve(), dut.resolve()])
+                self.assertIn(".global GND_LOGIC", body)
+                self.assertEqual(
+                    [line for line in body if not line.startswith(ignore)], stimulus
+                )
+
+        schematic = SIM.parent / "design/netlist/gate_driver_core.spice"
+        original = schematic.read_text().splitlines()
+        modeled = iter(derived.read_text().splitlines())
+        arrays = {"Rref": (12, 80), "R1": (16, 66), "R2": (3, 80), "Rfb": (240, 80)}
+        for line in original:
+            fields = line.split()
+            if not fields or fields[0] not in arrays:
+                self.assertEqual(next(modeled), line)
+                continue
+            count, length = arrays[fields[0]]
+            name, first, last = fields[:3]
+            nodes = [first] + [f"{name}_n{i}" for i in range(1, count)] + [last]
+            for index, (a, b) in enumerate(zip(nodes, nodes[1:])):
+                self.assertEqual(
+                    next(modeled).split(),
+                    [
+                        f"X{name}_{index}",
+                        a,
+                        b,
+                        "GND_LOGIC",
+                        "ppolyf_u",
+                        f"r_length={length}u",
+                        "r_width=0.42u",
+                    ],
+                )
+        self.assertIsNone(next(modeled, None))
+
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
     """The unsharded drive requests sweep the harness's own grid (issue #731).
@@ -3595,6 +4093,11 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
     ``harness/corners.py`` moved neither request path. They now read the grid
     through ``harness/klt_drive.py``, so this edits the sandbox harness grid
     on every axis, regenerates, and reads the axes back off the requests.
+    Since #840 the edits are appended to the sandbox ``corners.py`` rather
+    than matched as its literal source text, which a change of quote style
+    failed without moving a request; the rails are rebuilt on the edited
+    tolerance, since the module's own ``DEFAULT_RAILS`` bound the committed
+    one where it was defined.
     Before #755 the oxide-safety generator still restated the grid as four
     literals; its checks are tier-independent, so its one request per DUT
     carries the nominal and the stretch rail points together, read back here
@@ -3623,19 +4126,20 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
 
         # Widen every axis of the sandbox grid: one more MOS corner, one more
         # temperature, +/-5 % rails, and a second opt-in vdrv stretch point.
+        # The rails are rebuilt on the edited tolerance: the module's own
+        # DEFAULT_RAILS bound the committed one where it was defined, so the
+        # override would not reach them otherwise.
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        for before, after in (
-            ('"mos": ("tt", "ff", "ss", "fs", "sf"),',
-             '"mos": ("tt", "ff", "ss", "fs", "sf", "res_ss"),'),
-            ("(-40.0, 27.0, 125.0)", "(-40.0, 27.0, 85.0, 125.0)"),
-            ("DEFAULT_SUPPLY_TOLERANCE: float = 0.10",
-             "DEFAULT_SUPPLY_TOLERANCE: float = 0.05"),
-            ("extra_v=(6.0,)", "extra_v=(6.0, 6.6)"),
-        ):
-            self.assertEqual(source.count(before), 1, before)
-            source = source.replace(before, after)
-        corners.write_text(source)
+        corners.write_text(
+            corners.read_text()
+            + f"\nCORNER_SETS['mos'] = {tuple(self.PROCESSES)!r}\n"
+            f"\nDEFAULT_TEMPERATURES_C = {tuple(self.TEMPERATURES)!r}\n"
+            "\nDEFAULT_SUPPLY_TOLERANCE = 0.05\n"
+            "\nDEFAULT_RAILS = (\n"
+            '    Rail("vlogic", 3.3, DEFAULT_SUPPLY_TOLERANCE),\n'
+            '    Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=(6.0, 6.6)),\n'
+            ")\n"
+        )
 
         expected = {
             "nominal": {
@@ -3665,13 +4169,7 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         for script in self.GENERATORS:
             directory = pathlib.Path(script).parent.as_posix()
             with self.subTest(generator=script):
-                proc = subprocess.run(
-                    [sys.executable, str(tmp / script)],
-                    capture_output=True,
-                    text=True,
-                    # same isolation stance as _run_in_sandbox
-                    cwd=tmp,
-                )
+                proc = _run_generator(tmp, script)
                 self.assertEqual(
                     proc.returncode,
                     0,
@@ -3716,9 +4214,12 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         klt = tmp / CORE_KLT.relative_to(SIM)
 
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        self.assertEqual(source.count("extra_v=(6.0,)"), 1)
-        corners.write_text(source.replace("extra_v=(6.0,)", "extra_v=()"))
+        corners.write_text(
+            corners.read_text()
+            + "\nimport dataclasses\n"
+            "\nDEFAULT_RAILS = tuple("
+            "dataclasses.replace(rail, extra_v=()) for rail in DEFAULT_RAILS)\n"
+        )
 
         out = root / "attribution-out"
         for argv in (
@@ -3781,20 +4282,11 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         _mirror_generators(tmp)
 
         corners = tmp / "harness" / "corners.py"
-        source = corners.read_text()
-        before = 'DEFAULT_CORNER_SET = "mos"'
-        self.assertEqual(source.count(before), 1)
-        corners.write_text(source.replace(before, 'DEFAULT_CORNER_SET = "full"'))
+        corners.write_text(corners.read_text() + '\nDEFAULT_CORNER_SET = "full"\n')
 
         tracked = _tracked_requests()
         for script in SCRIPTS:
-            proc = subprocess.run(
-                [sys.executable, str(tmp / script)],
-                capture_output=True,
-                text=True,
-                # same isolation stance as _run_in_sandbox
-                cwd=tmp,
-            )
+            proc = _run_generator(tmp, script)
             self.assertEqual(
                 proc.returncode,
                 0,
@@ -3891,13 +4383,16 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
     comparison could see it. ``harness/klt_drive.py`` now translates the
     single ``tran`` command of each builder's own manifest into the request's
     ``analysis``, so these tests edit a sandbox manifest, regenerate, and
-    read ``analysis`` back off the requests.
+    read ``analysis`` back off the requests: here one facet's edit against
+    the other post-layout bench's committed bytes; over every drive request,
+    since #925, in ``DriveRequestsFollowTheManifestUvloProbes``'s combined
+    run beside the probe edit and, since #932, the schematic manifest's
+    source-current bound edit.
     """
 
     SCHEMATIC = "gate-driver-core-drive-with-uvlo"
     DRIVE = "gate-driver-core-drive-postlayout"
     UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
-    FACETS = (SCHEMATIC, DRIVE, UVLO)
     #: Each facet's generators, relative to sim/: the builders that read the
     #: facet's manifest into a request.
     GENERATORS = {
@@ -3923,27 +4418,6 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
         """The edit: the sweep's stop time, 700 ns -> 800 ns."""
         self._retran(tb, "tran 0.1n 800n")
 
-    def test_a_longer_manifest_command_moves_every_drive_request(self) -> None:
-        """The issue's reproduction: three manifest stop times, all 17 requests."""
-        _, sim = self._sandbox(*((slug, self._lengthen) for slug in self.FACETS))
-        tracked = _tracked_requests()
-        moved = 0
-        for scripts in self.GENERATORS.values():
-            for script in scripts:
-                self._generate_ok(sim, script)
-                directory = pathlib.Path(script).parent.as_posix()
-                for rel in tracked[directory]:
-                    moved += 1
-                    with self.subTest(request=rel):
-                        regenerated = json.loads((sim / rel).read_text())
-                        self.assertEqual(regenerated["analysis"], self.MOVED)
-                        # and nothing but the analysis moves
-                        committed = json.loads((SIM / rel).read_text())
-                        restored = {**regenerated, "analysis": committed["analysis"]}
-                        self.assertEqual(restored, committed)
-        # 7 schematic shards + 2 PEX + 4 + 4 post-layout requests
-        self.assertEqual(moved, 17)
-
     def test_one_facets_command_moves_only_its_own_requests(self) -> None:
         """One with-uvlo manifest edit, both post-layout benches.
 
@@ -3966,45 +4440,6 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
                         (SIM / self.DRIVE / "klt" / name).read_bytes(),
                     )
 
-    def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
-        """The four controls stand on the schematic bench's request builder."""
-        root, sim = self._sandbox((self.SCHEMATIC, self._lengthen), attribution=True)
-        klt = sim / CORE_KLT.relative_to(SIM)
-        out = root / "attribution-out"
-        proc = subprocess.run(
-            [sys.executable, str(klt / "gen_attribution_requests.py"), str(out)],
-            capture_output=True,
-            text=True,
-            cwd=root,
-        )
-        self.assertEqual(
-            proc.returncode,
-            0,
-            f"gen_attribution_requests.py failed:\n{proc.stdout}\n{proc.stderr}",
-        )
-        self.assertEqual(len(list(out.glob("request-*.json"))), 4)
-        # the envelope and probe rows are the committed PEX control's; the
-        # corner is the controls' own ss / 27 C stretch point
-        stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
-        for leg in "abcd":
-            with self.subTest(leg=leg):
-                req = json.loads((out / f"request-{leg}.json").read_text())
-                self.assertEqual(req["analysis"], self.MOVED)
-                for key in ("engine", "models", "options", "measurements"):
-                    self.assertEqual(req[key], stretch[key], key)
-                self.assertEqual(
-                    req["corners"],
-                    {
-                        "process": [
-                            entry
-                            for entry in stretch["corners"]["process"]
-                            if entry["name"] == "ss"
-                        ],
-                        "temperature_c": [27.0],
-                        "supply_v": stretch["corners"]["supply_v"],
-                    },
-                )
-
     def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
         """No, a bare, or two ``tran`` commands stop generation before a write."""
 
@@ -4026,7 +4461,7 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
                 with self.subTest(case=label, facet=slug):
                     _, sim = self._sandbox((slug, edit))
                     for script in scripts:
-                        proc = self._generate(sim, script)
+                        proc = _run_generator(sim, script)
                         self.assertNotEqual(
                             proc.returncode,
                             0,
@@ -4094,9 +4529,12 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
     submitting 200 ns requests, and neither the byte comparison nor
     ``OxideSafetyRequestsMatchManifestAndGrid`` -- both against the committed
     manifest -- could see it. The generator now builds the step's ``analysis``
-    with ``harness/klt_drive.transient_analysis`` off its own manifest, so
-    these tests edit a sandbox manifest, regenerate, and read ``analysis``
-    back off both requests' `wave` steps.
+    with ``harness/klt_drive.transient_analysis`` off its own manifest: this
+    class checks that binding in process and fails generation on a manifest
+    with no, a bare, or two ``tran`` commands; the edit of a sandbox manifest
+    is regenerated and read back off both requests' `wave` steps, since #934,
+    in ``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run beside
+    the five card edits.
     """
 
     SLUG = "level-shifter-oxide-safety-postlayout"
@@ -4105,12 +4543,6 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
     DUTS = ("norcx", "rc")
     COMMITTED = "tran 20p 200n"
     MOVED = {"kind": "tran", "args": "20p 250n"}
-
-    def _request(self, root: pathlib.Path, dut: str) -> dict:
-        """One of the two requests under ``root``'s sim/ mirror."""
-        return json.loads(
-            (root / self.KLT / f"request-{dut}.json").read_text()
-        )
 
     @staticmethod
     def _wave(request: dict) -> dict:
@@ -4125,45 +4557,9 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
             for analysis in tb["analyses"]
         ]
 
-    def test_a_longer_manifest_command_moves_both_wave_steps(self) -> None:
-        """The issue's reproduction: one stop-time edit, both extraction variants.
-
-        Lengthening the manifest's sweep (200 ns -> 250 ns) moves the `wave`
-        step's ``analysis`` of the no-RC and the RC request alike and no other
-        JSON field of either; restoring the manifest reproduces both committed
-        requests byte for byte.
-        """
-        _, sim = self._sandbox(
-            (self.SLUG, lambda tb: self._retran(tb, "tran 20p 250n"))
-        )
-        self._generate_ok(sim, self.GENERATOR)
-        for dut in self.DUTS:
-            with self.subTest(request=dut):
-                regenerated = self._request(sim, dut)
-                self.assertEqual(self._wave(regenerated)["analysis"], self.MOVED)
-                committed = self._request(SIM, dut)
-                restored = {
-                    **regenerated,
-                    "analysis_steps": [
-                        {
-                            **self._wave(regenerated),
-                            "analysis": self._wave(committed)["analysis"],
-                        }
-                    ],
-                }
-                self.assertEqual(restored, committed)
-
-        shutil.copy2(
-            SIM / self.SLUG / "testbench" / "tb.json",
-            sim / self.SLUG / "testbench" / "tb.json",
-        )
-        self._generate_ok(sim, self.GENERATOR)
-        for dut in self.DUTS:
-            with self.subTest(request=f"{dut}, manifest restored"):
-                self.assertEqual(
-                    (sim / self.KLT / f"request-{dut}.json").read_bytes(),
-                    (SIM / self.KLT / f"request-{dut}.json").read_bytes(),
-                )
+    def _lengthen(self, tb) -> None:
+        """The edit: the sweep's stop time, 200 ns -> 250 ns."""
+        self._retran(tb, "tran 20p 250n")
 
     def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
         """No, a bare, or two ``tran`` commands stop generation before a write."""
@@ -4184,7 +4580,7 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
         for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
             with self.subTest(case=label):
                 _, sim = self._sandbox((self.SLUG, edit))
-                proc = self._generate(sim, self.GENERATOR)
+                proc = _run_generator(sim, self.GENERATOR)
                 self.assertNotEqual(
                     proc.returncode,
                     0,
@@ -4207,7 +4603,7 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
         generator = _load_oxide_safety_generator()
         self.assertIs(generator.transient_analysis, klt_drive.transient_analysis)
         tb = generator.manifest()
-        self._retran(tb, "tran 20p 250n")
+        self._lengthen(tb)
         self.assertEqual(
             self._wave(generator.request("body.spice", tb))["analysis"], self.MOVED
         )
@@ -4228,7 +4624,13 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     the input pulse, and no comparison could see it. ``uvlo_probes`` now
     reads each probe's command through its manifest alias, so these tests
     edit a sandbox sample time, regenerate, and read the probes back off
-    the requests.
+    the requests. The four attribution controls take that edit and the #761
+    class's transient edit through the one CLI run (#913); since #925 the
+    seventeen drive requests take both through the one sandbox and the four
+    generator runs as well, each read back for its ``analysis`` and its
+    probes on its own, and since #932 the schematic manifest's
+    source-current bounds are tightened in that sandbox too, each read back
+    for its graded rows as well.
     """
 
     # The three drive facets and their generators: the #761 class's, so the
@@ -4238,6 +4640,15 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     DRIVE = DriveRequestsFollowTheManifestTransientCommand.DRIVE
     UVLO = DriveRequestsFollowTheManifestTransientCommand.UVLO
     GENERATORS = DriveRequestsFollowTheManifestTransientCommand.GENERATORS
+    #: That class's transient edit -- its ``_lengthen`` reads ``_retran``
+    #: and ``COMMITTED`` off ``self`` -- and the ``analysis`` it moves to,
+    #: so the attribution and the combined runs apply the same lengthening
+    #: beside the probe edit and the two classes cannot disagree about it
+    #: either.
+    COMMITTED = DriveRequestsFollowTheManifestTransientCommand.COMMITTED
+    MOVED = DriveRequestsFollowTheManifestTransientCommand.MOVED
+    _retran = DriveRequestsFollowTheManifestTransientCommand._retran
+    _lengthen = DriveRequestsFollowTheManifestTransientCommand._lengthen
     #: Each bench's probes as its requests carry them -- (fleet measurement
     #: name, probed node) -- typed out on purpose: the expectation must not
     #: be read off the generator or the manifest under test. The schematic
@@ -4259,21 +4670,58 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     #: The sample times the edits move each manifest's probes to.
     SCHEMATIC_AT = "225n"
     EXTRACTED_AT = "250n"
+    #: The ``ipeak_source_a`` limits a schematic request carries under the
+    #: edit at its tier, and the one shard whose ratified floor stays
+    #: beneath the new ceiling -- typed out on purpose like the probes, so
+    #: the expectation is read neither off the manifest under test nor off
+    #: the generator. DR-0020 keeps the 0.45 A floor of the ss / -40 C
+    #: low-line shard; DR-0016's 0.85 A sink floor on the hot slow stretch
+    #: shard is no part of the edit, the sink row being untouched, and stays
+    #: the committed one.
+    TIGHTENED_SOURCE = {
+        "nominal": {"min": 0.6, "max": 2.0},
+        "stretch": {"min": 1.1, "max": 2.0},
+    }
+    DR_0020_SHARD = "request-nominal-ss-cold-low.json"
+    DR_0020_SOURCE = {"min": 0.45, "max": 2.0}
 
     def _resample(self, tb, at: str) -> None:
-        """The edit: the three probe commands' sample time, 200 ns -> ``at``.
+        """The edit: the three probe commands' sample time -> ``at``.
 
         Only the ``meas tran`` FIND lines move; the ``tran`` command, the
-        timing rows and the ``measure`` aliases stay as committed.
+        timing rows and the ``measure`` aliases stay as committed. A probe
+        card is found and rewritten by its tokens, the way ``meas_card``
+        reads them (issue #895): the ``FIND`` kind without regard to case,
+        the ``AT=`` argument whatever its value, and whatever whitespace
+        separates the tokens. Matching the committed spelling instead let a
+        respelled manifest -- ``fInD``, a tab before ``At=`` -- leave every
+        generated request byte-identical while both probe tests failed
+        here, at the card count.
         """
 
         def is_probe(command):
-            return command.split()[3:4] == ["FIND"]
+            tokens = command.split()
+            return (
+                [token.lower() for token in tokens[:2]] == ["meas", "tran"]
+                and len(tokens) > 3
+                and tokens[3].lower() == "find"
+            )
+
+        def resampled(command):
+            tokens = command.split()
+            ats = [
+                index
+                for index, token in enumerate(tokens[5:], start=5)
+                if token.lower().startswith("at=")
+            ]
+            self.assertEqual(len(ats), 1, f"{command!r}: one AT= argument")
+            tokens[ats[0]] = f"AT={at}"
+            return " ".join(tokens)
 
         probes = [command for command in tb["analyses"] if is_probe(command)]
         self.assertEqual(len(probes), 3)
         tb["analyses"] = [
-            command.replace(" AT=200n", f" AT={at}") if is_probe(command) else command
+            resampled(command) if is_probe(command) else command
             for command in tb["analyses"]
         ]
 
@@ -4284,6 +4732,14 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
     def _extracted_sample(self, tb) -> None:
         """The extracted edit: the probes' sample time, 200 ns -> 250 ns."""
         self._resample(tb, self.EXTRACTED_AT)
+
+    def _tighten(self, tb) -> None:
+        """The edit: the source-current floor raised at both tiers and a
+        ceiling added -- 0.5 A -> 0.6 A nominal, 1.0 A -> 1.1 A stretch,
+        2.0 A at both. Only ``checks`` move: the ``analyses`` lines the
+        other two edits rewrite stay as committed. The ceiling applies on
+        the DR-0020 shard too, under its own floor."""
+        tb["checks"]["ipeak_source_a"].update(min=0.6, max=2.0, stretch={"min": 1.1})
 
     @classmethod
     def _probe_rows(cls, probes, at: str) -> dict:
@@ -4301,6 +4757,27 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             if m["name"].startswith("uvlo_")
         }
 
+    @staticmethod
+    def _limits(request: dict) -> dict:
+        """A request's graded rows: ``{measurement name: limits}``."""
+        return {
+            m["name"]: m["limits"] for m in request["measurements"] if "limits" in m
+        }
+
+    @classmethod
+    def _source_limits(cls, rel: str) -> dict:
+        """The graded rows the request ``rel`` carries differently under
+        the edit: the schematic bench's ``ipeak_source_a`` at its tier,
+        DR-0020's shard keeping its ratified floor; none for the post-layout
+        benches, whose manifests the sandbox leaves as committed."""
+        if not rel.startswith(f"{cls.SCHEMATIC}/"):
+            return {}
+        name = pathlib.Path(rel).name
+        if name == cls.DR_0020_SHARD:
+            return {"ipeak_source_a": cls.DR_0020_SOURCE}
+        tier = "stretch" if name.startswith("request-stretch") else "nominal"
+        return {"ipeak_source_a": cls.TIGHTENED_SOURCE[tier]}
+
     @classmethod
     def _without_probes(cls, request: dict) -> dict:
         """A request with its probe commands blanked, so two requests that
@@ -4313,19 +4790,58 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             ],
         }
 
-    def test_a_later_manifest_sample_moves_every_uvlo_probe(self) -> None:
-        """The issue's reproduction: two sample times, both with-uvlo benches.
+    @classmethod
+    def _edited(cls, committed: dict, probes: dict, limits: dict) -> dict:
+        """A committed request under the three edits: the ``analysis``
+        moved, the probe rows carrying ``probes`` and the graded rows named
+        in ``limits`` carrying those, so a regenerated request that moved
+        anything else compares unequal."""
 
-        The schematic manifest's probes move to 225 ns and the extracted
-        manifest's to 250 ns, and every drive generator regenerates. The
-        seven shards, the two PEX requests and the four extracted requests
-        must carry their own manifest's time -- each bench its own -- with
-        nothing else in the request moving, while the drive facet's four
-        requests, whose manifest carries no probe, reproduce their committed
-        bytes.
+        def edited(row):
+            if row["name"] in probes:
+                return {**row, "spice": probes[row["name"]]}
+            if row["name"] in limits:
+                return {**row, "limits": limits[row["name"]]}
+            return row
+
+        return {
+            **committed,
+            "analysis": cls.MOVED,
+            "measurements": [edited(m) for m in committed["measurements"]],
+        }
+
+    def test_a_longer_command_later_samples_and_tighter_limits_move_every_drive_request(
+        self,
+    ) -> None:
+        """Three edits, three manifests, all 17 requests.
+
+        One sandbox carries the #761 class's lengthening on all three
+        manifests -- the stop time, 700 ns -> 800 ns -- this class's
+        resampling on the two with-uvlo ones -- the schematic bench's probes
+        to 225 ns, the extracted bench's to 250 ns -- and, since #932, the
+        schematic manifest's source-current bounds tightened: the floor
+        0.5 A -> 0.6 A nominal and 1.0 A -> 1.1 A stretch, a 2.0 A ceiling
+        at both tiers. The four generators run once. Each of the seven
+        shards, the two PEX requests and the eight post-layout requests is
+        read back for its ``analysis``, its probes and its graded rows on
+        their own, three output fields, and then held whole to its committed
+        document under those three edits, so a corner, another bound, an
+        option or the PEX pair's host count that moved besides them fails
+        here. The nine schematic requests take the tightened
+        ``ipeak_source_a`` row at their tier: DR-0020's shard keeps its
+        ratified 0.45 A floor under the ceiling, and DR-0016's hot slow
+        stretch shard its 0.85 A sink floor, the sink row being no part of
+        the edit. The post-layout benches' manifests are not edited, so
+        their graded rows stay the committed ones. The PEX pair keeps the
+        flat OUT probe alone, and the plain drive facet's manifest carries
+        no probe: there the analysis is the only change.
         """
         _, sim = self._sandbox(
+            (self.SCHEMATIC, self._lengthen),
             (self.SCHEMATIC, self._schematic_sample),
+            (self.SCHEMATIC, self._tighten),
+            (self.DRIVE, self._lengthen),
+            (self.UVLO, self._lengthen),
             (self.UVLO, self._extracted_sample),
         )
         for scripts in self.GENERATORS.values():
@@ -4339,6 +4855,7 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
             f"{self.UVLO}/klt": self._probe_rows(
                 self.EXTRACTED_PROBES, self.EXTRACTED_AT
             ),
+            f"{self.DRIVE}/klt": {},
         }
         tracked = _tracked_requests()
         moved = 0
@@ -4348,20 +4865,25 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                 with self.subTest(request=rel):
                     regenerated = json.loads((sim / rel).read_text())
                     committed = json.loads((SIM / rel).read_text())
+                    limits = self._source_limits(rel)
+                    self.assertEqual(regenerated["analysis"], self.MOVED)
                     self.assertEqual(self._probes(regenerated), probes)
-                    # and nothing but the probe commands moves
                     self.assertEqual(
-                        self._without_probes(regenerated),
-                        self._without_probes(committed),
+                        self._limits(regenerated), {**self._limits(committed), **limits}
                     )
-        # 7 schematic shards + 2 PEX + 4 extracted requests
-        self.assertEqual(moved, 13)
-        for rel in tracked[f"{self.DRIVE}/klt"]:
-            with self.subTest(request=rel):
-                self.assertEqual((sim / rel).read_bytes(), (SIM / rel).read_bytes())
+                    # and nothing but the three edits moves
+                    self.assertEqual(
+                        regenerated, self._edited(committed, probes, limits)
+                    )
+        # 7 schematic shards + 2 PEX + 4 + 4 post-layout requests
+        self.assertEqual(moved, 17)
 
-    def _generate_attribution(self, edit) -> tuple[pathlib.Path, subprocess.CompletedProcess]:
-        root, sim = self._sandbox((self.SCHEMATIC, edit), attribution=True)
+    def _generate_attribution(
+        self, *edits
+    ) -> tuple[pathlib.Path, subprocess.CompletedProcess]:
+        root, sim = self._sandbox(
+            *((self.SCHEMATIC, edit) for edit in edits), attribution=True
+        )
         klt = sim / CORE_KLT.relative_to(SIM)
         out = root / "attribution-out"
         proc = subprocess.run(
@@ -4372,34 +4894,51 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
         )
         return out, proc
 
-    def test_the_attribution_controls_sample_where_the_schematic_manifest_does(
-        self,
-    ) -> None:
+    def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
         """The four controls stand on the schematic bench's request builder.
 
-        Through the shared filter they keep one probe -- OUT, never the
-        hierarchical lockout node -- and it must follow the schematic
-        manifest the way the PEX pair's does.
+        Both manifest edits reach them through the one CLI run (#913): the
+        sweep lengthened to 800 ns (#761) and the probes resampled to 225 ns,
+        on disjoint ``analyses`` lines. Through the shared filter they keep
+        one probe -- OUT, never the hierarchical lockout node -- and it must
+        follow the schematic manifest the way the PEX pair's does. The stop
+        time and the probe command are output fields of their own, so each
+        is read back on its own for every leg, beside the comparisons the
+        two edits share with the committed PEX control.
         """
-        out, proc = self._generate_attribution(self._schematic_sample)
+        out, proc = self._generate_attribution(self._lengthen, self._schematic_sample)
         self.assertEqual(
             proc.returncode,
             0,
             f"gen_attribution_requests.py failed:\n{proc.stdout}{proc.stderr}",
         )
         self.assertEqual(len(list(out.glob("request-*.json"))), 4)
-        # the envelope and every graded row are the committed PEX control's
+        # the envelope and every graded row are the committed PEX control's;
+        # the corner is the controls' own ss / 27 C stretch point
         stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
         expected = self._probe_rows(self.FLAT_PROBES, self.SCHEMATIC_AT)
         for leg in "abcd":
             with self.subTest(leg=leg):
                 req = json.loads((out / f"request-{leg}.json").read_text())
+                self.assertEqual(req["analysis"], self.MOVED)
                 self.assertEqual(self._probes(req), expected)
-                for key in ("engine", "models", "analysis", "options"):
-                    self.assertEqual(req[key], stretch[key], key)
                 self.assertEqual(
                     self._without_probes(req)["measurements"],
                     self._without_probes(stretch)["measurements"],
+                )
+                for key in ("engine", "models", "options"):
+                    self.assertEqual(req[key], stretch[key], key)
+                self.assertEqual(
+                    req["corners"],
+                    {
+                        "process": [
+                            entry
+                            for entry in stretch["corners"]["process"]
+                            if entry["name"] == "ss"
+                        ],
+                        "temperature_c": [27.0],
+                        "supply_v": stretch["corners"]["supply_v"],
+                    },
                 )
 
     def test_generation_refuses_a_probe_without_exactly_one_find_command(
@@ -4409,20 +4948,26 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
         generation before writing requests.
 
         The PEX and attribution generators validate the lockout probe even
-        though they filter it out of their requests.
+        though they filter it out of their requests. The lockout card is
+        found, removed and replaced by its tokens the way ``meas_card``
+        reads them (issue #906): the first three whitespace-separated tokens
+        without regard to case, label included. Matching the committed
+        spelling instead let a respelled manifest -- ``MeAs tRaN`` -- keep
+        its card through the missing edit, which the generator then
+        accepted, and hid it from the duplicated, crossing and mixed-kind
+        edits, which failed at their own card count.
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
+        def is_lockout(command):
+            return [token.lower() for token in command.split()[:3]] == lockout
+
         def commands(tb):
-            return [
-                command for command in tb["analyses"] if command.split()[:3] == lockout
-            ]
+            return [command for command in tb["analyses"] if is_lockout(command)]
 
         def missing(tb):
             tb["analyses"] = [
-                command
-                for command in tb["analyses"]
-                if command.split()[:3] != lockout
+                command for command in tb["analyses"] if not is_lockout(command)
             ]
 
         def duplicated(tb):
@@ -4437,7 +4982,7 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                 "TARG v(OUT) VAL=2.5 RISE=1"
             )
             tb["analyses"] = [
-                delay if command.split()[:3] == lockout else command
+                delay if is_lockout(command) else command
                 for command in tb["analyses"]
             ]
 
@@ -4463,7 +5008,7 @@ class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
                 with self.subTest(case=case, facet=slug):
                     _, sim = self._sandbox((slug, edit))
                     for script in self.GENERATORS[slug]:
-                        proc = self._generate(sim, script)
+                        proc = _run_generator(sim, script)
                         self.assertNotEqual(
                             proc.returncode,
                             0,
@@ -4643,13 +5188,7 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
         tb = json.loads(tb_path.read_text())
         tb["measure"]["t_plh_ns"] = "t_plh*1e6"
         tb_path.write_text(json.dumps(tb, indent=2) + "\n")
-        proc = subprocess.run(
-            [sys.executable, str(tmp / self.SLUG / "klt" / "gen_requests.py")],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=tmp,
-        )
+        proc = _run_generator(tmp, f"{self.SLUG}/klt/gen_requests.py")
         self.assertNotEqual(
             proc.returncode,
             0,
@@ -4674,13 +5213,26 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
     requests -- could see it. The generator now reads each card off its
     manifest command and renders it under the step's name, so these tests
     edit sandbox commands, regenerate, and read the cards back off both
-    requests' `wave` steps.
+    requests' `wave` steps -- since #934 through one sandbox and the one
+    generator run beside the #781 class's stop-time edit -- and fail
+    generation on a card with no, two, or not a transient command of its
+    kind behind its name.
     """
 
     SLUG = "level-shifter-oxide-safety-postlayout"
     GENERATOR = f"{SLUG}/klt/gen_requests.py"
     KLT = f"{SLUG}/klt"
     DUTS = ("norcx", "rc")
+    #: The #781 class's transient edit -- its ``_lengthen`` and ``_retran``
+    #: read ``COMMITTED`` off ``self`` -- with the `wave` step reader and the
+    #: ``analysis`` the edit moves to, so the combined run applies the same
+    #: lengthening beside the card edits and the two classes cannot disagree
+    #: about it either.
+    COMMITTED = OxideSafetyRequestsFollowTheManifestTransientCommand.COMMITTED
+    MOVED = OxideSafetyRequestsFollowTheManifestTransientCommand.MOVED
+    _retran = OxideSafetyRequestsFollowTheManifestTransientCommand._retran
+    _lengthen = OxideSafetyRequestsFollowTheManifestTransientCommand._lengthen
+    _wave = staticmethod(OxideSafetyRequestsFollowTheManifestTransientCommand._wave)
     #: The five cards, as (step name, committed manifest command, moved
     #: manifest command, the card the moved command renders), typed out on
     #: purpose: the expectation is read off neither the generator nor the
@@ -4734,20 +5286,25 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
         step = request["analysis_steps"][0]
         return {m["name"]: m["spice"] for m in step["measurements"] if "spice" in m}
 
-    @staticmethod
-    def _with_cards(request: dict, cards: dict) -> dict:
-        """``request`` with its `wave` step's cards replaced by ``cards``, so
-        two requests that differ only in those cards compare equal."""
-        step = request["analysis_steps"][0]
+    @classmethod
+    def _edited(cls, committed: dict, cards: dict) -> dict:
+        """A committed request under the two edits: the `wave` step's
+        ``analysis`` moved and that step's cards carrying ``cards``, so a
+        regenerated request that moved anything else compares unequal."""
+
+        def edited(row):
+            if row["name"] in cards:
+                return {**row, "spice": cards[row["name"]]}
+            return row
+
+        step = committed["analysis_steps"][0]
         return {
-            **request,
+            **committed,
             "analysis_steps": [
                 {
                     **step,
-                    "measurements": [
-                        {**m, "spice": cards[m["name"]]} if m["name"] in cards else m
-                        for m in step["measurements"]
-                    ],
+                    "analysis": cls.MOVED,
+                    "measurements": [edited(m) for m in step["measurements"]],
                 }
             ],
         }
@@ -4761,31 +5318,36 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
             for line in (lines if analysis == command else [analysis])
         ]
 
-    def test_moved_manifest_commands_move_their_cards_in_both_wave_steps(self) -> None:
-        """The issue's reproduction: the moved commands, both extraction variants.
+    def _move(self, tb) -> None:
+        """The edit: each card's committed command made its moved one."""
+        for _, command, moved, _ in self.CARDS:
+            self._restated(tb, command, [moved])
 
-        Every card of the no-RC and the RC request's `wave` step is its moved
-        manifest command under the step's name, and no other JSON field of
-        either request moves -- the ``wave.hi / wave.drv`` ratios included.
-        Restoring the manifest reproduces both committed requests byte for
+    def test_a_longer_command_and_moved_cards_move_both_wave_steps(self) -> None:
+        """The issue's reproduction: both edits, both extraction variants.
+
+        One sandbox carries the #781 class's lengthening -- the stop time,
+        200 ns -> 250 ns -- and this class's five card edits, on disjoint
+        ``analyses`` lines, and the generator runs once (#934). Each of the
+        no-RC and the RC request is read back for its `wave` step's
+        ``analysis`` and for its five cards on their own, two output fields,
+        and then held whole to its committed document under those two edits,
+        so a corner, a bound, the ``wave.hi / wave.drv`` ratios or any other
+        request field that moved besides them fails here. Restoring the
+        manifest in that sandbox reproduces both committed requests byte for
         byte.
         """
-
-        def move(tb) -> None:
-            for _, command, moved, _ in self.CARDS:
-                self._restated(tb, command, [moved])
-
         expected = {name: card for name, _, _, card in self.CARDS}
-        _, sim = self._sandbox((self.SLUG, move))
+        _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
         self._generate_ok(sim, self.GENERATOR)
         for dut in self.DUTS:
             with self.subTest(request=dut):
                 regenerated = self._request(sim, dut)
                 committed = self._request(SIM, dut)
+                self.assertEqual(self._wave(regenerated)["analysis"], self.MOVED)
                 self.assertEqual(self._cards(regenerated), expected)
-                self.assertEqual(
-                    self._with_cards(regenerated, self._cards(committed)), committed
-                )
+                # and nothing but the two edits moves
+                self.assertEqual(regenerated, self._edited(committed, expected))
 
         shutil.copy2(
             SIM / self.SLUG / "testbench" / "tb.json",
@@ -4826,7 +5388,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
             ):
                 with self.subTest(card=name, case=case):
                     _, sim = self._sandbox((self.SLUG, restated(command, lines)))
-                    proc = self._generate(sim, self.GENERATOR)
+                    proc = _run_generator(sim, self.GENERATOR)
                     self.assertNotEqual(
                         proc.returncode,
                         0,
@@ -4870,7 +5432,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
                         ),
                     )
                 )
-                proc = self._generate(sim, self.GENERATOR)
+                proc = _run_generator(sim, self.GENERATOR)
                 self.assertNotEqual(
                     proc.returncode,
                     0,
@@ -4917,7 +5479,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
         ):
             with self.subTest(case=case):
                 _, sim = self._sandbox((self.SLUG, edit))
-                proc = self._generate(sim, self.GENERATOR)
+                proc = _run_generator(sim, self.GENERATOR)
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertIn(expected, proc.stderr)
                 self.assertEqual(

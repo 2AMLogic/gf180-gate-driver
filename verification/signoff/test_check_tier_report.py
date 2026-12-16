@@ -6,8 +6,9 @@ the artifact-bound generic bindings (envelope-relative string path,
 repo-scoped object path, malformed/missing/stale/wrong-item cases,
 ``source`` unable to redirect an explicit binding), the legacy item-8
 ``source`` fallback, a compound item-11-style list, the inventory
-listed-hash check, the unified-diff drift report (issue #719), and a smoke
-check of the committed tree.
+listed-hash check, the unified-diff drift report (issue #719), the CLI
+summary's citation count and rejected-evidence path (issue #874), and a
+smoke check of the committed tree.
 """
 
 from __future__ import annotations
@@ -31,6 +32,11 @@ import check_tier_report as c
 
 def sha(data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def expanded_citations(manifest: dict) -> int:
+    """Independent oracle for the citation count ``main`` reports: one per entry, one per list member."""
+    return sum(len(entry) if isinstance(entry, list) else 1 for entry in manifest["evidence"].values())
 
 
 class Repo:
@@ -65,7 +71,7 @@ class Repo:
         return {"evidence": items}
 
     def anchor(self, manifest: dict) -> list[str]:
-        return c.anchor_citations(manifest, repo_root=self.root)
+        return c.anchor_citations(manifest, repo_root=self.root)[0]
 
 
 class ArtifactBoundGeneric(unittest.TestCase):
@@ -205,6 +211,24 @@ class LegacyAndCompound(unittest.TestCase):
         self.assertEqual(len(failures), 1)
         self.assertIn("item 11[1]", failures[0])
 
+    def test_anchor_pass_counts_each_compound_member(self):
+        self.r.write("layout/a.gds", b"GDS")
+        a = self.r.envelope("sig/a.json", 11, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds")
+        manifest = self.r.manifest(**{"11": [
+            {"file": a, "content_hash": sha(b"GDS")},
+            7,
+            {"file": "sig/gone.json", "content_hash": sha(b"GDS")},
+        ]})
+        failures, count = c.anchor_citations(manifest, repo_root=self.r.root)
+        self.assertEqual(count, 3)
+        self.assertEqual([failure.split(":")[0] for failure in failures], ["item 11[1]", "item 11[2]"])
+
+    def test_rejected_evidence_shape_has_no_count(self):
+        for evidence in (None, [], "sig/a.json"):
+            failures, count = c.anchor_citations({"evidence": evidence}, repo_root=self.r.root)
+            self.assertEqual(failures, [f"manifest has no evidence object: {c.MANIFEST}"], evidence)
+            self.assertIsNone(count, evidence)
+
 
 class NativeEnvelopeRepoScopedInput(unittest.TestCase):
     """klt 0.7 drc/erc/lvs envelopes name their input as ``{path, scope: repo}``."""
@@ -247,7 +271,7 @@ class SimEnvelopeNetlistClosure(unittest.TestCase):
         self.r.write("design/dut.spice", b"DUT")
         self.pin = sha(b"BODY")
         closure = [
-            {"path": "sim/k/body.spice", "scope": "repo", "sha256": hashlib.sha256(b"BODY").hexdigest()},
+            {"path": "sim/k/../k/body.spice", "scope": "repo", "sha256": hashlib.sha256(b"BODY").hexdigest()},
             {"path": "design/dut.spice", "scope": "repo", "sha256": hashlib.sha256(b"DUT").hexdigest()},
         ]
         env = {
@@ -260,18 +284,55 @@ class SimEnvelopeNetlistClosure(unittest.TestCase):
         self.r.write("sim/k/env.json", json.dumps(env))
         self.manifest = self.r.manifest(**{"5": [{"file": "sim/k/env.json", "content_hash": self.pin}]})
 
-    def test_fresh_envelope_anchors(self):
-        self.assertEqual(self.r.anchor(self.manifest), [])
+    def test_hashes_body_and_dut_once_per_citation(self):
+        self.manifest["evidence"]["5"] *= 2
+        with mock.patch.object(c, "sha256_file", wraps=c.sha256_file) as hashed:
+            self.assertEqual(self.r.anchor(self.manifest), [])
+        per_citation = [
+            mock.call(self.r.root / "sim/k/body.spice"),
+            mock.call(self.r.root / "design/dut.spice"),
+        ]
+        self.assertEqual(hashed.call_args_list, per_citation * 2)
 
     def test_editing_the_body_netlist_is_stale(self):
         self.r.write("sim/k/body.spice", b"EDITED")
         self.assertTrue(any("stale citation" in f for f in self.r.anchor(self.manifest)))
+
+    def test_fresh_manifest_pin_still_checks_body_closure_hash(self):
+        self.r.write("sim/k/body.spice", b"EDITED")
+        self.manifest["evidence"]["5"][0]["content_hash"] = sha(b"EDITED")
+        failures = self.r.anchor(self.manifest)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("stale simulation input sim/k/../k/body.spice", failures[0])
+        self.assertIn(f"but the live file is {sha(b'EDITED')}", failures[0])
 
     def test_editing_the_included_dut_is_stale(self):
         self.r.write("design/dut.spice", b"EDITED")
         failures = self.r.anchor(self.manifest)
         self.assertEqual(len(failures), 1)
         self.assertIn("stale simulation input design/dut.spice", failures[0])
+        self.assertIn(f"but the live file is {sha(b'EDITED')}", failures[0])
+
+    def test_stale_dut_message_names_the_digest_that_decided(self):
+        stale, restored = sha(b"EDITED"), sha(b"DUT")
+        dut = self.r.root / "design/dut.spice"
+        real_sha256_file = c.sha256_file
+        first_read = True
+
+        def sha256_file_racing_a_restore(path):
+            nonlocal first_read
+            if path == dut and first_read:
+                first_read = False
+                return stale
+            return real_sha256_file(path)
+
+        with mock.patch.object(c, "sha256_file", side_effect=sha256_file_racing_a_restore) as hashed:
+            failures = self.r.anchor(self.manifest)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("stale simulation input design/dut.spice", failures[0])
+        self.assertIn(f"but the live file is {stale}", failures[0])
+        self.assertNotIn(f"but the live file is {restored}", failures[0])
+        self.assertEqual(hashed.call_args_list.count(mock.call(dut)), 1)
 
     def test_missing_closure_fails(self):
         env = json.loads((self.r.root / "sim/k/env.json").read_text())
@@ -427,12 +488,6 @@ class ReportDriftDiff(unittest.TestCase):
         reordered["build"] = {key: committed["build"][key] for key in reversed(list(committed["build"]))}
         self.assertIsNone(c.first_difference(self.report(), reordered))
 
-    def test_build_field_change_shows_both_values(self):
-        message = self.drift(lambda fresh: fresh["build"].__setitem__("git_commit", "bbbb"))
-        minus, plus = self.sides(message)
-        self.assertEqual(minus, ['"git_commit": "aaaa",'])
-        self.assertEqual(plus, ['"git_commit": "bbbb",'])
-
     def test_item_text_change_shows_both_texts(self):
         def edit(fresh):
             fresh["items"][0]["text"] = "edited text"
@@ -475,16 +530,6 @@ class ReportDriftDiff(unittest.TestCase):
         self.assertIn('"title": "Layout"', minus)
         self.assertNotIn('"title": "Layout"', plus)
 
-    def test_sides_are_labeled_committed_then_fresh(self):
-        lines = self.drift(lambda fresh: fresh["build"].__setitem__("git_commit", "bbbb")).splitlines()
-        self.assertFalse(lines[0].startswith(("-", "+", "@")), lines[0])
-        self.assertTrue(lines[1].startswith("--- committed"), lines[1])
-        self.assertTrue(lines[2].startswith("+++ fresh"), lines[2])
-
-    def test_small_diff_is_not_marked_truncated(self):
-        message = self.drift(lambda fresh: fresh["build"].__setitem__("git_commit", "bbbb"))
-        self.assertNotIn("truncat", message)
-
     def test_diff_is_bounded_to_whole_hunks_and_says_so(self):
         committed = self.many_hunk_report()
         fresh = copy.deepcopy(committed)
@@ -521,25 +566,102 @@ class ReportDriftDiff(unittest.TestCase):
         fresh = self.report()
         fresh["build"]["git_commit"] = "bbbb"
         with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.json"
+            manifest.write_text(json.dumps({"evidence": {}}), encoding="utf-8")
             report = Path(tmp) / "tier-report.json"
             report.write_text(json.dumps(self.report()), encoding="utf-8")
             with contextlib.ExitStack() as stack:
+                stack.enter_context(mock.patch.object(c, "MANIFEST", manifest))
                 stack.enter_context(mock.patch.object(c, "TIER_REPORT", report))
                 stack.enter_context(mock.patch.object(c, "render_fresh_report", return_value=(3, fresh, "")))
                 stack.enter_context(mock.patch.object(sys, "argv", ["check_tier_report.py"]))
                 out = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
                 self.assertEqual(c.main(), 1)
         text = out.getvalue()
-        self.assertIn("FAIL: committed tier-report.json is stale: ", text)
-        minus, plus = self.sides(text)
+        self.assertEqual(
+            text.splitlines()[:2],
+            [
+                "pin anchor     : 0 pinned citation(s) checked",
+                "fresh render   : klt signoff exit 3 (0 = tier T1, 3 = rendered with honest unmet items)",
+            ],
+        )
+        prefix = "FAIL: committed tier-report.json is stale: "
+        self.assertIn(prefix, text)
+        diagnostic = text.split(prefix, 1)[1]
+        summary, committed_header, fresh_header, *_ = diagnostic.splitlines()
+        self.assertEqual(
+            summary, "parsed reports differ; unified diff of both as indented, sorted JSON (- committed, + fresh):"
+        )
+        self.assertEqual(committed_header, "--- committed tier-report.json")
+        self.assertEqual(fresh_header, "+++ fresh klt signoff render")
+        self.assertNotIn("truncat", diagnostic)
+        minus, plus = self.sides(diagnostic)
         self.assertEqual(minus, ['"git_commit": "aaaa",'])
         self.assertEqual(plus, ['"git_commit": "bbbb",'])
 
 
-class CommittedTree(unittest.TestCase):
-    def test_committed_manifest_is_anchored(self):
+class CliSummary(unittest.TestCase):
+    """``main`` reports the anchor pass's own citation count (issue #874).
+
+    The count printed in the ``pin anchor`` summary comes from the one
+    traversal that anchored the citations, so a manifest whose evidence the
+    anchor pass rejects is reported with its existing diagnostic and exit 1
+    before the grader runs, while a valid evidence object -- compound
+    members and malformed members included -- is counted and graded as
+    before.
+    """
+
+    def run_main(self, manifest: object) -> tuple[int, str, Path, mock.Mock]:
+        """``main`` on a scratch manifest with a stubbed grader: (exit, stdout, manifest path, grader)."""
+        grader = mock.Mock(return_value=(3, json.loads(c.TIER_REPORT.read_text(encoding="utf-8")), ""))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manifest.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with contextlib.ExitStack() as stack:
+                stack.enter_context(mock.patch.object(c, "MANIFEST", path))
+                stack.enter_context(mock.patch.object(c, "render_fresh_report", grader))
+                stack.enter_context(mock.patch.object(sys, "argv", ["check_tier_report.py"]))
+                out = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                code = c.main()
+        return code, out.getvalue(), path, grader
+
+    def test_rejected_evidence_shape_fails_before_grading(self):
+        for evidence in (None, [], "verification/signoff/design-sources.generic.json"):
+            with self.subTest(evidence=evidence):
+                code, text, path, grader = self.run_main({"evidence": evidence})
+                self.assertEqual(code, 1)
+                self.assertEqual(text, f"FAIL: manifest has no evidence object: {path}\n")
+                grader.assert_not_called()
+
+    def test_compound_item_with_invalid_members_keeps_the_count_and_the_indices(self):
+        manifest = {"evidence": {"11": [7, {"file": "sig/gone.json"}]}}
+        code, text, _, grader = self.run_main(manifest)
+        self.assertEqual(code, 1)
+        grader.assert_called_once()
+        self.assertIn("pin anchor     : 2 pinned citation(s) checked\n", text)
+        self.assertIn("FAIL: item 11[0]: entry is not file-backed (object with 'file')\n", text)
+        self.assertTrue(any(line.startswith("FAIL: item 11[1]: ") for line in text.splitlines()), text)
+
+    def test_committed_manifest_still_passes_with_its_citation_count(self):
         manifest = json.loads(c.MANIFEST.read_text(encoding="utf-8"))
-        self.assertEqual(c.anchor_citations(manifest), [])
+        code, text, _, grader = self.run_main(manifest)
+        self.assertEqual(code, 0, text)
+        grader.assert_called_once()
+        self.assertEqual(
+            text,
+            f"pin anchor     : {expanded_citations(manifest)} pinned citation(s) checked\n"
+            "fresh render   : klt signoff exit 3 (0 = tier T1, 3 = rendered with honest unmet items)\n"
+            "PASS: manifest citations anchored to the live tree; committed tier report reproduced exactly.\n",
+        )
+
+
+class CommittedTree(unittest.TestCase):
+    """Committed-tree checks that do not repeat the live-tree traversal.
+
+    The committed manifest's anchoring and citation count are asserted once,
+    in ``CliSummary.test_committed_manifest_still_passes_with_its_citation_count``,
+    which drives the same anchor pass via ``main`` (issue #892).
+    """
 
     def test_inventory_paths_exist(self):
         for name in ("design-sources.inventory.md", "testbenches.inventory.md"):
@@ -715,7 +837,7 @@ jobs:
         # checker's existing declared-input rule; the JSON inventory is not a
         # `.inventory.md`, so no markdown pair re-hash runs against it -- the
         # grader's live re-hash in the render above is the freshness gate.
-        self.assertEqual(c.anchor_citations(self.manifest, repo_root=self.root), [])
+        self.assertEqual(c.anchor_citations(self.manifest, repo_root=self.root), ([], 1))
 
 
 if __name__ == "__main__":

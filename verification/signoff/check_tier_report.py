@@ -13,7 +13,8 @@ the live tree instead, in two passes:
 1. **Pin anchor.** For every manifest citation, re-resolve which committed
    artifact the pin refers to (per envelope kind -- see ``INPUT_PATH_FIELDS``)
    and recompute its sha256. A manifest citing an artifact that has since
-   changed fails here rather than rotting.
+   changed fails here rather than rotting, and so does a manifest with no
+   evidence object at all, before the grader is re-run.
 2. **Report reproducibility.** Re-run ``klt signoff --manifest ... --format
    json`` and compare the fresh grading against the committed
    ``tier-report.json``. Any drift -- an envelope edited, a pin changed, a
@@ -49,7 +50,10 @@ Stdlib-only, like everything in this repo. CI installs klt from the pinned
 source commit in `.github/workflows/ci.yml` (the PyPI 0.5.0 wheel predates
 the eleventh tiers item and the report schema this record uses):
 ``klt signoff`` reads JSON envelopes and parses the bundled tiers doc, it
-never touches the klayout module or a PDK.
+never touches the klayout module or a PDK. The one import from outside this
+directory is the stdlib-only ``sim/harness/netlist_closure.py``, which holds
+the repo-scoped netlist-closure selection and live-file hashing this checker
+shares with the cold-lockout report (issue #887).
 
 Usage (repo root or anywhere beneath it)::
 
@@ -61,16 +65,19 @@ from __future__ import annotations
 
 import argparse
 import difflib
-import hashlib
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SIGNOFF_DIR = Path(__file__).resolve().parent
 MANIFEST = SIGNOFF_DIR / "manifest.json"
 TIER_REPORT = SIGNOFF_DIR / "tier-report.json"
+
+sys.path.insert(0, str(REPO_ROOT / "sim"))
+from harness import netlist_closure  # noqa: E402
 
 # Which envelope field names the artifact a citation's ``content_hash`` pins,
 # and how that field resolves. Keys are resolved by :func:`envelope_kind` from
@@ -96,11 +103,8 @@ DIFF_MAX_LINES = 60
 
 
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 16), b""):
-            digest.update(chunk)
-    return "sha256:" + digest.hexdigest()
+    """Streamed digest in the ``sha256:<hex>`` form manifest pins and inventory listings carry."""
+    return "sha256:" + netlist_closure.sha256_file(path)
 
 
 def envelope_kind(envelope: dict) -> str | None:
@@ -129,28 +133,34 @@ def envelope_kind(envelope: dict) -> str | None:
     return None
 
 
-def check_netlist_closure(envelope: dict, repo_root: Path) -> list[str]:
+def check_netlist_closure(
+    envelope: dict, repo_root: Path, body_path: Path, body_digest: str
+) -> list[str]:
     """Every repo-scoped file a ``klt sim`` envelope says it simulated is still live.
 
     The body netlist is the envelope's anchored input; the DUT it ``.include``s
     is only named in ``environment.netlist_closure``. Without this, editing
     ``design/netlist/*.spice`` would leave a corner envelope looking fresh.
+    Which entries count and how each is read is ``harness.netlist_closure``'s
+    (issue #887), shared with the cold-lockout report; the failures keep the
+    manifest item's label and the ``sha256:`` form of the pins. For the
+    resolved body path, compare the digest already read for this citation.
     """
-    closure = (envelope.get("environment") or {}).get("netlist_closure")
-    if not isinstance(closure, list) or not closure:
+    entries = netlist_closure.repo_scoped_entries(envelope)
+    if entries is None:
         return ["sim envelope records no environment.netlist_closure to anchor"]
     failures: list[str] = []
-    for entry in closure:
-        if not isinstance(entry, dict) or entry.get("scope") != "repo":
-            continue
+    for entry in entries:
         rel, listed = entry.get("path"), entry.get("sha256")
-        target = repo_root / rel if isinstance(rel, str) else None
-        if target is None or not target.is_file():
+        target = netlist_closure.live_file(repo_root, entry)
+        if target is None:
             failures.append(f"netlist_closure lists a file that does not exist: {rel!r}")
-        elif sha256_file(target) != f"sha256:{listed}":
+            continue
+        actual = body_digest if target.resolve() == body_path else sha256_file(target)
+        if actual != f"sha256:{listed}":
             failures.append(
                 f"netlist_closure: stale simulation input {rel} -- envelope simulated sha256:{listed} "
-                f"but the live file is {sha256_file(target)}; re-run the sim and refresh the envelope"
+                f"but the live file is {actual}; re-run the sim and refresh the envelope"
             )
     return failures
 
@@ -230,17 +240,25 @@ def check_inventory_hashes(artifact: Path, repo_root: Path) -> list[str]:
     return failures
 
 
-def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> list[str]:
+def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> tuple[list[str], int | None]:
     """Pass 1: every pinned citation names the live artifact it pins.
 
-    Returns a list of human-readable failure messages (empty = pass).
+    Returns ``(failures, citation_count)``: the human-readable failure
+    messages (empty = pass) and the number of citations this pass expanded
+    and checked, each compound member on its own -- the count the CLI
+    summary reports, taken from the one traversal that anchored them.
+    ``citation_count`` is ``None`` when the manifest carries no evidence
+    object: nothing was checked, and the caller reports ``failures`` and
+    stops instead of grading.
     """
     failures: list[str] = []
     evidence = manifest.get("evidence")
     if not isinstance(evidence, dict):
-        return [f"manifest has no evidence object: {MANIFEST}"]
+        return [f"manifest has no evidence object: {MANIFEST}"], None
+    citation_count = 0
     for item_id, raw_entry in sorted(evidence.items()):
         for label, entry in _citation_entries(item_id, raw_entry):
+            citation_count += 1
             if not isinstance(entry, dict) or not isinstance(entry.get("file"), str):
                 failures.append(f"item {label}: entry is not file-backed (object with 'file')")
                 continue
@@ -302,10 +320,13 @@ def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> list[str]:
                 )
                 continue
             if kind == "sim":
-                failures += [f"item {label}: {m}" for m in check_netlist_closure(envelope, repo_root)]
+                for message in check_netlist_closure(
+                    envelope, repo_root, artifact, actual
+                ):
+                    failures.append(f"item {label}: {message}")
             if declared and artifact.name.endswith(INVENTORY_SUFFIX):
                 failures += [f"item {label}: {m}" for m in check_inventory_hashes(artifact, repo_root)]
-    return failures
+    return failures, citation_count
 
 
 def render_fresh_report(klt: str) -> tuple[int, dict | None, str]:
@@ -382,7 +403,6 @@ def main() -> int:
     parser.add_argument("--klt", default="klt", help="klt binary to re-run the grading with (default: PATH)")
     args = parser.parse_args()
 
-    failures: list[str] = []
     try:
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -394,11 +414,11 @@ def main() -> int:
         print(f"FAIL: cannot read committed tier report {TIER_REPORT}: {exc}")
         return 1
 
-    failures += anchor_citations(manifest)
-    citation_count = sum(
-        len(_citation_entries(item_id, entry))
-        for item_id, entry in manifest.get("evidence", {}).items()
-    )
+    failures, citation_count = anchor_citations(manifest)
+    if citation_count is None:
+        for failure in failures:
+            print(f"FAIL: {failure}")
+        return 1
     print(f"pin anchor     : {citation_count} pinned citation(s) checked")
 
     exit_code, fresh, detail = render_fresh_report(args.klt)

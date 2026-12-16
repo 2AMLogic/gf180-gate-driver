@@ -24,13 +24,18 @@ Subcommands:
   checks tool/model provenance, verifies missing timing crossings
   remain explicit failures, and classifies each point as ``physical_lockout``,
   ``released_switching``, or ``input_or_measurement_discrepancy``.
+
+The repo-scoped closure selection and live-file hashing behind the rehash
+come from ``sim/harness/netlist_closure.py`` (issue #887), which
+``verification/signoff/check_tier_report.py`` anchors the cited item-5
+envelopes with too. This script imports it on the ``report`` path only, so
+``generate`` still runs from a copy of this file beside its request inputs
+with no harness package present.
 """
 
 from __future__ import annotations
 
 import argparse
-import copy
-import hashlib
 import json
 import os
 import sys
@@ -81,12 +86,18 @@ def _uvlo_levels() -> tuple[float, float]:
     return LOCKOUT_LEVEL_V, OUT_LOW_V
 
 
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 16), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def _netlist_closure():
+    """The shared closure selection and hashing, imported by ``report`` only.
+
+    ``generate`` runs from an isolated copy of this script beside its request
+    inputs, with no harness package next to it, so the import cannot happen at
+    module load.
+    """
+    if str(SIM) not in sys.path:
+        sys.path.insert(0, str(SIM))
+    from harness import netlist_closure
+
+    return netlist_closure
 
 
 def _drive_points_for(process: str) -> tuple[tuple[float, float], ...]:
@@ -107,7 +118,7 @@ def _uvlo_processes() -> tuple[str, ...]:
 def _select_process(
     entries: list[dict[str, Any]], names: tuple[str, ...], source_label: str
 ) -> list[dict[str, Any]]:
-    by_name = {entry["name"]: copy.deepcopy(entry) for entry in entries}
+    by_name = {entry["name"]: entry for entry in entries}
     missing = [name for name in names if name not in by_name]
     if missing:
         raise ValueError(f"{source_label}: missing process corner(s) {missing}")
@@ -242,29 +253,21 @@ def generate(
         raise ValueError(f"unsupported drive process(es) {unsupported}")
 
     payloads: list[tuple[str, dict[str, Any]]] = []
-    for proc, source_req, source_label, filename in drive_sources:
-        req = copy.deepcopy(source_req)
-        req["netlist"] = os.path.relpath(core_klt / source_req["netlist"], outdir)
+    for proc, req, source_label, filename in drive_sources:
+        req["netlist"] = os.path.relpath(core_klt / req["netlist"], outdir)
         req["corners"] = {
-            "process": _select_process(
-                source_req["corners"]["process"], (proc,), source_label
-            ),
+            "process": _select_process(req["corners"]["process"], (proc,), source_label),
             "temperature_c": _select_temperature(
-                source_req["corners"]["temperature_c"],
-                TARGET_TEMP_C,
-                source_label,
+                req["corners"]["temperature_c"], TARGET_TEMP_C, source_label
             ),
             "supply_v": _select_tied_rails(
-                source_req["corners"]["supply_v"],
-                _drive_points_for(proc),
-                source_label,
+                req["corners"]["supply_v"], _drive_points_for(proc), source_label
             ),
         }
         payloads.append((filename, req))
 
-    trip_req = copy.deepcopy(uvlo_trip)
-    trip_req["netlist"] = os.path.relpath(uvlo_klt / uvlo_trip["netlist"], outdir)
-    trip_req["corners"] = {
+    uvlo_trip["netlist"] = os.path.relpath(uvlo_klt / uvlo_trip["netlist"], outdir)
+    uvlo_trip["corners"] = {
         "process": _select_process(
             uvlo_trip["corners"]["process"], uvlo_processes, "request-trip.json"
         ),
@@ -272,7 +275,7 @@ def generate(
             uvlo_trip["corners"]["temperature_c"], TARGET_TEMP_C, "request-trip.json"
         ),
     }
-    payloads.append(("request-uvlo-trip-cold.json", trip_req))
+    payloads.append(("request-uvlo-trip-cold.json", uvlo_trip))
 
     outdir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
@@ -339,40 +342,39 @@ def _extract_provenance(envelope: dict[str, Any], path: Path) -> dict[str, Any]:
 def _check_closure(
     envelope: dict[str, Any], label: str, repo_root: Path
 ) -> list[str]:
-    closure = (envelope.get("environment") or {}).get("netlist_closure")
-    if not isinstance(closure, list) or not closure:
+    netlist_closure = _netlist_closure()
+    entries = netlist_closure.repo_scoped_entries(envelope)
+    if entries is None:
         return [f"{label}: envelope records no environment.netlist_closure"]
+    well_formed: list[dict[str, Any]] = []
+    malformed: list[str] = []
+    for entry in entries:
+        if isinstance(entry.get("path"), str) and isinstance(entry.get("sha256"), str):
+            well_formed.append(entry)
+        else:
+            malformed.append(f"{label}: malformed closure entry {entry!r}")
     mismatches: list[str] = []
     expected_paths = EXPECTED_CLOSURE.get(label)
     if expected_paths is not None:
-        recorded = {
-            e.get("path")
-            for e in closure
-            if isinstance(e, dict) and e.get("scope") == "repo"
-        }
+        recorded = {entry["path"] for entry in well_formed}
         if recorded != expected_paths:
-            wrong = sorted(str(x) for x in recorded - expected_paths)
+            wrong = sorted(recorded - expected_paths)
             missing = sorted(expected_paths - recorded)
             mismatches.append(
                 f"{label}: wrong bench, closure is not the expected netlist"
                 f" (unexpected: {wrong or 'none'}; missing: {missing or 'none'})"
             )
-    for entry in closure:
-        if not isinstance(entry, dict) or entry.get("scope") != "repo":
+    mismatches.extend(malformed)
+    for entry in well_formed:
+        target = netlist_closure.live_file(repo_root, entry)
+        if target is None:
+            mismatches.append(f"{label}: missing closure file {entry['path']}")
             continue
-        rel = entry.get("path")
-        expected = entry.get("sha256")
-        if not isinstance(rel, str) or not isinstance(expected, str):
-            mismatches.append(f"{label}: malformed closure entry {entry!r}")
-            continue
-        target = repo_root / rel
-        if not target.is_file():
-            mismatches.append(f"{label}: missing closure file {rel}")
-            continue
-        actual = _sha256_file(target)
-        if actual != expected:
+        actual = netlist_closure.sha256_file(target)
+        if actual != entry["sha256"]:
             mismatches.append(
-                f"{label}: closure drift for {rel} (envelope={expected}, live={actual})"
+                f"{label}: closure drift for {entry['path']} "
+                f"(envelope={entry['sha256']}, live={actual})"
             )
     return mismatches
 
@@ -423,7 +425,7 @@ def _classify_case(
     lockout_v: float,
     vout_v: float,
     timing: dict[str, dict[str, Any]],
-) -> tuple[str, str, str, bool]:
+) -> tuple[str, str, str]:
     lockout_level_v, out_low_v = _uvlo_levels()
     lockout_asserted = lockout_v >= lockout_level_v
     lockout_released = lockout_v < lockout_level_v
@@ -431,7 +433,6 @@ def _classify_case(
     out_driven_high = vout_v >= 0.9 * vdrv
 
     lockout_state = "asserted" if lockout_asserted else "released"
-    absent_not_failed = bool(_unfailed_absent_timing(timing))
     all_four_absent_error = all(
         row.get("value") is None and row.get("status") == "error"
         for row in timing.values()
@@ -448,46 +449,24 @@ def _classify_case(
     else:
         timing_disposition = "mixed_or_failed"
 
-    if absent_not_failed:
-        return (
-            "input_or_measurement_discrepancy",
-            lockout_state,
-            timing_disposition,
-            True,
-        )
-
     if (
         vdrv < falling_trip_v
         and lockout_asserted
         and out_clamped_low
         and all_four_absent_error
     ):
-        return (
-            "physical_lockout",
-            lockout_state,
-            timing_disposition,
-            False,
-        )
-
-    if (
+        diagnosis = "physical_lockout"
+    elif (
         vdrv > rising_trip_v
         and lockout_released
         and out_driven_high
         and all_four_pass
     ):
-        return (
-            "released_switching",
-            lockout_state,
-            timing_disposition,
-            False,
-        )
+        diagnosis = "released_switching"
+    else:
+        diagnosis = "input_or_measurement_discrepancy"
 
-    return (
-        "input_or_measurement_discrepancy",
-        lockout_state,
-        timing_disposition,
-        False,
-    )
+    return diagnosis, lockout_state, timing_disposition
 
 
 def analyze_run(
@@ -561,15 +540,13 @@ def _analyze_cases(
         lockout_v = float(mm["uvlo_lockout_at_in_high"]["value"])
         vout_v = float(mm["uvlo_vout_at_in_high_v"]["value"])
         trip = trip_by_proc[proc]
-        diagnosis, lockout_state, timing_disposition, absent_not_failed = (
-            _classify_case(
-                vdrv=vdrv,
-                falling_trip_v=trip["falling_trip_v"],
-                rising_trip_v=trip["rising_trip_v"],
-                lockout_v=lockout_v,
-                vout_v=vout_v,
-                timing=timing,
-            )
+        diagnosis, lockout_state, timing_disposition = _classify_case(
+            vdrv=vdrv,
+            falling_trip_v=trip["falling_trip_v"],
+            rising_trip_v=trip["rising_trip_v"],
+            lockout_v=lockout_v,
+            vout_v=vout_v,
+            timing=timing,
         )
         cases.append(
             {
@@ -593,7 +570,7 @@ def _analyze_cases(
                 "ipeak_sink_status": mm["ipeak_sink_a"]["status"],
                 "timing": timing,
                 "timing_disposition": timing_disposition,
-                "absent_timing_not_failed": absent_not_failed,
+                "absent_timing_not_failed": bool(_unfailed_absent_timing(timing)),
                 "diagnosis": diagnosis,
             }
         )
@@ -647,12 +624,13 @@ def _evidence_errors(
     return errors
 
 
-def render_markdown(
-    summary: dict[str, Any], baseline: dict[str, Any] | None = None
+def _render_invalid_evidence(errors: list[str]) -> str:
+    return "**Invalid evidence**\n\n" + "".join(f"- {error}\n" for error in errors)
+
+
+def _render_table(
+    summary: dict[str, Any], baseline: dict[str, Any] | None
 ) -> str:
-    errors = _evidence_errors(summary, baseline)
-    if errors:
-        return "**Invalid evidence**\n\n" + "".join(f"- {error}\n" for error in errors)
     lines = [
         "| Process | Logic / drive (V) | Falling / rising trip (V) | Lockout / OUT at 200 ns (V) | Source / sink peak (A) | Timing checks (10/50/90% rail-normalised) | Diagnosis |",
         "| --- | --- | --- | --- | --- | --- | --- |",
@@ -761,7 +739,12 @@ def main(argv: list[str] | None = None) -> int:
             payload["baseline"] = baseline
         print(json.dumps({"errors": errors} if errors else payload, indent=2))
     else:
-        print(render_markdown(summary, baseline), end="")
+        report = (
+            _render_invalid_evidence(errors)
+            if errors
+            else _render_table(summary, baseline)
+        )
+        print(report, end="")
     return 1 if errors else 0
 
 

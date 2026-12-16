@@ -11,6 +11,94 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-15
+
+- **PR #911**: test(sim): count only .options reltol assignments in UVLO decks
+- **PR #922**: test(sim): reuse cold-lockout JSON report for committed evidence
+- **PR #921**: refactor(sim): classify cold-lockout cases from one return path
+- **Issue #907** (closed): Count only solver tolerance assignments in the UVLO deck test
+- **Issue #920** (closed): Reuse the full cold-lockout JSON report for committed evidence assertions
+- **Issue #918** (closed): Remove the redundant absent-timing branch from cold-lockout classification
+- **PR #919**: test(signoff): use a scratch manifest in the tier-report drift test
+- **PR #917**: test(sim): check both attribution manifest edits in one generator run
+- **PR #915**: perf(signoff): hash the body netlist once per simulation citation
+- **Issue #916** (closed): Use a scratch manifest in the signoff report-drift regression
+- **Issue #913** (closed): Check both attribution manifest edits in one generator run
+- **Issue #912** (closed): Reuse the item 5 body netlist digest within each signoff citation
+- **Issue #906** (closed): Match lockout command casing in the UVLO invalid-card fixture
+- **PR #910**: refactor(sim): render cold-lockout report from one evidence pass
+- **PR #909**: test(sim): match the lockout card without regard to case in the UVLO invalid-card fixture
+- **PR #903**: test(sim): read the UVLO DR-0001 targets off the rendered record
+- **PR #901**: test(sim): resample the UVLO probe cards by token, not committed spelling
+- **Issue #908** (closed): Validate cold-lockout evidence once per report
+- **Issue #896** (closed): Check UVLO targets in the rendered record with the shared corner fixture
+- **Issue #895** (closed): Set UVLO probe sample times without matching manifest spelling
+- **PR #902**: refactor(sim): reuse the manifest fixture for schematic drive limits
+- **PR #900**: fix(sim): validate cold-lockout closure entries before comparing bench paths
+- **PR #899**: test(signoff): anchor the committed manifest in one regression test
+- **Issue #897** (closed): Reuse the manifest fixture for the item 5 and item 7 drive limits regression
+- **Issue #894** (closed): Report malformed closure paths in cold-lockout verification
+- **Issue #892** (closed): Run the committed signoff manifest through one regression test
+- **PR #898**: test(sim): fold baseline cold-lockout checks into the replay test
+- **PR #891**: test(sim): empty the stretch grid through rail values, not source text
+- **PR #889**: refactor(sim): share repo-scoped netlist closure checks across signoff and cold-lockout
+- **Issue #893** (closed): Check the item-5 baseline and cold-lockout replay together
+- **Issue #888** (closed): Remove literal source matching from the empty stretch grid test
+- **Issue #887** (closed): Share repo-scoped netlist closure checks across signoff and cold-lockout reports
+- **PR #886**: test(sim): fold the DUT-hash drift case into the report CLI test
+- **PR #885**: refactor(sim): share the staged request generator launcher
+- **PR #880**: test(signoff): fold the build-drift assertions into the exit test
+- **PR #882**: test(sim): check attribution outputs from the isolated bare tree
+- **PR #881**: fix(signoff): count citations in the anchor pass and fail cleanly on a missing evidence object
+- **PR #853**: test(sim): pin UVLO sweep axes by a tt section edit, not identity
+- **PR #879**: fix: report failed klt version probes once
+- **PR #877**: fix(sim): read each simulation evidence record once during lint
+- **PR #872**: fix(signoff): report the compared digest for stale simulation inputs
+- **PR #869**: test: check full series resistor cards in both combine modes
+- **PR #867**: refactor(sim): run the isolated CLI sandboxes through one helper
+- **PR #863**: test(run_tests): merge the two all-passing scratch-repo scenarios
+- **Issue #884** (closed): Exercise cold-lockout hash mismatches through the report CLI
+- **Issue #883** (closed): Share request generator subprocess setup across test sandboxes
+- **Issue #873** (closed): Consolidate the signoff build-drift assertions in the exit test
+- **Issue #875** (closed): Reuse the isolated attribution run for output checks
+- **Issue #874** (closed): Count signoff citations during the anchor pass
+- **Issue #842** (closed): Retire direct-import assertions for the UVLO sweep axes
+- **Issue #876** (closed): Keep failed klt version probes out of the missing-binary path
+- **Issue #870** (closed): Read each simulation evidence record once during lint
+- **Issue #866** (closed): Reuse the checked digest in stale simulation input diagnostics
+- **Issue #865** (closed): Consolidate extracted-DUT series resistor regression checks
+- **Issue #864** (closed): Reuse the committed-request CLI fixture for two harness overrides
+- **Issue #860** (closed): Combine the passing test-runner header checks
+- **PR #862**: test(sim): override the default corner set by append in the KLT sandbox
+- **PR #850**: test(sim): replace UVLO grading-limit scans with verdict and request checks
+- **PR #861**: test: override the drive rail by name in the UVLO rail sandboxes
+- **Issue #857** (closed): Set the default process selector directly in the KLT regression sandbox
+- **Issue #835** (closed): Replace UVLO grading-limit source scans with verdict and request checks
+- **Issue #856** (closed): Override the drive rail by name in UVLO test sandboxes
+- **PR #848**: test(sim): retire schematic-drive source-shape checks
+- **PR #851**: ci: remove the empty hook-suite skip list from the test job
+- **PR #847**: test(sim): retire the UVLO rail-table import-identity test
+- **PR #845**: test(sim): retire post-layout drive CLI writer-binding tests
+- **PR #846**: ci: drop the standalone testbench manifest --list check
+- **PR #844**: ci: drop the unconditional --check-env step from the PDK-free test job
+- **Issue #832** (closed): Retire schematic-drive request tests that reject equivalent calls to the shared builder
+- **Issue #834** (closed): Let hook regression suites handle their own CI skips
+- **Issue #839** (closed): Retire the UVLO rail request import-identity test
+- **Issue #824** (closed): Retire post-layout request tests that reject equivalent writer calls
+- **Issue #825** (closed): Remove the redundant CI testbench manifest listing check
+- **Issue #827** (closed): Stop printing simulator setup instructions on PDK-free runners
+- **PR #841**: test(sim): append corner-axis overrides instead of matching source text
+- **Issue #840** (closed): Remove exact corner-axis source matching from two generator tests
+- **PR #837**: test(sim): append UVLO tran overrides instead of matching assignments
+- **Issue #836** (closed): Remove the exact assignment match from the UVLO transient test
+
+### 2026-12-14
+
+- **PR #833**: test(sim): replace UVLO axis source scan with harness-edit check
+- **PR #830**: test(sim): check UVLO target edits through the rendered paragraph
+- **Issue #831** (closed): Test UVLO sweep axes through campaign inputs and generated requests
+- **Issue #829** (closed): Test UVLO target updates through the rendered report paragraph
+
 ### 2026-12-13
 
 - **PR #818**: refactor(sim): use effective_limits in oxide-safety request generator
@@ -488,8 +576,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 ### 2026-10-16
 
 - **PR #303**: Bump Repo Skills 0.24.1 -> 0.24.3
-
-### 2026-10-15
-
-- **PR #299**: Bump Repo Skills 0.19.5 -> 0.24.1
 
