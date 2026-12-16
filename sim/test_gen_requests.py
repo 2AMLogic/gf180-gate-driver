@@ -752,6 +752,24 @@ entry points loaded against it -- to read the endpoint, the ``tran`` line and
 the response request back; the stimulus class renders the response ``vsup``
 phrase from the shared stop.
 
+Issue #1002 gave the three stuck-rail holds one timing, as #991 gave the
+dead-init runs one start. ``gen_startup_requests.py`` typed the 10 ns step,
+the 120 us settled-window start and the 220 us stop into each of the three
+call sites -- the 2 V and 3 V holds grading the below-window checks, the
+5 V hold the released state -- so an edit to one and a regeneration left
+the other two reporting a different slice of the same hold protocol with
+every test green, the byte comparison holding each request to what its
+generator writes today. The three are ``_hold()`` now, ``_ramp_or_hold()``
+over the one ``HOLD_TRAN_STEP``, ``HOLD_SETTLED_START`` and
+``HOLD_TRAN_STOP``.
+``StartupStuckRailHoldsShareOneTiming`` reads the parity off the committed
+three -- the same step and stop, every windowed row starting at the same
+value and ending where the transient stops -- and regenerates in a sandbox
+once per shared value edited: the start at 130 us (the issue's own edit),
+the stop at 200 us and the step at 5 ns. Each edit moves all three holds
+and only in what that value sets, each row keeping its measurements and
+limits, and the other thirteen requests keep their bytes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -3638,6 +3656,138 @@ class StartupDeadInitRunsShareOneSettledStart(unittest.TestCase):
                     {**request, "measurements": before["measurements"]}, before
                 )
         self.assertEqual(seen, len(self.RUNS))
+
+
+class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
+    """The three stuck-rail holds state one timing.
+
+    Issue #1002: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    the 10 ns step, the 120 us settled-window start and the 220 us stop into
+    each of the three stuck-rail call sites -- the 2 V and 3 V holds, which
+    grade the below-window checks, and the 5 V hold, which grades the
+    released state -- and the byte comparison above holds each request to
+    what its generator writes today, so a timing edit to one and a
+    regeneration left the other two reporting a different slice of the same
+    hold protocol with every test green. All three DUT bodies park at 20 us
+    and carry the rail to 220 us: one timing. The three are ``_hold()`` now,
+    ``_ramp_or_hold()`` (#972) over the one ``HOLD_TRAN_STEP``,
+    ``HOLD_SETTLED_START`` and ``HOLD_TRAN_STOP``.
+
+    On the pattern of #987's and #991's classes: the parity off the committed
+    requests, which survives a deliberate re-pin, and an edit of each shared
+    value in a sandbox, which the bytes cannot show. The five ramps reach
+    ``_ramp_or_hold()`` with timings of their own (#972), as the brownout
+    (#986) and the dead-init runs (#987, #991) keep theirs.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    TWO_VOLT = "request-startup-hold-2v0.json"
+    THREE_VOLT = "request-startup-hold-3v0.json"
+    FIVE_VOLT = "request-startup-hold-5v0.json"
+    HOLDS = (TWO_VOLT, THREE_VOLT, FIVE_VOLT)
+    STEP = "HOLD_TRAN_STEP"
+    START = "HOLD_SETTLED_START"
+    STOP = "HOLD_TRAN_STOP"
+    # The edits: the window start is the issue's own, 120 us -> 130 us; the
+    # stop, 220 us -> 200 us, inside the bodies' own 220 us parking; the
+    # step, 10 ns -> 5 ns, #976's.
+    EDITS = ((STEP, "5n"), (START, "130u"), (STOP, "200u"))
+
+    def test_the_three_holds_share_one_timing(self) -> None:
+        """Off the committed files: each of the three carries windowed rows
+        ending where its transient stops, and across the three the step, the
+        stop and the start of every row are the same."""
+        timings = {}
+        for name in self.HOLDS:
+            with self.subTest(request=name):
+                request = json.loads((STARTUP_KLT / name).read_text())
+                step, stop = request["analysis"]["args"].split()
+                starts = _window_starts(request)
+                self.assertTrue(starts, f"{name} carries no settled window")
+                self.assertEqual(_window_ends(request), [stop] * len(starts))
+                timings[name] = (step, stop, set(starts))
+        for name, timing in timings.items():
+            self.assertEqual(timing, timings[self.TWO_VOLT], name)
+
+    def _regenerated(self, above_guard: str) -> tuple[pathlib.Path, list[str]]:
+        """The generator run once in a sandbox with ``above_guard`` written
+        into the mirrored script above its entry-point guard (issue #976: the
+        sandbox launcher's one run is the edited one, and every request read
+        back was written by it). Returns the tree and the requests it wrote.
+        """
+        def install(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            head, guard = script.read_text().split(
+                '\nif __name__ == "__main__":\n', 1
+            )
+            script.write_text(
+                f"{head}\n{above_guard}\n\n"
+                '\nif __name__ == "__main__":\n' + guard
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, install)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        return tmp, written
+
+    def _replayed(self, before: dict, edited: str, patched: str) -> dict:
+        """The committed request as the generator writes it once the shared
+        ``edited`` value reads ``patched``: the step moves the transient
+        alone, the stop moves the transient and every windowed row's ``TO=``
+        with it (#972), the start moves every windowed row's ``FROM=``
+        alone. Each row keeps its name, unit and limits."""
+        step, stop = before["analysis"]["args"].split()
+        moved = None
+        if edited == self.STEP:
+            step = patched
+        elif edited == self.STOP:
+            moved = (f" TO={stop}", f" TO={patched}")
+            stop = patched
+        else:
+            (start,) = set(_window_starts(before))
+            moved = (f" FROM={start}", f" FROM={patched}")
+
+        def replayed(row: dict) -> dict:
+            if moved is None:
+                return row
+            return {**row, "spice": row["spice"].replace(*moved)}
+
+        return {
+            **before,
+            "analysis": {"kind": "tran", "args": f"{step} {stop}"},
+            "measurements": [replayed(row) for row in before["measurements"]],
+        }
+
+    def test_a_shared_timing_edit_moves_all_three_holds(self) -> None:
+        """The generator, run once per shared value edited: in all three
+        holds alike the value moves wherever it is set -- ``analysis`` alone
+        for the step, the transient stop with every windowed row's ``TO=``
+        for the stop, every windowed row's ``FROM=`` alone for the start --
+        and nothing else in them changes, each row keeping its measurements
+        and limits; the other thirteen requests keep their committed
+        bytes."""
+        for edited, patched in self.EDITS:
+            with self.subTest(edited=edited):
+                tmp, written = self._regenerated(f"{edited} = {patched!r}")
+                seen = 0
+                for rel in written:
+                    with self.subTest(edited=edited, request=rel):
+                        after = (tmp / rel).read_bytes()
+                        committed = (SIM / rel).read_bytes()
+                        if pathlib.Path(rel).name not in self.HOLDS:
+                            self.assertEqual(after, committed)
+                            continue
+                        seen += 1
+                        before = json.loads(committed)
+                        self.assertEqual(
+                            json.loads(after),
+                            self._replayed(before, edited, patched),
+                        )
+                self.assertEqual(seen, len(self.HOLDS))
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
