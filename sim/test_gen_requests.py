@@ -393,7 +393,8 @@ consumer, while no request moved. Both now append their edited axes to that
 copy, as ``UvloTypicalFallingTripHasOneDefinition`` appends its
 ``FALLING_TYP``, and read the same axes back: the runner's campaign axes and
 every UVLO request's grid, and every unsharded request's process,
-temperature and supply axes.
+temperature and supply axes -- the unsharded edit in
+``DefaultProcessSetHasOneDefinition``'s sandbox since #963.
 
 Issue #824 retired the two structural tests that #760's drive class opened
 with, on the operator's ruling: that both post-layout CLIs bind
@@ -661,6 +662,24 @@ the byte comparison. The #789 class and
 ``GeneratorsRejectMalformedTransientCommands`` share the #781 manifest edit
 through the ``OxideTransientEdit`` fixture. The dedicated in-process
 generator loader went with the identity check.
+
+Issue #963 ran the unsharded requests' harness-grid edit through the
+default-key sandbox. ``UnshardedDriveRequestsFollowTheHarnessGrid`` (#731)
+staged its own mirror, appended the edited ``mos`` contents, temperatures
+and rails to its ``corners.py``, ran the four unsharded generators and read
+the three axes back off their twelve requests;
+``DefaultProcessSetHasOneDefinition`` staged the same harness and scripts,
+appended the ``full`` default key and ran all seven generators -- those four
+included -- to read the process axis back off the same twelve beside every
+other default-following request. The pair cost two sandboxes and eleven
+generator launches, and the unsharded requests' process axis had two
+expectations, one per test. ``_regenerate_under_full`` now appends the
+temperature and rail edits beside the key, with the ``mos`` table left as
+committed, and the one run reads all three axes off the twelve: they carry
+the nine ``full`` processes -- so a consumer indexing the old ``mos`` key,
+or carrying a fixed list of its own, still fails -- with the edited
+temperatures and their tier's rail points. The fixed-grid callers' check
+keeps its own fixture.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -4241,7 +4260,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
-    """The unsharded drive requests sweep the harness's own grid (issue #731).
+    """The fixed-grid callers do not compute the unsharded grid (issue #731).
 
     ``test_pex_requests_carry_the_unsharded_matrix`` and
     ``test_corner_axes_partition_the_60_point_grid_exactly_once`` compare the
@@ -4251,110 +4270,16 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
     post-layout generators each carried their own copy of the process list,
     the temperatures and the tied rail points, so a grid change in
     ``harness/corners.py`` moved neither request path. They now read the grid
-    through ``harness/klt_drive.py``, so this edits the sandbox harness grid
-    on every axis, regenerates, and reads the axes back off the requests.
-    Since #840 the edits are appended to the sandbox ``corners.py`` rather
-    than matched as its literal source text, which a change of quote style
-    failed without moving a request; the rails are rebuilt on the edited
-    tolerance, since the module's own ``DEFAULT_RAILS`` bound the committed
-    one where it was defined.
-    Before #755 the oxide-safety generator still restated the grid as four
-    literals; its checks are tier-independent, so its one request per DUT
-    carries the nominal and the stretch rail points together, read back here
-    as their per-rail concatenation.
+    through ``harness/klt_drive.py``, and until #963 this class checked that
+    by editing the sandbox harness grid on every axis, running the four
+    unsharded generators in a mirror of their own and reading the axes back
+    off their requests. ``DefaultProcessSetHasOneDefinition`` now makes that
+    edit beside its default-key one, in the one sandbox that runs all seven
+    generators, and reads the unsharded requests' three axes back off that
+    run. What stays here is the other side of that import: the item-5 shards
+    and the attribution controls take the schematic request builder from the
+    same module, and must not compute a grid they do not use.
     """
-
-    GENERATORS = (
-        "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py",
-        "gate-driver-core-drive-postlayout/klt/gen_requests.py",
-        "gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",
-        "level-shifter-oxide-safety-postlayout/klt/gen_requests.py",
-    )
-    # The generators whose every request carries the whole grid, the nominal
-    # and the stretch rail points together, rather than one tier per file.
-    WHOLE_GRID = (
-        "level-shifter-oxide-safety-postlayout/klt/gen_requests.py",
-    )
-    PROCESSES = ["tt", "ff", "ss", "fs", "sf", "res_ss"]
-    TEMPERATURES = [-40.0, 27.0, 85.0, 125.0]
-
-    def test_a_harness_grid_edit_moves_every_unsharded_request(self) -> None:
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp)
-
-        # Widen every axis of the sandbox grid: one more MOS corner, one more
-        # temperature, +/-5 % rails, and a second opt-in vdrv stretch point.
-        # The rails are rebuilt on the edited tolerance: the module's own
-        # DEFAULT_RAILS bound the committed one where it was defined, so the
-        # override would not reach them otherwise.
-        corners = tmp / "harness" / "corners.py"
-        corners.write_text(
-            corners.read_text()
-            + f"\nCORNER_SETS['mos'] = {tuple(self.PROCESSES)!r}\n"
-            f"\nDEFAULT_TEMPERATURES_C = {tuple(self.TEMPERATURES)!r}\n"
-            "\nDEFAULT_SUPPLY_TOLERANCE = 0.05\n"
-            "\nDEFAULT_RAILS = (\n"
-            '    Rail("vlogic", 3.3, DEFAULT_SUPPLY_TOLERANCE),\n'
-            '    Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=(6.0, 6.6)),\n'
-            ")\n"
-        )
-
-        expected = {
-            "nominal": {
-                "process": self.PROCESSES,
-                "temperature_c": self.TEMPERATURES,
-                "supply_v": {
-                    "vsup_logic": [3.135, 3.3, 3.465],
-                    "vsup_drv": [4.75, 5.0, 5.25],
-                },
-            },
-            "stretch": {
-                "process": self.PROCESSES,
-                "temperature_c": self.TEMPERATURES,
-                "supply_v": {"vsup_logic": [3.3, 3.3], "vsup_drv": [6.0, 6.6]},
-            },
-            # the oxide-safety requests: nominal then stretch, per rail
-            "whole": {
-                "process": self.PROCESSES,
-                "temperature_c": self.TEMPERATURES,
-                "supply_v": {
-                    "vsup_logic": [3.135, 3.3, 3.465, 3.3, 3.3],
-                    "vsup_drv": [4.75, 5.0, 5.25, 6.0, 6.6],
-                },
-            },
-        }
-        tracked = _tracked_requests()
-        for script in self.GENERATORS:
-            directory = pathlib.Path(script).parent.as_posix()
-            with self.subTest(generator=script):
-                proc = _run_generator(tmp, script)
-                self.assertEqual(
-                    proc.returncode,
-                    0,
-                    f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}",
-                )
-                written = sorted(
-                    path.relative_to(tmp).as_posix()
-                    for path in (tmp / directory).rglob("request-*.json")
-                )
-                self.assertEqual(written, tracked[directory])
-                for rel in written:
-                    if script in self.WHOLE_GRID:
-                        tier = "whole"
-                    else:
-                        tier = "stretch" if "request-stretch" in rel else "nominal"
-                    axes = json.loads((tmp / rel).read_text())["corners"]
-                    with self.subTest(request=rel):
-                        self.assertEqual(
-                            [p["name"] for p in axes["process"]],
-                            expected[tier]["process"],
-                        )
-                        self.assertEqual(
-                            axes["temperature_c"], expected[tier]["temperature_c"]
-                        )
-                        self.assertEqual(axes["supply_v"], expected[tier]["supply_v"])
 
     def test_the_fixed_grid_callers_do_not_compute_the_unsharded_grid(self) -> None:
         """The item-5 shards and attribution controls stand on their own grid.
@@ -4402,22 +4327,29 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
 class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     """The `klt sim` requests' default process set is the harness's own (#757).
 
-    ``UnshardedDriveRequestsFollowTheHarnessGrid`` edits the sandbox *contents*
-    of ``CORNER_SETS["mos"]``, and that cannot tell a generator that reads
-    ``corners.DEFAULT_CORNER_SET`` from one indexing a ``"mos"`` literal of its
-    own: both land on the same entry. Until #757 ``harness/klt_request.py``
-    carried such a literal (``DEFAULT_PROCESS_SET``) beside the harness's
-    ``DEFAULT_CORNER_SET``, so flipping the harness default to ``full`` moved
-    ``resolve_corners`` and left every default-following `klt sim` request on
-    the five MOS corners. This edits the *key* instead -- the one change that
-    tells the two apart, with ``mos`` itself left exactly as committed --
-    regenerates under it, and classifies every tracked request: one that takes
-    the default follows it, and one that names its corners does not move.
+    Until #757 ``harness/klt_request.py`` carried a ``"mos"`` literal
+    (``DEFAULT_PROCESS_SET``) beside the harness's ``DEFAULT_CORNER_SET``, so
+    flipping the harness default to ``full`` moved ``resolve_corners`` and
+    left every default-following `klt sim` request on the five MOS corners.
+    Editing the sandbox *contents* of ``CORNER_SETS["mos"]`` cannot tell a
+    generator that reads ``corners.DEFAULT_CORNER_SET`` from one indexing a
+    ``"mos"`` literal of its own: both land on the same entry. This edits the
+    *key* instead -- the one change that tells the two apart, with ``mos``
+    itself left exactly as committed -- and, since #963, appends the
+    temperature and rail edits ``UnshardedDriveRequestsFollowTheHarnessGrid``
+    had made in a mirror of its own, so that one regeneration classifies
+    every tracked request: one that takes the default follows it, one that
+    names its corners does not move, and the unsharded drive requests -- the
+    PEX pair, both post-layout facets and the oxide-safety facet, which read
+    the whole grid through ``harness/klt_drive.py`` (#731, #755) -- carry the
+    edited temperature and supply axes as well.
     """
 
     # ``corners.CORNER_SETS["full"]``, typed out on purpose: the expected axis
     # must not be read off the very sandbox under test.
     FULL = ["tt", "ff", "ss", "fs", "sf", "res_ff", "res_ss", "bjt_ff", "bjt_ss"]
+    # One more temperature than the committed default, between two of its own.
+    TEMPERATURES = [-40.0, 27.0, 85.0, 125.0]
 
     # The one generator directory, relative to sim/, whose requests name their
     # corners and must not move: the item-5 schematic shards, whose builder
@@ -4432,17 +4364,63 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     STARTUP_CONTROL = (
         "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
     )
+    # The generator directories, relative to sim/, whose every request takes
+    # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
+    # post-layout facets' nominal and stretch tiers, and the oxide-safety
+    # facet. Their requests carry the nine processes above beside the edited
+    # temperatures and, per tier, the rail points below.
+    GRID_DIRECTORIES = frozenset({
+        "gate-driver-core-drive-with-uvlo/klt/pex",
+        "gate-driver-core-drive-postlayout/klt",
+        "gate-driver-core-drive-with-uvlo-postlayout/klt",
+        "level-shifter-oxide-safety-postlayout/klt",
+    })
+    # The one of those whose checks are tier-independent, so each of its
+    # requests carries the whole grid -- the nominal and the stretch rail
+    # points together -- rather than one tier per file.
+    WHOLE_GRID = frozenset({"level-shifter-oxide-safety-postlayout/klt"})
+    # The rail arrays of each tier under the edited rails: +/-5 % around each
+    # nominal; the two opt-in ``vdrv`` stretch points with ``vlogic`` held at
+    # its nominal; and, for the oxide-safety requests, the two concatenated
+    # per rail, nominal first.
+    SUPPLY_V = {
+        "nominal": {
+            "vsup_logic": [3.135, 3.3, 3.465],
+            "vsup_drv": [4.75, 5.0, 5.25],
+        },
+        "stretch": {"vsup_logic": [3.3, 3.3], "vsup_drv": [6.0, 6.6]},
+        "whole": {
+            "vsup_logic": [3.135, 3.3, 3.465, 3.3, 3.3],
+            "vsup_drv": [4.75, 5.0, 5.25, 6.0, 6.6],
+        },
+    }
 
     def _regenerate_under_full(self) -> pathlib.Path:
-        """Mirror ``sim/`` into a sandbox whose harness default set is ``full``,
-        run every generator there, and return the sandbox."""
+        """Regenerate under the edited harness grid; return the sandbox.
+
+        The sandbox mirrors ``sim/`` with the default corner set ``full``,
+        the default temperatures ``TEMPERATURES``, and the rails rebuilt on a
+        +/-5 % tolerance with a second opt-in ``vdrv`` stretch point. The
+        rails are rebuilt rather than the tolerance alone overridden: the
+        module's own ``DEFAULT_RAILS`` bound the committed tolerance where it
+        was defined, so the override would not reach them otherwise.
+        """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         tmp = pathlib.Path(tmpdir.name)
         _mirror_generators(tmp)
 
         corners = tmp / "harness" / "corners.py"
-        corners.write_text(corners.read_text() + '\nDEFAULT_CORNER_SET = "full"\n')
+        corners.write_text(
+            corners.read_text()
+            + '\nDEFAULT_CORNER_SET = "full"\n'
+            f"\nDEFAULT_TEMPERATURES_C = {tuple(self.TEMPERATURES)!r}\n"
+            "\nDEFAULT_SUPPLY_TOLERANCE = 0.05\n"
+            "\nDEFAULT_RAILS = (\n"
+            '    Rail("vlogic", 3.3, DEFAULT_SUPPLY_TOLERANCE),\n'
+            '    Rail("vdrv", 5.0, DEFAULT_SUPPLY_TOLERANCE, extra_v=(6.0, 6.6)),\n'
+            ")\n"
+        )
 
         tracked = _tracked_requests()
         for script in SCRIPTS:
@@ -4450,7 +4428,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             self.assertEqual(
                 proc.returncode,
                 0,
-                f"{script} failed to run under the full default:\n"
+                f"{script} failed to run under the edited harness grid:\n"
                 f"{proc.stdout}\n{proc.stderr}",
             )
         written = sorted(
@@ -4464,15 +4442,47 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         request = json.loads(path.read_text())
         return [entry["name"] for entry in request["corners"]["process"]]
 
+    def _assert_grid_axes(self, tmp: pathlib.Path, rel: str) -> None:
+        """Hold one unsharded request's temperature and supply axes to the edit.
+
+        The tier is per file for the PEX and post-layout requests --
+        ``stretch`` where the file name says so, ``nominal`` otherwise -- and
+        the two concatenated, nominal first, for the oxide-safety requests,
+        whose checks are tier-independent.
+        """
+        if pathlib.Path(rel).parent.as_posix() in self.WHOLE_GRID:
+            tier = "whole"
+        else:
+            name = pathlib.Path(rel).name
+            tier = "stretch" if "request-stretch" in name else "nominal"
+        axes = json.loads((tmp / rel).read_text())["corners"]
+        self.assertEqual(
+            axes["temperature_c"],
+            self.TEMPERATURES,
+            f"{rel} takes the harness default temperatures and must follow "
+            "corners.DEFAULT_TEMPERATURES_C, but did not",
+        )
+        self.assertEqual(
+            axes["supply_v"],
+            self.SUPPLY_V[tier],
+            f"{rel} takes the harness rails and must follow corners.DEFAULT_RAILS "
+            f"at the {tier} tier, but did not",
+        )
+
     def test_a_default_key_edit_moves_exactly_the_requests_that_take_it(self) -> None:
-        """One regeneration under the ``full`` default classifies every request.
+        """One regeneration under the edited harness grid
+        classifies every request.
 
         Each tracked request is read back off the one sandbox in one of three
         groups, each under its own ``subTest``: a request that takes the
-        default carries the nine ``full`` processes, a schematic shard that
-        names its corners keeps its committed bytes, and the startup control
-        keeps ``tt``. Until #814 the last two groups were a second test that
-        staged the same sandbox and ran all seven generators again.
+        default carries the nine ``full`` processes, and a request of one of
+        the four unsharded generators also the edited temperatures and the
+        rail points of its tier; a schematic shard that names its corners
+        keeps its committed bytes; and the startup control keeps ``tt``.
+        Until #814 the last two groups were a second test that staged the same
+        sandbox and ran all seven generators again; until #963 the grid axes
+        were ``UnshardedDriveRequestsFollowTheHarnessGrid``'s own test, which
+        staged a second mirror and ran those four generators again.
         """
         tmp = self._regenerate_under_full()
         moved = [
@@ -4483,6 +4493,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             and rel != self.STARTUP_CONTROL
         ]
         self.assertTrue(moved)
+        grid = set()
         for rel in moved:
             with self.subTest(request=rel):
                 self.assertEqual(
@@ -4491,6 +4502,16 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                     f"{rel} takes the harness default process set and must follow "
                     "corners.DEFAULT_CORNER_SET, but did not",
                 )
+                directory = pathlib.Path(rel).parent.as_posix()
+                if directory in self.GRID_DIRECTORIES:
+                    grid.add(directory)
+                    self._assert_grid_axes(tmp, rel)
+        self.assertEqual(
+            grid,
+            self.GRID_DIRECTORIES,
+            "every unsharded generator directory must own a tracked request read "
+            "back under the edited grid",
+        )
         kept = [
             rel
             for files in _tracked_requests().values()
