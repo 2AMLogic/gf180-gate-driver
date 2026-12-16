@@ -13,6 +13,11 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-16
 
+- **PR #979**: test(sim): install the dead-init step edit before the generator runs
+- **PR #974**: refactor(sim): give the UVLO startup ramps and holds one stop
+- **Issue #976** (closed): Generate startup requests once under the dead-init step edit
+- **Issue #972** (closed): Share the UVLO startup transient stop and settled measurement endpoint
+
 - **PR #971**: refactor(layout): share one import walk for writer and checker
 - **Issue #966** (closed): Share the generator import walk used to write and verify layout provenance
 - **PR #970**: test(sim): drop the synthetic UVLO startup temperature test
