@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-16T20:57:29Z (snapshot; compare against live labels)_
+_Generated: 2026-12-16T22:42:16Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -40,21 +40,22 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#975**: Render UVLO record waveforms from the standalone stimulus settings
-- **#976**: Generate startup requests once under the dead-init step edit
+- **#986**: Share the UVLO brownout hold window across both probes
+- **#990**: Share the UVLO brownout stop with the recovery measurement
+- **#991**: Share the UVLO dead-init settled window start
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
-- **#977**: refactor(sim): define UVLO trip stimuli once for decks and record
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#965**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
+- **#989**: refactor(sim): give the UVLO brownout hold readings one window — closes #986
 
 ## Proposed
 
@@ -73,6 +74,8 @@ Issues carrying `loom:curated`.
 - **#956**: Verify the drive transient parser in emitted requests *(hermit)* *(held)*
 - **#959**: Compare post-layout drive requests without a second JSON formatter *(hermit)* *(held)*
 - **#969**: Skip the discarded SPICE file in post-layout RC extraction *(hermit)* *(held)*
+- **#981**: Check UVLO rail and response supply axes in committed requests *(hermit)* *(held)*
+- **#993**: Use one stop time for the standalone UVLO response waveform and analysis *(hermit)*
 
 ## Epics
 
@@ -86,11 +89,11 @@ _None._
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 1 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 2 |
 | Curated | 1 |
-| Architect / Hermit proposals | 9 |
+| Architect / Hermit proposals | 11 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
