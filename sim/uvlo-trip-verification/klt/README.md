@@ -31,8 +31,10 @@ that neither re-types a bound, since issue #744 (and by output across the
 startup rows since issue #812) that editing `harness/uvlo_levels.py`'s levels
 moves `../run_uvlo_trip.py`'s extraction, the trip and response requests and
 every startup row that depends on them while holding the response trigger fixed,
-and since issue #750 that both UVLO generators bind the shared `harness/klt_uvlo.py` builders
-and that neither assembles a grid of its own, and since issue #766 that the
+and since issue #750 (by output since issue #855: read back off a sandbox
+whose `harness/klt_uvlo.py` builders were wrapped to mark what they return)
+that every request both UVLO generators write comes from the shared
+`harness/klt_uvlo.py` builders, and since issue #766 that the
 two rail requests take their stimulus from the harness's `vdrv` rail — read
 back off a sandbox whose rail was edited, with the §3 limits and both
 transient requests held — and that a rail without a stretch point fails
