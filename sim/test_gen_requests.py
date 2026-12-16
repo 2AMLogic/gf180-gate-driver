@@ -6723,10 +6723,24 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     requests' `wave` steps -- since #934 through one sandbox and the one
     generator run beside the #781 stop-time edit -- and fail generation on a
     card with no, two, or not a transient command of its kind behind its
-    name.
+    name. The combined run also edits each of the eleven named waveforms and
+    checks its reduction in both requests (#1001).
     """
 
     DUTS = ("norcx", "rc")
+    WAVEFORMS = (
+        "dq1",
+        "dq2",
+        "dq3",
+        "dq4",
+        "dq5",
+        "dq6",
+        "dvc1",
+        "dvc2",
+        "dvc3",
+        "dvc4",
+        "dvcstack",
+    )
     #: The edited manifest supplies the stop time. The sandbox's parser
     #: wrapper supplies the zero start time.
     WRAPPED = {"kind": "tran", "args": "20p 250n 0"}
@@ -6783,29 +6797,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         step = request["analysis_steps"][0]
         return {m["name"]: m["spice"] for m in step["measurements"] if "spice" in m}
 
-    @staticmethod
-    def _edited(committed: dict, cards: dict, analysis: dict) -> dict:
-        """A committed request under the edits: the `wave` step's
-        ``analysis`` moved to ``analysis`` and that step's cards carrying
-        ``cards``, so a regenerated request that moved anything else compares
-        unequal."""
-
-        def edited(row):
-            if row["name"] in cards:
-                return {**row, "spice": cards[row["name"]]}
-            return row
-
-        step = committed["analysis_steps"][0]
-        return {
-            **committed,
-            "analysis_steps": [
-                {
-                    **step,
-                    "analysis": analysis,
-                    "measurements": [edited(m) for m in step["measurements"]],
-                }
-            ],
-        }
+    def _replace_waveform(self, name, lines, tb):
+        command = next(
+            line for line in tb["analyses"] if line.startswith(f"let {name} =")
+        )
+        self._restated(tb, command, lines)
 
     @staticmethod
     def _wrap_parser(sim: pathlib.Path) -> None:
@@ -6831,35 +6827,23 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         )
 
     def _move(self, tb) -> None:
-        """The edit: each card's committed command made its moved one."""
+        """Move each card and give each waveform a distinct probe."""
         for _, command, moved, _ in self.CARDS:
             self._restated(tb, command, [moved])
+        for name in self.WAVEFORMS:
+            self._replace_waveform(
+                name, [f"let {name} = v({name}_probe) - v(GND_LOGIC)"], tb
+            )
 
-    def test_both_edits_and_the_shared_parser_reach_both_wave_steps(self) -> None:
-        """The issue's reproduction: both edits, both extraction variants.
-
-        One sandbox carries the #781 edit's lengthening -- the stop time,
-        200 ns -> 250 ns -- and this class's five card edits, on disjoint
-        ``analyses`` lines, with the shared ``transient_analysis`` wrapped
-        (#871), and the generator runs once (#934). Each of the no-RC and
-        the RC request is read back for its `wave` step's ``analysis`` and
-        for its five cards on their own, two output fields -- ``WRAPPED``
-        being the lengthened command, so the manifest edit reached it, with
-        the zero start time, so the shared parser produced it -- and then held
-        whole to its committed document under those edits, so a corner, a
-        bound, the ``wave.hi / wave.drv`` ratios or any other request field
-        that moved besides them fails here. Restoring the manifest and the
-        parser in that sandbox reproduces both committed requests byte for
-        byte.
-        """
-        expected = {name: card for name, _, _, card in self.CARDS}
+    def test_manifest_edits_and_the_shared_parser_reach_both_wave_steps(self) -> None:
+        """Both DUTs follow the edited stop time, five cards and eleven waveforms."""
+        cards = {name: card for name, _, _, card in self.CARDS}
         _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
         self._wrap_parser(sim)
         self._generate_ok(sim, self.GENERATOR)
         for dut in self.DUTS:
             with self.subTest(request=dut):
                 regenerated = self._request(sim, dut)
-                committed = self._request(SIM, dut)
                 self.assertEqual(
                     self._wave(regenerated)["analysis"],
                     self.WRAPPED,
@@ -6867,11 +6851,17 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     "harness/klt_drive's transient_analysis, which the sandbox "
                     "wraps to append a zero start time",
                 )
-                self.assertEqual(self._cards(regenerated), expected)
-                # and nothing but the edits moves
-                self.assertEqual(
-                    regenerated, self._edited(committed, expected, self.WRAPPED)
-                )
+                self.assertEqual(self._cards(regenerated), cards)
+                expected_request = self._request(SIM, dut)
+                step = self._wave(expected_request)
+                step["analysis"] = self.WRAPPED
+                rows = {row["name"]: row for row in step["measurements"]}
+                for name, card in cards.items():
+                    rows[name]["spice"] = card
+                for name in self.WAVEFORMS:
+                    result = "vccomp_stack_max" if name == "dvcstack" else name
+                    rows[result]["expr"] = f"vecmax(v({name}_probe) - v(GND_LOGIC))"
+                self.assertEqual(regenerated, expected_request)
 
         shutil.copy2(
             SIM / self.SLUG / "testbench" / "tb.json",
@@ -6885,6 +6875,24 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     (sim / self.KLT / f"request-{dut}.json").read_bytes(),
                     (SIM / self.KLT / f"request-{dut}.json").read_bytes(),
                 )
+
+    def test_invalid_waveform_definitions_preserve_both_requests(self) -> None:
+        for name, lines in (
+            ("dq5", []),
+            ("dvc4", ["let dvc4 = v(A)", "let dvc4 = v(B)"]),
+            ("dvcstack", ["let dvcstack =   "]),
+        ):
+            with self.subTest(name=name, lines=lines):
+                edit = partial(self._replace_waveform, name, lines)
+                _, sim = self._sandbox((self.SLUG, edit))
+                paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
+                for path in paths:
+                    path.write_bytes(b"previous request")
+                proc = _run_generator(sim, self.GENERATOR)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn(name, proc.stderr)
+                for path in paths:
+                    self.assertEqual(path.read_bytes(), b"previous request", path)
 
     def test_generation_refuses_a_missing_ambiguous_or_wrong_kind_command(
         self,
