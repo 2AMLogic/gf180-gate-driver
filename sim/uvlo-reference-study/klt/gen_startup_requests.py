@@ -26,7 +26,10 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   the committed checks demonstrably detect the known-bad circuit, and since
   issue #943 both come from deadinit_2v0() -- one definition of the
   transient, the graded checks and the initial condition, so an edit and a
-  regeneration cannot move the case without the control matched to it;
+  regeneration cannot move the case without the control matched to it. Since
+  issue #987 every dead-init run comes from _deadinit(): its transient stop
+  is also the end of its settled window, the 2 V pair sharing one stop and
+  the 5 V case keeping its own;
 
 plus the four trip requests of the three earlier studies in this directory
 (request-trip.json, request-bandgap-trip.json,
@@ -233,31 +236,51 @@ def _t_alive():
     )
 
 
-def deadinit(graded_output):
+def deadinit(graded_output, to_s):
+    """The dead-init measurements over the settled window ``150u``..``to_s``:
+    ``to_s`` is the transient's own stop (issue #987), so no row can ask
+    for samples past the end of the run."""
     meas = [
-        _nvref_settled("150u", "200u"),
+        _nvref_settled("150u", to_s),
         _t_alive(),
     ]
     if graded_output:
         # 2.0 V rail: below the window, so the output state is graded too,
         # with the stuck-rail holds' own checks. At 5.0 V released is the
         # correct settled state, so only the restart is graded there.
-        meas += _below_window("150u", "200u")
+        meas += _below_window("150u", to_s)
     else:
         meas.append(
             _meas(
                 "lockout_settled",
-                ".meas tran lockout_settled AVG v(lockout) FROM=150u TO=200u",
+                f".meas tran lockout_settled AVG v(lockout) "
+                f"FROM=150u TO={to_s}",
                 "V",
             )
         )
     return meas
 
 
+def _deadinit(netlist, step, to_s, graded_output, rail, **overrides):
+    """One dead-initialised run (issue #987), as ``_ramp_or_hold`` does the
+    ramps and holds: the transient runs to ``to_s`` and the settled window
+    ``deadinit`` builds ends at the same ``to_s``. ``rail`` is the voltage
+    ``nfb`` starts at; ``overrides`` are the shared envelope's per-request
+    grid overrides."""
+    return base(
+        netlist, tran(f"{step} {to_s}"),
+        deadinit(graded_output, to_s),
+        initial_conditions={"nfb": rail},
+        **overrides,
+    )
+
+
 # The transient of the 2 V dead-init pair, the graded case and its
 # MKICK-deleted negative control (issue #943): one definition, so an edit
-# to the pair's step reaches both requests and nothing else.
-DEADINIT_2V0_TRAN_ARGS = "10n 200u"
+# to the pair's step or stop reaches both requests and nothing else. The
+# stop ends the pair's settled window too (issue #987).
+DEADINIT_2V0_TRAN_STEP = "10n"
+DEADINIT_2V0_TRAN_STOP = "200u"
 
 
 def deadinit_2v0(netlist, **overrides):
@@ -272,11 +295,9 @@ def deadinit_2v0(netlist, **overrides):
     copy; ``overrides`` are the shared envelope's per-request grid overrides,
     which only the control passes (its single tt / 27 C point).
     """
-    return base(
-        netlist, {"kind": "tran", "args": DEADINIT_2V0_TRAN_ARGS},
-        deadinit(graded_output=True),
-        initial_conditions={"nfb": 2.0},
-        **overrides,
+    return _deadinit(
+        netlist, DEADINIT_2V0_TRAN_STEP, DEADINIT_2V0_TRAN_STOP,
+        graded_output=True, rail=2.0, **overrides,
     )
 
 
@@ -339,10 +360,9 @@ def main():
         "request-startup-deadinit-2v0.json": deadinit_2v0(
             "body-startup-deadinit-2v0.spice",
         ),
-        "request-startup-deadinit-5v0.json": base(
-            "body-startup-deadinit-5v0.spice", tran("10n 200u"),
-            deadinit(graded_output=False),
-            initial_conditions={"nfb": 5.0},
+        "request-startup-deadinit-5v0.json": _deadinit(
+            "body-startup-deadinit-5v0.spice", "10n", "200u",
+            graded_output=False, rail=5.0,
         ),
         # Negative control: the 2.0 V dead-init request above -- same
         # transient, measurements, limits and initial condition -- on the
