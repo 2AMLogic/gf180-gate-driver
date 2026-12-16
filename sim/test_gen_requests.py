@@ -131,8 +131,9 @@ comparison could see it. ``harness/klt_drive.py`` now translates the manifest's
 single ``tran`` command into the request's ``analysis``, and a fifth drive test
 class edits a sandbox manifest's stop time, regenerates, and reads ``analysis``
 back off the requests -- every drive request and the attribution controls
-through the #784 class's combined runs, since #913 and #925 -- and fails
-generation on a manifest with no, a bare, or two ``tran`` commands.
+through the #784 class's combined runs, since #913 and #925.
+``GeneratorsRejectMalformedTransientCommands`` checks missing, bare, and
+duplicate ``tran`` commands across the drive and oxide-safety CLIs.
 
 Issue #766 did the same for the one sweep the #731 work left restated: the
 item-5 drive-rail assertion. ``uvlo-trip-verification/klt/gen_requests.py``
@@ -192,10 +193,8 @@ facet's own manifest carried that command as the one ``analyses`` entry the
 harness simulates. The step now takes it through
 ``harness/klt_drive.transient_analysis`` like the drive requests, and
 ``OxideSafetyRequestsFollowTheManifestTransientCommand`` checks that binding
-in process, fails generation on a manifest with no, a bare, or two ``tran``
-commands, and -- since #934, through
-``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run -- edits a
-sandbox manifest's stop time, regenerates, and reads ``analysis`` back off
+in process. Since #934, ``OxideSafetyRequestsFollowTheManifestMeasCards``
+edits a sandbox manifest's stop time, regenerates, and reads ``analysis`` back off
 both requests' `wave` steps with every other field held where it was.
 
 Issue #789 did the same for the five timing and sample cards of that same
@@ -524,7 +523,7 @@ one sandbox -- the stop time on all three manifests, the sample time per
 bench -- and runs the four generators once: each request's ``analysis``
 and probes are asserted on their own, then the whole request is held to
 its committed document under the two edits. The #761 class keeps the
-one-facet isolation and its refusals.
+one-facet isolation check.
 
 Issue #932 ran the schematic manifest's source-current bound edit through
 that one sandbox too. ``test_shard_and_pex_limits_follow_the_schematic_manifest``
@@ -558,7 +557,7 @@ the one sandbox -- the stop time to 250 ns, each card to its moved command
 asserted on their own, then the whole request is held to its committed
 document under the two edits; the manifest restored in that sandbox, the
 one second launch reproduces both committed requests byte for byte. The
-#781 class keeps the in-process helper check and its refusals.
+#781 class keeps the in-process helper check.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -583,6 +582,7 @@ import sys
 import tempfile
 import unittest
 from collections.abc import Callable
+from functools import partial
 from types import SimpleNamespace
 from unittest import mock
 
@@ -806,6 +806,15 @@ class EditedManifestSandbox(unittest.TestCase):
             edit(tb)
             tb_path.write_text(json.dumps(tb, indent=2) + "\n")
         return root, sim
+
+    def _restated(self, tb, command: str, lines) -> None:
+        """Swap the manifest's one ``command`` for the ``lines``, possibly none."""
+        self.assertEqual(tb["analyses"].count(command), 1, command)
+        tb["analyses"] = [
+            line
+            for analysis in tb["analyses"]
+            for line in (lines if analysis == command else [analysis])
+        ]
 
     def _generate_ok(self, sim: pathlib.Path, script: str) -> None:
         """Run the generator and report its output if it fails."""
@@ -4440,43 +4449,6 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
                         (SIM / self.DRIVE / "klt" / name).read_bytes(),
                     )
 
-    def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
-        """No, a bare, or two ``tran`` commands stop generation before a write."""
-
-        def missing(tb):
-            tb["analyses"] = [
-                analysis
-                for analysis in tb["analyses"]
-                if analysis.split()[:1] != ["tran"]
-            ]
-
-        def bare(tb):
-            self._retran(tb, "tran")
-
-        def two(tb):
-            tb["analyses"] = [self.COMMITTED, *tb["analyses"]]
-
-        for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
-            for slug, scripts in self.GENERATORS.items():
-                with self.subTest(case=label, facet=slug):
-                    _, sim = self._sandbox((slug, edit))
-                    for script in scripts:
-                        proc = _run_generator(sim, script)
-                        self.assertNotEqual(
-                            proc.returncode,
-                            0,
-                            f"a {label} `tran` command must fail {script}, but it "
-                            f"exited 0:\n{proc.stdout}\n{proc.stderr}",
-                        )
-                        self.assertIn("tran", proc.stderr)
-                    written = sorted(
-                        path.relative_to(sim).as_posix()
-                        for path in (sim / slug / "klt").rglob("request-*.json")
-                    )
-                    self.assertEqual(
-                        written, [], "a refused generator must write nothing"
-                    )
-
     def test_both_drive_paths_translate_the_command_with_the_shared_helper(self) -> None:
         sys.path.insert(0, str(SIM))  # sim/, for the harness package
         from harness import klt_drive
@@ -4485,7 +4457,7 @@ class DriveRequestsFollowTheManifestTransientCommand(EditedManifestSandbox):
         # #778): the CLIs bind ``write_requests`` / ``schematic_request``, and
         # the request each writes goes through this module's
         # ``transient_analysis`` -- patched here and read back off the
-        # analysis -- so the refusals above are one definition for both.
+        # analysis -- so one parser validates both paths.
         patched = {"kind": "tran", "args": "patched"}
         drive_tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
         schematic_tb = klt_drive.manifest(SIM / self.SCHEMATIC / "klt")
@@ -4530,17 +4502,13 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
     ``OxideSafetyRequestsMatchManifestAndGrid`` -- both against the committed
     manifest -- could see it. The generator now builds the step's ``analysis``
     with ``harness/klt_drive.transient_analysis`` off its own manifest: this
-    class checks that binding in process and fails generation on a manifest
-    with no, a bare, or two ``tran`` commands; the edit of a sandbox manifest
-    is regenerated and read back off both requests' `wave` steps, since #934,
-    in ``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run beside
-    the five card edits.
+    class checks that binding in process. Since #934,
+    ``OxideSafetyRequestsFollowTheManifestMeasCards`` regenerates both requests
+    after editing the stop time and the five cards, and checks their `wave` steps.
     """
 
     SLUG = "level-shifter-oxide-safety-postlayout"
     GENERATOR = f"{SLUG}/klt/gen_requests.py"
-    KLT = f"{SLUG}/klt"
-    DUTS = ("norcx", "rc")
     COMMITTED = "tran 20p 200n"
     MOVED = {"kind": "tran", "args": "20p 250n"}
 
@@ -4561,41 +4529,6 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
         """The edit: the sweep's stop time, 200 ns -> 250 ns."""
         self._retran(tb, "tran 20p 250n")
 
-    def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
-        """No, a bare, or two ``tran`` commands stop generation before a write."""
-
-        def missing(tb):
-            tb["analyses"] = [
-                analysis
-                for analysis in tb["analyses"]
-                if analysis.split()[:1] != ["tran"]
-            ]
-
-        def bare(tb):
-            self._retran(tb, "tran")
-
-        def two(tb):
-            tb["analyses"] = [self.COMMITTED, *tb["analyses"]]
-
-        for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
-            with self.subTest(case=label):
-                _, sim = self._sandbox((self.SLUG, edit))
-                proc = _run_generator(sim, self.GENERATOR)
-                self.assertNotEqual(
-                    proc.returncode,
-                    0,
-                    f"a {label} `tran` command must fail {self.GENERATOR}, but it "
-                    f"exited 0:\n{proc.stdout}\n{proc.stderr}",
-                )
-                self.assertIn("tran", proc.stderr)
-                written = sorted(
-                    path.relative_to(sim).as_posix()
-                    for path in (sim / self.KLT).rglob("request-*.json")
-                )
-                self.assertEqual(
-                    written, [], "a refused generator must write nothing"
-                )
-
     def test_the_generator_translates_the_command_with_the_shared_helper(self) -> None:
         """``is``: a generator that typed the command out, or re-implemented
         the helper beside it, would still reproduce today's bytes."""
@@ -4607,6 +4540,41 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
         self.assertEqual(
             self._wave(generator.request("body.spice", tb))["analysis"], self.MOVED
         )
+
+
+class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
+    """Each drive and oxide-safety CLI requires one tran command with arguments."""
+
+    def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
+        drive = DriveRequestsFollowTheManifestTransientCommand
+        oxide = OxideSafetyRequestsFollowTheManifestTransientCommand
+        facets = [
+            (slug, drive.COMMITTED, scripts)
+            for slug, scripts in drive.GENERATORS.items()
+        ]
+        facets.append((oxide.SLUG, oxide.COMMITTED, (oxide.GENERATOR,)))
+
+        for slug, command, scripts in facets:
+            for case, lines in (
+                ("missing", []),
+                ("bare", ["tran"]),
+                ("duplicate", [command, command]),
+            ):
+                with self.subTest(facet=slug, case=case):
+                    edit = partial(self._restated, command=command, lines=lines)
+                    _, sim = self._sandbox((slug, edit))
+                    for script in scripts:
+                        with self.subTest(script=script):
+                            proc = _run_generator(sim, script)
+                            self.assertNotEqual(
+                                proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}"
+                            )
+                            self.assertIn("tran", proc.stderr)
+                            self.assertEqual(
+                                list(sim.rglob("request-*.json")),
+                                [],
+                                "a refused generator must write nothing",
+                            )
 
 
 class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
@@ -5308,15 +5276,6 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
                 }
             ],
         }
-
-    def _restated(self, tb, command: str, lines) -> None:
-        """Swap the manifest's one ``command`` for the ``lines``, possibly none."""
-        self.assertEqual(tb["analyses"].count(command), 1, command)
-        tb["analyses"] = [
-            line
-            for analysis in tb["analyses"]
-            for line in (lines if analysis == command else [analysis])
-        ]
 
     def _move(self, tb) -> None:
         """The edit: each card's committed command made its moved one."""
