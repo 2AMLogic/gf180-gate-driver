@@ -56,7 +56,9 @@ each is the manifest's `meas tran` command behind its measurement name
 manifest's meas lines say vout_hi_abs / vout_lo_abs / vdrv_now), required to
 be exactly one transient command of its kind and rendered under the step's
 name (`meas_card`), so the two cannot sample or trigger at different
-points. The process axis and the engine/models/batch/options envelope come
+points. The eleven thin-oxide and MiM waveform reductions wrap the
+manifest's named `let` expressions in `vecmax`.
+The process axis and the engine/models/batch/options envelope come
 from sim/harness/klt_request.py (`steps_envelope`, shared with the other
 generators per issue #441), and the sweep grid -- the process set, the
 temperatures, the tied nominal rail points and the 6 V stretch extra -- is
@@ -132,16 +134,28 @@ def manifest():
 def step_measurements(tb):
     """The `wave` step's own measurements, over the manifest's one `tran` solve.
 
-    Mirrors ../testbench/tb.json's `analyses` block: the six `dq*` /
-    four `dvc*` waveform reductions are its `let`/`meas max` pairs restated
-    as `vecmax(abs(...))` expressions (`intermediate`: let-only, not
-    reported), the checked maxima are its `thinox_worst`/`vccomp_dev` lets,
-    and the five timing and sample cards are its own trig/targ and
+    Each thin-oxide, MiM leg and full-stack maximum wraps the corresponding
+    manifest waveform in `vecmax`. The six thin-oxide and four leg maxima
+    feed the checked `thinox_worst` and `vccomp_dev` maxima.
+    The five timing and sample cards are the manifest's own trig/targ and
     FIND...AT commands, each read behind its meas name (:func:`meas_card`)
     and rendered under the step's names.
     """
-    def inter(name, expr):
-        return {"name": name, "expr": expr, "intermediate": True}
+
+    def waveform_max(name):
+        expressions = []
+        for command in tb["analyses"]:
+            lhs, _, rhs = command.partition("=")
+            if lhs.lower().split() == ["let", name]:
+                expressions.append(rhs.strip())
+        if len(expressions) != 1:
+            raise SystemExit(
+                f"tb.json analyses must define `let {name}` exactly once, "
+                f"found {len(expressions)}"
+            )
+        if not expressions[0]:
+            raise SystemExit(f"tb.json `let {name}` has an empty expression")
+        return f"vecmax({expressions[0]})"
 
     def expr(name, expr):
         return {"name": name, "expr": expr, "unit": "V"}
@@ -149,21 +163,13 @@ def step_measurements(tb):
     def spice(name, card):
         return {"name": name, "spice": card}
 
-    dq = [
-        inter("dq1", "vecmax(abs(v(IN)-v(x1_inb)))"),
-        inter("dq2", "vecmax(abs(v(IN)-v(GND_LOGIC)))"),
-        inter("dq3", "vecmax(abs(v(IN)-v(VDD_LOGIC)))"),
-        inter("dq4", "vecmax(abs(v(IN)-v(x1_na)))"),
-        inter("dq5", "vecmax(abs(v(x1_inb)-v(x1_nb)))"),
-        inter("dq6", "vecmax(abs(v(x1_inb)-v(GND_LOGIC)))"),
+    thin_oxide = ("dq1", "dq2", "dq3", "dq4", "dq5", "dq6")
+    mim_legs = ("dvc1", "dvc2", "dvc3", "dvc4")
+    intermediates = [
+        {"name": name, "expr": waveform_max(name), "intermediate": True}
+        for name in thin_oxide + mim_legs
     ]
-    dvc = [
-        inter("dvc1", "vecmax(abs(v(x1_ncb)-v(ANON293)))"),
-        inter("dvc2", "vecmax(abs(v(ANON293)-v(ANON294)))"),
-        inter("dvc3", "vecmax(abs(v(ANON294)-v(ANON295)))"),
-        inter("dvc4", "vecmax(abs(v(ANON295)-v(IN_DRV)))"),
-    ]
-    return dq + dvc + [
+    return intermediates + [
         # max()/min() are the two-argument control-language forms; a plain
         # max(x) over a vector is vecmax(x) (klt sim docs, "Functions expr
         # does not have").
@@ -173,7 +179,7 @@ def step_measurements(tb):
         expr("vnb_peak", "vecmax(v(x1_nb))"),
         expr("vccomp_dev_max",
              "max(max(dvc1,dvc2),max(dvc3,dvc4))"),
-        expr("vccomp_stack_max", "vecmax(abs(v(x1_ncb)-v(IN_DRV)))"),
+        expr("vccomp_stack_max", waveform_max("dvcstack")),
         *(
             spice(name, meas_card(tb, name, label, kind))
             for name, label, kind in CARDS
