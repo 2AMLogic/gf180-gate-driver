@@ -133,8 +133,9 @@ class edits a sandbox manifest's stop time, regenerates, and reads ``analysis``
 back off the requests -- one with-uvlo facet's edit against the other
 post-layout bench's committed bytes through the #686 class's single-facet run,
 since #942, and every drive request and the attribution controls through the
-#784 class's combined runs, since #913 and #925 -- and fails generation on a
-manifest with no, a bare, or two ``tran`` commands.
+#784 class's combined runs, since #913 and #925.
+``GeneratorsRejectMalformedTransientCommands`` checks missing, bare, and
+duplicate ``tran`` commands across the drive and oxide-safety CLIs.
 
 Issue #766 did the same for the one sweep the #731 work left restated: the
 item-5 drive-rail assertion. ``uvlo-trip-verification/klt/gen_requests.py``
@@ -194,10 +195,8 @@ facet's own manifest carried that command as the one ``analyses`` entry the
 harness simulates. The step now takes it through
 ``harness/klt_drive.transient_analysis`` like the drive requests, and
 ``OxideSafetyRequestsFollowTheManifestTransientCommand`` checks that binding
-in process, fails generation on a manifest with no, a bare, or two ``tran``
-commands, and -- since #934, through
-``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run -- edits a
-sandbox manifest's stop time, regenerates, and reads ``analysis`` back off
+in process. Since #934, ``OxideSafetyRequestsFollowTheManifestMeasCards``
+edits a sandbox manifest's stop time, regenerates, and reads ``analysis`` back off
 both requests' `wave` steps with every other field held where it was.
 
 Issue #789 did the same for the five timing and sample cards of that same
@@ -526,7 +525,7 @@ one sandbox -- the stop time on all three manifests, the sample time per
 bench -- and runs the four generators once: each request's ``analysis``
 and probes are asserted on their own, then the whole request is held to
 its committed document under the two edits. The #761 class keeps the
-one-facet isolation and its refusals.
+one-facet isolation check.
 
 Issue #932 ran the schematic manifest's source-current bound edit through
 that one sandbox too. ``test_shard_and_pex_limits_follow_the_schematic_manifest``
@@ -560,7 +559,7 @@ the one sandbox -- the stop time to 250 ns, each card to its moved command
 asserted on their own, then the whole request is held to its committed
 document under the two edits; the manifest restored in that sandbox, the
 one second launch reproduces both committed requests byte for byte. The
-#781 class keeps the in-process helper check and its refusals.
+#781 class keeps the in-process helper check.
 
 Issue #942 ran the post-layout benches' two single-facet edits through one
 sandbox. The #686 class staged the harness and the two post-layout entry
@@ -577,8 +576,9 @@ bounds, and the drive facet's four are held to their committed bytes. The
 edit -- ``COMMITTED``, ``MOVED``, ``_retran`` and ``_lengthen`` -- moved
 onto ``DriveTransientEdit``, the fixture the #686 and #761 classes stand
 on, since the #686 class precedes the #761 class and cannot alias it the
-way the #784 class does. The #761 class keeps its refusals and the
-in-process helper check.
+way the #784 class does. The #761 class keeps the in-process helper check
+and ``COMMITTED``; the refusals, which restate each drive manifest from
+that line, are ``GeneratorsRejectMalformedTransientCommands``'s since #938.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -603,6 +603,7 @@ import sys
 import tempfile
 import unittest
 from collections.abc import Callable
+from functools import partial
 from types import SimpleNamespace
 from unittest import mock
 
@@ -826,6 +827,15 @@ class EditedManifestSandbox(unittest.TestCase):
             edit(tb)
             tb_path.write_text(json.dumps(tb, indent=2) + "\n")
         return root, sim
+
+    def _restated(self, tb, command: str, lines) -> None:
+        """Swap the manifest's one ``command`` for the ``lines``, possibly none."""
+        self.assertEqual(tb["analyses"].count(command), 1, command)
+        tb["analyses"] = [
+            line
+            for analysis in tb["analyses"]
+            for line in (lines if analysis == command else [analysis])
+        ]
 
     def _generate_ok(self, sim: pathlib.Path, script: str) -> None:
         """Run the generator and report its output if it fails."""
@@ -2911,18 +2921,6 @@ class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
                     self.assertIn("historical", line.lower(), line)
 
 
-# Preserve double-quoted text when stripping an ngspice end-of-line comment.
-# A dollar sign starts a comment at the start of a field.
-_SPICE_INLINE_COMMENT_RE = re.compile(r'("[^"]*")|(?:;|//|(?:^|[\s,])\$).*')
-_OPTIONS_CARD_RE = re.compile(r"(?i)^\.options?\b")
-# ngspice honors the option after whitespace, or after one comma that directly
-# follows a token. A comma after whitespace, a doubled comma, or a comma
-# straight after the directive leaves the default in force (ngspice 47).
-_RELTOL_ASSIGNMENT_RE = re.compile(
-    r"(?i)(?:(?<=\s)|(?<=[^\s,],))reltol\s*=\s*([^\s,]+)"
-)
-
-
 class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     """The UVLO trip decks and their record run and disclose one ``reltol``.
 
@@ -2947,9 +2945,11 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     passing grid the verdict and target classes use; the class had kept its
     own copy of the results and record metadata.
 
-    Issue #907: ``_tolerance_options`` counts ``reltol`` assignments on
-    ``.options`` cards only. It had matched every line mentioning ``reltol``,
-    so a comment documenting the default failed both decks over prose.
+    Issue #907: the decks' option cards are collected as whole lines and
+    compared against the one literal the script writes (issue #936) -- no
+    card parsing. The first matcher had accepted every line mentioning
+    ``reltol``, so a comment documenting the default failed both decks over
+    prose; a comment line can never equal the card.
     """
 
     LINE_PREFIX = "  - Transient tolerance: reltol="
@@ -2965,43 +2965,13 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
         cls.runner = harness_runner
 
     @staticmethod
-    def _tolerance_options(deck: str) -> list[str]:
-        """Every ``reltol`` assignment on an ``.options`` card, one per setting.
+    def _card_count(deck: str, card: str) -> int:
+        """How many physical lines of ``deck``, stripped, equal ``card``.
 
-        Each setting is reported in canonical form (lower-case, no whitespace
-        around ``=``) and found on its own, so a second one sharing a
-        multi-option card is still counted.
+        Nothing is parsed: a card is the line as written, so prose that
+        mentions the setting or a different option card is not counted.
         """
-        cards: list[str] = []
-        continued = False
-        for raw_line in deck.splitlines():
-            line = raw_line.strip()
-            if not line:
-                continue
-            # ngspice prefixes the next nonblank physical line with "+" before
-            # it interprets comments. Even a comment can consume a continuation.
-            if continued:
-                line = "+" + line
-            if line.startswith(("*", "$")):
-                continue
-            continued = line.endswith(r"\\")
-            line = line.removesuffix(r"\\")
-            if not line or line.startswith("//"):
-                continue
-            # A standalone semicolon ends the preceding card, even when its
-            # own text is empty after comment removal.
-            line = _SPICE_INLINE_COMMENT_RE.sub(r"\1", line)
-            if cards and line.startswith("+"):
-                cards[-1] += " " + line[1:]
-            else:
-                cards.append(line)
-
-        return [
-            f"reltol={value.lower()}"
-            for card in cards
-            if (directive := _OPTIONS_CARD_RE.match(card))
-            for value in _RELTOL_ASSIGNMENT_RE.findall(card[directive.end() :])
-        ]
+        return sum(1 for line in deck.splitlines() if line.strip() == card)
 
     def _staged_decks(self) -> dict[str, str]:
         """Both decks ``_run_corner`` stages, read before the simulator call."""
@@ -3035,10 +3005,11 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     def _assert_convention(
         self, decks: dict[str, str], body: str, value: str, source: str
     ) -> None:
-        """Each deck carries exactly one tolerance option; the record agrees."""
+        """Each deck carries the tolerance card exactly once; the record agrees."""
+        card = f".options reltol={value}"
         self.assertEqual(
-            {tag: self._tolerance_options(deck) for tag, deck in decks.items()},
-            {tag: [f"reltol={value}"] for tag in ("hysteresis", "response")},
+            {tag: self._card_count(deck, card) for tag, deck in decks.items()},
+            {"hysteresis": 1, "response": 1},
         )
         self.assertEqual(
             self._tolerance_line(body),
@@ -3083,153 +3054,30 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
                 self._staged_decks(), body, self.MOVED_VALUE, self.MOVED_SOURCE
             )
 
-    def test_the_matcher_counts_only_assignments_on_option_cards(self) -> None:
-        """Issue #907: prose and look-alike option names set nothing; a
-        second assignment is counted wherever on the card it sits."""
+    def test_the_card_is_counted_as_a_whole_stripped_line(self) -> None:
+        """Issue #907/#936: only a line equal to the card counts.
+
+        Prose mentioning ``reltol`` and unrelated option cards neither count
+        nor hide a missing or duplicated tolerance card.
+        """
+        card = ".options reltol=1e-4"
         for case, lines, expected in (
+            ("the card alone", [card], 1),
+            ("indented card", [f"  {card}  "], 1),
             (
                 "a comment documenting the default",
-                [".options reltol=1e-4", "* reltol=1e-4 is the harness default"],
-                ["reltol=1e-4"],
+                [card, "* reltol=1e-4 is the default"],
+                1,
             ),
-            (
-                "option names that merely contain reltol",
-                [
-                    ".options reltol=1e-4",
-                    ".options xreltol=1e-3 reltol_scale=2 x-reltol=3e-4",
-                ],
-                ["reltol=1e-4"],
-            ),
-            (
-                "one setting among other options, spaced and mixed-case",
-                [".OPTIONS abstol=1e-9 RELTOL = 1e-4 itl4=50"],
-                ["reltol=1e-4"],
-            ),
-            (
-                "a mixed-case second setting on the same card",
-                [".options reltol=1e-4 abstol=1e-9 RELTOL = 2e-4"],
-                ["reltol=1e-4", "reltol=2e-4"],
-            ),
-            (
-                "a comma separating options",
-                [".options abstol=1e-9,reltol=1e-4"],
-                ["reltol=1e-4"],
-            ),
-            (
-                "a comma after whitespace sets nothing",
-                [".options abstol=1e-9 ,reltol=1e-4"],
-                [],
-            ),
-            (
-                "a comma straight after the directive sets nothing",
-                [".options,reltol=1e-4", ".option ,reltol=1e-4"],
-                [],
-            ),
-            (
-                "a doubled comma sets nothing",
-                [".options abstol=1e-9,,reltol=1e-4"],
-                [],
-            ),
-            (
-                "a comma opening a continuation sets nothing",
-                [".options abstol=1e-9", "+ ,reltol=1e-4"],
-                [],
-            ),
-            (
-                "a comma followed by whitespace still sets it",
-                [".options abstol=1e-9 , reltol=1e-4"],
-                ["reltol=1e-4"],
-            ),
-            (
-                "a second card",
-                [".options reltol=1e-4", ".OPTION RELTOL=2e-4"],
-                ["reltol=1e-4", "reltol=2e-4"],
-            ),
-            (
-                "a duplicate on a continued card",
-                [
-                    ".options reltol=1e-4",
-                    ".options abstol=1e-9 ; currents",
-                    "+ RELTOL = 7e-4",
-                ],
-                ["reltol=1e-4", "reltol=7e-4"],
-            ),
-            (
-                "a setting split across lines of one card",
-                [".option abstol=1e-9", "* solver settings", "+ reltol", "+ = 2e-4"],
-                ["reltol=2e-4"],
-            ),
-            (
-                "a continuation belongs to the preceding card",
-                [".options reltol=1e-4", ".param x=1", "+ reltol=7e-4"],
-                ["reltol=1e-4"],
-            ),
-            (
-                "a semicolon on its own line ends the preceding card",
-                [".options abstol=1e-9", "; comment", "+ reltol=7e-4"],
-                [],
-            ),
-            (
-                "a duplicate after a trailing double backslash",
-                [".options reltol=1e-4", ".options abstol=1e-9 \\\\", "  RELTOL = 7e-4"],
-                ["reltol=1e-4", "reltol=7e-4"],
-            ),
-            (
-                "the sole setting on a backslash-continued line",
-                [".options abstol=1e-9 \\\\", "  reltol=1e-4"],
-                ["reltol=1e-4"],
-            ),
-            (
-                "a single trailing backslash does not continue",
-                [".options abstol=1e-9 \\", "  reltol=1e-4"],
-                [],
-            ),
-            ("the card only in a comment", ["* .options reltol=1e-4"], []),
-            ("not an options card", [".param reltol=1e-4"], []),
+            ("the card only in a comment", [f"* {card}"], 0),
+            ("an unrelated option card", [card, ".options method=gear"], 1),
+            ("a wrong literal", [".options reltol=1e-3"], 0),
+            ("an exact duplicate", [card, card], 2),
+            ("a second conflicting card", [card, ".options reltol=1e-3"], 1),
+            ("a setting sharing its card", [".options abstol=1e-9 reltol=1e-4"], 0),
         ):
             with self.subTest(case=case):
-                self.assertEqual(self._tolerance_options("\n".join(lines)), expected)
-
-    def test_inline_comments_end_at_the_physical_line(self) -> None:
-        for marker in (";", "$", "//"):
-            with self.subTest(marker=marker):
-                comment = f"{marker} expected reltol=3e-4"
-                self.assertEqual(
-                    self._tolerance_options(f".options abstol=1e-9 {comment}"), []
-                )
-                card = f".options reltol=1e-4 {comment}\n+ reltol=2e-4 {comment}"
-                self.assertEqual(
-                    self._tolerance_options(card), ["reltol=1e-4", "reltol=2e-4"]
-                )
-                quoted = f'.options solver_note="text {marker} text" reltol=1e-4'
-                self.assertEqual(self._tolerance_options(quoted), ["reltol=1e-4"])
-
-    def test_backslash_continuation_is_consumed_by_a_comment_line(self) -> None:
-        for marker in ("*", "$", "//", ";"):
-            with self.subTest(marker=marker):
-                comment = f"{marker} temperature for this corner"
-                deck = "\n".join([
-                    ".options reltol=1e-4",
-                    r".temp 27 \\",
-                    comment,
-                    ".options reltol=7e-4",
-                ])
-                self.assertEqual(
-                    self._tolerance_options(deck), ["reltol=1e-4", "reltol=7e-4"]
-                )
-                deck = "\n".join([r".options abstol=1e-9 \\", comment, "  reltol=1e-4"])
-                self.assertEqual(self._tolerance_options(deck), [])
-
-    def test_backslash_continuation_uses_the_physical_line_ending(self) -> None:
-        for marker in (";", "$", "//"):
-            comment = f"{marker} tolerances"
-            for line, expected in (
-                (rf".options abstol=1e-9 {comment} \\", ["reltol=1e-4", "reltol=7e-4"]),
-                (rf".options abstol=1e-9 \\ {comment}", ["reltol=1e-4"]),
-            ):
-                with self.subTest(line=line):
-                    deck = "\n".join([".options reltol=1e-4", line, "  RELTOL=7e-4"])
-                    self.assertEqual(self._tolerance_options(deck), expected)
+                self.assertEqual(self._card_count("\n".join(lines), card), expected)
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
@@ -3394,8 +3242,9 @@ class DriveTransientEdit:
     ``COMMITTED`` is the one ``tran`` line the three drive manifests carry
     and ``MOVED`` the ``analysis`` their requests hold once ``_lengthen``
     has swapped it, through ``_retran``, which insists on finding that line
-    exactly once: the sweep's stop time, 700 ns -> 800 ns. The #761 class's
-    refusals read ``COMMITTED`` and ``_retran`` off it too. Since #942
+    exactly once: the sweep's stop time, 700 ns -> 800 ns.
+    ``GeneratorsRejectMalformedTransientCommands`` (#938) reads ``COMMITTED``
+    off the #761 class for the drive manifests it restates. Since #942
     ``PostlayoutDriveGeneratorsReadTheirManifests`` applies the same
     lengthening in its single-facet run, beside the #686 taper-bound edit;
     that class precedes the #761 class in this file, so it cannot borrow the
@@ -4469,8 +4318,10 @@ class DriveRequestsFollowTheManifestTransientCommand(
     probe edit and, since #932, the schematic manifest's source-current
     bound edit. The edit itself -- ``COMMITTED``, ``MOVED``, ``_retran`` and
     ``_lengthen`` -- is ``DriveTransientEdit``'s, which this class and the
-    #686 class stand on; what stays here is the refusals and the in-process
-    check of the shared helper.
+    #686 class stand on; what stays here is the in-process check of the
+    shared helper and ``COMMITTED``, the line the refusals restate each
+    drive manifest from -- ``GeneratorsRejectMalformedTransientCommands``'s
+    since #938.
     """
 
     SCHEMATIC = "gate-driver-core-drive-with-uvlo"
@@ -4487,43 +4338,6 @@ class DriveRequestsFollowTheManifestTransientCommand(
         UVLO: ("gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",),
     }
 
-    def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
-        """No, a bare, or two ``tran`` commands stop generation before a write."""
-
-        def missing(tb):
-            tb["analyses"] = [
-                analysis
-                for analysis in tb["analyses"]
-                if analysis.split()[:1] != ["tran"]
-            ]
-
-        def bare(tb):
-            self._retran(tb, "tran")
-
-        def two(tb):
-            tb["analyses"] = [self.COMMITTED, *tb["analyses"]]
-
-        for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
-            for slug, scripts in self.GENERATORS.items():
-                with self.subTest(case=label, facet=slug):
-                    _, sim = self._sandbox((slug, edit))
-                    for script in scripts:
-                        proc = _run_generator(sim, script)
-                        self.assertNotEqual(
-                            proc.returncode,
-                            0,
-                            f"a {label} `tran` command must fail {script}, but it "
-                            f"exited 0:\n{proc.stdout}\n{proc.stderr}",
-                        )
-                        self.assertIn("tran", proc.stderr)
-                    written = sorted(
-                        path.relative_to(sim).as_posix()
-                        for path in (sim / slug / "klt").rglob("request-*.json")
-                    )
-                    self.assertEqual(
-                        written, [], "a refused generator must write nothing"
-                    )
-
     def test_both_drive_paths_translate_the_command_with_the_shared_helper(self) -> None:
         sys.path.insert(0, str(SIM))  # sim/, for the harness package
         from harness import klt_drive
@@ -4532,7 +4346,7 @@ class DriveRequestsFollowTheManifestTransientCommand(
         # #778): the CLIs bind ``write_requests`` / ``schematic_request``, and
         # the request each writes goes through this module's
         # ``transient_analysis`` -- patched here and read back off the
-        # analysis -- so the refusals above are one definition for both.
+        # analysis -- so one parser validates both paths.
         patched = {"kind": "tran", "args": "patched"}
         drive_tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
         schematic_tb = klt_drive.manifest(SIM / self.SCHEMATIC / "klt")
@@ -4577,17 +4391,13 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
     ``OxideSafetyRequestsMatchManifestAndGrid`` -- both against the committed
     manifest -- could see it. The generator now builds the step's ``analysis``
     with ``harness/klt_drive.transient_analysis`` off its own manifest: this
-    class checks that binding in process and fails generation on a manifest
-    with no, a bare, or two ``tran`` commands; the edit of a sandbox manifest
-    is regenerated and read back off both requests' `wave` steps, since #934,
-    in ``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run beside
-    the five card edits.
+    class checks that binding in process. Since #934,
+    ``OxideSafetyRequestsFollowTheManifestMeasCards`` regenerates both requests
+    after editing the stop time and the five cards, and checks their `wave` steps.
     """
 
     SLUG = "level-shifter-oxide-safety-postlayout"
     GENERATOR = f"{SLUG}/klt/gen_requests.py"
-    KLT = f"{SLUG}/klt"
-    DUTS = ("norcx", "rc")
     COMMITTED = "tran 20p 200n"
     MOVED = {"kind": "tran", "args": "20p 250n"}
 
@@ -4608,41 +4418,6 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
         """The edit: the sweep's stop time, 200 ns -> 250 ns."""
         self._retran(tb, "tran 20p 250n")
 
-    def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
-        """No, a bare, or two ``tran`` commands stop generation before a write."""
-
-        def missing(tb):
-            tb["analyses"] = [
-                analysis
-                for analysis in tb["analyses"]
-                if analysis.split()[:1] != ["tran"]
-            ]
-
-        def bare(tb):
-            self._retran(tb, "tran")
-
-        def two(tb):
-            tb["analyses"] = [self.COMMITTED, *tb["analyses"]]
-
-        for label, edit in (("missing", missing), ("bare", bare), ("two", two)):
-            with self.subTest(case=label):
-                _, sim = self._sandbox((self.SLUG, edit))
-                proc = _run_generator(sim, self.GENERATOR)
-                self.assertNotEqual(
-                    proc.returncode,
-                    0,
-                    f"a {label} `tran` command must fail {self.GENERATOR}, but it "
-                    f"exited 0:\n{proc.stdout}\n{proc.stderr}",
-                )
-                self.assertIn("tran", proc.stderr)
-                written = sorted(
-                    path.relative_to(sim).as_posix()
-                    for path in (sim / self.KLT).rglob("request-*.json")
-                )
-                self.assertEqual(
-                    written, [], "a refused generator must write nothing"
-                )
-
     def test_the_generator_translates_the_command_with_the_shared_helper(self) -> None:
         """``is``: a generator that typed the command out, or re-implemented
         the helper beside it, would still reproduce today's bytes."""
@@ -4654,6 +4429,41 @@ class OxideSafetyRequestsFollowTheManifestTransientCommand(EditedManifestSandbox
         self.assertEqual(
             self._wave(generator.request("body.spice", tb))["analysis"], self.MOVED
         )
+
+
+class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
+    """Each drive and oxide-safety CLI requires one tran command with arguments."""
+
+    def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
+        drive = DriveRequestsFollowTheManifestTransientCommand
+        oxide = OxideSafetyRequestsFollowTheManifestTransientCommand
+        facets = [
+            (slug, drive.COMMITTED, scripts)
+            for slug, scripts in drive.GENERATORS.items()
+        ]
+        facets.append((oxide.SLUG, oxide.COMMITTED, (oxide.GENERATOR,)))
+
+        for slug, command, scripts in facets:
+            for case, lines in (
+                ("missing", []),
+                ("bare", ["tran"]),
+                ("duplicate", [command, command]),
+            ):
+                with self.subTest(facet=slug, case=case):
+                    edit = partial(self._restated, command=command, lines=lines)
+                    _, sim = self._sandbox((slug, edit))
+                    for script in scripts:
+                        with self.subTest(script=script):
+                            proc = _run_generator(sim, script)
+                            self.assertNotEqual(
+                                proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}"
+                            )
+                            self.assertIn("tran", proc.stderr)
+                            self.assertEqual(
+                                list(sim.rglob("request-*.json")),
+                                [],
+                                "a refused generator must write nothing",
+                            )
 
 
 class DriveRequestsFollowTheManifestUvloProbes(EditedManifestSandbox):
@@ -5355,15 +5165,6 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(EditedManifestSandbox):
                 }
             ],
         }
-
-    def _restated(self, tb, command: str, lines) -> None:
-        """Swap the manifest's one ``command`` for the ``lines``, possibly none."""
-        self.assertEqual(tb["analyses"].count(command), 1, command)
-        tb["analyses"] = [
-            line
-            for analysis in tb["analyses"]
-            for line in (lines if analysis == command else [analysis])
-        ]
 
     def _move(self, tb) -> None:
         """The edit: each card's committed command made its moved one."""
