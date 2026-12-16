@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
 | `sim/harness/README.md` | `sha256:6dd11303b877670dc2baccf32c5e0dfc6ffed610f305d8a0b65c9b72c9658005` |
-| `layout/README.md` | `sha256:bdd049a1f2f46b581ae4a2a47a59784a32667b06e009e21fef559231a54c3608` |
+| `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
 | `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
 
 ## Findings
@@ -1815,3 +1815,34 @@ the reproduction table above moves from `0e870307...` to `6dd11303...`,
 matching `sha256sum sim/harness/README.md` at this head; the envelope's
 member rows were re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #966 (2026-12-16)
+
+At the issue-#966 branch head, two listed files changed and were re-read
+against the findings above; the refreshed row is in the table:
+
+- `layout/README.md` (**read** the diff): the "Reproducibility: pin the
+  klt install (#190)" section's drift paragraph gains one narrative entry
+  recording the pin refresh for the shared import walk -- the generator's
+  `layout/common/` import walk moves into `common/import_closure.py`, the
+  one implementation its `generator_deps` writer and
+  `check_layout_provenance.py` now both call; the generator pin moves to
+  `8b98d88f...`, GDS bytes untouched, all 41 outputs byte-identical on both
+  sides, and `generator_deps` gains the walker itself -- and the sentence
+  describing how the `generator_deps` set is derived names that shared
+  walk. No link target the README relies on moved, and no claim the README
+  makes about what the block is changed. No simulation, netlisting or
+  layout flow was run for this re-audit; the same-klt comparison the entry
+  records was the change's own GDS-neutrality measurement. The
+  `layout/README.md` row in the reproduction table above moves from
+  `bdd049a1...` to `13f5a2dd...`, matching `sha256sum layout/README.md` at
+  this head.
+- `.github/workflows/ci.yml` (**read** the diff): the `signoff` job's
+  "Layout provenance freshness" step changes only in its explanatory
+  comment, whose parenthetical list of the pinned `generator_deps` modules
+  gains `import_closure`. No job, step, command or pin otherwise moves, and
+  a comment is outside the entry's canonical-YAML parse of `jobs.signoff`:
+  the re-attested `ci.yml` row holds the same `sha256:ced34a1e...`.
+
+The envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.

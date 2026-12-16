@@ -683,7 +683,18 @@ from main (`9a73bd6`) and from the branch head under the same host
 `klt 0.9.3.dev5517+g9fff520e45e2`, both into scratch directories — all 41
 GDS outputs byte-identical, the top cell hashing `82962b0f…` on both sides
 — so the docstring trim is GDS-neutral the same way and the pin moves to
-`0e2565e1…` with the committed GDS bytes untouched. T1 item 2's live claim therefore rests on the ratified
+`0e2565e1…` with the committed GDS bytes untouched. Refreshed again for
+the #966 shared import walk (2026-12-16): the generator edit that moves
+its `layout/common/` import walk into `common/import_closure.py` — the one
+implementation its `generator_deps` writer and `check_layout_provenance.py`
+now both call — is GDS-neutral the same way: regenerated from main
+(`5eb9c619`) and from the branch head under the same host
+`klt 0.10.6.dev107+g2dec82196ca1`, both into scratch directories, all 41
+GDS outputs byte-identical, the top cell hashing `82962b0f…` on both sides
+— so the pin moves to `8b98d88f…` with the committed GDS bytes untouched,
+and `generator_deps` gains the walker itself (`import_closure` `3f9797de…`)
+beside `klt_env` and `klt_report`: the generator imports it like any other
+common module, so its bytes are pinned the same way. T1 item 2's live claim therefore rests on the ratified
 criterion's documented-provenance arm, and
 [`check_layout_provenance.py`](check_layout_provenance.py) (stdlib-only, run
 in CI's PDK-free signoff job) re-hashes the recorded pins — `layout`,
@@ -692,7 +703,9 @@ closure — against the live tree on every CI run, so a generator edit merging w
 rotting silently (exactly what PR #466's merge did to `generator.sha256`
 before this check existed). The `generator_deps` set is *derived* from
 the live generator's own `layout/common/` imports (transitively —
-`klt_report` imports `klt_env`) rather than trusted from the record, so a
+`klt_report` imports `klt_env`) rather than trusted from the record, by the
+one walk in `common/import_closure.py` that the generator's writer and the
+checker both call (#966), so a
 future generator that gains or loses a common import fails the check
 until the provenance record follows it. Its klt-version arm is advisory by design: it
 prints the drift and its consequence when the host `klt --version` differs
