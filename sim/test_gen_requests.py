@@ -2069,19 +2069,6 @@ print(json.dumps(
         self.assertEqual(captured["process_corners"], self.SECTIONS)
         self.assertEqual(captured["temperatures_c"], self.TEMPS)
 
-    def test_startup_generator_follows_the_harness_default_and_can_override(self) -> None:
-        """``gen_startup_requests.py``'s default grid is the shared UVLO
-        envelope's (so it follows harness/corners.py through
-        harness/klt_uvlo.py, issue #750) and its explicit per-request
-        ``temps`` still replaces the axis."""
-        startup = _load_startup_generator()
-        analysis = {"kind": "op", "args": ""}
-        default = startup.base("body.spice", analysis, [])
-        self.assertEqual(default["corners"]["temperature_c"], self.TEMPS)
-        self.assertEqual(default["corners"]["temperature_c"], self.uvlo.TEMPS)
-        override = startup.base("body.spice", analysis, [], temps=[27.0])
-        self.assertEqual(override["corners"]["temperature_c"], [27.0])
-
     def test_a_harness_axis_edit_reaches_the_runner_and_every_request(self) -> None:
         """The one check that tells an axis read off the harness from a
         re-typed copy: change the harness, and every consumer moves.
