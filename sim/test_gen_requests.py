@@ -3328,6 +3328,161 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
                 self.assertEqual(self._card_count("\n".join(lines), card), expected)
 
 
+class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
+    """The standalone UVLO decks and their record state one set of waveforms.
+
+    Issue #975: ``_hysteresis_deck`` typed ``6`` / ``20u`` / ``40u`` into its
+    PWL card and ``0V -> 6V over 20us`` into the comment above it, and
+    ``build_record`` re-typed the same ramp twice more -- the triangle in its
+    extraction-method line and ``0V -> 6V`` in its corner-matrix supply line
+    -- so changing the stimulus took a separate prose edit per copy to keep
+    the record true. The response edge was already derived from
+    ``STEP_EDGE_END_S`` minus ``STEP_EDGE_START_S`` in the deck comment, but
+    the record said ``a fast (1ns)`` outright: moving the step endpoint from
+    501 ns to 502 ns gave a 2 ns edge in the deck and a record that still said
+    1 ns.
+
+    The triangle's peak and per-edge duration are now ``RAMP_PEAK_V`` and
+    ``RAMP_EDGE_S``, read by every line that states them, and the record's
+    response edge is derived from the same two timestamps as the deck comment.
+    What stands today: the default decks are pinned as literals (no committed
+    artifact holds a standalone deck), and the record's extraction-method and
+    supply lines render byte for byte as the newest committed record -- today
+    ``20260826-013053-6299c36.md``, its lines 5 and 10 -- states them. The
+    behavioural half is what those bytes cannot show: each of the four
+    stimulus settings is changed on the runner and both decks and the record
+    are rendered again. Every phrase stating that setting's figure moves, and
+    nothing else in the three renderings does.
+    """
+
+    EXTRACTION_PREFIX = "- **Extraction method**: "
+    SUPPLY_PREFIX = "  - Supply: "
+    COMMITTED_STIMULI = {
+        "hysteresis": (
+            "* Triangle-wave VDD_DRV ramp: 0V -> 6V over 20us, then back to 0V\n"
+            "* over another 20us -- quasi-static relative to the comparator's own\n"
+            "* bandwidth (see module docstring for why a transient ramp, not a\n"
+            "* .dc sweep).\n"
+            "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)\n"
+        ),
+        "response": (
+            "* Fast VDD_DRV step: 6.0V (released at every measured\n"
+            "* corner) held until 500ns, then a 1ns edge down to\n"
+            "* 1.8V (locked out at every measured corner) -- decision\n"
+            "* record 0001 Decision 5's <500ns response-time target.\n"
+            "vsup VDD_DRV 0 pwl(0 6 5e-07 6 5.01e-07 1.8 2e-06 1.8)\n"
+        ),
+    }
+    SETTINGS = ("RAMP_PEAK_V", "RAMP_EDGE_S", "STEP_EDGE_START_S", "STEP_EDGE_END_S")
+
+    def _sites(self, script=None) -> dict[str, str]:
+        """The hysteresis deck, the response deck and the record ``script`` renders."""
+        s = self.script if script is None else script
+        body, _ = self._render(script=s)
+        return {
+            "hysteresis deck": s._hysteresis_deck(),
+            "response deck": s._response_deck(),
+            "record": body,
+        }
+
+    @staticmethod
+    def _line(text: str, prefix: str) -> str:
+        """The one line of ``text`` that starts with ``prefix``."""
+        (line,) = [line for line in text.splitlines() if line.startswith(prefix)]
+        return line
+
+    def test_default_decks_keep_their_stimulus_bytes(self) -> None:
+        """The comment and ``vsup`` card each deck stages at the default settings."""
+        sites = self._sites()
+        for tag, stimulus in self.COMMITTED_STIMULI.items():
+            with self.subTest(deck=tag):
+                deck = sites[f"{tag} deck"]
+                self.assertEqual(
+                    deck[: len(stimulus)],
+                    stimulus,
+                    f"the default {tag} deck no longer opens with the stimulus it has "
+                    "always staged; rendering the waveform from settings must leave "
+                    "the deck as it was at those settings",
+                )
+
+    def test_the_record_lines_match_the_newest_committed_record(self) -> None:
+        record = UvloRecordProseRendersTheRatifiedTargets._newest_record()
+        committed = record.read_text()
+        body, _ = self._render()
+        for prefix in (self.EXTRACTION_PREFIX, self.SUPPLY_PREFIX):
+            with self.subTest(line=prefix.strip()):
+                self.assertEqual(
+                    self._line(body, prefix),
+                    self._line(committed, prefix),
+                    f"run_uvlo_trip.py no longer renders this line as {record.name} "
+                    "states it. Either the rendering regressed (fix the f-string -- "
+                    "the committed record is cited, append-only evidence and does not "
+                    "move), or the stimulus itself moved, in which case the claim must "
+                    "be re-run and the superseding record is what this pins against.",
+                )
+
+    def _phrases(self, **settings) -> dict[str, tuple[str, ...]]:
+        """Every phrase in the three renderings that states a waveform figure,
+        rendered at ``settings`` -- the runner's four stimulus constants."""
+        peak, edge_s, start_s, end_s = (settings[name] for name in self.SETTINGS)
+        edge_us = edge_s * 1e6
+        edge_ns = (end_s - start_s) * 1e9
+        high = self.script.STEP_HIGH_V
+        low = self.script.STEP_LOW_V
+        stop = self.script.STEP_STOP_S
+        return {
+            "hysteresis deck": (
+                f"* Triangle-wave VDD_DRV ramp: 0V -> {peak:g}V over {edge_us:g}us, "
+                f"then back to 0V\n* over another {edge_us:g}us -- quasi-static",
+                f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {peak:g} {2 * edge_us:g}u 0)\n",
+            ),
+            "response deck": (
+                f"* corner) held until {start_s * 1e9:g}ns, then a {edge_ns:g}ns edge "
+                "down to\n",
+                f"vsup VDD_DRV 0 pwl(0 {high:g} {start_s:g} {high:g} {end_s:g} "
+                f"{low:g} {stop:g} {low:g})\n",
+            ),
+            "record": (
+                f"ramp of VDD_DRV (0V -> {peak:g}V over {edge_us:g}us, then back to "
+                f"0V over another {edge_us:g}us;",
+                f"** (0V -> {peak:g}V internal transient ramp per corner point)",
+                f"V -> {low:g}V at {start_s * 1e9:g}ns)",
+                f"a fast ({edge_ns:g}ns) VDD_DRV step",
+            ),
+        }
+
+    def test_editing_a_stimulus_setting_moves_every_line_that_states_it(self) -> None:
+        s = self.script
+        defaults = {name: getattr(s, name) for name in self.SETTINGS}
+        moved = {
+            "RAMP_PEAK_V": defaults["RAMP_PEAK_V"] + 1.0,
+            "RAMP_EDGE_S": defaults["RAMP_EDGE_S"] * 1.5,
+            "STEP_EDGE_START_S": defaults["STEP_EDGE_START_S"] - 1e-9,
+            "STEP_EDGE_END_S": defaults["STEP_EDGE_END_S"] + 1e-9,
+        }
+        committed = self._sites()
+        committed_phrases = self._phrases(**defaults)
+        for name, value in moved.items():
+            with self.subTest(setting=name, patched=value):
+                moved_phrases = self._phrases(**{**defaults, name: value})
+                self.assertNotEqual(moved_phrases, committed_phrases)
+                with mock.patch.object(s, name, value):
+                    rendered = self._sites()
+                for site, committed_site in committed.items():
+                    expected = committed_site
+                    for old, new in zip(committed_phrases[site], moved_phrases[site]):
+                        self.assertEqual(
+                            committed_site.count(old), 1, f"{site}: {old!r}"
+                        )
+                        expected = expected.replace(old, new)
+                    self.assertEqual(
+                        rendered[site],
+                        expected,
+                        f"editing {name} did not move every phrase stating it in the "
+                        f"{site}, and nothing else",
+                    )
+
+
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     """The post-layout drive requests carry their tb.json checks (issue #560).
 
