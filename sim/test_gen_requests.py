@@ -696,6 +696,21 @@ transient stop and both settled rows move together, nothing else in it
 does, and the other fifteen requests keep their bytes. The brownout and
 the dead-init runs keep their own transients.
 
+Issue #986 gave the brownout's two hold readings one window.
+``gen_startup_requests.py`` typed the 1.5 V hold's observation window into
+both of ``brownout()``'s hold cards, the graded ``hold_out_max`` and the
+report-only ``hold_lockout_min``, and the same byte comparison let an edit
+move one and leave the other on the old window with every test green,
+while the README presents the two together. The window is a local of
+``brownout()`` now.
+``StartupBrownoutHoldSharesOneWindow`` reads the parity off the committed
+request -- both readings over the same window -- and regenerates in a
+sandbox with the window's end at 100 us: both hold cards move in ``TO=``
+alone, the re-release and settled rows and everything else in the request
+keep their bytes, and so do the other fifteen requests. The window being a
+local, there is no name to rebind: the edit is the issue's own, the first
+``TO=105u`` in the sandbox script changed by value.
+
 Issue #987 tied the dead-init runs' settled windows to their transient
 stops, as #972 did the ramps and holds. ``gen_startup_requests.py`` typed
 each dead-init stop twice -- as the transient's own stop (the 2 V pair's
@@ -3131,6 +3146,112 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
                         "measurements": before["measurements"],
                     },
                     before,
+                )
+        self.assertEqual(moved, 1)
+
+
+class StartupBrownoutHoldSharesOneWindow(unittest.TestCase):
+    """The brown-out's two hold readings look through one window.
+
+    Issue #986: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    the 1.5 V hold's observation window (``FROM=70u TO=105u``) into each of
+    ``brownout()``'s two hold cards -- the graded ``hold_out_max`` and the
+    report-only ``hold_lockout_min`` -- and the byte comparison above holds
+    the request to what its generator writes today, so an edit and a
+    regeneration moved one reading and left the other on the old window
+    with every test green, while the README presents the two together: the
+    lockout minimum sitting at the rail is why OUT is the graded
+    discriminator there. The window is one local of ``brownout()`` now, and
+    both cards read it.
+
+    Two checks, on the pattern of #943's and #972's classes: the parity off
+    the committed request, which survives a deliberate re-pin, and the
+    issue's own edit in a sandbox, which the bytes cannot show. The
+    re-release crossing (``TD=110u``) and the post-ramp settled window are
+    the request's other two checks, with times of their own: #972 leaves
+    the brownout its own transient, and this class leaves them theirs.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    BROWNOUT = "request-startup-brownout.json"
+    GRADED = "hold_out_max"
+    REPORTED = "hold_lockout_min"
+    # The edit is the issue's own: the hold window's end, 105 us -> 100 us.
+    COMMITTED_END = "TO=105u"
+    PATCHED_END = "TO=100u"
+
+    @staticmethod
+    def _rows_called(request: dict, name: str) -> list[dict]:
+        return [row for row in request["measurements"] if row["name"] == name]
+
+    def test_both_hold_readings_look_through_one_window(self) -> None:
+        """Off the committed request: each hold reading is there once, over
+        exactly one window, and the two windows are the same bytes."""
+        request = json.loads((STARTUP_KLT / self.BROWNOUT).read_text())
+        windows = []
+        for name in (self.GRADED, self.REPORTED):
+            (row,) = self._rows_called(request, name)
+            (window,) = _WINDOW.findall(row["spice"])
+            windows.append(window)
+        self.assertEqual(windows[0], windows[1])
+
+    def test_a_single_window_edit_moves_both_hold_readings(self) -> None:
+        """The generator, run once with the hold window's end at 100 us:
+        both hold cards move in ``TO=`` alone, the re-release and settled
+        rows keep their committed bytes, nothing else in the request does;
+        the other fifteen requests keep their committed bytes.
+
+        The window is a local of ``brownout()``, as the issue keeps it, so
+        there is no module name to rebind the way #943's and #972's edits
+        do: the edit is the issue's own, applied by value -- the first
+        ``TO=105u`` in the sandbox script, the shared definition's and the
+        only one, wherever the script states it and however it is quoted.
+        On the two typed cards that first one is the OUT card's, and the
+        lockout card stays at 105 us."""
+        def shorten_hold(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            script.write_text(
+                script.read_text().replace(self.COMMITTED_END, self.PATCHED_END, 1)
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, shorten_hold)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        moved = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if pathlib.Path(rel).name != self.BROWNOUT:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                moved += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                for name in (self.GRADED, self.REPORTED):
+                    (row,) = self._rows_called(request, name)
+                    self.assertEqual(
+                        _WINDOW.findall(row["spice"]),
+                        ["FROM=70u " + self.PATCHED_END],
+                        f"{name} did not follow the hold window's edit "
+                        f"({self.COMMITTED_END} -> {self.PATCHED_END})",
+                    )
+                expected_measurements = [
+                    {
+                        **row,
+                        "spice": row["spice"].replace(
+                            self.COMMITTED_END, self.PATCHED_END
+                        ),
+                    }
+                    for row in before["measurements"]
+                ]
+                self.assertEqual(request["measurements"], expected_measurements)
+                self.assertEqual(
+                    {**request, "measurements": before["measurements"]}, before
                 )
         self.assertEqual(moved, 1)
 

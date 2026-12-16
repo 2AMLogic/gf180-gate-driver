@@ -194,10 +194,15 @@ def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
 
 def brownout():
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
+    # The 1.5 V hold's observation window, stated once for both hold
+    # readings (issue #986): the graded OUT maximum and the reported lockout
+    # minimum describe the same slice of the hold, and the README presents
+    # them together.
+    hold_window = "FROM=70u TO=105u"
     return [
         _meas(
             "hold_out_max",
-            ".meas tran hold_out_max MAX v(OUT) FROM=70u TO=105u",
+            f".meas tran hold_out_max MAX v(OUT) {hold_window}",
             "V", {"max": OUT_LOW_V}, "uvlo",
         ),
         # Reported, not graded: at a 1.5 V rail the inverters' own high level
@@ -205,7 +210,7 @@ def brownout():
         # the rail by rpu on a wrongful release -- is the discriminator.
         _meas(
             "hold_lockout_min",
-            ".meas tran hold_lockout_min MIN v(lockout) FROM=70u TO=105u",
+            f".meas tran hold_lockout_min MIN v(lockout) {hold_window}",
             "V",
         ),
         _meas(
