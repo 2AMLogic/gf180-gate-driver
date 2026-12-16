@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-16
 
+- **PR #971**: refactor(layout): share one import walk for writer and checker
+- **Issue #966** (closed): Share the generator import walk used to write and verify layout provenance
+- **PR #970**: test(sim): drop the synthetic UVLO startup temperature test
+- **Issue #968** (closed): Drop the synthetic UVLO startup temperature test
 - **PR #964**: refactor(sim): read the unsharded grid axes off the default-key regeneration
 - **Issue #963** (closed): Exercise corner-set selection and grid edits in one KLT regeneration
 - **PR #962**: refactor(sim): share the KLT request JSON writer
@@ -613,8 +617,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **Issue #309** (closed): Consolidate helpers copy-pasted across sim/*/run_*.py experiment scripts
 - **PR #310**: refactor(sim): share fmt/parse_dc_tables/column across experiment scripts
 - **PR #307**: Bump Repo Skills 0.24.3 -> 0.24.7
-
-### 2026-10-16
-
-- **PR #303**: Bump Repo Skills 0.24.1 -> 0.24.3
 
