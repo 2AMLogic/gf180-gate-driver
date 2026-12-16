@@ -121,6 +121,9 @@ def _dr0001_targets_prose() -> str:
         "that corner."
     )
 
+RAMP_PEAK_V = 6.0
+RAMP_EDGE_S = 20e-6
+
 # Response-time step deck: from a voltage guaranteed above every measured
 # corner's rising threshold (issue #220's own PVT sweep found a worst case
 # of ~5.11V at ss/-40C) down to one guaranteed below every measured corner's
@@ -170,14 +173,33 @@ def _deck(stimulus: str, tran_args: str, prints: str) -> str:
     )
 
 
+def _trip_tran_args(ramp_end_us: float) -> str:
+    """Keep the shared step and window, extending the stop for a longer ramp."""
+    step, stop = TRIP_TRAN_ARGS.split()
+    value = stop.lower().removesuffix("s")
+    # SPICE times can be bare seconds or use an engineering suffix.
+    scale_us = {"m": 1e3, "u": 1.0, "n": 1e-3, "p": 1e-6, "f": 1e-9}
+    if value[-1] in scale_us:
+        stop_us = float(value[:-1]) * scale_us[value[-1]]
+    else:
+        stop_us = float(value) * 1e6
+    if ramp_end_us > stop_us:
+        return f"{step} {ramp_end_us:g}u"
+    return TRIP_TRAN_ARGS
+
+
 def _hysteresis_deck() -> str:
+    edge_us = RAMP_EDGE_S * 1e6
+    ramp_end_us = 2 * edge_us
     return _deck(
-        "* Triangle-wave VDD_DRV ramp: 0V -> 6V over 20us, then back to 0V\n"
-        "* over another 20us -- quasi-static relative to the comparator's own\n"
+        f"* Triangle-wave VDD_DRV ramp: 0V -> {RAMP_PEAK_V:g}V over {edge_us:g}us, "
+        f"then back to 0V\n"
+        f"* over another {edge_us:g}us -- quasi-static relative to the "
+        "comparator's own\n"
         "* bandwidth (see module docstring for why a transient ramp, not a\n"
         "* .dc sweep).\n"
-        "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)\n",
-        TRIP_TRAN_ARGS,
+        f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {RAMP_PEAK_V:g} {ramp_end_us:g}u 0)\n",
+        _trip_tran_args(ramp_end_us),
         "print v(VDD_DRV) v(ndiv) v(nref)\n"
         "print v(lockout) v(uvlo_ok) v(OUT)\n",
     )
@@ -327,10 +349,13 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "decision record 0001 was a **design target**, not yet a verified "
         "result, before this record."
     )
+    ramp_edge_us = RAMP_EDGE_S * 1e6
+    step_edge_ns = (STEP_EDGE_END_S - STEP_EDGE_START_S) * 1e9
     add(
         "- **Extraction method**: **Rising/falling trip voltage and "
-        "hysteresis** -- a transient triangle-wave ramp of VDD_DRV (0V -> 6V "
-        "over 20us, then back to 0V over another 20us; quasi-static relative "
+        "hysteresis** -- a transient triangle-wave ramp of VDD_DRV (0V -> "
+        f"{RAMP_PEAK_V:g}V over {ramp_edge_us:g}us, then back to 0V over another "
+        f"{ramp_edge_us:g}us; quasi-static relative "
         "to the comparator's own bandwidth) with `design/netlist/uvlo.spice`'s "
         "internal `lockout` node (the active-high OUT-pulldown-enable signal) "
         f"crossing a fixed {LOCKOUT_LEVEL_V}V absolute level -- well "
@@ -344,7 +369,8 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "point in the transition region -- observed directly while developing "
         "this script to take minutes or longer per corner. See "
         "`run_uvlo_trip.py`'s module docstring for the full account. "
-        "**Response time** -- a fast (1ns) VDD_DRV step "
+        "**Response time** -- a fast ("
+        f"{step_edge_ns:g}ns) VDD_DRV step "
         f"({STEP_HIGH_V}V -> {STEP_LOW_V}V at "
         f"{STEP_EDGE_START_S * 1e9:g}ns), measuring the delay from VDD_DRV "
         "crossing *that corner's own measured falling threshold* (from the "
@@ -369,7 +395,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     )
     add("  - Temperature: " + ", ".join(f"{t:g} C" for t in TEMPS))
     add(
-        "  - Supply: **VDD_DRV itself is the swept quantity** (0V -> 6V "
+        f"  - Supply: **VDD_DRV itself is the swept quantity** (0V -> {RAMP_PEAK_V:g}V "
         "internal transient ramp per corner point), not a +/-10% tied-supply "
         "grid -- this cell has no independent supply rail to hold at a fixed "
         "tolerance point while VDD_DRV is what is under test. Per "
