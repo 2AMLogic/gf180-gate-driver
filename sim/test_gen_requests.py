@@ -2935,18 +2935,13 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
         cls.runner = harness_runner
 
     @staticmethod
-    def _option_cards(deck: str) -> list[str]:
-        """Every ``.options`` card in ``deck``, stripped, in deck order.
+    def _card_count(deck: str, card: str) -> int:
+        """How many physical lines of ``deck``, stripped, equal ``card``.
 
-        Nothing is parsed: a card is the physical line it was written as,
-        so the caller's exact-line compare sees every option card the deck
-        carries, spelled however it was written.
+        Nothing is parsed: a card is the line as written, so prose that
+        mentions the setting or a different option card is not counted.
         """
-        return [
-            card
-            for line in deck.splitlines()
-            if (card := line.strip()).lower().startswith(".option")
-        ]
+        return sum(1 for line in deck.splitlines() if line.strip() == card)
 
     def _staged_decks(self) -> dict[str, str]:
         """Both decks ``_run_corner`` stages, read before the simulator call."""
@@ -2980,10 +2975,11 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     def _assert_convention(
         self, decks: dict[str, str], body: str, value: str, source: str
     ) -> None:
-        """Each deck's only option card is the tolerance; the record agrees."""
+        """Each deck carries the tolerance card exactly once; the record agrees."""
+        card = f".options reltol={value}"
         self.assertEqual(
-            {tag: self._option_cards(deck) for tag, deck in decks.items()},
-            {tag: [f".options reltol={value}"] for tag in ("hysteresis", "response")},
+            {tag: self._card_count(deck, card) for tag, deck in decks.items()},
+            {"hysteresis": 1, "response": 1},
         )
         self.assertEqual(
             self._tolerance_line(body),
@@ -3028,47 +3024,30 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
                 self._staged_decks(), body, self.MOVED_VALUE, self.MOVED_SOURCE
             )
 
-    def test_only_option_cards_are_collected_as_whole_lines(self) -> None:
-        """Issue #907: prose mentioning ``reltol`` is not an option card.
+    def test_the_card_is_counted_as_a_whole_stripped_line(self) -> None:
+        """Issue #907/#936: only a line equal to the card counts.
 
-        Nothing is parsed, so a card is reported exactly as written -- the
-        caller's exact-line compare, not this helper, decides what it means.
+        Prose mentioning ``reltol`` and unrelated option cards neither count
+        nor hide a missing or duplicated tolerance card.
         """
+        card = ".options reltol=1e-4"
         for case, lines, expected in (
+            ("the card alone", [card], 1),
+            ("indented card", [f"  {card}  "], 1),
             (
                 "a comment documenting the default",
-                [".options reltol=1e-4", "* reltol=1e-4 is the harness default"],
-                [".options reltol=1e-4"],
+                [card, "* reltol=1e-4 is the default"],
+                1,
             ),
-            (
-                "the other comment styles",
-                [
-                    "$ reltol=1e-3",
-                    "; reltol=1e-3",
-                    "// reltol=1e-3",
-                    ".options reltol=1e-4",
-                ],
-                [".options reltol=1e-4"],
-            ),
-            (
-                "the card only in a comment",
-                ["* .options reltol=1e-4"],
-                [],
-            ),
-            ("not an options card", [".param reltol=1e-4"], []),
-            (
-                "a second card, differently spelled, is still collected",
-                [".options reltol=1e-4", "  .OPTIONS RELTOL = 1e-3  "],
-                [".options reltol=1e-4", ".OPTIONS RELTOL = 1e-3"],
-            ),
-            (
-                "a setting sharing its card with other options",
-                [".options abstol=1e-9 reltol=1e-3"],
-                [".options abstol=1e-9 reltol=1e-3"],
-            ),
+            ("the card only in a comment", [f"* {card}"], 0),
+            ("an unrelated option card", [card, ".options method=gear"], 1),
+            ("a wrong literal", [".options reltol=1e-3"], 0),
+            ("an exact duplicate", [card, card], 2),
+            ("a second conflicting card", [card, ".options reltol=1e-3"], 1),
+            ("a setting sharing its card", [".options abstol=1e-9 reltol=1e-4"], 0),
         ):
             with self.subTest(case=case):
-                self.assertEqual(self._option_cards("\n".join(lines)), expected)
+                self.assertEqual(self._card_count("\n".join(lines), card), expected)
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
