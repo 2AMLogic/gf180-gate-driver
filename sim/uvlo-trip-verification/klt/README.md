@@ -42,7 +42,12 @@ generation, and since issue #768 that the trip and response requests run the
 `tran` arguments both UVLO generators take from `harness/uvlo_transient.py` —
 read back off a sandbox whose step sizes were edited, with every other field
 and the twelve startup and two rail requests held — the same arguments the
-test reads off `../run_uvlo_trip.py`'s two decks, and since issue #809 that
+test reads off `../run_uvlo_trip.py`'s two decks; since issue #993 that the
+response stop is one number there, `RESPONSE_STOP_S`, which
+`RESPONSE_TRAN_ARGS` carries in nanoseconds and `../run_uvlo_trip.py`'s
+response deck ends its low hold at in seconds: with the stop moved to 2500 ns
+the deck's endpoint, its `tran` line and the response request move together
+and nothing else in any of them does; and since issue #809 that
 editing `harness/uvlo_limits.py`'s `FALLING_TYP` moves both `../run_uvlo_trip.py`'s
 target paragraph and `request-response.json`'s trigger clause while keeping
 the runner's per-corner response extraction and the other three requests
