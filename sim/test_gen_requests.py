@@ -597,7 +597,13 @@ with every test green. ``StartupDeadInitPairSharesOneRequestDefinition``
 reads the parity off the committed pair -- the netlist, and the control's
 single point, are their only differences -- and regenerates in a sandbox
 with the pair's shared step at 5 ns: the two move in ``analysis`` alone and
-the other fourteen requests keep their bytes.
+the other fourteen requests keep their bytes. Since issue #958 that class
+also holds the study's startup grid and initial-condition checks, off the
+committed requests rather than ``base()`` calls built to agree with one of
+them: the slow ramp for the bare default grid, and each dead-init run --
+the 2 V pair and the 5 V case -- for its exact ``options.initial_conditions``
+payload, which a generator edit and a regeneration could otherwise drop
+with every test green.
 
 Issue #858 replaced the import-identity test the drive resolver class opened
 with by an output one, on the operator's ruling, as #824 and #842 retired
@@ -631,7 +637,7 @@ marker drawn for the run into the options of the request it returns, and
 reads the markers off every written request: all twenty carry ``base``'s,
 the five trip requests -- the mc0 control included -- carry ``trip``'s as
 well, and no other request does. The committed-byte comparison, the
-trip-builder comparison and the startup and rail behaviour checks stay.
+trip-builder comparison and the rail behaviour checks stay.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -2152,8 +2158,11 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     load. This class pins what those bytes cannot show: that every request a
     generator writes comes from the shared builders, that the committed trip
     requests are the shared builder over each body, and that the optional
-    axes -- the supply axis, the study's process / temperature overrides and
-    its initial conditions -- still reach the requests.
+    supply axis still reaches the requests. The study's own optional axes --
+    its process / temperature overrides and its initial conditions -- are
+    read off the committed startup requests by
+    ``StartupDeadInitPairSharesOneRequestDefinition`` (issue #958), not off
+    a ``base()`` call built here to agree with one of them.
 
     Issue #855 retired the two structural tests the class opened with, on
     the operator's ruling: that the builders the generators bind *are* the
@@ -2332,46 +2341,6 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         ):
             self.assertEqual(self._rendered(request), (UVLO_KLT / name).read_bytes(), name)
         self.assertNotIn("supply_v", self.gen.trip()["corners"])
-
-    def test_the_startup_overrides_and_initial_conditions_reach_the_request(self) -> None:
-        """The study's per-request ``process`` / ``temps`` overrides and its
-        ``options.initial_conditions`` rendering are the shared envelope's.
-
-        Read back off the committed requests that carry them: the default
-        grid is any startup request's, and the negative control's single
-        point and dead-initialised core are the shared envelope asked for
-        ``process=["tt"]``, ``temps=[27.0]`` and ``nfb`` at 2.0 V.
-        """
-        analysis = {"kind": "op", "args": ""}
-        default = self.startup.base("body.spice", analysis, [])
-        self.assertEqual(default["corners"]["temperature_c"], [-40.0, 27.0, 125.0])
-        self.assertEqual(
-            [entry["name"] for entry in default["corners"]["process"]],
-            ["tt", "ff", "ss", "fs", "sf"],
-        )
-        self.assertNotIn("supply_v", default["corners"])
-        self.assertNotIn("initial_conditions", default["options"])
-
-        nokick = json.loads(
-            (STARTUP_KLT / "request-startup-deadinit-2v0-nokick.json").read_text()
-        )
-        single = self.startup.base(
-            "body.spice", analysis, [], process=["tt"], temps=[27.0],
-            initial_conditions={"nfb": 2.0},
-        )
-        self.assertEqual(single["corners"], nokick["corners"])
-        self.assertEqual(single["corners"]["temperature_c"], [27.0])
-        (only,) = single["corners"]["process"]
-        self.assertEqual(only["name"], "tt")
-        self.assertEqual(only["sections"][0], "typical")
-        self.assertEqual(
-            single["options"]["initial_conditions"],
-            nokick["options"]["initial_conditions"],
-        )
-        self.assertEqual(
-            single["options"]["initial_conditions"],
-            [{"match": {}, "values": {"nfb": 2.0}}],
-        )
 
 
 class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
@@ -2842,6 +2811,16 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
     Two checks, on the pattern of #737's and #768's classes: the parity off
     the committed pair, which survives a deliberate re-pin, and an edit of
     the pair's shared step in a sandbox, which the bytes cannot show.
+
+    Issue #958 put the study's startup grid and initial-condition checks
+    here too, off the committed requests. #750's trip class had held them
+    against two synthetic ``base()`` calls, one of them compared with the
+    no-kick fixture -- parity and a single point this class already reads --
+    and the 5 V dead-init case was in neither: a generator that dropped its
+    ``initial_conditions`` and was regenerated moved the committed request
+    with every test green, because the byte comparison holds each request to
+    what its generator writes today. The slow ramp is read for the bare
+    default grid and each dead-init run for its exact payload.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -2849,6 +2828,10 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
     CASE = "request-startup-deadinit-2v0.json"
     CONTROL = "request-startup-deadinit-2v0-nokick.json"
     PAIR = (CASE, CONTROL)
+    # The study's other dead-init run, with its own grading, and a request
+    # on the bare default grid.
+    FIVE_VOLT = "request-startup-deadinit-5v0.json"
+    RAMP_SLOW = "request-startup-ramp-slow.json"
     # The edit is the issue's own: the pair's shared step, 10 ns -> 5 ns.
     STEP = "DEADINIT_2V0_TRAN_ARGS"
     PATCHED = "5n 200u"
@@ -2856,7 +2839,7 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
     def test_the_pair_differs_only_in_its_dut_and_grid(self) -> None:
         """Off the committed files: the same transient, measurements, limits
         and initial condition; the netlist differs, and the control alone
-        names its single point."""
+        names its single point -- the typical ``tt`` model at 27 C."""
         case, control = (
             json.loads((STARTUP_KLT / name).read_text()) for name in self.PAIR
         )
@@ -2866,7 +2849,36 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
         }
         self.assertEqual(differing, {"netlist", "corners"})
         self.assertEqual([entry["name"] for entry in control["corners"]["process"]], ["tt"])
+        (only,) = control["corners"]["process"]
+        self.assertEqual(only["sections"][0], "typical")
         self.assertEqual(control["corners"]["temperature_c"], [27.0])
+
+    def test_the_startup_grid_and_initial_conditions_reach_the_requests(self) -> None:
+        """The study's optional axes, off the committed requests that carry
+        them and with no ``base()`` call built to agree: the slow ramp is the
+        bare default grid -- the five MOS corners over the default
+        temperature axis, no supply axis and no initial conditions -- and
+        every dead-init run starts ``nfb`` at its rail and every other node
+        at 0 V, the 2 V pair at 2.0 V and the 5 V case at 5.0 V (README
+        "Gate 3", klt issue #3881's ``options.initial_conditions``)."""
+        ramp = json.loads((STARTUP_KLT / self.RAMP_SLOW).read_text())
+        self.assertEqual(
+            [entry["name"] for entry in ramp["corners"]["process"]],
+            ["tt", "ff", "ss", "fs", "sf"],
+        )
+        self.assertEqual(ramp["corners"]["temperature_c"], [-40.0, 27.0, 125.0])
+        self.assertNotIn("supply_v", ramp["corners"])
+        self.assertNotIn("initial_conditions", ramp["options"])
+
+        for name, rail in ((self.CASE, 2.0), (self.CONTROL, 2.0), (self.FIVE_VOLT, 5.0)):
+            with self.subTest(request=name):
+                options = json.loads((STARTUP_KLT / name).read_text())["options"]
+                self.assertEqual(
+                    options.get("initial_conditions"),
+                    [{"match": {}, "values": {"nfb": rail}}],
+                    f"{name} does not start dead-initialised at {rail} V: nfb at the "
+                    "rail through options.initial_conditions, every other node at 0 V",
+                )
 
     def test_a_shared_step_edit_moves_the_pair_alone(self) -> None:
         """The generator, regenerated with the pair's step at 5 ns: the case
