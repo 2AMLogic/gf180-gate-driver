@@ -171,7 +171,7 @@ jobs:
         run: |
           set -euo pipefail
           dir=.loom/hooks/tests
-          expected=22                   # suites on disk; a resync that adds or drops one updates it
+          expected=23                   # suites on disk; a resync that adds or drops one updates it
           suites=("${dir}"/test-*.sh)
           [ "${#suites[@]}" -eq "${expected}" ] || { echo "FAIL: expected ${expected} suites, found ${#suites[@]}"; exit 1; }
           for suite in "${suites[@]}"; do
