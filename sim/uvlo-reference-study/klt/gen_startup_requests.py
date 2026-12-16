@@ -14,7 +14,9 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   record 0024's settled six-row table;
 * one brown-out: 6 V -> 1.5 V in 1 ns, hold, re-ramp (the partially
   discharged state -- 1.5 V is below the core's regulation headroom but not
-  0 V);
+  0 V); since issue #990 it comes from _brownout(): its transient stop is
+  also the end of its post-ramp recovery window, as _ramp_or_hold() and
+  _deadinit() tie the ramps, holds and dead-init runs (#972, #987);
 * two dead-initialised cores (.ic nfb = rail, uic zeroes the rest) at fixed
   2.0 / 5.0 V rails -- 0024's adverse initial condition, expressed natively
   through `options.initial_conditions` (klt issue #3881), never by editing
@@ -192,7 +194,11 @@ def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
     )
 
 
-def brownout():
+def brownout(to_s):
+    """The brown-out measurements. The hold probes and the re-release
+    crossing keep their own fixed times; the post-ramp recovery window
+    ``150u``..``to_s`` ends at the transient's own stop (issue #990), so the
+    core-alive grade cannot ask for samples past the end of the run."""
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     return [
         _meas(
@@ -213,8 +219,20 @@ def brownout():
             f".meas tran rerelease_v FIND v(VDD_DRV) WHEN {lvl} FALL=1 TD=110u",
             "V", {"min": RELEASE_FLOOR_V}, "uvlo",
         ),
-        _nvref_settled("150u", "180u"),
+        _nvref_settled("150u", to_s),
     ]
+
+
+def _brownout(netlist, step, to_s):
+    """One brown-out and re-ramp (issue #990), as ``_ramp_or_hold`` and
+    ``_deadinit`` do the ramps, holds and dead-init runs: the transient runs
+    to ``to_s`` and the recovery window ``brownout`` builds ends at the same
+    ``to_s``, so the two endpoints that must agree are one value, not one
+    per builder."""
+    return base(
+        netlist, tran(f"{step} {to_s}"),
+        brownout(to_s),
+    )
 
 
 def _t_alive():
@@ -348,8 +366,8 @@ def main():
             "body-startup-hold-5v0.spice", "10n", "120u", "220u", hold_5v,
         ),
         # Brown-out and re-ramp from a partially discharged rail.
-        "request-startup-brownout.json": base(
-            "body-startup-brownout.spice", tran("5n 180u"), brownout(),
+        "request-startup-brownout.json": _brownout(
+            "body-startup-brownout.spice", "5n", "180u",
         ),
         # Dead-initialised core, 0024's adverse initial condition.
         "request-startup-deadinit-2v0.json": deadinit_2v0(
