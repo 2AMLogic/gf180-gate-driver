@@ -580,6 +580,17 @@ way the #784 class does. The #761 class keeps the in-process helper check
 and ``COMMITTED``; the refusals, which restate each drive manifest from
 that line, are ``GeneratorsRejectMalformedTransientCommands``'s since #938.
 
+Issue #943 built the 2 V dead-init case and its MKICK-deleted negative
+control from one request definition. ``gen_startup_requests.py`` typed the
+same transient, graded measurements and initial condition into two
+``base()`` calls, each pinned to its own committed bytes above, so an edit
+and a regeneration moved the case and left the control on the old stimulus
+with every test green. ``StartupDeadInitPairSharesOneRequestDefinition``
+reads the parity off the committed pair -- the netlist, and the control's
+single point, are their only differences -- and regenerates in a sandbox
+with the pair's shared step at 5 ns: the two move in ``analysis`` alone and
+the other fourteen requests keep their bytes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -2684,6 +2695,87 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
             for request in sorted(carrying):
                 self.assertEqual(len(rows[request]), 1, (name, request))
                 self.assertEqual(rows[request][0], reference, (name, request))
+
+
+class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
+    """The 2 V dead-init case and its no-kick control are one request.
+
+    Issue #943: ``uvlo-reference-study/klt/gen_startup_requests.py`` built
+    ``request-startup-deadinit-2v0.json`` and its MKICK-deleted negative
+    control as two ``base()`` calls that each typed the same transient
+    (``tran 10n 200u``), the same graded measurements and the same initial
+    condition. The byte comparison above pins each request to its own
+    committed file, so an edit and a regeneration moved the case and left
+    the control on the old stimulus with every test green -- while the
+    README holds the control to the case's stimulus and checks. The pair is
+    ``deadinit_2v0()`` now: the three are stated once there, and each body
+    (and the control's single point) is passed in.
+
+    Two checks, on the pattern of #737's and #768's classes: the parity off
+    the committed pair, which survives a deliberate re-pin, and an edit of
+    the pair's shared step in a sandbox, which the bytes cannot show.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    CASE = "request-startup-deadinit-2v0.json"
+    CONTROL = "request-startup-deadinit-2v0-nokick.json"
+    PAIR = (CASE, CONTROL)
+    # The edit is the issue's own: the pair's shared step, 10 ns -> 5 ns.
+    STEP = "DEADINIT_2V0_TRAN_ARGS"
+    PATCHED = "5n 200u"
+
+    def test_the_pair_differs_only_in_its_dut_and_grid(self) -> None:
+        """Off the committed files: the same transient, measurements, limits
+        and initial condition; the netlist differs, and the control alone
+        names its single point."""
+        case, control = (
+            json.loads((STARTUP_KLT / name).read_text()) for name in self.PAIR
+        )
+        differing = {
+            key for key in case.keys() | control.keys()
+            if case.get(key) != control.get(key)
+        }
+        self.assertEqual(differing, {"netlist", "corners"})
+        self.assertEqual([entry["name"] for entry in control["corners"]["process"]], ["tt"])
+        self.assertEqual(control["corners"]["temperature_c"], [27.0])
+
+    def test_a_shared_step_edit_moves_the_pair_alone(self) -> None:
+        """The generator, regenerated with the pair's step at 5 ns: the case
+        and the control move in ``analysis`` alone, and the other fourteen
+        requests keep their committed bytes."""
+        def append_step(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            script.write_text(
+                script.read_text()
+                + f"\n{self.STEP} = {self.PATCHED!r}\n"
+                # The script's own ``__main__`` block has already run by the
+                # time the appended lines execute, so the edit runs it again.
+                + "\nmain()\n"
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, append_step)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        moved = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if pathlib.Path(rel).name not in self.PAIR:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                moved += 1
+                request = json.loads(regenerated)
+                self.assertEqual(
+                    request["analysis"], {"kind": "tran", "args": self.PATCHED}
+                )
+                before = json.loads(committed)
+                self.assertEqual({**request, "analysis": before["analysis"]}, before)
+        self.assertEqual(moved, 2)
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):

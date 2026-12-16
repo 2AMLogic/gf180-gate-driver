@@ -23,7 +23,10 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   (../../uvlo_bandgap_ref_nokick.spice), dead-initialised at 2.0 V, at the
   single deterministic point tt/27 C that 0024 measured by hand. It carries
   the SAME measurements and limits as the MKICK-present dead-init request so
-  the committed checks demonstrably detect the known-bad circuit;
+  the committed checks demonstrably detect the known-bad circuit, and since
+  issue #943 both come from deadinit_2v0() -- one definition of the
+  transient, the graded checks and the initial condition, so an edit and a
+  regeneration cannot move the case without the control matched to it;
 
 plus the four trip requests of the three earlier studies in this directory
 (request-trip.json, request-bandgap-trip.json,
@@ -230,6 +233,32 @@ def deadinit(graded_output):
     return meas
 
 
+# The transient of the 2 V dead-init pair, the graded case and its
+# MKICK-deleted negative control (issue #943): one definition, so an edit
+# to the pair's step reaches both requests and nothing else.
+DEADINIT_2V0_TRAN_ARGS = "10n 200u"
+
+
+def deadinit_2v0(netlist, **overrides):
+    """The 2.0 V dead-init request: the graded case and its negative control.
+
+    The transient, the graded measurements and the dead initial condition
+    are stated here once for the matched pair (issue #943): the README holds
+    the control to the 2.0 V dead-init case's stimulus and checks, and typed
+    into two separate requests an edit and a regeneration could move them
+    apart. The 5.0 V dead-init case has its own grading and is not this
+    request. ``netlist`` is the DUT body, the candidate's or the MKICK-deleted
+    copy; ``overrides`` are the shared envelope's per-request grid overrides,
+    which only the control passes (its single tt / 27 C point).
+    """
+    return base(
+        netlist, {"kind": "tran", "args": DEADINIT_2V0_TRAN_ARGS},
+        deadinit(graded_output=True),
+        initial_conditions={"nfb": 2.0},
+        **overrides,
+    )
+
+
 # The #555 determinism control (README "Controls"): the gate-2 trip grid at
 # mismatch_scale 0, four seeds per point that must agree to every printed
 # digit. Its committed envelope was measured on a request that waited 600 s
@@ -294,23 +323,20 @@ def main():
             "body-startup-brownout.spice", tran("5n 180u"), brownout(),
         ),
         # Dead-initialised core, 0024's adverse initial condition.
-        "request-startup-deadinit-2v0.json": base(
-            "body-startup-deadinit-2v0.spice", tran("10n 200u"),
-            deadinit(graded_output=True),
-            initial_conditions={"nfb": 2.0},
+        "request-startup-deadinit-2v0.json": deadinit_2v0(
+            "body-startup-deadinit-2v0.spice",
         ),
         "request-startup-deadinit-5v0.json": base(
             "body-startup-deadinit-5v0.spice", tran("10n 200u"),
             deadinit(graded_output=False),
             initial_conditions={"nfb": 5.0},
         ),
-        # Negative control: same measurements and limits as the 2.0 V
-        # dead-init request above, on the MKICK-deleted DUT, at the single
-        # deterministic point (tt/27 C) 0024 measured by hand.
-        "request-startup-deadinit-2v0-nokick.json": base(
-            "body-startup-deadinit-2v0-nokick.spice", tran("10n 200u"),
-            deadinit(graded_output=True),
-            initial_conditions={"nfb": 2.0},
+        # Negative control: the 2.0 V dead-init request above -- same
+        # transient, measurements, limits and initial condition -- on the
+        # MKICK-deleted DUT, at the single deterministic point (tt/27 C)
+        # 0024 measured by hand.
+        "request-startup-deadinit-2v0-nokick.json": deadinit_2v0(
+            "body-startup-deadinit-2v0-nokick.spice",
             process=["tt"],
             temps=[27.0],
         ),
