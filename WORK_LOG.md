@@ -13,6 +13,16 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-15
 
+- **PR #935**: test(sim): check both oxide-safety wave edits in one generator run
+- **PR #933**: test(sim): check the schematic drive limit edit in the combined run
+- **PR #931**: refactor(sim): reuse parsed cold-lockout requests
+- **PR #928**: test(sim): check both drive manifest edits in one generator run
+- **PR #926**: refactor(uvlo-trip): assemble both standalone decks through one renderer
+- **Issue #934** (closed): Check oxide-safety wave timing and cards in one regeneration run
+- **Issue #932** (closed): Check schematic and PEX current limits in the existing drive regeneration run
+- **Issue #930** (closed): Remove redundant request copies in cold-lockout generation
+- **Issue #925** (closed): Check drive transient and UVLO probe manifest edits in one run
+- **Issue #923** (closed): Assemble both standalone UVLO decks through one renderer
 - **PR #911**: test(sim): count only .options reltol assignments in UVLO decks
 - **PR #922**: test(sim): reuse cold-lockout JSON report for committed evidence
 - **PR #921**: refactor(sim): classify cold-lockout cases from one return path

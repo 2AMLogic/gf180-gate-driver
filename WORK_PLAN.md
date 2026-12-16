@@ -5,12 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-15T19:55:39Z (snapshot; compare against live labels)_
+_Generated: 2026-12-16T04:56:10Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#828**: chore(loom): resync installed Loom to v0.20.136 *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -40,8 +40,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#907**: Count only solver tolerance assignments in the UVLO deck test
-- **#912**: Reuse the item 5 body netlist digest within each signoff citation
+- **#936**: Simplify UVLO reltol deck test: drop test-side ngspice card parser
 
 ## PRs Awaiting Review
 
@@ -53,7 +52,7 @@ PRs waiting on Judge (`loom:review-requested`).
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#828**: chore(loom): resync installed Loom to v0.20.136 *(held: champion merge-risk hold)*
+- **#828**: chore(loom): resync installed Loom to v0.20.136
 
 ## Proposed
 
@@ -70,6 +69,7 @@ Issues carrying `loom:curated`.
 - **#858**: Check the shared drive bound resolver through consumer outputs *(hermit)* *(held)*
 - **#871**: Trace the oxide-safety wave analysis through the fleet request CLI *(hermit)* *(held)*
 - **#878**: Verify mismatch exception bounds through rendered reports *(hermit)* *(held)*
+- **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)* *(held)*
 
 ## Epics
 
@@ -79,15 +79,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 1 |
-| Architect / Hermit proposals | 7 |
+| Architect / Hermit proposals | 8 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
