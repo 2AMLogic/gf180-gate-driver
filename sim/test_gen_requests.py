@@ -616,6 +616,23 @@ from the same sandbox. The resolver's contract stays with
 ``test_harness_checks.py`` and the committed bytes with the comparison
 above.
 
+Issue #855 replaced the two structural tests #750's trip class opened with
+-- and the startup ``base`` identity check #745's sweep-axis class kept --
+with one output check, on the operator's ruling: that the generators'
+``base`` / ``trip`` be ``harness/klt_uvlo.py``'s own function objects, and
+that neither generator's source define a ``base`` or call
+``process_entries``. A generator that imported the harness by name and
+delegated through a forwarding function reproduced every request byte yet
+failed the identity check, while a separately named trip builder wrote the
+trip requests beside an unused ``trip`` import and passed both.
+``UvloGeneratorsShareTheTripRequest`` now runs each CLI in its sandbox with
+the sandbox ``klt_uvlo.py`` wrapping ``base`` and ``trip``, each stamping a
+marker drawn for the run into the options of the request it returns, and
+reads the markers off every written request: all twenty carry ``base``'s,
+the five trip requests -- the mc0 control included -- carry ``trip``'s as
+well, and no other request does. The committed-byte comparison, the
+trip-builder comparison and the startup and rail behaviour checks stay.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -638,6 +655,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 from collections.abc import Callable
 from functools import partial
 from types import SimpleNamespace
@@ -1868,6 +1886,11 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     ``tt`` bundle as well, and reads it back off the runner's campaign
     arguments and the ``tt`` entry of every written request, which holds
     every consumer to the one definition without constraining import style.
+
+    Issue #855 moved the startup ``base`` identity check the class kept to
+    ``UvloGeneratorsShareTheTripRequest``'s output check, on the operator's
+    ruling: the startup generator's ``base`` is held there by the marker
+    every request it writes carries, not by the object it binds.
     """
 
     # What every committed record and request was measured over: the order is
@@ -2018,7 +2041,6 @@ print(json.dumps(
         harness/klt_uvlo.py, issue #750) and its explicit per-request
         ``temps`` still replaces the axis."""
         startup = _load_startup_generator()
-        self.assertIs(startup.base, self.uvlo.base)
         analysis = {"kind": "op", "args": ""}
         default = startup.base("body.spice", analysis, [])
         self.assertEqual(default["corners"]["temperature_c"], self.TEMPS)
@@ -2127,12 +2149,23 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
 
     The committed-byte comparison runs each generator from a sandbox holding
     the harness and its own script alone, which is what refuses a by-path
-    load. This class pins what those bytes cannot show: that the builders the
-    generators bind *are* the shared module's own objects, that no generator
-    assembles a grid of its own any more, that the committed trip requests
-    are the shared builder over each body, and that the optional axes -- the
-    supply axis, the study's process / temperature overrides and its initial
-    conditions -- still reach the requests.
+    load. This class pins what those bytes cannot show: that every request a
+    generator writes comes from the shared builders, that the committed trip
+    requests are the shared builder over each body, and that the optional
+    axes -- the supply axis, the study's process / temperature overrides and
+    its initial conditions -- still reach the requests.
+
+    Issue #855 retired the two structural tests the class opened with, on
+    the operator's ruling: that the builders the generators bind *are* the
+    shared module's own objects, and that neither generator's source define
+    a ``base`` or call ``process_entries``. A generator that imported the
+    harness by name and delegated through a forwarding function reproduced
+    every request byte yet failed the identity check, while a separately
+    named trip builder wrote the trip requests beside an unused ``trip``
+    import and passed both. The behavioural test now wraps ``base`` and
+    ``trip`` in each sandbox's copy of ``harness/klt_uvlo.py`` and reads the
+    markers off every request the two CLIs write, which holds each request
+    to the shared builders without constraining import style.
     """
 
     @classmethod
@@ -2141,47 +2174,117 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         cls.gen = _load_uvlo_trip_generator()
         cls.startup = _load_startup_generator()
 
+    # The two UVLO generators, relative to sim/, each run in a sandbox whose
+    # ``harness/klt_uvlo.py`` carries the markers; the five requests that
+    # must carry ``trip``'s marker beside ``base``'s -- the sign-off trip
+    # request and the study's four, the mc0 determinism control included;
+    # and where the sandbox wrappers stamp their markers in a request.
+    GENERATORS = (
+        "uvlo-trip-verification/klt/gen_requests.py",
+        "uvlo-reference-study/klt/gen_startup_requests.py",
+    )
+    TRIP_REQUESTS = frozenset(
+        {
+            "uvlo-trip-verification/klt/request-trip.json",
+            "uvlo-reference-study/klt/request-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
+        }
+    )
+    BASE_MARKER = "_test_shared_base"
+    TRIP_MARKER = "_test_shared_trip"
+
     @staticmethod
     def _rendered(request) -> bytes:
         """A request as its generator writes it: the committed bytes' shape."""
         return (json.dumps(request, indent=2) + "\n").encode()
 
-    def test_both_generators_bind_the_shared_builders(self) -> None:
-        """``is``: a generator that wrapped or re-implemented ``trip`` would
-        still reproduce today's bytes."""
-        for label, module in (
-            ("klt/gen_requests.py", self.gen),
-            ("klt/gen_startup_requests.py", self.startup),
-        ):
-            for name in ("trip", "base"):
-                self.assertIs(
-                    getattr(module, name),
-                    getattr(self.uvlo, name),
-                    f"{label}'s {name} is not harness/klt_uvlo.py's own builder; "
-                    "import it rather than defining or wrapping it",
-                )
+    @classmethod
+    def _mark_builders(
+        cls, base_marker: str, trip_marker: str, tmp: pathlib.Path
+    ) -> None:
+        """Wrap ``base`` and ``trip`` in the sandbox's ``harness/klt_uvlo.py``.
 
-    def test_no_generator_assembles_a_grid_of_its_own(self) -> None:
-        """Asserted over the source: the corner assembly lives in one place.
-
-        The byte comparison holds that only while the committed bytes stand
-        still; a generator that went back to assembling its own grid would
-        reproduce them exactly.
+        The ``edit`` ``_run_in_sandbox`` applies before the generator runs.
+        Each wrapper returns the shared builder's request with its marker
+        stamped into ``options``. The original ``trip()`` looks ``base`` up
+        in its module when it runs, so it reaches the wrapped one and a trip
+        request carries both markers.
         """
-        for label, path in (
-            ("klt/gen_requests.py", UVLO_KLT / "gen_requests.py"),
-            ("klt/gen_startup_requests.py", STARTUP_KLT / "gen_startup_requests.py"),
-        ):
-            source = path.read_text()
-            for pattern, does in (
-                (r"(?m)^\s*def base\(", "assembles a request grid of its own"),
-                (r"\bprocess_entries\(", "builds the process axis itself"),
-            ):
-                self.assertIsNone(
-                    re.search(pattern, source),
-                    f"{label} {does}; the UVLO grid is harness/klt_uvlo.py's "
-                    "to assemble",
+        module = tmp / "harness" / "klt_uvlo.py"
+        module.write_text(
+            module.read_text()
+            + "\n_unmarked_base, _unmarked_trip = base, trip\n"
+            "\n"
+            "\n"
+            "def base(*args, **kwargs):\n"
+            "    request = _unmarked_base(*args, **kwargs)\n"
+            f"    request['options'][{cls.BASE_MARKER!r}] = {base_marker!r}\n"
+            "    return request\n"
+            "\n"
+            "\n"
+            "def trip(*args, **kwargs):\n"
+            "    request = _unmarked_trip(*args, **kwargs)\n"
+            f"    request['options'][{cls.TRIP_MARKER!r}] = {trip_marker!r}\n"
+            "    return request\n"
+        )
+
+    def test_every_written_request_comes_from_the_shared_builders(self) -> None:
+        """The one check that tells a request the shared builders built from
+        one that only reproduces their bytes: mark the builders, and read
+        the marks off what each CLI writes.
+
+        The byte comparison holds the twenty committed requests still, and
+        the builder comparison below holds the trip ones to
+        ``harness.klt_uvlo.trip()`` called in this process -- neither can see
+        whether a CLI reached its request through the shared builders or
+        through a builder of its own that agrees with them today. Each
+        generator runs in its sandbox with the sandbox copy of
+        ``harness/klt_uvlo.py`` wrapping ``base`` and ``trip``, each wrapper
+        stamping a marker drawn for this run into the ``options`` of the
+        request it returns: a generator that keeps the import but builds a
+        request elsewhere leaves the marker off, and one that reaches the
+        builder through a forwarding function carries it. Every written
+        request must carry ``base``'s marker -- ``trip()`` is built on
+        ``base()``, so the five trip requests carry both -- and no other
+        request may carry ``trip``'s.
+        """
+        base_marker, trip_marker = uuid.uuid4().hex, uuid.uuid4().hex
+        tracked = _tracked_requests()
+        owned = {
+            rel
+            for script in self.GENERATORS
+            for rel in tracked[pathlib.Path(script).parent.as_posix()]
+        }
+        self.assertLessEqual(
+            self.TRIP_REQUESTS, owned, "a trip request named above is no generator's"
+        )
+        for script in self.GENERATORS:
+            directory = pathlib.Path(script).parent.as_posix()
+            with self.subTest(generator=script):
+                tmp = _run_in_sandbox(
+                    self, script, partial(self._mark_builders, base_marker, trip_marker)
                 )
+                written = sorted(
+                    path.relative_to(tmp).as_posix()
+                    for path in (tmp / directory).rglob("request-*.json")
+                )
+                self.assertEqual(written, tracked[directory])
+                for rel in written:
+                    options = json.loads((tmp / rel).read_text())["options"]
+                    with self.subTest(request=rel):
+                        self.assertEqual(
+                            options.get(self.BASE_MARKER),
+                            base_marker,
+                            f"{rel} was not built by harness/klt_uvlo.py's base()",
+                        )
+                        self.assertEqual(
+                            options.get(self.TRIP_MARKER),
+                            trip_marker if rel in self.TRIP_REQUESTS else None,
+                            f"{rel} must be built by harness/klt_uvlo.py's "
+                            + ("trip()" if rel in self.TRIP_REQUESTS else "base() alone"),
+                        )
 
     def test_every_committed_trip_request_is_the_shared_builder_over_its_body(
         self,
