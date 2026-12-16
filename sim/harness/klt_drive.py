@@ -74,7 +74,7 @@ from .corners import (
     stretch_points,
     tied_supply_grid,
 )
-from .klt_request import envelope, process_entries
+from .klt_request import envelope, process_entries, write_request
 from .testbench import effective_limits
 
 # The sweep grid of the unsharded drive requests (issue #731): the harness's
@@ -442,10 +442,6 @@ def write_requests(out_dir, tb, extra_measurements=()):
     for body, suffix in (("body.spice", ""), ("body-rc.spice", "-rc")):
         for tier in ("nominal", "stretch"):
             name = f"request-{tier}{suffix}.json"
-            (out_dir / name).write_text(
-                json.dumps(
-                    request(body, tb, tier == "stretch", extra_measurements),
-                    indent=2,
-                )
-                + "\n"
+            write_request(
+                out_dir / name, request(body, tb, tier == "stretch", extra_measurements)
             )
