@@ -90,11 +90,14 @@ RELEASE_FLOOR_V = FALLING_RANGE[0]
 NVREF_FLOOR_V = 1.1
 
 
-def _meas(name, spice, unit, limits=None, spec_row=None, on_unreached=None):
+def _meas(name, command, unit, limits=None, spec_row=None, on_unreached=None):
+    """One measurement row: ``name`` is the row's JSON name and its own
+    ``.meas tran`` label alike (issue #1007), so the two cannot be edited
+    apart; ``command`` is the rest of that line."""
     row = {"name": name, "unit": unit}
     if spec_row is not None:
         row["spec_row"] = spec_row
-    row["spice"] = spice
+    row["spice"] = f".meas tran {name} {command}"
     if limits is not None:
         row["limits"] = limits
     if on_unreached is not None:
@@ -106,7 +109,7 @@ def _nvref_settled(from_s, to_s):
     """The core-alive grade: the reference averaged over its settled window."""
     return _meas(
         "nvref_settled",
-        f".meas tran nvref_settled AVG v(nvref) FROM={from_s} TO={to_s}",
+        f"AVG v(nvref) FROM={from_s} TO={to_s}",
         "V", {"min": NVREF_FLOOR_V}, "uvlo",
     )
 
@@ -118,12 +121,12 @@ def _below_window(from_s, to_s):
     return [
         _meas(
             "lockout_min",
-            f".meas tran lockout_min MIN v(lockout) FROM={from_s} TO={to_s}",
+            f"MIN v(lockout) FROM={from_s} TO={to_s}",
             "V", {"min": LOCKOUT_LEVEL_V}, "uvlo",
         ),
         _meas(
             "out_max",
-            f".meas tran out_max MAX v(OUT) FROM={from_s} TO={to_s}",
+            f"MAX v(OUT) FROM={from_s} TO={to_s}",
             "V", {"max": OUT_LOW_V}, "uvlo",
         ),
     ]
@@ -138,7 +141,7 @@ def _lockout_settled(from_s, to_s, graded):
     alone."""
     return _meas(
         "lockout_settled",
-        f".meas tran lockout_settled AVG v(lockout) FROM={from_s} TO={to_s}",
+        f"AVG v(lockout) FROM={from_s} TO={to_s}",
         "V",
         {"max": LOCKOUT_LEVEL_V} if graded else None,
         "uvlo" if graded else None,
@@ -161,14 +164,14 @@ def ramp_slow(from_s, to_s):
     return [
         _meas(
             "release_v",
-            f".meas tran release_v FIND v(VDD_DRV) WHEN {lvl} FALL=1",
+            f"FIND v(VDD_DRV) WHEN {lvl} FALL=1",
             "V", {"min": RELEASE_FLOOR_V}, "uvlo",
         ),
         # Reported, not graded: bounds the pre-assert power-up interval
         # (lockout cannot be driven high before the chain has supply).
         _meas(
             "assert_v",
-            f".meas tran assert_v FIND v(VDD_DRV) WHEN {lvl} RISE=1",
+            f"FIND v(VDD_DRV) WHEN {lvl} RISE=1",
             "V",
         ),
     ] + _settled(from_s, to_s)
@@ -185,7 +188,7 @@ def hold_5v(from_s, to_s):
     return [
         _meas(
             "lockout_max",
-            f".meas tran lockout_max MAX v(lockout) FROM={from_s} TO={to_s}",
+            f"MAX v(lockout) FROM={from_s} TO={to_s}",
             "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
         ),
         _nvref_settled(from_s, to_s),
@@ -244,7 +247,7 @@ def brownout(to_s):
     return [
         _meas(
             "hold_out_max",
-            f".meas tran hold_out_max MAX v(OUT) {hold_window}",
+            f"MAX v(OUT) {hold_window}",
             "V", {"max": OUT_LOW_V}, "uvlo",
         ),
         # Reported, not graded: at a 1.5 V rail the inverters' own high level
@@ -252,12 +255,12 @@ def brownout(to_s):
         # the rail by rpu on a wrongful release -- is the discriminator.
         _meas(
             "hold_lockout_min",
-            f".meas tran hold_lockout_min MIN v(lockout) {hold_window}",
+            f"MIN v(lockout) {hold_window}",
             "V",
         ),
         _meas(
             "rerelease_v",
-            f".meas tran rerelease_v FIND v(VDD_DRV) WHEN {lvl} FALL=1 TD=110u",
+            f"FIND v(VDD_DRV) WHEN {lvl} FALL=1 TD=110u",
             "V", {"min": RELEASE_FLOOR_V}, "uvlo",
         ),
         _nvref_settled("150u", to_s),
@@ -285,7 +288,7 @@ def _t_alive():
     # control must FAIL on the same graded limits, not on this row.
     return _meas(
         "t_alive",
-        f".meas tran t_alive WHEN v(nvref)={NVREF_FLOOR_V:g} RISE=1",
+        f"WHEN v(nvref)={NVREF_FLOOR_V:g} RISE=1",
         "s", None, None, "null",
     )
 

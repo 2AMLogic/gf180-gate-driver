@@ -785,6 +785,20 @@ the stop at 200 us and the step at 5 ns. Each edit moves all three holds
 and only in what that value sets, each row keeping its measurements and
 limits, and the other thirteen requests keep their bytes.
 
+Issue #1007 gave each startup measurement one name. ``gen_startup_requests.py``'s
+``_meas()`` took a row's name twice -- as the JSON ``name`` and again, typed
+by each of its twelve call sites, at the head of the SPICE string -- so a
+name edited at the one argument and a regeneration left the row's ``name``
+disagreeing with its ``.meas`` label with every test green, the byte
+comparison holding each request to what its generator writes today. The
+helper writes the ``.meas tran <name>`` prefix from the row's own name now.
+``StartupMeasurementsCarryOneName`` reads the parity off the committed
+twelve -- every row is labelled in SPICE by its own name -- and regenerates
+in a sandbox with the ``t_alive`` row's name at ``time_alive``: in the 1 ns
+ramp and the three dead-init runs the JSON name and the SPICE label move
+together, nothing else in the four requests changes, and the other twelve
+requests keep their bytes.
+
 Issue #1014 did the same for the two oxide-safety peaks, the last waveform
 operands #1001 left typed out: ``level-shifter-oxide-safety-postlayout/klt/
 gen_requests.py`` spelled ``v(x1_na)`` and ``v(x1_nb)`` inside the
@@ -4003,6 +4017,123 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
                             self._replayed(before, edited, patched),
                         )
                 self.assertEqual(seen, len(self.HOLDS))
+
+
+class StartupMeasurementsCarryOneName(unittest.TestCase):
+    """Each startup measurement's row name is its own SPICE label.
+
+    Issue #1007: ``uvlo-reference-study/klt/gen_startup_requests.py``'s
+    ``_meas()`` took a row's name twice -- as the JSON ``name`` and again,
+    typed by each of its twelve call sites, at the head of the SPICE string
+    (``.meas tran t_alive WHEN ...``) -- and the byte comparison above holds
+    each request to what its generator writes today, so a name edited at
+    the one argument and a regeneration left the row's ``name`` disagreeing
+    with its ``.meas`` label with every test green. The helper writes the
+    ``.meas tran <name>`` prefix from the row's own name now, and each call
+    site passes the rest of the line.
+
+    On the pattern of #943's and #972's classes: the parity off the
+    committed requests, which survives a deliberate re-pin, and the issue's
+    own edit in a sandbox, which the bytes cannot show.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    # The four stimuli that carry the report-only ``t_alive`` crossing: the
+    # 1 ns ramp, as its extra row, and the three dead-init runs.
+    RAMP_1NS = "request-startup-ramp-1ns.json"
+    CASE = "request-startup-deadinit-2v0.json"
+    CONTROL = "request-startup-deadinit-2v0-nokick.json"
+    FIVE_VOLT = "request-startup-deadinit-5v0.json"
+    CARRYING = (RAMP_1NS, CASE, CONTROL, FIVE_VOLT)
+    ROW = "t_alive"
+    # The edit is the issue's own: the row's name, t_alive -> time_alive.
+    PATCHED = "time_alive"
+
+    def test_every_row_is_labelled_by_its_own_name(self) -> None:
+        """Off the committed files: the twelve startup requests each carry
+        rows, and every one of them opens ``.meas tran`` with its own
+        ``name``. The four trip requests are ``harness/klt_uvlo.py``'s
+        ``trip()``, not this helper's, and are not read here."""
+        requests = sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        self.assertEqual(len(requests), 12)
+        for path in requests:
+            with self.subTest(request=path.name):
+                rows = json.loads(path.read_text())["measurements"]
+                self.assertTrue(rows, f"{path.name} carries no measurement")
+                for row in rows:
+                    self.assertTrue(
+                        row["spice"].startswith(f".meas tran {row['name']} "),
+                        f"{path.name}: {row['name']} is not its row's SPICE "
+                        f"label: {row['spice']}",
+                    )
+
+    def test_a_name_edit_moves_the_row_and_its_spice_label(self) -> None:
+        """The generator, run once with the ``t_alive`` row's name argument
+        at ``time_alive``: in each of the four requests that carry the row
+        -- the 1 ns ramp and the three dead-init runs -- the JSON name and
+        the ``.meas`` label move together, the row's unit and
+        ``on_unreached`` and everything else in the request stay as
+        committed; the other twelve requests keep their committed bytes.
+
+        The name is an argument of ``_t_alive()``, so there is no module
+        name to rebind the way #943's and #972's edits do: the edit is the
+        issue's own, applied by value -- the name's one quoted literal in
+        the sandbox script. On the two typed copies that is the JSON name
+        alone, and the SPICE label stays ``t_alive``."""
+
+        def rename(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            script.write_text(
+                script.read_text().replace(
+                    f'"{self.ROW}"', f'"{self.PATCHED}"', 1
+                )
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, rename)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        moved = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if pathlib.Path(rel).name not in self.CARRYING:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                moved += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                (new,) = [
+                    row for row in request["measurements"] if row["name"] == self.PATCHED
+                ]
+                self.assertTrue(
+                    new["spice"].startswith(f".meas tran {self.PATCHED} "),
+                    f"{rel}: the row's name moved to {self.PATCHED} but its "
+                    f"SPICE label did not: {new['spice']}",
+                )
+                expected = [
+                    {
+                        **row,
+                        "name": self.PATCHED,
+                        "spice": row["spice"].replace(
+                            f".meas tran {self.ROW} ",
+                            f".meas tran {self.PATCHED} ",
+                            1,
+                        ),
+                    }
+                    if row["name"] == self.ROW
+                    else row
+                    for row in before["measurements"]
+                ]
+                self.assertEqual(request["measurements"], expected)
+                self.assertEqual(
+                    {**request, "measurements": before["measurements"]}, before
+                )
+        self.assertEqual(moved, len(self.CARRYING))
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
