@@ -81,6 +81,13 @@ def _run_report(
     return subprocess.run(command, check=False, capture_output=True, text=True, cwd=REPO)
 
 
+def _rename_measurement(payload: dict, old: str, new: str) -> dict:
+    for row in payload["measurements"]:
+        if row["name"] == old:
+            row["name"] = new
+    return payload
+
+
 class ColdLockoutRequestGenerationTests(unittest.TestCase):
     def test_generate_slices_existing_requests_and_preserves_bounds(self) -> None:
         nominal_main = json.loads((CORE_KLT / "request-nominal-main.json").read_text())
@@ -353,6 +360,65 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
             self.assertEqual(ss_low["diagnosis"], "input_or_measurement_discrepancy")
             self.assertTrue(ss_low["absent_timing_not_failed"])
 
+    def test_one_input_name_reaches_both_generation_and_reporting(self) -> None:
+        mod = _load_module()
+        requests = (
+            (CORE_KLT / "request-nominal-main.json", "core-klt"),
+            (CORE_KLT / "request-nominal-ss-cold-low.json", "core-klt"),
+            (UVLO_KLT / "request-trip.json", "uvlo-klt"),
+        )
+        envelopes = (
+            ("drive_sf", REPLAY_DRIVE_SF),
+            ("drive_ss", REPLAY_DRIVE_SS),
+            ("uvlo_trip", REPLAY_UVLO_TRIP),
+        )
+        for attribute, old, new in (
+            ("LOCKOUT_PROBE", "uvlo_lockout_at_in_high", "scratch_lockout_v"),
+            ("VOUT_PROBE", "uvlo_vout_at_in_high_v", "scratch_vout_v"),
+            ("FALLING_TRIP_ROW", "falling_trip_v", "scratch_falling_v"),
+            ("RISING_TRIP_ROW", "rising_trip_v", "scratch_rising_v"),
+            ("HYSTERESIS_ROW", "hysteresis_v", "scratch_hysteresis_v"),
+        ):
+            with self.subTest(name=old), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                scratch = {
+                    "core-klt": root / "core-klt",
+                    "uvlo-klt": root / "uvlo-klt",
+                }
+                for directory in scratch.values():
+                    directory.mkdir()
+                for source, slot in requests:
+                    payload = json.loads(source.read_text())
+                    (scratch[slot] / source.name).write_text(
+                        json.dumps(_rename_measurement(payload, old, new))
+                    )
+                paths: dict[str, pathlib.Path] = {}
+                for slot, source in envelopes:
+                    paths[slot] = root / f"{slot}.json"
+                    payload = json.loads(source.read_text())
+                    for corner in _rename_measurement(payload, old, new)["corners"]:
+                        _rename_measurement(corner, old, new)
+                    paths[slot].write_text(json.dumps(payload))
+
+                with mock.patch.object(mod, attribute, new):
+                    mod.generate(
+                        root / "out",
+                        core_klt=scratch["core-klt"],
+                        uvlo_klt=scratch["uvlo-klt"],
+                    )
+                    summary = mod.analyze_run(
+                        drive_sf_path=paths["drive_sf"],
+                        drive_ss_path=paths["drive_ss"],
+                        uvlo_trip_path=paths["uvlo_trip"],
+                        repo_root=REPO,
+                    )
+
+                self.assertEqual(
+                    [case["diagnosis"] for case in summary["cases"]],
+                    ["physical_lockout", "physical_lockout", "released_switching"],
+                )
+                self.assertEqual(summary["closure_mismatches"], [])
+
     def test_report_rejects_closure_drift(self) -> None:
         body_path = (CORE_KLT / "body.spice").relative_to(REPO).as_posix()
         dut_path = "design/netlist/gate_driver_core.spice"
@@ -539,6 +605,39 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                 self.assertEqual(rc, rc_expected, stdout.getvalue())
                 self.assertIn(text_expected, stdout.getvalue())
                 self.assertEqual(collect.call_count, 1)
+
+    def test_markdown_timing_cells_follow_the_timing_rows_tuple(self) -> None:
+        mod = _load_module()
+        envelopes = [
+            json.loads(path.read_text())
+            for path in (REPLAY_DRIVE_SF, REPLAY_DRIVE_SS, REPLAY_UVLO_TRIP)
+        ]
+        renamed = copy.deepcopy(envelopes)
+        for envelope in renamed[:2]:
+            for corner in envelope["corners"]:
+                for meas in corner["measurements"]:
+                    if meas["name"] == "trise_s":
+                        meas["name"] = "rise_time_s"
+
+        report = mod._render_table({"cases": mod._analyze_cases(*envelopes)}, None)
+        with mock.patch.object(
+            mod, "TIMING_ROWS", ("rise_time_s", *mod.TIMING_ROWS[1:])
+        ):
+            renamed_report = mod._render_table(
+                {"cases": mod._analyze_cases(*renamed)}, None
+            )
+
+        self.assertIn(
+            "trise=absent (error); tfall=absent (error); "
+            "tpdlh=absent (error); tpdhl=absent (error)",
+            report,
+        )
+        self.assertIn(
+            "trise=3.787 ns (pass); tfall=4.779 ns (pass); "
+            "tpdlh=3.453 ns (pass); tpdhl=3.971 ns (pass)",
+            report,
+        )
+        self.assertEqual(renamed_report, report.replace("trise=", "rise_time="))
 
     def test_committed_baseline_and_replay_envelopes_match_live_closure(
         self,
