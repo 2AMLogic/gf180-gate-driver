@@ -5602,6 +5602,13 @@ class UvloOutLoadHasOneDefinition(SyntheticUvloRecord):
     The card stating it moves in each deck and the phrase stating it in the
     record -- the other value's card and phrase stay -- and nothing else in
     the three renderings does.
+
+    Issue #1080: each default deck's layout -- the load block, the DUT once
+    and the ``.control`` block, contiguous in that order -- is read off one
+    rendering of that deck, against the whole load-block literal. The
+    placement half used to be ``UvloDecksAreRenderedFromOneDutRead``'s own
+    test, which re-typed the ``cload`` card, so a changed capacitance was
+    two expectation edits.
     """
 
     LOAD_BLOCK = (
@@ -5619,18 +5626,22 @@ class UvloOutLoadHasOneDefinition(SyntheticUvloRecord):
     }
     MOVED = {"OUT_PULLUP": "120k", "OUT_LOAD_CAP": "8f"}
 
-    def test_default_decks_stage_the_load_block_they_always_did(self) -> None:
-        """The comment and the two cards, in order, once each, right before the DUT."""
-        sites = self._sites()
+    def test_default_decks_stage_the_load_block_then_the_dut_then_the_control_block(self) -> None:
+        """The comment and the two cards, in order, once each and directly
+        before the DUT; the DUT once, directly before the ``.control`` block."""
         dut = _committed_uvlo_dut()
-        for tag in ("hysteresis", "response"):
+        for tag, deck in (
+            ("hysteresis", self.script._hysteresis_deck(dut)),
+            ("response", self.script._response_deck(dut)),
+        ):
             with self.subTest(deck=tag):
-                deck = sites[f"{tag} deck"]
                 self.assertEqual(deck.count(self.LOAD_BLOCK), 1, deck)
+                self.assertEqual(deck.count(dut), 1, deck)
                 self.assertEqual(
-                    deck.count(self.LOAD_BLOCK + dut),
+                    deck.count(self.LOAD_BLOCK + dut + "\n.control\n"),
                     1,
-                    "the OUT boundary condition no longer sits directly before the DUT",
+                    "the OUT boundary condition, the DUT and the .control block "
+                    "no longer sit contiguous, in that order",
                 )
 
     def _phrases(self, setting: str, value: str) -> dict[str, str]:
@@ -5674,12 +5685,14 @@ class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):
     What stands: ``_dut_text`` of the committed netlist's bytes is exactly
     what ``Path.read_text`` made of them, so the body each deck renders for
     the committed DUT is byte for byte the one the per-leg reads staged --
-    for CRLF and CR line endings too; the DUT sits once, between the OUT
-    boundary condition and the ``.control`` block; and a deck's whole
-    dependence on the DUT is that splice, so rendering from another DUT
-    moves exactly it and nothing else. The sweep-level consequence -- an
-    edit after the first leg reaching neither a deck nor the snapshot -- is
-    ``UvloRunnerFreezesOneDutTests`` in ``test_harness_campaign.py``.
+    for CRLF and CR line endings too -- and a deck's whole dependence on the
+    DUT is that splice, so rendering from another DUT moves exactly it and
+    nothing else. The DUT's place in the deck -- once, between the OUT
+    boundary condition and the ``.control`` block -- is
+    ``UvloOutLoadHasOneDefinition``'s layout check (issue #1080). The
+    sweep-level consequence -- an edit after the first leg reaching neither
+    a deck nor the snapshot -- is ``UvloRunnerFreezesOneDutTests`` in
+    ``test_harness_campaign.py``.
     """
 
     @classmethod
@@ -5701,17 +5714,6 @@ class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):
                 self.assertEqual(
                     self.script._dut_text(raw), path.read_text(encoding="utf-8")
                 )
-
-    def test_each_deck_splices_the_dut_once_right_before_the_control_block(self) -> None:
-        for tag, deck in (
-            ("hysteresis", self.script._hysteresis_deck(self.dut)),
-            ("response", self.script._response_deck(self.dut)),
-        ):
-            with self.subTest(deck=tag):
-                self.assertEqual(deck.count(self.dut), 1)
-                before, after = deck.split(self.dut)
-                self.assertTrue(before.endswith("cload OUT GND_DRV 6f\n"), before)
-                self.assertTrue(after.startswith("\n.control\n"), after)
 
     def test_the_dut_splice_is_a_deck_s_only_dependence_on_the_dut(self) -> None:
         """Rendering from another DUT moves exactly the splice: the committed
