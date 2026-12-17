@@ -13,6 +13,60 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-17
 
+- **PR #1065**: refactor(sim): derive the klt pex body from the schematic deck
+- **PR #1075**: test(sim): read both post-layout drive CLI invariants off one run per facet
+- **PR #1074**: test(sim): stage only the edited SS envelope in cold-lockout tests
+- **PR #1071**: fix(sim): drop the fixed probe time from cold-lockout report labels
+- **PR #1050**: fix(sim): read oxide-safety aggregate maxima from the manifest lets
+- **PR #1068**: refactor(sim): build the oxide-safety postlayout request once for both DUTs
+- **PR #1066**: refactor(layout): share the ERC invocation between runner and control
+- **PR #1064**: refactor(sim): format UVLO response timing when building decks and requests
+- **PR #1059**: test(sim): give the UVLO startup sandbox edits one guard insertion
+- **PR #1062**: fix(sim): drop the fixed baseline date from cold-lockout reports
+- **PR #1058**: fix(sim): render the UVLO response deck target from the shared limit
+- **PR #1056**: refactor(sim): build UVLO startup requests directly from their decks
+- **PR #1051**: fix(sim): derive oxide-safety output ratios from manifest lets
+- **PR #1053**: refactor(sim): share the PDK resistor trip deck with its control
+- **PR #1029**: test(sim): stage the attribution parity inputs once
+- **PR #1037**: refactor(sim): build post-layout drive requests once per tier
+- **PR #1047**: test(sim): list the sandbox's written requests through one helper
+- **PR #1017**: fix(sim): read oxide-safety peak probes from the manifest
+- **PR #1023**: fix(sim): read post-layout drive voltage extrema from the manifest
+- **PR #1045**: refactor: define cold-lockout UVLO input names once
+- **PR #1042**: refactor(sim): derive UVLO startup request names from their decks
+- **PR #1044**: refactor(sim): reuse TIMING_ROWS in cold-lockout timing cells
+- **PR #1010**: refactor(sim): format the UVLO trip tran arguments from shared numbers
+- **PR #1033**: refactor(sim): derive drive timing SPICE labels from measurement names
+- **PR #1028**: refactor(layout): share the LVS comparison between runner and control
+- **PR #1035**: test(sim): give the UVLO brownout regressions one sandbox fixture
+- **PR #1030**: refactor(sim): share the standalone UVLO OUT load with its record
+- **Issue #1057** (closed): Generate the PEX circuit body from the schematic deck
+- **Issue #1072** (closed): Exercise both post-layout drive generator invariants in one run per facet
+- **Issue #1073** (closed): Stage only the edited SS envelope in analyzer tests
+- **Issue #1069** (closed): Remove the fixed UVLO probe time from cold-lockout reports
+- **Issue #1046** (closed): Read oxide-safety aggregate maxima from the testbench
+- **Issue #1063** (closed): Build the post-layout oxide-safety request once for both DUTs
+- **Issue #1054** (closed): Share the ERC invocation between the runner and its negative control
+- **Issue #1061** (closed): Remove the synthetic timing module from the UVLO response test
+- **Issue #1052** (closed): Share the guard insertion for UVLO startup test edits
+- **Issue #1060** (closed): Remove the fixed baseline date from cold-lockout Markdown reports
+- **Issue #1055** (closed): Render the UVLO response deck target from the shared grading limit
+- **Issue #1048** (closed): Build UVLO startup requests directly from their decks
+- **Issue #1041** (closed): Generate oxide-safety ratios from the testbench formulas
+- **Issue #1049** (closed): Use one deck selection for the UVLO nominal trip and its determinism control
+- **Issue #1027** (closed): Stage attribution parity inputs once
+- **Issue #1031** (closed): Build post-layout drive requests once per voltage tier
+- **Issue #1036** (closed): Centralize sandbox request-path listings
+- **Issue #1014** (closed): Read the oxide-safety peak probes from the testbench manifest
+- **Issue #1020** (closed): Read post-layout drive voltage extrema from their testbench manifests
+- **Issue #1040** (closed): Share the UVLO input names used by cold-lockout generation and reporting
+- **Issue #1034** (closed): Derive UVLO startup request filenames from their SPICE decks
+- **Issue #1039** (closed): Reuse the cold-lockout timing rows in the Markdown report
+- **Issue #1006** (closed): Remove SPICE stop-time parsing from the standalone UVLO triangle
+- **Issue #1032** (closed): Use one name for each fleet drive timing measurement
+- **Issue #1022** (closed): Share the LVS comparison between the runner and its negative control
+- **Issue #1024** (closed): Share the UVLO brownout request comparison across timing regressions
+- **Issue #1026** (closed): Share the standalone UVLO OUT load values with its simulation record
 - **PR #1011**: refactor(sim): stand the UVLO dead-init window tests on one fixture
 - **PR #1025**: refactor(sim): give each UVLO trip and response measurement one name
 - **PR #1021**: refactor(sim): share the UVLO startup release crossing with the brownout re-ramp

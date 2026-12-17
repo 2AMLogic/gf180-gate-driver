@@ -252,9 +252,10 @@ and a manifest saved in between wrote four valid-looking requests that each
 mixed two revisions of the testbench: the probes of the first read, the
 sweep duration of the second. The writer now takes the manifest its caller
 parsed; each CLI loads its own once and passes that one object on.
-``PostlayoutDriveClisReadTheirManifestOnce`` loads each CLI under a manifest
-loader that returns a later revision on a second call, and reads all four
-requests back as the first revision throughout.
+``PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce`` --
+``PostlayoutDriveClisReadTheirManifestOnce`` until #1072 -- loads each CLI
+under a manifest loader that returns a later revision on a second call, and
+reads all four requests back as the first revision throughout.
 
 Issue #796 retired the two source-shape checks that #768's transient class
 opened with, on the operator's ruling: that the entry points' names are the
@@ -407,8 +408,9 @@ failed both. The isolated CLI regeneration already refuses a CLI that
 reaches for its sibling's script, the builder comparison holds every
 committed request to ``harness.klt_drive.request()`` byte for byte, the
 probe order and bounds check holds the with-UVLO rows to their manifest,
-and ``PostlayoutDriveClisReadTheirManifestOnce`` (#793) fails a second
-manifest read; the class's in-process CLI loader went with the two tests.
+and ``PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce`` (#793)
+fails a second manifest read; the class's in-process CLI loader went with
+the two tests.
 
 After #832, ``SchematicDriveGeneratorsShareTheHarnessBuilder`` compares the
 seven committed item-5 shards and both PEX requests with the shared builder's
@@ -971,9 +973,11 @@ between the two calls. The writer now builds and writes the two no-RC
 requests, nominal then stretch, and derives each RC request from its tier's
 request by replacing that path in a shallow copy, which the shared JSON
 writer may serialize because it only reads what it is handed.
-``PostlayoutDriveClisBuildEachTierOnce`` loads each CLI with the builder and
-the JSON writer recording, and reads two builds per run -- the no-RC body at
-each tier -- and the four files, in their order and byte for byte, off it.
+``PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce`` --
+``PostlayoutDriveClisBuildEachTierOnce`` until #1072 -- loads each CLI with
+the builder and the JSON writer recording, and reads two builds per run --
+the no-RC body at each tier -- and the four files, in their order and byte
+for byte, off it.
 
 Issue #1046 did the same for the oxide-safety requests' two checked maxima,
 which ``level-shifter-oxide-safety-postlayout/klt/gen_requests.py`` still
@@ -1013,6 +1017,26 @@ returns the ``_run_in_sandbox`` edit. A scenario's source, what is read
 back off its requests and the one launch stay its own, and the committed
 requests keep their bytes.
 
+Issue #1057 made the `klt pex` circuit body a generated output. Until then
+``pex/body.spice`` was a second hand-kept copy of the item-5 body's stimulus
+-- the transient tolerance, the rail sources, the input pulse, the reference
+load and the monitors -- with its two includes swapped for the inlined PDK
+switches, the DUT wrapper and the ``xdut`` instance, so an edit to the
+schematic deck's pulse moved item 5 and left the item-7 comparison on the old
+stimulus, and the byte comparison held the requests alone.
+``pex/gen_pex_requests.py`` renders the body from ``../body.spice`` and the
+``../design.ngspice`` it names, both of ``SCRIPT_INPUTS`` since;
+``GENERATED_BODIES`` names the body beside its generator, and the byte
+comparison holds it to the committed bytes -- the ones the cited item-7
+report's ``netlist_sha256`` records.
+``PexBodyFollowsTheSchematicDeck`` regenerates in a sandbox with the issue's
+own two scratch edits, the input pulse's period and one PDK switch, reads
+each back off the body, holds the whole body to the committed one under
+those edits with its single DUT include and its two requests at their
+committed bytes, and fails generation on a schematic body that has lost
+either source include and on a rendered body that would carry a second
+``.include``, from either source.
+
 Issue #1063 did the same for the oxide-safety postlayout CLI, which built
 its two requests once per DUT file: the RC and no-RC requests, identical
 but for the top-level ``netlist`` path, were each assembled from the same
@@ -1042,6 +1066,23 @@ assertions. Each edit keeps a sandbox of its own, and what each test
 reads back off its documents stays its own; the committed-file
 comparison, the deck substitution (#1034) and the measurement renames
 (#1043) keep theirs.
+
+Issue #1072 made one instrumented run of each post-layout drive CLI for
+both contracts. The #793 class staged a facet's script and its committed
+``testbench/tb.json`` to count the manifest reads under the loader that
+returns a later revision, and the #1031 class staged the same two files to
+record the builds and the writes under the builder and the JSON writer;
+each ran the same entry point and compared the same four requests with
+their committed bytes, so the pair cost four CLI runs for two facets and
+kept the staging, the run and the four file names twice.
+``PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce`` now
+installs all three on the harness module before loading the CLI and reads
+the one run back for every check on its own, each under a ``subTest``
+naming the facet and the check: the manifest read once, the CLI's own; two
+builds, the no-RC body at each tier; the four writes in their order, each
+over the body its name says; and each request's committed bytes, the first
+revision throughout. The isolated CLI and shared-builder comparisons are
+where they were.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -1092,13 +1133,28 @@ SCRIPTS = (
 )
 
 # Non-script generator inputs mirrored into every sandbox, relative to sim/.
-# The drive and oxide-safety generators read their own facet's manifest.
+# The drive and oxide-safety generators read their own facet's manifest; the
+# PEX generator renders its circuit body from the schematic bench's body and
+# the PDK switch include that body names (issue #1057).
 SCRIPT_INPUTS = (
     "gate-driver-core-drive-with-uvlo/testbench/tb.json",
     "level-shifter-oxide-safety-postlayout/testbench/tb.json",
     "gate-driver-core-drive-postlayout/testbench/tb.json",
     "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
+    "gate-driver-core-drive-with-uvlo/klt/body.spice",
+    "gate-driver-core-drive-with-uvlo/klt/design.ngspice",
 )
+
+# The circuit bodies a generator renders from its inputs, relative to sim/,
+# by generator: the PEX body is the schematic bench's body with its two
+# includes swapped (issue #1057). Pinned like the requests, and read off the
+# generator's committed outputs the same way: the cited item-7 report records
+# the committed body's sha256 beside its request's.
+GENERATED_BODIES = {
+    "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
+        "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
+    ),
+}
 
 # What the attribution generator reaches from the repository root, relative to
 # it: its layout module and the three ``layout/common`` modules that one
@@ -1202,11 +1258,12 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     its layout module, the schematic and the extracts. Its sandbox is
     ``root/sim`` -- which the caller fills with ``_mirror_generators`` first,
     with generator scripts or without -- beside the ``layout`` and ``design``
-    files of ``ATTRIBUTION_INPUTS``, each at its repository-relative path; the
-    generator itself, its body and the PDK switch include are in neither
-    ``SCRIPTS`` nor ``SCRIPT_INPUTS``, so they are copied here into the
-    ``klt/`` this creates rather than the one a mirrored generator script
-    would have left.
+    files of ``ATTRIBUTION_INPUTS``, each at its repository-relative path.
+    The generator itself is in neither ``SCRIPTS`` nor ``SCRIPT_INPUTS``, so
+    it is copied here into the ``klt/`` this creates rather than the one a
+    mirrored generator script would have left; the circuit body and the PDK
+    switch include it reads are ``SCRIPT_INPUTS`` since #1057, when the PEX
+    generator began reading the same two.
     """
     tmp = root / "sim"
     repo = SIM.parent
@@ -1216,8 +1273,7 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
         shutil.copy2(repo / rel, dest)
     klt = tmp / CORE_KLT.relative_to(SIM)
     klt.mkdir(parents=True, exist_ok=True)
-    for name in ("gen_attribution_requests.py", "body.spice", "design.ngspice"):
-        shutil.copy2(CORE_KLT / name, klt / name)
+    shutil.copy2(CORE_KLT / "gen_attribution_requests.py", klt)
     return tmp
 
 
@@ -1642,6 +1698,24 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         "harness/klt_request.py scaffolding it builds on) regressed, "
                         "or the change is deliberate and the evidence measured "
                         "against the old request must be re-run and re-cited.",
+                    )
+                for rel in GENERATED_BODIES.get(script_rel, ()):
+                    produced = tmp / rel
+                    committed = SIM / rel
+                    self.assertTrue(
+                        produced.is_file(),
+                        f"{script_rel} did not write {rel}",
+                    )
+                    self.assertEqual(
+                        produced.read_bytes(),
+                        committed.read_bytes(),
+                        f"{script_rel} no longer reproduces {rel} byte-for-byte. "
+                        "The committed body is an input of cited, append-only "
+                        "sign-off evidence, its sha256 recorded in the report that "
+                        "measured it: either the generator regressed, or the "
+                        "schematic deck it renders from moved, or the change is "
+                        "deliberate and the evidence measured against the old body "
+                        "must be re-run and re-cited.",
                     )
 
     def test_pex_requests_carry_the_unsharded_matrix(self) -> None:
@@ -6548,28 +6622,63 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         self.assertEqual(rows, committed["measurements"])
 
 
-class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
-    """Each post-layout drive CLI parses its tb.json once per run (#793).
+class PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce(
+    unittest.TestCase
+):
+    """Each post-layout drive CLI reads its manifest once and builds one
+    request per voltage tier (#793, #1031).
 
     ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds both CLIs'
     committed requests to the harness's one builder, and the manifest-edit
     classes read every bound, probe command and transient command of a
-    request back to a manifest -- but none of them says how many times one
-    run reads that manifest to feed the writer. Until #793 the with-UVLO CLI
-    read its ``testbench/tb.json`` once itself, for its three probe rows
-    (#784), and ``write_requests`` reopened the same file for the transient
-    command (#761) and the bounds (#686). A manifest saved between the two
-    reads produced four valid-looking requests that each mixed two revisions
-    of the testbench: the probes of the first read, the sweep duration of the
-    second. The writer now takes the manifest its caller parsed, so these
-    tests load each CLI under a loader that returns a later revision of the
-    manifest on a second call and read the requests back.
+    request back to a manifest -- but none of them says what one run of a
+    CLI does between that manifest and those files: how many times it reads
+    the one, how many requests it builds from it, and which files it writes
+    in what order.
+
+    Until #793 the with-UVLO CLI read its ``testbench/tb.json`` once
+    itself, for its three probe rows (#784), and ``write_requests`` reopened
+    the same file for the transient command (#761) and the bounds (#686). A
+    manifest saved between the two reads produced four valid-looking
+    requests that each mixed two revisions of the testbench: the probes of
+    the first read, the sweep duration of the second. The writer now takes
+    the manifest its caller parsed; each CLI loads its own once and passes
+    that one object on. Until #1031 ``write_requests`` called the builder
+    once per file, so within a tier the RC and no-RC requests, identical
+    but for the top-level ``netlist`` path, were each assembled from the
+    same manifest, corner grid, transient command and bounds: aligned only
+    because nothing changed between the two calls. The writer now builds
+    the two no-RC requests, nominal then stretch, and derives each RC
+    request from its tier's request by replacing that path in a shallow
+    copy, which the shared JSON writer may serialize because it only reads
+    what it is handed.
+
+    Each CLI is loaded in a fresh sandbox with three instruments on the
+    harness module, all installed before the load: a manifest loader that
+    returns a later revision of the manifest on a second call, and the
+    request builder and the JSON writer replaced by recorders that call the
+    real ones. One run per facet is read back for every contract, each
+    check on its own: the manifest read exactly once, the CLI's own; two
+    builds, the no-RC body at each tier; the four files written in their
+    order, each over the body its name says; and each request the committed
+    bytes, the first revision throughout. Since #1072 the read count and
+    the byte comparison of ``PostlayoutDriveClisReadTheirManifestOnce``
+    (#793) and the build and write records of
+    ``PostlayoutDriveClisBuildEachTierOnce`` (#1031) come off that one
+    run; until then each class had its own sandbox, its own run and its
+    own comparison of the same four files.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
     UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
-    TIERS = ("nominal", "stretch")
-    SUFFIXES = ("", "-rc")
+    #: The writer's order, each file with the body its request names: the
+    #: two no-RC requests, then the RC pair derived from them.
+    WRITTEN = (
+        ("request-nominal.json", "body.spice"),
+        ("request-stretch.json", "body.spice"),
+        ("request-nominal-rc.json", "body-rc.spice"),
+        ("request-stretch-rc.json", "body-rc.spice"),
+    )
     #: The later revision moves one value from each field a request takes
     #: from its manifest: the sweep's stop time (#761), the probes' sample
     #: time (#784) and one taper bound (#686).
@@ -6589,17 +6698,25 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
         ]
         tb["checks"]["n3_max_v"]["max"] = self.LATER_N3_MAX_V
 
-    def _generate(self, slug: str) -> tuple[pathlib.Path, list]:
-        """Run ``slug``'s CLI in-process against a manifest that changes
-        between reads; return the ``klt/`` written to and the reads.
+    def _generate(self, slug: str) -> tuple[pathlib.Path, list, list, list]:
+        """Run ``slug``'s CLI in-process with the manifest loader, the
+        builder and the JSON writer recording; return the ``klt/`` written
+        to, the manifest reads, the builds and the writes.
 
         The sandbox holds the CLI's script and the committed
         ``testbench/tb.json`` at their real relative paths, so the CLI,
-        loaded from there, writes into the sandbox's ``klt/``.
-        ``harness.klt_drive.manifest`` -- the one loader every read of that
-        file goes through -- is replaced for the CLI's load and its run:
-        the first call reads the sandbox file as committed, and every later
-        call returns it as the later revision (``_edit``).
+        loaded from there, writes into the sandbox's ``klt/``. Three names
+        of ``harness.klt_drive`` are replaced before that load, for it and
+        for the run:
+
+        * ``manifest`` -- the one loader every read of that file goes
+          through -- reads the sandbox file as committed on its first call
+          and returns it as the later revision (``_edit``) on every later
+          one, noting the ``klt/`` each call asked for;
+        * ``request`` -- the one builder every request goes through -- and
+          ``write_request`` are wrapped by recorders that note each call
+          and pass it on: each build as its ``(netlist, stretch)``, each
+          write as its ``(file name, netlist)``.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
@@ -6613,8 +6730,12 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
         )
 
         klt_drive = _load_harness_klt_drive()
-        load = klt_drive.manifest
-        reads = []
+        load, build, write = (
+            klt_drive.manifest,
+            klt_drive.request,
+            klt_drive.write_request,
+        )
+        reads, built, written = [], [], []
 
         def edited_between_reads(klt_dir):
             tb = load(klt_dir)
@@ -6622,108 +6743,6 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
             if len(reads) > 1:
                 self._edit(tb)
             return tb
-
-        with mock.patch.object(klt_drive, "manifest", edited_between_reads):
-            cli = _load_by_path(
-                klt / "gen_requests.py", "postlayout_drive_gen_for_test"
-            )
-            cli.main()
-        return cli.HERE, reads
-
-    def test_a_manifest_edited_between_reads_cannot_split_a_request(
-        self,
-    ) -> None:
-        """The issue's reproduction, both CLIs.
-
-        The later revision lengthens the sweep, moves the probes and
-        tightens a bound, as an edit saved between two reads would. Each
-        CLI must load its manifest exactly once -- its own, the ``tb.json``
-        beside the ``klt/`` it hands the writer -- so all four of its
-        requests are the first revision throughout: byte for byte the
-        committed request, this being the committed manifest.
-        """
-        for slug in (self.DRIVE, self.UVLO):
-            with self.subTest(facet=slug):
-                klt, reads = self._generate(slug)
-                self.assertEqual(
-                    reads,
-                    [klt],
-                    f"{slug} must load its manifest once per run; a second "
-                    "load can return a revision the probes never saw",
-                )
-                for tier in self.TIERS:
-                    for suffix in self.SUFFIXES:
-                        name = f"request-{tier}{suffix}.json"
-                        self.assertEqual(
-                            (klt / name).read_bytes(),
-                            (SIM / slug / "klt" / name).read_bytes(),
-                            f"{slug}/klt/{name}: must be the first revision "
-                            "throughout -- probes, sweep duration and bounds "
-                            "alike",
-                        )
-
-
-class PostlayoutDriveClisBuildEachTierOnce(unittest.TestCase):
-    """Each post-layout drive CLI builds one request per voltage tier (#1031).
-
-    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds every committed
-    request to ``harness.klt_drive.request`` over its body, and
-    ``PostlayoutDriveClisReadTheirManifestOnce`` counts the manifest reads
-    -- but none of them says how many times one run builds a request. Until
-    #1031 ``write_requests`` called the builder once per file, so within a
-    tier the RC and no-RC requests, identical but for the top-level
-    ``netlist`` path, were each assembled from the same manifest, corner
-    grid, transient command and bounds: aligned only because nothing changed
-    between the two calls. The writer now builds the two no-RC requests and
-    derives each RC request from its tier's request by replacing that path
-    in a shallow copy, which the shared JSON writer may serialize because it
-    only reads what it is handed.
-
-    Each CLI is loaded with the builder and the JSON writer of the harness
-    module replaced by recorders that call the real ones, and the builds
-    and the writes are read back off that one run: two builds, the no-RC
-    body at each tier, and the four files written in their order, byte for
-    byte the committed requests.
-    """
-
-    DRIVE = "gate-driver-core-drive-postlayout"
-    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
-    #: The writer's order, each file with the body its request names: the
-    #: two no-RC requests, then the RC pair derived from them.
-    WRITTEN = (
-        ("request-nominal.json", "body.spice"),
-        ("request-stretch.json", "body.spice"),
-        ("request-nominal-rc.json", "body-rc.spice"),
-        ("request-stretch-rc.json", "body-rc.spice"),
-    )
-
-    def _generate(self, slug: str) -> tuple[pathlib.Path, list, list]:
-        """Run ``slug``'s CLI in-process with the writer's builder and JSON
-        writer recording; return the ``klt/`` written to, the builds and the
-        writes.
-
-        The sandbox holds the CLI's script and the committed
-        ``testbench/tb.json`` at their real relative paths, so the CLI,
-        loaded from there, writes into the sandbox's ``klt/``.
-        ``harness.klt_drive.request`` -- the one builder every request goes
-        through -- and ``write_request`` are replaced for the CLI's run by
-        recorders that note each call and pass it on: each build as its
-        ``(netlist, stretch)``, each write as its ``(file name, netlist)``.
-        """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        klt = pathlib.Path(tmpdir.name) / slug / "klt"
-        tb_path = klt.parent / "testbench" / "tb.json"
-        tb_path.parent.mkdir(parents=True)
-        shutil.copy2(SIM / slug / "testbench" / "tb.json", tb_path)
-        klt.mkdir()
-        shutil.copy2(
-            SIM / slug / "klt" / "gen_requests.py", klt / "gen_requests.py"
-        )
-
-        klt_drive = _load_harness_klt_drive()
-        build, write = klt_drive.request, klt_drive.write_request
-        built, written = [], []
 
         def recording_request(netlist, tb, stretch, extra_measurements=()):
             built.append((netlist, stretch))
@@ -6734,45 +6753,72 @@ class PostlayoutDriveClisBuildEachTierOnce(unittest.TestCase):
             write(path, request)
 
         with mock.patch.object(
+            klt_drive, "manifest", edited_between_reads
+        ), mock.patch.object(
             klt_drive, "request", recording_request
         ), mock.patch.object(klt_drive, "write_request", recording_write):
             cli = _load_by_path(
                 klt / "gen_requests.py", "postlayout_drive_gen_for_test"
             )
             cli.main()
-        return cli.HERE, built, written
+        return cli.HERE, reads, built, written
 
-    def test_each_cli_builds_once_per_tier_and_writes_the_four_files_in_order(
+    def test_each_cli_reads_once_builds_each_tier_once_and_writes_in_order(
         self,
     ) -> None:
-        """Two builds per run, the no-RC body at each tier, then the four
-        committed requests in the writer's order, both CLIs."""
+        """One run per CLI: its manifest read once, from its own ``tb.json``
+        beside the ``klt/`` it hands the writer; one build per tier over the
+        no-RC body, nominal then stretch; then the four committed requests
+        in the writer's order.
+
+        The later revision lengthens the sweep, moves the probes and
+        tightens a bound, as an edit saved between two reads would. A CLI
+        that read its manifest a second time would hand the writer that
+        revision, so its requests must be the first revision throughout:
+        byte for byte the committed request, this being the committed
+        manifest. Each contract is checked on its own, so a failure names
+        the facet and the check that moved and leaves the others read.
+        """
         for slug in (self.DRIVE, self.UVLO):
             with self.subTest(facet=slug):
-                klt, built, written = self._generate(slug)
-                self.assertEqual(
-                    built,
-                    [("body.spice", False), ("body.spice", True)],
-                    f"{slug} must build one request per tier, over the no-RC "
-                    "body: nominal, then stretch. An RC request is its "
-                    "tier's request with the netlist path replaced, not a "
-                    "second assembly of the same manifest, grid, transient "
-                    "command and bounds",
-                )
-                self.assertEqual(
-                    written,
-                    list(self.WRITTEN),
-                    f"{slug} must write the two no-RC requests, then the RC "
-                    "pair derived from them, each over the body its name "
-                    "says",
-                )
+                klt, reads, built, written = self._generate(slug)
+                with self.subTest(facet=slug, check="manifest read once"):
+                    self.assertEqual(
+                        reads,
+                        [klt],
+                        f"{slug} must load its manifest once per run -- its "
+                        "own, the tb.json beside the klt/ it hands the "
+                        "writer; a second load can return a revision the "
+                        "probes never saw",
+                    )
+                with self.subTest(facet=slug, check="one build per tier"):
+                    self.assertEqual(
+                        built,
+                        [("body.spice", False), ("body.spice", True)],
+                        f"{slug} must build one request per tier, over the "
+                        "no-RC body: nominal, then stretch. An RC request is "
+                        "its tier's request with the netlist path replaced, "
+                        "not a second assembly of the same manifest, grid, "
+                        "transient command and bounds",
+                    )
+                with self.subTest(facet=slug, check="four writes in order"):
+                    self.assertEqual(
+                        written,
+                        list(self.WRITTEN),
+                        f"{slug} must write the two no-RC requests, then the "
+                        "RC pair derived from them, each over the body its "
+                        "name says",
+                    )
                 for name, _ in self.WRITTEN:
-                    with self.subTest(request=f"{slug}/klt/{name}"):
+                    with self.subTest(
+                        facet=slug, check="committed bytes", request=name
+                    ):
                         self.assertEqual(
                             (klt / name).read_bytes(),
                             (SIM / slug / "klt" / name).read_bytes(),
-                            "the once-per-tier writer must reproduce the "
-                            "committed request byte for byte",
+                            f"{slug}/klt/{name}: must be the first revision "
+                            "throughout -- probes, sweep duration and bounds "
+                            "alike -- byte for byte the committed request",
                         )
 
 
@@ -7094,6 +7140,170 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                     ],
                 )
         self.assertIsNone(next(modeled, None))
+
+
+class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
+    """The `klt pex` circuit body is the schematic deck's, rendered (#1057).
+
+    Until #1057 ``pex/body.spice`` was a second hand-kept copy of the item-5
+    body's stimulus -- the transient tolerance, the rail sources, the input
+    pulse, the reference load and the monitors -- with its two includes
+    swapped for the inlined PDK switches, the DUT wrapper and the ``xdut``
+    instance. An edit to the schematic deck's pulse moved item 5 and left the
+    item-7 comparison on the old stimulus, and the byte comparison held the
+    requests alone, so nothing could see it. ``pex/gen_pex_requests.py``
+    renders the body from ``../body.spice`` and the ``../design.ngspice`` it
+    names now, both staged in every sandbox (``SCRIPT_INPUTS``), and the byte
+    comparison holds the committed body to what it writes. What stays here
+    is what the committed bytes cannot show: that a scratch edit of either
+    source reaches the body with the single DUT include intact and the two
+    requests at their committed bytes, and that the generator refuses, before
+    it writes, a schematic body that has lost either source include or one
+    that would leave the PEX body with more than the one ``.include``
+    ``klt pex`` re-points.
+    """
+
+    #: The PEX generator and its directory, relative to ``sim/``.
+    GENERATOR = "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py"
+    PEX = "gate-driver-core-drive-with-uvlo/klt/pex"
+    BODY = f"{PEX}/body.spice"
+    #: The schematic deck's two files, relative to ``sim/``: the circuit body
+    #: the PEX body is rendered from, and the PDK switch include it names.
+    SOURCES = (
+        "gate-driver-core-drive-with-uvlo/klt/body.spice",
+        "gate-driver-core-drive-with-uvlo/klt/design.ngspice",
+    )
+    #: The schematic body's two includes, each of which the generator must
+    #: find exactly once.
+    SOURCE_INCLUDES = (
+        '.include "design.ngspice"',
+        '.include "../../../design/netlist/gate_driver_core.spice"',
+    )
+    #: The one include the PEX body carries in their place: the DUT wrapper.
+    DUT_INCLUDE = '.include "dut.spice"'
+    #: The issue's own scratch edits, (source relative to ``sim/``, committed
+    #: card, edited card): the input pulse's period, 700 ns -> 710 ns, and
+    #: one PDK switch.
+    EDITS = (
+        (
+            SOURCES[0],
+            "vpls pls 0 pulse(0 1 20n 1n 1n 300n 700n)",
+            "vpls pls 0 pulse(0 1 20n 1n 1n 300n 710n)",
+        ),
+        (SOURCES[1], ".param fnoicor=0", ".param fnoicor=1"),
+    )
+
+    @staticmethod
+    def _includes(text: str) -> list[str]:
+        """Return active include cards in deck order."""
+        return [
+            line
+            for line in text.splitlines()
+            if re.match(r"^\s*\.inc(?:lude)?(?:\s|$)", line, re.IGNORECASE)
+        ]
+
+    def test_a_scratch_pulse_and_switch_edit_reach_the_pex_body(self) -> None:
+        """Both source edits through the one generator run.
+
+        Each card is edited in its staged source and read back off the
+        written body on its own, then the whole body is held to the committed
+        one under exactly those two edits -- so the pulse, the switch and
+        nothing else moves. The body keeps its one ``.include``, the DUT
+        wrapper ``klt pex`` swaps, and the two requests, which name the body
+        and do not read it, keep their committed bytes.
+        """
+
+        def edit(sim: pathlib.Path) -> None:
+            for rel, committed, edited in self.EDITS:
+                staged = sim / rel
+                text = staged.read_text()
+                self.assertEqual(
+                    text.count(committed), 1, f"{rel}: {committed!r} exactly once"
+                )
+                staged.write_text(text.replace(committed, edited))
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        body = tmp / self.BODY
+        lines = body.read_text().splitlines()
+        for rel, committed, edited in self.EDITS:
+            with self.subTest(edit=rel):
+                self.assertIn(edited, lines)
+                self.assertNotIn(committed, lines)
+        expected = (SIM / self.BODY).read_text()
+        for _, committed, edited in self.EDITS:
+            self.assertEqual(expected.count(committed), 1, f"{committed!r}")
+            expected = expected.replace(committed, edited)
+        self.assertEqual(body.read_bytes(), expected.encode())
+        self.assertEqual(self._includes(body.read_text()), [self.DUT_INCLUDE])
+        for tier in ("nominal", "stretch"):
+            rel = f"{self.PEX}/request-{tier}.json"
+            with self.subTest(output=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+
+    def test_generation_refuses_a_missing_or_ambiguous_source_include(self) -> None:
+        for include in self.SOURCE_INCLUDES:
+            for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
+                with self.subTest(include=include, replacement=replacement):
+                    _, sim = self._sandbox()
+                    body = sim / self.SOURCES[0]
+                    text = body.read_text()
+                    self.assertEqual(text.count(include + "\n"), 1, include)
+                    body.write_text(text.replace(include + "\n", replacement))
+                    self._refused(sim, include)
+
+    def test_each_include_is_replaced_at_its_own_active_line(self) -> None:
+        switch, dut = self.SOURCE_INCLUDES
+        marker = ".param between_includes=1"
+
+        def edit(sim: pathlib.Path) -> None:
+            body = sim / self.SOURCES[0]
+            body.write_text(
+                body.read_text().replace(dut, f"{marker}\n* {switch}\n* {dut}\n{dut}")
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        body = (tmp / self.BODY).read_text()
+        self.assertLess(body.index(".param fnoicor=0"), body.index(marker))
+        self.assertIn(f"{marker}\n* {switch}\n* {dut}\n{self.DUT_INCLUDE}\nxdut ", body)
+
+    def test_generation_refuses_more_than_the_one_dut_include(self) -> None:
+        """A source that would leave the body a second ``.include`` stops
+        generation before a write, naming the cards it would carry.
+
+        Either source can bring one: a card added to the schematic body is
+        carried through, and an ``.include`` among the switch deck's active
+        cards is inlined -- both past their anchors, so only the rendered
+        body shows it.
+        """
+        for rel in self.SOURCES:
+            for directive in (".include", ".InC"):
+                with self.subTest(source=rel, directive=directive):
+                    scratch = f'{directive} "scratch.spice"'
+                    _, sim = self._sandbox()
+                    source = sim / rel
+                    source.write_text(source.read_text() + scratch + "\n")
+                    self._refused(sim, scratch)
+
+    def _refused(self, sim: pathlib.Path, named: str) -> None:
+        """The PEX generator fails, its stderr naming ``named``, and writes
+        neither a request nor the body."""
+        proc = _run_generator(sim, self.GENERATOR)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            f"{self.GENERATOR} accepted a body it must refuse:\n"
+            f"{proc.stdout}{proc.stderr}",
+        )
+        self.assertIn(named, proc.stderr)
+        self.assertEqual(
+            _written_requests(sim, self.PEX),
+            [],
+            "a refused generator must write nothing",
+        )
+        self.assertFalse(
+            (sim / self.BODY).exists(),
+            "a refused generator must write no body",
+        )
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
@@ -8213,34 +8423,6 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
                     exprs["dvc4"], "vecmax(abs(v(ANON295)-v(IN_DRV)))"
                 )
 
-    def test_generator_refuses_a_drifted_measure_expression(self):
-        """A mutated tb.json ``measure`` expression must fail generation (#606).
-
-        The committed requests restate the harness bench's nine ``measure``
-        expressions, but ``manifest()`` used to compare only the column
-        *names* (``list(tb["measure"])``), so mutating an expression (issue
-        #606's ``t_plh*1e9`` -> ``t_plh*1e6`` scratch check) left the
-        generator exiting 0 with byte-identical requests -- silent drift.
-        ``manifest()`` now compares the full ``measure`` map, and this pins
-        that the check actually fires.
-        """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp)
-        tb_path = tmp / self.SLUG / "testbench" / "tb.json"
-        tb = json.loads(tb_path.read_text())
-        tb["measure"]["t_plh_ns"] = "t_plh*1e6"
-        tb_path.write_text(json.dumps(tb, indent=2) + "\n")
-        proc = _run_generator(tmp, f"{self.SLUG}/klt/gen_requests.py")
-        self.assertNotEqual(
-            proc.returncode,
-            0,
-            "a drifted tb.json `measure` expression must fail generation, "
-            f"but gen_requests.py exited 0:\n{proc.stdout}\n{proc.stderr}",
-        )
-
-
 class OxideSafetyCliBuildsOnce(unittest.TestCase):
     """The oxide-safety postlayout CLI builds one request for both DUTs (#1063).
 
@@ -8398,6 +8580,13 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     moves its own column alone. A ratio must define exactly one quotient of
     two sampled values. Case-only edits to those sample names preserve both
     requests byte for byte.
+    Since #1077 the #606 refusal runs through the same sandbox: the whole
+    ``measure`` map is compared against the generator's ``COLUMNS`` before
+    a card is read or either request written, so a ``measure`` expression
+    edited in the manifest -- the rising delay's ``t_plh*1e9`` made
+    ``t_plh*1e6`` -- is held to the guard's own drift diagnostic and an
+    empty request listing, where the case used to accept any nonzero exit
+    and passed on an unrelated startup failure.
     """
 
     DUTS = ("norcx", "rc")
@@ -8851,6 +9040,35 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 for path in paths:
                     self.assertEqual(path.read_bytes(), b"previous request", path)
 
+    def _assert_edit_preserves_both_requests(
+        self, edit: Callable[[dict], None]
+    ) -> None:
+        """Stage ``edit``, run the generator, and hold both requests to their
+        committed bytes.
+
+        Issue #1081. The aggregate operand-order check and the six aggregate
+        spellings (#1046) and the two ratio operand casings (#1041) each
+        staged their edit in a sandbox, ran the generator and compared the
+        two emitted requests with their committed files, so a change to the
+        expected-output path or to the byte comparison had three places to
+        reach, and the operand-order check named neither request on failure.
+        Given ``edit``, a rewrite of the facet's ``tb.json`` as ``_sandbox``
+        takes it, this stages it, requires the generator to succeed, and
+        holds each of ``DUTS``' requests to its committed file byte for byte
+        under a ``subTest`` naming the request. Every call is a sandbox and
+        a generator run of its own, so each edit is still staged and
+        generated alone; an edit that moves an expression compares decoded
+        documents instead and keeps its own.
+        """
+        _, sim = self._sandbox((self.SLUG, edit))
+        self._generate_ok(sim, self.GENERATOR)
+        for dut in self.DUTS:
+            with self.subTest(request=dut):
+                request = self.KLT + f"/request-{dut}.json"
+                self.assertEqual(
+                    (sim / request).read_bytes(), (SIM / request).read_bytes()
+                )
+
     def test_aggregate_reads_its_operands_at_the_let(self) -> None:
         thinox = self.AGGREGATES[0][2]
         mq1 = "meas tran mq1 max dq1"
@@ -8859,11 +9077,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             self._restated(tb, mq1, ["let mq1 = 7", mq1])
             self._restated(tb, thinox, [thinox, "let mq1 = 7", "meas tran mq1 min dq1"])
 
-        _, sim = self._sandbox((self.SLUG, edit))
-        self._generate_ok(sim, self.GENERATOR)
-        for dut in self.DUTS:
-            path = self.KLT + f"/request-{dut}.json"
-            self.assertEqual((sim / path).read_bytes(), (SIM / path).read_bytes())
+        self._assert_edit_preserves_both_requests(edit)
 
     def test_aggregate_spelling_preserves_both_requests(self) -> None:
         thinox = self.AGGREGATES[0][2]
@@ -8878,14 +9092,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         ):
             with self.subTest(command=spelling):
                 edit = partial(self._restated, command=command, lines=[spelling])
-                _, sim = self._sandbox((self.SLUG, edit))
-                self._generate_ok(sim, self.GENERATOR)
-                for dut in self.DUTS:
-                    with self.subTest(request=dut):
-                        request = self.KLT + f"/request-{dut}.json"
-                        self.assertEqual(
-                            (sim / request).read_bytes(), (SIM / request).read_bytes()
-                        )
+                self._assert_edit_preserves_both_requests(edit)
 
     def test_an_edited_quotient_moves_its_own_column_alone(self) -> None:
         """The issue's reproduction: a ratio's ``let`` edited alone moves that
@@ -8917,14 +9124,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         ):
             with self.subTest(command=changed_case):
                 edit = partial(self._restated, command=command, lines=[changed_case])
-                _, sim = self._sandbox((self.SLUG, edit))
-                self._generate_ok(sim, self.GENERATOR)
-                for dut in self.DUTS:
-                    with self.subTest(request=dut):
-                        request = self.KLT + f"/request-{dut}.json"
-                        self.assertEqual(
-                            (sim / request).read_bytes(), (SIM / request).read_bytes()
-                        )
+                self._assert_edit_preserves_both_requests(edit)
 
     def test_invalid_ratio_definitions_preserve_both_requests(self) -> None:
         """A ratio ``let`` that is missing, doubled, empty, divides a sample
@@ -9085,6 +9285,54 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
+
+    def test_generator_refuses_a_drifted_measure_expression(self) -> None:
+        """A mutated tb.json ``measure`` expression must fail generation (#606).
+
+        The committed requests restate the harness bench's nine ``measure``
+        expressions, but ``manifest()`` used to compare only the column
+        *names* (``list(tb["measure"])``), so mutating an expression (issue
+        #606's ``t_plh*1e9`` -> ``t_plh*1e6`` scratch check) left the
+        generator exiting 0 with byte-identical requests -- silent drift.
+        ``manifest()`` now compares the full ``measure`` map, and this pins
+        that the check actually fires. The map is the first thing the CLI
+        reads, so the refusal is held to the guard's own drift diagnostic
+        for the edited column and an empty request listing -- not to a
+        nonzero exit alone, which an unrelated startup failure earns as
+        well. Until #1077 this case staged its own tree and accepted any
+        failure, so it stayed green with the sandboxed generator dying on
+        an import before it reached the guard.
+        """
+
+        def drift(tb) -> None:
+            """The edit: the rising delay's conversion, ``1e9`` -> ``1e6``."""
+            tb["measure"]["t_plh_ns"] = "t_plh*1e6"
+
+        _, sim = self._sandbox((self.SLUG, drift))
+        proc = _run_generator(sim, self.GENERATOR)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            "a drifted tb.json `measure` expression must fail generation, "
+            f"but gen_requests.py exited 0:\n{proc.stdout}\n{proc.stderr}",
+        )
+        self.assertIn(
+            "tb.json `measure` map drifted from the generator's COLUMNS",
+            proc.stderr,
+            "the refusal must come from the measure-map guard, not from an "
+            f"earlier failure:\n{proc.stdout}{proc.stderr}",
+        )
+        self.assertIn(
+            "('t_plh_ns', 't_plh*1e6')",
+            proc.stderr,
+            "the measure-map guard must name the edited column",
+        )
+        self.assertEqual(
+            _written_requests(sim, self.KLT),
+            [],
+            "the measure-map guard runs before either write, so a refused "
+            "generator must write nothing",
+        )
 
 
 class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):

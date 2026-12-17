@@ -632,7 +632,7 @@ def _render_table(
     summary: dict[str, Any], baseline: dict[str, Any] | None
 ) -> str:
     lines = [
-        "| Process | Logic / drive (V) | Falling / rising trip (V) | Lockout / OUT at 200 ns (V) | Source / sink peak (A) | Timing checks (10/50/90% rail-normalised) | Diagnosis |",
+        "| Process | Logic / drive (V) | Falling / rising trip (V) | Lockout / OUT at IN high (V) | Source / sink peak (A) | Timing checks (10/50/90% rail-normalised) | Diagnosis |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for case in summary["cases"]:
@@ -669,7 +669,7 @@ def _render_table(
             lines.append(
                 f"- `{case['process']}` {case['vsup_logic']:.2f}/{case['vsup_drv']:.2f} V: "
                 f"d_fall={d_fall:+.4f} mV, d_rise={d_rise:+.4f} mV, "
-                f"d_vout@200ns={d_vout:+.4f} mV, "
+                f"d_vout={d_vout:+.4f} mV, "
                 f"d_isrc={d_src:+.4f} mA, d_isnk={d_snk:+.4f} mA"
             )
     return "\n".join(lines) + "\n"

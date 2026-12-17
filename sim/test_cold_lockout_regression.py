@@ -301,9 +301,7 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
         self,
     ) -> None:
         mod = _load_module()
-        drive_main = json.loads(BASELINE_DRIVE_MAIN.read_text())
         drive_ss = json.loads(BASELINE_DRIVE_SS.read_text())
-        uvlo_trip = json.loads(BASELINE_UVLO_TRIP.read_text())
 
         for corner in drive_ss["corners"]:
             for meas in corner["measurements"]:
@@ -313,18 +311,13 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                     meas["value"] = 4.499
 
         with tempfile.TemporaryDirectory() as tmp:
-            p = pathlib.Path(tmp)
-            p_sf = p / "sf.json"
-            p_ss = p / "ss.json"
-            p_uvlo = p / "uvlo.json"
-            p_sf.write_text(json.dumps(drive_main))
+            p_ss = pathlib.Path(tmp) / "ss.json"
             p_ss.write_text(json.dumps(drive_ss))
-            p_uvlo.write_text(json.dumps(uvlo_trip))
 
             summary = mod.analyze_run(
-                drive_sf_path=p_sf,
+                drive_sf_path=BASELINE_DRIVE_MAIN,
                 drive_ss_path=p_ss,
-                uvlo_trip_path=p_uvlo,
+                uvlo_trip_path=BASELINE_UVLO_TRIP,
                 repo_root=REPO,
             )
             ss_low = next(c for c in summary["cases"] if c["process"] == "ss")
@@ -332,9 +325,7 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
 
     def test_flags_absent_timing_marked_as_pass(self) -> None:
         mod = _load_module()
-        drive_main = json.loads(BASELINE_DRIVE_MAIN.read_text())
-        drive_ss = copy.deepcopy(json.loads(BASELINE_DRIVE_SS.read_text()))
-        uvlo_trip = json.loads(BASELINE_UVLO_TRIP.read_text())
+        drive_ss = json.loads(BASELINE_DRIVE_SS.read_text())
 
         for corner in drive_ss["corners"]:
             for meas in corner["measurements"]:
@@ -342,18 +333,13 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                     meas["status"] = "pass"
 
         with tempfile.TemporaryDirectory() as tmp:
-            p = pathlib.Path(tmp)
-            p_sf = p / "sf.json"
-            p_ss = p / "ss.json"
-            p_uvlo = p / "uvlo.json"
-            p_sf.write_text(json.dumps(drive_main))
+            p_ss = pathlib.Path(tmp) / "ss.json"
             p_ss.write_text(json.dumps(drive_ss))
-            p_uvlo.write_text(json.dumps(uvlo_trip))
 
             summary = mod.analyze_run(
-                drive_sf_path=p_sf,
+                drive_sf_path=BASELINE_DRIVE_MAIN,
                 drive_ss_path=p_ss,
-                uvlo_trip_path=p_uvlo,
+                uvlo_trip_path=BASELINE_UVLO_TRIP,
                 repo_root=REPO,
             )
             ss_low = next(c for c in summary["cases"] if c["process"] == "ss")
@@ -362,54 +348,57 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
 
     def test_one_input_name_reaches_both_generation_and_reporting(self) -> None:
         mod = _load_module()
-        requests = (
-            (CORE_KLT / "request-nominal-main.json", "core-klt"),
-            (CORE_KLT / "request-nominal-ss-cold-low.json", "core-klt"),
-            (UVLO_KLT / "request-trip.json", "uvlo-klt"),
-        )
-        envelopes = (
-            ("drive_sf", REPLAY_DRIVE_SF),
-            ("drive_ss", REPLAY_DRIVE_SS),
-            ("uvlo_trip", REPLAY_UVLO_TRIP),
-        )
-        for attribute, old, new in (
-            ("LOCKOUT_PROBE", "uvlo_lockout_at_in_high", "scratch_lockout_v"),
-            ("VOUT_PROBE", "uvlo_vout_at_in_high_v", "scratch_vout_v"),
-            ("FALLING_TRIP_ROW", "falling_trip_v", "scratch_falling_v"),
-            ("RISING_TRIP_ROW", "rising_trip_v", "scratch_rising_v"),
-            ("HYSTERESIS_ROW", "hysteresis_v", "scratch_hysteresis_v"),
+        requests = {
+            "drive": (
+                (CORE_KLT / "request-nominal-main.json", "core-klt"),
+                (CORE_KLT / "request-nominal-ss-cold-low.json", "core-klt"),
+            ),
+            "uvlo": ((UVLO_KLT / "request-trip.json", "uvlo-klt"),),
+        }
+        envelopes = {
+            "drive": (("drive_sf", REPLAY_DRIVE_SF), ("drive_ss", REPLAY_DRIVE_SS)),
+            "uvlo": (("uvlo_trip", REPLAY_UVLO_TRIP),),
+        }
+        for attribute, old, new, group in (
+            ("LOCKOUT_PROBE", "uvlo_lockout_at_in_high", "scratch_lockout_v", "drive"),
+            ("VOUT_PROBE", "uvlo_vout_at_in_high_v", "scratch_vout_v", "drive"),
+            ("FALLING_TRIP_ROW", "falling_trip_v", "scratch_falling_v", "uvlo"),
+            ("RISING_TRIP_ROW", "rising_trip_v", "scratch_rising_v", "uvlo"),
+            ("HYSTERESIS_ROW", "hysteresis_v", "scratch_hysteresis_v", "uvlo"),
         ):
             with self.subTest(name=old), tempfile.TemporaryDirectory() as tmp:
                 root = pathlib.Path(tmp)
-                scratch = {
-                    "core-klt": root / "core-klt",
-                    "uvlo-klt": root / "uvlo-klt",
+                request_dirs = {"core-klt": CORE_KLT, "uvlo-klt": UVLO_KLT}
+                envelope_paths = {
+                    "drive_sf": REPLAY_DRIVE_SF,
+                    "drive_ss": REPLAY_DRIVE_SS,
+                    "uvlo_trip": REPLAY_UVLO_TRIP,
                 }
-                for directory in scratch.values():
-                    directory.mkdir()
-                for source, slot in requests:
+                for source, slot in requests[group]:
+                    directory = root / slot
+                    directory.mkdir(exist_ok=True)
+                    request_dirs[slot] = directory
                     payload = json.loads(source.read_text())
-                    (scratch[slot] / source.name).write_text(
+                    (directory / source.name).write_text(
                         json.dumps(_rename_measurement(payload, old, new))
                     )
-                paths: dict[str, pathlib.Path] = {}
-                for slot, source in envelopes:
-                    paths[slot] = root / f"{slot}.json"
+                for slot, source in envelopes[group]:
+                    envelope_paths[slot] = root / f"{slot}.json"
                     payload = json.loads(source.read_text())
                     for corner in _rename_measurement(payload, old, new)["corners"]:
                         _rename_measurement(corner, old, new)
-                    paths[slot].write_text(json.dumps(payload))
+                    envelope_paths[slot].write_text(json.dumps(payload))
 
                 with mock.patch.object(mod, attribute, new):
                     mod.generate(
                         root / "out",
-                        core_klt=scratch["core-klt"],
-                        uvlo_klt=scratch["uvlo-klt"],
+                        core_klt=request_dirs["core-klt"],
+                        uvlo_klt=request_dirs["uvlo-klt"],
                     )
                     summary = mod.analyze_run(
-                        drive_sf_path=paths["drive_sf"],
-                        drive_ss_path=paths["drive_ss"],
-                        uvlo_trip_path=paths["uvlo_trip"],
+                        drive_sf_path=envelope_paths["drive_sf"],
+                        drive_ss_path=envelope_paths["drive_ss"],
+                        uvlo_trip_path=envelope_paths["uvlo_trip"],
                         repo_root=REPO,
                     )
 
@@ -653,8 +642,25 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
         deltas = [line for line in proc.stdout.splitlines() if line.startswith("- `")]
         self.assertEqual(len(deltas), 3, proc.stdout)
         for line in deltas:
-            for field in ("d_fall", "d_rise", "d_vout@200ns", "d_isrc", "d_isnk"):
+            for field in ("d_fall", "d_rise", "d_vout", "d_isrc", "d_isnk"):
                 self.assertIn(f"{field}=+0.0000 ", line)
+
+    def test_markdown_probe_labels_name_the_in_high_measurements(self) -> None:
+        proc = _run_report(
+            **{
+                "baseline-drive-main": REPLAY_DRIVE_SF,
+                "baseline-drive-ss": REPLAY_DRIVE_SS,
+                "baseline-uvlo-trip": REPLAY_UVLO_TRIP,
+            }
+        )
+        self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+        self.assertIn("| Lockout / OUT at IN high (V) |", proc.stdout.splitlines()[0])
+        self.assertNotIn("200 ns", proc.stdout)
+        self.assertNotIn("200ns", proc.stdout)
+        deltas = [line for line in proc.stdout.splitlines() if line.startswith("- `")]
+        self.assertEqual(len(deltas), 3, proc.stdout)
+        for line in deltas:
+            self.assertIn("d_vout=+0.0000 ", line)
 
     def test_committed_baseline_and_replay_envelopes_match_live_closure(
         self,
