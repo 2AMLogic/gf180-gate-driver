@@ -5677,29 +5677,41 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
                         )
 
     def test_a_respelled_extremum_yields_the_requests_spelling(self) -> None:
-        """The manifest's whitespace and case are not the request's.
-
-        The local harness evaluates ``measure`` as written, so a respelled
-        expression -- the reduction upper-cased, whitespace inside both
-        parenthesis pairs -- sweeps the same waveform as the committed one.
-        The request carries the translation in its own spelling and nothing
-        of the manifest's: regenerated, the four requests are the committed
-        bytes.
+        """Case and horizontal spacing leave the waveform unchanged, so each
+        facet regenerates the committed bytes.
         """
 
         def respell(tb):
-            tb["measure"]["vout_max_v"] = "Maximum( v( OUT ) )"
+            tb["measure"]["vout_max_v"] = "\tMaximum\t( v( OUT ) ) "
 
-        _, sim = self._sandbox((self.DRIVE, respell))
-        self._generate_ok(sim, self.GENERATORS[self.DRIVE])
-        for tier in self.TIERS:
-            for suffix in self.SUFFIXES:
-                name = f"request-{tier}{suffix}.json"
-                with self.subTest(request=name):
-                    self.assertEqual(
-                        (sim / self.DRIVE / "klt" / name).read_bytes(),
-                        (SIM / self.DRIVE / "klt" / name).read_bytes(),
-                    )
+        for slug, script in self.GENERATORS.items():
+            with self.subTest(facet=slug):
+                _, sim = self._sandbox((slug, respell))
+                self._generate_ok(sim, script)
+                for tier in self.TIERS:
+                    for suffix in self.SUFFIXES:
+                        name = f"request-{tier}{suffix}.json"
+                        with self.subTest(request=name):
+                            self.assertEqual(
+                                (sim / slug / "klt" / name).read_bytes(),
+                                (SIM / slug / "klt" / name).read_bytes(),
+                            )
+
+    def test_dotted_node_yields_one_voltage_operand(self) -> None:
+        def use_dotted_node(tb):
+            tb["measure"]["n1_max_v"] = "maximum(v(net.1))"
+            tb["measure"]["n1_min_v"] = "minimum(v(net.1))"
+
+        for slug, script in self.GENERATORS.items():
+            with self.subTest(facet=slug):
+                _, sim = self._sandbox((slug, use_dotted_node))
+                self._generate_ok(sim, script)
+                for tier in self.TIERS:
+                    for suffix in self.SUFFIXES:
+                        with self.subTest(tier=tier, suffix=suffix):
+                            rows = self._rows(sim, slug, tier, suffix)
+                            self.assertEqual(rows["n1_max_v"]["expr"], "vecmax(v(net.1))")
+                            self.assertEqual(rows["n1_min_v"]["expr"], "vecmin(v(net.1))")
 
     def test_generation_refuses_an_untranslatable_extremum_expression(
         self,
@@ -5733,6 +5745,15 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         def a_meas_label(tb):
             tb["measure"]["indrv_max_v"] = "vout_hi"
 
+        def embedded_newline(tb):
+            tb["measure"]["vout_max_v"] = "maximum(v(\nOUT))"
+
+        def trailing_newline(tb):
+            tb["measure"]["vout_max_v"] = "maximum(v(OUT))\n"
+
+        def leading_dot(tb):
+            tb["measure"]["vout_max_v"] = "maximum(v(.net))"
+
         for case, edit, row in (
             ("missing", missing, "n1_max_v"),
             ("maximum_as_minimum", maximum_as_minimum, "n1_max_v"),
@@ -5740,6 +5761,9 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
             ("two_nodes", two_nodes, "vout_max_v"),
             ("a_current", a_current, "vin_max_v"),
             ("a_meas_label", a_meas_label, "indrv_max_v"),
+            ("embedded_newline", embedded_newline, "vout_max_v"),
+            ("trailing_newline", trailing_newline, "vout_max_v"),
+            ("leading_dot", leading_dot, "vout_max_v"),
         ):
             for slug in (self.DRIVE, self.UVLO):
                 with self.subTest(case=case, facet=slug):

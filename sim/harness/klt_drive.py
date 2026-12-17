@@ -378,12 +378,12 @@ def pex_measurements(probes):
 _EXTREMUM_NODES = ("vout", "vin", "indrv", "n1", "n2", "n3", "n4", "n5")
 _EXTREMUM_SIDES = (("max", "maximum"), ("min", "minimum"))
 _VEC = {"maximum": "vecmax", "minimum": "vecmin"}
-# The one manifest form a request can carry: a single node's voltage under
-# one reduction, the whole expression. Read without regard to case or to
-# whitespace inside either parenthesis pair -- forms the local sweep
-# evaluates alike; the node is carried as written.
+# Match one single-line voltage reduction, allowing horizontal whitespace
+# around tokens. Preserve the node's spelling, including hierarchical dots.
 _EXTREMUM = re.compile(
-    r"(maximum|minimum)\(\s*v\s*\(\s*(\w+)\s*\)\s*\)", re.IGNORECASE
+    r"[ \t]*(maximum|minimum)[ \t]*\([ \t]*v[ \t]*"
+    r"\([ \t]*(\w[\w.]*)[ \t]*\)[ \t]*\)[ \t]*",
+    re.IGNORECASE,
 )
 
 
