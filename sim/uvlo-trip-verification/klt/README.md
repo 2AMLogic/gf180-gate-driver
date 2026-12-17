@@ -44,7 +44,7 @@ read back off a sandbox whose step sizes were edited, with every other field
 and the twelve startup and two rail requests held — the same arguments the
 test reads off `../run_uvlo_trip.py`'s two decks; since issue #993 that the
 response stop is one number there, `RESPONSE_STOP_S`, which
-`RESPONSE_TRAN_ARGS` carries in nanoseconds and `../run_uvlo_trip.py`'s
+`response_tran_args()` renders in nanoseconds and `../run_uvlo_trip.py`'s
 response deck ends its low hold at in seconds: with the stop moved to 2500 ns
 the deck's endpoint, its `tran` line and the response request move together
 and nothing else in any of them does; and since issue #809 that
