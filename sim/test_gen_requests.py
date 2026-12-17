@@ -457,8 +457,9 @@ lifecycle around an edit each appends to a mirrored harness module before
 the launch. ``_run_in_sandbox`` is module-level now and takes that edit as a
 callback, so cleanup, script isolation and failure reporting have one
 implementation; the trip and reference-study CLIs still run in separate
-mirrors, and ``UvloRailRequestsTakeTheHarnessRailStimulus`` (#766) keeps its
-own fixture, whose missing-stretch refusal case needs the unchecked exit.
+mirrors, and ``UvloRailRequestsTakeTheHarnessRailStimulus`` (#766) kept its
+own fixture, whose missing-stretch refusal case needs the unchecked exit,
+until #1137.
 
 Issue #875 made the isolation check's bare tree the one run of the attribution
 CLI. Since #792 ``test_attribution_changes_only_the_dut_at_the_stretch_corner``
@@ -1295,6 +1296,22 @@ row's trigger clause alone moved, each restating request's ``analysis``
 alone moved, every other field as committed -- and the six-request count
 stay the tests' own.
 
+Issue #1137 stood the drive-rail regressions (#766) on the sandbox helpers
+too. ``UvloRailRequestsTakeTheHarnessRailStimulus`` kept a fixture of its
+own -- a temporary tree mirroring the harness and the trip generator, the
+``vdrv`` rail of its ``corners.py`` rebuilt by name -- for both of its
+runs, and its passing case then repeated the exit check, the tracked-set
+comparison and the byte comparison of the two supply-free requests, so a
+change to how a generator is staged, launched or compared had one more
+place to move. The by-name override (#856) is a ``_run_in_sandbox`` edit
+now: the passing case hands it to ``_regenerate_under_edit`` with the two
+rail requests as the ones it moves, and the refusal case stages the
+generator alone through ``_stage_generator`` and launches it for the
+unchecked exit. What the tests read back -- the stimulus and the limits
+off the two rail documents, the whole document with its committed axis
+restored, the diagnostic and the empty listing -- stays theirs, and the
+two runs stay in sandboxes of their own.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1798,6 +1815,17 @@ def _regenerate_under_edit(
     copies, and are this helper's now too. What those tests read back off
     their documents -- a ``.meas`` trigger clause, an ``analysis`` -- and
     the step-size test's six-request count stay their own.
+
+    Issue #1137. The drive-rail edit (#766's
+    ``UvloRailRequestsTakeTheHarnessRailStimulus``) ran the same sequence
+    for the sign-off directory -- the staged tree, the launch, the tracked
+    set and the byte comparison of the two supply-free requests -- as one
+    more copy, and is this helper's now too, under the by-name ``vdrv``
+    override of its mirrored ``corners.py``. What the test reads back off
+    the two rail documents -- the stimulus axis and the limits, then the
+    whole document with its committed axis restored -- stays its own, and
+    the missing-stretch refusal keeps its own launch, for an exit this
+    helper would not accept.
 
     Given ``edit``, a ``_run_in_sandbox`` input, and ``moved``, the names
     of the requests the edit is expected to move, this launches the
@@ -3629,6 +3657,15 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
     and reads the stimulus back off the two rail requests -- with the limits
     and the supply-free trip and response requests held where the committed
     bytes have them -- and removes the stretch point to see generation refuse.
+
+    Issue #1137: the passing case's tree, launch, tracked-set check and byte
+    comparison of the supply-free requests are ``_regenerate_under_edit``'s
+    (#1067), with the by-name ``vdrv`` override (#856) as its edit; the
+    refusal case stages the generator alone through ``_stage_generator``
+    (#1086) and launches it for the unchecked exit. What each test reads
+    back -- the stimulus and the limits off the two rail documents, the
+    diagnostic, the empty listing -- stays the test's own, and the two runs
+    stay in sandboxes of their own.
     """
 
     GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
@@ -3639,12 +3676,10 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         ("request-rail-nominal.json", {"vsup_drv": [4.4, 5.0, 5.6]}, {"min": 4.5, "max": 5.5}),
         ("request-rail-stretch.json", {"vsup_drv": [6.1]}, {"min": 6.0, "max": 6.0}),
     )
-    TRANSIENTS = ("request-trip.json", "request-response.json")
 
-    def _sandbox(self, **vdrv_fields) -> pathlib.Path:
-        """A mirror of sim/ holding the harness and the UVLO generator alone,
-        with the ``vdrv`` rail of its ``harness/corners.py`` carrying
-        ``vdrv_fields``.
+    def _override_vdrv(self, **vdrv_fields) -> Callable[[pathlib.Path], None]:
+        """An ``_run_in_sandbox`` ``edit``: the ``vdrv`` rail of the sandbox's
+        ``harness/corners.py`` carrying ``vdrv_fields``.
 
         The override is appended to the mirrored module, as
         ``UvloTransientArgumentsHaveOneDefinition`` appends its step sizes
@@ -3653,52 +3688,54 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         sandbox copy is edited without regard to how the module spells,
         formats or annotates the rail, and keeps the fields not named here.
         """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, (self.GENERATOR,))
-        corners = tmp / "harness" / "corners.py"
         fields = ", ".join(f"{name}={value!r}" for name, value in vdrv_fields.items())
-        corners.write_text(
-            corners.read_text()
-            + "\nimport dataclasses\n"
-            "\nDEFAULT_RAILS = tuple(\n"
-            f"    dataclasses.replace(rail, {fields}) if rail.name == 'vdrv' else rail\n"
-            "    for rail in DEFAULT_RAILS\n"
-            ")\n"
-        )
-        return tmp
+
+        def override(tmp: pathlib.Path) -> None:
+            corners = tmp / "harness" / "corners.py"
+            corners.write_text(
+                corners.read_text()
+                + "\nimport dataclasses\n"
+                "\nDEFAULT_RAILS = tuple(\n"
+                f"    dataclasses.replace(rail, {fields}) if rail.name == 'vdrv' else rail\n"
+                "    for rail in DEFAULT_RAILS\n"
+                ")\n"
+            )
+
+        return override
 
     def test_a_harness_rail_edit_moves_the_stimulus_and_only_the_stimulus(self) -> None:
         # A +/-12 % vdrv and a 6.1 V stretch point: both leave Sec.3's band at
         # the top end, so the grading limits must not follow them.
-        tmp = self._sandbox(tolerance=0.12, extra_v=(6.1,))
-        proc = _run_generator(tmp, self.GENERATOR)
-        self.assertEqual(
-            proc.returncode, 0, f"failed to run:\n{proc.stdout}\n{proc.stderr}"
+        documents = _regenerate_under_edit(
+            self,
+            self.GENERATOR,
+            self.DIRECTORY,
+            self._override_vdrv(tolerance=0.12, extra_v=(6.1,)),
+            tuple(name for name, _, _ in self.RAIL_REQUESTS),
         )
-        klt = tmp / self.DIRECTORY
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         for name, supply, limits in self.RAIL_REQUESTS:
-            request = json.loads((klt / name).read_text())
-            committed = json.loads((UVLO_KLT / name).read_text())
+            committed, regenerated = documents[name]
             with self.subTest(request=name):
-                self.assertEqual(request["corners"]["supply_v"], supply)
-                self.assertEqual(request["measurements"][0]["limits"], limits)
+                self.assertEqual(regenerated["corners"]["supply_v"], supply)
+                self.assertEqual(regenerated["measurements"][0]["limits"], limits)
                 # Nothing else moved: but for the stimulus axis, the request
                 # is its committed bytes.
-                request["corners"]["supply_v"] = committed["corners"]["supply_v"]
-                self.assertEqual(request, committed)
-        # The supply-free trip and response requests do not move at all.
-        for name in self.TRANSIENTS:
-            with self.subTest(request=name):
-                self.assertEqual((klt / name).read_bytes(), (UVLO_KLT / name).read_bytes())
+                self.assertEqual(
+                    {
+                        **regenerated,
+                        "corners": {
+                            **regenerated["corners"],
+                            "supply_v": committed["corners"]["supply_v"],
+                        },
+                    },
+                    committed,
+                )
 
     def test_a_rail_without_a_stretch_point_fails_generation_before_a_write(self) -> None:
         """No ``extra_v``: no stretch voltage to assert, so the generator says
         so rather than emitting a stretch request with an empty axis."""
-        tmp = self._sandbox(extra_v=())
+        tmp = _stage_generator(self, self.GENERATOR)
+        self._override_vdrv(extra_v=())(tmp)
         proc = _run_generator(tmp, self.GENERATOR)
         self.assertNotEqual(
             proc.returncode,
