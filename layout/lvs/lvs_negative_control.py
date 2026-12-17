@@ -15,6 +15,14 @@ device rather than pattern-matching a summary.  The expected count is read
 off the reference itself rather than written down here, so this control keeps
 stating "one fewer than whatever the schematic has" as the design changes.
 
+The comparison is shared, not copied: the control calls
+``run_lvs.run_lvs_comparison`` -- the function that writes the ``klt lvs``
+request, runs the command with its accepted exit codes and stores the report
+for the runner's own CLI -- with the ``klt`` it resolved and the perturbed
+reference, and grades the record that function returns once the report is
+stored (issue #1022). The two entry points therefore cannot run different
+comparison commands, request serializations or exit-code contracts.
+
 The perturbed reference is written under ``layout/build/`` (git-ignored
 generator scratch, ``layout/README.md``); the **report** is committed under
 ``layout/lvs/reports/negative-control/`` -- logically; the bytes are stored in
@@ -32,7 +40,6 @@ sibling ``status: match`` report until explained.
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path
@@ -103,30 +110,28 @@ def main() -> int:
     bench = "layout-lvs-negative-control"
     record_id = signoff_store.new_record_id(REPO_ROOT, bench, REPORTS_DIR)
     stage = signoff_store.stage_dir(REPO_ROOT, bench, record_id)
-    request = run_lvs.build_request(
-        gds_path=GDS, reports_dir=stage, reference=PERTURBED, deck=DECK, top=TOP)
-    request_path = stage / f"{record_id}.lvs-request.json"
-    request_path.write_text(json.dumps(request, indent=2) + "\n")
-    request_arg = str(request_path.relative_to(REPO_ROOT))
-
-    # exit 0 (match) and exit 3 (mismatch) are both successful runs.
     try:
-        report = klt_report.run_klt_report(
-            REPO_ROOT, [klt, "lvs", request_arg], ok_codes=(0, 3)
+        record = run_lvs.run_lvs_comparison(
+            klt,
+            stage=stage,
+            record_id=record_id,
+            gds_path=GDS,
+            reference=PERTURBED,
+            deck=DECK,
+            top=TOP,
+            bench=bench,
+            reports_dir=REPORTS_DIR,
+            store_envelope=True,
         )
     except klt_report.KltRunError:
         return 1
-    manifest, _json_path = signoff_store.store_report(
-        report, stage=stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
-        reports_dir=REPORTS_DIR, suffix="lvs", store_envelope=True,
-    )
 
-    payload = report.payload
+    payload = record.payload
     print(f"record id      : {record_id}")
     print(f"dropped device : {DROPPED_DEVICE} (1 of {total + 1} reference cards)")
     print(f"status         : {payload['status']}")
     print(f"mismatch_count : {payload['mismatch_count']}")
-    print(f"manifest       : {manifest.relative_to(REPO_ROOT)}")
+    print(f"manifest       : {record.manifest.relative_to(REPO_ROOT)}")
 
     failures = []
     if payload["status"] != "mismatch":
