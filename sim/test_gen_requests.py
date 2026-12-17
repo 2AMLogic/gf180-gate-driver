@@ -8662,34 +8662,6 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
                     exprs["dvc4"], "vecmax(abs(v(ANON295)-v(IN_DRV)))"
                 )
 
-    def test_generator_refuses_a_drifted_measure_expression(self):
-        """A mutated tb.json ``measure`` expression must fail generation (#606).
-
-        The committed requests restate the harness bench's nine ``measure``
-        expressions, but ``manifest()`` used to compare only the column
-        *names* (``list(tb["measure"])``), so mutating an expression (issue
-        #606's ``t_plh*1e9`` -> ``t_plh*1e6`` scratch check) left the
-        generator exiting 0 with byte-identical requests -- silent drift.
-        ``manifest()`` now compares the full ``measure`` map, and this pins
-        that the check actually fires.
-        """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp)
-        tb_path = tmp / self.SLUG / "testbench" / "tb.json"
-        tb = json.loads(tb_path.read_text())
-        tb["measure"]["t_plh_ns"] = "t_plh*1e6"
-        tb_path.write_text(json.dumps(tb, indent=2) + "\n")
-        proc = _run_generator(tmp, f"{self.SLUG}/klt/gen_requests.py")
-        self.assertNotEqual(
-            proc.returncode,
-            0,
-            "a drifted tb.json `measure` expression must fail generation, "
-            f"but gen_requests.py exited 0:\n{proc.stdout}\n{proc.stderr}",
-        )
-
-
 class OxideSafetyCliBuildsOnce(unittest.TestCase):
     """The oxide-safety postlayout CLI builds one request for both DUTs (#1063).
 
@@ -8847,6 +8819,13 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     moves its own column alone. A ratio must define exactly one quotient of
     two sampled values. Case-only edits to those sample names preserve both
     requests byte for byte.
+    Since #1077 the #606 refusal runs through the same sandbox: the whole
+    ``measure`` map is compared against the generator's ``COLUMNS`` before
+    a card is read or either request written, so a ``measure`` expression
+    edited in the manifest -- the rising delay's ``t_plh*1e9`` made
+    ``t_plh*1e6`` -- is held to the guard's own drift diagnostic and an
+    empty request listing, where the case used to accept any nonzero exit
+    and passed on an unrelated startup failure.
     """
 
     DUTS = ("norcx", "rc")
@@ -9534,6 +9513,54 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
+
+    def test_generator_refuses_a_drifted_measure_expression(self) -> None:
+        """A mutated tb.json ``measure`` expression must fail generation (#606).
+
+        The committed requests restate the harness bench's nine ``measure``
+        expressions, but ``manifest()`` used to compare only the column
+        *names* (``list(tb["measure"])``), so mutating an expression (issue
+        #606's ``t_plh*1e9`` -> ``t_plh*1e6`` scratch check) left the
+        generator exiting 0 with byte-identical requests -- silent drift.
+        ``manifest()`` now compares the full ``measure`` map, and this pins
+        that the check actually fires. The map is the first thing the CLI
+        reads, so the refusal is held to the guard's own drift diagnostic
+        for the edited column and an empty request listing -- not to a
+        nonzero exit alone, which an unrelated startup failure earns as
+        well. Until #1077 this case staged its own tree and accepted any
+        failure, so it stayed green with the sandboxed generator dying on
+        an import before it reached the guard.
+        """
+
+        def drift(tb) -> None:
+            """The edit: the rising delay's conversion, ``1e9`` -> ``1e6``."""
+            tb["measure"]["t_plh_ns"] = "t_plh*1e6"
+
+        _, sim = self._sandbox((self.SLUG, drift))
+        proc = _run_generator(sim, self.GENERATOR)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            "a drifted tb.json `measure` expression must fail generation, "
+            f"but gen_requests.py exited 0:\n{proc.stdout}\n{proc.stderr}",
+        )
+        self.assertIn(
+            "tb.json `measure` map drifted from the generator's COLUMNS",
+            proc.stderr,
+            "the refusal must come from the measure-map guard, not from an "
+            f"earlier failure:\n{proc.stdout}{proc.stderr}",
+        )
+        self.assertIn(
+            "('t_plh_ns', 't_plh*1e6')",
+            proc.stderr,
+            "the measure-map guard must name the edited column",
+        )
+        self.assertEqual(
+            _written_requests(sim, self.KLT),
+            [],
+            "the measure-map guard runs before either write, so a refused "
+            "generator must write nothing",
+        )
 
 
 class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
