@@ -3902,17 +3902,13 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
                 {"kind": "tran", "args": f"100n {self.PATCHED}"},
             )
             self.assertEqual(_window_ends(after), [self.PATCHED] * 2)
-            original_stop = before["analysis"]["args"].split()[1]
-            expected_measurements = [
-                {
-                    **row,
-                    "spice": row["spice"].replace(
-                        f" TO={original_stop}", f" TO={self.PATCHED}"
-                    ),
-                }
-                for row in before["measurements"]
-            ]
-            self.assertEqual(after["measurements"], expected_measurements)
+            self.assertEqual(
+                after["measurements"],
+                [
+                    _rewindowed(row, None, self.PATCHED)
+                    for row in before["measurements"]
+                ],
+            )
             self.assertEqual(
                 {
                     **after,
@@ -4033,14 +4029,16 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
                 f"{name} did not follow the hold window's edit "
                 f"({self.COMMITTED_END} -> {self.PATCHED_END})",
             )
-        expected_measurements = [
-            {
-                **row,
-                "spice": row["spice"].replace(self.COMMITTED_END, self.PATCHED_END),
-            }
-            for row in before["measurements"]
-        ]
-        self.assertEqual(request["measurements"], expected_measurements)
+        stop = self.PATCHED_END.removeprefix("TO=")
+        self.assertEqual(
+            request["measurements"],
+            [
+                _rewindowed(row, None, stop)
+                if row["name"] in (self.GRADED, self.REPORTED)
+                else row
+                for row in before["measurements"]
+            ],
+        )
         self.assertEqual({**request, "measurements": before["measurements"]}, before)
 
 
@@ -4219,17 +4217,11 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
             request["analysis"],
             {"kind": "tran", "args": f"{self.STEP} {self.PATCHED}"},
         )
-        original_stop = before["analysis"]["args"].split()[1]
         recovery = self._recovery(request)
         self.assertEqual(_window_ends({"measurements": [recovery]}), [self.PATCHED])
         self.assertEqual(
             recovery,
-            {
-                **self._recovery(before),
-                "spice": self._recovery(before)["spice"].replace(
-                    f" TO={original_stop}", f" TO={self.PATCHED}"
-                ),
-            },
+            _rewindowed(self._recovery(before), None, self.PATCHED),
         )
         # The hold probes and the re-release crossing carry no stop:
         # their rows keep their bytes.
@@ -4448,25 +4440,21 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         with it (#972), the start moves every windowed row's ``FROM=``
         alone. Each row keeps its name, unit and limits."""
         step, stop = before["analysis"]["args"].split()
-        moved = None
+        start = end = None
         if edited == self.STEP:
             step = patched
         elif edited == self.STOP:
-            moved = (f" TO={stop}", f" TO={patched}")
+            end = patched
             stop = patched
         else:
-            (start,) = set(_window_starts(before))
-            moved = (f" FROM={start}", f" FROM={patched}")
-
-        def replayed(row: dict) -> dict:
-            if moved is None:
-                return row
-            return {**row, "spice": row["spice"].replace(*moved)}
+            start = patched
 
         return {
             **before,
             "analysis": {"kind": "tran", "args": f"{step} {stop}"},
-            "measurements": [replayed(row) for row in before["measurements"]],
+            "measurements": [
+                _rewindowed(row, start, end) for row in before["measurements"]
+            ],
         }
 
     def test_a_shared_timing_edit_moves_all_three_holds(self) -> None:
