@@ -1152,6 +1152,21 @@ and an unavailable sibling no longer keeps those 16 methods from their CLI.
 The manifest edits, the fresh sandboxes and every assertion are as they
 were.
 
+Issue #1089 took the startup parity checks' inputs off the index. The four
+classes that read the committed startup requests --
+``StartupRequestsShareTheirMeasurementDefinitions``,
+``StartupMeasurementsCarryOneName``,
+``StartupReleaseCrossingsShareOneDefinition`` and
+``StartupRequestsAreNamedForTheirDecks`` -- each globbed the study's
+``klt/`` for ``request-startup-*.json``, so an untracked scratch request
+dropped beside the committed twelve was counted as a thirteenth input and
+failed all four, while the byte comparison already read its expected set
+from the index. ``_tracked_startup_requests`` is the one selector now: the
+tracked requests filed under the study directory with the
+``request-startup-`` prefix, as working-tree paths in the glob's order.
+Each check keeps its assertions, the twelve-request count included, so a
+scratch request staged rather than merely left untracked still fails them.
+
 Issue #1105 took the sibling inputs out of those sandboxes too.
 ``SCRIPT_INPUTS`` was one flat list that ``_mirror_generators`` copied whole
 beside whichever generators it was asked for, however few: the oxide-safety
@@ -1354,6 +1369,27 @@ def _tracked_requests() -> dict[str, list[str]]:
         if path.name.startswith("request-") and path.name.endswith(".json"):
             tracked.setdefault(path.parent.as_posix(), []).append(rel)
     return {directory: sorted(files) for directory, files in tracked.items()}
+
+
+def _tracked_startup_requests() -> list[pathlib.Path]:
+    """The tracked startup requests, as working-tree paths in sorted order.
+
+    Issue #1089: the startup parity checks each globbed ``STARTUP_KLT`` for
+    ``request-startup-*.json``, so an untracked scratch request beside the
+    committed twelve was counted as a thirteenth input and failed them. The
+    byte comparison takes its expected set from the index
+    (``_tracked_requests``); this takes the same listing, keeps the study
+    directory's entries with the ``request-startup-`` prefix, and returns
+    each as the path of the working-tree file the checks read. Only which
+    files are read: what a check holds them to, the twelve-count included,
+    stays the check's own.
+    """
+    directory = STARTUP_KLT.relative_to(SIM).as_posix()
+    return [
+        SIM / rel
+        for rel in _tracked_requests()[directory]
+        if pathlib.Path(rel).name.startswith("request-startup-")
+    ]
 
 
 def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
@@ -3890,7 +3926,7 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
         cls.levels = _load_harness_uvlo_levels()
         cls.startup = {
             path.name: json.loads(path.read_text())
-            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+            for path in _tracked_startup_requests()
         }
 
     def _rows_named(self, name: str) -> dict[str, list[dict]]:
@@ -4780,7 +4816,7 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
         ``name``. The four trip requests are ``harness/klt_uvlo.py``'s
         ``trip()`` and are read by
         ``UvloTripAndResponseMeasurementsCarryOneName``, not here."""
-        requests = sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        requests = _tracked_startup_requests()
         self.assertEqual(len(requests), 12)
         for path in requests:
             with self.subTest(request=path.name):
@@ -4914,7 +4950,7 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
         none anywhere else."""
         requests = {
             path.name: json.loads(path.read_text())
-            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+            for path in _tracked_startup_requests()
         }
         self.assertEqual(len(requests), 12)
         rows = {
@@ -5263,7 +5299,7 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         sharing a deck, and each filed under its own deck's case name --
         ``request-<case>.json`` for ``body-startup-<case>.spice``."""
         decks = set()
-        requests = sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        requests = _tracked_startup_requests()
         self.assertEqual(len(requests), 12)
         for path in requests:
             with self.subTest(request=path.name):
