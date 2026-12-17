@@ -926,9 +926,10 @@ deck the request runs -- so the 3 V hold pointed at the 2 V deck and
 regenerated left ``request-startup-hold-3v0.json`` on the 2 V stimulus
 with every test green, the byte comparison holding each request to what
 its generator writes today, while the README's replay command names all
-twelve files and the study reports the two decks as separate rows. The
-twelve are keyed by their decks now, each stated once, and the file is
-the deck's own case name. ``StartupRequestsAreNamedForTheirDecks`` reads
+twelve files and the study reports the two decks as separate rows. Each
+of the twelve is a direct call naming its deck once now (issue #1048),
+and the file is the case name of the request's own ``netlist``.
+``StartupRequestsAreNamedForTheirDecks`` reads
 the parity off the committed twelve -- each filed as
 ``request-<case>.json`` for ``body-startup-<case>.spice``, twelve decks --
 and regenerates in a sandbox with the 3 V hold's deck made the 2 V hold's
@@ -4782,10 +4783,10 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
     with every test green, while the README's replay command names all
     twelve files and the study reports the two decks as separate rows: the
     batch would have run the 2 V stimulus twice and omitted the 3 V one.
-    The twelve are keyed by their decks now, each stated once, and the file
-    is the deck's own case name, so a request cannot keep a name its deck
-    does not give it. The four trip requests keep their explicit names: the
-    mc0 control shares the #555 candidate's deck by design.
+    Each of the twelve names its deck once now, and the file is the case
+    name of the request's own ``netlist``, so a request cannot keep a name
+    its deck does not give it. The four trip requests keep their explicit
+    names: the mc0 control shares the #555 candidate's deck by design.
 
     On the pattern of #1002's and #1007's classes: the parity off the
     committed requests, which survives a deliberate re-pin, and the issue's

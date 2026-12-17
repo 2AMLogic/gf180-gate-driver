@@ -400,60 +400,64 @@ def _startup_request_name(body):
     today, so the 3 V hold pointed at the 2 V deck and regenerated left the
     3 V request on the 2 V stimulus with every test green, while the
     README's replay command names all twelve files and the study reports
-    the two decks as separate rows. The deck is ``main()``'s one key per
-    startup request now and the file follows from it, so a request cannot
-    keep a name its deck does not give it. The four trip requests are named
-    in ``main()`` instead: two of them share one deck, the mc0 control
-    running the #555 candidate's.
+    the two decks as separate rows. Each case names its deck once now, and
+    ``main()`` passes the completed request's own ``netlist`` -- the field
+    that tells klt which deck to run -- here, so a request cannot keep a
+    name its deck does not give it. The four trip requests are named in
+    ``main()`` instead: two of them share one deck, the mc0 control running
+    the #555 candidate's.
     """
     case = body.removeprefix("body-").removesuffix(".spice")
     return f"request-{case}.json"
 
 
 def main():
-    # One startup request per deck, keyed by the deck (issue #1034) and
-    # written to the file _startup_request_name() makes of its own key.
-    startup = {
+    # One startup request per deck (issue #1034), each case naming its deck
+    # once and written to the file _startup_request_name() makes of the
+    # request's own ``netlist`` -- the field that tells klt which deck to
+    # run.
+    startup = [
         # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
-        "body-startup-ramp-slow.spice": lambda body: _ramp_or_hold(
-            body, "100n", "220u", "240u", ramp_slow,
+        _ramp_or_hold(
+            "body-startup-ramp-slow.spice", "100n", "220u", "240u", ramp_slow,
         ),
-        "body-startup-ramp-harness.spice": lambda body: _ramp_or_hold(
-            body, "10n", "50u", "60u", ramp_slow,
+        _ramp_or_hold(
+            "body-startup-ramp-harness.spice", "10n", "50u", "60u", ramp_slow,
         ),
         # Fast: no comparator can assert inside the ramp's own sub-us window
         # crossing, so a no-crossing .meas would read as a false error; the
         # settled end state is graded instead (plan states this per rate).
-        "body-startup-ramp-fast.spice": lambda body: _ramp_or_hold(
-            body, "1n", "50u", "60u", _settled,
+        _ramp_or_hold(
+            "body-startup-ramp-fast.spice", "1n", "50u", "60u", _settled,
         ),
-        "body-startup-ramp-vfast.spice": lambda body: _ramp_or_hold(
-            body, "0.1n", "18u", "20u", _settled,
+        _ramp_or_hold(
+            "body-startup-ramp-vfast.spice", "0.1n", "18u", "20u", _settled,
         ),
-        "body-startup-ramp-1ns.spice": lambda body: _ramp_or_hold(
-            body, "0.1n", "30u", "40u", _settled, [_t_alive()],
+        _ramp_or_hold(
+            "body-startup-ramp-1ns.spice", "0.1n", "30u", "40u", _settled,
+            [_t_alive()],
         ),
         # Stuck rails: the dynamic form of 0024's settled table.
-        "body-startup-hold-2v0.spice": lambda body: _hold(body, hold_below),
-        "body-startup-hold-3v0.spice": lambda body: _hold(body, hold_below),
-        "body-startup-hold-5v0.spice": lambda body: _hold(body, hold_5v),
+        _hold("body-startup-hold-2v0.spice", hold_below),
+        _hold("body-startup-hold-3v0.spice", hold_below),
+        _hold("body-startup-hold-5v0.spice", hold_5v),
         # Brown-out and re-ramp from a partially discharged rail.
-        "body-startup-brownout.spice": lambda body: _brownout(
-            body, "5n", "180u"
-        ),
+        _brownout("body-startup-brownout.spice", "5n", "180u"),
         # Dead-initialised core, 0024's adverse initial condition.
-        "body-startup-deadinit-2v0.spice": deadinit_2v0,
-        "body-startup-deadinit-5v0.spice": lambda body: _deadinit(
-            body, "10n", "200u", graded_output=False, rail=5.0,
+        deadinit_2v0("body-startup-deadinit-2v0.spice"),
+        _deadinit(
+            "body-startup-deadinit-5v0.spice", "10n", "200u",
+            graded_output=False, rail=5.0,
         ),
         # Negative control: the 2.0 V dead-init request above -- same
         # transient, measurements, limits and initial condition -- on the
         # MKICK-deleted DUT, at the single deterministic point (tt/27 C)
         # 0024 measured by hand.
-        "body-startup-deadinit-2v0-nokick.spice": lambda body: deadinit_2v0(
-            body, process=["tt"], temps=[27.0],
+        deadinit_2v0(
+            "body-startup-deadinit-2v0-nokick.spice",
+            process=["tt"], temps=[27.0],
         ),
-    }
+    ]
     # The three earlier studies' trip requests (issues #412 / #457 / #555):
     # the sign-off trip request over each candidate's body, byte-identical
     # but for the netlist; the mc0 determinism control on the #555 one, which
@@ -468,8 +472,8 @@ def main():
         ),
     }
     reqs = {
-        _startup_request_name(body): build(body)
-        for body, build in startup.items()
+        _startup_request_name(req["netlist"]): req
+        for req in startup
     }
     reqs.update(trips)
     for name, req in reqs.items():
