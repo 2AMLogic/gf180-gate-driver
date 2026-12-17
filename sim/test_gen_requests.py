@@ -757,15 +757,9 @@ transients stay, nothing else in the three requests changes, and the other
 thirteen requests keep their bytes.
 
 Issue #993 made the UVLO response stop one number in
-``harness/uvlo_transient.py``: ``RESPONSE_TRAN_ARGS`` is its
-``RESPONSE_STOP_S`` in nanoseconds, and ``run_uvlo_trip.py``'s response deck
-ends its low hold at the same stop in seconds, where the runner had typed
-``2000e-9`` a second time. The transient class reads the deck's endpoint as
-the seconds of the stop its ``tran`` line names, and moves the stop -- the
-module's own source run with that one assignment made to say 2500 ns, both
-entry points loaded against it -- to read the endpoint, the ``tran`` line and
-the response request back; the stimulus class renders the response ``vsup``
-phrase from the shared stop.
+``harness/uvlo_transient.py``. The transient class patches that stop to
+2500 ns and checks the standalone deck's low hold endpoint in seconds and
+both the deck and request's analysis stops in nanoseconds.
 
 Issue #1002 gave the three stuck-rail holds one timing, as #991 gave the
 dead-init runs one start. ``gen_startup_requests.py`` typed the 10 ns step,
@@ -981,6 +975,31 @@ writer may serialize because it only reads what it is handed.
 the JSON writer recording, and reads two builds per run -- the no-RC body at
 each tier -- and the four files, in their order and byte for byte, off it.
 
+Issue #1046 did the same for the oxide-safety requests' two checked maxima,
+which ``level-shifter-oxide-safety-postlayout/klt/gen_requests.py`` still
+spelled out after #1001 moved their ten operands onto the manifest's
+``let``s: the nested ``max`` over the thin-oxide and MiM intermediates
+appeared twice, once for ``vgate_thinox_max`` and once for
+``vccomp_dev_max``, while the facet's own manifest carried each reduction as
+the ``let`` its ``measure`` alias names -- ``thinox_worst`` over the
+``mq1``..``mq6`` transient MAX results, ``vccomp_dev`` over ``mvc1``..``mvc4``
+-- the line the harness renders into every local deck. Dropping ``mq6`` from
+that ``let`` therefore moved the local sweep and left both requests
+byte-identical: ``manifest()`` compares the ``measure`` map, whose aliases
+stayed put, and the byte comparison held the requests to the typed-out copy.
+The generator now reads each reduction off its ``let`` through the named
+lookup the waveform maxima already use, and translates each result label to
+the ``wave`` intermediate that is the maximum of the same waveform
+(``meas tran mq1 max dq1`` makes ``mq1`` the ``dq1`` intermediate); a label
+with no such MAX behind it, or an expression that is not two-argument
+``max`` calls nested over such labels, fails generation before a write.
+``OxideSafetyRequestsFollowTheManifestMeasCards`` edits each aggregate alone
+and holds both requests to their committed documents with that one step
+result moved, checks the label follows the waveform its own ``meas tran``
+MAX names, and fails the unsupported forms before either request is
+rewritten; the combined run carries both edits too. The committed requests
+keep their bytes.
+
 Issue #1052 made one splice of the guard insertion those startup edits
 each kept a copy of. The 2 V pair's step (#943), the slow ramp's stop
 (#972), the brown-out's stop (#990) and the dead-init window (#1003) and
@@ -1014,6 +1033,17 @@ committed bytes, and fails generation on a schematic body that has lost
 either source include and on a rendered body that would carry a second
 ``.include``, from either source.
 
+Issue #1063 did the same for the oxide-safety postlayout CLI, which built
+its two requests once per DUT file: the RC and no-RC requests, identical
+but for the top-level ``netlist`` path, were each assembled from the same
+manifest, grid, transient command and bounds. The CLI now builds the no-RC
+request and derives the RC request from it by replacing that path in a
+shallow copy, which the shared JSON writer may serialize because it only
+reads what it is handed. ``OxideSafetyCliBuildsOnce`` loads the CLI with
+the harness builder and the JSON writer recording, and reads one build per
+run -- the no-RC body -- and the two files, in their order and byte for
+byte, off it.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1039,7 +1069,7 @@ import unittest
 import uuid
 from collections.abc import Callable
 from functools import partial
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
@@ -1420,8 +1450,7 @@ def _load_harness_uvlo_levels():
 
 
 def _load_harness_uvlo_transient():
-    """The module ``UvloTransientArgumentsHaveOneDefinition`` patches before
-    re-loading the runner."""
+    """Load the shared timing module used by the deck and request builders."""
     return _load_harness("uvlo_transient")
 
 
@@ -3031,19 +3060,9 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     deck or request moved. It now appends the two overrides to that copy and
     reads the same twenty requests back.
 
-    Issue #993: the response stop is one number. ``RESPONSE_TRAN_ARGS`` was a
-    string of its own in the shared module while ``run_uvlo_trip.py`` typed
-    ``2000e-9`` again as ``STEP_STOP_S``, the end of its source card's low
-    hold, so a stop edited there moved the ``tran`` line of the standalone
-    deck and the response request and left that deck's waveform ending at the
-    old time. The stop is the module's ``RESPONSE_STOP_S`` now, formatted
-    into ``RESPONSE_TRAN_ARGS`` in nanoseconds and read by the standalone
-    source card in seconds. The committed-output check reads the deck's
-    endpoint as the seconds of the stop its ``tran`` line names; the stop
-    edit runs the module's own source with that one assignment made to say
-    2500 ns and loads both entry points against it, so the endpoint, the
-    ``tran`` line and the response request are read back as the module
-    renders them.
+    Issue #993: the standalone low hold and both response analyses end at
+    ``RESPONSE_STOP_S``. Patching that number to 2500 ns after loading both
+    entry points checks that each reads the shared stop when rendering.
 
     Issue #1006: the trip step and stop are numbers. ``TRIP_TRAN_ARGS`` was
     one string, ``"10n 40u"``, which the runner split and decoded through its
@@ -3060,15 +3079,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     ``UvloStimulusWaveformsHaveOneDefinition``'s.
     """
 
-    # The two shared ``tran`` argument tails, by the rendering that carries
-    # each: the trip command is the formatter's default window, the response
-    # command the named string constant (#993).
-    ARGS = ("trip", "response")
-    # The edit: the step sizes, 10 ns -> 12 ns and 0.05 ns -> 0.08 ns, with
-    # the end times the stimuli fill held. The trip step is the shared
-    # module's number, in seconds (#1006); the response arguments are the
-    # module's string.
-    PATCHED = {"TRIP_STEP_S": 12e-9, "RESPONSE_TRAN_ARGS": "0.08n 2000n"}
+    # Move both step sizes in seconds and keep the default analysis stops.
+    PATCHED = {"TRIP_STEP_S": 12e-9, "RESPONSE_STEP_S": 0.08e-9}
     # What each shared command says under the step edit.
     EDITED = {"trip": "12n 40u", "response": "0.08n 2000n"}
     # The response stop edit (#993): 2000 ns -> 2500 ns, with the step sizes
@@ -3111,25 +3123,18 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         cls.script = _load_run_uvlo_trip()
         cls.gen = _load_uvlo_trip_generator()
 
-    @staticmethod
-    def _decks(module) -> dict:
-        """Both standalone decks ``module`` composes from the committed DUT, by tag."""
+    def _decks(self) -> dict:
+        """Render both standalone decks from the committed DUT."""
         dut = _committed_uvlo_dut()
         return {
-            tag: getattr(module, f"_{tag}_deck")(dut) for tag in ("hysteresis", "response")
+            tag: getattr(self.script, f"_{tag}_deck")(dut) for tag in self.DECKS
         }
 
-    @staticmethod
-    def _tran_args(transient, key: str) -> str:
-        """The shared ``tran`` arguments ``transient`` renders for ``key``.
-
-        ``trip`` is the formatter's default window -- ``trip_tran_args`` with
-        no ramp end, the step and stop as it spells them; ``response`` is
-        ``RESPONSE_TRAN_ARGS``.
-        """
-        if key == "trip":
-            return transient.trip_tran_args()
-        return transient.RESPONSE_TRAN_ARGS
+    def _tran_args(self) -> dict[str, str]:
+        return {
+            "trip": self.transient.trip_tran_args(),
+            "response": self.transient.response_tran_args(),
+        }
 
     def test_committed_bytes_carry_the_shared_arguments(self) -> None:
         """What stands today: each deck's one ``tran`` line and the six
@@ -3139,9 +3144,9 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         response source card holds its low level to the stop that deck's
         ``tran`` line names -- the shared stop in nanoseconds there, in
         seconds on the card."""
-        shared = {key: self._tran_args(self.transient, key) for key in self.ARGS}
-        self.assertEqual(shared["trip"], "10n 40u")
-        decks = self._decks(self.script)
+        shared = self._tran_args()
+        self.assertEqual(shared, {"trip": "10n 40u", "response": "0.05n 2000n"})
+        decks = self._decks()
         for tag, key in self.DECKS.items():
             self.assertEqual(decks[tag].count(f"tran {shared[key]}\n"), 1, tag)
         _, stop = shared["response"].split()
@@ -3176,72 +3181,38 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         self.assertEqual(restating, 6)
 
     def test_a_shared_step_size_edit_moves_both_standalone_decks(self) -> None:
-        """``_hysteresis_deck`` and ``_response_deck`` read the shared names.
-
-        The runner is loaded a second time with the shared module saying
-        12 ns / 0.08 ns -- the trip step as its number (#1006), the response
-        arguments as their string. Each deck is its committed rendering with
-        the one ``tran`` line swapped -- ``12n 40u`` for the hysteresis deck
-        -- and nothing else moved.
-        """
-        committed = self._decks(self.script)
+        """Each deck changes only its ``tran`` step when rendered again."""
+        committed = self._decks()
+        original = self._tran_args()
         with mock.patch.multiple(self.transient, **self.PATCHED):
-            edited = {key: self._tran_args(self.transient, key) for key in self.ARGS}
-            moved = self._decks(_load_run_uvlo_trip())
+            edited = self._tran_args()
+            moved = self._decks()
         self.assertEqual(edited, self.EDITED)
         for tag, key in self.DECKS.items():
             with self.subTest(deck=tag):
-                line = f"tran {self._tran_args(self.transient, key)}\n"
+                line = f"tran {original[key]}\n"
                 self.assertEqual(committed[tag].count(line), 1)
                 self.assertEqual(moved[tag], committed[tag].replace(line, f"tran {edited[key]}\n"))
-
-    @staticmethod
-    def _shared_saying(stop_s: float) -> ModuleType:
-        """``harness/uvlo_transient.py`` with ``RESPONSE_STOP_S`` saying ``stop_s``.
-
-        The module's source runs as written, in a namespace that stores
-        ``stop_s`` for that one assignment however the module spells,
-        annotates or quotes it (#796, #836), so ``RESPONSE_TRAN_ARGS`` is the
-        module's own formatting of the stop. A module object of its own,
-        which no entry point binds until it is loaded against it.
-        """
-        path = SIM / "harness" / "uvlo_transient.py"
-
-        class Namespace(dict):
-            def __setitem__(self, name: str, value) -> None:
-                super().__setitem__(name, stop_s if name == "RESPONSE_STOP_S" else value)
-
-        namespace = Namespace(__name__="harness.uvlo_transient", __file__=str(path))
-        exec(compile(path.read_text(), str(path), "exec"), namespace)
-        module = ModuleType("harness.uvlo_transient")
-        vars(module).update(namespace)
-        return module
 
     def test_a_shared_stop_edit_moves_the_response_deck_and_request_together(self) -> None:
         """Issue #993: ``RESPONSE_STOP_S`` ends the source card and the ``tran``.
 
-        The shared module saying 2500 ns, with both entry points loaded
-        against it: the standalone response deck is its committed rendering
-        with the low hold's endpoint (``2e-06`` -> ``2.5e-06``) and the
-        ``tran`` stop (``2000n`` -> ``2500n``) moved and nothing else, the
-        hysteresis deck keeps its bytes, and the response request is its
-        committed analysis with the stop moved.
+        At 2500 ns, only the low hold endpoint and the two analysis stops
+        change. Compare both decks and the entire response request.
         """
-        committed = self._decks(self.script)
+        committed = self._decks()
         committed_request = self.gen.response()
-        shared = self._shared_saying(self.MOVED_STOP_S)
-        with mock.patch.dict(sys.modules, {"harness.uvlo_transient": shared}):
-            decks = self._decks(_load_run_uvlo_trip())
-            request = _load_uvlo_trip_generator().response()
+        with mock.patch.object(self.transient, "RESPONSE_STOP_S", self.MOVED_STOP_S):
+            decks = self._decks()
+            request = self.gen.response()
 
-        step, stop = self.transient.RESPONSE_TRAN_ARGS.split()
+        step, stop = committed_request["analysis"]["args"].split()
         low = self.script.STEP_LOW_V
         old_tran = f"tran {step} {stop}\n"
         new_tran = f"tran {step} {self.MOVED_STOP}\n"
         old_hold = f" {self.transient.RESPONSE_STOP_S:g} {low:g})\n"
         new_hold = f" {self.MOVED_STOP_S:g} {low:g})\n"
         self.assertEqual(new_hold, " 2.5e-06 1.8)\n")
-        self.assertEqual(shared.RESPONSE_TRAN_ARGS, f"{step} {self.MOVED_STOP}")
         self.assertEqual(committed["response"].count(old_tran), 1)
         self.assertEqual(committed["response"].count(old_hold), 1)
         self.assertEqual(
@@ -3258,21 +3229,20 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         """Issue #1006: ``TRIP_STOP_S`` ends the window of the hysteresis deck
         and of every trip request.
 
-        The shared stop at 50 us, with the runner re-loaded and the shared
-        builder read against it: the standalone hysteresis deck is its
+        With the shared stop at 50 us, the standalone hysteresis deck is its
         committed rendering with the ``tran`` stop (``40u`` -> ``50u``) moved
         and nothing else, the response deck keeps its bytes, and the trip
         request is its committed analysis with the stop moved.
         """
-        committed = self._decks(self.script)
+        committed = self._decks()
         committed_request = self.uvlo.trip()
         with mock.patch.object(self.transient, "TRIP_STOP_S", self.MOVED_TRIP_STOP_S):
-            moved = self._decks(_load_run_uvlo_trip())
+            moved = self._decks()
             request = self.uvlo.trip()
             self.assertEqual(
-                self._tran_args(self.transient, "trip"), f"10n {self.MOVED_TRIP_STOP}"
+                self.transient.trip_tran_args(), f"10n {self.MOVED_TRIP_STOP}"
             )
-        old_tran = f"tran {self._tran_args(self.transient, 'trip')}\n"
+        old_tran = f"tran {self.transient.trip_tran_args()}\n"
         new_tran = f"tran 10n {self.MOVED_TRIP_STOP}\n"
         self.assertEqual(old_tran, "tran 10n 40u\n")
         self.assertEqual(committed["hysteresis"].count(old_tran), 1)
@@ -5430,7 +5400,7 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
     ``tran`` stop, so the two ``2000 ns`` agreed only because nobody had yet
     edited one. The endpoint is ``harness/uvlo_transient.py``'s
     ``RESPONSE_STOP_S`` now -- the number that module also formats into
-    ``RESPONSE_TRAN_ARGS`` -- and ``_phrases`` reads it from there. The edit
+    ``tran`` arguments -- and ``_phrases`` reads it from there. The edit
     of that stop, with the ``tran`` line and the response request that move
     with it, is ``UvloTransientArgumentsHaveOneDefinition``'s; the four
     settings here stay the runner's own.
@@ -8478,6 +8448,113 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
         )
 
 
+class OxideSafetyCliBuildsOnce(unittest.TestCase):
+    """The oxide-safety postlayout CLI builds one request for both DUTs (#1063).
+
+    ``GeneratorsReproduceCommittedRequests`` holds both committed requests
+    byte for byte and ``OxideSafetyRequestsMatchManifestAndGrid`` each
+    DUT's path and grid -- but none of them says how many times one run
+    builds a request. Until #1063 ``main`` called the builder once per file,
+    so the RC and no-RC requests, identical but for the top-level
+    ``netlist`` path, were each assembled from the same manifest, corner
+    grid, transient command and bounds: aligned only because nothing changed
+    between the two calls. The CLI now builds the no-RC request and derives
+    the RC request from it by replacing that path in a shallow copy, which
+    the shared JSON writer may serialize because it only reads what it is
+    handed.
+
+    The CLI is loaded with the builder and the JSON writer of the harness
+    module replaced by recorders that call the real ones, and the builds
+    and the writes are read back off that one run: one build, over the
+    no-RC body, and the two files written in their order, byte for byte
+    the committed requests.
+    """
+
+    SLUG = "level-shifter-oxide-safety-postlayout"
+    #: The writer's order, each file with the body its request names: the
+    #: built no-RC request, then the RC one derived from it.
+    WRITTEN = (
+        ("request-norcx.json", "body.spice"),
+        ("request-rc.json", "body-rc.spice"),
+    )
+
+    def _generate(self) -> tuple[pathlib.Path, list, list]:
+        """Run the CLI in-process with the harness builder and the JSON
+        writer recording; return the ``klt/`` written to, the builds and
+        the writes.
+
+        The sandbox holds the CLI's script and the committed
+        ``testbench/tb.json`` at their real relative paths, so the CLI,
+        loaded from there, writes into the sandbox's ``klt/``.
+        ``harness.klt_request.steps_envelope`` -- the one builder the CLI's
+        ``request`` goes through -- and ``write_request`` are replaced for
+        the CLI's run by recorders that note each call and pass it on: each
+        build as its ``netlist``, each write as its ``(file name,
+        netlist)``.
+        """
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        klt = pathlib.Path(tmpdir.name) / self.SLUG / "klt"
+        tb_path = klt.parent / "testbench" / "tb.json"
+        tb_path.parent.mkdir(parents=True)
+        shutil.copy2(SIM / self.SLUG / "testbench" / "tb.json", tb_path)
+        klt.mkdir()
+        shutil.copy2(
+            SIM / self.SLUG / "klt" / "gen_requests.py", klt / "gen_requests.py"
+        )
+
+        klt_request = _load_harness("klt_request")
+        build, write = klt_request.steps_envelope, klt_request.write_request
+        built, written = [], []
+
+        def recording_steps_envelope(
+            netlist, corners, analysis_steps, measurements
+        ):
+            built.append(netlist)
+            return build(netlist, corners, analysis_steps, measurements)
+
+        def recording_write(path, request):
+            written.append((path.name, request["netlist"]))
+            write(path, request)
+
+        with mock.patch.object(
+            klt_request, "steps_envelope", recording_steps_envelope
+        ), mock.patch.object(klt_request, "write_request", recording_write):
+            cli = _load_by_path(
+                klt / "gen_requests.py", "oxide_safety_gen_for_test"
+            )
+            cli.main()
+        return cli.HERE, built, written
+
+    def test_builds_once_and_writes_the_two_files_in_order(self) -> None:
+        """One build per run, over the no-RC body, then the two committed
+        requests in the writer's order."""
+        klt, built, written = self._generate()
+        self.assertEqual(
+            built,
+            ["body.spice"],
+            "the oxide-safety CLI must build one request per run, over the "
+            "no-RC body. The RC request is that request with the netlist "
+            "path replaced, not a second assembly of the same manifest, "
+            "grid, transient command and bounds",
+        )
+        self.assertEqual(
+            written,
+            list(self.WRITTEN),
+            "the oxide-safety CLI must write the built no-RC request, then "
+            "the RC request derived from it, each over the body its name "
+            "says",
+        )
+        for name, _ in self.WRITTEN:
+            with self.subTest(request=f"{self.SLUG}/klt/{name}"):
+                self.assertEqual(
+                    (klt / name).read_bytes(),
+                    (SIM / self.SLUG / "klt" / name).read_bytes(),
+                    "the once-per-run CLI must reproduce the committed "
+                    "request byte for byte",
+                )
+
+
 class OxideSafetyRequestsFollowTheManifestMeasCards(
     OxideTransientEdit, EditedManifestSandbox
 ):
@@ -8514,6 +8591,15 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     the old waveform with every test green. The generator now reads each
     peak through its alias off its manifest command. Each alias must name
     exactly one unwindowed transient MAX with a direct voltage probe.
+    Since #1046 the combined run also edits the two checked maxima's
+    ``let`` definitions -- ``thinox_worst`` and ``vccomp_dev``, the
+    manifest's nested ``max`` over the transient MAX results of those
+    waveforms -- and reads each translated reduction back off both requests:
+    the generator spelled both nested ``max`` expressions out, so a label
+    dropped from a local aggregate left both requests grading the old set.
+    An aggregate naming a result no ``wave`` intermediate stands for, or
+    written as anything but two-argument ``max`` calls nested over such
+    results, fails generation before either write.
     The combined run also edits both sampled ratios' ``let`` quotients
     (#1041) and checks the resulting expressions. A quotient edited alone
     moves its own column alone. A ratio must define exactly one quotient of
@@ -8575,6 +8661,28 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             "meas tran vdrv_now find v(VDD_DRV) at=59n",
             "meas tran vdrv_now find v(VDD_DRV) at=61n",
             ".meas tran drv FIND v(VDD_DRV) AT=61n",
+        ),
+    )
+    #: The two checked maxima, in the step's order, as (manifest ``let``,
+    #: step result, committed manifest command, moved manifest command, the
+    #: expression the moved command renders), typed out on purpose as the
+    #: cards are. Each moved command drops excursions the committed one
+    #: grades: the thin-oxide edit is the issue's own reproduction, and the
+    #: MiM one keeps two of its four legs in a single ``max``.
+    AGGREGATES = (
+        (
+            "thinox_worst",
+            "vgate_thinox_max",
+            "let thinox_worst = max(max(max(mq1,mq2),max(mq3,mq4)),max(mq5,mq6))",
+            "let thinox_worst = max(max(max(mq1,mq2),max(mq3,mq4)),mq5)",
+            "max(max(max(dq1,dq2),max(dq3,dq4)),dq5)",
+        ),
+        (
+            "vccomp_dev",
+            "vccomp_dev_max",
+            "let vccomp_dev = max(max(mvc1,mvc2),max(mvc3,mvc4))",
+            "let vccomp_dev = max(mvc1,mvc3)",
+            "max(dvc1,dvc3)",
         ),
     )
     #: The two sampled ratios, as (column, committed manifest command, moved
@@ -8660,9 +8768,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         )
 
     def _move(self, tb) -> None:
-        """Move the cards and ratios, swap the peak probes, and give each
-        waveform a distinct probe."""
+        """Move the cards, aggregates and ratios, swap the peak probes,
+        and give each waveform a distinct probe."""
         for _, command, moved, _ in self.CARDS + self.PEAKS + self.RATIOS:
+            self._restated(tb, command, [moved])
+        for _, _, command, moved, _ in self.AGGREGATES:
             self._restated(tb, command, [moved])
         for name in self.WAVEFORMS:
             self._replace_waveform(
@@ -8670,8 +8780,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             )
 
     def test_manifest_edits_and_the_shared_parser_reach_both_wave_steps(self) -> None:
-        """Both DUTs follow the edited stop time, five cards, two peaks and
-        eleven waveforms, plus the two ratios."""
+        """Both DUTs follow the edited stop time, five cards, two peaks,
+        two aggregates, eleven waveforms and two ratios."""
         cards = {name: card for name, _, _, card in self.CARDS}
         peaks = {name: expr for name, _, _, expr in self.PEAKS}
         _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
@@ -8708,6 +8818,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     rows[name]["spice"] = card
                 for name, expr in peaks.items():
                     rows[name]["expr"] = expr
+                for _, step_result, _, _, expr in self.AGGREGATES:
+                    rows[step_result]["expr"] = expr
                 for name in self.WAVEFORMS:
                     result = "vccomp_stack_max" if name == "dvcstack" else name
                     rows[result]["expr"] = f"vecmax(v({name}_probe) - v(GND_LOGIC))"
@@ -8746,6 +8858,241 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 self.assertIn(name, proc.stderr)
                 for path in paths:
                     self.assertEqual(path.read_bytes(), b"previous request", path)
+
+    def test_each_aggregate_edit_alone_moves_only_its_own_result_in_both_requests(
+        self,
+    ) -> None:
+        """One aggregate's ``let`` edited alone moves its own step result in
+        both requests and nothing else (#1046)."""
+        for _, result, command, moved, expr in self.AGGREGATES:
+            with self.subTest(aggregate=result):
+                edit = partial(self._restated, command=command, lines=[moved])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    expected = self._request(SIM, dut)
+                    rows = {m["name"]: m for m in self._wave(expected)["measurements"]}
+                    rows[result]["expr"] = expr
+                    self.assertEqual(
+                        self._request(sim, dut),
+                        expected,
+                        f"the `wave` step's {result} must take its reduction off "
+                        f"the manifest's `{command.split()[1]}`, and nothing else "
+                        "may move",
+                    )
+
+    def test_a_result_label_follows_its_own_meas_max(self) -> None:
+        """A label translates to the intermediate its own ``meas tran`` MAX
+        names (#1046): with the waveforms behind ``mq1`` and ``mq2``
+        exchanged, both requests' thin-oxide maximum alone exchanges its
+        first two intermediates."""
+        _, sim = self._sandbox(
+            *(
+                (self.SLUG, partial(self._restated, command=was, lines=[now]))
+                for was, now in (
+                    ("meas tran mq1 max dq1", "meas tran mq1 max dq2"),
+                    ("meas tran mq2 max dq2", "meas tran mq2 max dq1"),
+                )
+            )
+        )
+        self._generate_ok(sim, self.GENERATOR)
+        for dut in self.DUTS:
+            with self.subTest(request=dut):
+                expected = self._request(SIM, dut)
+                rows = {m["name"]: m for m in self._wave(expected)["measurements"]}
+                rows["vgate_thinox_max"]["expr"] = (
+                    "max(max(max(dq2,dq1),max(dq3,dq4)),max(dq5,dq6))"
+                )
+                self.assertEqual(self._request(sim, dut), expected)
+
+    def test_unsupported_aggregates_preserve_both_requests(self) -> None:
+        """An aggregate naming a result no ``wave`` intermediate stands for,
+        or written as anything but two-argument ``max`` calls nested over
+        such results, fails generation before either request is written."""
+        thinox = self.AGGREGATES[0][2]
+        vccomp = self.AGGREGATES[1][2]
+        mq1 = "meas tran mq1 max dq1"
+        mvc1 = "meas tran mvc1 max dvc1"
+        stack = "meas tran vccomp_stack max dvcstack"
+        for case, edits, expected in (
+            (
+                "naming an unknown result label",
+                ((thinox, ["let thinox_worst = max(max(mq1,mq2),mq7)"]),),
+                ("thinox_worst", "names `mq7`", "found 0"),
+            ),
+            (
+                "naming a result over a waveform that is no intermediate",
+                ((vccomp, ["let vccomp_dev = max(max(mvc1,mvc2),vccomp_stack)"]),),
+                ("vccomp_dev", "names `vccomp_stack`", "over a `wave` intermediate"),
+            ),
+            (
+                "naming a label with no MAX behind it",
+                (("meas tran mq1 max dq1", ["meas tran mq1 min dq1"]),),
+                ("thinox_worst", "names `mq1`", "unwindowed `meas tran mq1 max"),
+            ),
+            (
+                "naming a label with a windowed MAX behind it",
+                (
+                    (
+                        "meas tran mvc1 max dvc1",
+                        ["meas tran mvc1 max dvc1 from=10n to=50n"],
+                    ),
+                ),
+                ("vccomp_dev", "names `mvc1`", "unwindowed `meas tran mvc1 max"),
+            ),
+            (
+                "naming another function",
+                ((vccomp, ["let vccomp_dev = min(mvc1,mvc2)"]),),
+                ("vccomp_dev", "`min(mvc1,mvc2)`"),
+            ),
+            (
+                "giving max three operands",
+                ((vccomp, ["let vccomp_dev = max(mvc1,mvc2,mvc3)"]),),
+                ("vccomp_dev", "`max(mvc1,mvc2,mvc3)`"),
+            ),
+            (
+                "adding two results",
+                ((thinox, ["let thinox_worst = mq1 + mq2"]),),
+                ("thinox_worst", "`mq1 + mq2`"),
+            ),
+            (
+                "not parsing",
+                ((thinox, ["let thinox_worst = max(max(mq1,mq2)"]),),
+                ("thinox_worst", "does not parse"),
+            ),
+            (
+                "reassigning a thin-oxide operand before use",
+                ((thinox, ["let mq1 = 7", thinox]),),
+                ("thinox_worst", "mq1", "let mq1 = 7"),
+            ),
+            (
+                "reassigning a MiM operand before use",
+                ((vccomp, ["LET MVC1=7", vccomp]),),
+                ("vccomp_dev", "mvc1", "LET MVC1=7"),
+            ),
+            (
+                "reassigning an element of the measured result",
+                ((thinox, ["let mq1[0] = 7", thinox]),),
+                ("thinox_worst", "mq1", "let mq1[0] = 7"),
+            ),
+            (
+                "reassigning an operand on a second control line",
+                ((vccomp, ["echo measured\nlet mvc1 = 7", vccomp]),),
+                ("vccomp_dev", "mvc1", "let mvc1 = 7"),
+            ),
+            (
+                "moving a thin-oxide measurement past its aggregate",
+                ((mq1, []), (thinox, [thinox, mq1])),
+                ("thinox_worst", "mq1", "found 0"),
+            ),
+            (
+                "moving a MiM measurement past its aggregate",
+                ((mvc1, []), (vccomp, [vccomp, mvc1])),
+                ("vccomp_dev", "mvc1", "found 0"),
+            ),
+            (
+                "leaving a trailing comma in the outer max",
+                ((thinox, [thinox[:-1] + ",)"]),),
+                ("thinox_worst", "does not parse"),
+            ),
+            (
+                "leaving a trailing comma in a nested max",
+                ((vccomp, [vccomp.replace("mvc2)", "mvc2,)")]),),
+                ("vccomp_dev", "does not parse"),
+            ),
+            (
+                "appending a Python comment to the thin-oxide expression",
+                ((thinox, [thinox + " # stale"]),),
+                ("thinox_worst", "does not parse"),
+            ),
+            (
+                "appending a Python comment to the MiM expression",
+                ((vccomp, [vccomp + " # stale"]),),
+                ("vccomp_dev", "does not parse"),
+            ),
+            (
+                "naming a label MAXed over two waveforms",
+                ((stack, [stack, "meas tran mvc1 max dvc2"]),),
+                ("vccomp_dev", "names `mvc1`", "found 2"),
+            ),
+            (
+                "naming a MAX label shadowed by a MIN with different case",
+                ((mq1, [mq1, "meas tran MQ1 min dq1"]),),
+                ("thinox_worst", "names `mq1`", "found 2"),
+            ),
+            (
+                "naming a MAX label shadowed by a windowed MAX",
+                ((mvc1, [mvc1, "meas tran mvc1 max dvc1 from=10n to=50n"]),),
+                ("vccomp_dev", "names `mvc1`", "found 2"),
+            ),
+            (
+                "naming a MAX label declared twice with the same waveform",
+                ((mq1, [mq1, mq1]),),
+                ("thinox_worst", "names `mq1`", "found 2"),
+            ),
+            (
+                "naming a MAX label shadowed by an abbreviated analysis",
+                ((mq1, [mq1, "meas tr mq1 min dq1"]),),
+                ("thinox_worst", "names `mq1`", "found 2"),
+            ),
+        ):
+            with self.subTest(case=case):
+                _, sim = self._sandbox(
+                    *(
+                        (self.SLUG, partial(self._restated, command=c, lines=l))
+                        for c, l in edits
+                    )
+                )
+                paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
+                for path in paths:
+                    path.write_bytes(b"previous request")
+                proc = _run_generator(sim, self.GENERATOR)
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"an aggregate {case} must fail {self.GENERATOR}, but it "
+                    f"exited 0:\n{proc.stdout}\n{proc.stderr}",
+                )
+                for fragment in expected:
+                    self.assertIn(fragment, proc.stderr)
+                for path in paths:
+                    self.assertEqual(path.read_bytes(), b"previous request", path)
+
+    def test_aggregate_reads_its_operands_at_the_let(self) -> None:
+        thinox = self.AGGREGATES[0][2]
+        mq1 = "meas tran mq1 max dq1"
+
+        def edit(tb):
+            self._restated(tb, mq1, ["let mq1 = 7", mq1])
+            self._restated(tb, thinox, [thinox, "let mq1 = 7", "meas tran mq1 min dq1"])
+
+        _, sim = self._sandbox((self.SLUG, edit))
+        self._generate_ok(sim, self.GENERATOR)
+        for dut in self.DUTS:
+            path = self.KLT + f"/request-{dut}.json"
+            self.assertEqual((sim / path).read_bytes(), (SIM / path).read_bytes())
+
+    def test_aggregate_spelling_preserves_both_requests(self) -> None:
+        thinox = self.AGGREGATES[0][2]
+        mq1 = "meas tran mq1 max dq1"
+        for command, spelling in (
+            (mq1, "meas tran MQ1 max dq1"),
+            (mq1, "meas tran mq1 max DQ1"),
+            (thinox, thinox.replace("mq1", "MQ1")),
+            (thinox, thinox.replace("max", "MAX")),
+            (thinox, thinox.replace("max(mq1,mq2)", "max ( (mq1), mq2 )")),
+            ("meas tran mvc1 max dvc1", "MEAS TRAN MVC1 MAX DVC1"),
+        ):
+            with self.subTest(command=spelling):
+                edit = partial(self._restated, command=command, lines=[spelling])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    with self.subTest(request=dut):
+                        request = self.KLT + f"/request-{dut}.json"
+                        self.assertEqual(
+                            (sim / request).read_bytes(), (SIM / request).read_bytes()
+                        )
 
     def test_an_edited_quotient_moves_its_own_column_alone(self) -> None:
         """The issue's reproduction: a ratio's ``let`` edited alone moves that

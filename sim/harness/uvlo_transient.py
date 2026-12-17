@@ -12,11 +12,10 @@ window. Both read that ``tran`` step and stop from here:
   arguments: the step in nanoseconds and the stop in microseconds, the stop
   put later when the ramp a caller hands it outlasts the default window, so
   the standalone triangle runs through its return to zero;
-* ``RESPONSE_TRAN_ARGS`` -- the response-time deck: VDD_DRV's 6 -> 1.8 V step
-  with a 1 ns edge at 500 ns, run at a 0.05 ns step out to ``RESPONSE_STOP_S``
-  (2000 ns). The stop is one number (issue #993): written once here, in
-  seconds, formatted into ``RESPONSE_TRAN_ARGS`` in nanoseconds, and read in
-  seconds by the standalone deck's ``vsup`` card as the end of its low hold.
+* ``RESPONSE_STEP_S`` / ``RESPONSE_STOP_S`` and :func:`response_tran_args` --
+  the response-time deck runs the 6 -> 1.8 V step at 0.05 ns resolution
+  through 2000 ns. Both analysis arguments are rendered in nanoseconds.
+  The standalone deck also uses the stop in seconds to end its low hold.
 
 The paths are ``uvlo-trip-verification/run_uvlo_trip.py`` -- the standalone
 ngspice runner, which composes its own decks and prepends ``tran`` to each
@@ -41,7 +40,7 @@ went through a second implementation of SPICE time notation. The numbers and
 their one formatting are this module's now; the committed decks, requests
 and evidence keep their ``10n 40u``.
 
-Constants and one formatter, importing nothing but the ``__future__``
+Constants and formatters, importing nothing but the ``__future__``
 annotations directive -- the same boundary ``uvlo_limits.py`` and
 ``uvlo_levels.py`` keep: the generator runs on the PDK-free CI runner, so
 this module must not pull in ``pdk.py``, ``klt``, ngspice or a located PDK.
@@ -66,15 +65,10 @@ TRIP_STEP_S: float = 10e-9
 #: zero at 40 us. :func:`trip_tran_args` moves it later for a ramp that
 #: outlasts it.
 TRIP_STOP_S: float = 40e-6
-#: The response-time window's end, in seconds. One number for both renderings
-#: of the stop (issue #993): ``RESPONSE_TRAN_ARGS`` below carries it in
-#: nanoseconds, and the standalone deck's source card holds its low level to
-#: it.
+#: The response-time deck and request's analysis step, in seconds.
+RESPONSE_STEP_S: float = 0.05e-9
+#: The end of both response analyses and the standalone source card's low hold, in seconds.
 RESPONSE_STOP_S: float = 2000e-9
-#: The ``tran`` step and stop of the response-time deck and request: the
-#: 6 -> 1.8 V VDD_DRV step (1 ns edge at 500 ns) at a 0.05 ns step out to
-#: ``RESPONSE_STOP_S``.
-RESPONSE_TRAN_ARGS: str = f"0.05n {RESPONSE_STOP_S * 1e9:g}n"
 
 
 def trip_tran_args(ramp_end_s: float | None = None) -> str:
@@ -87,3 +81,8 @@ def trip_tran_args(ramp_end_s: float | None = None) -> str:
     """
     stop_s = TRIP_STOP_S if ramp_end_s is None else max(TRIP_STOP_S, ramp_end_s)
     return f"{TRIP_STEP_S * 1e9:g}n {stop_s * 1e6:g}u"
+
+
+def response_tran_args() -> str:
+    """Render the response analysis step and stop in nanoseconds."""
+    return f"{RESPONSE_STEP_S * 1e9:g}n {RESPONSE_STOP_S * 1e9:g}n"
