@@ -390,6 +390,30 @@ def _leg_lookup(parasitics: dict | None) -> dict[tuple[str, str], str]:
     return lookup
 
 
+def _mos_card(
+    inst: str,
+    drain: str,
+    gate: str,
+    source: str,
+    body: str,
+    model: str,
+    *,
+    l_um: float,
+    w_um: float,
+    ad_um2: float,
+    as_um2: float,
+    pd_um: float,
+    ps_um: float,
+    m: int,
+) -> str:
+    return (
+        f"X{inst} {drain} {gate} {source} {body} {model} "
+        f"L={_fmt(l_um)}U W={_fmt(w_um)}U nf=1 "
+        f"ad={_fmt(ad_um2)}P as={_fmt(as_um2)}P "
+        f"pd={_fmt(pd_um)}U ps={_fmt(ps_um)}U m={m}"
+    )
+
+
 def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
     parasitics = extract.get("parasitics")
     legs = _leg_lookup(parasitics)
@@ -480,13 +504,22 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
             cls, name, params = dev["class"], dev["name"], dev["params"]
             model, body = _model_and_body(cls, params["l_um"])
             counts[model] = counts.get(model, 0) + 1
-            inst = name.lstrip("$")
             lines.append(
-                f"X{inst} {leg_of(dev, 'd', body)} {leg_of(dev, 'g', body)} "
-                f"{leg_of(dev, 's', body)} {body} {model} "
-                f"L={_fmt(params['l_um'])}U W={_fmt(params['w_um'])}U nf=1 "
-                f"ad={_fmt(params['ad_um2'])}P as={_fmt(params['as_um2'])}P "
-                f"pd={_fmt(params['pd_um'])}U ps={_fmt(params['ps_um'])}U m=1"
+                _mos_card(
+                    name.lstrip("$"),
+                    leg_of(dev, "d", body),
+                    leg_of(dev, "g", body),
+                    leg_of(dev, "s", body),
+                    body,
+                    model,
+                    l_um=params["l_um"],
+                    w_um=params["w_um"],
+                    ad_um2=params["ad_um2"],
+                    as_um2=params["as_um2"],
+                    pd_um=params["pd_um"],
+                    ps_um=params["ps_um"],
+                    m=1,
+                )
             )
     else:
         grouped: dict[tuple, list[dict]] = {}
@@ -505,10 +538,21 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
             model, d, g, s, body, l_um, w_um, ad, as_, pd, ps = key
             counts[model] = counts.get(model, 0) + len(members)
             lines.append(
-                f"X{index} {d} {g} {s} {body} {model} "
-                f"L={_fmt(l_um)}U W={_fmt(w_um)}U nf=1 "
-                f"ad={_fmt(ad)}P as={_fmt(as_)}P "
-                f"pd={_fmt(pd)}U ps={_fmt(ps)}U m={len(members)}"
+                _mos_card(
+                    index,
+                    d,
+                    g,
+                    s,
+                    body,
+                    model,
+                    l_um=l_um,
+                    w_um=w_um,
+                    ad_um2=ad,
+                    as_um2=as_,
+                    pd_um=pd,
+                    ps_um=ps,
+                    m=len(members),
+                )
             )
 
     if cap_devices:
