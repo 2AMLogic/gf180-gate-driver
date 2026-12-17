@@ -1113,6 +1113,17 @@ also calls; each refusal case stages the PEX generator alone, edits its
 source and launches it through ``_refused``, which still holds the
 diagnostic and the absence of every output.
 
+Issue #1095 did the same for the two oxide-safety-only classes on the
+edited-manifest fixture. ``OxideSafetyRequestsFollowTheManifestMeasCards``
+and ``OxideSafetyRequestsUseTheSharedBoundResolver`` launch one CLI per
+sandbox, and each of their 122 sandboxes mirrored all seven generators for
+it. ``EditedManifestSandbox`` now mirrors the class's ``SCRIPTS`` -- the
+whole registry by default, the oxide-safety CLI alone on those two classes
+-- so their 122 sandboxes stage 122 generator copies where they staged 854,
+and an unavailable sibling no longer keeps those 16 methods from their CLI.
+The manifest edits, the fresh sandboxes and every assertion are as they
+were.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1488,9 +1499,20 @@ class EditedManifestSandbox(unittest.TestCase):
     reading the committed tree. ``_sandbox`` gives each call a fresh mirror
     with the named manifests edited, and ``_generate_ok`` checks that the
     script succeeds. Which manifests a class edits, and what it reads back
-    off the requests, stay the class's own. A fixture, not a test: no
-    ``test_*`` method is defined here.
+    off the requests, stay the class's own.
+    Issue #1095. The mirror carries the class's ``SCRIPTS``: the whole
+    registry by default, for the classes that launch several generators,
+    and the one CLI a class launches alone where the class names it --
+    ``OxideSafetyRequestsFollowTheManifestMeasCards`` and
+    ``OxideSafetyRequestsUseTheSharedBoundResolver``, the oxide-safety CLI.
+    Until then every sandbox carried all seven generators, so an
+    unavailable sibling -- a UVLO startup generator missing from a scratch
+    registry -- failed all 122 oxide-safety sandboxes at setup, before
+    their CLI ran. A fixture, not a test: no ``test_*`` method is defined
+    here.
     """
+
+    SCRIPTS = SCRIPTS
 
     def _sandbox(self, *edits, attribution=False) -> tuple[pathlib.Path, pathlib.Path]:
         """A fresh mirror of the repo whose manifests ``edits`` have rewritten.
@@ -1505,7 +1527,7 @@ class EditedManifestSandbox(unittest.TestCase):
         self.addCleanup(tmpdir.cleanup)
         root = pathlib.Path(tmpdir.name)
         sim = root / "sim"
-        _mirror_generators(sim)
+        _mirror_generators(sim, self.SCRIPTS)
         if attribution:
             _mirror_attribution(root)
         for slug, edit in edits:
@@ -8864,6 +8886,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     """
 
     DUTS = ("norcx", "rc")
+    SCRIPTS = (OxideTransientEdit.GENERATOR,)
     WAVEFORMS = (
         "dq1",
         "dq2",
@@ -9614,6 +9637,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
     GENERATOR = f"{SLUG}/klt/gen_requests.py"
     KLT = f"{SLUG}/klt"
     DUTS = ("norcx", "rc")
+    SCRIPTS = (GENERATOR,)
 
     def test_differing_stretch_bound_refuses_generation_before_writing(self) -> None:
         for case, stretch in (
