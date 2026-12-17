@@ -17,10 +17,11 @@ and #624). Three parts are the same request in both, so neither defines them:
   temperature axis (issue #745) and the DR-0001 trip bounds as klt-shaped
   ``limits`` dicts (issue #727);
 * :func:`trip` -- the hysteresis-ramp request, crossed at
-  ``uvlo_levels.LOCKOUT_LEVEL_V`` (issue #744) and simulated for
-  ``uvlo_transient.TRIP_TRAN_ARGS``, the step and stop the standalone
-  runner's hysteresis deck runs (issue #768); its rows are
-  :func:`klt_request.measurement`'s, each named once (issue #1016).
+  ``uvlo_levels.LOCKOUT_LEVEL_V`` (issue #744). The request gets its default
+  ``tran`` step and stop from ``uvlo_transient.trip_tran_args``, the same
+  formatter the standalone hysteresis deck uses (issues #768, #1006).
+  :func:`klt_request.measurement` uses each row's name for both JSON and SPICE
+  (issue #1016).
 
 Until issue #750 the study reached these by loading the sign-off script from
 its sibling testbench's ``klt/`` by file path (the ``gen_requests`` basename
@@ -33,8 +34,8 @@ other.
 Stdlib-only and import-cheap on the same terms as ``klt_request.py``: the
 generators run on the PDK-free CI runner (``sim/test_gen_requests.py``), so
 this module must not pull in ngspice, ``klt`` or a located PDK. It imports
-only ``corners``, ``klt_request`` and the three constants-only UVLO modules.
-Every builder returns freshly-built containers, as ``envelope`` does.
+only ``corners``, ``klt_request`` and the three PDK-free UVLO modules. Every
+builder returns freshly-built containers, as ``envelope`` does.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ from .klt_request import envelope, measurement, process_entries
 from .uvlo_levels import LOCKOUT_LEVEL_V
 from .uvlo_limits import FALLING_RANGE
 from .uvlo_limits import RISING_RANGE
-from .uvlo_transient import TRIP_TRAN_ARGS
+from .uvlo_transient import trip_tran_args
 
 # The harness's default temperature axis (issue #745), not a re-typed copy:
 # the same definition uvlo-trip-verification/run_uvlo_trip.py sweeps, so the
@@ -118,12 +119,12 @@ def trip(netlist: str = "body-trip.spice") -> dict[str, Any]:
     level and ``hysteresis_v`` reported ungraded (Decision 4 gives it a
     typical value only and no worst-case range). The sign-off UVLO DUT by
     default; the reference-study generator passes each earlier candidate's
-    body (issue #624). Its ``tran`` step and stop are ``uvlo_transient.py``'s
-    (issue #768), the same arguments ``run_uvlo_trip.py``'s hysteresis deck
-    runs, so the standalone sweep and every request that restates it share
-    one resolution and end time. Each row is :func:`klt_request.measurement`
-    over its own name (issue #1016), and the hysteresis row reads the two
-    trip names their rows were built with.
+    body (issue #624). ``uvlo_transient.trip_tran_args`` renders the default
+    ``tran`` step and stop (issues #768, #1006). The standalone hysteresis
+    deck uses the same step and extends the stop only if its triangle ends
+    after the default window. :func:`klt_request.measurement` uses each row's
+    name for both JSON and SPICE (issue #1016). The hysteresis expression uses
+    the names of the rising and falling trip rows.
     """
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     meas = [
@@ -147,4 +148,4 @@ def trip(netlist: str = "body-trip.spice") -> dict[str, Any]:
             "V",
         ),
     ]
-    return base(netlist, {"kind": "tran", "args": TRIP_TRAN_ARGS}, meas)
+    return base(netlist, {"kind": "tran", "args": trip_tran_args()}, meas)
