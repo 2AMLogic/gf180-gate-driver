@@ -74,7 +74,7 @@ from harness.klt_uvlo import trip  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_TYP  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
-from harness.uvlo_transient import RESPONSE_TRAN_ARGS  # noqa: E402
+from harness.uvlo_transient import response_tran_args  # noqa: E402
 
 # Response time is timed from VDD_DRV crossing the ratified typical falling trip
 # (DR-0001 Decision 4, harness/uvlo_limits.py's FALLING_TYP, issue #809) to OUT
@@ -95,7 +95,9 @@ def response():
             "s", {"max": RESPONSE_MAX_S}, "uvlo",
         )
     ]
-    return base("body-response.spice", {"kind": "tran", "args": RESPONSE_TRAN_ARGS}, meas)
+    return base(
+        "body-response.spice", {"kind": "tran", "args": response_tran_args()}, meas
+    )
 
 
 def rail(vdrv, limits):

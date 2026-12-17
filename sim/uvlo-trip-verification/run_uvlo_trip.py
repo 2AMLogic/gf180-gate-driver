@@ -57,6 +57,7 @@ sys.path.insert(0, str(HERE.parent))
 from harness import campaign as harness_campaign  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
 from harness import runner as harness_runner  # noqa: E402
+from harness import uvlo_transient  # noqa: E402
 from harness.corners import CORNER_SETS  # noqa: E402
 from harness.corners import CORNERS  # noqa: E402
 from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
@@ -74,9 +75,6 @@ from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 from harness.uvlo_limits import FALLING_TYP  # noqa: E402
 from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_limits import RISING_RANGE  # noqa: E402
-from harness.uvlo_transient import RESPONSE_STOP_S  # noqa: E402
-from harness.uvlo_transient import RESPONSE_TRAN_ARGS  # noqa: E402
-from harness.uvlo_transient import trip_tran_args  # noqa: E402
 
 # gf180mcu top-level MOS `.LIB` sections in sm141064.ngspice -- same five
 # names sim/harness/corners.py's module docstring confirms already bundle
@@ -142,10 +140,6 @@ STEP_HIGH_V = 6.0
 STEP_LOW_V = 1.8
 STEP_EDGE_START_S = 500e-9
 STEP_EDGE_END_S = 501e-9
-# The low hold ends at the response deck's analysis stop,
-# harness/uvlo_transient.py's RESPONSE_STOP_S (imported above) -- the number
-# that module also formats into RESPONSE_TRAN_ARGS -- so one edit to the stop
-# moves the source card and the `tran` line together (issue #993).
 
 # The OUT boundary condition both standalone decks stage (see
 # testbench/uvlo_trip_tb.spice's header for why): a weak pull-up standing in
@@ -234,7 +228,7 @@ def _hysteresis_deck(dut: str) -> str:
         "* bandwidth (see module docstring for why a transient ramp, not a\n"
         "* .dc sweep).\n"
         f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {RAMP_PEAK_V:g} {ramp_end_us:g}u 0)\n",
-        trip_tran_args(ramp_end_s),
+        uvlo_transient.trip_tran_args(ramp_end_s),
         _print(HYSTERESIS_RAMP_VECTORS) + _print(HYSTERESIS_STATE_VECTORS),
         dut,
     )
@@ -250,8 +244,9 @@ def _response_deck(dut: str) -> str:
         f"* record 0001 Decision 5's <{RESPONSE_MAX_S * 1e9:g}ns response-time "
         "target.\n"
         f"vsup VDD_DRV 0 pwl(0 {STEP_HIGH_V:g} {STEP_EDGE_START_S:g} {STEP_HIGH_V:g}"
-        f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g} {RESPONSE_STOP_S:g} {STEP_LOW_V:g})\n",
-        RESPONSE_TRAN_ARGS,
+        f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g}"
+        f" {uvlo_transient.RESPONSE_STOP_S:g} {STEP_LOW_V:g})\n",
+        uvlo_transient.response_tran_args(),
         _print(RESPONSE_VECTORS),
         dut,
     )
