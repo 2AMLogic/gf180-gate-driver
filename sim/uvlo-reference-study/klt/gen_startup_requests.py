@@ -15,7 +15,9 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   settled-window start and stop since issue #1002;
 * one brown-out: 6 V -> 1.5 V in 1 ns, hold, re-ramp (the partially
   discharged state -- 1.5 V is below the core's regulation headroom but not
-  0 V);
+  0 V); since issue #990 it comes from _brownout(): its transient stop is
+  also the end of its post-ramp recovery window, as _ramp_or_hold() and
+  _deadinit() tie the ramps, holds and dead-init runs (#972, #987);
 * two dead-initialised cores (.ic nfb = rail, uic zeroes the rest) at fixed
   2.0 / 5.0 V rails -- 0024's adverse initial condition, expressed natively
   through `options.initial_conditions` (klt issue #3881), never by editing
@@ -88,11 +90,14 @@ RELEASE_FLOOR_V = FALLING_RANGE[0]
 NVREF_FLOOR_V = 1.1
 
 
-def _meas(name, spice, unit, limits=None, spec_row=None, on_unreached=None):
+def _meas(name, command, unit, limits=None, spec_row=None, on_unreached=None):
+    """One measurement row: ``name`` is the row's JSON name and its own
+    ``.meas tran`` label alike (issue #1007), so the two cannot be edited
+    apart; ``command`` is the rest of that line."""
     row = {"name": name, "unit": unit}
     if spec_row is not None:
         row["spec_row"] = spec_row
-    row["spice"] = spice
+    row["spice"] = f".meas tran {name} {command}"
     if limits is not None:
         row["limits"] = limits
     if on_unreached is not None:
@@ -104,7 +109,7 @@ def _nvref_settled(from_s, to_s):
     """The core-alive grade: the reference averaged over its settled window."""
     return _meas(
         "nvref_settled",
-        f".meas tran nvref_settled AVG v(nvref) FROM={from_s} TO={to_s}",
+        f"AVG v(nvref) FROM={from_s} TO={to_s}",
         "V", {"min": NVREF_FLOOR_V}, "uvlo",
     )
 
@@ -116,12 +121,12 @@ def _below_window(from_s, to_s):
     return [
         _meas(
             "lockout_min",
-            f".meas tran lockout_min MIN v(lockout) FROM={from_s} TO={to_s}",
+            f"MIN v(lockout) FROM={from_s} TO={to_s}",
             "V", {"min": LOCKOUT_LEVEL_V}, "uvlo",
         ),
         _meas(
             "out_max",
-            f".meas tran out_max MAX v(OUT) FROM={from_s} TO={to_s}",
+            f"MAX v(OUT) FROM={from_s} TO={to_s}",
             "V", {"max": OUT_LOW_V}, "uvlo",
         ),
     ]
@@ -136,7 +141,7 @@ def _lockout_settled(from_s, to_s, graded):
     alone."""
     return _meas(
         "lockout_settled",
-        f".meas tran lockout_settled AVG v(lockout) FROM={from_s} TO={to_s}",
+        f"AVG v(lockout) FROM={from_s} TO={to_s}",
         "V",
         {"max": LOCKOUT_LEVEL_V} if graded else None,
         "uvlo" if graded else None,
@@ -151,22 +156,36 @@ def _settled(from_s, to_s):
     ]
 
 
+def _release_crossing(name, td=None):
+    """The graded release crossing, the plan's item 1 (issue #1013): the
+    rail level ``VDD_DRV`` at which ``lockout`` falls through the harness's
+    fixed level -- the release decision, which on every power-on ramp and
+    re-ramp alike must sit at or above the ratified falling-trip floor. One
+    card and one grade for both stimuli: ``name`` keeps each request's own
+    row name, and ``td`` is the brown-out's time gate -- its first falling
+    crossing is the power-on's own release, so the caller starts the search
+    after the 1.5 V hold, at the re-ramp; the slow ramps pass none."""
+    lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
+    gate = f" TD={td}" if td is not None else ""
+    return _meas(
+        name,
+        f"FIND v(VDD_DRV) WHEN {lvl} FALL=1{gate}",
+        "V", {"min": RELEASE_FLOOR_V}, "uvlo",
+    )
+
+
 def ramp_slow(from_s, to_s):
     """Slow ramps: the comparator resolves during power-up, so the assert and
     release crossings both exist and the release level is the graded safety
     quantity."""
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     return [
-        _meas(
-            "release_v",
-            f".meas tran release_v FIND v(VDD_DRV) WHEN {lvl} FALL=1",
-            "V", {"min": RELEASE_FLOOR_V}, "uvlo",
-        ),
+        _release_crossing("release_v"),
         # Reported, not graded: bounds the pre-assert power-up interval
         # (lockout cannot be driven high before the chain has supply).
         _meas(
             "assert_v",
-            f".meas tran assert_v FIND v(VDD_DRV) WHEN {lvl} RISE=1",
+            f"FIND v(VDD_DRV) WHEN {lvl} RISE=1",
             "V",
         ),
     ] + _settled(from_s, to_s)
@@ -183,7 +202,7 @@ def hold_5v(from_s, to_s):
     return [
         _meas(
             "lockout_max",
-            f".meas tran lockout_max MAX v(lockout) FROM={from_s} TO={to_s}",
+            f"MAX v(lockout) FROM={from_s} TO={to_s}",
             "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
         ),
         _nvref_settled(from_s, to_s),
@@ -228,8 +247,11 @@ def _hold(netlist, meas):
     )
 
 
-def brownout():
-    lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
+def brownout(to_s):
+    """The brown-out measurements. The hold probes and the re-release
+    crossing keep their own fixed times; the post-ramp recovery window
+    ``150u``..``to_s`` ends at the transient's own stop (issue #990), so the
+    core-alive grade cannot ask for samples past the end of the run."""
     # The 1.5 V hold's observation window, stated once for both hold
     # readings (issue #986): the graded OUT maximum and the reported lockout
     # minimum describe the same slice of the hold, and the README presents
@@ -238,7 +260,7 @@ def brownout():
     return [
         _meas(
             "hold_out_max",
-            f".meas tran hold_out_max MAX v(OUT) {hold_window}",
+            f"MAX v(OUT) {hold_window}",
             "V", {"max": OUT_LOW_V}, "uvlo",
         ),
         # Reported, not graded: at a 1.5 V rail the inverters' own high level
@@ -246,16 +268,24 @@ def brownout():
         # the rail by rpu on a wrongful release -- is the discriminator.
         _meas(
             "hold_lockout_min",
-            f".meas tran hold_lockout_min MIN v(lockout) {hold_window}",
+            f"MIN v(lockout) {hold_window}",
             "V",
         ),
-        _meas(
-            "rerelease_v",
-            f".meas tran rerelease_v FIND v(VDD_DRV) WHEN {lvl} FALL=1 TD=110u",
-            "V", {"min": RELEASE_FLOOR_V}, "uvlo",
-        ),
-        _nvref_settled("150u", "180u"),
+        _release_crossing("rerelease_v", td="110u"),
+        _nvref_settled("150u", to_s),
     ]
+
+
+def _brownout(netlist, step, to_s):
+    """One brown-out and re-ramp (issue #990), as ``_ramp_or_hold`` and
+    ``_deadinit`` do the ramps, holds and dead-init runs: the transient runs
+    to ``to_s`` and the recovery window ``brownout`` builds ends at the same
+    ``to_s``, so the two endpoints that must agree are one value, not one
+    per builder."""
+    return base(
+        netlist, tran(f"{step} {to_s}"),
+        brownout(to_s),
+    )
 
 
 def _t_alive():
@@ -267,7 +297,7 @@ def _t_alive():
     # control must FAIL on the same graded limits, not on this row.
     return _meas(
         "t_alive",
-        f".meas tran t_alive WHEN v(nvref)={NVREF_FLOOR_V:g} RISE=1",
+        f"WHEN v(nvref)={NVREF_FLOOR_V:g} RISE=1",
         "s", None, None, "null",
     )
 
@@ -394,8 +424,8 @@ def main():
             "body-startup-hold-5v0.spice", hold_5v,
         ),
         # Brown-out and re-ramp from a partially discharged rail.
-        "request-startup-brownout.json": base(
-            "body-startup-brownout.spice", tran("5n 180u"), brownout(),
+        "request-startup-brownout.json": _brownout(
+            "body-startup-brownout.spice", "5n", "180u",
         ),
         # Dead-initialised core, 0024's adverse initial condition.
         "request-startup-deadinit-2v0.json": deadinit_2v0(
