@@ -869,6 +869,24 @@ JSON name, the SPICE label and the hysteresis operand together in the five
 trip requests and nothing else, the other fifteen requests keep their bytes,
 and a response-row rename moves that row's name and label alone.
 
+Issue #1020 did the same for the 16 voltage extrema both post-layout drive
+benches report. ``harness/klt_drive.measurements`` typed every node out in
+Python (``vecmax(v(x2_n1))`` and friends) while each facet's manifest
+carried the same waveforms as the ``measure`` definitions the local harness
+evaluates (``maximum(v(x2_n1))``), so a manifest that corrected a probe
+left the fleet tier measuring the old node under the same measurement name
+and bound, and no comparison could see it. The builder now reads each row's
+expression through the calling facet's ``measure`` map and translates the
+``maximum`` / ``minimum`` of one node's voltage to KLT's ``vecmax`` /
+``vecmin``.
+``PostlayoutDriveGeneratorsReadTheirManifests`` re-points three of one
+facet's ``measure`` operands in its sandbox, regenerates both benches, and
+reads the three expressions back off the edited facet's four requests, each
+held whole to its committed document under that edit, with the sibling
+facet's four at their committed bytes; a respelled expression yields the
+committed bytes; and a missing, wrong-reduction or unsupported expression
+fails either CLI before it writes.
+
 Issue #1024 made one fixture of the brown-out sandbox run the #986 and #990
 classes each kept a copy of. ``StartupBrownoutHoldSharesOneWindow`` and
 ``StartupBrownoutSharesOneStop`` each ran the startup generator in a
@@ -5975,6 +5993,19 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
     ``analysis`` back beside its bounds, so one sandbox and two generator
     runs carry both edits' isolation checks: the #925 run edits all three
     manifests alike and cannot tell a facet's own command from a writer's.
+
+    Since #1020 the class reads the requests' voltage extrema back to the
+    same manifests' ``measure`` map. The builder had typed all 16 nodes out
+    in Python while each facet's manifest carried the same waveforms as the
+    ``measure`` definitions the local harness evaluates, so a manifest that
+    corrected a probe left the fleet tier measuring the old node under the
+    same measurement name and bound. Three of one facet's operands are
+    re-pointed in the sandbox, the three expressions read back off that
+    facet's four requests with everything else held to the committed
+    document and the sibling facet's four held to their committed bytes; a
+    respelled expression is read back in the requests' spelling; and a
+    missing, wrong-reduction or unsupported expression must stop either
+    CLI before it writes.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -5985,6 +6016,17 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
     }
     TIERS = ("nominal", "stretch")
     SUFFIXES = ("", "-rc")
+    #: Issue #1020's edit, per row: the ``measure`` expression the sandbox
+    #: manifest is re-pointed to, then the expression its request must carry
+    #: -- the first taper node's maximum and minimum at the second taper
+    #: node, and the report-only IN maximum at OUT, reductions kept. Typed
+    #: out on purpose, so the expectation is read neither off the manifest
+    #: under test nor off the generator.
+    REPOINTED = {
+        "n1_max_v": ("maximum(v(x2_n2))", "vecmax(v(x2_n2))"),
+        "n1_min_v": ("minimum(v(x2_n2))", "vecmin(v(x2_n2))"),
+        "vin_max_v": ("maximum(v(OUT))", "vecmax(v(OUT))"),
+    }
 
     def _request(self, sim: pathlib.Path, slug: str, tier: str, suffix: str = ""):
         return json.loads(
@@ -5998,6 +6040,29 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
     def _limits(self, sim: pathlib.Path, slug: str, tier: str, suffix: str = ""):
         rows = self._rows(sim, slug, tier, suffix)
         return {name: row.get("limits") for name, row in rows.items()}
+
+    def _repoint(self, tb) -> None:
+        """The #1020 edit: three ``measure`` operands moved, each behind the
+        reduction its row's name requires."""
+        for name, (expr, _) in self.REPOINTED.items():
+            self.assertIn(name, tb["measure"], name)
+            tb["measure"][name] = expr
+
+    @classmethod
+    def _repointed(cls, committed: dict) -> dict:
+        """A committed request under the #1020 edit: the three rows carrying
+        their re-pointed expressions, so a regenerated request that moved
+        anything else -- a bound, the report-only IN maximum gaining a
+        limit, a row order -- compares unequal."""
+        return {
+            **committed,
+            "measurements": [
+                {**m, "expr": cls.REPOINTED[m["name"]][1]}
+                if m["name"] in cls.REPOINTED
+                else m
+                for m in committed["measurements"]
+            ],
+        }
 
     def test_a_tightened_taper_bound_and_a_longer_command_move_their_own_facets_four_requests(
         self,
@@ -6165,6 +6230,160 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
                 }
                 with self.assertRaises(SystemExit):
                     klt_drive.measurements(tb, False, [probe])
+
+    def test_repointed_measure_operands_move_their_own_facets_four_requests(
+        self,
+    ) -> None:
+        """The issue's reproduction (#1020), each facet's edit in turn.
+
+        Re-point three of one facet's ``measure`` expressions -- the first
+        taper node's maximum and minimum at the second taper node, the
+        report-only IN maximum at OUT -- and regenerate both benches, each
+        generator once. Each of the edited facet's four requests must carry
+        the three re-pointed operands and nothing else: the request is held
+        whole to its committed document under exactly those three
+        expressions, so the 16 row names, units and order, every bound at
+        its tier and the IN maximum's report-only status all stay put. The
+        sibling facet's manifest did not move, so its four requests
+        reproduce their committed bytes -- the builder reads the ``measure``
+        map of the facet being written, never a writer's own. Until #1020
+        all four requests of the edited facet came back byte-identical.
+        """
+        for edited, sibling in ((self.UVLO, self.DRIVE), (self.DRIVE, self.UVLO)):
+            _, sim = self._sandbox((edited, self._repoint))
+            self._generate_ok(sim, self.GENERATORS[edited])
+            self._generate_ok(sim, self.GENERATORS[sibling])
+            for tier in self.TIERS:
+                for suffix in self.SUFFIXES:
+                    name = f"request-{tier}{suffix}.json"
+                    with self.subTest(request=f"{edited}/klt/{name}"):
+                        rows = self._rows(sim, edited, tier, suffix)
+                        for row, (_, expr) in self.REPOINTED.items():
+                            self.assertEqual(
+                                rows[row]["expr"],
+                                expr,
+                                f"{row} must follow the manifest's measure map",
+                            )
+                        regenerated = self._request(sim, edited, tier, suffix)
+                        committed = json.loads(
+                            (SIM / edited / "klt" / name).read_text()
+                        )
+                        self.assertEqual(regenerated, self._repointed(committed))
+                        self.assertEqual(
+                            (sim / sibling / "klt" / name).read_bytes(),
+                            (SIM / sibling / "klt" / name).read_bytes(),
+                            f"{sibling}/klt/{name}: its manifest carries no "
+                            "part of the edit and must keep its committed bytes",
+                        )
+
+    def test_a_respelled_extremum_yields_the_requests_spelling(self) -> None:
+        """Case and horizontal spacing leave the waveform unchanged, so each
+        facet regenerates the committed bytes.
+        """
+
+        def respell(tb):
+            tb["measure"]["vout_max_v"] = "\tMaximum\t( v( OUT ) ) "
+
+        for slug, script in self.GENERATORS.items():
+            with self.subTest(facet=slug):
+                _, sim = self._sandbox((slug, respell))
+                self._generate_ok(sim, script)
+                for tier in self.TIERS:
+                    for suffix in self.SUFFIXES:
+                        name = f"request-{tier}{suffix}.json"
+                        with self.subTest(request=name):
+                            self.assertEqual(
+                                (sim / slug / "klt" / name).read_bytes(),
+                                (SIM / slug / "klt" / name).read_bytes(),
+                            )
+
+    def test_dotted_node_yields_one_voltage_operand(self) -> None:
+        def use_dotted_node(tb):
+            tb["measure"]["n1_max_v"] = "maximum(v(net.1))"
+            tb["measure"]["n1_min_v"] = "minimum(v(net.1))"
+
+        for slug, script in self.GENERATORS.items():
+            with self.subTest(facet=slug):
+                _, sim = self._sandbox((slug, use_dotted_node))
+                self._generate_ok(sim, script)
+                for tier in self.TIERS:
+                    for suffix in self.SUFFIXES:
+                        with self.subTest(tier=tier, suffix=suffix):
+                            rows = self._rows(sim, slug, tier, suffix)
+                            self.assertEqual(rows["n1_max_v"]["expr"], "vecmax(v(net.1))")
+                            self.assertEqual(rows["n1_min_v"]["expr"], "vecmin(v(net.1))")
+
+    def test_generation_refuses_an_untranslatable_extremum_expression(
+        self,
+    ) -> None:
+        """No expression, the wrong reduction, or not one node's voltage
+        under a reduction stops either CLI before it writes (#1020).
+
+        Each of the 16 rows is found by its measurement name in the
+        manifest's ``measure`` map, so the name alone no longer guarantees
+        the request measures what the local sweep measures: an expression
+        the builder cannot translate must fail the run, naming the row,
+        rather than fall back to a typed-out operand or pass through
+        unchanged -- either would leave the fleet tier checking a waveform
+        the manifest no longer defines, under the same name and bound.
+        """
+        def missing(tb):
+            del tb["measure"]["n1_max_v"]
+
+        def maximum_as_minimum(tb):
+            tb["measure"]["n1_max_v"] = "minimum(v(x2_n1))"
+
+        def minimum_as_maximum(tb):
+            tb["measure"]["vout_min_v"] = "maximum(v(OUT))"
+
+        def two_nodes(tb):
+            tb["measure"]["vout_max_v"] = "maximum(v(OUT) - v(IN_DRV))"
+
+        def a_current(tb):
+            tb["measure"]["vin_max_v"] = "maximum(i(vimeas))"
+
+        def a_meas_label(tb):
+            tb["measure"]["indrv_max_v"] = "vout_hi"
+
+        def embedded_newline(tb):
+            tb["measure"]["vout_max_v"] = "maximum(v(\nOUT))"
+
+        def trailing_newline(tb):
+            tb["measure"]["vout_max_v"] = "maximum(v(OUT))\n"
+
+        def leading_dot(tb):
+            tb["measure"]["vout_max_v"] = "maximum(v(.net))"
+
+        for case, edit, row in (
+            ("missing", missing, "n1_max_v"),
+            ("maximum_as_minimum", maximum_as_minimum, "n1_max_v"),
+            ("minimum_as_maximum", minimum_as_maximum, "vout_min_v"),
+            ("two_nodes", two_nodes, "vout_max_v"),
+            ("a_current", a_current, "vin_max_v"),
+            ("a_meas_label", a_meas_label, "indrv_max_v"),
+            ("embedded_newline", embedded_newline, "vout_max_v"),
+            ("trailing_newline", trailing_newline, "vout_max_v"),
+            ("leading_dot", leading_dot, "vout_max_v"),
+        ):
+            for slug in (self.DRIVE, self.UVLO):
+                with self.subTest(case=case, facet=slug):
+                    _, sim = self._sandbox((slug, edit))
+                    proc = _run_generator(sim, self.GENERATORS[slug])
+                    self.assertNotEqual(
+                        proc.returncode,
+                        0,
+                        f"a {case} extremum expression must fail "
+                        f"{self.GENERATORS[slug]}, but it exited 0:\n"
+                        f"{proc.stdout}{proc.stderr}",
+                    )
+                    self.assertIn(row, proc.stderr)
+                    written = sorted(
+                        path.relative_to(sim).as_posix()
+                        for path in (sim / slug / "klt").rglob("request-*.json")
+                    )
+                    self.assertEqual(
+                        written, [], "a refused generator must write nothing"
+                    )
 
 
 class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
