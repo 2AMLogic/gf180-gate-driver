@@ -1053,6 +1053,17 @@ move nothing but the comment line, and the #1057 class's lost, commented-out
 and doubled cards stop both before either writes, the attribution
 generator's output directory left empty.
 
+Issue #1092 closed the other half of that state. The attribution generator
+read the deck before it wrote, but still built its request from the
+schematic manifest after it had created its output directory and written its
+derived poly DUT, so a manifest fault -- a malformed ``tran`` command, a
+lockout probe without exactly one FIND command -- refused with the derived
+DUT on disk and no request beside it, and the #784 class's refusal asserted
+"no requests" only. The request is now built before anything is written, and
+``_written_files`` -- the #1078 class's listing of an output directory,
+lifted to the module -- is what both refusal tests read: no file at all,
+the derived DUT included.
+
 Issue #1063 did the same for the oxide-safety postlayout CLI, which built
 its two requests once per DUT file: the RC and no-RC requests, identical
 but for the top-level ``netlist`` path, were each assembled from the same
@@ -1251,6 +1262,26 @@ def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
     return sorted(
         path.relative_to(root).as_posix()
         for path in (root / directory).rglob("request-*.json")
+    )
+
+
+def _written_files(directory: pathlib.Path) -> list[str]:
+    """Every file under ``directory``, relative to it and sorted; none when
+    nothing created it.
+
+    Issue #1092. ``_written_requests`` lists the requests a generator wrote;
+    this lists everything, a refused generator's stray outputs included --
+    the attribution CLI's derived poly DUT above all, which is no request
+    and which a manifest fault left behind until #1092. The listing was
+    ``Item7GeneratorsShareTheSourceIncludeLookup``'s own for the deck
+    refusals (#1078); the #784 class's manifest refusals read the same one.
+    """
+    if not directory.exists():
+        return []
+    return sorted(
+        path.relative_to(directory).as_posix()
+        for path in directory.rglob("*")
+        if path.is_file()
     )
 
 
@@ -7410,18 +7441,6 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
         ("respelled", '.InC "design.ngspice"', None),
     )
 
-    @staticmethod
-    def _files(directory: pathlib.Path) -> list[str]:
-        """The files under ``directory``, relative to it and sorted; none
-        when nothing created it."""
-        if not directory.exists():
-            return []
-        return sorted(
-            path.relative_to(directory).as_posix()
-            for path in directory.rglob("*")
-            if path.is_file()
-        )
-
     def _attribution(
         self, root: pathlib.Path, out: pathlib.Path
     ) -> subprocess.CompletedProcess:
@@ -7468,7 +7487,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
             "the attribution CLI failed on the committed deck:\n"
             f"{proc.stdout}{proc.stderr}",
         )
-        names = self._files(bare)
+        names = _written_files(bare)
         self.assertEqual(len(names), 9, "four requests, four bodies, the derived DUT")
         switch = self.SOURCE_INCLUDES[0]
         self.assertEqual(committed.count(switch + "\n"), 1, switch)
@@ -7484,7 +7503,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
                     f"{proc.stdout}{proc.stderr}",
                 )
                 self.assertEqual(
-                    self._files(out),
+                    _written_files(out),
                     names,
                     "the edit must not change which files are written",
                 )
@@ -7573,7 +7592,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
                         "a refused PEX generator must write no body",
                     )
                     self.assertEqual(
-                        self._files(out),
+                        _written_files(out),
                         [],
                         "a refused attribution generator must write nothing, "
                         "its derived DUT included",
@@ -8487,6 +8506,14 @@ class DriveRequestsFollowTheManifestUvloProbes(
         its card through the missing edit, which the generator then
         accepted, and hid it from the duplicated, crossing and mixed-kind
         edits, which failed at their own card count.
+
+        The attribution CLI runs on the mixed-kind edit and on the #761
+        class's bare ``tran`` command: the two manifest faults that until
+        #1092 refused after it had created its output directory and written
+        its derived poly DUT, leaving that one file and no request. It must
+        refuse each, and its output directory must hold no file at all, the
+        derived DUT included -- read off ``_written_files``, the listing the
+        #1078 class's deck refusals read.
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
@@ -8552,20 +8579,26 @@ class DriveRequestsFollowTheManifestUvloProbes(
                         written, [], "a refused generator must write nothing"
                     )
 
-        with self.subTest(case="mixed_kind", generator="gen_attribution_requests.py"):
-            out, proc = self._generate_attribution(mixed_kind)
-            self.assertNotEqual(
-                proc.returncode,
-                0,
-                "gen_attribution_requests.py accepted a mixed-kind lockout probe:\n"
-                f"{proc.stdout}{proc.stderr}",
-            )
-            self.assertIn("uvlo_lockout_at_in_high", proc.stderr)
-            self.assertEqual(
-                list(out.rglob("request-*.json")),
-                [],
-                "a refused attribution generator must write no requests",
-            )
+        bare_tran = partial(self._restated, command=self.COMMITTED, lines=["tran"])
+        for case, edit, named in (
+            ("mixed_kind", mixed_kind, "uvlo_lockout_at_in_high"),
+            ("bare_tran", bare_tran, "tran"),
+        ):
+            with self.subTest(case=case, generator="gen_attribution_requests.py"):
+                out, proc = self._generate_attribution(edit)
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"gen_attribution_requests.py accepted a {case} schematic "
+                    f"manifest:\n{proc.stdout}{proc.stderr}",
+                )
+                self.assertIn(named, proc.stderr)
+                self.assertEqual(
+                    _written_files(out),
+                    [],
+                    "a refused attribution generator must write nothing, "
+                    "its derived DUT included",
+                )
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):

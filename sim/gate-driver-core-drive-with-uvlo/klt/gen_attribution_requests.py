@@ -18,9 +18,14 @@ include to the leg's own DUT. Both includes are located by their active cards
 through ``harness.schematic_deck`` (issue #1078) -- the one lookup
 ``pex/gen_pex_requests.py`` renders the `klt pex` body through -- so the two
 generators read one edit to the deck alike: a comment repeating a card is no
-card, and ``.inc`` or ``.InC`` is the card ``.include`` is. The deck is read
-before anything is written: a card missing or not unique refuses the run
-with no output, the derived poly DUT included.
+card, and ``.inc`` or ``.InC`` is the card ``.include`` is.
+
+Nothing is written until everything is derived: the deck's two anchors, the
+derived poly DUT and the request the schematic manifest builds. A source
+that refuses -- a card missing or not unique (issue #1078), a schematic
+whose UVLO resistors are not the four it replaces, a malformed ``tran``
+command or a lockout probe without exactly one FIND command (issue #1092)
+-- stops the run with no output, not with the derived DUT alone on disk.
 """
 
 import argparse
@@ -80,10 +85,9 @@ def generate(out):
     deck = (HERE / "body.spice").read_text()
     switch_at, dut_at = source_includes(deck)
     lines = deck.split("\n")
-    out.mkdir(parents=True, exist_ok=True)
-    derived = out / "gate_driver_core-poly.spice"
-    derived.write_text(poly_schematic())
+    poly = poly_schematic()
     extracts = ROOT / "layout/lvs"
+    derived = out / "gate_driver_core-poly.spice"
     duts = {
         "a": SCHEMATIC,
         "b": extracts / "gate_driver_core.extracted.spice",
@@ -97,6 +101,9 @@ def generate(out):
     # has no GND_LOGIC port. Make it visible inside UVLO on all four benches.
     switch_path = os.path.relpath(HERE / SWITCH_INCLUDE, out)
     lines[switch_at] = f'.global GND_LOGIC\n.include "{switch_path}"'
+
+    out.mkdir(parents=True, exist_ok=True)
+    derived.write_text(poly)
     for leg, dut in duts.items():
         req["netlist"] = f"body-{leg}.spice"
         lines[dut_at] = f'.include "{os.path.relpath(dut, out)}"'
