@@ -1065,6 +1065,19 @@ over the body its name says; and each request's committed bytes, the first
 revision throughout. The isolated CLI and shared-builder comparisons are
 where they were.
 
+Issue #1086 took ``PexBodyFollowsTheSchematicDeck`` off the edited-manifest
+fixture. Its two include-refusal matrices -- six lost or doubled source
+includes and four second-include cards -- each took ``_sandbox`` for a fresh
+tree and launched the PEX generator alone, so each of the ten cases mirrored
+all seven scripts of ``SCRIPTS`` for the one it ran, and a scratch registry
+without the UVLO startup script failed all ten at setup, on the missing
+sibling's ``FileNotFoundError`` before the include validator ran, while the
+class's two passing cases, on ``_run_in_sandbox``, were unaffected. The
+one-script staging is ``_stage_generator``'s now, which ``_run_in_sandbox``
+also calls; each refusal case stages the PEX generator alone, edits its
+source and launches it through ``_refused``, which still holds the
+diagnostic and the absence of every output.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1272,6 +1285,31 @@ def _run_generator(
     )
 
 
+def _stage_generator(case: unittest.TestCase, script_rel: str) -> pathlib.Path:
+    """A fresh temp mirror of ``sim/`` holding ``script_rel`` alone; return it.
+
+    Issue #1086. The one-script staging was ``_run_in_sandbox``'s first step,
+    and ``PexBodyFollowsTheSchematicDeck``'s two include-refusal matrices had
+    no way to ask for it: each of their ten cases took the edited-manifest
+    ``_sandbox`` for its tree, which mirrors every script in ``SCRIPTS``, though
+    each launches the PEX generator alone. A scratch registry without the UVLO
+    startup script then failed all ten at setup -- ``FileNotFoundError`` from
+    the mirror, before the include validator ran -- so the cases proved a
+    missing sibling, not a refused include, while the class's two passing
+    cases, on ``_run_in_sandbox``, were unaffected. The harness, the one
+    script and the ``SCRIPT_INPUTS`` are mirrored here and the test case owns
+    cleanup. A refusal test edits what it needs into the tree and launches the
+    generator itself, for an exit ``_run_in_sandbox`` would not accept.
+    """
+    # (not TestCase.enterContext -- that is 3.11+, and the harness targets
+    # python3 >= 3.9, sim/harness/README.md)
+    tmpdir = tempfile.TemporaryDirectory()
+    case.addCleanup(tmpdir.cleanup)
+    tmp = pathlib.Path(tmpdir.name)
+    _mirror_generators(tmp, (script_rel,))
+    return tmp
+
+
 def _run_in_sandbox(
     case: unittest.TestCase,
     script_rel: str,
@@ -1285,15 +1323,11 @@ def _run_in_sandbox(
     setup -- the temporary tree, the one-generator mirror, the generator
     subprocess and its failure message -- so a change to how an isolated CLI
     is staged, run or reported had three places to move. The mirror holds the
-    harness and ``script_rel`` alone. The test case owns cleanup and can use
-    ``edit`` to change the mirrored inputs before the generator runs.
+    harness and ``script_rel`` alone, staged by ``_stage_generator`` (#1086).
+    The test case owns cleanup and can use ``edit`` to change the mirrored
+    inputs before the generator runs.
     """
-    # (not TestCase.enterContext -- that is 3.11+, and the harness targets
-    # python3 >= 3.9, sim/harness/README.md)
-    tmpdir = tempfile.TemporaryDirectory()
-    case.addCleanup(tmpdir.cleanup)
-    tmp = pathlib.Path(tmpdir.name)
-    _mirror_generators(tmp, (script_rel,))
+    tmp = _stage_generator(case, script_rel)
     if edit is not None:
         edit(tmp)
 
@@ -7148,7 +7182,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         self.assertIsNone(next(modeled, None))
 
 
-class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
+class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
     """The `klt pex` circuit body is the schematic deck's, rendered (#1057).
 
     Until #1057 ``pex/body.spice`` was a second hand-kept copy of the item-5
@@ -7166,7 +7200,10 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
     requests at their committed bytes, and that the generator refuses, before
     it writes, a schematic body that has lost either source include or one
     that would leave the PEX body with more than the one ``.include``
-    ``klt pex`` re-points.
+    ``klt pex`` re-points. Every case here stages the PEX generator alone
+    (#1086): each refusal case takes a fresh ``_stage_generator`` tree, so a
+    sibling script missing from the registry cannot fail it before the
+    include validator runs.
     """
 
     #: The PEX generator and its directory, relative to ``sim/``.
@@ -7250,7 +7287,7 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
         for include in self.SOURCE_INCLUDES:
             for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
                 with self.subTest(include=include, replacement=replacement):
-                    _, sim = self._sandbox()
+                    sim = _stage_generator(self, self.GENERATOR)
                     body = sim / self.SOURCES[0]
                     text = body.read_text()
                     self.assertEqual(text.count(include + "\n"), 1, include)
@@ -7285,7 +7322,7 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
             for directive in (".include", ".InC"):
                 with self.subTest(source=rel, directive=directive):
                     scratch = f'{directive} "scratch.spice"'
-                    _, sim = self._sandbox()
+                    sim = _stage_generator(self, self.GENERATOR)
                     source = sim / rel
                     source.write_text(source.read_text() + scratch + "\n")
                     self._refused(sim, scratch)
