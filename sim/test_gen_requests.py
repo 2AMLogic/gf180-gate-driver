@@ -883,6 +883,25 @@ other request to its committed bytes. Each edit keeps a sandbox of its own,
 and what each class reads back off the document stays its own; the
 dead-init windows' sandbox run is #1003's.
 
+Issue #1041 gave the oxide-safety requests' two sampled ratios one
+definition, as #1001 did the eleven waveform reductions. The generator
+spelled both quotients out as ``wave.hi / wave.drv`` and ``wave.lo /
+wave.drv`` while the facet's own tb.json defined them as the ``let``
+quotients ``measure`` aliases the graded columns to, so a quotient edited
+in the manifest moved the local sweep's graded reading and left both
+requests dividing the old samples, and no comparison could see it: the
+byte comparison holds each request to what its generator writes today,
+and the ``measure`` map ``manifest()`` cross-checks names each ``let``
+without saying what it divides. The generator
+now reads each ratio off its manifest ``let`` and renders it through the
+step's FIND aliases, refusing a definition that is missing, doubled,
+empty, divides a sample the step does not take, or is not one sample over
+another. ``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run
+edits both quotients beside the stop time, the five cards and the eleven
+waveforms, a quotient edited alone is read back off its own column with
+everything else in both requests held, and each refused shape is shown to
+leave both request files untouched.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -7741,7 +7760,12 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     generator run beside the #781 stop-time edit -- and fail generation on a
     card with no, two, or not a transient command of its kind behind its
     name. The combined run also edits each of the eleven named waveforms and
-    checks its reduction in both requests (#1001).
+    checks its reduction in both requests (#1001), and, since #1041, each of
+    the two sampled ratios' ``let`` quotients and reads both columns'
+    expressions back off the requests. A quotient edited alone moves its own
+    column alone; a ratio ``let`` that is missing, doubled, empty, divides a
+    sample the step does not take, or is not one sample over another fails
+    generation before either request is written.
     """
 
     DUTS = ("norcx", "rc")
@@ -7800,6 +7824,26 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             ".meas tran drv FIND v(VDD_DRV) AT=61n",
         ),
     )
+    #: The two sampled ratios, as (column, committed manifest command, moved
+    #: manifest command, the expression the moved command renders), typed
+    #: out on purpose like ``CARDS``. The high ratio's numerator is made the
+    #: low sample -- the issue's own reproduction -- and the low ratio's
+    #: denominator the high sample, so each column is seen to follow its own
+    #: quotient and not the other's.
+    RATIOS = (
+        (
+            "vout_hi_ratio",
+            "let outhi_ratio = vout_hi_abs/vdrv_now",
+            "let outhi_ratio = vout_lo_abs/vdrv_now",
+            "wave.lo / wave.drv",
+        ),
+        (
+            "vout_lo_ratio",
+            "let outlo_ratio = vout_lo_abs/vdrv_now",
+            "let outlo_ratio = vout_lo_abs/vout_hi_abs",
+            "wave.lo / wave.hi",
+        ),
+    )
 
     def _request(self, root: pathlib.Path, dut: str) -> dict:
         """One of the two requests under ``root``'s sim/ mirror.
@@ -7844,8 +7888,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         )
 
     def _move(self, tb) -> None:
-        """Move each card and give each waveform a distinct probe."""
-        for _, command, moved, _ in self.CARDS:
+        """Move each card and ratio, and give each waveform a distinct probe."""
+        for _, command, moved, _ in self.CARDS + self.RATIOS:
             self._restated(tb, command, [moved])
         for name in self.WAVEFORMS:
             self._replace_waveform(
@@ -7853,7 +7897,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             )
 
     def test_manifest_edits_and_the_shared_parser_reach_both_wave_steps(self) -> None:
-        """Both DUTs follow the edited stop time, five cards and eleven waveforms."""
+        """Both DUTs follow the edited stop time, five cards, eleven waveforms
+        and two ratios."""
         cards = {name: card for name, _, _, card in self.CARDS}
         _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
         self._wrap_parser(sim)
@@ -7878,6 +7923,9 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 for name in self.WAVEFORMS:
                     result = "vccomp_stack_max" if name == "dvcstack" else name
                     rows[result]["expr"] = f"vecmax(v({name}_probe) - v(GND_LOGIC))"
+                columns = {row["name"]: row for row in expected_request["measurements"]}
+                for column, _, _, expression in self.RATIOS:
+                    columns[column]["expr"] = expression
                 self.assertEqual(regenerated, expected_request)
 
         shutil.copy2(
@@ -7910,6 +7958,93 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 self.assertIn(name, proc.stderr)
                 for path in paths:
                     self.assertEqual(path.read_bytes(), b"previous request", path)
+
+    def test_an_edited_quotient_moves_its_own_column_alone(self) -> None:
+        """The issue's reproduction: a ratio's ``let`` edited alone moves that
+        column's expression alone, in both requests."""
+        for column, command, moved, expression in self.RATIOS:
+            with self.subTest(ratio=column):
+                edit = partial(self._restated, command=command, lines=[moved])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    with self.subTest(request=dut):
+                        expected = self._request(SIM, dut)
+                        columns = {
+                            row["name"]: row for row in expected["measurements"]
+                        }
+                        columns[column]["expr"] = expression
+                        self.assertEqual(self._request(sim, dut), expected)
+
+    def test_invalid_ratio_definitions_preserve_both_requests(self) -> None:
+        """A ratio ``let`` that is missing, doubled, empty, divides a sample
+        the step does not take, or is not one sample over another stops
+        generation before either request is written."""
+        for _, command, moved, _ in self.RATIOS:
+            name = command.split()[1]
+            for case, lines, refused in (
+                ("missing", [], name),
+                ("doubled", [command, moved], name),
+                ("empty", [f"let {name} =   "], name),
+                (
+                    "unknown numerator",
+                    [f"let {name} = vout_unknown/vdrv_now"],
+                    "vout_unknown",
+                ),
+                (
+                    "unknown denominator",
+                    [f"let {name} = vout_hi_abs/vdd_unknown"],
+                    "vdd_unknown",
+                ),
+                (
+                    "a bare sample",
+                    [f"let {name} = vout_hi_abs"],
+                    "found `vout_hi_abs`",
+                ),
+                (
+                    "a product",
+                    [f"let {name} = vout_hi_abs*vdrv_now"],
+                    "found `vout_hi_abs*vdrv_now`",
+                ),
+                (
+                    "a sum",
+                    [f"let {name} = vout_hi_abs+vdrv_now"],
+                    "found `vout_hi_abs+vdrv_now`",
+                ),
+                (
+                    "a scaled quotient",
+                    [f"let {name} = vout_hi_abs/vdrv_now*2"],
+                    "vdrv_now*2",
+                ),
+                (
+                    "a chained quotient",
+                    [f"let {name} = vout_hi_abs/vdrv_now/vdrv_now"],
+                    "vdrv_now/vdrv_now",
+                ),
+                (
+                    "a constant numerator",
+                    [f"let {name} = 2*vout_hi_abs/vdrv_now"],
+                    "2*vout_hi_abs",
+                ),
+                ("a constant denominator", [f"let {name} = vout_hi_abs/2"], "`2`"),
+            ):
+                with self.subTest(ratio=name, case=case):
+                    edit = partial(self._restated, command=command, lines=lines)
+                    _, sim = self._sandbox((self.SLUG, edit))
+                    paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
+                    for path in paths:
+                        path.write_bytes(b"previous request")
+                    proc = _run_generator(sim, self.GENERATOR)
+                    self.assertNotEqual(
+                        proc.returncode,
+                        0,
+                        f"`let {name}` made {case} must fail {self.GENERATOR}, "
+                        f"but it exited 0:\n{proc.stdout}\n{proc.stderr}",
+                    )
+                    self.assertIn(name, proc.stderr)
+                    self.assertIn(refused, proc.stderr)
+                    for path in paths:
+                        self.assertEqual(path.read_bytes(), b"previous request", path)
 
     def test_generation_refuses_a_missing_ambiguous_or_wrong_kind_command(
         self,
