@@ -9044,6 +9044,35 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 for path in paths:
                     self.assertEqual(path.read_bytes(), b"previous request", path)
 
+    def _assert_edit_preserves_both_requests(
+        self, edit: Callable[[dict], None]
+    ) -> None:
+        """Stage ``edit``, run the generator, and hold both requests to their
+        committed bytes.
+
+        Issue #1081. The aggregate operand-order check and the six aggregate
+        spellings (#1046) and the two ratio operand casings (#1041) each
+        staged their edit in a sandbox, ran the generator and compared the
+        two emitted requests with their committed files, so a change to the
+        expected-output path or to the byte comparison had three places to
+        reach, and the operand-order check named neither request on failure.
+        Given ``edit``, a rewrite of the facet's ``tb.json`` as ``_sandbox``
+        takes it, this stages it, requires the generator to succeed, and
+        holds each of ``DUTS``' requests to its committed file byte for byte
+        under a ``subTest`` naming the request. Every call is a sandbox and
+        a generator run of its own, so each edit is still staged and
+        generated alone; an edit that moves an expression compares decoded
+        documents instead and keeps its own.
+        """
+        _, sim = self._sandbox((self.SLUG, edit))
+        self._generate_ok(sim, self.GENERATOR)
+        for dut in self.DUTS:
+            with self.subTest(request=dut):
+                request = self.KLT + f"/request-{dut}.json"
+                self.assertEqual(
+                    (sim / request).read_bytes(), (SIM / request).read_bytes()
+                )
+
     def test_aggregate_reads_its_operands_at_the_let(self) -> None:
         thinox = self.AGGREGATES[0][2]
         mq1 = "meas tran mq1 max dq1"
@@ -9052,11 +9081,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             self._restated(tb, mq1, ["let mq1 = 7", mq1])
             self._restated(tb, thinox, [thinox, "let mq1 = 7", "meas tran mq1 min dq1"])
 
-        _, sim = self._sandbox((self.SLUG, edit))
-        self._generate_ok(sim, self.GENERATOR)
-        for dut in self.DUTS:
-            path = self.KLT + f"/request-{dut}.json"
-            self.assertEqual((sim / path).read_bytes(), (SIM / path).read_bytes())
+        self._assert_edit_preserves_both_requests(edit)
 
     def test_aggregate_spelling_preserves_both_requests(self) -> None:
         thinox = self.AGGREGATES[0][2]
@@ -9071,14 +9096,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         ):
             with self.subTest(command=spelling):
                 edit = partial(self._restated, command=command, lines=[spelling])
-                _, sim = self._sandbox((self.SLUG, edit))
-                self._generate_ok(sim, self.GENERATOR)
-                for dut in self.DUTS:
-                    with self.subTest(request=dut):
-                        request = self.KLT + f"/request-{dut}.json"
-                        self.assertEqual(
-                            (sim / request).read_bytes(), (SIM / request).read_bytes()
-                        )
+                self._assert_edit_preserves_both_requests(edit)
 
     def test_an_edited_quotient_moves_its_own_column_alone(self) -> None:
         """The issue's reproduction: a ratio's ``let`` edited alone moves that
@@ -9110,14 +9128,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         ):
             with self.subTest(command=changed_case):
                 edit = partial(self._restated, command=command, lines=[changed_case])
-                _, sim = self._sandbox((self.SLUG, edit))
-                self._generate_ok(sim, self.GENERATOR)
-                for dut in self.DUTS:
-                    with self.subTest(request=dut):
-                        request = self.KLT + f"/request-{dut}.json"
-                        self.assertEqual(
-                            (sim / request).read_bytes(), (SIM / request).read_bytes()
-                        )
+                self._assert_edit_preserves_both_requests(edit)
 
     def test_invalid_ratio_definitions_preserve_both_requests(self) -> None:
         """A ratio ``let`` that is missing, doubled, empty, divides a sample
