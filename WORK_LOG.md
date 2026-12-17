@@ -13,6 +13,48 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-17
 
+- **PR #1140**: test(sim): reuse one unchanged-DUT sweep in the UVLO campaign tests
+- **PR #1138**: test(sim): reuse the sandbox helpers in the UVLO rail tests
+- **PR #1136**: test(sim): reuse _regenerate_under_edit for UVLO shared-input edits
+- **PR #1112**: test(sim): run each malformed item-7 deck through PEX once
+- **PR #1135**: refactor(lvs): share MOS card formatting in mk_extracted_dut
+- **PR #1129**: test(sim): stage only the generators each refusal facet launches
+- **PR #1133**: test(sim): stage committed UVLO request in the cold-lockout sandbox
+- **PR #1132**: test(sim): check cold-lockout Markdown headings and deltas in one run
+- **PR #1127**: refactor(sim): share the staged attribution CLI launcher
+- **PR #1125**: test(sim): share the oxide-safety refusal check for malformed inputs
+- **PR #1124**: refactor: share testbench manifest lookup with the corner CLI
+- **PR #1113**: test(sim): run attribution refusals in the drive CLI sandboxes
+- **PR #1093**: test(sim): read the startup parity checks' inputs off the git index
+- **PR #1120**: test(sim): check PEX include placement in the scratch-body run
+- **PR #1119**: test(sim): reuse _regenerate_under_edit in the release-crossing test
+- **PR #1118**: test(sim): read the drive bounds requests from the git index
+- **PR #1114**: test(sim): stage only the selected generators' inputs in a sandbox
+- **PR #1110**: test(sim): reuse _rewindowed in four window-edit checks
+- **PR #1111**: test(sim): read the committed hold window endpoints in one class
+- **PR #1100**: test(sim): select the UVLO sweep evidence fixtures from the git index
+- **PR #1104**: test(sim): reuse _written_requests in four sandbox checks
+- **Issue #1139** (closed): Reuse one unchanged-DUT sweep in the UVLO campaign tests
+- **Issue #1137** (closed): Reuse the generator sandbox and output checks in UVLO rail tests
+- **Issue #1134** (closed): Reuse the request comparison for UVLO trigger and step-size edits
+- **Issue #1107** (closed): Run each malformed item-7 deck through PEX once
+- **Issue #1131** (closed): Share MOS card formatting in the extracted DUT generator
+- **Issue #1126** (closed): Stage only the generators each malformed manifest test launches
+- **Issue #1130** (closed): Reuse the verified UVLO request in the cold-lockout drive sandbox
+- **Issue #1128** (closed): Run the cold-lockout Markdown report once for both heading checks
+- **Issue #1123** (closed): Keep attribution subprocess settings in one helper
+- **Issue #1121** (closed): Share the oxide-safety request preservation check for malformed inputs
+- **Issue #1122** (closed): Use one testbench manifest lookup for run_corners and the loader
+- **Issue #1109** (closed): Reuse malformed drive manifests for attribution refusal tests
+- **Issue #1089** (closed): Ignore untracked files in UVLO startup parity checks
+- **Issue #1117** (closed): Check PEX include placement in the existing scratch-body run
+- **Issue #1115** (closed): Reuse the sandbox comparison for the startup release-crossing test
+- **Issue #1116** (closed): Use the tracked request list for schematic drive bounds checks
+- **Issue #1105** (closed): Keep oxide-safety setup independent of design.ngspice
+- **Issue #1106** (closed): Use _rewindowed for expected UVLO measurement rows
+- **Issue #1108** (closed): Check committed UVLO hold window endpoints once
+- **Issue #1097** (closed): Select UVLO sweep evidence fixtures from the Git index
+- **Issue #1103** (closed): Reuse the sandbox request listing in four remaining generator checks
 - **PR #1101**: test: stage only the oxide-safety CLI in the oxide-safety manifest sandboxes
 - **PR #1099**: test: stage only the item-5 generator in the empty-stretch sandbox
 - **PR #1098**: fix(sim): build the attribution request before the generator writes
