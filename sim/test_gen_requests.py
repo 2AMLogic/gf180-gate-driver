@@ -1053,6 +1053,17 @@ move nothing but the comment line, and the #1057 class's lost, commented-out
 and doubled cards stop both before either writes, the attribution
 generator's output directory left empty.
 
+Issue #1092 closed the other half of that state. The attribution generator
+read the deck before it wrote, but still built its request from the
+schematic manifest after it had created its output directory and written its
+derived poly DUT, so a manifest fault -- a malformed ``tran`` command, a
+lockout probe without exactly one FIND command -- refused with the derived
+DUT on disk and no request beside it, and the #784 class's refusal asserted
+"no requests" only. The request is now built before anything is written, and
+``_written_files`` -- the #1078 class's listing of an output directory,
+lifted to the module -- is what both refusal tests read: no file at all,
+the derived DUT included.
+
 Issue #1063 did the same for the oxide-safety postlayout CLI, which built
 its two requests once per DUT file: the RC and no-RC requests, identical
 but for the top-level ``netlist`` path, were each assembled from the same
@@ -1128,6 +1139,17 @@ tracked ``*.md`` or ``*.log`` off it in the glob's order. The paths still
 resolve to the working tree, so an edit to a tracked fixture is read as it
 stands; a staged draft record is selected by all four and a staged stray
 log fails the replay, while neither, untracked, moves a check.
+
+Issue #1095 did the same for the two oxide-safety-only classes on the
+edited-manifest fixture. ``OxideSafetyRequestsFollowTheManifestMeasCards``
+and ``OxideSafetyRequestsUseTheSharedBoundResolver`` launch one CLI per
+sandbox, and each of their 122 sandboxes mirrored all seven generators for
+it. ``EditedManifestSandbox`` now mirrors the class's ``SCRIPTS`` -- the
+whole registry by default, the oxide-safety CLI alone on those two classes
+-- so their 122 sandboxes stage 122 generator copies where they staged 854,
+and an unavailable sibling no longer keeps those 16 methods from their CLI.
+The manifest edits, the fresh sandboxes and every assertion are as they
+were.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -1298,6 +1320,26 @@ def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
     return sorted(
         path.relative_to(root).as_posix()
         for path in (root / directory).rglob("request-*.json")
+    )
+
+
+def _written_files(directory: pathlib.Path) -> list[str]:
+    """Every file under ``directory``, relative to it and sorted; none when
+    nothing created it.
+
+    Issue #1092. ``_written_requests`` lists the requests a generator wrote;
+    this lists everything, a refused generator's stray outputs included --
+    the attribution CLI's derived poly DUT above all, which is no request
+    and which a manifest fault left behind until #1092. The listing was
+    ``Item7GeneratorsShareTheSourceIncludeLookup``'s own for the deck
+    refusals (#1078); the #784 class's manifest refusals read the same one.
+    """
+    if not directory.exists():
+        return []
+    return sorted(
+        path.relative_to(directory).as_posix()
+        for path in directory.rglob("*")
+        if path.is_file()
     )
 
 
@@ -1535,9 +1577,20 @@ class EditedManifestSandbox(unittest.TestCase):
     reading the committed tree. ``_sandbox`` gives each call a fresh mirror
     with the named manifests edited, and ``_generate_ok`` checks that the
     script succeeds. Which manifests a class edits, and what it reads back
-    off the requests, stay the class's own. A fixture, not a test: no
-    ``test_*`` method is defined here.
+    off the requests, stay the class's own.
+    Issue #1095. The mirror carries the class's ``SCRIPTS``: the whole
+    registry by default, for the classes that launch several generators,
+    and the one CLI a class launches alone where the class names it --
+    ``OxideSafetyRequestsFollowTheManifestMeasCards`` and
+    ``OxideSafetyRequestsUseTheSharedBoundResolver``, the oxide-safety CLI.
+    Until then every sandbox carried all seven generators, so an
+    unavailable sibling -- a UVLO startup generator missing from a scratch
+    registry -- failed all 122 oxide-safety sandboxes at setup, before
+    their CLI ran. A fixture, not a test: no ``test_*`` method is defined
+    here.
     """
+
+    SCRIPTS = SCRIPTS
 
     def _sandbox(self, *edits, attribution=False) -> tuple[pathlib.Path, pathlib.Path]:
         """A fresh mirror of the repo whose manifests ``edits`` have rewritten.
@@ -1552,7 +1605,7 @@ class EditedManifestSandbox(unittest.TestCase):
         self.addCleanup(tmpdir.cleanup)
         root = pathlib.Path(tmpdir.name)
         sim = root / "sim"
-        _mirror_generators(sim)
+        _mirror_generators(sim, self.SCRIPTS)
         if attribution:
             _mirror_attribution(root)
         for slug, edit in edits:
@@ -7464,18 +7517,6 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
         ("respelled", '.InC "design.ngspice"', None),
     )
 
-    @staticmethod
-    def _files(directory: pathlib.Path) -> list[str]:
-        """The files under ``directory``, relative to it and sorted; none
-        when nothing created it."""
-        if not directory.exists():
-            return []
-        return sorted(
-            path.relative_to(directory).as_posix()
-            for path in directory.rglob("*")
-            if path.is_file()
-        )
-
     def _attribution(
         self, root: pathlib.Path, out: pathlib.Path
     ) -> subprocess.CompletedProcess:
@@ -7522,7 +7563,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
             "the attribution CLI failed on the committed deck:\n"
             f"{proc.stdout}{proc.stderr}",
         )
-        names = self._files(bare)
+        names = _written_files(bare)
         self.assertEqual(len(names), 9, "four requests, four bodies, the derived DUT")
         switch = self.SOURCE_INCLUDES[0]
         self.assertEqual(committed.count(switch + "\n"), 1, switch)
@@ -7538,7 +7579,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
                     f"{proc.stdout}{proc.stderr}",
                 )
                 self.assertEqual(
-                    self._files(out),
+                    _written_files(out),
                     names,
                     "the edit must not change which files are written",
                 )
@@ -7627,7 +7668,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
                         "a refused PEX generator must write no body",
                     )
                     self.assertEqual(
-                        self._files(out),
+                        _written_files(out),
                         [],
                         "a refused attribution generator must write nothing, "
                         "its derived DUT included",
@@ -7662,14 +7703,17 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         Importing ``harness.klt_drive`` for the schematic request builder must
         not evaluate the opt-in stretch points: with no ``extra_v`` the list is
         empty, and a grid computed at import would fail both fixed-grid
-        generators before they wrote anything.
+        generators before they wrote anything. Only the item-5 generator is
+        staged from ``SCRIPTS`` (#1094): the two CLIs need no sibling
+        script, and an absent one failed this setup before either ran.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         root = pathlib.Path(tmpdir.name)
+        item5 = (CORE_KLT / "gen_requests.py").relative_to(SIM).as_posix()
         # The attribution generator reaches the repo root (its layout module,
         # the schematic and the extracts) from its own location: mirror that.
-        _mirror_generators(root / "sim")
+        _mirror_generators(root / "sim", (item5,))
         tmp = _mirror_attribution(root)
         klt = tmp / CORE_KLT.relative_to(SIM)
 
@@ -8541,6 +8585,14 @@ class DriveRequestsFollowTheManifestUvloProbes(
         its card through the missing edit, which the generator then
         accepted, and hid it from the duplicated, crossing and mixed-kind
         edits, which failed at their own card count.
+
+        The attribution CLI runs on the mixed-kind edit and on the #761
+        class's bare ``tran`` command: the two manifest faults that until
+        #1092 refused after it had created its output directory and written
+        its derived poly DUT, leaving that one file and no request. It must
+        refuse each, and its output directory must hold no file at all, the
+        derived DUT included -- read off ``_written_files``, the listing the
+        #1078 class's deck refusals read.
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
@@ -8606,20 +8658,26 @@ class DriveRequestsFollowTheManifestUvloProbes(
                         written, [], "a refused generator must write nothing"
                     )
 
-        with self.subTest(case="mixed_kind", generator="gen_attribution_requests.py"):
-            out, proc = self._generate_attribution(mixed_kind)
-            self.assertNotEqual(
-                proc.returncode,
-                0,
-                "gen_attribution_requests.py accepted a mixed-kind lockout probe:\n"
-                f"{proc.stdout}{proc.stderr}",
-            )
-            self.assertIn("uvlo_lockout_at_in_high", proc.stderr)
-            self.assertEqual(
-                list(out.rglob("request-*.json")),
-                [],
-                "a refused attribution generator must write no requests",
-            )
+        bare_tran = partial(self._restated, command=self.COMMITTED, lines=["tran"])
+        for case, edit, named in (
+            ("mixed_kind", mixed_kind, "uvlo_lockout_at_in_high"),
+            ("bare_tran", bare_tran, "tran"),
+        ):
+            with self.subTest(case=case, generator="gen_attribution_requests.py"):
+                out, proc = self._generate_attribution(edit)
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"gen_attribution_requests.py accepted a {case} schematic "
+                    f"manifest:\n{proc.stdout}{proc.stderr}",
+                )
+                self.assertIn(named, proc.stderr)
+                self.assertEqual(
+                    _written_files(out),
+                    [],
+                    "a refused attribution generator must write nothing, "
+                    "its derived DUT included",
+                )
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
@@ -8918,6 +8976,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     """
 
     DUTS = ("norcx", "rc")
+    SCRIPTS = (OxideTransientEdit.GENERATOR,)
     WAVEFORMS = (
         "dq1",
         "dq2",
@@ -9668,6 +9727,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
     GENERATOR = f"{SLUG}/klt/gen_requests.py"
     KLT = f"{SLUG}/klt"
     DUTS = ("norcx", "rc")
+    SCRIPTS = (GENERATOR,)
 
     def test_differing_stretch_bound_refuses_generation_before_writing(self) -> None:
         for case, stretch in (
