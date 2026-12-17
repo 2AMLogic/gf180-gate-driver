@@ -13,6 +13,15 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-17
 
+- **PR #1101**: test: stage only the oxide-safety CLI in the oxide-safety manifest sandboxes
+- **PR #1099**: test: stage only the item-5 generator in the empty-stretch sandbox
+- **PR #1098**: fix(sim): build the attribution request before the generator writes
+- **PR #1070**: refactor(sim): share the edited-run request comparison across startup timing tests
+- **PR #997**: Bump Repo Skills 0.27.3 -> 0.29.20
+- **Issue #1095** (closed): Isolate oxide-safety manifest regressions from sibling generators
+- **Issue #1094** (closed): Stage only the two fixed-grid CLIs for the empty-stretch regression
+- **Issue #1092** (closed): Attribution generator: refuse manifest faults before writing the derived DUT
+- **Issue #1067** (closed): Share the generated-request comparison across startup timing tests
 - **PR #1090**: refactor(sim): share one include lookup between the item-7 generators
 - **PR #1091**: test: stand PEX include-refusal cases on one-script staging
 - **PR #1085**: test(sim): check UVLO load and DUT placement on one deck render
