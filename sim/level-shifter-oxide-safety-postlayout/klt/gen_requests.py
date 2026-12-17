@@ -57,7 +57,11 @@ manifest's meas lines say vout_hi_abs / vout_lo_abs / vdrv_now), required to
 be exactly one transient command of its kind and rendered under the step's
 name (`meas_card`), so the two cannot sample or trigger at different
 points. The eleven thin-oxide and MiM waveform reductions wrap the
-manifest's named `let` expressions in `vecmax`.
+manifest's named `let` expressions in `vecmax`, and the two checked maxima
+(vgate_thinox_max, vccomp_dev_max) are the manifest's own `thinox_worst` /
+`vccomp_dev` reductions over them: each transient MAX result label those
+`let`s name (`mq1` behind `meas tran mq1 max dq1`) becomes the intermediate
+that is the maximum of the same waveform.
 The process axis and the engine/models/batch/options envelope come
 from sim/harness/klt_request.py (`steps_envelope`, shared with the other
 generators per issue #441), and the sweep grid -- the process set, the
@@ -71,6 +75,7 @@ transient edit or an edit of the five timing and sample commands moves the
 requests, and that the committed envelopes cover the 60-point grid exactly
 once per DUT.
 """
+import ast
 import json
 import sys
 from pathlib import Path
@@ -135,14 +140,15 @@ def step_measurements(tb):
     """The `wave` step's own measurements, over the manifest's one `tran` solve.
 
     Each thin-oxide, MiM leg and full-stack maximum wraps the corresponding
-    manifest waveform in `vecmax`. The six thin-oxide and four leg maxima
-    feed the checked `thinox_worst` and `vccomp_dev` maxima.
+    manifest waveform in `vecmax`. The two checked maxima are the manifest's
+    own `thinox_worst` / `vccomp_dev` reductions over the six thin-oxide and
+    four leg maxima.
     The five timing and sample cards are the manifest's own trig/targ and
     FIND...AT commands, each read behind its meas name (:func:`meas_card`)
     and rendered under the step's names.
     """
 
-    def waveform_max(name):
+    def let_expression(name):
         expressions = []
         for command in tb["analyses"]:
             lhs, _, rhs = command.partition("=")
@@ -155,7 +161,76 @@ def step_measurements(tb):
             )
         if not expressions[0]:
             raise SystemExit(f"tb.json `let {name}` has an empty expression")
-        return f"vecmax({expressions[0]})"
+        return expressions[0]
+
+    def waveform_max(name):
+        return f"vecmax({let_expression(name)})"
+
+    def aggregate_max(column, waveforms):
+        """The ``let`` that ``measure`` aliases ``column`` to, translated.
+
+        The manifest grades the column over ``.meas`` results -- ``mq1`` is
+        ``meas tran mq1 max dq1`` -- and the step reports that same maximum
+        as its ``dq1`` intermediate, so each result label the ``let`` names
+        becomes that intermediate and nothing else of it changes. A label
+        with no unwindowed transient MAX over one of ``waveforms`` behind
+        it, or an expression that is not two-argument ``max`` calls nested
+        over such labels, fails generation: the requests would otherwise
+        grade a reduction the local sweep does not.
+        """
+        name = tb["measure"][column]
+        expression = let_expression(name)
+        maxima = {}
+        for command in tb["analyses"]:
+            words = command.split()
+            if len(words) != 5 or words[4] not in waveforms:
+                continue
+            lowered = [word.lower() for word in words]
+            if lowered[:2] != ["meas", "tran"] or lowered[3] != "max":
+                continue
+            label, waveform = words[2], words[4]
+            if label in maxima and maxima[label] != waveform:
+                raise SystemExit(
+                    f"tb.json analyses take `meas tran {label} MAX` over "
+                    f"both {maxima[label]} and {waveform}; the requests "
+                    "cannot say which"
+                )
+            maxima[label] = waveform
+        try:
+            tree = ast.parse(expression, mode="eval").body
+        except SyntaxError:
+            raise SystemExit(
+                f"tb.json `let {name}` must be two-argument `max(...)` calls "
+                f"nested over transient MAX results; `{expression}` does not "
+                "parse"
+            ) from None
+
+        def translate(node):
+            if isinstance(node, ast.Name):
+                if node.id not in maxima:
+                    raise SystemExit(
+                        f"tb.json `let {name}` names `{node.id}`, which no "
+                        f"unwindowed `meas tran {node.id} max <waveform>` "
+                        f"command takes over a `wave` intermediate (labels "
+                        f"that do: {', '.join(maxima) or 'none'})"
+                    )
+                return maxima[node.id]
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "max"
+                and len(node.args) == 2
+                and not node.keywords
+            ):
+                first, second = (translate(arg) for arg in node.args)
+                return f"max({first},{second})"
+            raise SystemExit(
+                f"tb.json `let {name}` must be two-argument `max(...)` calls "
+                f"nested over transient MAX results; `{ast.unparse(node)}` is "
+                "not one"
+            )
+
+        return translate(tree)
 
     def expr(name, expr):
         return {"name": name, "expr": expr, "unit": "V"}
@@ -165,20 +240,19 @@ def step_measurements(tb):
 
     thin_oxide = ("dq1", "dq2", "dq3", "dq4", "dq5", "dq6")
     mim_legs = ("dvc1", "dvc2", "dvc3", "dvc4")
+    waveforms = thin_oxide + mim_legs
     intermediates = [
         {"name": name, "expr": waveform_max(name), "intermediate": True}
-        for name in thin_oxide + mim_legs
+        for name in waveforms
     ]
     return intermediates + [
         # max()/min() are the two-argument control-language forms; a plain
         # max(x) over a vector is vecmax(x) (klt sim docs, "Functions expr
         # does not have").
-        expr("vgate_thinox_max",
-             "max(max(max(dq1,dq2),max(dq3,dq4)),max(dq5,dq6))"),
+        expr("vgate_thinox_max", aggregate_max("vgate_thinox_max", waveforms)),
         expr("vna_peak", "vecmax(v(x1_na))"),
         expr("vnb_peak", "vecmax(v(x1_nb))"),
-        expr("vccomp_dev_max",
-             "max(max(dvc1,dvc2),max(dvc3,dvc4))"),
+        expr("vccomp_dev_max", aggregate_max("vccomp_dev_max", waveforms)),
         expr("vccomp_stack_max", waveform_max("dvcstack")),
         *(
             spice(name, meas_card(tb, name, label, kind))

@@ -883,6 +883,31 @@ other request to its committed bytes. Each edit keeps a sandbox of its own,
 and what each class reads back off the document stays its own; the
 dead-init windows' sandbox run is #1003's.
 
+Issue #1046 did the same for the oxide-safety requests' two checked maxima,
+which ``level-shifter-oxide-safety-postlayout/klt/gen_requests.py`` still
+spelled out after #1001 moved their ten operands onto the manifest's
+``let``s: the nested ``max`` over the thin-oxide and MiM intermediates
+appeared twice, once for ``vgate_thinox_max`` and once for
+``vccomp_dev_max``, while the facet's own manifest carried each reduction as
+the ``let`` its ``measure`` alias names -- ``thinox_worst`` over the
+``mq1``..``mq6`` transient MAX results, ``vccomp_dev`` over ``mvc1``..``mvc4``
+-- the line the harness renders into every local deck. Dropping ``mq6`` from
+that ``let`` therefore moved the local sweep and left both requests
+byte-identical: ``manifest()`` compares
+the ``measure`` map, whose aliases stayed put, and the byte comparison held
+the requests to the typed-out copy. The generator now reads each reduction
+off its ``let`` through the named lookup the waveform maxima already use,
+and translates each result label to the ``wave`` intermediate that is the
+maximum of the same waveform (``meas tran mq1 max dq1`` makes ``mq1`` the
+``dq1`` intermediate); a label with no such MAX behind it, or an expression
+that is not two-argument ``max`` calls nested over such labels, fails
+generation before a write. ``OxideSafetyRequestsFollowTheManifestMeasCards``
+edits each aggregate alone and holds both requests to their committed
+documents with that one step result moved, checks the label follows the
+waveform its own ``meas tran`` MAX names, and fails the unsupported forms
+before either request is rewritten; the combined run carries both edits
+too. The committed requests keep their bytes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -7741,7 +7766,15 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     generator run beside the #781 stop-time edit -- and fail generation on a
     card with no, two, or not a transient command of its kind behind its
     name. The combined run also edits each of the eleven named waveforms and
-    checks its reduction in both requests (#1001).
+    checks its reduction in both requests (#1001). Since #1046 it edits the
+    two checked maxima's ``let`` -- ``thinox_worst`` and ``vccomp_dev``, the
+    manifest's nested ``max`` over the transient MAX results of those
+    waveforms -- and reads each translated reduction back off both requests:
+    the generator spelled both nested ``max`` expressions out, so a label
+    dropped from a local aggregate left both requests grading the old set.
+    An aggregate naming a result no ``wave`` intermediate stands for, or
+    written as anything but two-argument ``max`` calls nested over such
+    results, fails generation before either write.
     """
 
     DUTS = ("norcx", "rc")
@@ -7800,6 +7833,28 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             ".meas tran drv FIND v(VDD_DRV) AT=61n",
         ),
     )
+    #: The two checked maxima, in the step's order, as (manifest ``let``,
+    #: step result, committed manifest command, moved manifest command, the
+    #: expression the moved command renders), typed out on purpose as the
+    #: cards are. Each moved command drops excursions the committed one
+    #: grades: the thin-oxide edit is the issue's own reproduction, and the
+    #: MiM one keeps two of its four legs in a single ``max``.
+    AGGREGATES = (
+        (
+            "thinox_worst",
+            "vgate_thinox_max",
+            "let thinox_worst = max(max(max(mq1,mq2),max(mq3,mq4)),max(mq5,mq6))",
+            "let thinox_worst = max(max(max(mq1,mq2),max(mq3,mq4)),mq5)",
+            "max(max(max(dq1,dq2),max(dq3,dq4)),dq5)",
+        ),
+        (
+            "vccomp_dev",
+            "vccomp_dev_max",
+            "let vccomp_dev = max(max(mvc1,mvc2),max(mvc3,mvc4))",
+            "let vccomp_dev = max(mvc1,mvc3)",
+            "max(dvc1,dvc3)",
+        ),
+    )
 
     def _request(self, root: pathlib.Path, dut: str) -> dict:
         """One of the two requests under ``root``'s sim/ mirror.
@@ -7844,8 +7899,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         )
 
     def _move(self, tb) -> None:
-        """Move each card and give each waveform a distinct probe."""
+        """Move each card and aggregate, and give each waveform a distinct
+        probe."""
         for _, command, moved, _ in self.CARDS:
+            self._restated(tb, command, [moved])
+        for _, _, command, moved, _ in self.AGGREGATES:
             self._restated(tb, command, [moved])
         for name in self.WAVEFORMS:
             self._replace_waveform(
@@ -7853,7 +7911,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             )
 
     def test_manifest_edits_and_the_shared_parser_reach_both_wave_steps(self) -> None:
-        """Both DUTs follow the edited stop time, five cards and eleven waveforms."""
+        """Both DUTs follow the edited stop time, five cards, two aggregates
+        and eleven waveforms."""
         cards = {name: card for name, _, _, card in self.CARDS}
         _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
         self._wrap_parser(sim)
@@ -7875,6 +7934,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 rows = {row["name"]: row for row in step["measurements"]}
                 for name, card in cards.items():
                     rows[name]["spice"] = card
+                for _, step_result, _, _, expr in self.AGGREGATES:
+                    rows[step_result]["expr"] = expr
                 for name in self.WAVEFORMS:
                     result = "vccomp_stack_max" if name == "dvcstack" else name
                     rows[result]["expr"] = f"vecmax(v({name}_probe) - v(GND_LOGIC))"
@@ -7908,6 +7969,133 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 proc = _run_generator(sim, self.GENERATOR)
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertIn(name, proc.stderr)
+                for path in paths:
+                    self.assertEqual(path.read_bytes(), b"previous request", path)
+
+    def test_each_aggregate_edit_alone_moves_only_its_own_result_in_both_requests(
+        self,
+    ) -> None:
+        """One aggregate's ``let`` edited alone moves its own step result in
+        both requests and nothing else (#1046)."""
+        for _, result, command, moved, expr in self.AGGREGATES:
+            with self.subTest(aggregate=result):
+                edit = partial(self._restated, command=command, lines=[moved])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    expected = self._request(SIM, dut)
+                    rows = {m["name"]: m for m in self._wave(expected)["measurements"]}
+                    rows[result]["expr"] = expr
+                    self.assertEqual(
+                        self._request(sim, dut),
+                        expected,
+                        f"the `wave` step's {result} must take its reduction off "
+                        f"the manifest's `{command.split()[1]}`, and nothing else "
+                        "may move",
+                    )
+
+    def test_a_result_label_follows_its_own_meas_max(self) -> None:
+        """A label translates to the intermediate its own ``meas tran`` MAX
+        names (#1046): with the waveforms behind ``mq1`` and ``mq2``
+        exchanged, both requests' thin-oxide maximum alone exchanges its
+        first two intermediates."""
+        _, sim = self._sandbox(
+            *(
+                (self.SLUG, partial(self._restated, command=was, lines=[now]))
+                for was, now in (
+                    ("meas tran mq1 max dq1", "meas tran mq1 max dq2"),
+                    ("meas tran mq2 max dq2", "meas tran mq2 max dq1"),
+                )
+            )
+        )
+        self._generate_ok(sim, self.GENERATOR)
+        for dut in self.DUTS:
+            with self.subTest(request=dut):
+                expected = self._request(SIM, dut)
+                rows = {m["name"]: m for m in self._wave(expected)["measurements"]}
+                rows["vgate_thinox_max"]["expr"] = (
+                    "max(max(max(dq2,dq1),max(dq3,dq4)),max(dq5,dq6))"
+                )
+                self.assertEqual(self._request(sim, dut), expected)
+
+    def test_unsupported_aggregates_preserve_both_requests(self) -> None:
+        """An aggregate naming a result no ``wave`` intermediate stands for,
+        or written as anything but two-argument ``max`` calls nested over
+        such results, fails generation before either request is written."""
+        thinox = self.AGGREGATES[0][2]
+        vccomp = self.AGGREGATES[1][2]
+        stack = "meas tran vccomp_stack max dvcstack"
+        for case, edits, expected in (
+            (
+                "naming an unknown result label",
+                ((thinox, ["let thinox_worst = max(max(mq1,mq2),mq7)"]),),
+                ("thinox_worst", "names `mq7`"),
+            ),
+            (
+                "naming a result over a waveform that is no intermediate",
+                ((vccomp, ["let vccomp_dev = max(max(mvc1,mvc2),vccomp_stack)"]),),
+                ("vccomp_dev", "names `vccomp_stack`"),
+            ),
+            (
+                "naming a label with no MAX behind it",
+                (("meas tran mq1 max dq1", ["meas tran mq1 min dq1"]),),
+                ("thinox_worst", "names `mq1`"),
+            ),
+            (
+                "naming a label with a windowed MAX behind it",
+                (
+                    (
+                        "meas tran mvc1 max dvc1",
+                        ["meas tran mvc1 max dvc1 from=10n to=50n"],
+                    ),
+                ),
+                ("vccomp_dev", "names `mvc1`"),
+            ),
+            (
+                "naming another function",
+                ((vccomp, ["let vccomp_dev = min(mvc1,mvc2)"]),),
+                ("vccomp_dev", "`min(mvc1, mvc2)`"),
+            ),
+            (
+                "giving max three operands",
+                ((vccomp, ["let vccomp_dev = max(mvc1,mvc2,mvc3)"]),),
+                ("vccomp_dev", "`max(mvc1, mvc2, mvc3)`"),
+            ),
+            (
+                "adding two results",
+                ((thinox, ["let thinox_worst = mq1 + mq2"]),),
+                ("thinox_worst", "`mq1 + mq2`"),
+            ),
+            (
+                "not parsing",
+                ((thinox, ["let thinox_worst = max(max(mq1,mq2)"]),),
+                ("thinox_worst", "does not parse"),
+            ),
+            (
+                "naming a label MAXed over two waveforms",
+                ((stack, [stack, "meas tran mvc1 max dvc2"]),),
+                ("mvc1", "both dvc1 and dvc2"),
+            ),
+        ):
+            with self.subTest(case=case):
+                _, sim = self._sandbox(
+                    *(
+                        (self.SLUG, partial(self._restated, command=c, lines=l))
+                        for c, l in edits
+                    )
+                )
+                paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
+                for path in paths:
+                    path.write_bytes(b"previous request")
+                proc = _run_generator(sim, self.GENERATOR)
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"an aggregate {case} must fail {self.GENERATOR}, but it "
+                    f"exited 0:\n{proc.stdout}\n{proc.stderr}",
+                )
+                for fragment in expected:
+                    self.assertIn(fragment, proc.stderr)
                 for path in paths:
                     self.assertEqual(path.read_bytes(), b"previous request", path)
 
