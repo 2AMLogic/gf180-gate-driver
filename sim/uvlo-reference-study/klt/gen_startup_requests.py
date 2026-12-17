@@ -156,17 +156,31 @@ def _settled(from_s, to_s):
     ]
 
 
+def _release_crossing(name, td=None):
+    """The graded release crossing, the plan's item 1 (issue #1013): the
+    rail level ``VDD_DRV`` at which ``lockout`` falls through the harness's
+    fixed level -- the release decision, which on every power-on ramp and
+    re-ramp alike must sit at or above the ratified falling-trip floor. One
+    card and one grade for both stimuli: ``name`` keeps each request's own
+    row name, and ``td`` is the brown-out's time gate -- its first falling
+    crossing is the power-on's own release, so the caller starts the search
+    after the 1.5 V hold, at the re-ramp; the slow ramps pass none."""
+    lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
+    gate = f" TD={td}" if td is not None else ""
+    return _meas(
+        name,
+        f"FIND v(VDD_DRV) WHEN {lvl} FALL=1{gate}",
+        "V", {"min": RELEASE_FLOOR_V}, "uvlo",
+    )
+
+
 def ramp_slow(from_s, to_s):
     """Slow ramps: the comparator resolves during power-up, so the assert and
     release crossings both exist and the release level is the graded safety
     quantity."""
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     return [
-        _meas(
-            "release_v",
-            f"FIND v(VDD_DRV) WHEN {lvl} FALL=1",
-            "V", {"min": RELEASE_FLOOR_V}, "uvlo",
-        ),
+        _release_crossing("release_v"),
         # Reported, not graded: bounds the pre-assert power-up interval
         # (lockout cannot be driven high before the chain has supply).
         _meas(
@@ -238,7 +252,6 @@ def brownout(to_s):
     crossing keep their own fixed times; the post-ramp recovery window
     ``150u``..``to_s`` ends at the transient's own stop (issue #990), so the
     core-alive grade cannot ask for samples past the end of the run."""
-    lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     # The 1.5 V hold's observation window, stated once for both hold
     # readings (issue #986): the graded OUT maximum and the reported lockout
     # minimum describe the same slice of the hold, and the README presents
@@ -258,11 +271,7 @@ def brownout(to_s):
             f"MIN v(lockout) {hold_window}",
             "V",
         ),
-        _meas(
-            "rerelease_v",
-            f"FIND v(VDD_DRV) WHEN {lvl} FALL=1 TD=110u",
-            "V", {"min": RELEASE_FLOOR_V}, "uvlo",
-        ),
+        _release_crossing("rerelease_v", td="110u"),
         _nvref_settled("150u", to_s),
     ]
 

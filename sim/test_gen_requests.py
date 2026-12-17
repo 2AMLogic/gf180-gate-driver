@@ -799,6 +799,27 @@ ramp and the three dead-init runs the JSON name and the SPICE label move
 together, nothing else in the four requests changes, and the other twelve
 requests keep their bytes.
 
+Issue #1013 gave the startup grid's graded release crossing one definition.
+``gen_startup_requests.py`` typed it twice -- ``ramp_slow()``'s
+``release_v`` for the two slow ramps and ``brownout()``'s ``rerelease_v``
+for the re-ramp, the same card, unit, ``uvlo`` spec row and release floor,
+the re-release alone starting its search after the 1.5 V hold -- so an edit
+to one copy and a regeneration left the other grading a different crossing
+with every test green, the byte comparison holding each request to what its
+generator writes today, while the plan grades the one release level on every
+power-on ramp and re-ramp alike. Both rows are ``_release_crossing()`` now,
+each caller passing its own row name and the brown-out its time gate.
+``StartupReleaseCrossingsShareOneDefinition`` reads the parity off the
+committed three -- the same card and grade, differing only in the label and
+the re-release's ``TD=110u`` -- and regenerates in a sandbox with the
+crossing taken at the second falling edge: the release row of both slow
+ramps and the re-release row of the brown-out move in ``FALL=`` alone, the
+re-release keeping its gate, the slow ramps' ``assert_v`` row and everything
+else in the three requests keep their bytes, and the other thirteen requests
+keep their bytes. The edge being typed inside the shared builder, there is
+no name to rebind: the edit is the issue's own, the first ``FALL=1`` in the
+sandbox script changed by value.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -4116,6 +4137,200 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
                     {**request, "measurements": before["measurements"]}, before
                 )
         self.assertEqual(moved, len(self.CARRYING))
+
+
+class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
+    """The slow ramps' release and the brown-out's re-release are one card.
+
+    Issue #1013: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    the graded release crossing twice -- ``ramp_slow()``'s ``release_v`` for
+    the two slow ramps and ``brownout()``'s ``rerelease_v`` for the re-ramp,
+    the same ``FIND v(VDD_DRV) WHEN v(lockout)=<level>`` card with the same
+    unit, ``uvlo`` spec row and release floor, the re-release alone gated to
+    start after the 1.5 V hold -- and the byte comparison above holds each
+    request to what its generator writes today, so an edit to one copy and a
+    regeneration left the other grading a different crossing with every test
+    green, while the plan (README "Gate 3", item 1) grades the one release
+    level on every power-on ramp and re-ramp alike. Both rows are
+    ``_release_crossing()`` now: the card and its grade are stated once, each
+    caller passing its own row name and the brown-out its time gate.
+
+    On the pattern of #986's and #1007's classes: the parity off the
+    committed requests, which survives a deliberate re-pin, and the issue's
+    own edit in a sandbox, which the bytes cannot show. The slow ramps'
+    report-only ``assert_v`` crossing bounds the pre-assert interval and
+    stays ``ramp_slow()``'s own row; the fast ramps grade the settled end
+    state instead and carry no release row.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    SLOW = "request-startup-ramp-slow.json"
+    HARNESS = "request-startup-ramp-harness.json"
+    RAMPS = (SLOW, HARNESS)
+    BROWNOUT = "request-startup-brownout.json"
+    CARRYING = RAMPS + (BROWNOUT,)
+    RELEASE = "release_v"
+    RERELEASE = "rerelease_v"
+    # The brown-out's time gate: the search starts at the re-ramp, past the
+    # 1.5 V hold, so the crossing found is not the power-on's own release.
+    GATE = "TD=110u"
+    # The edit is the issue's own: the crossing's edge, the first falling
+    # crossing -> the second.
+    COMMITTED_EDGE = "FALL=1"
+    PATCHED_EDGE = "FALL=2"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.levels = _load_harness_uvlo_levels()
+        cls.limits = _load_harness_uvlo_limits()
+
+    def _release_rows(self) -> dict[tuple[str, str], dict]:
+        """The committed release rows, by (request, row name), off the
+        twelve startup requests -- having checked which of them carry one:
+        exactly one row in each of the two slow ramps and the brown-out, and
+        none anywhere else."""
+        requests = {
+            path.name: json.loads(path.read_text())
+            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        }
+        self.assertEqual(len(requests), 12)
+        rows = {
+            (request, row["name"]): row
+            for request, req in requests.items()
+            for row in req["measurements"]
+            if row["name"] in (self.RELEASE, self.RERELEASE)
+        }
+        self.assertEqual(
+            sorted(rows),
+            [
+                (self.BROWNOUT, self.RERELEASE),
+                (self.HARNESS, self.RELEASE),
+                (self.SLOW, self.RELEASE),
+            ],
+        )
+        return rows
+
+    def _one_definition(self, row: dict) -> dict:
+        """A release row without what is its own -- the row's name, which is
+        its label, and the time gate -- leaving the card and the grade the
+        three rows must share."""
+        shared = {key: value for key, value in row.items() if key != "name"}
+        shared["spice"] = re.sub(
+            r" TD=\S+",
+            "",
+            row["spice"].replace(f".meas tran {row['name']} ", "", 1),
+        )
+        return shared
+
+    def test_the_release_crossings_are_one_definition(self) -> None:
+        """Off the committed files: the two slow ramps carry exactly one
+        ``release_v`` row each, the brown-out exactly one ``rerelease_v``
+        row, and no other startup stimulus carries either. The three rows
+        are the same card and the same grade -- the graded release crossing
+        of the plan's item 1: ``VDD_DRV`` where ``lockout`` falls through
+        the harness's fixed level, in volts, on the ``uvlo`` row, minimum
+        limit at the falling-trip floor -- differing only in the label and
+        in the time gate, which the re-release alone carries."""
+        rows = self._release_rows()
+        gates = {
+            key: re.findall(r" TD=\S+", row["spice"])
+            for key, row in rows.items()
+        }
+        self.assertEqual(
+            gates,
+            {
+                (self.SLOW, self.RELEASE): [],
+                (self.HARNESS, self.RELEASE): [],
+                (self.BROWNOUT, self.RERELEASE): [f" {self.GATE}"],
+            },
+        )
+        reference = self._one_definition(rows[(self.SLOW, self.RELEASE)])
+        for key, row in rows.items():
+            with self.subTest(request=key[0]):
+                self.assertEqual(self._one_definition(row), reference)
+        self.assertEqual(
+            reference,
+            {
+                "unit": "V",
+                "spec_row": "uvlo",
+                "spice": (
+                    "FIND v(VDD_DRV) WHEN v(lockout)="
+                    f"{self.levels.LOCKOUT_LEVEL_V:g} {self.COMMITTED_EDGE}"
+                ),
+                "limits": {"min": self.limits.FALLING_RANGE[0]},
+            },
+        )
+
+    def test_a_single_crossing_edit_moves_all_three_release_rows(self) -> None:
+        """The generator, run once with the release crossing taken at the
+        second falling edge: the release row of both slow ramps and the
+        re-release row of the brown-out move in ``FALL=`` alone -- the
+        re-release keeping its time gate -- and nothing else in the three
+        requests does; the slow ramps' ``assert_v`` crossing keeps its row;
+        the other thirteen requests keep their committed bytes.
+
+        The edge is typed inside the shared builder, so there is no module
+        name to rebind the way #943's and #972's edits do: the edit is the
+        issue's own, applied by value -- the first ``FALL=1`` in the sandbox
+        script, the shared definition's and the only one. On the two typed
+        cards that first one is the slow ramp's, and the brown-out's
+        re-release stays on the first crossing."""
+
+        occurrences = []
+
+        def take_second_edge(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            occurrences.append(source.count(self.COMMITTED_EDGE))
+            script.write_text(
+                source.replace(self.COMMITTED_EDGE, self.PATCHED_EDGE, 1)
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, take_second_edge)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        moved = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                name = pathlib.Path(rel).name
+                if name not in self.CARRYING:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                moved += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                if name == self.BROWNOUT:
+                    crossing = self.RERELEASE
+                else:
+                    crossing = self.RELEASE
+                expected_measurements = [
+                    {
+                        **row,
+                        "spice": row["spice"].replace(
+                            self.COMMITTED_EDGE, self.PATCHED_EDGE
+                        ),
+                    }
+                    if row["name"] == crossing
+                    else row
+                    for row in before["measurements"]
+                ]
+                self.assertEqual(
+                    request["measurements"], expected_measurements
+                )
+                self.assertEqual(
+                    {**request, "measurements": before["measurements"]}, before
+                )
+        self.assertEqual(moved, len(self.CARRYING))
+        # The edit landed in the shared definition: its edge is the one the
+        # script states, so no second typed copy could sit in front of it
+        # and take the edit.
+        self.assertEqual(occurrences, [1])
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
