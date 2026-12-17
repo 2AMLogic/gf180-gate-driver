@@ -33,7 +33,12 @@ Measurements follow the schematic-facet method signoff Item 5 records
 (vin_n, vout_n) rather than the harness's measured-swing thresholds, the IN
 pulse built from a unit pulse scaled by v(VDD_LOGIC), and the flat extracted
 probe names (v(x2_n1)..v(x2_n5), v(x3_lockout)) the deck-level DUT .include
-preserves. All three 200 ns probes of the harness bench are kept: they are
+preserves. The 16 voltage extrema -- the maximum and minimum of OUT, IN,
+IN_DRV and the five taper nodes -- are the manifest's own `measure`
+expressions (issue #1020): each `maximum(v(node))` / `minimum(v(node))` is
+translated to KLT's `vecmax` / `vecmin`, and a row whose expression is
+missing, under the other reduction or not one node's voltage fails the run,
+naming the row. All three 200 ns probes of the harness bench are kept: they are
 FIND-based (crossing-free), so unlike the timing rows they return a value at
 every corner, UVLO-locked included -- that asymmetry is how a locked corner
 is told apart from a switching one, and why a locked corner's rise/fall/

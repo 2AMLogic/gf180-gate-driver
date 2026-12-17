@@ -43,6 +43,11 @@ Measurements follow the schematic-facet method signoff Item 5 records
 (vin_n, vout_n) rather than the harness's measured-swing thresholds, the IN
 pulse built from a unit pulse scaled by v(VDD_LOGIC), and the flat extracted
 probe names (v(x2_n1)..v(x2_n5)) the deck-level DUT .include preserves.
+The 16 voltage extrema -- the maximum and minimum of OUT, IN, IN_DRV and
+the five taper nodes -- are the manifest's own `measure` expressions (issue
+#1020): each `maximum(v(node))` / `minimum(v(node))` is translated to KLT's
+`vecmax` / `vecmin`, and a row whose expression is missing, under the other
+reduction or not one node's voltage fails the run, naming the row.
 vin_max_v / vin_min_v are carried ungraded (informational columns of this
 facet's records; no tb.json check). See this directory's README.md.
 
