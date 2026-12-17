@@ -58,11 +58,14 @@ manifest's meas lines say vout_hi_abs / vout_lo_abs / vdrv_now), required to
 be exactly one transient command of its kind and rendered under the step's
 name (`meas_card`), so the two cannot sample or trigger at different
 points. The eleven thin-oxide and MiM waveform reductions wrap the
-manifest's named `let` expressions in `vecmax`, and the two top-level
-ratios are read the same way, off the manifest's named `let` quotients
-(issue #1041): the `measure` map names them (`outhi_ratio`, `outlo_ratio`)
-without saying what they divide, so each is required to be one FIND sample
-over another and is rendered as `wave.<alias> / wave.<alias>`.
+manifest's named `let` expressions in `vecmax`. Each peak wraps the direct
+`v(node)` probe from one unwindowed `meas tran` MAX command. The generator uses
+`meas_card` to look up that command by the column's `measure` alias
+(`na_peak` for `vna_peak` and `nb_peak` for `vnb_peak`, issue #1014).
+The two top-level ratios come from the manifest's named `let` quotients
+(`outhi_ratio` and `outlo_ratio`, issue #1041). Each quotient divides one
+FIND sample by another, matching sample names case-insensitively to render
+`wave.<alias> / wave.<alias>`.
 The process axis and the engine/models/batch/options envelope come
 from sim/harness/klt_request.py (`steps_envelope`, shared with the other
 generators per issue #441), and the sweep grid -- the process set, the
@@ -78,6 +81,7 @@ cannot restate is refused before a write, and that the committed envelopes
 cover the 60-point grid exactly once per DUT.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -209,6 +213,8 @@ def step_measurements(tb):
     Each thin-oxide, MiM leg and full-stack maximum wraps the corresponding
     manifest waveform in `vecmax`. The six thin-oxide and four leg maxima
     feed the checked `thinox_worst` and `vccomp_dev` maxima.
+    Each peak wraps the direct voltage probe of the manifest's unwindowed
+    `meas tran` MAX command its `measure` alias names (:func:`meas_card`).
     The five timing and sample cards are the manifest's own trig/targ and
     FIND...AT commands, each read behind its meas name (:func:`meas_card`)
     and rendered under the step's names.
@@ -216,6 +222,19 @@ def step_measurements(tb):
 
     def waveform_max(name):
         return f"vecmax({let_expression(tb, name)})"
+
+    def peak_max(name):
+        label = tb["measure"][name]
+        card = meas_card(tb, name, label, "MAX")
+        operands = card.split()[4:]
+        if len(operands) != 1 or not re.fullmatch(
+            r"[vV]\([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*\)", operands[0]
+        ):
+            raise SystemExit(
+                f"tb.json `meas tran {label} MAX` behind `{name}` must take "
+                f"one unwindowed `v(node)` voltage probe, found `{card}`"
+            )
+        return f"vecmax({operands[0]})"
 
     def expr(name, expr):
         return {"name": name, "expr": expr, "unit": "V"}
@@ -235,8 +254,7 @@ def step_measurements(tb):
         # does not have").
         expr("vgate_thinox_max",
              "max(max(max(dq1,dq2),max(dq3,dq4)),max(dq5,dq6))"),
-        expr("vna_peak", "vecmax(v(x1_na))"),
-        expr("vnb_peak", "vecmax(v(x1_nb))"),
+        *(expr(name, peak_max(name)) for name in ("vna_peak", "vnb_peak")),
         expr("vccomp_dev_max",
              "max(max(dvc1,dvc2),max(dvc3,dvc4))"),
         expr("vccomp_stack_max", waveform_max("dvcstack")),

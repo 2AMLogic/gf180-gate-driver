@@ -56,6 +56,21 @@ deck. The helper now reads each probe's command through its manifest alias
 and re-labels it with the fleet measurement name, so a request samples
 where the local sweep samples.
 
+Until issue #1020 :func:`measurements` typed the 16 voltage extrema -- the
+maximum and minimum of OUT, IN, IN_DRV and the five taper nodes -- out
+here, node by node, while both post-layout manifests carried the same
+waveforms as the ``measure`` expressions the local harness evaluates, so a
+manifest that corrected a probe left every request measuring the old node
+under the same measurement name and bound, and no comparison could see it.
+:func:`voltage_extrema` now reads each row's expression through the calling
+facet's ``measure`` map and translates the ``maximum(v(node))`` /
+``minimum(v(node))`` of one node to KLT's ``vecmax`` / ``vecmin``; a row
+whose expression is missing, under the other reduction, or of any other
+shape fails generation, naming the row. The drive timing cards are not read
+this way: they time rail-normalised monitors by the schematic method
+(:func:`drive_measurement_rows`), not the manifests' swing-relative
+``meas tran`` lines.
+
 Stdlib-only and import-cheap on the same terms as ``klt_request.py``: the
 generators run on the PDK-free CI runner (``sim/test_gen_requests.py``), so
 this module must not pull in ngspice, ``klt`` or a located PDK. It imports
@@ -65,6 +80,7 @@ only ``corners``, ``klt_request`` and the stdlib-only ``testbench`` (for
 """
 
 import json
+import re
 
 from .corners import (
     CORNER_SETS,
@@ -355,31 +371,75 @@ def pex_measurements(probes):
     return [probe for probe in probes if "x3." not in probe.get("spice", "")]
 
 
+# The post-layout drive manifests' voltage extrema (issue #1020): OUT, IN,
+# IN_DRV and the five taper nodes, each its maximum then its minimum, in the
+# committed requests' row order. A row is named <node>_max_v / <node>_min_v,
+# and that suffix is the reduction its manifest expression must apply.
+_EXTREMUM_NODES = ("vout", "vin", "indrv", "n1", "n2", "n3", "n4", "n5")
+_EXTREMUM_SIDES = (("max", "maximum"), ("min", "minimum"))
+_VEC = {"maximum": "vecmax", "minimum": "vecmin"}
+# Match one single-line voltage reduction, allowing horizontal whitespace
+# around tokens. Preserve the node's spelling, including hierarchical dots.
+_EXTREMUM = re.compile(
+    r"[ \t]*(maximum|minimum)[ \t]*\([ \t]*v[ \t]*"
+    r"\([ \t]*(\w[\w.]*)[ \t]*\)[ \t]*\)[ \t]*",
+    re.IGNORECASE,
+)
+
+
+def _extremum(tb, name, reduction):
+    """The ``name`` voltage-extremum row, its expression the manifest's own.
+
+    ``measure`` carries the expression the local harness evaluates -- it
+    renders a ``let`` of every entry into each local deck -- and the request
+    carries the same expression in KLT's spelling, over the same node.
+    Exactly one form translates -- ``reduction(v(<node>))``, the
+    ``reduction`` the row's name asks for -- so a missing entry, one under
+    the other reduction, or one of any other shape (a difference of two
+    nodes, a current, a ``meas tran`` label) fails generation here, naming
+    the row. A request that fell back to a typed-out operand, or carried the
+    manifest's expression through unchanged, would grade a waveform the
+    manifest no longer defines, under the same name and bound.
+    """
+    expr = tb.get("measure", {}).get(name)
+    found = _EXTREMUM.fullmatch(expr) if isinstance(expr, str) else None
+    if found is None or found[1].lower() != reduction:
+        raise SystemExit(
+            f"{tb.get('name', 'tb.json')}: measure must define {name} as "
+            f"{reduction}(v(<node>)), found "
+            f"{repr(expr) if expr is not None else 'nothing'}"
+        )
+    return {"name": name, "unit": "V", "expr": f"{_VEC[reduction]}(v({found[2]}))"}
+
+
+def voltage_extrema(tb):
+    """The manifest's 16 voltage extrema as request rows, in request order.
+
+    OUT, IN, IN_DRV and the five taper nodes, each its maximum then its
+    minimum (:func:`_extremum`), by the ``measure`` key of each row's name.
+    The two IN extrema have no manifest check and ride ungraded; the others
+    are graded by :func:`measurements` like every other row.
+    """
+    return [
+        _extremum(tb, f"{node}_{side}_v", reduction)
+        for node in _EXTREMUM_NODES
+        for side, reduction in _EXTREMUM_SIDES
+    ]
+
+
 def measurements(tb, stretch, extra_measurements=()):
     """The tb.json checks as klt measurements, at this tier's bounds.
 
-    Match each row to its manifest check by measurement name. A row stays
-    ungraded when its check is absent or supplies no bound at this tier.
-    Facet-specific rows, such as the three UVLO probes, follow the base
-    rows and receive their limits from the same manifest.
+    The base rows are the six timing and current rows
+    (:func:`drive_measurement_rows`), then the manifest's 16 voltage extrema
+    (:func:`voltage_extrema`). Match each row to its manifest check by
+    measurement name. A row stays ungraded when its check is absent or
+    supplies no bound at this tier. Facet-specific rows, such as the three
+    UVLO probes, follow the base rows and receive their limits from the same
+    manifest.
     """
-    meas = drive_measurement_rows()
+    meas = drive_measurement_rows() + voltage_extrema(tb)
 
-    def add_voltage(name, expr):
-        meas.append({"name": name, "unit": "V", "expr": expr})
-
-    # tb.json sanity and spec Sec.2.3 gate-ceiling rows: every check carried
-    # at its own bound, probing the flat extracted node names.
-    add_voltage("vout_max_v", "vecmax(v(OUT))")
-    add_voltage("vout_min_v", "vecmin(v(OUT))")
-    # measured columns of this facet's records without a tb.json check
-    add_voltage("vin_max_v", "vecmax(v(IN))")
-    add_voltage("vin_min_v", "vecmin(v(IN))")
-    add_voltage("indrv_max_v", "vecmax(v(IN_DRV))")
-    add_voltage("indrv_min_v", "vecmin(v(IN_DRV))")
-    for i in range(1, 6):
-        add_voltage(f"n{i}_max_v", f"vecmax(v(x2_n{i}))")
-        add_voltage(f"n{i}_min_v", f"vecmin(v(x2_n{i}))")
     for extra in extra_measurements:
         if "limits" in extra:
             raise SystemExit(
