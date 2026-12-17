@@ -1064,6 +1064,25 @@ the harness builder and the JSON writer recording, and reads one build per
 run -- the no-RC body -- and the two files, in their order and byte for
 byte, off it.
 
+Issue #1067 made one comparison of the requests those startup timing
+edits each kept a copy of. The 2 V pair's step (#943), the slow ramp's
+stop (#972), the brown-out fixture (#1024), the dead-init window fixture
+(#1003) and the stuck-rail timing (#1002) each launched the startup
+generator in a sandbox, held the files it wrote to the tracked set and
+compared the same sixteen request files -- every request the edit does
+not name byte for byte, and each one it names document by document -- so
+a change to the file-set check or to how an unrelated request is compared
+had five places to move. Each is ``_regenerate_under_edit``'s now: the
+helper takes the sandbox edit and the names of the requests it is
+expected to move, launches the generator once through
+``_run_in_sandbox``, requires the tracked set, holds every other request
+to its committed bytes under a ``subTest`` naming it, and returns each
+moved request's committed and generated documents for the caller's field
+assertions. Each edit keeps a sandbox of its own, and what each test
+reads back off its documents stays its own; the committed-file
+comparison, the deck substitution (#1034) and the measurement renames
+(#1043) keep theirs.
+
 Issue #1072 made one instrumented run of each post-layout drive CLI for
 both contracts. The #793 class staged a facet's script and its committed
 ``testbench/tb.json`` to count the manifest reads under the loader that
@@ -1391,6 +1410,62 @@ def _install_above_entry_point(
         script.write_text(f"{head}\n{source}\n\n" + entry_point + tail)
 
     return install
+
+
+def _regenerate_under_edit(
+    case: unittest.TestCase,
+    script_rel: str,
+    directory: str,
+    edit: Callable[[pathlib.Path], None],
+    moved: tuple[str, ...],
+) -> dict[str, tuple[dict, dict]]:
+    """A generator run once in a sandbox under ``edit``, and compared.
+
+    Issue #1067. The startup timing regressions -- the dead-init pair's
+    step (#943), the slow ramp's stop (#972), the brown-out fixture
+    (#1024's ``StartupBrownoutSandbox``), the dead-init window (#1003's
+    ``EditedDeadInitWindow``) and the stuck-rail timing (#1002) -- each
+    ran ``_run_in_sandbox`` under an edit of its own, held the written set
+    to the tracked one and compared the same sixteen request files: every
+    request the edit does not name byte for byte, and each one it names
+    document by document. A change to the file-set check or to the
+    comparison of an unnamed request had five places to move.
+
+    Given ``edit``, a ``_run_in_sandbox`` input, and ``moved``, the names
+    of the requests the edit is expected to move, this launches the
+    generator the once, requires it to write exactly the requests git
+    tracks in ``directory``, and holds every other request to its
+    committed bytes, each under a ``subTest`` naming it. It returns each
+    of ``moved`` as JSON beside its committed document -- ``{name:
+    (before, after)}``, in the listing's order -- for the caller's field
+    assertions, which stay the caller's own. Every call is a sandbox of
+    its own, so no two edits share a run.
+    """
+    tmp = _run_in_sandbox(case, script_rel, edit)
+    written = _written_requests(tmp, directory)
+    case.assertEqual(written, _tracked_requests()[directory])
+    documents: dict[str, tuple[dict, dict]] = {}
+    for rel in written:
+        name = pathlib.Path(rel).name
+        with case.subTest(request=name):
+            regenerated = (tmp / rel).read_bytes()
+            committed = (SIM / rel).read_bytes()
+            if name in moved:
+                documents[name] = (json.loads(committed), json.loads(regenerated))
+                continue
+            case.assertEqual(
+                regenerated,
+                committed,
+                f"{name} is not a request this edit moves, but the sandbox did "
+                "not regenerate its committed bytes",
+            )
+    case.assertEqual(
+        [name for name in moved if name not in documents],
+        [],
+        f"no document came back for these: not among the requests tracked in "
+        f"{directory}",
+    )
+    return documents
 
 
 class EditedManifestSandbox(unittest.TestCase):
@@ -3674,26 +3749,16 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
         install_step = _install_above_entry_point(
             self.GENERATOR, f"{self.STEP} = {self.PATCHED!r}"
         )
-        tmp = _run_in_sandbox(self, self.GENERATOR, install_step)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        moved = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name not in self.PAIR:
-                    self.assertEqual(regenerated, committed)
-                    continue
-                moved += 1
-                request = json.loads(regenerated)
+        documents = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, install_step, self.PAIR
+        )
+        for name, (before, after) in documents.items():
+            with self.subTest(request=name):
                 self.assertEqual(
-                    request["analysis"],
+                    after["analysis"],
                     {"kind": "tran", "args": f"{self.PATCHED} {self.STOP}"},
                 )
-                before = json.loads(committed)
-                self.assertEqual({**request, "analysis": before["analysis"]}, before)
-        self.assertEqual(moved, 2)
+                self.assertEqual({**after, "analysis": before["analysis"]}, before)
 
 
 class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
@@ -3774,45 +3839,35 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
             f"        to_s = {self.PATCHED!r}\n"
             "    return _unstretched(netlist, step, from_s, to_s, meas, extra)",
         )
-        tmp = _run_in_sandbox(self, self.GENERATOR, stretch_stop)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        moved = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name != self.SLOW:
-                    self.assertEqual(regenerated, committed)
-                    continue
-                moved += 1
-                request = json.loads(regenerated)
-                before = json.loads(committed)
-                self.assertEqual(
-                    request["analysis"],
-                    {"kind": "tran", "args": f"100n {self.PATCHED}"},
-                )
-                self.assertEqual(_window_ends(request), [self.PATCHED] * 2)
-                original_stop = before["analysis"]["args"].split()[1]
-                expected_measurements = [
-                    {
-                        **row,
-                        "spice": row["spice"].replace(
-                            f" TO={original_stop}", f" TO={self.PATCHED}"
-                        ),
-                    }
-                    for row in before["measurements"]
-                ]
-                self.assertEqual(request["measurements"], expected_measurements)
-                self.assertEqual(
-                    {
-                        **request,
-                        "analysis": before["analysis"],
-                        "measurements": before["measurements"],
-                    },
-                    before,
-                )
-        self.assertEqual(moved, 1)
+        documents = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, stretch_stop, (self.SLOW,)
+        )
+        before, after = documents[self.SLOW]
+        with self.subTest(request=self.SLOW):
+            self.assertEqual(
+                after["analysis"],
+                {"kind": "tran", "args": f"100n {self.PATCHED}"},
+            )
+            self.assertEqual(_window_ends(after), [self.PATCHED] * 2)
+            original_stop = before["analysis"]["args"].split()[1]
+            expected_measurements = [
+                {
+                    **row,
+                    "spice": row["spice"].replace(
+                        f" TO={original_stop}", f" TO={self.PATCHED}"
+                    ),
+                }
+                for row in before["measurements"]
+            ]
+            self.assertEqual(after["measurements"], expected_measurements)
+            self.assertEqual(
+                {
+                    **after,
+                    "analysis": before["analysis"],
+                    "measurements": before["measurements"],
+                },
+                before,
+            )
 
 
 class StartupBrownoutSandbox(unittest.TestCase):
@@ -3822,13 +3877,12 @@ class StartupBrownoutSandbox(unittest.TestCase):
     ``GENERATOR`` and ``DIRECTORY`` name the startup generator and the
     directory whose tracked requests it must write; ``BROWNOUT`` is the one
     request of them the edits move. ``_regenerate_brownout`` takes a class's
-    edit, launches the generator once under it through ``_run_in_sandbox``
-    and returns the generated and the committed brown-out documents, having
-    held the written set to the tracked one and every other request to its
-    committed bytes. Which edit a class applies, and what it reads back off
-    the brown-out document, stay the class's own -- each edit in a sandbox
-    of its own, so neither class's can stand in for the other's. A fixture,
-    not a test: no ``test_*`` method is defined here.
+    edit and hands it to ``_regenerate_under_edit`` (#1067), which launches
+    the generator once under it and compares; it returns the generated and
+    the committed brown-out documents. Which edit a class applies, and what
+    it reads back off the brown-out document, stay the class's own -- each
+    edit in a sandbox of its own, so neither class's can stand in for the
+    other's. A fixture, not a test: no ``test_*`` method is defined here.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -3841,29 +3895,16 @@ class StartupBrownoutSandbox(unittest.TestCase):
         """The generator run once in a sandbox under ``edit``: the brown-out
         document it wrote and the committed one, as JSON.
 
-        The launcher's one run is the edited one, so every request read back
-        was written by it. It must write exactly the requests tracked in its
-        directory, and every one but the brown-out must keep its committed
-        bytes, each under its own ``subTest`` -- an edit that reaches
-        another request fails here, naming it, whichever class's edit it
-        was.
+        The comparison is ``_regenerate_under_edit``'s (#1067): the launcher's
+        one run is the edited one, it must write exactly the requests tracked
+        beside it, and every request but the brown-out keeps its committed
+        bytes -- an edit that reaches another request fails there, naming it,
+        whichever class's edit it was.
         """
-        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        generated = before = b""
-        found = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name == self.BROWNOUT:
-                    found += 1
-                    generated, before = regenerated, committed
-                    continue
-                self.assertEqual(regenerated, committed)
-        self.assertEqual(found, 1, f"{self.BROWNOUT} was not written")
-        return json.loads(generated), json.loads(before)
+        before, after = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, edit, (self.BROWNOUT,)
+        )[self.BROWNOUT]
+        return after, before
 
 
 class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
@@ -3961,59 +4002,42 @@ class EditedDeadInitWindow(unittest.TestCase):
     set -- and compared the same sixteen request files: every request the
     edit does not name byte for byte, and each one it names row by row. A
     change to the staging or to the comparison had two places to move.
-    ``_regenerated`` stages and launches, and ``_assert_window_edit``
-    compares, naming the scenario and the request in every assertion. Which
-    runs an edit moves, and which endpoint it moves them to, stay the
-    class's own. A fixture, not a test: no ``test_*`` method is defined
-    here.
+    ``_assert_window_edit`` stages and launches through
+    ``_regenerate_under_edit`` (#1067) and compares, naming the scenario and
+    the request in every assertion. Which runs an edit moves, and which
+    endpoint it moves them to, stay the class's own. A fixture, not a test:
+    no ``test_*`` method is defined here.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
 
-    def _regenerated(self, above_guard: str) -> tuple[pathlib.Path, list[str]]:
-        """The generator run once in a sandbox with ``above_guard`` written
-        into the mirrored script above its entry-point guard (issue #976: the
-        sandbox launcher's one run is the edited one, and every request read
-        back was written by it). Returns the tree and the requests it wrote,
-        which are exactly the ones git tracks beside the generator."""
-        install = _install_above_entry_point(self.GENERATOR, above_guard)
-        tmp = _run_in_sandbox(self, self.GENERATOR, install)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        return tmp, written
-
     def _assert_window_edit(
         self,
         scenario: str,
-        regenerated: tuple[pathlib.Path, list[str]],
+        above_guard: str,
         moved: tuple[str, ...],
         start: str | None,
         stop: str | None,
     ) -> None:
-        """In each request of ``moved`` every windowed row now starts at
-        ``start`` and ends at ``stop`` where each is given -- and, where
-        ``stop`` is, the transient stops there too -- while each endpoint
-        the edit leaves alone and everything else in the request keep their
-        committed content; every other request keeps its committed bytes.
-        ``scenario`` and the request are named in every assertion."""
-        tmp, written = regenerated
-        seen = 0
-        for rel in written:
-            name = pathlib.Path(rel).name
-            after = (tmp / rel).read_bytes()
-            committed = (SIM / rel).read_bytes()
+        """The generator run once in a sandbox with ``above_guard`` written
+        into the mirrored script above its entry-point guard (issue #976: the
+        sandbox launcher's one run is the edited one, and every request read
+        back was written by it). In each request of ``moved`` every windowed
+        row now starts at ``start`` and ends at ``stop`` where each is given
+        -- and, where ``stop`` is, the transient stops there too -- while
+        each endpoint the edit leaves alone and everything else in the
+        request keep their committed content. The run writes exactly the
+        requests git tracks beside the generator, and every other request
+        keeps its committed bytes, both by ``_regenerate_under_edit``
+        (#1067). ``scenario`` and the request are named in every assertion.
+        """
+        install = _install_above_entry_point(self.GENERATOR, above_guard)
+        documents = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, install, moved
+        )
+        for name, (before, after) in documents.items():
             with self.subTest(scenario=scenario, request=name):
-                if name not in moved:
-                    self.assertEqual(
-                    after,
-                    committed,
-                    f"{scenario}: {name} is not a run this edit moves",
-                )
-                    continue
-                seen += 1
-                request = json.loads(after)
-                before = json.loads(committed)
                 step, committed_stop = before["analysis"]["args"].split()
                 starts = _window_starts(before)
                 ends = _window_ends(before)
@@ -4022,7 +4046,7 @@ class EditedDeadInitWindow(unittest.TestCase):
                     f"{scenario}: {name} carries no settled window",
                 )
                 self.assertEqual(
-                    request["analysis"],
+                    after["analysis"],
                     {
                         "kind": "tran",
                         "args": f"{step} {stop or committed_stop}",
@@ -4031,19 +4055,19 @@ class EditedDeadInitWindow(unittest.TestCase):
                     "edits alone",
                 )
                 self.assertEqual(
-                    _window_ends(request),
+                    _window_ends(after),
                     [stop or end for end in ends],
                     f"{scenario}: {name} -- every settled row ends where its "
                     "transient stops",
                 )
                 self.assertEqual(
-                    _window_starts(request),
+                    _window_starts(after),
                     [start or origin for origin in starts],
                     f"{scenario}: {name} -- every settled row starts at the "
                     "shared start",
                 )
                 self.assertEqual(
-                    request["measurements"],
+                    after["measurements"],
                     [
                         _rewindowed(row, start, stop)
                         for row in before["measurements"]
@@ -4052,7 +4076,7 @@ class EditedDeadInitWindow(unittest.TestCase):
                 )
                 self.assertEqual(
                     {
-                        **request,
+                        **after,
                         "analysis": before["analysis"],
                         "measurements": before["measurements"],
                     },
@@ -4060,11 +4084,6 @@ class EditedDeadInitWindow(unittest.TestCase):
                     f"{scenario}: {name} -- nothing outside the transient and "
                     "the measurements moved",
                 )
-        self.assertEqual(
-            seen,
-            len(moved),
-            f"{scenario}: {seen} of the {len(moved)} runs moved",
-        )
 
 
 class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
@@ -4314,13 +4333,7 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
         scenario that sought it and the request that kept it."""
         for scenario, above_guard, moved, start, stop in self.SCENARIOS:
             with self.subTest(scenario=scenario):
-                self._assert_window_edit(
-                    scenario,
-                    self._regenerated(above_guard),
-                    moved,
-                    start,
-                    stop,
-                )
+                self._assert_window_edit(scenario, above_guard, moved, start, stop)
 
 
 class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
@@ -4375,18 +4388,6 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         for name, timing in timings.items():
             self.assertEqual(timing, timings[self.TWO_VOLT], name)
 
-    def _regenerated(self, above_guard: str) -> tuple[pathlib.Path, list[str]]:
-        """The generator run once in a sandbox with ``above_guard`` written
-        into the mirrored script above its entry-point guard (issue #976: the
-        sandbox launcher's one run is the edited one, and every request read
-        back was written by it). Returns the tree and the requests it wrote.
-        """
-        install = _install_above_entry_point(self.GENERATOR, above_guard)
-        tmp = _run_in_sandbox(self, self.GENERATOR, install)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        return tmp, written
-
     def _replayed(self, before: dict, edited: str, patched: str) -> dict:
         """The committed request as the generator writes it once the shared
         ``edited`` value reads ``patched``: the step moves the transient
@@ -4425,22 +4426,17 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         bytes."""
         for edited, patched in self.EDITS:
             with self.subTest(edited=edited):
-                tmp, written = self._regenerated(f"{edited} = {patched!r}")
-                seen = 0
-                for rel in written:
-                    with self.subTest(edited=edited, request=rel):
-                        after = (tmp / rel).read_bytes()
-                        committed = (SIM / rel).read_bytes()
-                        if pathlib.Path(rel).name not in self.HOLDS:
-                            self.assertEqual(after, committed)
-                            continue
-                        seen += 1
-                        before = json.loads(committed)
+                install = _install_above_entry_point(
+                    self.GENERATOR, f"{edited} = {patched!r}"
+                )
+                documents = _regenerate_under_edit(
+                    self, self.GENERATOR, self.DIRECTORY, install, self.HOLDS
+                )
+                for name, (before, after) in documents.items():
+                    with self.subTest(request=name):
                         self.assertEqual(
-                            json.loads(after),
-                            self._replayed(before, edited, patched),
+                            after, self._replayed(before, edited, patched)
                         )
-                self.assertEqual(seen, len(self.HOLDS))
 
 
 class StartupMeasurementsCarryOneName(unittest.TestCase):
