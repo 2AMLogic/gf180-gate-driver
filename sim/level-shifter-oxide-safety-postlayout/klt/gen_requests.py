@@ -58,9 +58,14 @@ manifest's meas lines say vout_hi_abs / vout_lo_abs / vdrv_now), required to
 be exactly one transient command of its kind and rendered under the step's
 name (`meas_card`), so the two cannot sample or trigger at different
 points. The eleven thin-oxide and MiM waveform reductions wrap the
-manifest's named `let` expressions in `vecmax`. Each peak wraps the direct
-`v(node)` probe from one unwindowed `meas tran` MAX command. The generator uses
-`meas_card` to look up that command by the column's `measure` alias
+manifest's named `let` expressions in `vecmax`, and the two checked maxima
+(vgate_thinox_max, vccomp_dev_max) are the manifest's own `thinox_worst` /
+`vccomp_dev` reductions over them: each transient MAX result label those
+`let`s name (`mq1` behind `meas tran mq1 max dq1`) becomes the intermediate
+that is the maximum of the same waveform.
+Each peak wraps the direct `v(node)` probe from one unwindowed `meas tran`
+MAX command. The generator uses `meas_card` to look up that command by
+the column's `measure` alias
 (`na_peak` for `vna_peak` and `nb_peak` for `vnb_peak`, issue #1014).
 The two top-level ratios come from the manifest's named `let` quotients
 (`outhi_ratio` and `outlo_ratio`, issue #1041). Each quotient divides one
@@ -83,6 +88,7 @@ cover the 60-point grid exactly once per DUT.
 import json
 import re
 import sys
+from collections import deque
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -110,9 +116,13 @@ CARDS = (
     ("drv", "vdrv_now", "FIND"),
 )
 
+LABEL = re.compile(r"[a-z_][a-z_0-9]*", re.IGNORECASE | re.ASCII)
+MAX_TOKEN = re.compile(LABEL.pattern + r"|[^ \t]", LABEL.flags)
+LET_TARGET = re.compile(r"\s*let\s+(" + LABEL.pattern + r")\s*(?:=|\[)", LABEL.flags)
 
-def let_expression(tb, name):
-    """The expression the manifest's one ``let <name>`` command defines.
+
+def let_definition(tb, name):
+    """The position and expression of the manifest's one ``let <name>`` command.
 
     ``analyses`` is the control block the harness renders into every local
     deck. Exactly one ``let <name>`` must stand in it, with a non-empty
@@ -120,19 +130,20 @@ def let_expression(tb, name):
     two, or with nothing on the right of the ``=``, nothing would say which
     formula the request should carry.
     """
-    expressions = []
-    for command in tb["analyses"]:
+    definitions = []
+    for index, command in enumerate(tb["analyses"]):
         lhs, _, rhs = command.partition("=")
         if lhs.lower().split() == ["let", name]:
-            expressions.append(rhs.strip())
-    if len(expressions) != 1:
+            definitions.append((index, rhs.strip()))
+    if len(definitions) != 1:
         raise SystemExit(
             f"tb.json analyses must define `let {name}` exactly once, "
-            f"found {len(expressions)}"
+            f"found {len(definitions)}"
         )
-    if not expressions[0]:
+    index, expression = definitions[0]
+    if not expression:
         raise SystemExit(f"tb.json `let {name}` has an empty expression")
-    return expressions[0]
+    return index, expression
 
 
 def sample_ratio(tb, name):
@@ -148,12 +159,12 @@ def sample_ratio(tb, name):
     same two samples, each under the name the step samples it as
     (:data:`CARDS`: ``vout_hi_abs`` is ``hi``, ``vdrv_now`` is ``drv``).
     Only this shape translates: the definition must stand exactly once
-    (:func:`let_expression`), both operands must be samples the step takes,
+    (:func:`let_definition`), both operands must be samples the step takes,
     and nothing else may enter the formula -- any other shape fails
     generation rather than leave the request dividing something the harness
     does not.
     """
-    expression = let_expression(tb, name)
+    _, expression = let_definition(tb, name)
     numerator, slash, denominator = expression.partition("/")
     if not slash:
         raise SystemExit(
@@ -207,12 +218,108 @@ def manifest():
     return tb
 
 
+def translate_max(name, expression, resolve):
+    """Parse labels, grouping parentheses and binary max calls, consuming every token."""
+    tokens = deque(MAX_TOKEN.findall(expression))
+    invalid = SystemExit(
+        f"tb.json `let {name}` does not parse as a label or two-argument "
+        f"`max(...)` expression: `{expression}`"
+    )
+
+    def expect(token):
+        if not tokens or tokens.popleft() != token:
+            raise invalid
+
+    def term():
+        if not tokens:
+            raise invalid
+        token = tokens.popleft()
+        if token == "(":
+            result = term()
+            expect(")")
+            return result
+        if not LABEL.fullmatch(token):
+            raise invalid
+        if not tokens or tokens[0] != "(":
+            return resolve(token)
+        if token.lower() != "max":
+            raise invalid
+        expect("(")
+        first = term()
+        expect(",")
+        second = term()
+        expect(")")
+        return f"max({first},{second})"
+
+    result = term()
+    if tokens:
+        raise invalid
+    return result
+
+
+def aggregate_max(tb, column, waveforms):
+    """Translate the aggregate using the measurements in scope at its ``let``."""
+    name = tb["measure"][column]
+    position, expression = let_definition(tb, name)
+    prior = [
+        line for entry in tb["analyses"][:position] for line in entry.splitlines()
+    ]
+    measurements = {}
+    for index, command in enumerate(prior):
+        words = command.lower().split()
+        if len(words) >= 3 and words[0] == "meas":
+            measurements.setdefault(words[2], []).append((index, words))
+
+    def resolve(label):
+        key = label.lower()
+        context = f"tb.json `let {name}` names `{label}`"
+        named = measurements.get(key, [])
+        if len(named) != 1:
+            raise SystemExit(
+                f"{context}, which must have exactly one prior `meas` command, "
+                f"found {len(named)}"
+            )
+        index, words = named[0]
+        if (
+            len(words) != 5
+            or words[1] != "tran"
+            or words[3] != "max"
+            or words[4] not in waveforms
+        ):
+            raise SystemExit(
+                f"{context}, which must have an unwindowed `meas tran {label} "
+                f"max <waveform>` over a `wave` intermediate, found `{prior[index]}`"
+            )
+
+        # The measurement must still be the source of the value when the let
+        # runs. Cross ordinary writes to other vectors, but fail closed on a
+        # command whose effect on this operand we cannot establish.
+        for command in prior[index + 1:]:
+            parts = command.lower().split()
+            if not parts or command.lstrip().startswith("*"):
+                continue
+            if parts[0] in ("echo", "print"):
+                continue
+            if len(parts) >= 3 and parts[0] == "meas" and LABEL.fullmatch(parts[2]):
+                continue  # duplicate measurements were checked above
+            target = LET_TARGET.match(command)
+            if target and target[1].lower() != key:
+                continue
+            raise SystemExit(
+                f"{context}, whose measured value cannot be used after `{command}`"
+            )
+        return words[4]
+
+    return translate_max(name, expression, resolve)
+
+
 def step_measurements(tb):
     """The `wave` step's own measurements, over the manifest's one `tran` solve.
 
     Each thin-oxide, MiM leg and full-stack maximum wraps the corresponding
-    manifest waveform in `vecmax`. The six thin-oxide and four leg maxima
-    feed the checked `thinox_worst` and `vccomp_dev` maxima.
+    manifest waveform in `vecmax`. The two checked maxima are the manifest's
+    own `thinox_worst` / `vccomp_dev` reductions over the six thin-oxide and
+    four leg maxima.
     Each peak wraps the direct voltage probe of the manifest's unwindowed
     `meas tran` MAX command its `measure` alias names (:func:`meas_card`).
     The five timing and sample cards are the manifest's own trig/targ and
@@ -221,7 +328,8 @@ def step_measurements(tb):
     """
 
     def waveform_max(name):
-        return f"vecmax({let_expression(tb, name)})"
+        _, expression = let_definition(tb, name)
+        return f"vecmax({expression})"
 
     def peak_max(name):
         label = tb["measure"][name]
@@ -244,19 +352,18 @@ def step_measurements(tb):
 
     thin_oxide = ("dq1", "dq2", "dq3", "dq4", "dq5", "dq6")
     mim_legs = ("dvc1", "dvc2", "dvc3", "dvc4")
+    waveforms = thin_oxide + mim_legs
     intermediates = [
         {"name": name, "expr": waveform_max(name), "intermediate": True}
-        for name in thin_oxide + mim_legs
+        for name in waveforms
     ]
     return intermediates + [
         # max()/min() are the two-argument control-language forms; a plain
         # max(x) over a vector is vecmax(x) (klt sim docs, "Functions expr
         # does not have").
-        expr("vgate_thinox_max",
-             "max(max(max(dq1,dq2),max(dq3,dq4)),max(dq5,dq6))"),
+        expr("vgate_thinox_max", aggregate_max(tb, "vgate_thinox_max", waveforms)),
         *(expr(name, peak_max(name)) for name in ("vna_peak", "vnb_peak")),
-        expr("vccomp_dev_max",
-             "max(max(dvc1,dvc2),max(dvc3,dvc4))"),
+        expr("vccomp_dev_max", aggregate_max(tb, "vccomp_dev_max", waveforms)),
         expr("vccomp_stack_max", waveform_max("dvcstack")),
         *(
             spice(name, meas_card(tb, name, label, kind))

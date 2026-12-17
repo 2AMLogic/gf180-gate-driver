@@ -975,6 +975,31 @@ writer may serialize because it only reads what it is handed.
 the JSON writer recording, and reads two builds per run -- the no-RC body at
 each tier -- and the four files, in their order and byte for byte, off it.
 
+Issue #1046 did the same for the oxide-safety requests' two checked maxima,
+which ``level-shifter-oxide-safety-postlayout/klt/gen_requests.py`` still
+spelled out after #1001 moved their ten operands onto the manifest's
+``let``s: the nested ``max`` over the thin-oxide and MiM intermediates
+appeared twice, once for ``vgate_thinox_max`` and once for
+``vccomp_dev_max``, while the facet's own manifest carried each reduction as
+the ``let`` its ``measure`` alias names -- ``thinox_worst`` over the
+``mq1``..``mq6`` transient MAX results, ``vccomp_dev`` over ``mvc1``..``mvc4``
+-- the line the harness renders into every local deck. Dropping ``mq6`` from
+that ``let`` therefore moved the local sweep and left both requests
+byte-identical: ``manifest()`` compares the ``measure`` map, whose aliases
+stayed put, and the byte comparison held the requests to the typed-out copy.
+The generator now reads each reduction off its ``let`` through the named
+lookup the waveform maxima already use, and translates each result label to
+the ``wave`` intermediate that is the maximum of the same waveform
+(``meas tran mq1 max dq1`` makes ``mq1`` the ``dq1`` intermediate); a label
+with no such MAX behind it, or an expression that is not two-argument
+``max`` calls nested over such labels, fails generation before a write.
+``OxideSafetyRequestsFollowTheManifestMeasCards`` edits each aggregate alone
+and holds both requests to their committed documents with that one step
+result moved, checks the label follows the waveform its own ``meas tran``
+MAX names, and fails the unsupported forms before either request is
+rewritten; the combined run carries both edits too. The committed requests
+keep their bytes.
+
 Issue #1052 made one splice of the guard insertion those startup edits
 each kept a copy of. The 2 V pair's step (#943), the slow ramp's stop
 (#972), the brown-out's stop (#990) and the dead-init window (#1003) and
@@ -8363,6 +8388,15 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     the old waveform with every test green. The generator now reads each
     peak through its alias off its manifest command. Each alias must name
     exactly one unwindowed transient MAX with a direct voltage probe.
+    Since #1046 the combined run also edits the two checked maxima's
+    ``let`` definitions -- ``thinox_worst`` and ``vccomp_dev``, the
+    manifest's nested ``max`` over the transient MAX results of those
+    waveforms -- and reads each translated reduction back off both requests:
+    the generator spelled both nested ``max`` expressions out, so a label
+    dropped from a local aggregate left both requests grading the old set.
+    An aggregate naming a result no ``wave`` intermediate stands for, or
+    written as anything but two-argument ``max`` calls nested over such
+    results, fails generation before either write.
     The combined run also edits both sampled ratios' ``let`` quotients
     (#1041) and checks the resulting expressions. A quotient edited alone
     moves its own column alone. A ratio must define exactly one quotient of
@@ -8424,6 +8458,28 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             "meas tran vdrv_now find v(VDD_DRV) at=59n",
             "meas tran vdrv_now find v(VDD_DRV) at=61n",
             ".meas tran drv FIND v(VDD_DRV) AT=61n",
+        ),
+    )
+    #: The two checked maxima, in the step's order, as (manifest ``let``,
+    #: step result, committed manifest command, moved manifest command, the
+    #: expression the moved command renders), typed out on purpose as the
+    #: cards are. Each moved command drops excursions the committed one
+    #: grades: the thin-oxide edit is the issue's own reproduction, and the
+    #: MiM one keeps two of its four legs in a single ``max``.
+    AGGREGATES = (
+        (
+            "thinox_worst",
+            "vgate_thinox_max",
+            "let thinox_worst = max(max(max(mq1,mq2),max(mq3,mq4)),max(mq5,mq6))",
+            "let thinox_worst = max(max(max(mq1,mq2),max(mq3,mq4)),mq5)",
+            "max(max(max(dq1,dq2),max(dq3,dq4)),dq5)",
+        ),
+        (
+            "vccomp_dev",
+            "vccomp_dev_max",
+            "let vccomp_dev = max(max(mvc1,mvc2),max(mvc3,mvc4))",
+            "let vccomp_dev = max(mvc1,mvc3)",
+            "max(dvc1,dvc3)",
         ),
     )
     #: The two sampled ratios, as (column, committed manifest command, moved
@@ -8509,9 +8565,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         )
 
     def _move(self, tb) -> None:
-        """Move the cards and ratios, swap the peak probes, and give each
-        waveform a distinct probe."""
+        """Move the cards, aggregates and ratios, swap the peak probes,
+        and give each waveform a distinct probe."""
         for _, command, moved, _ in self.CARDS + self.PEAKS + self.RATIOS:
+            self._restated(tb, command, [moved])
+        for _, _, command, moved, _ in self.AGGREGATES:
             self._restated(tb, command, [moved])
         for name in self.WAVEFORMS:
             self._replace_waveform(
@@ -8519,8 +8577,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             )
 
     def test_manifest_edits_and_the_shared_parser_reach_both_wave_steps(self) -> None:
-        """Both DUTs follow the edited stop time, five cards, two peaks and
-        eleven waveforms, plus the two ratios."""
+        """Both DUTs follow the edited stop time, five cards, two peaks,
+        two aggregates, eleven waveforms and two ratios."""
         cards = {name: card for name, _, _, card in self.CARDS}
         peaks = {name: expr for name, _, _, expr in self.PEAKS}
         _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
@@ -8557,6 +8615,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     rows[name]["spice"] = card
                 for name, expr in peaks.items():
                     rows[name]["expr"] = expr
+                for _, step_result, _, _, expr in self.AGGREGATES:
+                    rows[step_result]["expr"] = expr
                 for name in self.WAVEFORMS:
                     result = "vccomp_stack_max" if name == "dvcstack" else name
                     rows[result]["expr"] = f"vecmax(v({name}_probe) - v(GND_LOGIC))"
@@ -8595,6 +8655,241 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 self.assertIn(name, proc.stderr)
                 for path in paths:
                     self.assertEqual(path.read_bytes(), b"previous request", path)
+
+    def test_each_aggregate_edit_alone_moves_only_its_own_result_in_both_requests(
+        self,
+    ) -> None:
+        """One aggregate's ``let`` edited alone moves its own step result in
+        both requests and nothing else (#1046)."""
+        for _, result, command, moved, expr in self.AGGREGATES:
+            with self.subTest(aggregate=result):
+                edit = partial(self._restated, command=command, lines=[moved])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    expected = self._request(SIM, dut)
+                    rows = {m["name"]: m for m in self._wave(expected)["measurements"]}
+                    rows[result]["expr"] = expr
+                    self.assertEqual(
+                        self._request(sim, dut),
+                        expected,
+                        f"the `wave` step's {result} must take its reduction off "
+                        f"the manifest's `{command.split()[1]}`, and nothing else "
+                        "may move",
+                    )
+
+    def test_a_result_label_follows_its_own_meas_max(self) -> None:
+        """A label translates to the intermediate its own ``meas tran`` MAX
+        names (#1046): with the waveforms behind ``mq1`` and ``mq2``
+        exchanged, both requests' thin-oxide maximum alone exchanges its
+        first two intermediates."""
+        _, sim = self._sandbox(
+            *(
+                (self.SLUG, partial(self._restated, command=was, lines=[now]))
+                for was, now in (
+                    ("meas tran mq1 max dq1", "meas tran mq1 max dq2"),
+                    ("meas tran mq2 max dq2", "meas tran mq2 max dq1"),
+                )
+            )
+        )
+        self._generate_ok(sim, self.GENERATOR)
+        for dut in self.DUTS:
+            with self.subTest(request=dut):
+                expected = self._request(SIM, dut)
+                rows = {m["name"]: m for m in self._wave(expected)["measurements"]}
+                rows["vgate_thinox_max"]["expr"] = (
+                    "max(max(max(dq2,dq1),max(dq3,dq4)),max(dq5,dq6))"
+                )
+                self.assertEqual(self._request(sim, dut), expected)
+
+    def test_unsupported_aggregates_preserve_both_requests(self) -> None:
+        """An aggregate naming a result no ``wave`` intermediate stands for,
+        or written as anything but two-argument ``max`` calls nested over
+        such results, fails generation before either request is written."""
+        thinox = self.AGGREGATES[0][2]
+        vccomp = self.AGGREGATES[1][2]
+        mq1 = "meas tran mq1 max dq1"
+        mvc1 = "meas tran mvc1 max dvc1"
+        stack = "meas tran vccomp_stack max dvcstack"
+        for case, edits, expected in (
+            (
+                "naming an unknown result label",
+                ((thinox, ["let thinox_worst = max(max(mq1,mq2),mq7)"]),),
+                ("thinox_worst", "names `mq7`", "found 0"),
+            ),
+            (
+                "naming a result over a waveform that is no intermediate",
+                ((vccomp, ["let vccomp_dev = max(max(mvc1,mvc2),vccomp_stack)"]),),
+                ("vccomp_dev", "names `vccomp_stack`", "over a `wave` intermediate"),
+            ),
+            (
+                "naming a label with no MAX behind it",
+                (("meas tran mq1 max dq1", ["meas tran mq1 min dq1"]),),
+                ("thinox_worst", "names `mq1`", "unwindowed `meas tran mq1 max"),
+            ),
+            (
+                "naming a label with a windowed MAX behind it",
+                (
+                    (
+                        "meas tran mvc1 max dvc1",
+                        ["meas tran mvc1 max dvc1 from=10n to=50n"],
+                    ),
+                ),
+                ("vccomp_dev", "names `mvc1`", "unwindowed `meas tran mvc1 max"),
+            ),
+            (
+                "naming another function",
+                ((vccomp, ["let vccomp_dev = min(mvc1,mvc2)"]),),
+                ("vccomp_dev", "`min(mvc1,mvc2)`"),
+            ),
+            (
+                "giving max three operands",
+                ((vccomp, ["let vccomp_dev = max(mvc1,mvc2,mvc3)"]),),
+                ("vccomp_dev", "`max(mvc1,mvc2,mvc3)`"),
+            ),
+            (
+                "adding two results",
+                ((thinox, ["let thinox_worst = mq1 + mq2"]),),
+                ("thinox_worst", "`mq1 + mq2`"),
+            ),
+            (
+                "not parsing",
+                ((thinox, ["let thinox_worst = max(max(mq1,mq2)"]),),
+                ("thinox_worst", "does not parse"),
+            ),
+            (
+                "reassigning a thin-oxide operand before use",
+                ((thinox, ["let mq1 = 7", thinox]),),
+                ("thinox_worst", "mq1", "let mq1 = 7"),
+            ),
+            (
+                "reassigning a MiM operand before use",
+                ((vccomp, ["LET MVC1=7", vccomp]),),
+                ("vccomp_dev", "mvc1", "LET MVC1=7"),
+            ),
+            (
+                "reassigning an element of the measured result",
+                ((thinox, ["let mq1[0] = 7", thinox]),),
+                ("thinox_worst", "mq1", "let mq1[0] = 7"),
+            ),
+            (
+                "reassigning an operand on a second control line",
+                ((vccomp, ["echo measured\nlet mvc1 = 7", vccomp]),),
+                ("vccomp_dev", "mvc1", "let mvc1 = 7"),
+            ),
+            (
+                "moving a thin-oxide measurement past its aggregate",
+                ((mq1, []), (thinox, [thinox, mq1])),
+                ("thinox_worst", "mq1", "found 0"),
+            ),
+            (
+                "moving a MiM measurement past its aggregate",
+                ((mvc1, []), (vccomp, [vccomp, mvc1])),
+                ("vccomp_dev", "mvc1", "found 0"),
+            ),
+            (
+                "leaving a trailing comma in the outer max",
+                ((thinox, [thinox[:-1] + ",)"]),),
+                ("thinox_worst", "does not parse"),
+            ),
+            (
+                "leaving a trailing comma in a nested max",
+                ((vccomp, [vccomp.replace("mvc2)", "mvc2,)")]),),
+                ("vccomp_dev", "does not parse"),
+            ),
+            (
+                "appending a Python comment to the thin-oxide expression",
+                ((thinox, [thinox + " # stale"]),),
+                ("thinox_worst", "does not parse"),
+            ),
+            (
+                "appending a Python comment to the MiM expression",
+                ((vccomp, [vccomp + " # stale"]),),
+                ("vccomp_dev", "does not parse"),
+            ),
+            (
+                "naming a label MAXed over two waveforms",
+                ((stack, [stack, "meas tran mvc1 max dvc2"]),),
+                ("vccomp_dev", "names `mvc1`", "found 2"),
+            ),
+            (
+                "naming a MAX label shadowed by a MIN with different case",
+                ((mq1, [mq1, "meas tran MQ1 min dq1"]),),
+                ("thinox_worst", "names `mq1`", "found 2"),
+            ),
+            (
+                "naming a MAX label shadowed by a windowed MAX",
+                ((mvc1, [mvc1, "meas tran mvc1 max dvc1 from=10n to=50n"]),),
+                ("vccomp_dev", "names `mvc1`", "found 2"),
+            ),
+            (
+                "naming a MAX label declared twice with the same waveform",
+                ((mq1, [mq1, mq1]),),
+                ("thinox_worst", "names `mq1`", "found 2"),
+            ),
+            (
+                "naming a MAX label shadowed by an abbreviated analysis",
+                ((mq1, [mq1, "meas tr mq1 min dq1"]),),
+                ("thinox_worst", "names `mq1`", "found 2"),
+            ),
+        ):
+            with self.subTest(case=case):
+                _, sim = self._sandbox(
+                    *(
+                        (self.SLUG, partial(self._restated, command=c, lines=l))
+                        for c, l in edits
+                    )
+                )
+                paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
+                for path in paths:
+                    path.write_bytes(b"previous request")
+                proc = _run_generator(sim, self.GENERATOR)
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"an aggregate {case} must fail {self.GENERATOR}, but it "
+                    f"exited 0:\n{proc.stdout}\n{proc.stderr}",
+                )
+                for fragment in expected:
+                    self.assertIn(fragment, proc.stderr)
+                for path in paths:
+                    self.assertEqual(path.read_bytes(), b"previous request", path)
+
+    def test_aggregate_reads_its_operands_at_the_let(self) -> None:
+        thinox = self.AGGREGATES[0][2]
+        mq1 = "meas tran mq1 max dq1"
+
+        def edit(tb):
+            self._restated(tb, mq1, ["let mq1 = 7", mq1])
+            self._restated(tb, thinox, [thinox, "let mq1 = 7", "meas tran mq1 min dq1"])
+
+        _, sim = self._sandbox((self.SLUG, edit))
+        self._generate_ok(sim, self.GENERATOR)
+        for dut in self.DUTS:
+            path = self.KLT + f"/request-{dut}.json"
+            self.assertEqual((sim / path).read_bytes(), (SIM / path).read_bytes())
+
+    def test_aggregate_spelling_preserves_both_requests(self) -> None:
+        thinox = self.AGGREGATES[0][2]
+        mq1 = "meas tran mq1 max dq1"
+        for command, spelling in (
+            (mq1, "meas tran MQ1 max dq1"),
+            (mq1, "meas tran mq1 max DQ1"),
+            (thinox, thinox.replace("mq1", "MQ1")),
+            (thinox, thinox.replace("max", "MAX")),
+            (thinox, thinox.replace("max(mq1,mq2)", "max ( (mq1), mq2 )")),
+            ("meas tran mvc1 max dvc1", "MEAS TRAN MVC1 MAX DVC1"),
+        ):
+            with self.subTest(command=spelling):
+                edit = partial(self._restated, command=command, lines=[spelling])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    with self.subTest(request=dut):
+                        request = self.KLT + f"/request-{dut}.json"
+                        self.assertEqual(
+                            (sim / request).read_bytes(), (SIM / request).read_bytes()
+                        )
 
     def test_an_edited_quotient_moves_its_own_column_alone(self) -> None:
         """The issue's reproduction: a ratio's ``let`` edited alone moves that
