@@ -5062,10 +5062,7 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, substitute)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         three_volt = f"{self.DIRECTORY}/{self.THREE_VOLT}"
         self.assertNotIn(
             three_volt,
@@ -6617,10 +6614,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
                         f"{proc.stdout}{proc.stderr}",
                     )
                     self.assertIn(row, proc.stderr)
-                    written = sorted(
-                        path.relative_to(sim).as_posix()
-                        for path in (sim / slug / "klt").rglob("request-*.json")
-                    )
+                    written = _written_requests(sim, f"{slug}/klt")
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
@@ -8183,7 +8177,7 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
                             )
                             self.assertIn("tran", proc.stderr)
                             self.assertEqual(
-                                list(sim.rglob("request-*.json")),
+                                _written_requests(sim),
                                 [],
                                 "a refused generator must write nothing",
                             )
@@ -9611,10 +9605,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     )
                     self.assertIn("meas tran", proc.stderr)
                     self.assertIn(label, proc.stderr)
-                    written = sorted(
-                        path.relative_to(sim).as_posix()
-                        for path in (sim / self.KLT).rglob("request-*.json")
-                    )
+                    written = _written_requests(sim, self.KLT)
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
