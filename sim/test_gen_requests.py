@@ -8099,6 +8099,28 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                         columns[column]["expr"] = expression
                         self.assertEqual(self._request(sim, dut), expected)
 
+    def test_ratio_operand_casing_preserves_both_requests(self) -> None:
+        for command, changed_case in (
+            (
+                "let outhi_ratio = vout_hi_abs/vdrv_now",
+                "let outhi_ratio = VOUT_HI_ABS/vdrv_now",
+            ),
+            (
+                "let outlo_ratio = vout_lo_abs/vdrv_now",
+                "let outlo_ratio = vout_lo_abs/VdRv_NoW",
+            ),
+        ):
+            with self.subTest(command=changed_case):
+                edit = partial(self._restated, command=command, lines=[changed_case])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    with self.subTest(request=dut):
+                        request = self.KLT + f"/request-{dut}.json"
+                        self.assertEqual(
+                            (sim / request).read_bytes(), (SIM / request).read_bytes()
+                        )
+
     def test_invalid_ratio_definitions_preserve_both_requests(self) -> None:
         """A ratio ``let`` that is missing, doubled, empty, divides a sample
         the step does not take, or is not one sample over another stops

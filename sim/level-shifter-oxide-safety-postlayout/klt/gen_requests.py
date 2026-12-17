@@ -156,16 +156,18 @@ def sample_ratio(tb, name):
             f"tb.json `let {name}` must be one sample over another, "
             f"found `{expression}`"
         )
-    aliases = {label: step for step, label, kind in CARDS if kind == "FIND"}
-    operands = (numerator.strip(), denominator.strip())
-    for operand in operands:
-        if operand not in aliases:
+    aliases = {label.lower(): step for step, label, kind in CARDS if kind == "FIND"}
+    samples = []
+    for operand in (numerator.strip(), denominator.strip()):
+        alias = aliases.get(operand.lower())
+        if alias is None:
             raise SystemExit(
                 f"tb.json `let {name}` must be one sample over another: "
                 f"`{operand}` is not a sample the wave step takes "
                 f"({', '.join(aliases)})"
             )
-    return " / ".join(f"wave.{aliases[operand]}" for operand in operands)
+        samples.append(f"wave.{alias}")
+    return " / ".join(samples)
 
 
 # The nine record columns, in the tb.json `measure` order the harness
