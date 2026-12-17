@@ -4981,6 +4981,200 @@ class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):
                 self.assertEqual(render(other), committed.replace(self.dut, other))
 
 
+class UvloPrintOrderIsSharedWithTheLogParser(unittest.TestCase):
+    """The standalone UVLO decks' ``print`` blocks and their parser share one
+    definition of each block's vectors.
+
+    Issue #1015: ``_hysteresis_deck`` and ``_response_deck`` typed their three
+    ``print`` commands by hand while ``extract_hysteresis`` and
+    ``extract_response`` repeated the same three orders as whole
+    ``_merged_series`` lookup keys and then took the voltages they needed out
+    of each row by position (``r[1]``, ``r[3]``). Reordering a block for
+    diagnostics therefore took a matching lookup-key and index edit, and a
+    missed one reached the standalone campaign as a ``KeyError`` when it
+    extracted the live corner output.
+
+    Each block's vectors are now one tuple -- ``HYSTERESIS_RAMP_VECTORS``,
+    ``HYSTERESIS_STATE_VECTORS``, ``RESPONSE_VECTORS`` -- and the deck renders
+    its command from it while the parser derives the lookup header from the
+    same tuple (ngspice's leading ``time`` column, then the vectors lowercased)
+    and reads the columns it needs by name through ``script_helpers.column``.
+
+    What stands: the default decks still stage the print bytes they always
+    did, and the committed evidence still parses -- across the fifteen
+    committed corner logs the ``Index`` headers are exactly the three the
+    tuples derive, and re-extracting each paginated log reproduces its row of
+    the newest committed record's table (today ``20260826-013053-6299c36.md``).
+    The behavioural half is what those bytes cannot show: with each tuple
+    reversed, each deck's print commands move and nothing else in the deck
+    does, and a log printed in the new order -- refused with a ``KeyError``
+    at the committed order -- measures exactly what the committed log does.
+    """
+
+    PRINTS = {
+        "hysteresis": (
+            "print v(VDD_DRV) v(ndiv) v(nref)\n"
+            "print v(lockout) v(uvlo_ok) v(OUT)\n"
+        ),
+        "response": "print v(VDD_DRV) v(lockout) v(OUT)\n",
+    }
+    REVERSED_PRINTS = {
+        "hysteresis": (
+            "print v(nref) v(ndiv) v(VDD_DRV)\n"
+            "print v(OUT) v(uvlo_ok) v(lockout)\n"
+        ),
+        "response": "print v(OUT) v(lockout) v(VDD_DRV)\n",
+    }
+    BLOCKS = ("HYSTERESIS_RAMP_VECTORS", "HYSTERESIS_STATE_VECTORS", "RESPONSE_VECTORS")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.script = _load_run_uvlo_trip()
+        cls.dut = _committed_uvlo_dut()
+
+    def _decks(self) -> dict[str, str]:
+        return {
+            "hysteresis": self.script._hysteresis_deck(self.dut),
+            "response": self.script._response_deck(self.dut),
+        }
+
+    @staticmethod
+    def _legs(text: str) -> tuple[str, str]:
+        """A corner log split into the two legs ``_run_point`` concatenated."""
+        hysteresis, _, response = text.partition("\n\n==== response-time (step) deck ====\n")
+        return hysteresis.removeprefix("==== hysteresis (triangle-wave) deck ====\n"), response
+
+    @staticmethod
+    def _committed_table(record: pathlib.Path) -> dict[str, list[str]]:
+        """The record's per-corner table rows: corner id -> its cells."""
+        table = {}
+        for line in record.read_text().splitlines():
+            cells = [cell.strip() for cell in line.split("|")[1:-1]]
+            if cells and cells[0].startswith("`") and cells[0].endswith("`"):
+                table[cells[0].strip("`")] = cells[1:]
+        return table
+
+    def _reprinted(self, log: str, *blocks: tuple[str, ...]) -> str:
+        """``log`` as ngspice prints it once each of its tables' ``print``
+        commands lists its block's vectors in that order: ``time`` stays the
+        leading column, the rest follow the block. A block must name the
+        table's own vectors, or the log is not that block's output."""
+        out: list[str] = []
+        pending = iter(blocks)
+        order: list[int] | None = None
+        for line in log.splitlines():
+            parts = line.split()
+            if parts[:1] == ["Index"]:
+                header = parts[1:]
+                want = ("time", *(f"v({name.lower()})" for name in next(pending)))
+                self.assertEqual(sorted(want), sorted(header))
+                order = [header.index(name) for name in want]
+                out.append("Index   " + "   ".join(want))
+            elif order is not None and parts and parts[0].isdigit():
+                values = parts[1:]
+                out.append(parts[0] + "\t" + "\t".join(values[i] for i in order))
+            else:
+                out.append(line)
+        return "\n".join(out) + "\n"
+
+    def test_default_decks_keep_their_print_bytes(self) -> None:
+        """Each deck still closes its control block with the commands it has
+        always staged -- diagnostic vectors (``ndiv``, ``nref``, ``uvlo_ok``)
+        and the committed spellings included."""
+        for tag, deck in self._decks().items():
+            with self.subTest(deck=tag):
+                tail = self.PRINTS[tag] + "quit\n.endc\n"
+                self.assertTrue(deck.endswith(tail), deck[-len(tail) :])
+
+    def test_the_committed_corner_logs_parse_to_the_committed_record(self) -> None:
+        """The tuples derive the committed logs' headers, and each committed
+        log -- its tables paginated into repeated-header chunks -- still
+        extracts the row its record states."""
+        record = UvloRecordProseRendersTheRatifiedTargets._newest_record()
+        table = self._committed_table(record)
+        logs = sorted((UVLO_RECORDS.parent / "corners" / record.stem).glob("*.log"))
+        self.assertEqual([log.stem for log in logs], sorted(table))
+        headers = set()
+        for log in logs:
+            with self.subTest(corner=log.stem):
+                text = log.read_text()
+                headers.update(
+                    tuple(line.split()[1:])
+                    for line in text.splitlines()
+                    if line.startswith("Index")
+                )
+                hysteresis, response = self._legs(text)
+                trips = self.script.extract_hysteresis(hysteresis)
+                delay = self.script.extract_response(response, trips["falling_v"])["response_s"]
+                self.assertEqual(
+                    [
+                        self.script.fixed(trips["falling_v"]),
+                        self.script.fixed(trips["rising_v"]),
+                        self.script.fixed(trips["hysteresis_v"]),
+                        self.script.fixed(None if delay is None else delay * 1e9, 1),
+                    ],
+                    table[log.stem][:4],
+                )
+        self.assertEqual(
+            headers,
+            {self.script._table_header(getattr(self.script, name)) for name in self.BLOCKS},
+        )
+
+    def test_hysteresis_extraction_still_requires_matching_time_axes(self) -> None:
+        """The check between the two hysteresis blocks reads each block's own
+        ``time`` column: a state table one sample short is still refused."""
+        lines = UvloMeasurementLevelsHaveOneDefinition._hysteresis_log().splitlines()
+        del lines[-1]
+        with self.assertRaisesRegex(RuntimeError, "mismatched time axes"):
+            self.script.extract_hysteresis("\n".join(lines) + "\n")
+
+    def test_reversing_a_block_moves_its_print_commands_and_its_parser_together(self) -> None:
+        """One edit per block: the deck's print commands and the parser's
+        lookup follow the tuple, nothing else in the deck moves, and a log
+        printed in the new order measures what the committed order does."""
+        levels = UvloMeasurementLevelsHaveOneDefinition
+        out_low = _load_harness_uvlo_levels().OUT_LOW_V
+        log, resp_log = levels._hysteresis_log(), levels._response_log()
+        committed = self.script.extract_hysteresis(log)
+        committed_resp = self.script.extract_response(resp_log, committed["falling_v"])
+        reversed_blocks = {
+            name: tuple(reversed(getattr(self.script, name))) for name in self.BLOCKS
+        }
+        moved_log = self._reprinted(
+            log,
+            reversed_blocks["HYSTERESIS_RAMP_VECTORS"],
+            reversed_blocks["HYSTERESIS_STATE_VECTORS"],
+        )
+        moved_resp_log = self._reprinted(resp_log, reversed_blocks["RESPONSE_VECTORS"])
+        # The reordered output is a different table at the committed order.
+        with self.assertRaises(KeyError):
+            self.script.extract_hysteresis(moved_log)
+        with self.assertRaises(KeyError):
+            self.script.extract_response(moved_resp_log, committed["falling_v"])
+
+        committed_decks = self._decks()
+        with mock.patch.multiple(self.script, **reversed_blocks):
+            for tag, deck in self._decks().items():
+                with self.subTest(deck=tag):
+                    self.assertEqual(committed_decks[tag].count(self.PRINTS[tag]), 1)
+                    self.assertEqual(
+                        deck,
+                        committed_decks[tag].replace(
+                            self.PRINTS[tag], self.REVERSED_PRINTS[tag]
+                        ),
+                    )
+            moved = self.script.extract_hysteresis(moved_log)
+            moved_resp = self.script.extract_response(moved_resp_log, moved["falling_v"])
+
+        self.assertEqual(moved, committed)
+        self.assertEqual(moved_resp, committed_resp)
+        self.assertAlmostEqual(
+            moved_resp["response_s"] * 1e9,
+            levels._expected_response_ns(moved["falling_v"], out_low),
+            places=6,
+        )
+
+
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     """The post-layout drive requests carry their tb.json checks (issue #560).
 
