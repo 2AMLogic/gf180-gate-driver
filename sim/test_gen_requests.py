@@ -252,9 +252,10 @@ and a manifest saved in between wrote four valid-looking requests that each
 mixed two revisions of the testbench: the probes of the first read, the
 sweep duration of the second. The writer now takes the manifest its caller
 parsed; each CLI loads its own once and passes that one object on.
-``PostlayoutDriveClisReadTheirManifestOnce`` loads each CLI under a manifest
-loader that returns a later revision on a second call, and reads all four
-requests back as the first revision throughout.
+``PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce`` --
+``PostlayoutDriveClisReadTheirManifestOnce`` until #1072 -- loads each CLI
+under a manifest loader that returns a later revision on a second call, and
+reads all four requests back as the first revision throughout.
 
 Issue #796 retired the two source-shape checks that #768's transient class
 opened with, on the operator's ruling: that the entry points' names are the
@@ -407,8 +408,9 @@ failed both. The isolated CLI regeneration already refuses a CLI that
 reaches for its sibling's script, the builder comparison holds every
 committed request to ``harness.klt_drive.request()`` byte for byte, the
 probe order and bounds check holds the with-UVLO rows to their manifest,
-and ``PostlayoutDriveClisReadTheirManifestOnce`` (#793) fails a second
-manifest read; the class's in-process CLI loader went with the two tests.
+and ``PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce`` (#793)
+fails a second manifest read; the class's in-process CLI loader went with
+the two tests.
 
 After #832, ``SchematicDriveGeneratorsShareTheHarnessBuilder`` compares the
 seven committed item-5 shards and both PEX requests with the shared builder's
@@ -971,9 +973,11 @@ between the two calls. The writer now builds and writes the two no-RC
 requests, nominal then stretch, and derives each RC request from its tier's
 request by replacing that path in a shallow copy, which the shared JSON
 writer may serialize because it only reads what it is handed.
-``PostlayoutDriveClisBuildEachTierOnce`` loads each CLI with the builder and
-the JSON writer recording, and reads two builds per run -- the no-RC body at
-each tier -- and the four files, in their order and byte for byte, off it.
+``PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce`` --
+``PostlayoutDriveClisBuildEachTierOnce`` until #1072 -- loads each CLI with
+the builder and the JSON writer recording, and reads two builds per run --
+the no-RC body at each tier -- and the four files, in their order and byte
+for byte, off it.
 
 Issue #1046 did the same for the oxide-safety requests' two checked maxima,
 which ``level-shifter-oxide-safety-postlayout/klt/gen_requests.py`` still
@@ -1023,6 +1027,23 @@ reads what it is handed. ``OxideSafetyCliBuildsOnce`` loads the CLI with
 the harness builder and the JSON writer recording, and reads one build per
 run -- the no-RC body -- and the two files, in their order and byte for
 byte, off it.
+
+Issue #1072 made one instrumented run of each post-layout drive CLI for
+both contracts. The #793 class staged a facet's script and its committed
+``testbench/tb.json`` to count the manifest reads under the loader that
+returns a later revision, and the #1031 class staged the same two files to
+record the builds and the writes under the builder and the JSON writer;
+each ran the same entry point and compared the same four requests with
+their committed bytes, so the pair cost four CLI runs for two facets and
+kept the staging, the run and the four file names twice.
+``PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce`` now
+installs all three on the harness module before loading the CLI and reads
+the one run back for every check on its own, each under a ``subTest``
+naming the facet and the check: the manifest read once, the CLI's own; two
+builds, the no-RC body at each tier; the four writes in their order, each
+over the body its name says; and each request's committed bytes, the first
+revision throughout. The isolated CLI and shared-builder comparisons are
+where they were.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -6552,28 +6573,63 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         self.assertEqual(rows, committed["measurements"])
 
 
-class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
-    """Each post-layout drive CLI parses its tb.json once per run (#793).
+class PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce(
+    unittest.TestCase
+):
+    """Each post-layout drive CLI reads its manifest once and builds one
+    request per voltage tier (#793, #1031).
 
     ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds both CLIs'
     committed requests to the harness's one builder, and the manifest-edit
     classes read every bound, probe command and transient command of a
-    request back to a manifest -- but none of them says how many times one
-    run reads that manifest to feed the writer. Until #793 the with-UVLO CLI
-    read its ``testbench/tb.json`` once itself, for its three probe rows
-    (#784), and ``write_requests`` reopened the same file for the transient
-    command (#761) and the bounds (#686). A manifest saved between the two
-    reads produced four valid-looking requests that each mixed two revisions
-    of the testbench: the probes of the first read, the sweep duration of the
-    second. The writer now takes the manifest its caller parsed, so these
-    tests load each CLI under a loader that returns a later revision of the
-    manifest on a second call and read the requests back.
+    request back to a manifest -- but none of them says what one run of a
+    CLI does between that manifest and those files: how many times it reads
+    the one, how many requests it builds from it, and which files it writes
+    in what order.
+
+    Until #793 the with-UVLO CLI read its ``testbench/tb.json`` once
+    itself, for its three probe rows (#784), and ``write_requests`` reopened
+    the same file for the transient command (#761) and the bounds (#686). A
+    manifest saved between the two reads produced four valid-looking
+    requests that each mixed two revisions of the testbench: the probes of
+    the first read, the sweep duration of the second. The writer now takes
+    the manifest its caller parsed; each CLI loads its own once and passes
+    that one object on. Until #1031 ``write_requests`` called the builder
+    once per file, so within a tier the RC and no-RC requests, identical
+    but for the top-level ``netlist`` path, were each assembled from the
+    same manifest, corner grid, transient command and bounds: aligned only
+    because nothing changed between the two calls. The writer now builds
+    the two no-RC requests, nominal then stretch, and derives each RC
+    request from its tier's request by replacing that path in a shallow
+    copy, which the shared JSON writer may serialize because it only reads
+    what it is handed.
+
+    Each CLI is loaded in a fresh sandbox with three instruments on the
+    harness module, all installed before the load: a manifest loader that
+    returns a later revision of the manifest on a second call, and the
+    request builder and the JSON writer replaced by recorders that call the
+    real ones. One run per facet is read back for every contract, each
+    check on its own: the manifest read exactly once, the CLI's own; two
+    builds, the no-RC body at each tier; the four files written in their
+    order, each over the body its name says; and each request the committed
+    bytes, the first revision throughout. Since #1072 the read count and
+    the byte comparison of ``PostlayoutDriveClisReadTheirManifestOnce``
+    (#793) and the build and write records of
+    ``PostlayoutDriveClisBuildEachTierOnce`` (#1031) come off that one
+    run; until then each class had its own sandbox, its own run and its
+    own comparison of the same four files.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
     UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
-    TIERS = ("nominal", "stretch")
-    SUFFIXES = ("", "-rc")
+    #: The writer's order, each file with the body its request names: the
+    #: two no-RC requests, then the RC pair derived from them.
+    WRITTEN = (
+        ("request-nominal.json", "body.spice"),
+        ("request-stretch.json", "body.spice"),
+        ("request-nominal-rc.json", "body-rc.spice"),
+        ("request-stretch-rc.json", "body-rc.spice"),
+    )
     #: The later revision moves one value from each field a request takes
     #: from its manifest: the sweep's stop time (#761), the probes' sample
     #: time (#784) and one taper bound (#686).
@@ -6593,17 +6649,25 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
         ]
         tb["checks"]["n3_max_v"]["max"] = self.LATER_N3_MAX_V
 
-    def _generate(self, slug: str) -> tuple[pathlib.Path, list]:
-        """Run ``slug``'s CLI in-process against a manifest that changes
-        between reads; return the ``klt/`` written to and the reads.
+    def _generate(self, slug: str) -> tuple[pathlib.Path, list, list, list]:
+        """Run ``slug``'s CLI in-process with the manifest loader, the
+        builder and the JSON writer recording; return the ``klt/`` written
+        to, the manifest reads, the builds and the writes.
 
         The sandbox holds the CLI's script and the committed
         ``testbench/tb.json`` at their real relative paths, so the CLI,
-        loaded from there, writes into the sandbox's ``klt/``.
-        ``harness.klt_drive.manifest`` -- the one loader every read of that
-        file goes through -- is replaced for the CLI's load and its run:
-        the first call reads the sandbox file as committed, and every later
-        call returns it as the later revision (``_edit``).
+        loaded from there, writes into the sandbox's ``klt/``. Three names
+        of ``harness.klt_drive`` are replaced before that load, for it and
+        for the run:
+
+        * ``manifest`` -- the one loader every read of that file goes
+          through -- reads the sandbox file as committed on its first call
+          and returns it as the later revision (``_edit``) on every later
+          one, noting the ``klt/`` each call asked for;
+        * ``request`` -- the one builder every request goes through -- and
+          ``write_request`` are wrapped by recorders that note each call
+          and pass it on: each build as its ``(netlist, stretch)``, each
+          write as its ``(file name, netlist)``.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
@@ -6617,8 +6681,12 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
         )
 
         klt_drive = _load_harness_klt_drive()
-        load = klt_drive.manifest
-        reads = []
+        load, build, write = (
+            klt_drive.manifest,
+            klt_drive.request,
+            klt_drive.write_request,
+        )
+        reads, built, written = [], [], []
 
         def edited_between_reads(klt_dir):
             tb = load(klt_dir)
@@ -6626,108 +6694,6 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
             if len(reads) > 1:
                 self._edit(tb)
             return tb
-
-        with mock.patch.object(klt_drive, "manifest", edited_between_reads):
-            cli = _load_by_path(
-                klt / "gen_requests.py", "postlayout_drive_gen_for_test"
-            )
-            cli.main()
-        return cli.HERE, reads
-
-    def test_a_manifest_edited_between_reads_cannot_split_a_request(
-        self,
-    ) -> None:
-        """The issue's reproduction, both CLIs.
-
-        The later revision lengthens the sweep, moves the probes and
-        tightens a bound, as an edit saved between two reads would. Each
-        CLI must load its manifest exactly once -- its own, the ``tb.json``
-        beside the ``klt/`` it hands the writer -- so all four of its
-        requests are the first revision throughout: byte for byte the
-        committed request, this being the committed manifest.
-        """
-        for slug in (self.DRIVE, self.UVLO):
-            with self.subTest(facet=slug):
-                klt, reads = self._generate(slug)
-                self.assertEqual(
-                    reads,
-                    [klt],
-                    f"{slug} must load its manifest once per run; a second "
-                    "load can return a revision the probes never saw",
-                )
-                for tier in self.TIERS:
-                    for suffix in self.SUFFIXES:
-                        name = f"request-{tier}{suffix}.json"
-                        self.assertEqual(
-                            (klt / name).read_bytes(),
-                            (SIM / slug / "klt" / name).read_bytes(),
-                            f"{slug}/klt/{name}: must be the first revision "
-                            "throughout -- probes, sweep duration and bounds "
-                            "alike",
-                        )
-
-
-class PostlayoutDriveClisBuildEachTierOnce(unittest.TestCase):
-    """Each post-layout drive CLI builds one request per voltage tier (#1031).
-
-    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds every committed
-    request to ``harness.klt_drive.request`` over its body, and
-    ``PostlayoutDriveClisReadTheirManifestOnce`` counts the manifest reads
-    -- but none of them says how many times one run builds a request. Until
-    #1031 ``write_requests`` called the builder once per file, so within a
-    tier the RC and no-RC requests, identical but for the top-level
-    ``netlist`` path, were each assembled from the same manifest, corner
-    grid, transient command and bounds: aligned only because nothing changed
-    between the two calls. The writer now builds the two no-RC requests and
-    derives each RC request from its tier's request by replacing that path
-    in a shallow copy, which the shared JSON writer may serialize because it
-    only reads what it is handed.
-
-    Each CLI is loaded with the builder and the JSON writer of the harness
-    module replaced by recorders that call the real ones, and the builds
-    and the writes are read back off that one run: two builds, the no-RC
-    body at each tier, and the four files written in their order, byte for
-    byte the committed requests.
-    """
-
-    DRIVE = "gate-driver-core-drive-postlayout"
-    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
-    #: The writer's order, each file with the body its request names: the
-    #: two no-RC requests, then the RC pair derived from them.
-    WRITTEN = (
-        ("request-nominal.json", "body.spice"),
-        ("request-stretch.json", "body.spice"),
-        ("request-nominal-rc.json", "body-rc.spice"),
-        ("request-stretch-rc.json", "body-rc.spice"),
-    )
-
-    def _generate(self, slug: str) -> tuple[pathlib.Path, list, list]:
-        """Run ``slug``'s CLI in-process with the writer's builder and JSON
-        writer recording; return the ``klt/`` written to, the builds and the
-        writes.
-
-        The sandbox holds the CLI's script and the committed
-        ``testbench/tb.json`` at their real relative paths, so the CLI,
-        loaded from there, writes into the sandbox's ``klt/``.
-        ``harness.klt_drive.request`` -- the one builder every request goes
-        through -- and ``write_request`` are replaced for the CLI's run by
-        recorders that note each call and pass it on: each build as its
-        ``(netlist, stretch)``, each write as its ``(file name, netlist)``.
-        """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        klt = pathlib.Path(tmpdir.name) / slug / "klt"
-        tb_path = klt.parent / "testbench" / "tb.json"
-        tb_path.parent.mkdir(parents=True)
-        shutil.copy2(SIM / slug / "testbench" / "tb.json", tb_path)
-        klt.mkdir()
-        shutil.copy2(
-            SIM / slug / "klt" / "gen_requests.py", klt / "gen_requests.py"
-        )
-
-        klt_drive = _load_harness_klt_drive()
-        build, write = klt_drive.request, klt_drive.write_request
-        built, written = [], []
 
         def recording_request(netlist, tb, stretch, extra_measurements=()):
             built.append((netlist, stretch))
@@ -6738,45 +6704,72 @@ class PostlayoutDriveClisBuildEachTierOnce(unittest.TestCase):
             write(path, request)
 
         with mock.patch.object(
+            klt_drive, "manifest", edited_between_reads
+        ), mock.patch.object(
             klt_drive, "request", recording_request
         ), mock.patch.object(klt_drive, "write_request", recording_write):
             cli = _load_by_path(
                 klt / "gen_requests.py", "postlayout_drive_gen_for_test"
             )
             cli.main()
-        return cli.HERE, built, written
+        return cli.HERE, reads, built, written
 
-    def test_each_cli_builds_once_per_tier_and_writes_the_four_files_in_order(
+    def test_each_cli_reads_once_builds_each_tier_once_and_writes_in_order(
         self,
     ) -> None:
-        """Two builds per run, the no-RC body at each tier, then the four
-        committed requests in the writer's order, both CLIs."""
+        """One run per CLI: its manifest read once, from its own ``tb.json``
+        beside the ``klt/`` it hands the writer; one build per tier over the
+        no-RC body, nominal then stretch; then the four committed requests
+        in the writer's order.
+
+        The later revision lengthens the sweep, moves the probes and
+        tightens a bound, as an edit saved between two reads would. A CLI
+        that read its manifest a second time would hand the writer that
+        revision, so its requests must be the first revision throughout:
+        byte for byte the committed request, this being the committed
+        manifest. Each contract is checked on its own, so a failure names
+        the facet and the check that moved and leaves the others read.
+        """
         for slug in (self.DRIVE, self.UVLO):
             with self.subTest(facet=slug):
-                klt, built, written = self._generate(slug)
-                self.assertEqual(
-                    built,
-                    [("body.spice", False), ("body.spice", True)],
-                    f"{slug} must build one request per tier, over the no-RC "
-                    "body: nominal, then stretch. An RC request is its "
-                    "tier's request with the netlist path replaced, not a "
-                    "second assembly of the same manifest, grid, transient "
-                    "command and bounds",
-                )
-                self.assertEqual(
-                    written,
-                    list(self.WRITTEN),
-                    f"{slug} must write the two no-RC requests, then the RC "
-                    "pair derived from them, each over the body its name "
-                    "says",
-                )
+                klt, reads, built, written = self._generate(slug)
+                with self.subTest(facet=slug, check="manifest read once"):
+                    self.assertEqual(
+                        reads,
+                        [klt],
+                        f"{slug} must load its manifest once per run -- its "
+                        "own, the tb.json beside the klt/ it hands the "
+                        "writer; a second load can return a revision the "
+                        "probes never saw",
+                    )
+                with self.subTest(facet=slug, check="one build per tier"):
+                    self.assertEqual(
+                        built,
+                        [("body.spice", False), ("body.spice", True)],
+                        f"{slug} must build one request per tier, over the "
+                        "no-RC body: nominal, then stretch. An RC request is "
+                        "its tier's request with the netlist path replaced, "
+                        "not a second assembly of the same manifest, grid, "
+                        "transient command and bounds",
+                    )
+                with self.subTest(facet=slug, check="four writes in order"):
+                    self.assertEqual(
+                        written,
+                        list(self.WRITTEN),
+                        f"{slug} must write the two no-RC requests, then the "
+                        "RC pair derived from them, each over the body its "
+                        "name says",
+                    )
                 for name, _ in self.WRITTEN:
-                    with self.subTest(request=f"{slug}/klt/{name}"):
+                    with self.subTest(
+                        facet=slug, check="committed bytes", request=name
+                    ):
                         self.assertEqual(
                             (klt / name).read_bytes(),
                             (SIM / slug / "klt" / name).read_bytes(),
-                            "the once-per-tier writer must reproduce the "
-                            "committed request byte for byte",
+                            f"{slug}/klt/{name}: must be the first revision "
+                            "throughout -- probes, sweep duration and bounds "
+                            "alike -- byte for byte the committed request",
                         )
 
 
