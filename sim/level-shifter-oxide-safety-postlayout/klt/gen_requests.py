@@ -333,10 +333,25 @@ def request(netlist, tb):
 
 
 def main():
+    """Write the two requests, one per DUT, building the request once (#1063).
+
+    One request is built per run, not per file: the two differ only in the
+    top-level ``netlist`` path, so the no-RC request is built and written
+    first, and the RC request is that request with the path replaced in a
+    shallow copy. The copy shares its nested fields with the no-RC request,
+    which is safe here: :func:`klt_request.write_request` only serializes
+    what it is handed, and neither request leaves this function. Until #1063
+    the builder ran once per file, so the RC request was assembled a second
+    time from the same manifest, grid, transient command and bounds and
+    matched its no-RC twin only because nothing changed between the two
+    calls -- the construction the post-layout drive writer took in #1031.
+    The write order is unchanged: request-norcx.json, request-rc.json.
+    """
     tb = manifest()
-    for body, suffix in (("body.spice", "-norcx"), ("body-rc.spice", "-rc")):
-        name = f"request{suffix}.json"
-        klt_request.write_request(HERE / name, request(body, tb))
+    norcx = request("body.spice", tb)
+    klt_request.write_request(HERE / "request-norcx.json", norcx)
+    rc = {**norcx, "netlist": "body-rc.spice"}
+    klt_request.write_request(HERE / "request-rc.json", rc)
 
 
 if __name__ == "__main__":
