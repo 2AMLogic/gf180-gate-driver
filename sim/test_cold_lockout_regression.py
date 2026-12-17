@@ -639,6 +639,23 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
         )
         self.assertEqual(renamed_report, report.replace("trise=", "rise_time="))
 
+    def test_markdown_baseline_heading_names_the_supplied_baseline(self) -> None:
+        proc = _run_report(
+            **{
+                "baseline-drive-main": REPLAY_DRIVE_SF,
+                "baseline-drive-ss": REPLAY_DRIVE_SS,
+                "baseline-uvlo-trip": REPLAY_UVLO_TRIP,
+            }
+        )
+        self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+        self.assertIn("Baseline deltas (replay minus supplied baseline):", proc.stdout)
+        self.assertNotIn("2026-10-28", proc.stdout)
+        deltas = [line for line in proc.stdout.splitlines() if line.startswith("- `")]
+        self.assertEqual(len(deltas), 3, proc.stdout)
+        for line in deltas:
+            for field in ("d_fall", "d_rise", "d_vout@200ns", "d_isrc", "d_isnk"):
+                self.assertIn(f"{field}=+0.0000 ", line)
+
     def test_committed_baseline_and_replay_envelopes_match_live_closure(
         self,
     ) -> None:
