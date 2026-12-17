@@ -247,7 +247,8 @@ def _response_deck(dut: str) -> str:
         f"* corner) held until {STEP_EDGE_START_S * 1e9:g}ns, then a "
         f"{(STEP_EDGE_END_S - STEP_EDGE_START_S) * 1e9:g}ns edge down to\n"
         f"* {STEP_LOW_V}V (locked out at every measured corner) -- decision\n"
-        "* record 0001 Decision 5's <500ns response-time target.\n"
+        f"* record 0001 Decision 5's <{RESPONSE_MAX_S * 1e9:g}ns response-time "
+        "target.\n"
         f"vsup VDD_DRV 0 pwl(0 {STEP_HIGH_V:g} {STEP_EDGE_START_S:g} {STEP_HIGH_V:g}"
         f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g} {RESPONSE_STOP_S:g} {STEP_LOW_V:g})\n",
         RESPONSE_TRAN_ARGS,

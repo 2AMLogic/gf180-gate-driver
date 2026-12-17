@@ -937,9 +937,10 @@ deck the request runs -- so the 3 V hold pointed at the 2 V deck and
 regenerated left ``request-startup-hold-3v0.json`` on the 2 V stimulus
 with every test green, the byte comparison holding each request to what
 its generator writes today, while the README's replay command names all
-twelve files and the study reports the two decks as separate rows. The
-twelve are keyed by their decks now, each stated once, and the file is
-the deck's own case name. ``StartupRequestsAreNamedForTheirDecks`` reads
+twelve files and the study reports the two decks as separate rows. Each
+of the twelve is a direct call naming its deck once now (issue #1048),
+and the file is the case name of the request's own ``netlist``.
+``StartupRequestsAreNamedForTheirDecks`` reads
 the parity off the committed twelve -- each filed as
 ``request-<case>.json`` for ``body-startup-<case>.spice``, twelve decks --
 and regenerates in a sandbox with the 3 V hold's deck made the 2 V hold's
@@ -1750,6 +1751,13 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
     use sites first, so the ratified figures stay held -- and is the one check
     that can tell a limit *read* off the harness from a stale copy that agrees
     with it today.
+
+    Issue #1055: the deck ``_response_deck`` stages said ``<500ns`` from a
+    literal of its own while the runner graded the corner against
+    ``RESPONSE_MAX_S``, so a ratified change moved the record's target
+    paragraph and left the deck stating the old limit. The comment reads the
+    shared limit now; ``test_the_response_deck_target_follows_the_shared_limit``
+    makes the same edit and reads the rendered deck back.
     """
 
     # The generated JSON must reflect a change to both ends of each trip window
@@ -1878,6 +1886,38 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             importlib.reload(self.uvlo)
             with self.subTest(limits="patched"):
                 self._assert_written_limits(patched)
+
+    def test_the_response_deck_target_follows_the_shared_limit(self) -> None:
+        """The target ``_response_deck``'s comment states is ``RESPONSE_MAX_S``.
+
+        The comment is rendered from the shared limit the way the record's
+        target paragraph renders it, in nanoseconds. Checked by output, as
+        the verdicts above are: the limit is changed on the shared module,
+        the runner is re-loaded on top of it and the response deck rendered
+        again -- the target comment moves, and nothing else in the deck does.
+        The default deck's bytes are ``UvloStimulusWaveformsHaveOneDefinition``'s
+        to pin.
+        """
+        committed = self.script._response_deck(_committed_uvlo_dut())
+        patched = self.PATCHED["RESPONSE_MAX_S"]
+
+        def target(limit: float) -> str:
+            return (
+                f"* record 0001 Decision 5's <{limit * 1e9:g}ns response-time "
+                "target.\n"
+            )
+
+        old, new = target(self.limits.RESPONSE_MAX_S), target(patched)
+        self.assertNotEqual(new, old)
+        self.assertEqual(committed.count(old), 1, old)
+        with mock.patch.object(self.limits, "RESPONSE_MAX_S", patched):
+            rendered = _load_run_uvlo_trip()._response_deck(_committed_uvlo_dut())
+        self.assertEqual(
+            rendered,
+            committed.replace(old, new),
+            f"editing RESPONSE_MAX_S to {patched!r} did not move the response "
+            f"deck's target comment to {new!r}, and nothing else",
+        )
 
 
 class SyntheticUvloRecord(unittest.TestCase):
@@ -4859,10 +4899,10 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
     with every test green, while the README's replay command names all
     twelve files and the study reports the two decks as separate rows: the
     batch would have run the 2 V stimulus twice and omitted the 3 V one.
-    The twelve are keyed by their decks now, each stated once, and the file
-    is the deck's own case name, so a request cannot keep a name its deck
-    does not give it. The four trip requests keep their explicit names: the
-    mc0 control shares the #555 candidate's deck by design.
+    Each of the twelve names its deck once now, and the file is the case
+    name of the request's own ``netlist``, so a request cannot keep a name
+    its deck does not give it. The four trip requests keep their explicit
+    names: the mc0 control shares the #555 candidate's deck by design.
 
     On the pattern of #1002's and #1007's classes: the parity off the
     committed requests, which survives a deliberate re-pin, and the issue's
