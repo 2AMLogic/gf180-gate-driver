@@ -2,7 +2,7 @@
 
 A `klt sim` request is a JSON document; the generators in `sim/*/klt/` are the
 deterministic scripts that write the committed `request-*.json` files cited as
-sign-off evidence. Two parts of that document are *not* specific to any one
+sign-off evidence. Three parts of that document are *not* specific to any one
 testbench:
 
 * the **process axis** -- `corners.process`, the corner bundles of the
@@ -14,10 +14,15 @@ testbench:
 * the **request envelope** -- `engine` / `models` / `batch` / `options`, the
   simulator, PDK model library, batch-submit policy and ngspice init every
   request in this repo carries identically (``envelope``).
+* the **measurement row** -- one ``.meas tran`` card as a ``measurements``
+  entry whose JSON ``name`` is its own SPICE label, typed once
+  (``measurement``, issue #1007).
 
-Before issue #441 both lived as hand-typed copies in each generator: the
-process table in three places (here, plus one dict per generator) and the
+Before issue #441 the first two lived as hand-typed copies in each generator:
+the process table in three places (here, plus one dict per generator) and the
 envelope in two. They agreed only because nobody had yet edited one of them.
+The row helper lived in the UVLO reference-study generator alone until issue
+#1016, while the UVLO trip and sign-off response rows typed each name twice.
 
 Stdlib-only and import-cheap on purpose -- the generators run on the PDK-free
 CI runner (`sim/test_gen_requests.py`), so this module must not pull in ngspice,
@@ -63,6 +68,37 @@ NGSPICE_INIT: tuple[str, ...] = ("set measureprec=10", "set numdgt=10")
 def write_request(path: Path, request: dict[str, Any]) -> None:
     """Preserve key order, two-space indentation and the final newline in request files."""
     path.write_text(json.dumps(request, indent=2) + "\n")
+
+
+def measurement(
+    name: str,
+    command: str,
+    unit: str,
+    limits: Mapping[str, Any] | None = None,
+    spec_row: str | None = None,
+    on_unreached: str | None = None,
+) -> dict[str, Any]:
+    """One measurement row: ``name`` is the row's JSON name and its own
+    ``.meas tran`` label alike (issue #1007), so the two cannot be edited
+    apart; ``command`` is the rest of that line.
+
+    A row a later one's expression reads by name -- the UVLO trip request's
+    hysteresis, ``PARAM='<rising>-<falling>'`` -- takes those operands from
+    the same names their own rows were built with (issue #1016). ``limits``
+    grades the row and ``spec_row`` names the spec table row it is reported
+    against; ``on_unreached`` is klt's handling of a reading the corner never
+    produces. Each is left out when ``None``, and the keys land in the order
+    the committed requests carry.
+    """
+    row: dict[str, Any] = {"name": name, "unit": unit}
+    if spec_row is not None:
+        row["spec_row"] = spec_row
+    row["spice"] = f".meas tran {name} {command}"
+    if limits is not None:
+        row["limits"] = limits
+    if on_unreached is not None:
+        row["on_unreached"] = on_unreached
+    return row
 
 
 def process_entries(names: Iterable[str] | None = None) -> list[dict[str, Any]]:

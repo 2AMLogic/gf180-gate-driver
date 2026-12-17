@@ -51,7 +51,11 @@ and nothing else in any of them does; and since issue #809 that
 editing `harness/uvlo_limits.py`'s `FALLING_TYP` moves both `../run_uvlo_trip.py`'s
 target paragraph and `request-response.json`'s trigger clause while keeping
 the runner's per-corner response extraction and the other three requests
-unchanged. These requests
+unchanged; and since issue #1016 that every trip and response row is
+labelled in `.meas` by its own JSON name and each hysteresis row reads its
+request's two trip rows — read back off a sandbox whose falling-trip name
+was edited, with the JSON name, the label and the hysteresis operand moving
+together in the trip requests and every other request held. These requests
 are inputs of cited, append-only sign-off evidence, so a generator that
 silently stops reproducing them must fail in CI rather than be committed as if
 nothing moved.

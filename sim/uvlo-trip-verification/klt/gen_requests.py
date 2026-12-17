@@ -38,7 +38,9 @@ trigger choice is deliberately this generator's own (fixed typical falling
 trip vs. ../run_uvlo_trip.py's per-corner measured trip, so it is not a
 shared measurement level in harness/uvlo_levels.py), while its numeric value
 comes from harness/uvlo_limits.py's FALLING_TYP (issue #809): see
-RESPONSE_TRIG_V.
+RESPONSE_TRIG_V. The response row is built by sim/harness/klt_request.py's
+measurement() (issue #1016), as the trip rows are: its one name is its JSON
+`name` and its own `.meas` label alike.
 
 The rail rows' *stimulus* is the harness's; their *grading* is the spec's
 (issue #766). This script typed the three nominal points and the stretch point
@@ -65,6 +67,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.corners import DEFAULT_RAILS  # noqa: E402
 from harness.corners import supply_points  # noqa: E402
+from harness.klt_request import measurement  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
@@ -85,16 +88,12 @@ RESPONSE_TRIG_V = FALLING_TYP
 
 def response():
     meas = [
-        {
-            "name": "response_s",
-            "unit": "s",
-            "spec_row": "uvlo",
-            "spice": (
-                f".meas tran response_s TRIG v(VDD_DRV) VAL={RESPONSE_TRIG_V:g} FALL=1 "
-                f"TARG v(OUT) VAL={OUT_LOW_V:g} FALL=1"
-            ),
-            "limits": {"max": RESPONSE_MAX_S},
-        }
+        measurement(
+            "response_s",
+            f"TRIG v(VDD_DRV) VAL={RESPONSE_TRIG_V:g} FALL=1 "
+            f"TARG v(OUT) VAL={OUT_LOW_V:g} FALL=1",
+            "s", {"max": RESPONSE_MAX_S}, "uvlo",
+        )
     ]
     return base("body-response.spice", {"kind": "tran", "args": RESPONSE_TRAN_ARGS}, meas)
 

@@ -76,7 +76,7 @@ from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_limits import RISING_RANGE  # noqa: E402
 from harness.uvlo_transient import RESPONSE_STOP_S  # noqa: E402
 from harness.uvlo_transient import RESPONSE_TRAN_ARGS  # noqa: E402
-from harness.uvlo_transient import TRIP_TRAN_ARGS  # noqa: E402
+from harness.uvlo_transient import trip_tran_args  # noqa: E402
 
 # gf180mcu top-level MOS `.LIB` sections in sm141064.ngspice -- same five
 # names sim/harness/corners.py's module docstring confirms already bundle
@@ -147,6 +147,17 @@ STEP_EDGE_END_S = 501e-9
 # that module also formats into RESPONSE_TRAN_ARGS -- so one edit to the stop
 # moves the source card and the `tran` line together (issue #993).
 
+# The OUT boundary condition both standalone decks stage (see
+# testbench/uvlo_trip_tb.spice's header for why): a weak pull-up standing in
+# for "something external trying to hold OUT high", plus a small
+# gate-load-scale capacitance. Each value is spelled once here, the way its
+# card states it, and read twice -- by `_deck`, which renders the `rpu` and
+# `cload` cards, and by `build_record`, which discloses the same load in the
+# record's extraction-method line (issue #1026) -- so an edit to the deck
+# cannot leave the append-only record describing a load the run did not use.
+OUT_PULLUP = "100k"
+OUT_LOAD_CAP = "6f"
+
 
 # --------------------------------------------------------------------------
 # Deck composition
@@ -171,9 +182,11 @@ def _deck(stimulus: str, tran_args: str, prints: str, dut: str) -> str:
     own `vsup` line under its header comment), `tran_args` (its one `tran`
     command) and `prints` (the `print` lines its extractor reads); the
     ground source, the OUT boundary condition, the DUT and the `.control`
-    scaffolding around them are written once, here. `dut` is the DUT text
-    (`_dut_text` of the bytes `main` captured before the first corner,
-    issue #983); nothing on this path reads the live netlist.
+    scaffolding around them are written once, here. The boundary
+    condition's two values are `OUT_PULLUP` and `OUT_LOAD_CAP` -- the ones
+    `build_record` discloses in the record's extraction-method line. `dut`
+    is the DUT text (`_dut_text` of the bytes `main` captured before the
+    first corner, issue #983); nothing on this path reads the live netlist.
     """
     return (
         stimulus
@@ -181,8 +194,8 @@ def _deck(stimulus: str, tran_args: str, prints: str, dut: str) -> str:
         "* Minimal OUT boundary condition (see testbench/uvlo_trip_tb.spice's\n"
         "* header for why): a weak attempt to hold OUT high, plus a small\n"
         "* gate-load-scale capacitance.\n"
-        "rpu VDD_DRV OUT 100k\n"
-        "cload OUT GND_DRV 6f\n"
+        f"rpu VDD_DRV OUT {OUT_PULLUP}\n"
+        f"cload OUT GND_DRV {OUT_LOAD_CAP}\n"
         + dut
         + "\n.control\n"
         + _control_preamble()
@@ -190,21 +203,6 @@ def _deck(stimulus: str, tran_args: str, prints: str, dut: str) -> str:
         + prints
         + "quit\n.endc\n"
     )
-
-
-def _trip_tran_args(ramp_end_us: float) -> str:
-    """Keep the shared step and window, extending the stop for a longer ramp."""
-    step, stop = TRIP_TRAN_ARGS.split()
-    value = stop.lower().removesuffix("s")
-    # SPICE times can be bare seconds or use an engineering suffix.
-    scale_us = {"m": 1e3, "u": 1.0, "n": 1e-3, "p": 1e-6, "f": 1e-9}
-    if value[-1] in scale_us:
-        stop_us = float(value[:-1]) * scale_us[value[-1]]
-    else:
-        stop_us = float(value) * 1e6
-    if ramp_end_us > stop_us:
-        return f"{step} {ramp_end_us:g}u"
-    return TRIP_TRAN_ARGS
 
 
 # The ngspice vectors each of the decks' three `print` blocks lists, in the
@@ -225,8 +223,9 @@ def _print(vectors: tuple[str, ...]) -> str:
 
 def _hysteresis_deck(dut: str) -> str:
     """The triangle-wave deck body, rendered from the DUT text `dut`."""
+    ramp_end_s = 2 * RAMP_EDGE_S
     edge_us = RAMP_EDGE_S * 1e6
-    ramp_end_us = 2 * edge_us
+    ramp_end_us = ramp_end_s * 1e6
     return _deck(
         f"* Triangle-wave VDD_DRV ramp: 0V -> {RAMP_PEAK_V:g}V over {edge_us:g}us, "
         f"then back to 0V\n"
@@ -235,7 +234,7 @@ def _hysteresis_deck(dut: str) -> str:
         "* bandwidth (see module docstring for why a transient ramp, not a\n"
         "* .dc sweep).\n"
         f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {RAMP_PEAK_V:g} {ramp_end_us:g}u 0)\n",
-        _trip_tran_args(ramp_end_us),
+        trip_tran_args(ramp_end_s),
         _print(HYSTERESIS_RAMP_VECTORS) + _print(HYSTERESIS_STATE_VECTORS),
         dut,
     )
@@ -426,10 +425,10 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         f"{STEP_EDGE_START_S * 1e9:g}ns), measuring the delay from VDD_DRV "
         "crossing *that corner's own measured falling threshold* (from the "
         f"hysteresis sweep above) to OUT reaching a {OUT_LOW_V}V low "
-        "proxy level, with a weak (100k) pull-up plus a small (6fF) load "
-        "capacitance on OUT standing in for \"something external trying to "
-        "hold OUT high\" -- output_stage's own specific drive strength is "
-        "arbitrated separately by "
+        f"proxy level, with a weak ({OUT_PULLUP}) pull-up plus a small "
+        f"({OUT_LOAD_CAP}F) load capacitance on OUT standing in for \"something "
+        "external trying to hold OUT high\" -- output_stage's own specific "
+        "drive strength is arbitrated separately by "
         "`sim/gate-driver-core-drive-with-uvlo/` (issue #220 deliverable 4), "
         "not by this standalone cell."
     )
