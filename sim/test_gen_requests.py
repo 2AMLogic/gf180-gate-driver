@@ -2081,6 +2081,11 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         """The nine committed requests carry their manifest's bounds, the
         two ratified exceptions aside.
 
+        Which nine is the index's (``_tracked_requests``, issue #1116) -- the
+        selection the byte-for-byte test holds their generator to -- so an
+        untracked scratch copy beside a committed one is no request here.
+        Each is still read as it stands in the working tree.
+
         Read off the committed tree alone. The edit that once ran here --
         the source-current floor tightened at both tiers under an added
         ceiling -- runs through
@@ -2102,10 +2107,10 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             "request-nominal-ss-cold-low.json": {"ipeak_source_a": {"min": 0.45}},
             "request-stretch-hot-slow.json": {"ipeak_sink_a": {"min": 0.85}},
         }
-        for path in (
-            *CORE_KLT.glob("request-*.json"),
-            *CORE_KLT.glob("pex/request-*.json"),
-        ):
+        tracked = _tracked_requests()
+        drive = CORE_KLT.relative_to(SIM).as_posix()
+        for rel in (*tracked[drive], *tracked[f"{drive}/pex"]):
+            path = SIM / rel
             with self.subTest(request=path):
                 req = json.loads(path.read_text())
                 graded = {
