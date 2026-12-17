@@ -858,6 +858,20 @@ JSON name, the SPICE label and the hysteresis operand together in the five
 trip requests and nothing else, the other fifteen requests keep their bytes,
 and a response-row rename moves that row's name and label alone.
 
+Issue #1024 made one fixture of the brown-out sandbox run the #986 and #990
+classes each kept a copy of. ``StartupBrownoutHoldSharesOneWindow`` and
+``StartupBrownoutSharesOneStop`` each ran the startup generator in a
+sandbox, listed the requests it wrote against the tracked set and compared
+the fifteen others byte for byte before reading the brown-out document, so
+a change to how a brown-out edit is staged or how the unaffected requests
+are compared had two places to move. Both now stand on
+``StartupBrownoutSandbox``: ``_regenerate_brownout`` takes the class's own
+edit, launches the generator once through ``_run_in_sandbox`` and returns
+the generated and the committed brown-out documents, having held every
+other request to its committed bytes. Each edit keeps a sandbox of its own,
+and what each class reads back off the document stays its own; the
+dead-init windows' sandbox run is #1003's.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -3453,7 +3467,61 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
         self.assertEqual(moved, 1)
 
 
-class StartupBrownoutHoldSharesOneWindow(unittest.TestCase):
+class StartupBrownoutSandbox(unittest.TestCase):
+    """The brown-out regressions' sandbox run (#986, #990), one definition
+    for the two classes that edit it.
+
+    ``GENERATOR`` and ``DIRECTORY`` name the startup generator and the
+    directory whose tracked requests it must write; ``BROWNOUT`` is the one
+    request of them the edits move. ``_regenerate_brownout`` takes a class's
+    edit, launches the generator once under it through ``_run_in_sandbox``
+    and returns the generated and the committed brown-out documents, having
+    held the written set to the tracked one and every other request to its
+    committed bytes. Which edit a class applies, and what it reads back off
+    the brown-out document, stay the class's own -- each edit in a sandbox
+    of its own, so neither class's can stand in for the other's. A fixture,
+    not a test: no ``test_*`` method is defined here.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    BROWNOUT = "request-startup-brownout.json"
+
+    def _regenerate_brownout(
+        self, edit: Callable[[pathlib.Path], None]
+    ) -> tuple[dict, dict]:
+        """The generator run once in a sandbox under ``edit``: the brown-out
+        document it wrote and the committed one, as JSON.
+
+        The launcher's one run is the edited one, so every request read back
+        was written by it. It must write exactly the requests tracked in its
+        directory, and every one but the brown-out must keep its committed
+        bytes, each under its own ``subTest`` -- an edit that reaches
+        another request fails here, naming it, whichever class's edit it
+        was.
+        """
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        generated = before = b""
+        found = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if pathlib.Path(rel).name == self.BROWNOUT:
+                    found += 1
+                    generated, before = regenerated, committed
+                    continue
+                self.assertEqual(regenerated, committed)
+        self.assertEqual(found, 1, f"{self.BROWNOUT} was not written")
+        return json.loads(generated), json.loads(before)
+
+
+class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
     """The brown-out's two hold readings look through one window.
 
     Issue #986: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
@@ -3473,11 +3541,10 @@ class StartupBrownoutHoldSharesOneWindow(unittest.TestCase):
     re-release crossing (``TD=110u``) and the post-ramp settled window are
     the request's other two checks, with times of their own: #972 leaves
     the brownout its own transient, and this class leaves them theirs.
+    The sandbox run is ``StartupBrownoutSandbox``'s since #1024; the edit
+    and what is read back off the document stay its own.
     """
 
-    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    DIRECTORY = "uvlo-reference-study/klt"
-    BROWNOUT = "request-startup-brownout.json"
     GRADED = "hold_out_max"
     REPORTED = "hold_lockout_min"
     # The edit is the issue's own: the hold window's end, 105 us -> 100 us.
@@ -3518,45 +3585,24 @@ class StartupBrownoutHoldSharesOneWindow(unittest.TestCase):
                 script.read_text().replace(self.COMMITTED_END, self.PATCHED_END, 1)
             )
 
-        tmp = _run_in_sandbox(self, self.GENERATOR, shorten_hold)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        moved = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name != self.BROWNOUT:
-                    self.assertEqual(regenerated, committed)
-                    continue
-                moved += 1
-                request = json.loads(regenerated)
-                before = json.loads(committed)
-                for name in (self.GRADED, self.REPORTED):
-                    (row,) = self._rows_called(request, name)
-                    self.assertEqual(
-                        _WINDOW.findall(row["spice"]),
-                        ["FROM=70u " + self.PATCHED_END],
-                        f"{name} did not follow the hold window's edit "
-                        f"({self.COMMITTED_END} -> {self.PATCHED_END})",
-                    )
-                expected_measurements = [
-                    {
-                        **row,
-                        "spice": row["spice"].replace(
-                            self.COMMITTED_END, self.PATCHED_END
-                        ),
-                    }
-                    for row in before["measurements"]
-                ]
-                self.assertEqual(request["measurements"], expected_measurements)
-                self.assertEqual(
-                    {**request, "measurements": before["measurements"]}, before
-                )
-        self.assertEqual(moved, 1)
+        request, before = self._regenerate_brownout(shorten_hold)
+        for name in (self.GRADED, self.REPORTED):
+            (row,) = self._rows_called(request, name)
+            self.assertEqual(
+                _WINDOW.findall(row["spice"]),
+                ["FROM=70u " + self.PATCHED_END],
+                f"{name} did not follow the hold window's edit "
+                f"({self.COMMITTED_END} -> {self.PATCHED_END})",
+            )
+        expected_measurements = [
+            {
+                **row,
+                "spice": row["spice"].replace(self.COMMITTED_END, self.PATCHED_END),
+            }
+            for row in before["measurements"]
+        ]
+        self.assertEqual(request["measurements"], expected_measurements)
+        self.assertEqual({**request, "measurements": before["measurements"]}, before)
 
 
 class EditedDeadInitWindow(unittest.TestCase):
@@ -3688,7 +3734,7 @@ class EditedDeadInitWindow(unittest.TestCase):
         )
 
 
-class StartupBrownoutSharesOneStop(unittest.TestCase):
+class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
     """The brown-out transient's stop is the end of its recovery window.
 
     Issue #990: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
@@ -3711,12 +3757,11 @@ class StartupBrownoutSharesOneStop(unittest.TestCase):
 
     On the pattern of those classes: the parity off the committed request,
     which survives a deliberate re-pin, and an edit of the one stop in a
-    sandbox, which the bytes cannot show.
+    sandbox, which the bytes cannot show. The sandbox run is
+    ``StartupBrownoutSandbox``'s since #1024; the edit and what is read
+    back off the document stay its own.
     """
 
-    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    DIRECTORY = "uvlo-reference-study/klt"
-    BROWNOUT = "request-startup-brownout.json"
     HELPER = "_brownout"
     RECOVERY = "nvref_settled"
     STEP = "5n"
@@ -3770,59 +3815,37 @@ class StartupBrownoutSharesOneStop(unittest.TestCase):
                 '\nif __name__ == "__main__":\n' + guard
             )
 
-        tmp = _run_in_sandbox(self, self.GENERATOR, shorten_stop)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        request, before = self._regenerate_brownout(shorten_stop)
+        self.assertEqual(
+            request["analysis"],
+            {"kind": "tran", "args": f"{self.STEP} {self.PATCHED}"},
         )
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        moved = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name != self.BROWNOUT:
-                    self.assertEqual(regenerated, committed)
-                    continue
-                moved += 1
-                request = json.loads(regenerated)
-                before = json.loads(committed)
-                self.assertEqual(
-                    request["analysis"],
-                    {"kind": "tran", "args": f"{self.STEP} {self.PATCHED}"},
-                )
-                original_stop = before["analysis"]["args"].split()[1]
-                recovery = self._recovery(request)
-                self.assertEqual(
-                    _window_ends({"measurements": [recovery]}), [self.PATCHED]
-                )
-                self.assertEqual(
-                    recovery,
-                    {
-                        **self._recovery(before),
-                        "spice": self._recovery(before)["spice"].replace(
-                            f" TO={original_stop}", f" TO={self.PATCHED}"
-                        ),
-                    },
-                )
-                # The hold probes and the re-release crossing carry no stop:
-                # their rows keep their bytes.
-                def others(req: dict) -> list:
-                    return [
-                        row for row in req["measurements"]
-                        if row["name"] != self.RECOVERY
-                    ]
+        original_stop = before["analysis"]["args"].split()[1]
+        recovery = self._recovery(request)
+        self.assertEqual(_window_ends({"measurements": [recovery]}), [self.PATCHED])
+        self.assertEqual(
+            recovery,
+            {
+                **self._recovery(before),
+                "spice": self._recovery(before)["spice"].replace(
+                    f" TO={original_stop}", f" TO={self.PATCHED}"
+                ),
+            },
+        )
+        # The hold probes and the re-release crossing carry no stop:
+        # their rows keep their bytes.
+        def others(req: dict) -> list:
+            return [row for row in req["measurements"] if row["name"] != self.RECOVERY]
 
-                self.assertEqual(others(request), others(before))
-                self.assertEqual(
-                    {
-                        **request,
-                        "analysis": before["analysis"],
-                        "measurements": before["measurements"],
-                    },
-                    before,
-                )
-        self.assertEqual(moved, 1)
+        self.assertEqual(others(request), others(before))
+        self.assertEqual(
+            {
+                **request,
+                "analysis": before["analysis"],
+                "measurements": before["measurements"],
+            },
+            before,
+        )
 
 
 class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
