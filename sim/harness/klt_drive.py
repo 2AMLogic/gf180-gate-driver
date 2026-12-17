@@ -74,7 +74,7 @@ from .corners import (
     stretch_points,
     tied_supply_grid,
 )
-from .klt_request import envelope, process_entries, write_request
+from .klt_request import envelope, measurement, process_entries, write_request
 from .testbench import effective_limits
 
 # The sweep grid of the unsharded drive requests (issue #731): the harness's
@@ -162,30 +162,30 @@ def transient_analysis(tb):
 def drive_measurement_rows():
     """Build fresh timing and current rows so each bench can apply its bounds."""
     return [
-        {
-            "name": "trise_s",
-            "unit": "s",
-            "spec_row": "rise_fall_time",
-            "spice": ".meas tran trise_s TRIG v(vout_n) VAL=0.1 RISE=1 TARG v(vout_n) VAL=0.9 RISE=1",
-        },
-        {
-            "name": "tfall_s",
-            "unit": "s",
-            "spec_row": "rise_fall_time",
-            "spice": ".meas tran tfall_s TRIG v(vout_n) VAL=0.9 FALL=1 TARG v(vout_n) VAL=0.1 FALL=1",
-        },
-        {
-            "name": "tpdlh_s",
-            "unit": "s",
-            "spec_row": "propagation_delay",
-            "spice": ".meas tran tpdlh_s TRIG v(vin_n) VAL=0.5 RISE=1 TARG v(vout_n) VAL=0.5 RISE=1",
-        },
-        {
-            "name": "tpdhl_s",
-            "unit": "s",
-            "spec_row": "propagation_delay",
-            "spice": ".meas tran tpdhl_s TRIG v(vin_n) VAL=0.5 FALL=1 TARG v(vout_n) VAL=0.5 FALL=1",
-        },
+        measurement(
+            "trise_s",
+            "TRIG v(vout_n) VAL=0.1 RISE=1 TARG v(vout_n) VAL=0.9 RISE=1",
+            "s",
+            spec_row="rise_fall_time",
+        ),
+        measurement(
+            "tfall_s",
+            "TRIG v(vout_n) VAL=0.9 FALL=1 TARG v(vout_n) VAL=0.1 FALL=1",
+            "s",
+            spec_row="rise_fall_time",
+        ),
+        measurement(
+            "tpdlh_s",
+            "TRIG v(vin_n) VAL=0.5 RISE=1 TARG v(vout_n) VAL=0.5 RISE=1",
+            "s",
+            spec_row="propagation_delay",
+        ),
+        measurement(
+            "tpdhl_s",
+            "TRIG v(vin_n) VAL=0.5 FALL=1 TARG v(vout_n) VAL=0.5 FALL=1",
+            "s",
+            spec_row="propagation_delay",
+        ),
         {
             "name": "ipeak_source_a",
             "unit": "A",

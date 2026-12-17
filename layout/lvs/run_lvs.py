@@ -14,6 +14,13 @@ The LVS half of the flow ``layout/drc/run_drc.py`` starts. Given a GDS it:
    in the artifact store (``layout/common/signoff_store.py``, issue #348);
    git keeps the manifest. Fails closed if the store is unavailable.
 
+Steps 3 and 4 are the ``run_lvs_comparison`` function below -- the request
+write, the ``klt lvs`` call and the report storage -- so the negative control
+(``layout/lvs/lvs_negative_control.py``) runs the identical comparison through
+the same code with the same resolved ``klt`` and grades the record it
+returns, instead of keeping a second copy of the request write, the accepted
+exit codes and the store call (issue #1022).
+
 ``<record-id>`` is ``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``, the same
 convention ``sim/README.md`` documents for ``sim/`` evidence and
 ``layout/drc/run_drc.py`` uses for DRC reports. **Reports are never
@@ -48,6 +55,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
@@ -59,6 +67,14 @@ import signoff_store  # noqa: E402
 REPORTS_ROOT = Path(__file__).resolve().parent / "reports"
 REFERENCE = Path(__file__).resolve().parent / "gate_driver_core.ref.spice"
 MAKE_REFERENCE = Path(__file__).resolve().parent / "make_reference.py"
+
+
+class LvsRecord(NamedTuple):
+    """One ``klt lvs`` comparison whose report is stored: where it went, what it said."""
+
+    manifest: Path
+    json_path: Path
+    payload: dict
 
 
 def build_request(*, gds_path: Path, reports_dir: Path, reference: Path, deck: str, top: str) -> dict:
@@ -101,6 +117,67 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to the klt binary (default: 'klt' on PATH)",
     )
     return parser
+
+
+def run_lvs_comparison(
+    klt: str,
+    *,
+    stage: Path,
+    record_id: str,
+    gds_path: Path,
+    reference: Path,
+    deck: str,
+    top: str,
+    bench: str,
+    reports_dir: Path,
+    store_envelope: bool = False,
+) -> LvsRecord:
+    """Write the ``klt lvs`` request, run the comparison, store the report.
+
+    The one ``klt lvs`` invocation in the repo: this runner's own CLI and the
+    negative control (``layout/lvs/lvs_negative_control.py``) both call it, so
+    the control's "identical comparison" (``layout/README.md``, "Is ``match``
+    a real verdict?") is a shared call rather than a second copy of the
+    request write, the accepted exit codes and the store call (issue #1022).
+
+    ``stage`` and ``record_id`` are the caller's run (``signoff_store``):
+    ``<record-id>.lvs-request.json`` is written into ``stage`` and every path
+    inside it is relative to that file (:func:`build_request`).
+    ``gds_path``, ``reference``, ``deck`` and ``top`` name the comparison;
+    ``bench`` and ``reports_dir`` are the record's identity in the store.
+    ``store_envelope`` selects :func:`signoff_store.store_report`'s placement
+    rule: ``False`` commits the JSON envelope under ``reports_dir`` once the
+    store succeeded, ``True`` stores it with everything else (the control).
+
+    Returns the manifest, the envelope's path and the parsed payload. Raises
+    :class:`klt_report.KltRunError` when ``klt lvs`` exits outside its success
+    contract (0 match, 3 mismatch) -- nothing is stored. A report that cannot
+    be stored exits ``EXIT_NOT_STORED`` before the return, so nothing is
+    summarized or graded that was not stored (fail closed).
+    """
+    request = build_request(
+        gds_path=gds_path,
+        reports_dir=stage,
+        reference=reference,
+        deck=deck,
+        top=top,
+    )
+    request_path = stage / f"{record_id}.lvs-request.json"
+    request_path.write_text(json.dumps(request, indent=2) + "\n")
+    request_arg = str(request_path.relative_to(REPO_ROOT))
+
+    # exit 0 (match) and exit 3 (mismatch) are both successful runs.
+    report = klt_report.run_klt_report(
+        REPO_ROOT, [klt, "lvs", request_arg], ok_codes=(0, 3)
+    )
+
+    # The json envelope is committed only after the store succeeded
+    # (check_tier_report.py reads it).
+    manifest, json_path = signoff_store.store_report(
+        report, stage=stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
+        reports_dir=reports_dir, suffix="lvs", store_envelope=store_envelope,
+    )
+    return LvsRecord(manifest, json_path, report.payload)
 
 
 def main() -> int:
@@ -152,33 +229,23 @@ def main() -> int:
     (stage / f"{record_id}.extract.json").write_text(extract_proc.stdout)
 
     # 3. Compare.
-    request = build_request(
-        gds_path=gds_path,
-        reports_dir=stage,
-        reference=args.reference,
-        deck=args.deck,
-        top=top,
-    )
-    request_path = stage / f"{record_id}.lvs-request.json"
-    request_path.write_text(json.dumps(request, indent=2) + "\n")
-    request_arg = str(request_path.relative_to(REPO_ROOT))
-
-    # exit 0 (match) and exit 3 (mismatch) are both successful runs.
     try:
-        lvs = klt_report.run_klt_report(
-            REPO_ROOT, [klt, "lvs", request_arg], ok_codes=(0, 3)
+        record = run_lvs_comparison(
+            klt,
+            stage=stage,
+            record_id=record_id,
+            gds_path=gds_path,
+            reference=args.reference,
+            deck=args.deck,
+            top=top,
+            bench=bench,
+            reports_dir=reports_dir,
         )
     except klt_report.KltRunError:
         return 1
-    # The json envelope is committed only after the store succeeded
-    # (check_tier_report.py reads it).
-    manifest, json_path = signoff_store.store_report(
-        lvs, stage=stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
-        reports_dir=reports_dir, suffix="lvs",
-    )
 
     extract_payload = json.loads(extract_proc.stdout)
-    lvs_payload = lvs.payload
+    lvs_payload = record.payload
     print(f"record id        : {record_id}")
     print(f"block            : {block}")
     print(f"extracted devices: {extract_payload['device_count']} {extract_payload['device_counts']}")
@@ -188,8 +255,8 @@ def main() -> int:
           f"{lvs_payload['counts']['devices']['reference']}")
     print(f"nets matched     : {lvs_payload['counts']['nets']['matched']} / "
           f"{lvs_payload['counts']['nets']['reference']}")
-    print(f"manifest         : {manifest.relative_to(REPO_ROOT)}")
-    print(f"report (json)    : {json_path.relative_to(REPO_ROOT)}")
+    print(f"manifest         : {record.manifest.relative_to(REPO_ROOT)}")
+    print(f"report (json)    : {record.json_path.relative_to(REPO_ROOT)}")
     return 0
 
 
