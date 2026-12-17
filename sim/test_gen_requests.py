@@ -919,6 +919,17 @@ other request to its committed bytes. Each edit keeps a sandbox of its own,
 and what each class reads back off the document stays its own; the
 dead-init windows' sandbox run is #1003's.
 
+Issue #1027 staged the isolation check's inputs once. The check built two
+sandboxes of the same harness, manifests, layout modules and DUTs that
+differed in the item-5 CLI alone, and enumerated the nine outputs by the
+bare tree's names alone, so an extra output written only with the CLI
+present escaped the byte comparison. The check now mirrors one tree
+without a generator script, runs the attribution CLI there, copies the
+item-5 CLI in and runs it again into a sibling directory at the same depth
+-- neither run writing bytecode, so the first leaves the staged inputs as
+the second finds them -- and holds both filename sets and all nine outputs
+equal. The first run's outputs feed the content assertions.
+
 Issue #1034 named each startup request for the deck it runs.
 ``gen_startup_requests.py``'s ``main()`` typed each case's identifier twice
 per startup request -- as the key of its ``reqs`` dict and again as the
@@ -937,6 +948,19 @@ and regenerates in a sandbox with the 3 V hold's deck made the 2 V hold's
 written, which the file-set comparison reports as committed but no longer
 written, and the fifteen requests it does write keep their bytes. The four
 trip requests keep their explicit names.
+
+Issue #1031 built the post-layout drive requests once per voltage tier.
+``write_requests`` called ``harness.klt_drive.request`` once per file, so
+within a tier the RC and no-RC requests -- identical but for the top-level
+``netlist`` path -- were each assembled from the same manifest, corner grid,
+transient command and bounds, and agreed only because nothing changed
+between the two calls. The writer now builds and writes the two no-RC
+requests, nominal then stretch, and derives each RC request from its tier's
+request by replacing that path in a shallow copy, which the shared JSON
+writer may serialize because it only reads what it is handed.
+``PostlayoutDriveClisBuildEachTierOnce`` loads each CLI with the builder and
+the JSON writer recording, and reads two builds per run -- the no-RC body at
+each tier -- and the four files, in their order and byte for byte, off it.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -1039,6 +1063,29 @@ def _tracked_requests() -> dict[str, list[str]]:
         if path.name.startswith("request-") and path.name.endswith(".json"):
             tracked.setdefault(path.parent.as_posix(), []).append(rel)
     return {directory: sorted(files) for directory, files in tracked.items()}
+
+
+def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
+    """The ``request-*.json`` files staged under ``root``, in sorted order.
+
+    Issue #1036: the glob, the relative path and the ordering were typed out
+    by every listing, so which files count as generated requests had a
+    place to change per test. ``root`` is a staged ``sim/`` tree and
+    ``directory``, relative to it, scopes the search -- the key
+    ``_tracked_requests`` files a generator's committed requests under, so
+    the same string names what is tracked and scopes what was written. Given,
+    only that directory is searched; omitted, the whole tree is. Each path
+    comes back relative to ``root`` in posix form, so it reads the staged
+    copy and the committed file alike. The listing only -- which files a
+    caller holds them to, what it says when they differ, and how wide it
+    searches stay the caller's: the byte comparison scans the whole tree to
+    catch a stray request, an edited-input test its generator's directory,
+    and a refusal test the facet whose generator it refuses.
+    """
+    return sorted(
+        path.relative_to(root).as_posix()
+        for path in (root / directory).rglob("request-*.json")
+    )
 
 
 def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
@@ -1395,10 +1442,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             with self.subTest(generator=script_rel):
                 tmp = _run_in_sandbox(self, script_rel)
                 outputs = tracked.get(directory, [])
-                written = {
-                    path.relative_to(tmp).as_posix()
-                    for path in tmp.rglob("request-*.json")
-                }
+                written = set(_written_requests(tmp))
                 self.assertEqual(
                     written,
                     set(outputs),
@@ -1922,9 +1966,7 @@ class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
 
         tmp = _run_in_sandbox(self, generator, append_typ)
 
-        written = sorted(
-            path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, directory)
         self.assertEqual(written, _tracked_requests()[directory])
 
         old_trig = f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1"
@@ -2465,10 +2507,7 @@ print(json.dumps(
                     0,
                     f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}",
                 )
-                written = sorted(
-                    path.relative_to(tmp).as_posix()
-                    for path in (tmp / directory).rglob("request-*.json")
-                )
+                written = _written_requests(tmp, directory)
                 self.assertEqual(written, tracked[directory])
                 for rel in written:
                     with self.subTest(request=rel):
@@ -2626,10 +2665,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 tmp = _run_in_sandbox(
                     self, script, partial(self._mark_builders, base_marker, trip_marker)
                 )
-                written = sorted(
-                    path.relative_to(tmp).as_posix()
-                    for path in (tmp / directory).rglob("request-*.json")
-                )
+                written = _written_requests(tmp, directory)
                 self.assertEqual(written, tracked[directory])
                 for rel in written:
                     options = json.loads((tmp / rel).read_text())["options"]
@@ -2759,7 +2795,7 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
             proc.returncode, 0, f"failed to run:\n{proc.stdout}\n{proc.stderr}"
         )
         klt = tmp / self.DIRECTORY
-        written = sorted(path.relative_to(tmp).as_posix() for path in klt.rglob("request-*.json"))
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         for name, supply, limits in self.RAIL_REQUESTS:
             request = json.loads((klt / name).read_text())
@@ -2789,9 +2825,7 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         )
         self.assertIn("vdrv", proc.stderr)
         self.assertIn("stretch", proc.stderr)
-        written = sorted(
-            path.relative_to(tmp).as_posix() for path in tmp.rglob("request-*.json")
-        )
+        written = _written_requests(tmp)
         self.assertEqual(written, [], "a refused generator must write nothing")
 
 
@@ -3110,9 +3144,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, generator, append_steps)
-        written = sorted(
-            path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, directory)
         self.assertEqual(written, _tracked_requests()[directory])
         files = self.SHARED[directory][1]
         restating = 0
@@ -3448,10 +3480,7 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, install_step)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         moved = 0
         for rel in written:
@@ -3557,10 +3586,7 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, stretch_stop)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         moved = 0
         for rel in written:
@@ -3634,10 +3660,7 @@ class StartupBrownoutSandbox(unittest.TestCase):
         was.
         """
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         generated = before = b""
         found = 0
@@ -3776,10 +3799,7 @@ class EditedDeadInitWindow(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, install)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         return tmp, written
 
@@ -4198,10 +4218,7 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, install)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         return tmp, written
 
@@ -4336,10 +4353,7 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, rename)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         moved = 0
         for rel in written:
@@ -4530,10 +4544,7 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, take_second_edge)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         moved = 0
         for rel in written:
@@ -4661,10 +4672,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
             directory = pathlib.Path(script).parent.as_posix()
             with self.subTest(generator=script):
                 tmp = _run_in_sandbox(self, script, self._rename_falling_trip)
-                written = sorted(
-                    path.relative_to(tmp).as_posix()
-                    for path in (tmp / directory).rglob("request-*.json")
-                )
+                written = _written_requests(tmp, directory)
                 self.assertEqual(written, _tracked_requests()[directory])
                 covered.update(rel for rel in written if rel in self.TRIP_REQUESTS)
                 moved = 0
@@ -4688,10 +4696,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         and the two rail requests keep their committed bytes."""
         directory = pathlib.Path(self.TRIP_GENERATOR).parent.as_posix()
         tmp = _run_in_sandbox(self, self.TRIP_GENERATOR, self._rename_response)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / directory).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, directory)
         self.assertEqual(written, _tracked_requests()[directory])
         moved = 0
         for rel in written:
@@ -6621,19 +6626,133 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
                         )
 
 
+class PostlayoutDriveClisBuildEachTierOnce(unittest.TestCase):
+    """Each post-layout drive CLI builds one request per voltage tier (#1031).
+
+    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds every committed
+    request to ``harness.klt_drive.request`` over its body, and
+    ``PostlayoutDriveClisReadTheirManifestOnce`` counts the manifest reads
+    -- but none of them says how many times one run builds a request. Until
+    #1031 ``write_requests`` called the builder once per file, so within a
+    tier the RC and no-RC requests, identical but for the top-level
+    ``netlist`` path, were each assembled from the same manifest, corner
+    grid, transient command and bounds: aligned only because nothing changed
+    between the two calls. The writer now builds the two no-RC requests and
+    derives each RC request from its tier's request by replacing that path
+    in a shallow copy, which the shared JSON writer may serialize because it
+    only reads what it is handed.
+
+    Each CLI is loaded with the builder and the JSON writer of the harness
+    module replaced by recorders that call the real ones, and the builds
+    and the writes are read back off that one run: two builds, the no-RC
+    body at each tier, and the four files written in their order, byte for
+    byte the committed requests.
+    """
+
+    DRIVE = "gate-driver-core-drive-postlayout"
+    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
+    #: The writer's order, each file with the body its request names: the
+    #: two no-RC requests, then the RC pair derived from them.
+    WRITTEN = (
+        ("request-nominal.json", "body.spice"),
+        ("request-stretch.json", "body.spice"),
+        ("request-nominal-rc.json", "body-rc.spice"),
+        ("request-stretch-rc.json", "body-rc.spice"),
+    )
+
+    def _generate(self, slug: str) -> tuple[pathlib.Path, list, list]:
+        """Run ``slug``'s CLI in-process with the writer's builder and JSON
+        writer recording; return the ``klt/`` written to, the builds and the
+        writes.
+
+        The sandbox holds the CLI's script and the committed
+        ``testbench/tb.json`` at their real relative paths, so the CLI,
+        loaded from there, writes into the sandbox's ``klt/``.
+        ``harness.klt_drive.request`` -- the one builder every request goes
+        through -- and ``write_request`` are replaced for the CLI's run by
+        recorders that note each call and pass it on: each build as its
+        ``(netlist, stretch)``, each write as its ``(file name, netlist)``.
+        """
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        klt = pathlib.Path(tmpdir.name) / slug / "klt"
+        tb_path = klt.parent / "testbench" / "tb.json"
+        tb_path.parent.mkdir(parents=True)
+        shutil.copy2(SIM / slug / "testbench" / "tb.json", tb_path)
+        klt.mkdir()
+        shutil.copy2(
+            SIM / slug / "klt" / "gen_requests.py", klt / "gen_requests.py"
+        )
+
+        klt_drive = _load_harness_klt_drive()
+        build, write = klt_drive.request, klt_drive.write_request
+        built, written = [], []
+
+        def recording_request(netlist, tb, stretch, extra_measurements=()):
+            built.append((netlist, stretch))
+            return build(netlist, tb, stretch, extra_measurements)
+
+        def recording_write(path, request):
+            written.append((path.name, request["netlist"]))
+            write(path, request)
+
+        with mock.patch.object(
+            klt_drive, "request", recording_request
+        ), mock.patch.object(klt_drive, "write_request", recording_write):
+            cli = _load_by_path(
+                klt / "gen_requests.py", "postlayout_drive_gen_for_test"
+            )
+            cli.main()
+        return cli.HERE, built, written
+
+    def test_each_cli_builds_once_per_tier_and_writes_the_four_files_in_order(
+        self,
+    ) -> None:
+        """Two builds per run, the no-RC body at each tier, then the four
+        committed requests in the writer's order, both CLIs."""
+        for slug in (self.DRIVE, self.UVLO):
+            with self.subTest(facet=slug):
+                klt, built, written = self._generate(slug)
+                self.assertEqual(
+                    built,
+                    [("body.spice", False), ("body.spice", True)],
+                    f"{slug} must build one request per tier, over the no-RC "
+                    "body: nominal, then stretch. An RC request is its "
+                    "tier's request with the netlist path replaced, not a "
+                    "second assembly of the same manifest, grid, transient "
+                    "command and bounds",
+                )
+                self.assertEqual(
+                    written,
+                    list(self.WRITTEN),
+                    f"{slug} must write the two no-RC requests, then the RC "
+                    "pair derived from them, each over the body its name "
+                    "says",
+                )
+                for name, _ in self.WRITTEN:
+                    with self.subTest(request=f"{slug}/klt/{name}"):
+                        self.assertEqual(
+                            (klt / name).read_bytes(),
+                            (SIM / slug / "klt" / name).read_bytes(),
+                            "the once-per-tier writer must reproduce the "
+                            "committed request byte for byte",
+                        )
+
+
 class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     """Compare schematic drive requests and check attribution in isolation.
 
     Each committed item-5 shard and PEX request must match the shared builder's
     output byte for byte at its specified corners. The attribution CLI must
-    produce the same nine files in sandboxes with and without the item-5 CLI,
-    and in the tree without it those must be the four controls -- the committed
+    produce the same nine files before and after the item-5 CLI is added to
+    its tree, and without it those must be the four controls -- the committed
     stretch PEX request with only the DUT changed -- with their bodies and the
     derived poly DUT.
     """
 
-    #: The item-5 and attribution CLIs, relative to ``CORE_KLT``: the one the
-    #: attribution sandbox is staged with and without, and the one run there.
+    #: The item-5 and attribution CLIs, relative to ``CORE_KLT``: the one
+    #: copied into the attribution sandbox between its two runs, and the one
+    #: run there.
     ITEM5 = "gen_requests.py"
     ATTRIBUTION = "gen_attribution_requests.py"
 
@@ -6765,15 +6884,24 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     ) -> None:
         """The issue's reproduction: no ``gen_requests.py`` anywhere in the tree.
 
-        The attribution CLI runs with its normal inputs in a sandbox where no
-        generator in ``SCRIPTS`` was mirrored, and its nine outputs -- four
-        requests, four bodies and the derived poly schematic -- match, byte for
-        byte, a run from a sandbox of the same layout whose one generator
-        script is the item-5 CLI. The PEX entry point's own run from such a
+        The attribution CLI runs with its normal inputs -- the harness, the
+        manifests, the layout modules, the schematic and the extracts -- in a
+        sandbox where no generator in ``SCRIPTS`` was mirrored. The item-5 CLI
+        is then copied in and the same command runs again from a fresh
+        interpreter, so the two runs share one staged tree and differ in that
+        one file alone: until #1027 the inputs were staged twice, once per
+        run. Neither run writes bytecode into the tree, which would leave the
+        first run's imports beside the second run's inputs, and their output
+        directories are siblings, so each body's relative includes resolve the
+        same way from both. Both runs must write the same nine names -- four
+        requests, four bodies and the derived poly schematic -- and the same
+        bytes under each; until #1027 only the bare run's names were
+        enumerated, so an extra output written only with the CLI present
+        escaped the byte comparison. The PEX entry point's own run from such a
         tree is the byte comparison's, from a sandbox holding the harness, the
         manifests and the PEX script alone.
 
-        The bare tree's nine outputs then feed every check on what the CLI
+        The first run's nine outputs then feed every check on what the CLI
         wrote. Until #875 those checks read a third run of the CLI, from the
         ordinary checkout, so a generator failure failed both tests. The four
         controls are the committed stretch PEX request at its one ss / 27 C / 3.3 V
@@ -6786,17 +6914,13 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         for byte, which covers the fields the PEX comparison does not name.
         """
         klt = CORE_KLT.relative_to(SIM)
-        sandboxes = []
-        for scripts in (((klt / self.ITEM5).as_posix(),), ()):
-            tmpdir = tempfile.TemporaryDirectory()
-            self.addCleanup(tmpdir.cleanup)
-            root = pathlib.Path(tmpdir.name)
-            _mirror_generators(root / "sim", scripts)
-            _mirror_attribution(root)
-            sandboxes.append(root)
-        with_cli, without = sandboxes
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        root = pathlib.Path(tmpdir.name)
+        _mirror_generators(root / "sim", ())
+        _mirror_attribution(root)
 
-        def staged(root: pathlib.Path) -> set[pathlib.Path]:
+        def staged() -> set[pathlib.Path]:
             """Return sandbox-relative paths matching registered generator names."""
             names = {pathlib.Path(script).name for script in SCRIPTS}
             return {
@@ -6805,21 +6929,12 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                 if path.name in names and path.is_file()
             }
 
-        self.assertEqual(
-            staged(with_cli),
-            {pathlib.Path("sim") / klt / self.ITEM5},
-            "the baseline must hold the item-5 CLI and no other generator",
-        )
-        self.assertEqual(
-            staged(without), set(), "the bare tree must hold no generator script"
-        )
-
-        outputs = []
-        for label, root in (("with the item-5 CLI", with_cli), ("without it", without)):
-            out = root / "attribution-out"
+        def run_attribution(out: pathlib.Path, label: str) -> None:
+            """Run the attribution CLI into ``out`` in a fresh interpreter."""
             proc = subprocess.run(
                 [
                     sys.executable,
+                    "-B",
                     str(root / "sim" / klt / self.ATTRIBUTION),
                     str(out),
                 ],
@@ -6833,26 +6948,44 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                 f"gen_attribution_requests.py failed {label}:\n"
                 f"{proc.stdout}{proc.stderr}",
             )
-            outputs.append(out)
-        baseline, bare = outputs
+
+        self.assertEqual(
+            staged(), set(), "the staged tree must hold no generator script"
+        )
+        bare = root / "attribution-bare"
+        with_cli = root / "attribution-with-cli"
+        run_attribution(bare, "without the item-5 CLI")
+        shutil.copy2(CORE_KLT / self.ITEM5, root / "sim" / klt / self.ITEM5)
+        self.assertEqual(
+            staged(),
+            {pathlib.Path("sim") / klt / self.ITEM5},
+            "the tree must now hold the item-5 CLI and no other generator",
+        )
+        run_attribution(with_cli, "with the item-5 CLI")
+
         names = sorted(path.name for path in bare.iterdir())
+        self.assertEqual(
+            sorted(path.name for path in with_cli.iterdir()),
+            names,
+            "the item-5 CLI must not change which files are written",
+        )
         self.assertEqual(len(names), 9)
         for name in names:
             with self.subTest(output=name):
                 self.assertEqual(
-                    (bare / name).read_bytes(), (baseline / name).read_bytes()
+                    (bare / name).read_bytes(), (with_cli / name).read_bytes()
                 )
 
         built = self._schematic(["ss"], [27.0], [self.STRETCH], "stretch")
         built["measurements"] = self.klt_drive.pex_measurements(
             built["measurements"]
         )
-        switch = without / "sim" / klt / "design.ngspice"
+        switch = root / "sim" / klt / "design.ngspice"
         derived = bare / "gate_driver_core-poly.spice"
         duts = (
-            without / "design/netlist/gate_driver_core.spice",
-            without / "layout/lvs/gate_driver_core.extracted.spice",
-            without / "layout/lvs/gate_driver_core.extracted-rc.spice",
+            root / "design/netlist/gate_driver_core.spice",
+            root / "layout/lvs/gate_driver_core.extracted.spice",
+            root / "layout/lvs/gate_driver_core.extracted-rc.spice",
             derived,
         )
         stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
@@ -7098,9 +7231,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                 f"{script} failed to run under the edited harness grid:\n"
                 f"{proc.stdout}\n{proc.stderr}",
             )
-        written = sorted(
-            path.relative_to(tmp).as_posix() for path in tmp.rglob("request-*.json")
-        )
+        written = _written_requests(tmp)
         self.assertEqual(written, sorted(rel for files in tracked.values() for rel in files))
         return tmp
 
@@ -7895,10 +8026,7 @@ class DriveRequestsFollowTheManifestUvloProbes(
                             f"but it exited 0:\n{proc.stdout}{proc.stderr}",
                         )
                         self.assertIn("uvlo_lockout_at_in_high", proc.stderr)
-                    written = sorted(
-                        path.relative_to(sim).as_posix()
-                        for path in (sim / slug / "klt").rglob("request-*.json")
-                    )
+                    written = _written_requests(sim, f"{slug}/klt")
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
@@ -8353,10 +8481,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     )
                     self.assertIn("meas tran", proc.stderr)
                     self.assertIn(label, proc.stderr)
-                    written = sorted(
-                        path.relative_to(sim).as_posix()
-                        for path in (sim / self.KLT).rglob("request-*.json")
-                    )
+                    written = _written_requests(sim, self.KLT)
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
@@ -8417,12 +8542,6 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
     KLT = f"{SLUG}/klt"
     DUTS = ("norcx", "rc")
 
-    def _written_requests(self, sim: pathlib.Path) -> list[str]:
-        return sorted(
-            path.relative_to(sim).as_posix()
-            for path in (sim / self.KLT).rglob("request-*.json")
-        )
-
     def test_differing_stretch_bound_refuses_generation_before_writing(self) -> None:
         for case, stretch in (
             ("stricter min", {"min": 0.98}),
@@ -8447,7 +8566,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
                 self.assertIn("vout_hi_ratio", proc.stderr)
                 self.assertIn("combined", proc.stderr.lower())
                 self.assertEqual(
-                    self._written_requests(sim),
+                    _written_requests(sim, self.KLT),
                     [],
                     "a refused generator must write nothing",
                 )
@@ -8488,7 +8607,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertIn(expected, proc.stderr)
                 self.assertEqual(
-                    self._written_requests(sim),
+                    _written_requests(sim, self.KLT),
                     [],
                     "a refused generator must write nothing",
                 )
