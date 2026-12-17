@@ -61,9 +61,12 @@ The process axis, the request envelope and the trip request come from
 sim/harness/klt_uvlo.py (issue #750), exactly as in
 ../../uvlo-trip-verification/klt/gen_requests.py -- this is a thin script over
 the shared helpers, not a third copy of the scaffolding, and it loads no other
-generator -- and the UVLO thresholds it grades against (the lockout level, the
-falling-trip floor and the OUT-low proxy) are imported from
-sim/harness/uvlo_levels.py and sim/harness/uvlo_limits.py, not re-typed.
+generator -- every measurement row is sim/harness/klt_request.py's
+measurement(), its JSON name its own `.meas` label (issue #1007; the helper
+is the trip and response rows' too since #1016) -- and the UVLO thresholds
+it grades against (the lockout level, the falling-trip floor and the OUT-low
+proxy) are imported from sim/harness/uvlo_levels.py and
+sim/harness/uvlo_limits.py, not re-typed.
 Bounds stay literals (klt wants plain numbers), and
 sim/test_gen_requests.py pins these generators to their committed request
 bytes.
@@ -73,6 +76,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
+from harness.klt_request import measurement  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
@@ -90,24 +94,9 @@ RELEASE_FLOOR_V = FALLING_RANGE[0]
 NVREF_FLOOR_V = 1.1
 
 
-def _meas(name, command, unit, limits=None, spec_row=None, on_unreached=None):
-    """One measurement row: ``name`` is the row's JSON name and its own
-    ``.meas tran`` label alike (issue #1007), so the two cannot be edited
-    apart; ``command`` is the rest of that line."""
-    row = {"name": name, "unit": unit}
-    if spec_row is not None:
-        row["spec_row"] = spec_row
-    row["spice"] = f".meas tran {name} {command}"
-    if limits is not None:
-        row["limits"] = limits
-    if on_unreached is not None:
-        row["on_unreached"] = on_unreached
-    return row
-
-
 def _nvref_settled(from_s, to_s):
     """The core-alive grade: the reference averaged over its settled window."""
-    return _meas(
+    return measurement(
         "nvref_settled",
         f"AVG v(nvref) FROM={from_s} TO={to_s}",
         "V", {"min": NVREF_FLOOR_V}, "uvlo",
@@ -119,12 +108,12 @@ def _below_window(from_s, to_s):
     OUT never releases over the window -- the output checks every graded
     below-window stimulus carries, stuck-rail holds and dead-init alike."""
     return [
-        _meas(
+        measurement(
             "lockout_min",
             f"MIN v(lockout) FROM={from_s} TO={to_s}",
             "V", {"min": LOCKOUT_LEVEL_V}, "uvlo",
         ),
-        _meas(
+        measurement(
             "out_max",
             f"MAX v(OUT) FROM={from_s} TO={to_s}",
             "V", {"max": OUT_LOW_V}, "uvlo",
@@ -139,7 +128,7 @@ def _lockout_settled(from_s, to_s, graded):
     check -- the maximum limit on the ``uvlo`` row -- while the 5 V dead-init
     run grades only the restart (``deadinit``) and reports the reading
     alone."""
-    return _meas(
+    return measurement(
         "lockout_settled",
         f"AVG v(lockout) FROM={from_s} TO={to_s}",
         "V",
@@ -162,14 +151,14 @@ def ramp_slow(from_s, to_s):
     quantity."""
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     return [
-        _meas(
+        measurement(
             "release_v",
             f"FIND v(VDD_DRV) WHEN {lvl} FALL=1",
             "V", {"min": RELEASE_FLOOR_V}, "uvlo",
         ),
         # Reported, not graded: bounds the pre-assert power-up interval
         # (lockout cannot be driven high before the chain has supply).
-        _meas(
+        measurement(
             "assert_v",
             f"FIND v(VDD_DRV) WHEN {lvl} RISE=1",
             "V",
@@ -186,7 +175,7 @@ def hold_5v(from_s, to_s):
     """Rail parked at 5 V (above every corner's rising trip): released with
     the core alive -- the 0024 5 V row at 15 corners."""
     return [
-        _meas(
+        measurement(
             "lockout_max",
             f"MAX v(lockout) FROM={from_s} TO={to_s}",
             "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
@@ -245,7 +234,7 @@ def brownout(to_s):
     # them together.
     hold_window = "FROM=70u TO=105u"
     return [
-        _meas(
+        measurement(
             "hold_out_max",
             f"MAX v(OUT) {hold_window}",
             "V", {"max": OUT_LOW_V}, "uvlo",
@@ -253,12 +242,12 @@ def brownout(to_s):
         # Reported, not graded: at a 1.5 V rail the inverters' own high level
         # (~1.5 V) leaves no margin over the 1.5 V level, so OUT -- pulled to
         # the rail by rpu on a wrongful release -- is the discriminator.
-        _meas(
+        measurement(
             "hold_lockout_min",
             f"MIN v(lockout) {hold_window}",
             "V",
         ),
-        _meas(
+        measurement(
             "rerelease_v",
             f"FIND v(VDD_DRV) WHEN {lvl} FALL=1 TD=110u",
             "V", {"min": RELEASE_FLOOR_V}, "uvlo",
@@ -286,7 +275,7 @@ def _t_alive():
     # on_unreached "null" keeps this report-only probe from erroring the
     # corner in the negative control, where nvref never gets there -- the
     # control must FAIL on the same graded limits, not on this row.
-    return _meas(
+    return measurement(
         "t_alive",
         f"WHEN v(nvref)={NVREF_FLOOR_V:g} RISE=1",
         "s", None, None, "null",

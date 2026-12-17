@@ -799,6 +799,29 @@ ramp and the three dead-init runs the JSON name and the SPICE label move
 together, nothing else in the four requests changes, and the other twelve
 requests keep their bytes.
 
+Issue #1016 gave the UVLO trip and response measurements one name, as #1007
+did the startup rows. ``harness/klt_uvlo.py``'s trip builder typed each of
+its rows' names twice -- as the JSON ``name`` and again at the head of the
+SPICE string -- and typed both trip names a third time as the operands of
+the hysteresis row's ``PARAM='...'``, and the sign-off generator's response
+row did the same. The byte comparison above holds each request to what its
+generator writes today and the classes that read a trip or response row
+read it by its JSON name, so a ``.meas`` label or a hysteresis operand
+edited apart from that name, regenerated and committed, left a request
+whose rows no longer answered to their own names with every test green;
+the issue's own edit -- the falling-trip name changed at the one argument
+-- let both CLIs exit and kept the label and the operand on the old name.
+The startup helper is ``harness/klt_request.measurement`` now, the trip and
+response rows are built on it, and the trip builder's two names are module
+constants the hysteresis expression reads too.
+``UvloTripAndResponseMeasurementsCarryOneName`` reads the parity off the
+committed six -- every row is labelled in SPICE by its own name, and each
+hysteresis row's operands are its request's two trip rows -- and regenerates
+in a sandbox with the falling-trip name edited: both generators move the
+JSON name, the SPICE label and the hysteresis operand together in the five
+trip requests and nothing else, the other fifteen requests keep their bytes,
+and a response-row rename moves that row's name and label alone.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -4012,7 +4035,9 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
     the one argument and a regeneration left the row's ``name`` disagreeing
     with its ``.meas`` label with every test green. The helper writes the
     ``.meas tran <name>`` prefix from the row's own name now, and each call
-    site passes the rest of the line.
+    site passes the rest of the line. Since #1016 it is
+    ``harness/klt_request.measurement``, which the trip and response rows
+    build on too (``UvloTripAndResponseMeasurementsCarryOneName``).
 
     On the pattern of #943's and #972's classes: the parity off the
     committed requests, which survives a deliberate re-pin, and the issue's
@@ -4036,7 +4061,8 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
         """Off the committed files: the twelve startup requests each carry
         rows, and every one of them opens ``.meas tran`` with its own
         ``name``. The four trip requests are ``harness/klt_uvlo.py``'s
-        ``trip()``, not this helper's, and are not read here."""
+        ``trip()`` and are read by
+        ``UvloTripAndResponseMeasurementsCarryOneName``, not here."""
         requests = sorted(STARTUP_KLT.glob("request-startup-*.json"))
         self.assertEqual(len(requests), 12)
         for path in requests:
@@ -4116,6 +4142,201 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
                     {**request, "measurements": before["measurements"]}, before
                 )
         self.assertEqual(moved, len(self.CARRYING))
+
+
+class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
+    """Each UVLO trip and response measurement's row name is its own SPICE label.
+
+    Issue #1016: ``harness/klt_uvlo.py``'s trip builder typed each of its
+    rows' names twice -- as the JSON ``name`` and again at the head of the
+    SPICE string -- and typed both trip names a third time as the operands
+    of the hysteresis row, ``PARAM='rising_trip_v-falling_trip_v'``; the
+    sign-off generator's response row did the same. The byte comparison
+    above holds each request to what its generator writes today, and the
+    classes that read a trip or response row read it by its JSON name, so
+    a ``.meas`` label or a hysteresis operand edited apart from that name,
+    regenerated and committed, left a request whose rows no longer answered
+    to their own names with every test green; the issue's own edit -- the
+    falling-trip name changed at the one argument -- let both CLIs exit and
+    kept the label and the operand on the old name, and #1007's class read
+    the twelve startup requests alone. The startup helper is
+    ``harness/klt_request.measurement`` now, the trip and response rows are
+    built on it, and the trip builder's two names are module constants the
+    hysteresis expression reads too.
+
+    On the pattern of #1007's class: the parity off the committed requests,
+    which survives a deliberate re-pin, and the issue's own edit in a
+    sandbox, which the bytes cannot show.
+    """
+
+    TRIP_GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
+    STARTUP_GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    # The five requests ``harness/klt_uvlo.py``'s ``trip()`` builds: the
+    # sign-off trip request and the study's four, the mc0 control included.
+    TRIP_REQUESTS = frozenset(
+        {
+            "uvlo-trip-verification/klt/request-trip.json",
+            "uvlo-reference-study/klt/request-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
+        }
+    )
+    RESPONSE_REQUEST = "uvlo-trip-verification/klt/request-response.json"
+    # The edit is the issue's own: the falling-trip row's name,
+    # falling_trip_v -> falling_v.
+    ROW = "falling_trip_v"
+    PATCHED = "falling_v"
+    RESPONSE_ROW = "response_s"
+    RESPONSE_PATCHED = "out_low_s"
+
+    def test_every_row_is_labelled_by_its_own_name(self) -> None:
+        """Off the committed files: the five trip requests and the response
+        request each carry rows, and every one of them opens ``.meas tran``
+        with its own ``name``; each trip request's hysteresis row reads the
+        two other rows of its own request by name."""
+        for rel in sorted(self.TRIP_REQUESTS | {self.RESPONSE_REQUEST}):
+            with self.subTest(request=rel):
+                rows = json.loads((SIM / rel).read_text())["measurements"]
+                self.assertTrue(rows, f"{rel} carries no measurement")
+                for row in rows:
+                    self.assertTrue(
+                        row["spice"].startswith(f".meas tran {row['name']} "),
+                        f"{rel}: {row['name']} is not its row's SPICE "
+                        f"label: {row['spice']}",
+                    )
+                if rel in self.TRIP_REQUESTS:
+                    (hysteresis,) = [row for row in rows if "PARAM='" in row["spice"]]
+                    operands = (
+                        hysteresis["spice"].split("PARAM='")[1].rstrip("'").split("-")
+                    )
+                    self.assertCountEqual(
+                        operands,
+                        [row["name"] for row in rows if row is not hysteresis],
+                    )
+
+    def test_a_trip_name_edit_moves_the_row_its_label_and_the_hysteresis_operand(
+        self,
+    ) -> None:
+        """Both generators, each run once with the falling-trip row's name at
+        ``falling_v`` on the sandbox's shared trip builder: in each of the
+        five trip requests -- the sign-off generator's one and the study's
+        four -- the JSON name, the ``.meas`` label and the hysteresis
+        operand move together, the old name is gone from the request and
+        nothing else in it changes; the other fifteen requests keep their
+        committed bytes."""
+        covered = set()
+        for script in (self.TRIP_GENERATOR, self.STARTUP_GENERATOR):
+            directory = pathlib.Path(script).parent.as_posix()
+            with self.subTest(generator=script):
+                tmp = _run_in_sandbox(self, script, self._rename_falling_trip)
+                written = sorted(
+                    path.relative_to(tmp).as_posix()
+                    for path in (tmp / directory).rglob("request-*.json")
+                )
+                self.assertEqual(written, _tracked_requests()[directory])
+                covered.update(rel for rel in written if rel in self.TRIP_REQUESTS)
+                moved = 0
+                for rel in written:
+                    with self.subTest(request=rel):
+                        regenerated = (tmp / rel).read_bytes()
+                        committed = (SIM / rel).read_bytes()
+                        if rel not in self.TRIP_REQUESTS:
+                            self.assertEqual(regenerated, committed)
+                            continue
+                        moved += 1
+                        self._assert_renamed_trip(regenerated, committed, rel)
+                self.assertGreater(moved, 0, f"{script} wrote no trip request")
+        self.assertEqual(covered, self.TRIP_REQUESTS)
+
+    def test_a_response_name_edit_moves_the_row_and_its_spice_label(self) -> None:
+        """The sign-off generator, run once with the response row's name at
+        ``out_low_s``: in ``request-response.json`` the JSON name and the
+        ``.meas`` label move together and the unit, the grading and
+        everything else in the request stay as committed; the trip request
+        and the two rail requests keep their committed bytes."""
+        directory = pathlib.Path(self.TRIP_GENERATOR).parent.as_posix()
+        tmp = _run_in_sandbox(self, self.TRIP_GENERATOR, self._rename_response)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / directory).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[directory])
+        moved = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                if rel != self.RESPONSE_REQUEST:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                moved += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                (row,) = request["measurements"]
+                (old,) = before["measurements"]
+                self.assertEqual(row["name"], self.RESPONSE_PATCHED)
+                self.assertTrue(
+                    row["spice"].startswith(f".meas tran {self.RESPONSE_PATCHED} "),
+                    f"{rel}: the row's name moved to {self.RESPONSE_PATCHED} but "
+                    f"its SPICE label did not: {row['spice']}",
+                )
+                self.assertEqual(
+                    row,
+                    {
+                        **old,
+                        "name": self.RESPONSE_PATCHED,
+                        "spice": old["spice"].replace(
+                            f".meas tran {self.RESPONSE_ROW} ",
+                            f".meas tran {self.RESPONSE_PATCHED} ",
+                            1,
+                        ),
+                    },
+                )
+                self.assertEqual(
+                    {**request, "measurements": before["measurements"]}, before
+                )
+        self.assertEqual(moved, 1)
+
+    def _assert_renamed_trip(self, regenerated: bytes, committed: bytes, rel: str) -> None:
+        """The one trip request under the edit: the old name's three
+        occurrences -- the JSON name, the ``.meas`` label and the hysteresis
+        operand -- are the new name's, and nothing else in the request
+        moves."""
+        self.assertEqual(committed.decode().count(self.ROW), 3, rel)
+        self.assertNotIn(self.PATCHED, committed.decode())
+        self.assertEqual(regenerated.decode().count(self.ROW), 0, rel)
+        self.assertEqual(regenerated.decode().count(self.PATCHED), 3, rel)
+        request = json.loads(regenerated)
+        before = json.loads(committed)
+        expected = [
+            {
+                **row,
+                "spice": row["spice"].replace(self.ROW, self.PATCHED),
+                **({"name": self.PATCHED} if row["name"] == self.ROW else {}),
+            }
+            for row in before["measurements"]
+        ]
+        self.assertEqual(request["measurements"], expected)
+        self.assertEqual({**request, "measurements": before["measurements"]}, before)
+
+    def _rename_falling_trip(self, tmp: pathlib.Path) -> None:
+        """The edit, appended to the sandbox's ``harness/klt_uvlo.py`` as
+        #836's and #840's edits are to their copies: the builder reads the
+        name off its module when it runs."""
+        module = tmp / "harness" / "klt_uvlo.py"
+        module.write_text(module.read_text() + f"\nFALLING_TRIP_NAME = {self.PATCHED!r}\n")
+
+    def _rename_response(self, tmp: pathlib.Path) -> None:
+        """The name is an argument of ``response()``, so there is no module
+        name to rebind: the edit is applied by value, the name's one quoted
+        literal in the sandbox script."""
+        script = tmp / self.TRIP_GENERATOR
+        script.write_text(
+            script.read_text().replace(
+                f'"{self.RESPONSE_ROW}"', f'"{self.RESPONSE_PATCHED}"', 1
+            )
+        )
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):

@@ -584,14 +584,15 @@ Some sign-off rows are restated as `klt sim` requests -- JSON documents, graded
 by `klt signoff` rather than by this harness -- and the deterministic scripts
 that write the committed `request-*.json` files live under
 `sim/<experiment-slug>/klt/`. Those scripts are *not* harness testbenches and do
-not go through `run_corners.py`; but two parts of what they emit are the same
-facts the harness already holds, so they are defined here once instead of being
-hand-typed per generator (issue #441):
+not go through `run_corners.py`; but parts of what they emit are the same across
+testbenches, so they are defined here once instead of being hand-typed per
+generator (issue #441):
 
 | Name | What |
 |---|---|
 | `process_entries(names=None)` | The request's `corners.process` array, built from `corners.CORNERS[name].sections`. Defaults to `CORNER_SETS["mos"]` (tt/ff/ss/fs/sf), so the five-way `.lib`-section bundle has one definition rather than one per generator. |
 | `envelope(netlist, corners, analysis, measurements)` | A whole request: the four testbench-specific fields wrapped in the `engine` / `models` / `batch` / `options` envelope every request in this repo carries identically. |
+| `measurement(name, command, unit, limits=None, spec_row=None, on_unreached=None)` | One `.meas tran` measurement row whose JSON `name` is its own SPICE label, typed once (issue #1007; the UVLO startup, trip and response rows build on it since issue #1016). A row another one's expression reads by name — the trip request's hysteresis — takes those operands from the same names. |
 
 Stdlib-only and import-cheap by design — it imports only `corners.py`, so the
 generators still run on the PDK-free CI runner. The committed request bytes are
