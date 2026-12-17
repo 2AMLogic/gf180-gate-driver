@@ -85,10 +85,10 @@ ratio's `let` quotient moves the requests, that a quotient the request
 cannot restate is refused before a write, and that the committed envelopes
 cover the 60-point grid exactly once per DUT.
 """
-import ast
 import json
 import re
 import sys
+from collections import deque
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -116,9 +116,13 @@ CARDS = (
     ("drv", "vdrv_now", "FIND"),
 )
 
+LABEL = re.compile(r"[a-z_][a-z_0-9]*", re.IGNORECASE | re.ASCII)
+MAX_TOKEN = re.compile(LABEL.pattern + r"|[^ \t]", LABEL.flags)
+LET_TARGET = re.compile(r"\s*let\s+(" + LABEL.pattern + r")\s*(?:=|\[)", LABEL.flags)
 
-def let_expression(tb, name):
-    """The expression the manifest's one ``let <name>`` command defines.
+
+def let_definition(tb, name):
+    """The position and expression of the manifest's one ``let <name>`` command.
 
     ``analyses`` is the control block the harness renders into every local
     deck. Exactly one ``let <name>`` must stand in it, with a non-empty
@@ -126,19 +130,20 @@ def let_expression(tb, name):
     two, or with nothing on the right of the ``=``, nothing would say which
     formula the request should carry.
     """
-    expressions = []
-    for command in tb["analyses"]:
+    definitions = []
+    for index, command in enumerate(tb["analyses"]):
         lhs, _, rhs = command.partition("=")
         if lhs.lower().split() == ["let", name]:
-            expressions.append(rhs.strip())
-    if len(expressions) != 1:
+            definitions.append((index, rhs.strip()))
+    if len(definitions) != 1:
         raise SystemExit(
             f"tb.json analyses must define `let {name}` exactly once, "
-            f"found {len(expressions)}"
+            f"found {len(definitions)}"
         )
-    if not expressions[0]:
+    index, expression = definitions[0]
+    if not expression:
         raise SystemExit(f"tb.json `let {name}` has an empty expression")
-    return expressions[0]
+    return index, expression
 
 
 def sample_ratio(tb, name):
@@ -154,12 +159,12 @@ def sample_ratio(tb, name):
     same two samples, each under the name the step samples it as
     (:data:`CARDS`: ``vout_hi_abs`` is ``hi``, ``vdrv_now`` is ``drv``).
     Only this shape translates: the definition must stand exactly once
-    (:func:`let_expression`), both operands must be samples the step takes,
+    (:func:`let_definition`), both operands must be samples the step takes,
     and nothing else may enter the formula -- any other shape fails
     generation rather than leave the request dividing something the harness
     does not.
     """
-    expression = let_expression(tb, name)
+    _, expression = let_definition(tb, name)
     numerator, slash, denominator = expression.partition("/")
     if not slash:
         raise SystemExit(
@@ -213,6 +218,101 @@ def manifest():
     return tb
 
 
+def translate_max(name, expression, resolve):
+    """Parse labels, grouping parentheses and binary max calls, consuming every token."""
+    tokens = deque(MAX_TOKEN.findall(expression))
+    invalid = SystemExit(
+        f"tb.json `let {name}` does not parse as a label or two-argument "
+        f"`max(...)` expression: `{expression}`"
+    )
+
+    def expect(token):
+        if not tokens or tokens.popleft() != token:
+            raise invalid
+
+    def term():
+        if not tokens:
+            raise invalid
+        token = tokens.popleft()
+        if token == "(":
+            result = term()
+            expect(")")
+            return result
+        if not LABEL.fullmatch(token):
+            raise invalid
+        if not tokens or tokens[0] != "(":
+            return resolve(token)
+        if token.lower() != "max":
+            raise invalid
+        expect("(")
+        first = term()
+        expect(",")
+        second = term()
+        expect(")")
+        return f"max({first},{second})"
+
+    result = term()
+    if tokens:
+        raise invalid
+    return result
+
+
+def aggregate_max(tb, column, waveforms):
+    """Translate the aggregate using the measurements in scope at its ``let``."""
+    name = tb["measure"][column]
+    position, expression = let_definition(tb, name)
+    prior = [
+        line for entry in tb["analyses"][:position] for line in entry.splitlines()
+    ]
+    measurements = {}
+    for index, command in enumerate(prior):
+        words = command.lower().split()
+        if len(words) >= 3 and words[0] == "meas":
+            measurements.setdefault(words[2], []).append((index, words))
+
+    def resolve(label):
+        key = label.lower()
+        context = f"tb.json `let {name}` names `{label}`"
+        named = measurements.get(key, [])
+        if len(named) != 1:
+            raise SystemExit(
+                f"{context}, which must have exactly one prior `meas` command, "
+                f"found {len(named)}"
+            )
+        index, words = named[0]
+        if (
+            len(words) != 5
+            or words[1] != "tran"
+            or words[3] != "max"
+            or words[4] not in waveforms
+        ):
+            raise SystemExit(
+                f"{context}, which must have an unwindowed `meas tran {label} "
+                f"max <waveform>` over a `wave` intermediate, found `{prior[index]}`"
+            )
+
+        # The measurement must still be the source of the value when the let
+        # runs. Cross ordinary writes to other vectors, but fail closed on a
+        # command whose effect on this operand we cannot establish.
+        for command in prior[index + 1:]:
+            parts = command.lower().split()
+            if not parts or command.lstrip().startswith("*"):
+                continue
+            if parts[0] in ("echo", "print"):
+                continue
+            if len(parts) >= 3 and parts[0] == "meas" and LABEL.fullmatch(parts[2]):
+                continue  # duplicate measurements were checked above
+            target = LET_TARGET.match(command)
+            if target and target[1].lower() != key:
+                continue
+            raise SystemExit(
+                f"{context}, whose measured value cannot be used after `{command}`"
+            )
+        return words[4]
+
+    return translate_max(name, expression, resolve)
+
+
 def step_measurements(tb):
     """The `wave` step's own measurements, over the manifest's one `tran` solve.
 
@@ -228,73 +328,8 @@ def step_measurements(tb):
     """
 
     def waveform_max(name):
-        return f"vecmax({let_expression(tb, name)})"
-
-    def aggregate_max(column, waveforms):
-        """The ``let`` that ``measure`` aliases ``column`` to, translated.
-
-        The manifest grades the column over ``.meas`` results -- ``mq1`` is
-        ``meas tran mq1 max dq1`` -- and the step reports that same maximum
-        as its ``dq1`` intermediate. Each label must have exactly one
-        measurement command, an unwindowed transient MAX over one of
-        ``waveforms``. The lookup ignores case and the emitted expression
-        uses the canonical names of the intermediates.
-        """
-        name = tb["measure"][column]
-        expression = let_expression(tb, name)
-        try:
-            tree = ast.parse(expression, mode="eval").body
-        except SyntaxError:
-            raise SystemExit(
-                f"tb.json `let {name}` must be two-argument `max(...)` calls "
-                f"nested over transient MAX results; `{expression}` does not "
-                "parse"
-            ) from None
-
-        def translate(node):
-            if isinstance(node, ast.Name):
-                label = node.id.lower()
-                # ngspice can overwrite the result even with another analysis
-                # spelling (such as `meas tr`), a different kind or a window.
-                named = [
-                    words for words in commands
-                    if len(words) >= 3 and words[0] == "meas" and words[2] == label
-                ]
-                if len(named) != 1:
-                    raise SystemExit(
-                        f"tb.json `let {name}` names `{node.id}`, which must "
-                        f"have exactly one `meas` command, found {len(named)}"
-                    )
-                command = named[0]
-                if (
-                    len(command) != 5
-                    or command[1] != "tran"
-                    or command[3] != "max"
-                    or command[4] not in waveforms
-                ):
-                    raise SystemExit(
-                        f"tb.json `let {name}` names `{node.id}`, which must "
-                        f"have an unwindowed `meas tran {node.id} max <waveform>` "
-                        "over a `wave` intermediate, "
-                        f"found `{' '.join(command)}`"
-                    )
-                return command[4]
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id.lower() == "max"
-                and len(node.args) == 2
-                and not node.keywords
-            ):
-                first, second = (translate(arg) for arg in node.args)
-                return f"max({first},{second})"
-            raise SystemExit(
-                f"tb.json `let {name}` must be two-argument `max(...)` calls "
-                f"nested over transient MAX results; `{ast.unparse(node)}` is "
-                "not one"
-            )
-
-        return translate(tree)
+        _, expression = let_definition(tb, name)
+        return f"vecmax({expression})"
 
     def peak_max(name):
         label = tb["measure"][name]
@@ -318,7 +353,6 @@ def step_measurements(tb):
     thin_oxide = ("dq1", "dq2", "dq3", "dq4", "dq5", "dq6")
     mim_legs = ("dvc1", "dvc2", "dvc3", "dvc4")
     waveforms = thin_oxide + mim_legs
-    commands = [command.lower().split() for command in tb["analyses"]]
     intermediates = [
         {"name": name, "expr": waveform_max(name), "intermediate": True}
         for name in waveforms
@@ -327,9 +361,9 @@ def step_measurements(tb):
         # max()/min() are the two-argument control-language forms; a plain
         # max(x) over a vector is vecmax(x) (klt sim docs, "Functions expr
         # does not have").
-        expr("vgate_thinox_max", aggregate_max("vgate_thinox_max", waveforms)),
+        expr("vgate_thinox_max", aggregate_max(tb, "vgate_thinox_max", waveforms)),
         *(expr(name, peak_max(name)) for name in ("vna_peak", "vnb_peak")),
-        expr("vccomp_dev_max", aggregate_max("vccomp_dev_max", waveforms)),
+        expr("vccomp_dev_max", aggregate_max(tb, "vccomp_dev_max", waveforms)),
         expr("vccomp_stack_max", waveform_max("dvcstack")),
         *(
             spice(name, meas_card(tb, name, label, kind))

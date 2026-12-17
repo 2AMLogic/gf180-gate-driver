@@ -8636,12 +8636,12 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             (
                 "naming another function",
                 ((vccomp, ["let vccomp_dev = min(mvc1,mvc2)"]),),
-                ("vccomp_dev", "`min(mvc1, mvc2)`"),
+                ("vccomp_dev", "`min(mvc1,mvc2)`"),
             ),
             (
                 "giving max three operands",
                 ((vccomp, ["let vccomp_dev = max(mvc1,mvc2,mvc3)"]),),
-                ("vccomp_dev", "`max(mvc1, mvc2, mvc3)`"),
+                ("vccomp_dev", "`max(mvc1,mvc2,mvc3)`"),
             ),
             (
                 "adding two results",
@@ -8652,6 +8652,56 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 "not parsing",
                 ((thinox, ["let thinox_worst = max(max(mq1,mq2)"]),),
                 ("thinox_worst", "does not parse"),
+            ),
+            (
+                "reassigning a thin-oxide operand before use",
+                ((thinox, ["let mq1 = 7", thinox]),),
+                ("thinox_worst", "mq1", "let mq1 = 7"),
+            ),
+            (
+                "reassigning a MiM operand before use",
+                ((vccomp, ["LET MVC1=7", vccomp]),),
+                ("vccomp_dev", "mvc1", "LET MVC1=7"),
+            ),
+            (
+                "reassigning an element of the measured result",
+                ((thinox, ["let mq1[0] = 7", thinox]),),
+                ("thinox_worst", "mq1", "let mq1[0] = 7"),
+            ),
+            (
+                "reassigning an operand on a second control line",
+                ((vccomp, ["echo measured\nlet mvc1 = 7", vccomp]),),
+                ("vccomp_dev", "mvc1", "let mvc1 = 7"),
+            ),
+            (
+                "moving a thin-oxide measurement past its aggregate",
+                ((mq1, []), (thinox, [thinox, mq1])),
+                ("thinox_worst", "mq1", "found 0"),
+            ),
+            (
+                "moving a MiM measurement past its aggregate",
+                ((mvc1, []), (vccomp, [vccomp, mvc1])),
+                ("vccomp_dev", "mvc1", "found 0"),
+            ),
+            (
+                "leaving a trailing comma in the outer max",
+                ((thinox, [thinox[:-1] + ",)"]),),
+                ("thinox_worst", "does not parse"),
+            ),
+            (
+                "leaving a trailing comma in a nested max",
+                ((vccomp, [vccomp.replace("mvc2)", "mvc2,)")]),),
+                ("vccomp_dev", "does not parse"),
+            ),
+            (
+                "appending a Python comment to the thin-oxide expression",
+                ((thinox, [thinox + " # stale"]),),
+                ("thinox_worst", "does not parse"),
+            ),
+            (
+                "appending a Python comment to the MiM expression",
+                ((vccomp, [vccomp + " # stale"]),),
+                ("vccomp_dev", "does not parse"),
             ),
             (
                 "naming a label MAXed over two waveforms",
@@ -8701,18 +8751,33 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 for path in paths:
                     self.assertEqual(path.read_bytes(), b"previous request", path)
 
-    def test_aggregate_casing_preserves_both_requests(self) -> None:
+    def test_aggregate_reads_its_operands_at_the_let(self) -> None:
         thinox = self.AGGREGATES[0][2]
         mq1 = "meas tran mq1 max dq1"
-        for command, changed_case in (
+
+        def edit(tb):
+            self._restated(tb, mq1, ["let mq1 = 7", mq1])
+            self._restated(tb, thinox, [thinox, "let mq1 = 7", "meas tran mq1 min dq1"])
+
+        _, sim = self._sandbox((self.SLUG, edit))
+        self._generate_ok(sim, self.GENERATOR)
+        for dut in self.DUTS:
+            path = self.KLT + f"/request-{dut}.json"
+            self.assertEqual((sim / path).read_bytes(), (SIM / path).read_bytes())
+
+    def test_aggregate_spelling_preserves_both_requests(self) -> None:
+        thinox = self.AGGREGATES[0][2]
+        mq1 = "meas tran mq1 max dq1"
+        for command, spelling in (
             (mq1, "meas tran MQ1 max dq1"),
             (mq1, "meas tran mq1 max DQ1"),
             (thinox, thinox.replace("mq1", "MQ1")),
             (thinox, thinox.replace("max", "MAX")),
+            (thinox, thinox.replace("max(mq1,mq2)", "max ( (mq1), mq2 )")),
             ("meas tran mvc1 max dvc1", "MEAS TRAN MVC1 MAX DVC1"),
         ):
-            with self.subTest(command=changed_case):
-                edit = partial(self._restated, command=command, lines=[changed_case])
+            with self.subTest(command=spelling):
+                edit = partial(self._restated, command=command, lines=[spelling])
                 _, sim = self._sandbox((self.SLUG, edit))
                 self._generate_ok(sim, self.GENERATOR)
                 for dut in self.DUTS:
