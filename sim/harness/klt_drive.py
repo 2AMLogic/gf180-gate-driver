@@ -498,10 +498,25 @@ def write_requests(out_dir, tb, extra_measurements=()):
     testbench. The ``extra_measurements`` follow the base rows and are
     graded from that same manifest: the with-uvlo CLI's three UVLO probes,
     its own manifest's FIND commands (:func:`uvlo_probes`).
+
+    One request is built per tier, not per file (issue #1031). Within a
+    tier the RC and no-RC requests differ only in the top-level ``netlist``
+    path, so the two no-RC requests -- nominal, then stretch -- are built
+    and written first, and each RC request is its tier's request with that
+    path replaced in a shallow copy. The copy shares its nested fields with
+    its no-RC twin, which is safe here: :func:`klt_request.write_request`
+    only serializes what it is handed, and neither request leaves this
+    function. Until #1031 the builder ran once per file, so an RC request
+    was assembled a second time from the same manifest, corner grid,
+    transient command and bounds and matched its no-RC twin only because
+    nothing changed between the two calls. The write order is unchanged:
+    request-nominal.json, request-stretch.json, request-nominal-rc.json,
+    request-stretch-rc.json.
     """
-    for body, suffix in (("body.spice", ""), ("body-rc.spice", "-rc")):
-        for tier in ("nominal", "stretch"):
-            name = f"request-{tier}{suffix}.json"
-            write_request(
-                out_dir / name, request(body, tb, tier == "stretch", extra_measurements)
-            )
+    built = {}
+    for tier in ("nominal", "stretch"):
+        built[tier] = request("body.spice", tb, tier == "stretch", extra_measurements)
+        write_request(out_dir / f"request-{tier}.json", built[tier])
+    for tier in ("nominal", "stretch"):
+        rc = {**built[tier], "netlist": "body-rc.spice"}
+        write_request(out_dir / f"request-{tier}-rc.json", rc)

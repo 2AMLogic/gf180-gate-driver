@@ -937,6 +937,19 @@ written, which the file-set comparison reports as committed but no longer
 written, and the fifteen requests it does write keep their bytes. The four
 trip requests keep their explicit names.
 
+Issue #1031 built the post-layout drive requests once per voltage tier.
+``write_requests`` called ``harness.klt_drive.request`` once per file, so
+within a tier the RC and no-RC requests -- identical but for the top-level
+``netlist`` path -- were each assembled from the same manifest, corner grid,
+transient command and bounds, and agreed only because nothing changed
+between the two calls. The writer now builds and writes the two no-RC
+requests, nominal then stretch, and derives each RC request from its tier's
+request by replacing that path in a shallow copy, which the shared JSON
+writer may serialize because it only reads what it is handed.
+``PostlayoutDriveClisBuildEachTierOnce`` loads each CLI with the builder and
+the JSON writer recording, and reads two builds per run -- the no-RC body at
+each tier -- and the four files, in their order and byte for byte, off it.
+
 Issue #1046 did the same for the oxide-safety requests' two checked maxima,
 which ``level-shifter-oxide-safety-postlayout/klt/gen_requests.py`` still
 spelled out after #1001 moved their ten operands onto the manifest's
@@ -6623,6 +6636,119 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
                             f"{slug}/klt/{name}: must be the first revision "
                             "throughout -- probes, sweep duration and bounds "
                             "alike",
+                        )
+
+
+class PostlayoutDriveClisBuildEachTierOnce(unittest.TestCase):
+    """Each post-layout drive CLI builds one request per voltage tier (#1031).
+
+    ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds every committed
+    request to ``harness.klt_drive.request`` over its body, and
+    ``PostlayoutDriveClisReadTheirManifestOnce`` counts the manifest reads
+    -- but none of them says how many times one run builds a request. Until
+    #1031 ``write_requests`` called the builder once per file, so within a
+    tier the RC and no-RC requests, identical but for the top-level
+    ``netlist`` path, were each assembled from the same manifest, corner
+    grid, transient command and bounds: aligned only because nothing changed
+    between the two calls. The writer now builds the two no-RC requests and
+    derives each RC request from its tier's request by replacing that path
+    in a shallow copy, which the shared JSON writer may serialize because it
+    only reads what it is handed.
+
+    Each CLI is loaded with the builder and the JSON writer of the harness
+    module replaced by recorders that call the real ones, and the builds
+    and the writes are read back off that one run: two builds, the no-RC
+    body at each tier, and the four files written in their order, byte for
+    byte the committed requests.
+    """
+
+    DRIVE = "gate-driver-core-drive-postlayout"
+    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
+    #: The writer's order, each file with the body its request names: the
+    #: two no-RC requests, then the RC pair derived from them.
+    WRITTEN = (
+        ("request-nominal.json", "body.spice"),
+        ("request-stretch.json", "body.spice"),
+        ("request-nominal-rc.json", "body-rc.spice"),
+        ("request-stretch-rc.json", "body-rc.spice"),
+    )
+
+    def _generate(self, slug: str) -> tuple[pathlib.Path, list, list]:
+        """Run ``slug``'s CLI in-process with the writer's builder and JSON
+        writer recording; return the ``klt/`` written to, the builds and the
+        writes.
+
+        The sandbox holds the CLI's script and the committed
+        ``testbench/tb.json`` at their real relative paths, so the CLI,
+        loaded from there, writes into the sandbox's ``klt/``.
+        ``harness.klt_drive.request`` -- the one builder every request goes
+        through -- and ``write_request`` are replaced for the CLI's run by
+        recorders that note each call and pass it on: each build as its
+        ``(netlist, stretch)``, each write as its ``(file name, netlist)``.
+        """
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        klt = pathlib.Path(tmpdir.name) / slug / "klt"
+        tb_path = klt.parent / "testbench" / "tb.json"
+        tb_path.parent.mkdir(parents=True)
+        shutil.copy2(SIM / slug / "testbench" / "tb.json", tb_path)
+        klt.mkdir()
+        shutil.copy2(
+            SIM / slug / "klt" / "gen_requests.py", klt / "gen_requests.py"
+        )
+
+        klt_drive = _load_harness_klt_drive()
+        build, write = klt_drive.request, klt_drive.write_request
+        built, written = [], []
+
+        def recording_request(netlist, tb, stretch, extra_measurements=()):
+            built.append((netlist, stretch))
+            return build(netlist, tb, stretch, extra_measurements)
+
+        def recording_write(path, request):
+            written.append((path.name, request["netlist"]))
+            write(path, request)
+
+        with mock.patch.object(
+            klt_drive, "request", recording_request
+        ), mock.patch.object(klt_drive, "write_request", recording_write):
+            cli = _load_by_path(
+                klt / "gen_requests.py", "postlayout_drive_gen_for_test"
+            )
+            cli.main()
+        return cli.HERE, built, written
+
+    def test_each_cli_builds_once_per_tier_and_writes_the_four_files_in_order(
+        self,
+    ) -> None:
+        """Two builds per run, the no-RC body at each tier, then the four
+        committed requests in the writer's order, both CLIs."""
+        for slug in (self.DRIVE, self.UVLO):
+            with self.subTest(facet=slug):
+                klt, built, written = self._generate(slug)
+                self.assertEqual(
+                    built,
+                    [("body.spice", False), ("body.spice", True)],
+                    f"{slug} must build one request per tier, over the no-RC "
+                    "body: nominal, then stretch. An RC request is its "
+                    "tier's request with the netlist path replaced, not a "
+                    "second assembly of the same manifest, grid, transient "
+                    "command and bounds",
+                )
+                self.assertEqual(
+                    written,
+                    list(self.WRITTEN),
+                    f"{slug} must write the two no-RC requests, then the RC "
+                    "pair derived from them, each over the body its name "
+                    "says",
+                )
+                for name, _ in self.WRITTEN:
+                    with self.subTest(request=f"{slug}/klt/{name}"):
+                        self.assertEqual(
+                            (klt / name).read_bytes(),
+                            (SIM / slug / "klt" / name).read_bytes(),
+                            "the once-per-tier writer must reproduce the "
+                            "committed request byte for byte",
                         )
 
 
