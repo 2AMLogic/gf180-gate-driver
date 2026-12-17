@@ -580,13 +580,9 @@ def _analyze_cases(
 
 def _fmt_timing_cell(timing: dict[str, dict[str, Any]]) -> str:
     parts = []
-    for name, label in (
-        ("trise_s", "trise"),
-        ("tfall_s", "tfall"),
-        ("tpdlh_s", "tpdlh"),
-        ("tpdhl_s", "tpdhl"),
-    ):
+    for name in TIMING_ROWS:
         row = timing[name]
+        label = name.removesuffix("_s")
         if row["value"] is None:
             parts.append(f"{label}=absent ({row['status']})")
         else:
