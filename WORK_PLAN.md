@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-17T00:57:59Z (snapshot; compare against live labels)_
+_Generated: 2026-12-17T03:59:33Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -41,27 +41,17 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1006**: Remove SPICE stop-time parsing from the standalone UVLO triangle
-- **#1014**: Read the oxide-safety peak probes from the testbench manifest
-- **#1020**: Read post-layout drive voltage extrema from their testbench manifests
-- **#1022**: Share the LVS comparison between the runner and its negative control
-- **#1024**: Share the UVLO brownout request comparison across timing regressions
-- **#1026**: Share the standalone UVLO OUT load values with its simulation record
-- **#1027**: Stage attribution parity inputs once
-- **#1031**: Build post-layout drive requests once per voltage tier
-- **#1032**: Use one name for each fleet drive timing measurement
-- **#1034**: Derive UVLO startup request filenames from their SPICE decks
+- **#1067**: Share the generated-request comparison across UVLO startup timing tests
+- **#1076**: Reuse untouched cold-lockout replay fixtures when renaming a measurement
+- **#1077**: Reuse the edited-manifest fixture for the oxide-safety measure-map guard
+- **#1078**: Share active SPICE include lookup between PEX and attribution
+- **#1080**: Check the UVLO load and DUT placement in one deck render
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
-- **#1010**: refactor(sim): format the UVLO trip tran arguments from shared numbers
-- **#1029**: test(sim): stage the attribution parity inputs once
-- **#1033**: refactor(sim): derive drive timing SPICE labels from measurement names
-- **#1035**: test(sim): give the UVLO brownout regressions one sandbox fixture
-- **#1037**: refactor(sim): build post-layout drive requests once per tier
 
 ## Approved (Awaiting Merge)
 
@@ -69,9 +59,8 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 - **#965**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
 - **#997**: Bump Repo Skills 0.27.3 -> 0.29.20 *(held: champion merge-risk hold)*
-- **#1017**: fix(sim): read oxide-safety peak probes from the manifest — closes #1014
-- **#1023**: fix(sim): read post-layout drive voltage extrema from the manifest — closes #1020
-- **#1028**: refactor(layout): share the LVS comparison between runner and control — closes #1022
+- **#1070**: refactor(sim): share the edited-run request comparison across startup timing tests — closes #1067
+- **#1079**: test(sim): reuse untouched inputs in cold-lockout rename test — closes #1076
 
 ## Proposed
 
@@ -92,7 +81,7 @@ Issues carrying `loom:curated`.
 - **#969**: Skip the discarded SPICE file in post-layout RC extraction *(hermit)* *(held)*
 - **#981**: Check UVLO rail and response supply axes in committed requests *(hermit)* *(held)*
 - **#998**: Use one evidence-compatible formatter for device corner IDs *(hermit)* *(held)*
-- **#1036**: Centralize sandbox request-path listings *(hermit)*
+- **#1043**: Run UVLO measurement rename checks once per generator *(hermit)* *(held)*
 
 ## Epics
 
@@ -106,10 +95,10 @@ _None._
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 10 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 6 |
-| Approved PRs awaiting merge | 5 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 4 |
 | Curated | 1 |
 | Architect / Hermit proposals | 12 |
 | Active epics | 0 |
