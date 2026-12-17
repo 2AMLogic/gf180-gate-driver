@@ -8603,22 +8603,24 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         such results, fails generation before either request is written."""
         thinox = self.AGGREGATES[0][2]
         vccomp = self.AGGREGATES[1][2]
+        mq1 = "meas tran mq1 max dq1"
+        mvc1 = "meas tran mvc1 max dvc1"
         stack = "meas tran vccomp_stack max dvcstack"
         for case, edits, expected in (
             (
                 "naming an unknown result label",
                 ((thinox, ["let thinox_worst = max(max(mq1,mq2),mq7)"]),),
-                ("thinox_worst", "names `mq7`"),
+                ("thinox_worst", "names `mq7`", "found 0"),
             ),
             (
                 "naming a result over a waveform that is no intermediate",
                 ((vccomp, ["let vccomp_dev = max(max(mvc1,mvc2),vccomp_stack)"]),),
-                ("vccomp_dev", "names `vccomp_stack`"),
+                ("vccomp_dev", "names `vccomp_stack`", "over a `wave` intermediate"),
             ),
             (
                 "naming a label with no MAX behind it",
                 (("meas tran mq1 max dq1", ["meas tran mq1 min dq1"]),),
-                ("thinox_worst", "names `mq1`"),
+                ("thinox_worst", "names `mq1`", "unwindowed `meas tran mq1 max"),
             ),
             (
                 "naming a label with a windowed MAX behind it",
@@ -8628,7 +8630,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                         ["meas tran mvc1 max dvc1 from=10n to=50n"],
                     ),
                 ),
-                ("vccomp_dev", "names `mvc1`"),
+                ("vccomp_dev", "names `mvc1`", "unwindowed `meas tran mvc1 max"),
             ),
             (
                 "naming another function",
@@ -8653,7 +8655,27 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             (
                 "naming a label MAXed over two waveforms",
                 ((stack, [stack, "meas tran mvc1 max dvc2"]),),
-                ("mvc1", "both dvc1 and dvc2"),
+                ("vccomp_dev", "names `mvc1`", "found 2"),
+            ),
+            (
+                "naming a MAX label shadowed by a MIN with different case",
+                ((mq1, [mq1, "meas tran MQ1 min dq1"]),),
+                ("thinox_worst", "names `mq1`", "found 2"),
+            ),
+            (
+                "naming a MAX label shadowed by a windowed MAX",
+                ((mvc1, [mvc1, "meas tran mvc1 max dvc1 from=10n to=50n"]),),
+                ("vccomp_dev", "names `mvc1`", "found 2"),
+            ),
+            (
+                "naming a MAX label declared twice with the same waveform",
+                ((mq1, [mq1, mq1]),),
+                ("thinox_worst", "names `mq1`", "found 2"),
+            ),
+            (
+                "naming a MAX label shadowed by an abbreviated analysis",
+                ((mq1, [mq1, "meas tr mq1 min dq1"]),),
+                ("thinox_worst", "names `mq1`", "found 2"),
             ),
         ):
             with self.subTest(case=case):
@@ -8677,6 +8699,27 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     self.assertIn(fragment, proc.stderr)
                 for path in paths:
                     self.assertEqual(path.read_bytes(), b"previous request", path)
+
+    def test_aggregate_casing_preserves_both_requests(self) -> None:
+        thinox = self.AGGREGATES[0][2]
+        mq1 = "meas tran mq1 max dq1"
+        for command, changed_case in (
+            (mq1, "meas tran MQ1 max dq1"),
+            (mq1, "meas tran mq1 max DQ1"),
+            (thinox, thinox.replace("mq1", "MQ1")),
+            (thinox, thinox.replace("max", "MAX")),
+            ("meas tran mvc1 max dvc1", "MEAS TRAN MVC1 MAX DVC1"),
+        ):
+            with self.subTest(command=changed_case):
+                edit = partial(self._restated, command=command, lines=[changed_case])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    with self.subTest(request=dut):
+                        request = self.KLT + f"/request-{dut}.json"
+                        self.assertEqual(
+                            (sim / request).read_bytes(), (SIM / request).read_bytes()
+                        )
 
     def test_an_edited_quotient_moves_its_own_column_alone(self) -> None:
         """The issue's reproduction: a ratio's ``let`` edited alone moves that

@@ -235,31 +235,13 @@ def step_measurements(tb):
 
         The manifest grades the column over ``.meas`` results -- ``mq1`` is
         ``meas tran mq1 max dq1`` -- and the step reports that same maximum
-        as its ``dq1`` intermediate, so each result label the ``let`` names
-        becomes that intermediate and nothing else of it changes. A label
-        with no unwindowed transient MAX over one of ``waveforms`` behind
-        it, or an expression that is not two-argument ``max`` calls nested
-        over such labels, fails generation: the requests would otherwise
-        grade a reduction the local sweep does not.
+        as its ``dq1`` intermediate. Each label must have exactly one
+        measurement command, an unwindowed transient MAX over one of
+        ``waveforms``. The lookup ignores case and the emitted expression
+        uses the canonical names of the intermediates.
         """
         name = tb["measure"][column]
         expression = let_expression(tb, name)
-        maxima = {}
-        for command in tb["analyses"]:
-            words = command.split()
-            if len(words) != 5 or words[4] not in waveforms:
-                continue
-            lowered = [word.lower() for word in words]
-            if lowered[:2] != ["meas", "tran"] or lowered[3] != "max":
-                continue
-            label, waveform = words[2], words[4]
-            if label in maxima and maxima[label] != waveform:
-                raise SystemExit(
-                    f"tb.json analyses take `meas tran {label} MAX` over "
-                    f"both {maxima[label]} and {waveform}; the requests "
-                    "cannot say which"
-                )
-            maxima[label] = waveform
         try:
             tree = ast.parse(expression, mode="eval").body
         except SyntaxError:
@@ -271,18 +253,36 @@ def step_measurements(tb):
 
         def translate(node):
             if isinstance(node, ast.Name):
-                if node.id not in maxima:
+                label = node.id.lower()
+                # ngspice can overwrite the result even with another analysis
+                # spelling (such as `meas tr`), a different kind or a window.
+                named = [
+                    words for words in commands
+                    if len(words) >= 3 and words[0] == "meas" and words[2] == label
+                ]
+                if len(named) != 1:
                     raise SystemExit(
-                        f"tb.json `let {name}` names `{node.id}`, which no "
-                        f"unwindowed `meas tran {node.id} max <waveform>` "
-                        f"command takes over a `wave` intermediate (labels "
-                        f"that do: {', '.join(maxima) or 'none'})"
+                        f"tb.json `let {name}` names `{node.id}`, which must "
+                        f"have exactly one `meas` command, found {len(named)}"
                     )
-                return maxima[node.id]
+                command = named[0]
+                if (
+                    len(command) != 5
+                    or command[1] != "tran"
+                    or command[3] != "max"
+                    or command[4] not in waveforms
+                ):
+                    raise SystemExit(
+                        f"tb.json `let {name}` names `{node.id}`, which must "
+                        f"have an unwindowed `meas tran {node.id} max <waveform>` "
+                        "over a `wave` intermediate, "
+                        f"found `{' '.join(command)}`"
+                    )
+                return command[4]
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
-                and node.func.id == "max"
+                and node.func.id.lower() == "max"
                 and len(node.args) == 2
                 and not node.keywords
             ):
@@ -318,6 +318,7 @@ def step_measurements(tb):
     thin_oxide = ("dq1", "dq2", "dq3", "dq4", "dq5", "dq6")
     mim_legs = ("dvc1", "dvc2", "dvc3", "dvc4")
     waveforms = thin_oxide + mim_legs
+    commands = [command.lower().split() for command in tb["analyses"]]
     intermediates = [
         {"name": name, "expr": waveform_max(name), "intermediate": True}
         for name in waveforms
