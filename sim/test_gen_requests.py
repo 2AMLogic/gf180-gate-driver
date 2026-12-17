@@ -1059,6 +1059,29 @@ def _tracked_requests() -> dict[str, list[str]]:
     return {directory: sorted(files) for directory, files in tracked.items()}
 
 
+def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
+    """The ``request-*.json`` files staged under ``root``, in sorted order.
+
+    Issue #1036: the glob, the relative path and the ordering were typed out
+    by every listing, so which files count as generated requests had a
+    place to change per test. ``root`` is a staged ``sim/`` tree and
+    ``directory``, relative to it, scopes the search -- the key
+    ``_tracked_requests`` files a generator's committed requests under, so
+    the same string names what is tracked and scopes what was written. Given,
+    only that directory is searched; omitted, the whole tree is. Each path
+    comes back relative to ``root`` in posix form, so it reads the staged
+    copy and the committed file alike. The listing only -- which files a
+    caller holds them to, what it says when they differ, and how wide it
+    searches stay the caller's: the byte comparison scans the whole tree to
+    catch a stray request, an edited-input test its generator's directory,
+    and a refusal test the facet whose generator it refuses.
+    """
+    return sorted(
+        path.relative_to(root).as_posix()
+        for path in (root / directory).rglob("request-*.json")
+    )
+
+
 def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
     """Mirror the parts of ``sim/`` the named generators need into ``tmp``.
 
@@ -1413,10 +1436,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             with self.subTest(generator=script_rel):
                 tmp = _run_in_sandbox(self, script_rel)
                 outputs = tracked.get(directory, [])
-                written = {
-                    path.relative_to(tmp).as_posix()
-                    for path in tmp.rglob("request-*.json")
-                }
+                written = set(_written_requests(tmp))
                 self.assertEqual(
                     written,
                     set(outputs),
@@ -1940,9 +1960,7 @@ class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
 
         tmp = _run_in_sandbox(self, generator, append_typ)
 
-        written = sorted(
-            path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, directory)
         self.assertEqual(written, _tracked_requests()[directory])
 
         old_trig = f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1"
@@ -2483,10 +2501,7 @@ print(json.dumps(
                     0,
                     f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}",
                 )
-                written = sorted(
-                    path.relative_to(tmp).as_posix()
-                    for path in (tmp / directory).rglob("request-*.json")
-                )
+                written = _written_requests(tmp, directory)
                 self.assertEqual(written, tracked[directory])
                 for rel in written:
                     with self.subTest(request=rel):
@@ -2644,10 +2659,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 tmp = _run_in_sandbox(
                     self, script, partial(self._mark_builders, base_marker, trip_marker)
                 )
-                written = sorted(
-                    path.relative_to(tmp).as_posix()
-                    for path in (tmp / directory).rglob("request-*.json")
-                )
+                written = _written_requests(tmp, directory)
                 self.assertEqual(written, tracked[directory])
                 for rel in written:
                     options = json.loads((tmp / rel).read_text())["options"]
@@ -2777,7 +2789,7 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
             proc.returncode, 0, f"failed to run:\n{proc.stdout}\n{proc.stderr}"
         )
         klt = tmp / self.DIRECTORY
-        written = sorted(path.relative_to(tmp).as_posix() for path in klt.rglob("request-*.json"))
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         for name, supply, limits in self.RAIL_REQUESTS:
             request = json.loads((klt / name).read_text())
@@ -2807,9 +2819,7 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         )
         self.assertIn("vdrv", proc.stderr)
         self.assertIn("stretch", proc.stderr)
-        written = sorted(
-            path.relative_to(tmp).as_posix() for path in tmp.rglob("request-*.json")
-        )
+        written = _written_requests(tmp)
         self.assertEqual(written, [], "a refused generator must write nothing")
 
 
@@ -3128,9 +3138,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, generator, append_steps)
-        written = sorted(
-            path.relative_to(tmp).as_posix() for path in (tmp / directory).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, directory)
         self.assertEqual(written, _tracked_requests()[directory])
         files = self.SHARED[directory][1]
         restating = 0
@@ -3466,10 +3474,7 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, install_step)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         moved = 0
         for rel in written:
@@ -3575,10 +3580,7 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, stretch_stop)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         moved = 0
         for rel in written:
@@ -3652,10 +3654,7 @@ class StartupBrownoutSandbox(unittest.TestCase):
         was.
         """
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         generated = before = b""
         found = 0
@@ -3794,10 +3793,7 @@ class EditedDeadInitWindow(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, install)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         return tmp, written
 
@@ -4216,10 +4212,7 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, install)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         return tmp, written
 
@@ -4354,10 +4347,7 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, rename)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         moved = 0
         for rel in written:
@@ -4548,10 +4538,7 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, take_second_edge)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         moved = 0
         for rel in written:
@@ -4679,10 +4666,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
             directory = pathlib.Path(script).parent.as_posix()
             with self.subTest(generator=script):
                 tmp = _run_in_sandbox(self, script, self._rename_falling_trip)
-                written = sorted(
-                    path.relative_to(tmp).as_posix()
-                    for path in (tmp / directory).rglob("request-*.json")
-                )
+                written = _written_requests(tmp, directory)
                 self.assertEqual(written, _tracked_requests()[directory])
                 covered.update(rel for rel in written if rel in self.TRIP_REQUESTS)
                 moved = 0
@@ -4706,10 +4690,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         and the two rail requests keep their committed bytes."""
         directory = pathlib.Path(self.TRIP_GENERATOR).parent.as_posix()
         tmp = _run_in_sandbox(self, self.TRIP_GENERATOR, self._rename_response)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / directory).rglob("request-*.json")
-        )
+        written = _written_requests(tmp, directory)
         self.assertEqual(written, _tracked_requests()[directory])
         moved = 0
         for rel in written:
@@ -7116,9 +7097,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                 f"{script} failed to run under the edited harness grid:\n"
                 f"{proc.stdout}\n{proc.stderr}",
             )
-        written = sorted(
-            path.relative_to(tmp).as_posix() for path in tmp.rglob("request-*.json")
-        )
+        written = _written_requests(tmp)
         self.assertEqual(written, sorted(rel for files in tracked.values() for rel in files))
         return tmp
 
@@ -7913,10 +7892,7 @@ class DriveRequestsFollowTheManifestUvloProbes(
                             f"but it exited 0:\n{proc.stdout}{proc.stderr}",
                         )
                         self.assertIn("uvlo_lockout_at_in_high", proc.stderr)
-                    written = sorted(
-                        path.relative_to(sim).as_posix()
-                        for path in (sim / slug / "klt").rglob("request-*.json")
-                    )
+                    written = _written_requests(sim, f"{slug}/klt")
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
@@ -8508,10 +8484,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     )
                     self.assertIn("meas tran", proc.stderr)
                     self.assertIn(label, proc.stderr)
-                    written = sorted(
-                        path.relative_to(sim).as_posix()
-                        for path in (sim / self.KLT).rglob("request-*.json")
-                    )
+                    written = _written_requests(sim, self.KLT)
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
@@ -8572,12 +8545,6 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
     KLT = f"{SLUG}/klt"
     DUTS = ("norcx", "rc")
 
-    def _written_requests(self, sim: pathlib.Path) -> list[str]:
-        return sorted(
-            path.relative_to(sim).as_posix()
-            for path in (sim / self.KLT).rglob("request-*.json")
-        )
-
     def test_differing_stretch_bound_refuses_generation_before_writing(self) -> None:
         for case, stretch in (
             ("stricter min", {"min": 0.98}),
@@ -8602,7 +8569,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
                 self.assertIn("vout_hi_ratio", proc.stderr)
                 self.assertIn("combined", proc.stderr.lower())
                 self.assertEqual(
-                    self._written_requests(sim),
+                    _written_requests(sim, self.KLT),
                     [],
                     "a refused generator must write nothing",
                 )
@@ -8643,7 +8610,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertIn(expected, proc.stderr)
                 self.assertEqual(
-                    self._written_requests(sim),
+                    _written_requests(sim, self.KLT),
                     [],
                     "a refused generator must write nothing",
                 )
