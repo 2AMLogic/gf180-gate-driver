@@ -883,6 +883,24 @@ other request to its committed bytes. Each edit keeps a sandbox of its own,
 and what each class reads back off the document stays its own; the
 dead-init windows' sandbox run is #1003's.
 
+Issue #1034 named each startup request for the deck it runs.
+``gen_startup_requests.py``'s ``main()`` typed each case's identifier twice
+per startup request -- as the key of its ``reqs`` dict and again as the
+deck the request runs -- so the 3 V hold pointed at the 2 V deck and
+regenerated left ``request-startup-hold-3v0.json`` on the 2 V stimulus
+with every test green, the byte comparison holding each request to what
+its generator writes today, while the README's replay command names all
+twelve files and the study reports the two decks as separate rows. The
+twelve are keyed by their decks now, each stated once, and the file is
+the deck's own case name. ``StartupRequestsAreNamedForTheirDecks`` reads
+the parity off the committed twelve -- each filed as
+``request-<case>.json`` for ``body-startup-<case>.spice``, twelve decks --
+and regenerates in a sandbox with the 3 V hold's deck made the 2 V hold's
+(the issue's own substitution): ``request-startup-hold-3v0.json`` is not
+written, which the file-set comparison reports as committed but no longer
+written, and the fifteen requests it does write keep their bytes. The four
+trip requests keep their explicit names.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -4713,6 +4731,111 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
                 f'"{self.RESPONSE_ROW}"', f'"{self.RESPONSE_PATCHED}"', 1
             )
         )
+
+
+class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
+    """Each startup request is filed under the name its own deck gives it.
+
+    Issue #1034: ``uvlo-reference-study/klt/gen_startup_requests.py``'s
+    ``main()`` typed each case's identifier twice per startup request -- as
+    the key of its ``reqs`` dict (``"request-startup-hold-3v0.json"``) and
+    again as the deck the request runs (``"body-startup-hold-3v0.spice"``)
+    -- and the byte comparison above holds each request to what its
+    generator writes today, so the 3 V hold pointed at the 2 V deck and
+    regenerated left ``request-startup-hold-3v0.json`` on the 2 V stimulus
+    with every test green, while the README's replay command names all
+    twelve files and the study reports the two decks as separate rows: the
+    batch would have run the 2 V stimulus twice and omitted the 3 V one.
+    The twelve are keyed by their decks now, each stated once, and the file
+    is the deck's own case name, so a request cannot keep a name its deck
+    does not give it. The four trip requests keep their explicit names: the
+    mc0 control shares the #555 candidate's deck by design.
+
+    On the pattern of #1002's and #1007's classes: the parity off the
+    committed requests, which survives a deliberate re-pin, and the issue's
+    own substitution in a sandbox, which the bytes cannot show.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    THREE_VOLT = "request-startup-hold-3v0.json"
+    # The issue's own substitution: the 3 V hold's deck made the 2 V hold's.
+    THREE_VOLT_DECK = "body-startup-hold-3v0.spice"
+    TWO_VOLT_DECK = "body-startup-hold-2v0.spice"
+
+    def test_each_request_is_named_for_the_deck_it_runs(self) -> None:
+        """Off the committed files: twelve startup requests, no two of them
+        sharing a deck, and each filed under its own deck's case name --
+        ``request-<case>.json`` for ``body-startup-<case>.spice``."""
+        decks = set()
+        requests = sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        self.assertEqual(len(requests), 12)
+        for path in requests:
+            with self.subTest(request=path.name):
+                deck = json.loads(path.read_text())["netlist"]
+                decks.add(deck)
+                case = deck.removeprefix("body-").removesuffix(".spice")
+                self.assertEqual(
+                    path.name,
+                    f"request-{case}.json",
+                    f"{path.name} is not named for the deck it runs, {deck}",
+                )
+        self.assertEqual(len(decks), 12, "two startup requests share a deck")
+
+    def test_a_deck_substitution_is_reported_as_a_missing_request(
+        self,
+    ) -> None:
+        """The generator, run once with the 3 V hold's deck made the 2 V
+        hold's -- the issue's own substitution, on the one place the script
+        states that deck: ``request-startup-hold-3v0.json`` is not written,
+        which the file-set comparison of
+        ``GeneratorsReproduceCommittedRequests`` reports as committed but no
+        longer written, and the fifteen requests it does write are the
+        other committed ones, byte for byte. On the two typed copies the
+        same edit left the 3 V request keeping its name on the 2 V deck."""
+        occurrences = []
+
+        def substitute(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            occurrences.append(source.count(f'"{self.THREE_VOLT_DECK}"'))
+            script.write_text(
+                source.replace(
+                    f'"{self.THREE_VOLT_DECK}"', f'"{self.TWO_VOLT_DECK}"', 1
+                )
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, substitute)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        three_volt = f"{self.DIRECTORY}/{self.THREE_VOLT}"
+        self.assertNotIn(
+            three_volt,
+            written,
+            f"{self.THREE_VOLT} is still written: the 3 V hold is on the "
+            "2 V deck",
+        )
+        committed = _tracked_requests()[self.DIRECTORY]
+        kept = [rel for rel in committed if rel != three_volt]
+        self.assertEqual(
+            written,
+            kept,
+            f"{self.GENERATOR} does not write exactly the committed requests "
+            f"other than {self.THREE_VOLT}: "
+            f"{sorted(set(written) - set(kept))} written but not committed; "
+            f"{sorted(set(kept) - set(written))} committed but no longer "
+            "written",
+        )
+        for rel in written:
+            with self.subTest(request=rel):
+                self.assertEqual(
+                    (tmp / rel).read_bytes(), (SIM / rel).read_bytes()
+                )
+        # The deck is stated once, so the substitution replaced the request's
+        # own deck and no second typed copy of it stayed behind.
+        self.assertEqual(occurrences, [1])
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
