@@ -1277,6 +1277,24 @@ The two attribution refusals keep the trees their drive CLIs refused in,
 (#1109). Each fresh sandbox, CLI invocation, diagnostic and output
 assertion is as it was.
 
+Issue #1134 stood the two UVLO regressions that edit a shared input of
+their generator on that comparison too.
+``UvloTypicalFallingTripHasOneDefinition`` (#809) and the step-size edit
+of #836's ``UvloTransientArgumentsHaveOneDefinition`` each ran the sandbox
+-- an appended ``FALLING_TYP`` in the mirrored ``harness/uvlo_limits.py``,
+two appended step sizes in the mirrored ``harness/uvlo_transient.py`` --
+held the written set to the tracked one and compared the requests the edit
+does not name byte for byte in a loop of their own, two more copies of the
+sequence the startup timing regressions share, so a change to how the
+written requests are listed or to how an unrelated request is compared had
+two more places to move. The helper takes both edits and the requests they
+move now: the sign-off response request, and the six that restate the two
+decks across the sign-off and reference-study generators, each in a sandbox
+of its own. What the tests read back off those documents -- the response
+row's trigger clause alone moved, each restating request's ``analysis``
+alone moved, every other field as committed -- and the six-request count
+stay the tests' own.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1771,6 +1789,15 @@ def _regenerate_under_edit(
     comparison of the requests the edit does not name -- and is this
     helper's now too. What that test reads back off its three documents,
     and its check that the edit found the one typed edge, stay its own.
+
+    Issue #1134. The two UVLO regressions that edit a shared input of
+    their generator -- #809's ``UvloTypicalFallingTripHasOneDefinition``
+    and the step-size edit of #836's
+    ``UvloTransientArgumentsHaveOneDefinition`` -- ran the same sequence
+    for the sign-off and the reference-study directories as two more
+    copies, and are this helper's now too. What those tests read back off
+    their documents -- a ``.meas`` trigger clause, an ``analysis`` -- and
+    the step-size test's six-request count stay their own.
 
     Given ``edit``, a ``_run_in_sandbox`` input, and ``moved``, the names
     of the requests the edit is expected to move, this launches the
@@ -2775,9 +2802,16 @@ class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
     the class opened with is gone -- this mutation already requires the
     committed phrase exactly once, the KLT one the committed trigger exactly
     once.
+    Issue #1134: the sandbox run and its comparison are
+    ``_regenerate_under_edit``'s (#1067); what the test reads back off the
+    response document -- its one ``.meas`` trigger clause alone moved --
+    stays its own.
     """
 
     PATCHED = 3.7
+    GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
+    DIRECTORY = "uvlo-trip-verification/klt"
+    RESPONSE = "request-response.json"
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -2815,38 +2849,29 @@ class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
 
     def test_editing_shared_falling_typ_moves_klt_response_trigger_only(self) -> None:
         typ = self.limits.FALLING_TYP
-        generator = "uvlo-trip-verification/klt/gen_requests.py"
-        directory = "uvlo-trip-verification/klt"
 
         def append_typ(tmp: pathlib.Path) -> None:
             shared = tmp / "harness" / "uvlo_limits.py"
             shared.write_text(shared.read_text() + f"\nFALLING_TYP = {self.PATCHED!r}\n")
 
-        tmp = _run_in_sandbox(self, generator, append_typ)
-
-        written = _written_requests(tmp, directory)
-        self.assertEqual(written, _tracked_requests()[directory])
+        committed, regenerated = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, append_typ, (self.RESPONSE,)
+        )[self.RESPONSE]
 
         old_trig = f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1"
         new_trig = f"TRIG v(VDD_DRV) VAL={self.PATCHED:g} FALL=1"
-        for rel in written:
-            with self.subTest(request=rel):
-                if pathlib.Path(rel).name != "request-response.json":
-                    self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
-                    continue
-                regenerated = json.loads((tmp / rel).read_text())
-                committed = json.loads((SIM / rel).read_text())
-                (regen_meas,) = regenerated["measurements"]
-                (comm_meas,) = committed["measurements"]
-                self.assertEqual(comm_meas["spice"].count(old_trig), 1)
-                self.assertEqual(
-                    regen_meas["spice"], comm_meas["spice"].replace(old_trig, new_trig)
-                )
-                restored = {
-                    **regenerated,
-                    "measurements": [{**regen_meas, "spice": comm_meas["spice"]}],
-                }
-                self.assertEqual(restored, committed)
+        with self.subTest(request=self.RESPONSE):
+            (comm_meas,) = committed["measurements"]
+            (regen_meas,) = regenerated["measurements"]
+            self.assertEqual(comm_meas["spice"].count(old_trig), 1)
+            self.assertEqual(
+                regen_meas["spice"], comm_meas["spice"].replace(old_trig, new_trig)
+            )
+            restored = {
+                **regenerated,
+                "measurements": [{**regen_meas, "spice": comm_meas["spice"]}],
+            }
+            self.assertEqual(restored, committed)
 
 
 class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
@@ -3745,6 +3770,12 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     edit moves the hysteresis deck and the trip request together; the ramp
     ending before, at and after the stop is
     ``UvloStimulusWaveformsHaveOneDefinition``'s.
+    Issue #1134: the sandbox run and its comparison are
+    ``_regenerate_under_edit``'s (#1067). ``_regenerate`` hands it the two
+    appended steps and the requests of that directory which restate a deck;
+    what is read back off their documents -- ``analysis`` alone moved,
+    every other field as committed -- and the six-request count across the
+    two generators, each in a sandbox of its own, stay this class's.
     """
 
     # Move both step sizes in seconds and keep the default analysis stops.
@@ -3929,9 +3960,14 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         The two overrides are appended to the mirrored module, as
         ``UvloTypicalFallingTripHasOneDefinition`` appends its ``FALLING_TYP``
         (#809), so the sandbox copy is edited without regard to how the
-        module spells, annotates or quotes either assignment. Each
-        restating request is its committed bytes but for ``analysis``, which
-        says ``EDITED``; every other request keeps its committed bytes whole.
+        module spells, annotates or quotes either assignment. The run and
+        its comparison are ``_regenerate_under_edit``'s (#1067) since
+        #1134: the launcher's one run is the edited one, it must write
+        exactly the requests tracked beside it, and every request that
+        restates no deck keeps its committed bytes -- an edit that reaches
+        one fails there, naming it. Each restating request is its committed
+        document but for ``analysis``, which says ``EDITED``; that check,
+        and the count this returns, stay here.
         """
         generator = f"{directory}/{script}"
 
@@ -3942,25 +3978,18 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 + "".join(f"\n{name} = {value!r}\n" for name, value in self.PATCHED.items())
             )
 
-        tmp = _run_in_sandbox(self, generator, append_steps)
-        written = _written_requests(tmp, directory)
-        self.assertEqual(written, _tracked_requests()[directory])
         files = self.SHARED[directory][1]
-        restating = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                name = files.get(pathlib.Path(rel).name)
-                if name is None:
-                    self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
-                    continue
-                restating += 1
-                regenerated = json.loads((tmp / rel).read_text())
+        documents = _regenerate_under_edit(
+            self, generator, directory, append_steps, tuple(files)
+        )
+        for name, (committed, regenerated) in documents.items():
+            with self.subTest(request=f"{directory}/{name}"):
                 self.assertEqual(
-                    regenerated["analysis"], {"kind": "tran", "args": self.EDITED[name]}
+                    regenerated["analysis"],
+                    {"kind": "tran", "args": self.EDITED[files[name]]},
                 )
-                committed = json.loads((SIM / rel).read_text())
                 self.assertEqual({**regenerated, "analysis": committed["analysis"]}, committed)
-        return restating
+        return len(documents)
 
     def test_a_shared_step_size_edit_moves_the_six_restatement_requests_only(self) -> None:
         """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the five trip
