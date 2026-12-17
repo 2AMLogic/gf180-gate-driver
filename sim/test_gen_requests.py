@@ -1037,6 +1037,33 @@ committed bytes, and fails generation on a schematic body that has lost
 either source include and on a rendered body that would carry a second
 ``.include``, from either source.
 
+Issue #1078 made the lookup of those two includes one for both item-7
+generators. ``gen_attribution_requests.py`` renders its four control bodies
+from the same ``klt/body.spice`` but still counted and replaced the two
+literal cards, so a comment repeating the switch include failed it after it
+had written its derived poly DUT, a commented-out DUT include let it write
+four controls with no active DUT include, and a switch directive spelled
+``.inc`` split the two CLIs' verdicts. ``harness/schematic_deck.py`` now
+holds the card parsing, the two anchors and the lookup both CLIs find the
+cards through, and the attribution generator reads the deck before it
+writes anything. ``Item7GeneratorsShareTheSourceIncludeLookup`` stages the
+attribution sandbox with both generators and runs the deck's edits through
+both: a harmless comment and a respelled directive are accepted by each and
+move nothing but the comment line, and the #1057 class's lost, commented-out
+and doubled cards stop both before either writes, the attribution
+generator's output directory left empty.
+
+Issue #1092 closed the other half of that state. The attribution generator
+read the deck before it wrote, but still built its request from the
+schematic manifest after it had created its output directory and written its
+derived poly DUT, so a manifest fault -- a malformed ``tran`` command, a
+lockout probe without exactly one FIND command -- refused with the derived
+DUT on disk and no request beside it, and the #784 class's refusal asserted
+"no requests" only. The request is now built before anything is written, and
+``_written_files`` -- the #1078 class's listing of an output directory,
+lifted to the module -- is what both refusal tests read: no file at all,
+the derived DUT included.
+
 Issue #1063 did the same for the oxide-safety postlayout CLI, which built
 its two requests once per DUT file: the RC and no-RC requests, identical
 but for the top-level ``netlist`` path, were each assembled from the same
@@ -1047,6 +1074,25 @@ reads what it is handed. ``OxideSafetyCliBuildsOnce`` loads the CLI with
 the harness builder and the JSON writer recording, and reads one build per
 run -- the no-RC body -- and the two files, in their order and byte for
 byte, off it.
+
+Issue #1067 made one comparison of the requests those startup timing
+edits each kept a copy of. The 2 V pair's step (#943), the slow ramp's
+stop (#972), the brown-out fixture (#1024), the dead-init window fixture
+(#1003) and the stuck-rail timing (#1002) each launched the startup
+generator in a sandbox, held the files it wrote to the tracked set and
+compared the same sixteen request files -- every request the edit does
+not name byte for byte, and each one it names document by document -- so
+a change to the file-set check or to how an unrelated request is compared
+had five places to move. Each is ``_regenerate_under_edit``'s now: the
+helper takes the sandbox edit and the names of the requests it is
+expected to move, launches the generator once through
+``_run_in_sandbox``, requires the tracked set, holds every other request
+to its committed bytes under a ``subTest`` naming it, and returns each
+moved request's committed and generated documents for the caller's field
+assertions. Each edit keeps a sandbox of its own, and what each test
+reads back off its documents stays its own; the committed-file
+comparison, the deck substitution (#1034) and the measurement renames
+(#1043) keep theirs.
 
 Issue #1072 made one instrumented run of each post-layout drive CLI for
 both contracts. The #793 class staged a facet's script and its committed
@@ -1064,6 +1110,30 @@ builds, the no-RC body at each tier; the four writes in their order, each
 over the body its name says; and each request's committed bytes, the first
 revision throughout. The isolated CLI and shared-builder comparisons are
 where they were.
+
+Issue #1086 took ``PexBodyFollowsTheSchematicDeck`` off the edited-manifest
+fixture. Its two include-refusal matrices -- six lost or doubled source
+includes and four second-include cards -- each took ``_sandbox`` for a fresh
+tree and launched the PEX generator alone, so each of the ten cases mirrored
+all seven scripts of ``SCRIPTS`` for the one it ran, and a scratch registry
+without the UVLO startup script failed all ten at setup, on the missing
+sibling's ``FileNotFoundError`` before the include validator ran, while the
+class's two passing cases, on ``_run_in_sandbox``, were unaffected. The
+one-script staging is ``_stage_generator``'s now, which ``_run_in_sandbox``
+also calls; each refusal case stages the PEX generator alone, edits its
+source and launches it through ``_refused``, which still holds the
+diagnostic and the absence of every output.
+
+Issue #1095 did the same for the two oxide-safety-only classes on the
+edited-manifest fixture. ``OxideSafetyRequestsFollowTheManifestMeasCards``
+and ``OxideSafetyRequestsUseTheSharedBoundResolver`` launch one CLI per
+sandbox, and each of their 122 sandboxes mirrored all seven generators for
+it. ``EditedManifestSandbox`` now mirrors the class's ``SCRIPTS`` -- the
+whole registry by default, the oxide-safety CLI alone on those two classes
+-- so their 122 sandboxes stage 122 generator copies where they staged 854,
+and an unavailable sibling no longer keeps those 16 methods from their CLI.
+The manifest edits, the fresh sandboxes and every assertion are as they
+were.
 
 Issue #1089 took the startup parity checks' inputs off the index. The four
 classes that read the committed startup requests --
@@ -1242,6 +1312,26 @@ def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
     )
 
 
+def _written_files(directory: pathlib.Path) -> list[str]:
+    """Every file under ``directory``, relative to it and sorted; none when
+    nothing created it.
+
+    Issue #1092. ``_written_requests`` lists the requests a generator wrote;
+    this lists everything, a refused generator's stray outputs included --
+    the attribution CLI's derived poly DUT above all, which is no request
+    and which a manifest fault left behind until #1092. The listing was
+    ``Item7GeneratorsShareTheSourceIncludeLookup``'s own for the deck
+    refusals (#1078); the #784 class's manifest refusals read the same one.
+    """
+    if not directory.exists():
+        return []
+    return sorted(
+        path.relative_to(directory).as_posix()
+        for path in directory.rglob("*")
+        if path.is_file()
+    )
+
+
 def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
     """Mirror the parts of ``sim/`` the named generators need into ``tmp``.
 
@@ -1308,6 +1398,31 @@ def _run_generator(
     )
 
 
+def _stage_generator(case: unittest.TestCase, script_rel: str) -> pathlib.Path:
+    """A fresh temp mirror of ``sim/`` holding ``script_rel`` alone; return it.
+
+    Issue #1086. The one-script staging was ``_run_in_sandbox``'s first step,
+    and ``PexBodyFollowsTheSchematicDeck``'s two include-refusal matrices had
+    no way to ask for it: each of their ten cases took the edited-manifest
+    ``_sandbox`` for its tree, which mirrors every script in ``SCRIPTS``, though
+    each launches the PEX generator alone. A scratch registry without the UVLO
+    startup script then failed all ten at setup -- ``FileNotFoundError`` from
+    the mirror, before the include validator ran -- so the cases proved a
+    missing sibling, not a refused include, while the class's two passing
+    cases, on ``_run_in_sandbox``, were unaffected. The harness, the one
+    script and the ``SCRIPT_INPUTS`` are mirrored here and the test case owns
+    cleanup. A refusal test edits what it needs into the tree and launches the
+    generator itself, for an exit ``_run_in_sandbox`` would not accept.
+    """
+    # (not TestCase.enterContext -- that is 3.11+, and the harness targets
+    # python3 >= 3.9, sim/harness/README.md)
+    tmpdir = tempfile.TemporaryDirectory()
+    case.addCleanup(tmpdir.cleanup)
+    tmp = pathlib.Path(tmpdir.name)
+    _mirror_generators(tmp, (script_rel,))
+    return tmp
+
+
 def _run_in_sandbox(
     case: unittest.TestCase,
     script_rel: str,
@@ -1321,15 +1436,11 @@ def _run_in_sandbox(
     setup -- the temporary tree, the one-generator mirror, the generator
     subprocess and its failure message -- so a change to how an isolated CLI
     is staged, run or reported had three places to move. The mirror holds the
-    harness and ``script_rel`` alone. The test case owns cleanup and can use
-    ``edit`` to change the mirrored inputs before the generator runs.
+    harness and ``script_rel`` alone, staged by ``_stage_generator`` (#1086).
+    The test case owns cleanup and can use ``edit`` to change the mirrored
+    inputs before the generator runs.
     """
-    # (not TestCase.enterContext -- that is 3.11+, and the harness targets
-    # python3 >= 3.9, sim/harness/README.md)
-    tmpdir = tempfile.TemporaryDirectory()
-    case.addCleanup(tmpdir.cleanup)
-    tmp = pathlib.Path(tmpdir.name)
-    _mirror_generators(tmp, (script_rel,))
+    tmp = _stage_generator(case, script_rel)
     if edit is not None:
         edit(tmp)
 
@@ -1379,6 +1490,62 @@ def _install_above_entry_point(
     return install
 
 
+def _regenerate_under_edit(
+    case: unittest.TestCase,
+    script_rel: str,
+    directory: str,
+    edit: Callable[[pathlib.Path], None],
+    moved: tuple[str, ...],
+) -> dict[str, tuple[dict, dict]]:
+    """A generator run once in a sandbox under ``edit``, and compared.
+
+    Issue #1067. The startup timing regressions -- the dead-init pair's
+    step (#943), the slow ramp's stop (#972), the brown-out fixture
+    (#1024's ``StartupBrownoutSandbox``), the dead-init window (#1003's
+    ``EditedDeadInitWindow``) and the stuck-rail timing (#1002) -- each
+    ran ``_run_in_sandbox`` under an edit of its own, held the written set
+    to the tracked one and compared the same sixteen request files: every
+    request the edit does not name byte for byte, and each one it names
+    document by document. A change to the file-set check or to the
+    comparison of an unnamed request had five places to move.
+
+    Given ``edit``, a ``_run_in_sandbox`` input, and ``moved``, the names
+    of the requests the edit is expected to move, this launches the
+    generator the once, requires it to write exactly the requests git
+    tracks in ``directory``, and holds every other request to its
+    committed bytes, each under a ``subTest`` naming it. It returns each
+    of ``moved`` as JSON beside its committed document -- ``{name:
+    (before, after)}``, in the listing's order -- for the caller's field
+    assertions, which stay the caller's own. Every call is a sandbox of
+    its own, so no two edits share a run.
+    """
+    tmp = _run_in_sandbox(case, script_rel, edit)
+    written = _written_requests(tmp, directory)
+    case.assertEqual(written, _tracked_requests()[directory])
+    documents: dict[str, tuple[dict, dict]] = {}
+    for rel in written:
+        name = pathlib.Path(rel).name
+        with case.subTest(request=name):
+            regenerated = (tmp / rel).read_bytes()
+            committed = (SIM / rel).read_bytes()
+            if name in moved:
+                documents[name] = (json.loads(committed), json.loads(regenerated))
+                continue
+            case.assertEqual(
+                regenerated,
+                committed,
+                f"{name} is not a request this edit moves, but the sandbox did "
+                "not regenerate its committed bytes",
+            )
+    case.assertEqual(
+        [name for name in moved if name not in documents],
+        [],
+        f"no document came back for these: not among the requests tracked in "
+        f"{directory}",
+    )
+    return documents
+
+
 class EditedManifestSandbox(unittest.TestCase):
     """The shared setup of the classes that edit a manifest and regenerate.
 
@@ -1399,9 +1566,20 @@ class EditedManifestSandbox(unittest.TestCase):
     reading the committed tree. ``_sandbox`` gives each call a fresh mirror
     with the named manifests edited, and ``_generate_ok`` checks that the
     script succeeds. Which manifests a class edits, and what it reads back
-    off the requests, stay the class's own. A fixture, not a test: no
-    ``test_*`` method is defined here.
+    off the requests, stay the class's own.
+    Issue #1095. The mirror carries the class's ``SCRIPTS``: the whole
+    registry by default, for the classes that launch several generators,
+    and the one CLI a class launches alone where the class names it --
+    ``OxideSafetyRequestsFollowTheManifestMeasCards`` and
+    ``OxideSafetyRequestsUseTheSharedBoundResolver``, the oxide-safety CLI.
+    Until then every sandbox carried all seven generators, so an
+    unavailable sibling -- a UVLO startup generator missing from a scratch
+    registry -- failed all 122 oxide-safety sandboxes at setup, before
+    their CLI ran. A fixture, not a test: no ``test_*`` method is defined
+    here.
     """
+
+    SCRIPTS = SCRIPTS
 
     def _sandbox(self, *edits, attribution=False) -> tuple[pathlib.Path, pathlib.Path]:
         """A fresh mirror of the repo whose manifests ``edits`` have rewritten.
@@ -1416,7 +1594,7 @@ class EditedManifestSandbox(unittest.TestCase):
         self.addCleanup(tmpdir.cleanup)
         root = pathlib.Path(tmpdir.name)
         sim = root / "sim"
-        _mirror_generators(sim)
+        _mirror_generators(sim, self.SCRIPTS)
         if attribution:
             _mirror_attribution(root)
         for slug, edit in edits:
@@ -3660,26 +3838,16 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
         install_step = _install_above_entry_point(
             self.GENERATOR, f"{self.STEP} = {self.PATCHED!r}"
         )
-        tmp = _run_in_sandbox(self, self.GENERATOR, install_step)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        moved = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name not in self.PAIR:
-                    self.assertEqual(regenerated, committed)
-                    continue
-                moved += 1
-                request = json.loads(regenerated)
+        documents = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, install_step, self.PAIR
+        )
+        for name, (before, after) in documents.items():
+            with self.subTest(request=name):
                 self.assertEqual(
-                    request["analysis"],
+                    after["analysis"],
                     {"kind": "tran", "args": f"{self.PATCHED} {self.STOP}"},
                 )
-                before = json.loads(committed)
-                self.assertEqual({**request, "analysis": before["analysis"]}, before)
-        self.assertEqual(moved, 2)
+                self.assertEqual({**after, "analysis": before["analysis"]}, before)
 
 
 class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
@@ -3760,45 +3928,35 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
             f"        to_s = {self.PATCHED!r}\n"
             "    return _unstretched(netlist, step, from_s, to_s, meas, extra)",
         )
-        tmp = _run_in_sandbox(self, self.GENERATOR, stretch_stop)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        moved = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name != self.SLOW:
-                    self.assertEqual(regenerated, committed)
-                    continue
-                moved += 1
-                request = json.loads(regenerated)
-                before = json.loads(committed)
-                self.assertEqual(
-                    request["analysis"],
-                    {"kind": "tran", "args": f"100n {self.PATCHED}"},
-                )
-                self.assertEqual(_window_ends(request), [self.PATCHED] * 2)
-                original_stop = before["analysis"]["args"].split()[1]
-                expected_measurements = [
-                    {
-                        **row,
-                        "spice": row["spice"].replace(
-                            f" TO={original_stop}", f" TO={self.PATCHED}"
-                        ),
-                    }
-                    for row in before["measurements"]
-                ]
-                self.assertEqual(request["measurements"], expected_measurements)
-                self.assertEqual(
-                    {
-                        **request,
-                        "analysis": before["analysis"],
-                        "measurements": before["measurements"],
-                    },
-                    before,
-                )
-        self.assertEqual(moved, 1)
+        documents = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, stretch_stop, (self.SLOW,)
+        )
+        before, after = documents[self.SLOW]
+        with self.subTest(request=self.SLOW):
+            self.assertEqual(
+                after["analysis"],
+                {"kind": "tran", "args": f"100n {self.PATCHED}"},
+            )
+            self.assertEqual(_window_ends(after), [self.PATCHED] * 2)
+            original_stop = before["analysis"]["args"].split()[1]
+            expected_measurements = [
+                {
+                    **row,
+                    "spice": row["spice"].replace(
+                        f" TO={original_stop}", f" TO={self.PATCHED}"
+                    ),
+                }
+                for row in before["measurements"]
+            ]
+            self.assertEqual(after["measurements"], expected_measurements)
+            self.assertEqual(
+                {
+                    **after,
+                    "analysis": before["analysis"],
+                    "measurements": before["measurements"],
+                },
+                before,
+            )
 
 
 class StartupBrownoutSandbox(unittest.TestCase):
@@ -3808,13 +3966,12 @@ class StartupBrownoutSandbox(unittest.TestCase):
     ``GENERATOR`` and ``DIRECTORY`` name the startup generator and the
     directory whose tracked requests it must write; ``BROWNOUT`` is the one
     request of them the edits move. ``_regenerate_brownout`` takes a class's
-    edit, launches the generator once under it through ``_run_in_sandbox``
-    and returns the generated and the committed brown-out documents, having
-    held the written set to the tracked one and every other request to its
-    committed bytes. Which edit a class applies, and what it reads back off
-    the brown-out document, stay the class's own -- each edit in a sandbox
-    of its own, so neither class's can stand in for the other's. A fixture,
-    not a test: no ``test_*`` method is defined here.
+    edit and hands it to ``_regenerate_under_edit`` (#1067), which launches
+    the generator once under it and compares; it returns the generated and
+    the committed brown-out documents. Which edit a class applies, and what
+    it reads back off the brown-out document, stay the class's own -- each
+    edit in a sandbox of its own, so neither class's can stand in for the
+    other's. A fixture, not a test: no ``test_*`` method is defined here.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -3827,29 +3984,16 @@ class StartupBrownoutSandbox(unittest.TestCase):
         """The generator run once in a sandbox under ``edit``: the brown-out
         document it wrote and the committed one, as JSON.
 
-        The launcher's one run is the edited one, so every request read back
-        was written by it. It must write exactly the requests tracked in its
-        directory, and every one but the brown-out must keep its committed
-        bytes, each under its own ``subTest`` -- an edit that reaches
-        another request fails here, naming it, whichever class's edit it
-        was.
+        The comparison is ``_regenerate_under_edit``'s (#1067): the launcher's
+        one run is the edited one, it must write exactly the requests tracked
+        beside it, and every request but the brown-out keeps its committed
+        bytes -- an edit that reaches another request fails there, naming it,
+        whichever class's edit it was.
         """
-        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        generated = before = b""
-        found = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name == self.BROWNOUT:
-                    found += 1
-                    generated, before = regenerated, committed
-                    continue
-                self.assertEqual(regenerated, committed)
-        self.assertEqual(found, 1, f"{self.BROWNOUT} was not written")
-        return json.loads(generated), json.loads(before)
+        before, after = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, edit, (self.BROWNOUT,)
+        )[self.BROWNOUT]
+        return after, before
 
 
 class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
@@ -3947,59 +4091,42 @@ class EditedDeadInitWindow(unittest.TestCase):
     set -- and compared the same sixteen request files: every request the
     edit does not name byte for byte, and each one it names row by row. A
     change to the staging or to the comparison had two places to move.
-    ``_regenerated`` stages and launches, and ``_assert_window_edit``
-    compares, naming the scenario and the request in every assertion. Which
-    runs an edit moves, and which endpoint it moves them to, stay the
-    class's own. A fixture, not a test: no ``test_*`` method is defined
-    here.
+    ``_assert_window_edit`` stages and launches through
+    ``_regenerate_under_edit`` (#1067) and compares, naming the scenario and
+    the request in every assertion. Which runs an edit moves, and which
+    endpoint it moves them to, stay the class's own. A fixture, not a test:
+    no ``test_*`` method is defined here.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
 
-    def _regenerated(self, above_guard: str) -> tuple[pathlib.Path, list[str]]:
-        """The generator run once in a sandbox with ``above_guard`` written
-        into the mirrored script above its entry-point guard (issue #976: the
-        sandbox launcher's one run is the edited one, and every request read
-        back was written by it). Returns the tree and the requests it wrote,
-        which are exactly the ones git tracks beside the generator."""
-        install = _install_above_entry_point(self.GENERATOR, above_guard)
-        tmp = _run_in_sandbox(self, self.GENERATOR, install)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        return tmp, written
-
     def _assert_window_edit(
         self,
         scenario: str,
-        regenerated: tuple[pathlib.Path, list[str]],
+        above_guard: str,
         moved: tuple[str, ...],
         start: str | None,
         stop: str | None,
     ) -> None:
-        """In each request of ``moved`` every windowed row now starts at
-        ``start`` and ends at ``stop`` where each is given -- and, where
-        ``stop`` is, the transient stops there too -- while each endpoint
-        the edit leaves alone and everything else in the request keep their
-        committed content; every other request keeps its committed bytes.
-        ``scenario`` and the request are named in every assertion."""
-        tmp, written = regenerated
-        seen = 0
-        for rel in written:
-            name = pathlib.Path(rel).name
-            after = (tmp / rel).read_bytes()
-            committed = (SIM / rel).read_bytes()
+        """The generator run once in a sandbox with ``above_guard`` written
+        into the mirrored script above its entry-point guard (issue #976: the
+        sandbox launcher's one run is the edited one, and every request read
+        back was written by it). In each request of ``moved`` every windowed
+        row now starts at ``start`` and ends at ``stop`` where each is given
+        -- and, where ``stop`` is, the transient stops there too -- while
+        each endpoint the edit leaves alone and everything else in the
+        request keep their committed content. The run writes exactly the
+        requests git tracks beside the generator, and every other request
+        keeps its committed bytes, both by ``_regenerate_under_edit``
+        (#1067). ``scenario`` and the request are named in every assertion.
+        """
+        install = _install_above_entry_point(self.GENERATOR, above_guard)
+        documents = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, install, moved
+        )
+        for name, (before, after) in documents.items():
             with self.subTest(scenario=scenario, request=name):
-                if name not in moved:
-                    self.assertEqual(
-                    after,
-                    committed,
-                    f"{scenario}: {name} is not a run this edit moves",
-                )
-                    continue
-                seen += 1
-                request = json.loads(after)
-                before = json.loads(committed)
                 step, committed_stop = before["analysis"]["args"].split()
                 starts = _window_starts(before)
                 ends = _window_ends(before)
@@ -4008,7 +4135,7 @@ class EditedDeadInitWindow(unittest.TestCase):
                     f"{scenario}: {name} carries no settled window",
                 )
                 self.assertEqual(
-                    request["analysis"],
+                    after["analysis"],
                     {
                         "kind": "tran",
                         "args": f"{step} {stop or committed_stop}",
@@ -4017,19 +4144,19 @@ class EditedDeadInitWindow(unittest.TestCase):
                     "edits alone",
                 )
                 self.assertEqual(
-                    _window_ends(request),
+                    _window_ends(after),
                     [stop or end for end in ends],
                     f"{scenario}: {name} -- every settled row ends where its "
                     "transient stops",
                 )
                 self.assertEqual(
-                    _window_starts(request),
+                    _window_starts(after),
                     [start or origin for origin in starts],
                     f"{scenario}: {name} -- every settled row starts at the "
                     "shared start",
                 )
                 self.assertEqual(
-                    request["measurements"],
+                    after["measurements"],
                     [
                         _rewindowed(row, start, stop)
                         for row in before["measurements"]
@@ -4038,7 +4165,7 @@ class EditedDeadInitWindow(unittest.TestCase):
                 )
                 self.assertEqual(
                     {
-                        **request,
+                        **after,
                         "analysis": before["analysis"],
                         "measurements": before["measurements"],
                     },
@@ -4046,11 +4173,6 @@ class EditedDeadInitWindow(unittest.TestCase):
                     f"{scenario}: {name} -- nothing outside the transient and "
                     "the measurements moved",
                 )
-        self.assertEqual(
-            seen,
-            len(moved),
-            f"{scenario}: {seen} of the {len(moved)} runs moved",
-        )
 
 
 class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
@@ -4300,13 +4422,7 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
         scenario that sought it and the request that kept it."""
         for scenario, above_guard, moved, start, stop in self.SCENARIOS:
             with self.subTest(scenario=scenario):
-                self._assert_window_edit(
-                    scenario,
-                    self._regenerated(above_guard),
-                    moved,
-                    start,
-                    stop,
-                )
+                self._assert_window_edit(scenario, above_guard, moved, start, stop)
 
 
 class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
@@ -4361,18 +4477,6 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         for name, timing in timings.items():
             self.assertEqual(timing, timings[self.TWO_VOLT], name)
 
-    def _regenerated(self, above_guard: str) -> tuple[pathlib.Path, list[str]]:
-        """The generator run once in a sandbox with ``above_guard`` written
-        into the mirrored script above its entry-point guard (issue #976: the
-        sandbox launcher's one run is the edited one, and every request read
-        back was written by it). Returns the tree and the requests it wrote.
-        """
-        install = _install_above_entry_point(self.GENERATOR, above_guard)
-        tmp = _run_in_sandbox(self, self.GENERATOR, install)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        return tmp, written
-
     def _replayed(self, before: dict, edited: str, patched: str) -> dict:
         """The committed request as the generator writes it once the shared
         ``edited`` value reads ``patched``: the step moves the transient
@@ -4411,22 +4515,17 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         bytes."""
         for edited, patched in self.EDITS:
             with self.subTest(edited=edited):
-                tmp, written = self._regenerated(f"{edited} = {patched!r}")
-                seen = 0
-                for rel in written:
-                    with self.subTest(edited=edited, request=rel):
-                        after = (tmp / rel).read_bytes()
-                        committed = (SIM / rel).read_bytes()
-                        if pathlib.Path(rel).name not in self.HOLDS:
-                            self.assertEqual(after, committed)
-                            continue
-                        seen += 1
-                        before = json.loads(committed)
+                install = _install_above_entry_point(
+                    self.GENERATOR, f"{edited} = {patched!r}"
+                )
+                documents = _regenerate_under_edit(
+                    self, self.GENERATOR, self.DIRECTORY, install, self.HOLDS
+                )
+                for name, (before, after) in documents.items():
+                    with self.subTest(request=name):
                         self.assertEqual(
-                            json.loads(after),
-                            self._replayed(before, edited, patched),
+                            after, self._replayed(before, edited, patched)
                         )
-                self.assertEqual(seen, len(self.HOLDS))
 
 
 class StartupMeasurementsCarryOneName(unittest.TestCase):
@@ -7184,7 +7283,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         self.assertIsNone(next(modeled, None))
 
 
-class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
+class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
     """The `klt pex` circuit body is the schematic deck's, rendered (#1057).
 
     Until #1057 ``pex/body.spice`` was a second hand-kept copy of the item-5
@@ -7202,7 +7301,10 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
     requests at their committed bytes, and that the generator refuses, before
     it writes, a schematic body that has lost either source include or one
     that would leave the PEX body with more than the one ``.include``
-    ``klt pex`` re-points.
+    ``klt pex`` re-points. Every case here stages the PEX generator alone
+    (#1086): each refusal case takes a fresh ``_stage_generator`` tree, so a
+    sibling script missing from the registry cannot fail it before the
+    include validator runs.
     """
 
     #: The PEX generator and its directory, relative to ``sim/``.
@@ -7286,7 +7388,7 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
         for include in self.SOURCE_INCLUDES:
             for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
                 with self.subTest(include=include, replacement=replacement):
-                    _, sim = self._sandbox()
+                    sim = _stage_generator(self, self.GENERATOR)
                     body = sim / self.SOURCES[0]
                     text = body.read_text()
                     self.assertEqual(text.count(include + "\n"), 1, include)
@@ -7321,7 +7423,7 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
             for directive in (".include", ".InC"):
                 with self.subTest(source=rel, directive=directive):
                     scratch = f'{directive} "scratch.spice"'
-                    _, sim = self._sandbox()
+                    sim = _stage_generator(self, self.GENERATOR)
                     source = sim / rel
                     source.write_text(source.read_text() + scratch + "\n")
                     self._refused(sim, scratch)
@@ -7346,6 +7448,213 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
             (sim / self.BODY).exists(),
             "a refused generator must write no body",
         )
+
+
+class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
+    """The PEX and attribution generators find the deck's two includes alike.
+
+    Until #1078 ``pex/gen_pex_requests.py`` read ``klt/body.spice`` for its
+    active cards -- the #1057 class's cases -- while
+    ``gen_attribution_requests.py``, which renders its four control bodies
+    from the same deck, counted and replaced the two literal cards. One edit
+    to the deck then split the two outcomes: a comment repeating the switch
+    include failed attribution, after it had written its derived poly DUT,
+    while the PEX body rendered; the DUT include commented out let
+    attribution write four controls with no active DUT include while the PEX
+    generator refused; and a switch directive spelled ``.inc`` rendered the
+    PEX body and failed attribution. Both CLIs now find the two cards
+    through the one lookup in ``harness/schematic_deck.py`` and put their
+    own cards at the lines it returns, and the attribution generator reads
+    the deck before it writes.
+
+    The deck, its two includes and the PEX generator's paths are the #1057
+    class's, so the two classes cannot disagree about which cards are looked
+    for; each edit is made to the one staged deck and read back off both
+    generators' outputs. What stays each generator's own is not here: the
+    PEX body's final one-include check
+    (``PexBodyFollowsTheSchematicDeck``), and the attribution generator's
+    logic-ground declaration, per-leg DUT paths and derived DUT, which
+    ``SchematicDriveGeneratorsShareTheHarnessBuilder`` reads off the outputs
+    of the committed deck.
+    """
+
+    #: The PEX generator's paths, the deck and its two includes: the #1057
+    #: class's.
+    PEX_GENERATOR = PexBodyFollowsTheSchematicDeck.GENERATOR
+    PEX = PexBodyFollowsTheSchematicDeck.PEX
+    PEX_BODY = PexBodyFollowsTheSchematicDeck.BODY
+    DECK = PexBodyFollowsTheSchematicDeck.SOURCES[0]
+    SOURCE_INCLUDES = PexBodyFollowsTheSchematicDeck.SOURCE_INCLUDES
+    #: The attribution CLI, relative to the staged ``klt/``.
+    ATTRIBUTION = SchematicDriveGeneratorsShareTheHarnessBuilder.ATTRIBUTION
+    #: The edits a card lookup does not see, (label, what stands in for the
+    #: switch include's line, the comment the rendered bodies then carry
+    #: that the committed deck's do not -- none for a respelling).
+    ACCEPTED = (
+        (
+            "comment",
+            f"{SOURCE_INCLUDES[0]}\n* {SOURCE_INCLUDES[0]}",
+            f"* {SOURCE_INCLUDES[0]}\n",
+        ),
+        ("respelled", '.InC "design.ngspice"', None),
+    )
+
+    def _attribution(
+        self, root: pathlib.Path, out: pathlib.Path
+    ) -> subprocess.CompletedProcess:
+        """Run the attribution CLI from the sandbox's repository root into
+        ``out``, as the documented regeneration command does, without
+        writing bytecode into the staged tree."""
+        return subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(root / "sim" / CORE_KLT.relative_to(SIM) / self.ATTRIBUTION),
+                str(out),
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_a_comment_and_a_respelled_directive_move_only_the_comment(
+        self,
+    ) -> None:
+        """Both edits through both generators, from the one staged tree.
+
+        The attribution CLI runs once on the deck as committed and once per
+        edit into a sibling directory at the same depth, so every body's
+        relative includes resolve alike from all three; the PEX generator
+        runs once per edit beside them. A comment is no card: the four
+        control bodies and the PEX body each carry it once, and taking that
+        line back out returns what the unedited deck rendered of each, byte
+        for byte, while the four requests and the derived DUT, which never
+        read the deck's text, keep the unedited run's bytes. A respelled
+        directive is one card, replaced like the committed spelling: its
+        runs leave all nine outputs at the unedited run's bytes, and the PEX
+        body and both its requests at their committed ones.
+        """
+        root, sim = self._sandbox(attribution=True)
+        deck = sim / self.DECK
+        committed = deck.read_text()
+        bare = root / "attribution-committed"
+        proc = self._attribution(root, bare)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            "the attribution CLI failed on the committed deck:\n"
+            f"{proc.stdout}{proc.stderr}",
+        )
+        names = _written_files(bare)
+        self.assertEqual(len(names), 9, "four requests, four bodies, the derived DUT")
+        switch = self.SOURCE_INCLUDES[0]
+        self.assertEqual(committed.count(switch + "\n"), 1, switch)
+        for label, replacement, carried in self.ACCEPTED:
+            with self.subTest(edit=label):
+                deck.write_text(committed.replace(switch + "\n", replacement + "\n"))
+                out = root / f"attribution-{label}"
+                proc = self._attribution(root, out)
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"the attribution CLI refused the {label} edit:\n"
+                    f"{proc.stdout}{proc.stderr}",
+                )
+                self.assertEqual(
+                    _written_files(out),
+                    names,
+                    "the edit must not change which files are written",
+                )
+                for name in names:
+                    with self.subTest(output=name):
+                        produced = (out / name).read_text()
+                        if carried and name.startswith("body-"):
+                            self.assertEqual(
+                                produced.count(carried), 1, f"{name}: carried once"
+                            )
+                            produced = produced.replace(carried, "", 1)
+                        self.assertEqual(
+                            produced,
+                            (bare / name).read_text(),
+                            f"{name} under the {label} edit",
+                        )
+
+                proc = _run_generator(sim, self.PEX_GENERATOR)
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"the PEX generator refused the {label} edit:\n"
+                    f"{proc.stdout}{proc.stderr}",
+                )
+                body = (sim / self.PEX_BODY).read_text()
+                if carried:
+                    self.assertEqual(
+                        body.count(carried), 1, "the PEX body: carried once"
+                    )
+                    body = body.replace(carried, "", 1)
+                self.assertEqual(
+                    body,
+                    (SIM / self.PEX_BODY).read_text(),
+                    f"the PEX body under the {label} edit",
+                )
+                for tier in ("nominal", "stretch"):
+                    rel = f"{self.PEX}/request-{tier}.json"
+                    self.assertEqual(
+                        (sim / rel).read_bytes(), (SIM / rel).read_bytes(), rel
+                    )
+
+    def test_a_lost_or_doubled_card_stops_both_generators_before_they_write(
+        self,
+    ) -> None:
+        """The #1057 class's refusal cases through the attribution CLI, the
+        PEX generator run from the same staged tree for the comparison.
+
+        Each of the two includes removed, commented out or doubled: both
+        generators must refuse, each naming the card it could not find
+        exactly once. The PEX generator writes neither a request nor its
+        body, as in that class. The attribution generator writes nothing at
+        all -- until #1078 it read the deck after it had written its derived
+        poly DUT, which a refusal then left behind, and on a commented-out
+        card it wrote all nine files with the replacement made inside the
+        comment, leaving the controls without that active card.
+        """
+        for include in self.SOURCE_INCLUDES:
+            for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
+                with self.subTest(include=include, replacement=replacement):
+                    root, sim = self._sandbox(attribution=True)
+                    deck = sim / self.DECK
+                    text = deck.read_text()
+                    self.assertEqual(text.count(include + "\n"), 1, include)
+                    deck.write_text(text.replace(include + "\n", replacement))
+                    out = root / "attribution-out"
+                    pex = _run_generator(sim, self.PEX_GENERATOR)
+                    attribution = self._attribution(root, out)
+                    for generator, proc in (
+                        (self.PEX_GENERATOR, pex),
+                        (self.ATTRIBUTION, attribution),
+                    ):
+                        self.assertNotEqual(
+                            proc.returncode,
+                            0,
+                            f"{generator} accepted a deck it must refuse:\n"
+                            f"{proc.stdout}{proc.stderr}",
+                        )
+                        self.assertIn(include, proc.stderr)
+                    self.assertEqual(
+                        _written_requests(sim, self.PEX),
+                        [],
+                        "a refused PEX generator must write nothing",
+                    )
+                    self.assertFalse(
+                        (sim / self.PEX_BODY).exists(),
+                        "a refused PEX generator must write no body",
+                    )
+                    self.assertEqual(
+                        _written_files(out),
+                        [],
+                        "a refused attribution generator must write nothing, "
+                        "its derived DUT included",
+                    )
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
@@ -7376,14 +7685,17 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         Importing ``harness.klt_drive`` for the schematic request builder must
         not evaluate the opt-in stretch points: with no ``extra_v`` the list is
         empty, and a grid computed at import would fail both fixed-grid
-        generators before they wrote anything.
+        generators before they wrote anything. Only the item-5 generator is
+        staged from ``SCRIPTS`` (#1094): the two CLIs need no sibling
+        script, and an absent one failed this setup before either ran.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         root = pathlib.Path(tmpdir.name)
+        item5 = (CORE_KLT / "gen_requests.py").relative_to(SIM).as_posix()
         # The attribution generator reaches the repo root (its layout module,
         # the schematic and the extracts) from its own location: mirror that.
-        _mirror_generators(root / "sim")
+        _mirror_generators(root / "sim", (item5,))
         tmp = _mirror_attribution(root)
         klt = tmp / CORE_KLT.relative_to(SIM)
 
@@ -8255,6 +8567,14 @@ class DriveRequestsFollowTheManifestUvloProbes(
         its card through the missing edit, which the generator then
         accepted, and hid it from the duplicated, crossing and mixed-kind
         edits, which failed at their own card count.
+
+        The attribution CLI runs on the mixed-kind edit and on the #761
+        class's bare ``tran`` command: the two manifest faults that until
+        #1092 refused after it had created its output directory and written
+        its derived poly DUT, leaving that one file and no request. It must
+        refuse each, and its output directory must hold no file at all, the
+        derived DUT included -- read off ``_written_files``, the listing the
+        #1078 class's deck refusals read.
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
@@ -8320,20 +8640,26 @@ class DriveRequestsFollowTheManifestUvloProbes(
                         written, [], "a refused generator must write nothing"
                     )
 
-        with self.subTest(case="mixed_kind", generator="gen_attribution_requests.py"):
-            out, proc = self._generate_attribution(mixed_kind)
-            self.assertNotEqual(
-                proc.returncode,
-                0,
-                "gen_attribution_requests.py accepted a mixed-kind lockout probe:\n"
-                f"{proc.stdout}{proc.stderr}",
-            )
-            self.assertIn("uvlo_lockout_at_in_high", proc.stderr)
-            self.assertEqual(
-                list(out.rglob("request-*.json")),
-                [],
-                "a refused attribution generator must write no requests",
-            )
+        bare_tran = partial(self._restated, command=self.COMMITTED, lines=["tran"])
+        for case, edit, named in (
+            ("mixed_kind", mixed_kind, "uvlo_lockout_at_in_high"),
+            ("bare_tran", bare_tran, "tran"),
+        ):
+            with self.subTest(case=case, generator="gen_attribution_requests.py"):
+                out, proc = self._generate_attribution(edit)
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"gen_attribution_requests.py accepted a {case} schematic "
+                    f"manifest:\n{proc.stdout}{proc.stderr}",
+                )
+                self.assertIn(named, proc.stderr)
+                self.assertEqual(
+                    _written_files(out),
+                    [],
+                    "a refused attribution generator must write nothing, "
+                    "its derived DUT included",
+                )
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
@@ -8632,6 +8958,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     """
 
     DUTS = ("norcx", "rc")
+    SCRIPTS = (OxideTransientEdit.GENERATOR,)
     WAVEFORMS = (
         "dq1",
         "dq2",
@@ -9382,6 +9709,7 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
     GENERATOR = f"{SLUG}/klt/gen_requests.py"
     KLT = f"{SLUG}/klt"
     DUTS = ("norcx", "rc")
+    SCRIPTS = (GENERATOR,)
 
     def test_differing_stretch_bound_refuses_generation_before_writing(self) -> None:
         for case, stretch in (

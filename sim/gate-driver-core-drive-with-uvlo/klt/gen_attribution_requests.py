@@ -10,6 +10,22 @@ Each control is the schematic bench's request at its one corner:
 manifest and ``pex_measurements`` (both imported directly since issue #778)
 drops the probe the flat DUTs cannot resolve, so the transient command and
 measurement rows are the PEX requests' and only the DUT differs between legs.
+
+Each control's body is the schematic deck ``body.spice`` with its two
+includes swapped: the PDK switch include gives way to a ``.global`` declaring
+the logic ground beside the switch deck's path, and the schematic DUT
+include to the leg's own DUT. Both includes are located by their active cards
+through ``harness.schematic_deck`` (issue #1078) -- the one lookup
+``pex/gen_pex_requests.py`` renders the `klt pex` body through -- so the two
+generators read one edit to the deck alike: a comment repeating a card is no
+card, and ``.inc`` or ``.InC`` is the card ``.include`` is.
+
+Nothing is written until everything is derived: the deck's two anchors, the
+derived poly DUT and the request the schematic manifest builds. A source
+that refuses -- a card missing or not unique (issue #1078), a schematic
+whose UVLO resistors are not the four it replaces, a malformed ``tran``
+command or a lockout probe without exactly one FIND command (issue #1092)
+-- stops the run with no output, not with the derived DUT alone on disk.
 """
 
 import argparse
@@ -27,6 +43,7 @@ from harness.klt_drive import (  # noqa: E402
     schematic_request,
 )
 from harness.klt_request import write_request  # noqa: E402
+from harness.schematic_deck import SWITCH_INCLUDE, source_includes  # noqa: E402
 import gen_gate_driver_core as layout  # noqa: E402
 
 SCHEMATIC = ROOT / "design/netlist/gate_driver_core.spice"
@@ -65,10 +82,12 @@ def poly_schematic():
 
 
 def generate(out):
-    out.mkdir(parents=True, exist_ok=True)
-    derived = out / "gate_driver_core-poly.spice"
-    derived.write_text(poly_schematic())
+    deck = (HERE / "body.spice").read_text()
+    switch_at, dut_at = source_includes(deck)
+    lines = deck.split("\n")
+    poly = poly_schematic()
     extracts = ROOT / "layout/lvs"
+    derived = out / "gate_driver_core-poly.spice"
     duts = {
         "a": SCHEMATIC,
         "b": extracts / "gate_driver_core.extracted.spice",
@@ -80,17 +99,15 @@ def generate(out):
 
     # The extracted resistor substrate is the top-level logic return. UVLO
     # has no GND_LOGIC port. Make it visible inside UVLO on all four benches.
-    template = (HERE / "body.spice").read_text()
-    switches = '.include "design.ngspice"'
-    dut_include = '.include "../../../design/netlist/gate_driver_core.spice"'
-    if template.count(switches) != 1 or template.count(dut_include) != 1:
-        raise ValueError("Cannot identify the switch and DUT includes in body.spice")
-    switch_path = os.path.relpath(HERE / "design.ngspice", out)
-    template = template.replace(switches, f'.global GND_LOGIC\n.include "{switch_path}"')
+    switch_path = os.path.relpath(HERE / SWITCH_INCLUDE, out)
+    lines[switch_at] = f'.global GND_LOGIC\n.include "{switch_path}"'
+
+    out.mkdir(parents=True, exist_ok=True)
+    derived.write_text(poly)
     for leg, dut in duts.items():
         req["netlist"] = f"body-{leg}.spice"
-        body = template.replace(dut_include, f'.include "{os.path.relpath(dut, out)}"')
-        (out / req["netlist"]).write_text(body)
+        lines[dut_at] = f'.include "{os.path.relpath(dut, out)}"'
+        (out / req["netlist"]).write_text("\n".join(lines))
         write_request(out / f"request-{leg}.json", req)
 
 
