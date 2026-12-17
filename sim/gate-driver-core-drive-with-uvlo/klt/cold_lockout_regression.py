@@ -656,7 +656,7 @@ def _render_table(
             (c["process"], c["vsup_logic"], c["vsup_drv"]): c for c in baseline["cases"]
         }
         lines.append("")
-        lines.append("Baseline deltas (replay minus 2026-10-28 committed envelopes):")
+        lines.append("Baseline deltas (replay minus supplied baseline):")
         for case in summary["cases"]:
             ref = base_cases[(case["process"], case["vsup_logic"], case["vsup_drv"])]
             d_fall = (case["falling_trip_v"] - ref["falling_trip_v"]) * 1e3
