@@ -4476,7 +4476,9 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
                 starts = _window_starts(request)
                 self.assertTrue(starts, f"{name} carries no settled window")
                 self.assertEqual(_window_ends(request), [stop] * len(starts))
-                timings[name] = (step, stop, set(starts))
+                start_values = set(starts)
+                timings[name] = (step, stop, start_values)
+                self.assertEqual(len(start_values), 1, starts)
         for name, timing in timings.items():
             self.assertEqual(timing, timings[self.TWO_VOLT], name)
 
