@@ -62,6 +62,7 @@ from harness.corners import CORNERS  # noqa: E402
 from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
 from harness.script_helpers import fixed  # noqa: E402
+from harness.script_helpers import column as _column  # noqa: E402
 from harness.script_helpers import control_preamble as _control_preamble  # noqa: E402
 from harness.script_helpers import corner_shim as _corner_shim  # noqa: E402
 from harness.script_helpers import parse_dc_tables as _parse_dc_tables  # noqa: E402
@@ -206,6 +207,22 @@ def _trip_tran_args(ramp_end_us: float) -> str:
     return TRIP_TRAN_ARGS
 
 
+# The ngspice vectors each of the decks' three `print` blocks lists, in the
+# order the block prints them and spelled as the deck spells them. Each list
+# is the one definition of its block (issue #1015): `_print` renders the
+# command from it, and the extractors derive the header they look the block's
+# table up by from the same list, so reordering a block for diagnostics is one
+# edit here rather than a matching lookup and index edit.
+HYSTERESIS_RAMP_VECTORS = ("VDD_DRV", "ndiv", "nref")
+HYSTERESIS_STATE_VECTORS = ("lockout", "uvlo_ok", "OUT")
+RESPONSE_VECTORS = ("VDD_DRV", "lockout", "OUT")
+
+
+def _print(vectors: tuple[str, ...]) -> str:
+    """The newline-terminated ``print`` command listing `vectors`."""
+    return "print " + " ".join(f"v({name})" for name in vectors) + "\n"
+
+
 def _hysteresis_deck(dut: str) -> str:
     """The triangle-wave deck body, rendered from the DUT text `dut`."""
     edge_us = RAMP_EDGE_S * 1e6
@@ -219,8 +236,7 @@ def _hysteresis_deck(dut: str) -> str:
         "* .dc sweep).\n"
         f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {RAMP_PEAK_V:g} {ramp_end_us:g}u 0)\n",
         _trip_tran_args(ramp_end_us),
-        "print v(VDD_DRV) v(ndiv) v(nref)\n"
-        "print v(lockout) v(uvlo_ok) v(OUT)\n",
+        _print(HYSTERESIS_RAMP_VECTORS) + _print(HYSTERESIS_STATE_VECTORS),
         dut,
     )
 
@@ -236,7 +252,7 @@ def _response_deck(dut: str) -> str:
         f"vsup VDD_DRV 0 pwl(0 {STEP_HIGH_V:g} {STEP_EDGE_START_S:g} {STEP_HIGH_V:g}"
         f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g} {RESPONSE_STOP_S:g} {STEP_LOW_V:g})\n",
         RESPONSE_TRAN_ARGS,
-        "print v(VDD_DRV) v(lockout) v(OUT)\n",
+        _print(RESPONSE_VECTORS),
         dut,
     )
 
@@ -280,6 +296,17 @@ def _merged_series(log: str) -> dict[tuple[str, ...], list[list[float]]]:
     return series
 
 
+def _vector(name: str) -> str:
+    """`name`'s column as ngspice's batch-mode ASCII table header spells it."""
+    return f"v({name.lower()})"
+
+
+def _table_header(vectors: tuple[str, ...]) -> tuple[str, ...]:
+    """The `_merged_series` key of a `print` of `vectors`: ngspice's leading
+    `time` column, then the vectors as their table header spells them."""
+    return ("time", *(_vector(name) for name in vectors))
+
+
 def _interp(xs: list[float], ys: list[float], x: float | None) -> float | None:
     if x is None:
         return None
@@ -293,12 +320,13 @@ def _interp(xs: list[float], ys: list[float], x: float | None) -> float | None:
 
 def extract_hysteresis(log: str) -> dict:
     series = _merged_series(log)
-    t1 = series[("time", "v(vdd_drv)", "v(ndiv)", "v(nref)")]
-    t2 = series[("time", "v(lockout)", "v(uvlo_ok)", "v(out)")]
-    time1 = [r[0] for r in t1]
-    vdd = [r[1] for r in t1]
-    time2 = [r[0] for r in t2]
-    lockout = [r[1] for r in t2]
+    ramp = _table_header(HYSTERESIS_RAMP_VECTORS)
+    state = _table_header(HYSTERESIS_STATE_VECTORS)
+    t1, t2 = series[ramp], series[state]
+    time1 = _column(ramp, t1, "time")
+    vdd = _column(ramp, t1, _vector("VDD_DRV"))
+    time2 = _column(state, t2, "time")
+    lockout = _column(state, t2, _vector("lockout"))
     if time1 != time2:
         raise RuntimeError("hysteresis deck: mismatched time axes between print blocks")
 
@@ -323,10 +351,11 @@ def extract_response(log: str, falling_v: float | None) -> dict:
     if falling_v is None:
         return {"response_s": None, "note": "no falling threshold measured this corner"}
     series = _merged_series(log)
-    t = series[("time", "v(vdd_drv)", "v(lockout)", "v(out)")]
-    time = [r[0] for r in t]
-    vdd = [r[1] for r in t]
-    outv = [r[3] for r in t]
+    header = _table_header(RESPONSE_VECTORS)
+    t = series[header]
+    time = _column(header, t, "time")
+    vdd = _column(header, t, _vector("VDD_DRV"))
+    outv = _column(header, t, _vector("OUT"))
 
     t_vdrv_cross = _first_crossing(time, vdd, falling_v, rising=False)
     if t_vdrv_cross is None:
