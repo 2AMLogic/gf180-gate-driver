@@ -2301,8 +2301,7 @@ class CliDisclosureTests(_PatchedEnvCase):
             raise harness_runner.NgspiceMissing("stub: no ngspice in this test")
 
         self._patch((
-            (harness_cli, "_resolve_tb_path", lambda argument: self.root / "tb"),
-            (harness_cli.tb_mod, "load", lambda *a, **k: fake_tb),
+            (harness_cli, "_load_testbench", lambda argument, dut: fake_tb),
             (harness_cli, "find_pdk", lambda: SimpleNamespace()),
             (harness_cli.runner, "ngspice_version", lambda: "ngspice stub"),
             (harness_cli.report, "matrix_conformance",
