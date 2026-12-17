@@ -1037,6 +1037,22 @@ committed bytes, and fails generation on a schematic body that has lost
 either source include and on a rendered body that would carry a second
 ``.include``, from either source.
 
+Issue #1078 made the lookup of those two includes one for both item-7
+generators. ``gen_attribution_requests.py`` renders its four control bodies
+from the same ``klt/body.spice`` but still counted and replaced the two
+literal cards, so a comment repeating the switch include failed it after it
+had written its derived poly DUT, a commented-out DUT include let it write
+four controls with no active DUT include, and a switch directive spelled
+``.inc`` split the two CLIs' verdicts. ``harness/schematic_deck.py`` now
+holds the card parsing, the two anchors and the lookup both CLIs find the
+cards through, and the attribution generator reads the deck before it
+writes anything. ``Item7GeneratorsShareTheSourceIncludeLookup`` stages the
+attribution sandbox with both generators and runs the deck's edits through
+both: a harmless comment and a respelled directive are accepted by each and
+move nothing but the comment line, and the #1057 class's lost, commented-out
+and doubled cards stop both before either writes, the attribution
+generator's output directory left empty.
+
 Issue #1063 did the same for the oxide-safety postlayout CLI, which built
 its two requests once per DUT file: the RC and no-RC requests, identical
 but for the top-level ``netlist`` path, were each assembled from the same
@@ -7347,6 +7363,225 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
             (sim / self.BODY).exists(),
             "a refused generator must write no body",
         )
+
+
+class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
+    """The PEX and attribution generators find the deck's two includes alike.
+
+    Until #1078 ``pex/gen_pex_requests.py`` read ``klt/body.spice`` for its
+    active cards -- the #1057 class's cases -- while
+    ``gen_attribution_requests.py``, which renders its four control bodies
+    from the same deck, counted and replaced the two literal cards. One edit
+    to the deck then split the two outcomes: a comment repeating the switch
+    include failed attribution, after it had written its derived poly DUT,
+    while the PEX body rendered; the DUT include commented out let
+    attribution write four controls with no active DUT include while the PEX
+    generator refused; and a switch directive spelled ``.inc`` rendered the
+    PEX body and failed attribution. Both CLIs now find the two cards
+    through the one lookup in ``harness/schematic_deck.py`` and put their
+    own cards at the lines it returns, and the attribution generator reads
+    the deck before it writes.
+
+    The deck, its two includes and the PEX generator's paths are the #1057
+    class's, so the two classes cannot disagree about which cards are looked
+    for; each edit is made to the one staged deck and read back off both
+    generators' outputs. What stays each generator's own is not here: the
+    PEX body's final one-include check
+    (``PexBodyFollowsTheSchematicDeck``), and the attribution generator's
+    logic-ground declaration, per-leg DUT paths and derived DUT, which
+    ``SchematicDriveGeneratorsShareTheHarnessBuilder`` reads off the outputs
+    of the committed deck.
+    """
+
+    #: The PEX generator's paths, the deck and its two includes: the #1057
+    #: class's.
+    PEX_GENERATOR = PexBodyFollowsTheSchematicDeck.GENERATOR
+    PEX = PexBodyFollowsTheSchematicDeck.PEX
+    PEX_BODY = PexBodyFollowsTheSchematicDeck.BODY
+    DECK = PexBodyFollowsTheSchematicDeck.SOURCES[0]
+    SOURCE_INCLUDES = PexBodyFollowsTheSchematicDeck.SOURCE_INCLUDES
+    #: The attribution CLI, relative to the staged ``klt/``.
+    ATTRIBUTION = SchematicDriveGeneratorsShareTheHarnessBuilder.ATTRIBUTION
+    #: The edits a card lookup does not see, (label, what stands in for the
+    #: switch include's line, the comment the rendered bodies then carry
+    #: that the committed deck's do not -- none for a respelling).
+    ACCEPTED = (
+        (
+            "comment",
+            f"{SOURCE_INCLUDES[0]}\n* {SOURCE_INCLUDES[0]}",
+            f"* {SOURCE_INCLUDES[0]}\n",
+        ),
+        ("respelled", '.InC "design.ngspice"', None),
+    )
+
+    @staticmethod
+    def _files(directory: pathlib.Path) -> list[str]:
+        """The files under ``directory``, relative to it and sorted; none
+        when nothing created it."""
+        if not directory.exists():
+            return []
+        return sorted(
+            path.relative_to(directory).as_posix()
+            for path in directory.rglob("*")
+            if path.is_file()
+        )
+
+    def _attribution(
+        self, root: pathlib.Path, out: pathlib.Path
+    ) -> subprocess.CompletedProcess:
+        """Run the attribution CLI from the sandbox's repository root into
+        ``out``, as the documented regeneration command does, without
+        writing bytecode into the staged tree."""
+        return subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(root / "sim" / CORE_KLT.relative_to(SIM) / self.ATTRIBUTION),
+                str(out),
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_a_comment_and_a_respelled_directive_move_only_the_comment(
+        self,
+    ) -> None:
+        """Both edits through both generators, from the one staged tree.
+
+        The attribution CLI runs once on the deck as committed and once per
+        edit into a sibling directory at the same depth, so every body's
+        relative includes resolve alike from all three; the PEX generator
+        runs once per edit beside them. A comment is no card: the four
+        control bodies and the PEX body each carry it once, and taking that
+        line back out returns what the unedited deck rendered of each, byte
+        for byte, while the four requests and the derived DUT, which never
+        read the deck's text, keep the unedited run's bytes. A respelled
+        directive is one card, replaced like the committed spelling: its
+        runs leave all nine outputs at the unedited run's bytes, and the PEX
+        body and both its requests at their committed ones.
+        """
+        root, sim = self._sandbox(attribution=True)
+        deck = sim / self.DECK
+        committed = deck.read_text()
+        bare = root / "attribution-committed"
+        proc = self._attribution(root, bare)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            "the attribution CLI failed on the committed deck:\n"
+            f"{proc.stdout}{proc.stderr}",
+        )
+        names = self._files(bare)
+        self.assertEqual(len(names), 9, "four requests, four bodies, the derived DUT")
+        switch = self.SOURCE_INCLUDES[0]
+        self.assertEqual(committed.count(switch + "\n"), 1, switch)
+        for label, replacement, carried in self.ACCEPTED:
+            with self.subTest(edit=label):
+                deck.write_text(committed.replace(switch + "\n", replacement + "\n"))
+                out = root / f"attribution-{label}"
+                proc = self._attribution(root, out)
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"the attribution CLI refused the {label} edit:\n"
+                    f"{proc.stdout}{proc.stderr}",
+                )
+                self.assertEqual(
+                    self._files(out),
+                    names,
+                    "the edit must not change which files are written",
+                )
+                for name in names:
+                    with self.subTest(output=name):
+                        produced = (out / name).read_text()
+                        if carried and name.startswith("body-"):
+                            self.assertEqual(
+                                produced.count(carried), 1, f"{name}: carried once"
+                            )
+                            produced = produced.replace(carried, "", 1)
+                        self.assertEqual(
+                            produced,
+                            (bare / name).read_text(),
+                            f"{name} under the {label} edit",
+                        )
+
+                proc = _run_generator(sim, self.PEX_GENERATOR)
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"the PEX generator refused the {label} edit:\n"
+                    f"{proc.stdout}{proc.stderr}",
+                )
+                body = (sim / self.PEX_BODY).read_text()
+                if carried:
+                    self.assertEqual(
+                        body.count(carried), 1, "the PEX body: carried once"
+                    )
+                    body = body.replace(carried, "", 1)
+                self.assertEqual(
+                    body,
+                    (SIM / self.PEX_BODY).read_text(),
+                    f"the PEX body under the {label} edit",
+                )
+                for tier in ("nominal", "stretch"):
+                    rel = f"{self.PEX}/request-{tier}.json"
+                    self.assertEqual(
+                        (sim / rel).read_bytes(), (SIM / rel).read_bytes(), rel
+                    )
+
+    def test_a_lost_or_doubled_card_stops_both_generators_before_they_write(
+        self,
+    ) -> None:
+        """The #1057 class's refusal cases through the attribution CLI, the
+        PEX generator run from the same staged tree for the comparison.
+
+        Each of the two includes removed, commented out or doubled: both
+        generators must refuse, each naming the card it could not find
+        exactly once. The PEX generator writes neither a request nor its
+        body, as in that class. The attribution generator writes nothing at
+        all -- until #1078 it read the deck after it had written its derived
+        poly DUT, which a refusal then left behind, and on a commented-out
+        card it wrote all nine files with the replacement made inside the
+        comment, leaving the controls without that active card.
+        """
+        for include in self.SOURCE_INCLUDES:
+            for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
+                with self.subTest(include=include, replacement=replacement):
+                    root, sim = self._sandbox(attribution=True)
+                    deck = sim / self.DECK
+                    text = deck.read_text()
+                    self.assertEqual(text.count(include + "\n"), 1, include)
+                    deck.write_text(text.replace(include + "\n", replacement))
+                    out = root / "attribution-out"
+                    pex = _run_generator(sim, self.PEX_GENERATOR)
+                    attribution = self._attribution(root, out)
+                    for generator, proc in (
+                        (self.PEX_GENERATOR, pex),
+                        (self.ATTRIBUTION, attribution),
+                    ):
+                        self.assertNotEqual(
+                            proc.returncode,
+                            0,
+                            f"{generator} accepted a deck it must refuse:\n"
+                            f"{proc.stdout}{proc.stderr}",
+                        )
+                        self.assertIn(include, proc.stderr)
+                    self.assertEqual(
+                        _written_requests(sim, self.PEX),
+                        [],
+                        "a refused PEX generator must write nothing",
+                    )
+                    self.assertFalse(
+                        (sim / self.PEX_BODY).exists(),
+                        "a refused PEX generator must write no body",
+                    )
+                    self.assertEqual(
+                        self._files(out),
+                        [],
+                        "a refused attribution generator must write nothing, "
+                        "its derived DUT included",
+                    )
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
