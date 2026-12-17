@@ -1125,6 +1125,22 @@ also calls; each refusal case stages the PEX generator alone, edits its
 source and launches it through ``_refused``, which still holds the
 diagnostic and the absence of every output.
 
+Issue #1097 took the standalone UVLO sweep's evidence fixtures off the
+working directory. The four checks that pin a record -- the DR-0001 target
+paragraph, the transient-tolerance line, the stimulus lines and the
+fifteen-corner log replay -- all took the newest record from a glob of
+``records/`` for ``*.md``, and the replay took its logs from a glob of the
+selected run's ``corners/``, so a fresh local sweep that dropped an
+untracked draft record beside the committed one took over all four before
+anyone had reviewed it, and one stray log beside the committed run failed
+the corner-ID comparison. The enumeration ``_tracked_requests`` ran for the
+committed requests is ``_tracked_paths`` now, one ``git ls-files -z`` for
+every tracked-fixture selector, and ``_tracked_files`` reads a directory's
+tracked ``*.md`` or ``*.log`` off it in the glob's order. The paths still
+resolve to the working tree, so an edit to a tracked fixture is read as it
+stands; a staged draft record is selected by all four and a staged stray
+log fails the replay, while neither, untracked, moves a check.
+
 Issue #1095 did the same for the two oxide-safety-only classes on the
 edited-manifest fixture. ``OxideSafetyRequestsFollowTheManifestMeasCards``
 and ``OxideSafetyRequestsUseTheSharedBoundResolver`` launch one CLI per
@@ -1245,6 +1261,20 @@ POSTLAYOUT_DRIVE_FACETS = (
 )
 
 
+def _tracked_paths() -> list[str]:
+    """Every path git tracks under ``sim/``, relative to ``sim/``.
+
+    The one enumeration behind each tracked-fixture selector: the committed
+    requests (``_tracked_requests``, issue #718) file these by directory, and
+    the standalone UVLO sweep's records and corner logs (``_tracked_files``,
+    issue #1097) are read straight off it.
+    """
+    listing = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=SIM, capture_output=True, check=True
+    )
+    return [os.fsdecode(raw) for raw in listing.stdout.split(b"\0") if raw]
+
+
 def _tracked_requests() -> dict[str, list[str]]:
     """The ``request-*.json`` files git tracks under ``sim/``, by directory.
 
@@ -1252,18 +1282,35 @@ def _tracked_requests() -> dict[str, list[str]]:
     the index, as ``scripts/run_tests.py`` reads its module set, so a request
     file is pinned by being committed, not by being listed here as well.
     """
-    listing = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=SIM, capture_output=True, check=True
-    )
     tracked: dict[str, list[str]] = {}
-    for raw in listing.stdout.split(b"\0"):
-        if not raw:
-            continue
-        rel = os.fsdecode(raw)
+    for rel in _tracked_paths():
         path = pathlib.Path(rel)
         if path.name.startswith("request-") and path.name.endswith(".json"):
             tracked.setdefault(path.parent.as_posix(), []).append(rel)
     return {directory: sorted(files) for directory, files in tracked.items()}
+
+
+def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
+    """The ``*<suffix>`` files git tracks directly under ``directory``, sorted.
+
+    Issue #1097: the newest standalone UVLO record and its corner logs were
+    globbed off the working directory, so an untracked draft record, or one
+    stray log beside the committed run, took over the record-pinning checks
+    before anyone had reviewed it. ``directory`` is under ``sim/``; which
+    files are fixtures is the index's (``_tracked_paths``), and each comes
+    back as its working-tree path, so a caller reads a staged addition or an
+    edit as it stands there. The order is the glob's -- a record is named
+    ``<UTC stamp>-<sha>.md``, so sorted is chronological -- and which files
+    a caller reads, and what it holds them to, stay the caller's.
+    """
+    prefix = directory.relative_to(SIM).as_posix() + "/"
+    return [
+        SIM / rel
+        for rel in sorted(_tracked_paths())
+        if rel.startswith(prefix)
+        and "/" not in rel[len(prefix) :]
+        and rel.endswith(suffix)
+    ]
 
 
 def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
@@ -5140,9 +5187,16 @@ class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
 
     @staticmethod
     def _newest_record() -> pathlib.Path:
-        # Record filenames are `<UTC stamp>-<sha>.md`, so lexicographic order is
-        # chronological order (sim/README.md's record-ID convention).
-        records = sorted(UVLO_RECORDS.glob("*.md"))
+        """The newest record git tracks under ``records/``, as a working-tree path.
+
+        Issue #1097: taken off the index (``_tracked_files``) rather than
+        globbed off the working directory, so a draft record a fresh local
+        sweep drops untracked beside the committed one is not a fixture; one
+        staged is, and is what this returns. Record filenames are
+        ``<UTC stamp>-<sha>.md``, so lexicographic order is chronological
+        order (sim/README.md's record-ID convention).
+        """
+        records = _tracked_files(UVLO_RECORDS, ".md")
         if not records:
             raise AssertionError(f"no committed record under {UVLO_RECORDS}")
         return records[-1]
@@ -5951,7 +6005,7 @@ class UvloPrintOrderIsSharedWithTheLogParser(unittest.TestCase):
         extracts the row its record states."""
         record = UvloRecordProseRendersTheRatifiedTargets._newest_record()
         table = self._committed_table(record)
-        logs = sorted((UVLO_RECORDS.parent / "corners" / record.stem).glob("*.log"))
+        logs = _tracked_files(UVLO_RECORDS.parent / "corners" / record.stem, ".log")
         self.assertEqual([log.stem for log in logs], sorted(table))
         headers = set()
         for log in logs:
