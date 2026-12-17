@@ -7359,15 +7359,24 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
         ]
 
     def test_a_scratch_pulse_and_switch_edit_reach_the_pex_body(self) -> None:
-        """Both source edits through the one generator run.
+        """Both source edits and the include placement through the one run.
 
         Each card is edited in its staged source and read back off the
         written body on its own, then the whole body is held to the committed
-        one under exactly those two edits -- so the pulse, the switch and
-        nothing else moves. The body keeps its one ``.include``, the DUT
-        wrapper ``klt pex`` swaps, and the two requests, which name the body
-        and do not read it, keep their committed bytes.
+        one under exactly those two edits and one block more: a marker and
+        the two includes commented out, set just above the deck's DUT include
+        and, in the expectation, just above the body's DUT wrapper -- so the
+        pulse, the switch and nothing else moves, the switch cards inlined at
+        the switch include's own line stay ahead of the marker, both comments
+        are passed over for the active DUT include, and the marker, both
+        comments, the DUT wrapper ``klt pex`` swaps and the ``xdut`` instance
+        keep that order. The body keeps its one ``.include``, and the two
+        requests, which name the body and do not read it, keep their
+        committed bytes.
         """
+        switch, dut = self.SOURCE_INCLUDES
+        marker = ".param between_includes=1"
+        block = f"{marker}\n* {switch}\n* {dut}\n"
 
         def edit(sim: pathlib.Path) -> None:
             for rel, committed, edited in self.EDITS:
@@ -7377,6 +7386,10 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
                     text.count(committed), 1, f"{rel}: {committed!r} exactly once"
                 )
                 staged.write_text(text.replace(committed, edited))
+            deck = sim / self.SOURCES[0]
+            text = deck.read_text()
+            self.assertEqual(text.count(dut), 1, f"{dut!r} exactly once")
+            deck.write_text(text.replace(dut, f"{block}{dut}"))
 
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         body = tmp / self.BODY
@@ -7389,6 +7402,8 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
         for _, committed, edited in self.EDITS:
             self.assertEqual(expected.count(committed), 1, f"{committed!r}")
             expected = expected.replace(committed, edited)
+        self.assertEqual(expected.count(self.DUT_INCLUDE), 1, f"{self.DUT_INCLUDE!r}")
+        expected = expected.replace(self.DUT_INCLUDE, f"{block}{self.DUT_INCLUDE}")
         self.assertEqual(body.read_bytes(), expected.encode())
         self.assertEqual(self._includes(body.read_text()), [self.DUT_INCLUDE])
         for tier in ("nominal", "stretch"):
@@ -7406,21 +7421,6 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
                     self.assertEqual(text.count(include + "\n"), 1, include)
                     body.write_text(text.replace(include + "\n", replacement))
                     self._refused(sim, include)
-
-    def test_each_include_is_replaced_at_its_own_active_line(self) -> None:
-        switch, dut = self.SOURCE_INCLUDES
-        marker = ".param between_includes=1"
-
-        def edit(sim: pathlib.Path) -> None:
-            body = sim / self.SOURCES[0]
-            body.write_text(
-                body.read_text().replace(dut, f"{marker}\n* {switch}\n* {dut}\n{dut}")
-            )
-
-        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
-        body = (tmp / self.BODY).read_text()
-        self.assertLess(body.index(".param fnoicor=0"), body.index(marker))
-        self.assertIn(f"{marker}\n* {switch}\n* {dut}\n{self.DUT_INCLUDE}\nxdut ", body)
 
     def test_generation_refuses_more_than_the_one_dut_include(self) -> None:
         """A source that would leave the body a second ``.include`` stops
