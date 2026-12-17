@@ -301,9 +301,7 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
         self,
     ) -> None:
         mod = _load_module()
-        drive_main = json.loads(BASELINE_DRIVE_MAIN.read_text())
         drive_ss = json.loads(BASELINE_DRIVE_SS.read_text())
-        uvlo_trip = json.loads(BASELINE_UVLO_TRIP.read_text())
 
         for corner in drive_ss["corners"]:
             for meas in corner["measurements"]:
@@ -313,18 +311,13 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                     meas["value"] = 4.499
 
         with tempfile.TemporaryDirectory() as tmp:
-            p = pathlib.Path(tmp)
-            p_sf = p / "sf.json"
-            p_ss = p / "ss.json"
-            p_uvlo = p / "uvlo.json"
-            p_sf.write_text(json.dumps(drive_main))
+            p_ss = pathlib.Path(tmp) / "ss.json"
             p_ss.write_text(json.dumps(drive_ss))
-            p_uvlo.write_text(json.dumps(uvlo_trip))
 
             summary = mod.analyze_run(
-                drive_sf_path=p_sf,
+                drive_sf_path=BASELINE_DRIVE_MAIN,
                 drive_ss_path=p_ss,
-                uvlo_trip_path=p_uvlo,
+                uvlo_trip_path=BASELINE_UVLO_TRIP,
                 repo_root=REPO,
             )
             ss_low = next(c for c in summary["cases"] if c["process"] == "ss")
@@ -332,9 +325,7 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
 
     def test_flags_absent_timing_marked_as_pass(self) -> None:
         mod = _load_module()
-        drive_main = json.loads(BASELINE_DRIVE_MAIN.read_text())
-        drive_ss = copy.deepcopy(json.loads(BASELINE_DRIVE_SS.read_text()))
-        uvlo_trip = json.loads(BASELINE_UVLO_TRIP.read_text())
+        drive_ss = json.loads(BASELINE_DRIVE_SS.read_text())
 
         for corner in drive_ss["corners"]:
             for meas in corner["measurements"]:
@@ -342,18 +333,13 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                     meas["status"] = "pass"
 
         with tempfile.TemporaryDirectory() as tmp:
-            p = pathlib.Path(tmp)
-            p_sf = p / "sf.json"
-            p_ss = p / "ss.json"
-            p_uvlo = p / "uvlo.json"
-            p_sf.write_text(json.dumps(drive_main))
+            p_ss = pathlib.Path(tmp) / "ss.json"
             p_ss.write_text(json.dumps(drive_ss))
-            p_uvlo.write_text(json.dumps(uvlo_trip))
 
             summary = mod.analyze_run(
-                drive_sf_path=p_sf,
+                drive_sf_path=BASELINE_DRIVE_MAIN,
                 drive_ss_path=p_ss,
-                uvlo_trip_path=p_uvlo,
+                uvlo_trip_path=BASELINE_UVLO_TRIP,
                 repo_root=REPO,
             )
             ss_low = next(c for c in summary["cases"] if c["process"] == "ss")
