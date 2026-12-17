@@ -402,17 +402,20 @@ class EntryPoints(unittest.TestCase):
                 sorted(p.name for p in stage.iterdir()) if stage.exists() else [])
 
     def _exercise(self, entry, argv, *, behavior, store_fail=None,
-                  preflight_fail=False) -> SimpleNamespace:
+                  preflight_fail=False, patches=()) -> SimpleNamespace:
         """Call ``entry.main()`` with ``argv`` after the script name.
 
         ``behavior`` is the stub's answers. ``store_fail`` makes every ``klt
         artifact put`` fail; ``preflight_fail`` makes the store preflight
-        refuse. Returns ``rc`` / ``exit``, the captured ``out`` / ``err``, the
-        ``--klt`` overrides the resolver was asked for, the stub's logged
-        ``calls`` and their ``erc`` format legs, the fake store's ``store``,
-        the ``name`` of every file put (``put_names``), the committed
-        ``.erc.json`` paths that existed when each put ran (``puts``) and,
-        read back from the stage, ``stages`` (bench -> staged file names).
+        refuse. ``patches`` are a test's own context managers, entered on the
+        same stack once the fixture's are in force, so they span the call and
+        are undone with the rest. Returns ``rc`` / ``exit``, the captured
+        ``out`` / ``err``, the ``--klt`` overrides the resolver was asked for,
+        the stub's logged ``calls`` and their ``erc`` format legs, the fake
+        store's ``store``, the ``name`` of every file put (``put_names``),
+        the committed ``.erc.json`` paths that existed when each put ran
+        (``puts``) and, read back from the stage, ``stages`` (bench -> staged
+        file names).
         """
         self.reset_tree(behavior)
         self.result = SimpleNamespace(
@@ -440,6 +443,8 @@ class EntryPoints(unittest.TestCase):
             self.redirect(stack, run_erc, self.runner_paths())
             if control:
                 self.redirect(stack, self.control, self.control_paths())
+            for patch in patches:
+                stack.enter_context(patch)
             self.capture(entry, argv, stack)
         self.read_back(control)
         return result
@@ -749,11 +754,6 @@ class SharedFunctionTest(EntryPoints):
         stand-in that records its arguments and answers each arm's report;
         ``klt_report.run_klt_report`` refuses, so an invocation of an entry
         point's own fails the test rather than reaching the stub."""
-        self.reset_tree(_behavior())
-        self.result = SimpleNamespace(
-            rc=None, exit=None, out=None, err=None, overrides=[], calls=[],
-            erc_calls=[], store={}, put_names=[], puts=[], stages={})
-        result = self.result
         reports = {
             (SPEC_REL, "gf180mcu"): _clean(),
             (SPEC_REL, None): _no_deck(),
@@ -770,24 +770,10 @@ class SharedFunctionTest(EntryPoints):
         def no_own_run(cwd, argv, *, ok_codes=(0,)):
             raise AssertionError(f"the entry point ran its own klt erc: {argv}")
 
-        control = entry is self.control
-        with contextlib.ExitStack() as stack:
-            stack.enter_context(mock.patch.object(
-                klt_env, "require_klt", lambda override=None: override or str(self.klt)))
-            stack.enter_context(mock.patch.object(
-                signoff_store, "preflight_or_exit", lambda root: None))
-            stack.enter_context(mock.patch.object(
-                signoff_store, "new_record_id", lambda root, bench, reports_dir: RID))
-            stack.enter_context(mock.patch.object(
-                signoff_store.es, "put_files", self.store_put(result)))
-            self.redirect(stack, run_erc, self.runner_paths())
-            if control:
-                self.redirect(stack, self.control, self.control_paths())
-            stack.enter_context(mock.patch.object(
-                run_erc, "run_erc_check", stand_in, create=True))
-            stack.enter_context(mock.patch.object(klt_report, "run_klt_report", no_own_run))
-            self.capture(entry, argv, stack)
-        self.read_back(control)
+        result = self._exercise(entry, argv, behavior=_behavior(), patches=(
+            mock.patch.object(run_erc, "run_erc_check", stand_in, create=True),
+            mock.patch.object(klt_report, "run_klt_report", no_own_run),
+        ))
         result.seen = seen
         return result
 
