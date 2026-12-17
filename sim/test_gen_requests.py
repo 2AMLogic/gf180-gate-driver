@@ -980,6 +980,26 @@ writer may serialize because it only reads what it is handed.
 the JSON writer recording, and reads two builds per run -- the no-RC body at
 each tier -- and the four files, in their order and byte for byte, off it.
 
+Issue #1057 made the `klt pex` circuit body a generated output. Until then
+``pex/body.spice`` was a second hand-kept copy of the item-5 body's stimulus
+-- the transient tolerance, the rail sources, the input pulse, the reference
+load and the monitors -- with its two includes swapped for the inlined PDK
+switches, the DUT wrapper and the ``xdut`` instance, so an edit to the
+schematic deck's pulse moved item 5 and left the item-7 comparison on the old
+stimulus, and the byte comparison held the requests alone.
+``pex/gen_pex_requests.py`` renders the body from ``../body.spice`` and the
+``../design.ngspice`` it names, both of ``SCRIPT_INPUTS`` since;
+``GENERATED_BODIES`` names the body beside its generator, and the byte
+comparison holds it to the committed bytes -- the ones the cited item-7
+report's ``netlist_sha256`` records.
+``PexBodyFollowsTheSchematicDeck`` regenerates in a sandbox with the issue's
+own two scratch edits, the input pulse's period and one PDK switch, reads
+each back off the body, holds the whole body to the committed one under
+those edits with its single DUT include and its two requests at their
+committed bytes, and fails generation on a schematic body that has lost
+either source include and on a rendered body that would carry a second
+``.include``, from either source.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1029,13 +1049,28 @@ SCRIPTS = (
 )
 
 # Non-script generator inputs mirrored into every sandbox, relative to sim/.
-# The drive and oxide-safety generators read their own facet's manifest.
+# The drive and oxide-safety generators read their own facet's manifest; the
+# PEX generator renders its circuit body from the schematic bench's body and
+# the PDK switch include that body names (issue #1057).
 SCRIPT_INPUTS = (
     "gate-driver-core-drive-with-uvlo/testbench/tb.json",
     "level-shifter-oxide-safety-postlayout/testbench/tb.json",
     "gate-driver-core-drive-postlayout/testbench/tb.json",
     "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
+    "gate-driver-core-drive-with-uvlo/klt/body.spice",
+    "gate-driver-core-drive-with-uvlo/klt/design.ngspice",
 )
+
+# The circuit bodies a generator renders from its inputs, relative to sim/,
+# by generator: the PEX body is the schematic bench's body with its two
+# includes swapped (issue #1057). Pinned like the requests, and read off the
+# generator's committed outputs the same way: the cited item-7 report records
+# the committed body's sha256 beside its request's.
+GENERATED_BODIES = {
+    "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
+        "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
+    ),
+}
 
 # What the attribution generator reaches from the repository root, relative to
 # it: its layout module and the three ``layout/common`` modules that one
@@ -1139,11 +1174,12 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     its layout module, the schematic and the extracts. Its sandbox is
     ``root/sim`` -- which the caller fills with ``_mirror_generators`` first,
     with generator scripts or without -- beside the ``layout`` and ``design``
-    files of ``ATTRIBUTION_INPUTS``, each at its repository-relative path; the
-    generator itself, its body and the PDK switch include are in neither
-    ``SCRIPTS`` nor ``SCRIPT_INPUTS``, so they are copied here into the
-    ``klt/`` this creates rather than the one a mirrored generator script
-    would have left.
+    files of ``ATTRIBUTION_INPUTS``, each at its repository-relative path.
+    The generator itself is in neither ``SCRIPTS`` nor ``SCRIPT_INPUTS``, so
+    it is copied here into the ``klt/`` this creates rather than the one a
+    mirrored generator script would have left; the circuit body and the PDK
+    switch include it reads are ``SCRIPT_INPUTS`` since #1057, when the PEX
+    generator began reading the same two.
     """
     tmp = root / "sim"
     repo = SIM.parent
@@ -1153,8 +1189,7 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
         shutil.copy2(repo / rel, dest)
     klt = tmp / CORE_KLT.relative_to(SIM)
     klt.mkdir(parents=True, exist_ok=True)
-    for name in ("gen_attribution_requests.py", "body.spice", "design.ngspice"):
-        shutil.copy2(CORE_KLT / name, klt / name)
+    shutil.copy2(CORE_KLT / "gen_attribution_requests.py", klt)
     return tmp
 
 
@@ -1487,6 +1522,24 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         "harness/klt_request.py scaffolding it builds on) regressed, "
                         "or the change is deliberate and the evidence measured "
                         "against the old request must be re-run and re-cited.",
+                    )
+                for rel in GENERATED_BODIES.get(script_rel, ()):
+                    produced = tmp / rel
+                    committed = SIM / rel
+                    self.assertTrue(
+                        produced.is_file(),
+                        f"{script_rel} did not write {rel}",
+                    )
+                    self.assertEqual(
+                        produced.read_bytes(),
+                        committed.read_bytes(),
+                        f"{script_rel} no longer reproduces {rel} byte-for-byte. "
+                        "The committed body is an input of cited, append-only "
+                        "sign-off evidence, its sha256 recorded in the report that "
+                        "measured it: either the generator regressed, or the "
+                        "schematic deck it renders from moved, or the change is "
+                        "deliberate and the evidence measured against the old body "
+                        "must be re-run and re-cited.",
                     )
 
     def test_pex_requests_carry_the_unsharded_matrix(self) -> None:
@@ -7075,6 +7128,156 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                     ],
                 )
         self.assertIsNone(next(modeled, None))
+
+
+class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
+    """The `klt pex` circuit body is the schematic deck's, rendered (#1057).
+
+    Until #1057 ``pex/body.spice`` was a second hand-kept copy of the item-5
+    body's stimulus -- the transient tolerance, the rail sources, the input
+    pulse, the reference load and the monitors -- with its two includes
+    swapped for the inlined PDK switches, the DUT wrapper and the ``xdut``
+    instance. An edit to the schematic deck's pulse moved item 5 and left the
+    item-7 comparison on the old stimulus, and the byte comparison held the
+    requests alone, so nothing could see it. ``pex/gen_pex_requests.py``
+    renders the body from ``../body.spice`` and the ``../design.ngspice`` it
+    names now, both staged in every sandbox (``SCRIPT_INPUTS``), and the byte
+    comparison holds the committed body to what it writes. What stays here
+    is what the committed bytes cannot show: that a scratch edit of either
+    source reaches the body with the single DUT include intact and the two
+    requests at their committed bytes, and that the generator refuses, before
+    it writes, a schematic body that has lost either source include or one
+    that would leave the PEX body with more than the one ``.include``
+    ``klt pex`` re-points.
+    """
+
+    #: The PEX generator and its directory, relative to ``sim/``.
+    GENERATOR = "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py"
+    PEX = "gate-driver-core-drive-with-uvlo/klt/pex"
+    BODY = f"{PEX}/body.spice"
+    #: The schematic deck's two files, relative to ``sim/``: the circuit body
+    #: the PEX body is rendered from, and the PDK switch include it names.
+    SOURCES = (
+        "gate-driver-core-drive-with-uvlo/klt/body.spice",
+        "gate-driver-core-drive-with-uvlo/klt/design.ngspice",
+    )
+    #: The schematic body's two includes, each of which the generator must
+    #: find exactly once.
+    SOURCE_INCLUDES = (
+        '.include "design.ngspice"',
+        '.include "../../../design/netlist/gate_driver_core.spice"',
+    )
+    #: The one include the PEX body carries in their place: the DUT wrapper.
+    DUT_INCLUDE = '.include "dut.spice"'
+    #: The issue's own scratch edits, (source relative to ``sim/``, committed
+    #: card, edited card): the input pulse's period, 700 ns -> 710 ns, and
+    #: one PDK switch.
+    EDITS = (
+        (
+            SOURCES[0],
+            "vpls pls 0 pulse(0 1 20n 1n 1n 300n 700n)",
+            "vpls pls 0 pulse(0 1 20n 1n 1n 300n 710n)",
+        ),
+        (SOURCES[1], ".param fnoicor=0", ".param fnoicor=1"),
+    )
+
+    @staticmethod
+    def _includes(text: str) -> list[str]:
+        """A deck's ``.include`` cards whatever their case: the lines whose
+        first token is one."""
+        return [
+            line
+            for line in text.splitlines()
+            if line.split()[:1] and line.split()[0].lower() == ".include"
+        ]
+
+    def test_a_scratch_pulse_and_switch_edit_reach_the_pex_body(self) -> None:
+        """Both source edits through the one generator run.
+
+        Each card is edited in its staged source and read back off the
+        written body on its own, then the whole body is held to the committed
+        one under exactly those two edits -- so the pulse, the switch and
+        nothing else moves. The body keeps its one ``.include``, the DUT
+        wrapper ``klt pex`` swaps, and the two requests, which name the body
+        and do not read it, keep their committed bytes.
+        """
+
+        def edit(sim: pathlib.Path) -> None:
+            for rel, committed, edited in self.EDITS:
+                staged = sim / rel
+                text = staged.read_text()
+                self.assertEqual(
+                    text.count(committed), 1, f"{rel}: {committed!r} exactly once"
+                )
+                staged.write_text(text.replace(committed, edited))
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        body = tmp / self.BODY
+        lines = body.read_text().splitlines()
+        for rel, committed, edited in self.EDITS:
+            with self.subTest(edit=rel):
+                self.assertIn(edited, lines)
+                self.assertNotIn(committed, lines)
+        expected = (SIM / self.BODY).read_text()
+        for _, committed, edited in self.EDITS:
+            self.assertEqual(expected.count(committed), 1, f"{committed!r}")
+            expected = expected.replace(committed, edited)
+        self.assertEqual(body.read_bytes(), expected.encode())
+        self.assertEqual(self._includes(expected), [self.DUT_INCLUDE])
+        for tier in ("nominal", "stretch"):
+            rel = f"{self.PEX}/request-{tier}.json"
+            with self.subTest(output=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+
+    def test_generation_refuses_a_missing_source_include(self) -> None:
+        """A schematic body without one of the two includes stops generation
+        before a write, naming the include."""
+        for include in self.SOURCE_INCLUDES:
+            with self.subTest(missing=include):
+                _, sim = self._sandbox()
+                body = sim / self.SOURCES[0]
+                text = body.read_text()
+                self.assertEqual(text.count(include + "\n"), 1, include)
+                body.write_text(text.replace(include + "\n", ""))
+                self._refused(sim, include)
+
+    def test_generation_refuses_more_than_the_one_dut_include(self) -> None:
+        """A source that would leave the body a second ``.include`` stops
+        generation before a write, naming the cards it would carry.
+
+        Either source can bring one: a card added to the schematic body is
+        carried through, and an ``.include`` among the switch deck's active
+        cards is inlined -- both past their anchors, so only the rendered
+        body shows it.
+        """
+        scratch = '.include "scratch.spice"'
+        for rel in self.SOURCES:
+            with self.subTest(source=rel):
+                _, sim = self._sandbox()
+                source = sim / rel
+                source.write_text(source.read_text() + scratch + "\n")
+                self._refused(sim, scratch)
+
+    def _refused(self, sim: pathlib.Path, named: str) -> None:
+        """The PEX generator fails, its stderr naming ``named``, and writes
+        neither a request nor the body."""
+        proc = _run_generator(sim, self.GENERATOR)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            f"{self.GENERATOR} accepted a body it must refuse:\n"
+            f"{proc.stdout}{proc.stderr}",
+        )
+        self.assertIn(named, proc.stderr)
+        self.assertEqual(
+            _written_requests(sim, self.PEX),
+            [],
+            "a refused generator must write nothing",
+        )
+        self.assertFalse(
+            (sim / self.BODY).exists(),
+            "a refused generator must write no body",
+        )
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):

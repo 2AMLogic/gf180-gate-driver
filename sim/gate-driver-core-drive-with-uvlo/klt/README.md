@@ -55,6 +55,16 @@ the same module (issue #731). Neither `gen_pex_requests.py` nor
 way) imports `gen_requests.py`. The diagnostic `uvlo_lockout_at_in_high` probe
 is omitted. Command and result: `verification/signoff/README.md` § "Item 7".
 
+The same generator also writes `pex/body.spice` (issue #1057). It is
+`../body.spice` carried through with its two includes swapped: the PDK switch
+include becomes the active cards of `../design.ngspice` inlined under a note,
+and the schematic DUT include gives way to `.include "dut.spice"` and the
+`xdut` instance -- so the item-7 comparison cannot drift from the item-5
+stimulus. The generator refuses a schematic body that has lost either include,
+or a rendered body that would carry more than the one `.include` `klt pex`
+swaps, before it writes anything. The committed body is the bytes the cited
+report's `netlist_sha256` attests.
+
 **The PEX requests are not the shards above.** `request-nominal.json` and
 `request-stretch.json` are the *un-sharded* 45 + 15 corner matrices at the plain
 §3 bounds -- `ipeak_source_a` >= 0.5 A nominal and `ipeak_sink_a` >= 1 A stretch
@@ -66,4 +76,5 @@ generator.
 [`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs each
 generator listed in `SCRIPTS` in a temporary mirror of `sim/` and checks
 that it reproduces its committed request files byte for byte (issues #424,
-#441). The suite lives at `sim/` because it covers several testbenches.
+#441) -- and, for `gen_pex_requests.py`, its committed circuit body too
+(#1057). The suite lives at `sim/` because it covers several testbenches.
