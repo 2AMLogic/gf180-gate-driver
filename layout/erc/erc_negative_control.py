@@ -39,6 +39,14 @@ isolated/shorted pair):
     one-island-per-supply rule actually discriminates, rather than passing
     on any declared net list.
 
+The invocation is shared, not copied: every arm is graded through
+``run_erc.run_erc_check`` -- the function that assembles the ``klt erc``
+command and names the accepted exit codes for ``layout/erc/run_erc.py``'s own
+CLI -- with the ``klt`` this script resolved, its own spec and either the
+runner's deck default or no deck at all. The ``deck-clean`` arm therefore
+cannot grade a different check than the sibling verdict, and a change to the
+command or the exit contract lands once (issue #1054).
+
 The perturbed spec is written under ``layout/build/`` (git-ignored generator
 scratch, ``layout/README.md``) and is byte-reproducible from this script, so
 nothing binary needs committing. The **reports** (and one request record per
@@ -60,10 +68,11 @@ failure (exit 1), not a control verdict.
 ``klt erc`` exit codes are NOT pass/fail (docs/cli/erc.md: "Gate on
 ``status``, not the exit code"): 0 (clean), 3 (violations) and 4 (antenna
 ``not_checked``) are all successful runs and all record a report; only exit
-1/2 (failed to run / usage) are errors. Assertions here target
-``erc_status``/``erc_findings`` only -- never the antenna rollup ``status``,
-which reads ``not_checked`` because the sibling run deliberately passes no
-``--pdk``.
+1/2 (failed to run / usage) are errors -- the contract
+``run_erc.run_erc_check`` applies for this script and the runner both.
+Assertions here target ``erc_status``/``erc_findings`` only -- never the
+antenna rollup ``status``, which reads ``not_checked`` because the sibling
+run deliberately passes no ``--pdk``.
 
 Usage (from the repo root)::
 
@@ -85,10 +94,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import control_verdict  # noqa: E402
 import klt_env  # noqa: E402
 import klt_report  # noqa: E402
+import run_erc  # noqa: E402
 import signoff_store  # noqa: E402
 
 BUILD_DIR = REPO_ROOT / "layout" / "build"
@@ -96,7 +107,9 @@ REPORTS_ROOT = REPO_ROOT / "layout" / "erc" / "reports" / "negative-control"
 GDS = REPO_ROOT / "layout" / "gate_driver_core.gds"
 SPEC = REPO_ROOT / "layout" / "erc-supply-spec.json"
 PERTURBED_SPEC = BUILD_DIR / "erc-negative-control.spec-phantom-supply.json"
-DECK = "gf180mcu"
+#: The deck the deck-enabled arms grade with: the runner's own default, read
+#: from its module so the two cannot drift (issue #1054).
+DECK = run_erc.DEFAULT_DECK
 
 #: The fifth ``nets[]`` supply the phantom-supply arm declares and the GDS
 #: deliberately does not label -- any name absent from the merged GDS's
@@ -108,10 +121,6 @@ PHANTOM_NET = "VDD_CONTROL"
 #: #2183's mirror-image artifact: the uvlo bias-resistor bodies span both
 #: rails, so the device-blind graph merges them).
 SHORTED_PAIR = {"VDD_DRV", "GND_DRV"}
-
-#: klt erc exit codes that mean "the run succeeded" -- 0 clean, 3 violations,
-#: 4 antenna not_checked. Only 1/2 (failed to run / usage) are errors.
-_OK_EXITS = (0, 3, 4)
 
 
 class ControlError(Exception):
@@ -153,11 +162,10 @@ def _grade_arm(
     request_path = stage / f"{record_id}.erc-request.json"
     request_path.write_text(json.dumps(request, indent=2) + "\n")
 
-    argv = [klt, "erc", str(GDS.relative_to(REPO_ROOT)), str(spec)]
-    if deck is not None:
-        argv += ["--deck", deck]
     try:
-        report = klt_report.run_klt_report(REPO_ROOT, argv, ok_codes=_OK_EXITS)
+        report = run_erc.run_erc_check(
+            klt, GDS.relative_to(REPO_ROOT), spec, deck=deck
+        )
     except klt_report.KltRunError:
         print(f"error: klt erc failed on the '{arm}' arm", file=sys.stderr)
         raise ControlError(arm) from None
