@@ -1152,6 +1152,21 @@ and an unavailable sibling no longer keeps those 16 methods from their CLI.
 The manifest edits, the fresh sandboxes and every assertion are as they
 were.
 
+Issue #1089 took the startup parity checks' inputs off the index. The four
+classes that read the committed startup requests --
+``StartupRequestsShareTheirMeasurementDefinitions``,
+``StartupMeasurementsCarryOneName``,
+``StartupReleaseCrossingsShareOneDefinition`` and
+``StartupRequestsAreNamedForTheirDecks`` -- each globbed the study's
+``klt/`` for ``request-startup-*.json``, so an untracked scratch request
+dropped beside the committed twelve was counted as a thirteenth input and
+failed all four, while the byte comparison already read its expected set
+from the index. ``_tracked_startup_requests`` is the one selector now: the
+tracked requests filed under the study directory with the
+``request-startup-`` prefix, as working-tree paths in the glob's order.
+Each check keeps its assertions, the twelve-request count included, so a
+scratch request staged rather than merely left untracked still fails them.
+
 Issue #1105 took the sibling inputs out of those sandboxes too.
 ``SCRIPT_INPUTS`` was one flat list that ``_mirror_generators`` copied whole
 beside whichever generators it was asked for, however few: the oxide-safety
@@ -1354,6 +1369,27 @@ def _tracked_requests() -> dict[str, list[str]]:
         if path.name.startswith("request-") and path.name.endswith(".json"):
             tracked.setdefault(path.parent.as_posix(), []).append(rel)
     return {directory: sorted(files) for directory, files in tracked.items()}
+
+
+def _tracked_startup_requests() -> list[pathlib.Path]:
+    """The tracked startup requests, as working-tree paths in sorted order.
+
+    Issue #1089: the startup parity checks each globbed ``STARTUP_KLT`` for
+    ``request-startup-*.json``, so an untracked scratch request beside the
+    committed twelve was counted as a thirteenth input and failed them. The
+    byte comparison takes its expected set from the index
+    (``_tracked_requests``); this takes the same listing, keeps the study
+    directory's entries with the ``request-startup-`` prefix, and returns
+    each as the path of the working-tree file the checks read. Only which
+    files are read: what a check holds them to, the twelve-count included,
+    stays the check's own.
+    """
+    directory = STARTUP_KLT.relative_to(SIM).as_posix()
+    return [
+        SIM / rel
+        for rel in _tracked_requests()[directory]
+        if pathlib.Path(rel).name.startswith("request-startup-")
+    ]
 
 
 def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
@@ -3890,7 +3926,7 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
         cls.levels = _load_harness_uvlo_levels()
         cls.startup = {
             path.name: json.loads(path.read_text())
-            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+            for path in _tracked_startup_requests()
         }
 
     def _rows_named(self, name: str) -> dict[str, list[dict]]:
@@ -4780,7 +4816,7 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
         ``name``. The four trip requests are ``harness/klt_uvlo.py``'s
         ``trip()`` and are read by
         ``UvloTripAndResponseMeasurementsCarryOneName``, not here."""
-        requests = sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        requests = _tracked_startup_requests()
         self.assertEqual(len(requests), 12)
         for path in requests:
             with self.subTest(request=path.name):
@@ -4914,7 +4950,7 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
         none anywhere else."""
         requests = {
             path.name: json.loads(path.read_text())
-            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+            for path in _tracked_startup_requests()
         }
         self.assertEqual(len(requests), 12)
         rows = {
@@ -5263,7 +5299,7 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         sharing a deck, and each filed under its own deck's case name --
         ``request-<case>.json`` for ``body-startup-<case>.spice``."""
         decks = set()
-        requests = sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        requests = _tracked_startup_requests()
         self.assertEqual(len(requests), 12)
         for path in requests:
             with self.subTest(request=path.name):
@@ -7563,15 +7599,24 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
         ]
 
     def test_a_scratch_pulse_and_switch_edit_reach_the_pex_body(self) -> None:
-        """Both source edits through the one generator run.
+        """Both source edits and the include placement through the one run.
 
         Each card is edited in its staged source and read back off the
         written body on its own, then the whole body is held to the committed
-        one under exactly those two edits -- so the pulse, the switch and
-        nothing else moves. The body keeps its one ``.include``, the DUT
-        wrapper ``klt pex`` swaps, and the two requests, which name the body
-        and do not read it, keep their committed bytes.
+        one under exactly those two edits and one block more: a marker and
+        the two includes commented out, set just above the deck's DUT include
+        and, in the expectation, just above the body's DUT wrapper -- so the
+        pulse, the switch and nothing else moves, the switch cards inlined at
+        the switch include's own line stay ahead of the marker, both comments
+        are passed over for the active DUT include, and the marker, both
+        comments, the DUT wrapper ``klt pex`` swaps and the ``xdut`` instance
+        keep that order. The body keeps its one ``.include``, and the two
+        requests, which name the body and do not read it, keep their
+        committed bytes.
         """
+        switch, dut = self.SOURCE_INCLUDES
+        marker = ".param between_includes=1"
+        block = f"{marker}\n* {switch}\n* {dut}\n"
 
         def edit(sim: pathlib.Path) -> None:
             for rel, committed, edited in self.EDITS:
@@ -7581,6 +7626,10 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
                     text.count(committed), 1, f"{rel}: {committed!r} exactly once"
                 )
                 staged.write_text(text.replace(committed, edited))
+            deck = sim / self.SOURCES[0]
+            text = deck.read_text()
+            self.assertEqual(text.count(dut), 1, f"{dut!r} exactly once")
+            deck.write_text(text.replace(dut, f"{block}{dut}"))
 
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         body = tmp / self.BODY
@@ -7593,6 +7642,8 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
         for _, committed, edited in self.EDITS:
             self.assertEqual(expected.count(committed), 1, f"{committed!r}")
             expected = expected.replace(committed, edited)
+        self.assertEqual(expected.count(self.DUT_INCLUDE), 1, f"{self.DUT_INCLUDE!r}")
+        expected = expected.replace(self.DUT_INCLUDE, f"{block}{self.DUT_INCLUDE}")
         self.assertEqual(body.read_bytes(), expected.encode())
         self.assertEqual(self._includes(body.read_text()), [self.DUT_INCLUDE])
         for tier in ("nominal", "stretch"):
@@ -7610,21 +7661,6 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
                     self.assertEqual(text.count(include + "\n"), 1, include)
                     body.write_text(text.replace(include + "\n", replacement))
                     self._refused(sim, include)
-
-    def test_each_include_is_replaced_at_its_own_active_line(self) -> None:
-        switch, dut = self.SOURCE_INCLUDES
-        marker = ".param between_includes=1"
-
-        def edit(sim: pathlib.Path) -> None:
-            body = sim / self.SOURCES[0]
-            body.write_text(
-                body.read_text().replace(dut, f"{marker}\n* {switch}\n* {dut}\n{dut}")
-            )
-
-        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
-        body = (tmp / self.BODY).read_text()
-        self.assertLess(body.index(".param fnoicor=0"), body.index(marker))
-        self.assertIn(f"{marker}\n* {switch}\n* {dut}\n{self.DUT_INCLUDE}\nxdut ", body)
 
     def test_generation_refuses_more_than_the_one_dut_include(self) -> None:
         """A source that would leave the body a second ``.include`` stops
