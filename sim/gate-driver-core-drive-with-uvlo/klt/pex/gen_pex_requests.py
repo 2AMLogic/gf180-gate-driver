@@ -30,8 +30,12 @@ passages are swapped, each of which must be found exactly once: the title,
 the sentence on how the DUT is included, the switch include -- which becomes
 the switch deck's active cards inlined under a note -- and the schematic DUT
 include, which gives way to `.include "dut.spice"` and the `xdut` instance.
-Generation refuses a rendered body that would carry any `.include` but that
-one, whichever source brought it. The committed body is the bytes the cited
+The two includes are located by their active cards through
+``harness.schematic_deck`` (issue #1078): the one lookup, and the two
+anchors, that `../gen_attribution_requests.py` renders its control bodies
+through, so one edit to the deck reads the same way in both. Generation
+refuses a rendered body that would carry any `.include` but that one,
+whichever source brought it. The committed body is the bytes the cited
 report's `netlist_sha256` attests, so the note's "7 .param cards" stays as
 written although the committed design.ngspice carries six: a reworded body
 is a new input of evidence that must be re-run and re-cited, not a
@@ -44,12 +48,19 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))  # sim/, for the harness package
 from harness import klt_drive  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
+from harness.schematic_deck import (  # noqa: E402
+    SWITCH_INCLUDE,
+    cards,
+    include_target,
+    source_includes,
+)
 
-#: The schematic bench's ``klt/``: its circuit body and PDK switch include
-#: are the two sources the PEX body is rendered from.
+#: The schematic bench's ``klt/``: its circuit body is the text the PEX body
+#: is rendered from, and the PDK switch deck its switch include names --
+#: ``SWITCH_INCLUDE``, the anchor and the file alike -- the cards inlined
+#: in its place.
 SCHEMATIC = HERE.parent
 BODY = "body.spice"
-SWITCHES = "design.ngspice"
 
 #: What the PEX body replaces in the schematic body, and what it puts there.
 TITLE = "circuit BODY (T1 item 5, issue #367)."
@@ -62,7 +73,6 @@ PEX_DUT_SENTENCE = (
     "wrapped as .subckt\n"
     "* gate_driver_core by dut.spice (the one .include below) so `klt pex` can swap it."
 )
-SCHEMATIC_DUT = "../../../design/netlist/gate_driver_core.spice"
 SWITCH_NOTE = (
     "* PDK global switches (gf180mcuD design.ngspice, 7 .param cards) inlined: klt pex\n"
     "* needs EXACTLY ONE .include in the body (the DUT swap point), and these are needed\n"
@@ -72,34 +82,18 @@ DUT_WRAPPER = '.include "dut.spice"'
 XDUT = "xdut GND_DRV GND_LOGIC IN OUT VDD_DRV VDD_LOGIC gate_driver_core"
 
 
-def _cards(deck):
-    """The active cards of a deck, in order: its lines that are neither
-    blank nor comments."""
-    return [
-        line
-        for line in deck.splitlines()
-        if line.strip() and not line.lstrip().startswith("*")
-    ]
-
-
-def _include_target(line):
-    """Return the include operand, or None for other SPICE cards."""
-    fields = line.strip().split(maxsplit=1)
-    if fields and fields[0].lower() in (".include", ".inc"):
-        return fields[1] if len(fields) == 2 else ""
-    return None
-
-
 def pex_body():
     """The `klt pex` circuit body: the schematic body under its four swaps.
 
     Each anchor must be found exactly once -- the PEX body is derived from
     the schematic body's text, so an anchor that is missing or ambiguous
     means the schematic deck moved and this derivation must be looked at,
-    not guessed.
+    not guessed. The two includes are found by their active cards
+    (``schematic_deck.source_includes``), and their own lines are what the
+    swaps replace.
     """
     template = (SCHEMATIC / BODY).read_text()
-    switches = _cards((SCHEMATIC / SWITCHES).read_text())
+    switches = cards((SCHEMATIC / SWITCH_INCLUDE).read_text())
     for what, anchor, replacement in (
         ("title", TITLE, PEX_TITLE),
         ("DUT sentence", DUT_SENTENCE, PEX_DUT_SENTENCE),
@@ -112,22 +106,12 @@ def pex_body():
             )
         template = template.replace(anchor, replacement)
     lines = template.split("\n")
-    targets = [_include_target(line) for line in lines]
-    for what, path, replacement in (
-        ("switch include", SWITCHES, "\n".join((SWITCH_NOTE, *switches))),
-        ("schematic DUT include", SCHEMATIC_DUT, f"{DUT_WRAPPER}\n{XDUT}"),
-    ):
-        target = f'"{path}"'
-        found = targets.count(target)
-        if found != 1:
-            raise ValueError(
-                f"Cannot identify the {what} in ../{BODY}: expected one active "
-                f".include {target}, found {found}"
-            )
-        lines[targets.index(target)] = replacement
+    switch_at, dut_at = source_includes(template)
+    lines[switch_at] = "\n".join((SWITCH_NOTE, *switches))
+    lines[dut_at] = f"{DUT_WRAPPER}\n{XDUT}"
     template = "\n".join(lines)
     includes = [
-        line for line in template.splitlines() if _include_target(line) is not None
+        line for line in template.splitlines() if include_target(line) is not None
     ]
     if includes != [DUT_WRAPPER]:
         raise ValueError(
