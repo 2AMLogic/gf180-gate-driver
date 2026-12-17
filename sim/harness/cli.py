@@ -31,20 +31,13 @@ EXIT_SIM_ERROR = 2
 EXIT_ENVIRONMENT = 3
 
 
-def _has_manifest(candidate: Path) -> bool:
-    if candidate.is_file() and candidate.name == tb_mod.MANIFEST_NAME:
-        return True
-    if (candidate / tb_mod.MANIFEST_NAME).is_file():
-        return True
-    return (candidate / tb_mod.TESTBENCH_DIRNAME / tb_mod.MANIFEST_NAME).is_file()
-
-
-def _resolve_tb_path(argument: str) -> Path:
-    """Accept an experiment slug, an experiment dir, or a testbench dir."""
+def _load_testbench(argument: str, dut: str | None) -> tb_mod.Testbench:
+    """Try the argument as given, then relative to sim/."""
     candidates = [Path(argument), SIM_DIR / argument]
     for candidate in candidates:
-        if _has_manifest(candidate):
-            return candidate
+        tb = tb_mod.try_load(candidate, dut=dut)
+        if tb is not None:
+            return tb
     raise FileNotFoundError(
         f"no experiment {argument!r}; tried: "
         + ", ".join(str(c) for c in candidates)
@@ -217,8 +210,7 @@ def cmd_print_env() -> int:
 
 
 def run(args: argparse.Namespace) -> int:
-    tb_path = _resolve_tb_path(args.testbench)
-    tb = tb_mod.load(tb_path, dut=args.dut)
+    tb = _load_testbench(args.testbench, args.dut)
 
     try:
         pdk = find_pdk()

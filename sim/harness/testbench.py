@@ -328,15 +328,32 @@ def load(directory: str | Path, dut: str | Path | None = None) -> Testbench:
     manifest's own ``dut`` key -- the swap point that lets one testbench run
     unedited against a frozen or post-layout extracted netlist.
     """
+    # Direct callers may supply a symlink with any name pointing at tb.json.
     directory = Path(directory).resolve()
-    if directory.is_file() and directory.name == MANIFEST_NAME:
-        directory = directory.parent
-    if (directory / TESTBENCH_DIRNAME / MANIFEST_NAME).is_file():
-        directory = directory / TESTBENCH_DIRNAME
-    manifest_path = directory / MANIFEST_NAME
-    if not manifest_path.is_file():
+    tb = try_load(directory, dut)
+    if tb is None:
         raise FileNotFoundError(f"no {MANIFEST_NAME} in {directory}")
+    return tb
 
+
+def try_load(candidate: Path, dut: str | Path | None = None) -> Testbench | None:
+    """Load the first matching manifest, returning None only when none matches."""
+    if candidate.name == MANIFEST_NAME and candidate.is_file():
+        target = candidate.resolve()
+        if target.name != MANIFEST_NAME:
+            raise FileNotFoundError(f"no {MANIFEST_NAME} in {target}")
+        candidate = target.parent
+
+    for relative in (Path(TESTBENCH_DIRNAME) / MANIFEST_NAME, Path(MANIFEST_NAME)):
+        if (candidate / relative).is_file():
+            # Resolve the input directory, keeping a discovered manifest symlink
+            # relative to the directory where we found it.
+            return _load_manifest(candidate.resolve() / relative, dut)
+    return None
+
+
+def _load_manifest(manifest_path: Path, dut: str | Path | None) -> Testbench:
+    directory = manifest_path.parent
     manifest = json.loads(manifest_path.read_text())
 
     netlist = directory / _require(manifest, "netlist", manifest_path)
