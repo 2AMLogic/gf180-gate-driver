@@ -1200,6 +1200,22 @@ fixture. The #972 class is ``StartupRampsShareOneStop`` now, over the
 alone. Each class keeps its own sandbox edit, and the committed requests
 keep their bytes.
 
+Issue #1109 gave each of the attribution CLI's two manifest faults one
+staged tree. ``GeneratorsRejectMalformedTransientCommands`` staged the
+schematic manifest's bare ``tran`` command for the item-5 and PEX CLIs and
+``DriveRequestsFollowTheManifestUvloProbes`` the mixed-kind lockout probe
+for theirs, and the #784 class's attribution loop then staged both faults a
+second time, each in a fresh sandbox with the attribution inputs, so each
+fault had two setups to keep alike. Once the drive CLIs have refused in a
+sandbox, each test now adds the attribution inputs to that same tree
+(``_mirror_attribution``) and runs the CLI into a fresh output directory
+through ``EditedManifestSandbox._attribution_refuses``, which holds the
+nonzero exit, the diagnostic and the empty ``_written_files`` listing --
+two edited-manifest sandboxes fewer, the same twelve attribution fixture
+copies. The launch is ``_run_attribution``'s, the positive controls
+check's too; the #1078 class's deck refusals read the deck rather than a
+manifest and keep their own sandboxes.
+
 Issue #1115 stood the release-crossing edit (#1013) on that comparison
 too. ``StartupReleaseCrossingsShareOneDefinition`` ran the sandbox, held
 the written set to the tracked one and compared the thirteen requests its
@@ -1214,20 +1230,22 @@ stay the test's own, and the committed-file comparison, the deck
 substitution (#1034) and the measurement renames (#1043) still keep
 theirs.
 
-Issue #1123 made one launch of the attribution CLI's four typed-out
-commands. ``_run_generator`` (#883) shared the no-argument launcher of the
-scripts run from a staged ``sim/`` and left the attribution invocations
-separate: the isolation check's two runs and the include edits ran the CLI
-with ``-B`` from the sandbox's repository root into a caller's output
-directory, and the fixed-grid check and the manifest edits typed the same
-command without it, so a change to the script's path, the working
-directory, the output argument or the capture settings had four places to
-move, beside the path ``_mirror_attribution`` staged. The script's name is
-``ATTRIBUTION_SCRIPT``, beside that staging helper, and
-``_run_attribution`` is the one launch: the established ``-B`` command,
-its process returned unchecked. Each test keeps its own runs, output
-directories and assertions -- the isolation check its two, the fixed-grid
-check its item-5 command, and the manifest edits their ``out`` and process.
+Issue #1123 made ``_run_attribution`` the launch of every attribution run
+and named its script once. #1109's helper ran without ``-B``, spelled the
+script's path here and in ``_mirror_attribution`` alike, and was the
+positive controls check's and the refusals' alone: ``_run_generator``
+(#883) had shared the no-argument launcher of the scripts run from a
+staged ``sim/`` and left the other attribution invocations separate, so
+the isolation check's two runs and the include edits ran the CLI with
+``-B`` from the sandbox's repository root into a caller's output
+directory and the fixed-grid check typed the same command without it --
+a change to the script's path, the working directory, the output argument
+or the capture settings had four places to move. ``ATTRIBUTION_SCRIPT`` is
+the one name, beside that staging helper, and ``_run_attribution`` the one
+launch, with the established ``-B`` command and its process returned
+unchecked. Each test keeps its own runs, output directories and
+assertions -- the isolation check its two, the fixed-grid check its item-5
+command, and the manifest edits their ``out`` and process.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -1557,16 +1575,22 @@ def _run_attribution(
 ) -> subprocess.CompletedProcess[str]:
     """Run the attribution CLI from a sandbox's repository root into ``out``.
 
-    Issue #1123. The isolation check's two runs, the include edits, the
-    fixed-grid check and the manifest edits each typed this command out, so
-    a change to the script's path, the working directory, the output
-    argument or the capture settings had four places to move, and two of
-    the four ran without ``-B``. The CLI is the one ``_mirror_attribution``
-    staged under ``root``; as the documented regeneration command does, it
-    runs from the repository root -- the layout modules, the schematic and
-    the extracts it reads are repository-relative -- and takes its output
-    directory, so it is not ``_run_generator``'s, which runs a script from
-    the staged ``sim/`` with no argument. Without bytecode: a run leaves
+    Issue #1109. The CLI takes its output directory as its argument and runs
+    from the repository root, as the documented regeneration command does,
+    because it reaches the layout module, the schematic and the extracts
+    from its own location -- what ``_mirror_attribution`` stages under
+    ``root``. Neither is ``_run_generator``'s, which runs a script from the
+    staged ``sim/`` with no argument.
+
+    Issue #1123. The helper was the controls' positive check's and the
+    manifest refusals' alone (``EditedManifestSandbox._attribution_refuses``)
+    while the isolation check's two runs, the include edits and the
+    fixed-grid check typed this command out -- the first two with ``-B`` --
+    and the script's path was spelled here and in ``_mirror_attribution``
+    alike, so a change to the path, the working directory, the output
+    argument or the capture settings had four places to move.
+    ``ATTRIBUTION_SCRIPT`` is the one name and this the one launch, of
+    every attribution run, with ``-B``: without bytecode, a run leaves
     nothing beside the inputs the next run in the same tree imports
     (#1027). The process comes back unchecked; each test keeps its own
     runs, output directories and assertions.
@@ -1789,6 +1813,11 @@ class EditedManifestSandbox(unittest.TestCase):
     one manifest where they staged six inputs, and an unavailable input
     their CLI never reads no longer fails them at setup either. A fixture,
     not a test: no ``test_*`` method is defined here.
+    Issue #1109. ``_attribution_refuses`` is the attribution CLI's refusal
+    check on a tree the drive CLIs have already refused in: it stages the
+    attribution inputs beside the edited manifest rather than a second
+    sandbox, and keeps the nonzero exit, the diagnostic and the empty
+    output directory in one place for the #938 and #784 classes.
     """
 
     SCRIPTS = SCRIPTS
@@ -1830,6 +1859,41 @@ class EditedManifestSandbox(unittest.TestCase):
         proc = _run_generator(sim, script)
         self.assertEqual(
             proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
+
+    def _attribution_refuses(
+        self, root: pathlib.Path, named: str, fault: str
+    ) -> None:
+        """The attribution CLI refuses the schematic manifest staged under
+        ``root`` and writes nothing.
+
+        Issue #1109. ``root`` is a ``_sandbox`` tree whose manifests are
+        edited and whose drive CLIs have already refused there: the
+        attribution inputs are added to that tree here rather than the
+        fault staged a second time for the CLI alone, and the CLI runs into
+        a fresh output directory. The two manifest faults it checks this
+        way -- a bare ``tran`` command, a lockout probe without exactly one
+        FIND command -- are the ones that until #1092 refused after it had
+        created its output directory and written its derived poly DUT, so
+        the listing is ``_written_files``: no file at all. ``fault`` names
+        the edit in the failure message; ``named`` is what the refusal's
+        stderr carries.
+        """
+        _mirror_attribution(root)
+        out = root / "attribution-out"
+        proc = _run_attribution(root, out)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            "gen_attribution_requests.py accepted a schematic manifest with "
+            f"{fault}:\n{proc.stdout}{proc.stderr}",
+        )
+        self.assertIn(named, proc.stderr)
+        self.assertEqual(
+            _written_files(out),
+            [],
+            "a refused attribution generator must write nothing, "
+            "its derived DUT included",
         )
 
 
@@ -8477,6 +8541,14 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
     """Each drive and oxide-safety CLI requires one tran command with arguments."""
 
     def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
+        """Each CLI refuses the three malformed commands, writing nothing.
+
+        The attribution CLI builds its controls on the schematic manifest
+        too, so the bare ``tran`` command refused there is offered to it as
+        well: in the tree the item-5 and PEX CLIs have just refused in, the
+        attribution inputs added and the CLI run into a fresh output
+        directory (``_attribution_refuses``, issue #1109).
+        """
         drive = DriveRequestsFollowTheManifestTransientCommand
         oxide = OxideTransientEdit
         facets = [
@@ -8493,7 +8565,7 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
             ):
                 with self.subTest(facet=slug, case=case):
                     edit = partial(self._restated, command=command, lines=lines)
-                    _, sim = self._sandbox((slug, edit))
+                    root, sim = self._sandbox((slug, edit))
                     for script in scripts:
                         with self.subTest(script=script):
                             proc = _run_generator(sim, script)
@@ -8505,6 +8577,11 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
                                 _written_requests(sim),
                                 [],
                                 "a refused generator must write nothing",
+                            )
+                    if case == "bare" and slug == drive.SCHEMATIC:
+                        with self.subTest(generator="gen_attribution_requests.py"):
+                            self._attribution_refuses(
+                                root, "tran", "a bare tran command"
                             )
 
 
@@ -8844,13 +8921,16 @@ class DriveRequestsFollowTheManifestUvloProbes(
         accepted, and hid it from the duplicated, crossing and mixed-kind
         edits, which failed at their own card count.
 
-        The attribution CLI runs on the mixed-kind edit and on the #761
-        class's bare ``tran`` command: the two manifest faults that until
-        #1092 refused after it had created its output directory and written
-        its derived poly DUT, leaving that one file and no request. It must
-        refuse each, and its output directory must hold no file at all, the
-        derived DUT included -- read off ``_written_files``, the listing the
-        #1078 class's deck refusals read.
+        The attribution CLI runs on the mixed-kind edit too, from the tree
+        the schematic CLIs have just refused in (``_attribution_refuses``,
+        issue #1109): one of the two manifest faults that until #1092
+        refused after it had created its output directory and written its
+        derived poly DUT, leaving that one file and no request -- the
+        other, the bare ``tran`` command, is
+        ``GeneratorsRejectMalformedTransientCommands``'s. It must refuse,
+        and its output directory must hold no file at all, the derived DUT
+        included -- read off ``_written_files``, the listing the #1078
+        class's deck refusals read.
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
@@ -8901,7 +8981,7 @@ class DriveRequestsFollowTheManifestUvloProbes(
         ):
             for slug in (self.SCHEMATIC, self.UVLO):
                 with self.subTest(case=case, facet=slug):
-                    _, sim = self._sandbox((slug, edit))
+                    root, sim = self._sandbox((slug, edit))
                     for script in self.GENERATORS[slug]:
                         proc = _run_generator(sim, script)
                         self.assertNotEqual(
@@ -8915,27 +8995,13 @@ class DriveRequestsFollowTheManifestUvloProbes(
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
-
-        bare_tran = partial(self._restated, command=self.COMMITTED, lines=["tran"])
-        for case, edit, named in (
-            ("mixed_kind", mixed_kind, "uvlo_lockout_at_in_high"),
-            ("bare_tran", bare_tran, "tran"),
-        ):
-            with self.subTest(case=case, generator="gen_attribution_requests.py"):
-                out, proc = self._generate_attribution(edit)
-                self.assertNotEqual(
-                    proc.returncode,
-                    0,
-                    f"gen_attribution_requests.py accepted a {case} schematic "
-                    f"manifest:\n{proc.stdout}{proc.stderr}",
-                )
-                self.assertIn(named, proc.stderr)
-                self.assertEqual(
-                    _written_files(out),
-                    [],
-                    "a refused attribution generator must write nothing, "
-                    "its derived DUT included",
-                )
+                    if case == "mixed_kind" and slug == self.SCHEMATIC:
+                        with self.subTest(generator="gen_attribution_requests.py"):
+                            self._attribution_refuses(
+                                root,
+                                "uvlo_lockout_at_in_high",
+                                "a mixed-kind lockout probe command",
+                            )
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
