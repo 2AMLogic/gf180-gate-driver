@@ -459,13 +459,12 @@ def main():
     # but for the netlist; the mc0 determinism control on the #555 one, which
     # shares that candidate's deck -- so these four are named here (issue
     # #1034), not after their decks.
+    pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
     trips = {
         "request-trip.json": trip(),
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
-        "request-bandgap-pdk-r-trip.json": trip("body-bandgap-pdk-r-trip.spice"),
-        "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(
-            "body-bandgap-pdk-r-trip.spice"
-        ),
+        "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
+        "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
     }
     reqs = {
         _startup_request_name(body): build(body)
