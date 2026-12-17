@@ -1200,6 +1200,20 @@ fixture. The #972 class is ``StartupRampsShareOneStop`` now, over the
 alone. Each class keeps its own sandbox edit, and the committed requests
 keep their bytes.
 
+Issue #1115 stood the release-crossing edit (#1013) on that comparison
+too. ``StartupReleaseCrossingsShareOneDefinition`` ran the sandbox, held
+the written set to the tracked one and compared the thirteen requests its
+edit does not name byte for byte, a second copy of what the five startup
+timing regressions had made ``_regenerate_under_edit``'s, so a change to
+the file-set check or to how an unrelated request is compared had two
+places to move. The helper takes that edit and the three requests it
+moves now; what the test reads back off their documents -- the one row
+moved in ``FALL=`` alone, the re-release keeping its gate, every other
+field as committed -- and its check that the edit found the one typed edge
+stay the test's own, and the committed-file comparison, the deck
+substitution (#1034) and the measurement renames (#1043) still keep
+theirs.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1641,6 +1655,13 @@ def _regenerate_under_edit(
     request the edit does not name byte for byte, and each one it names
     document by document. A change to the file-set check or to the
     comparison of an unnamed request had five places to move.
+
+    Issue #1115. The release-crossing edit (#1013's
+    ``StartupReleaseCrossingsShareOneDefinition``) ran the same sequence
+    as a sixth copy -- the sandbox, the tracked set and the byte
+    comparison of the requests the edit does not name -- and is this
+    helper's now too. What that test reads back off its three documents,
+    and its check that the edit found the one typed edge, stay its own.
 
     Given ``edit``, a ``_run_in_sandbox`` input, and ``moved``, the names
     of the requests the edit is expected to move, this launches the
@@ -4894,7 +4915,10 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
     own edit in a sandbox, which the bytes cannot show. The slow ramps'
     report-only ``assert_v`` crossing bounds the pre-assert interval and
     stays ``ramp_slow()``'s own row; the fast ramps grade the settled end
-    state instead and carry no release row.
+    state instead and carry no release row. The sandbox run and its
+    comparison are ``_regenerate_under_edit``'s (#1067) since #1115; what
+    the test reads back off the three documents the edit moves stays its
+    own.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -5021,21 +5045,11 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
                 source.replace(self.COMMITTED_EDGE, self.PATCHED_EDGE, 1)
             )
 
-        tmp = _run_in_sandbox(self, self.GENERATOR, take_second_edge)
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        moved = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                name = pathlib.Path(rel).name
-                if name not in self.CARRYING:
-                    self.assertEqual(regenerated, committed)
-                    continue
-                moved += 1
-                request = json.loads(regenerated)
-                before = json.loads(committed)
+        documents = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, take_second_edge, self.CARRYING
+        )
+        for name, (before, after) in documents.items():
+            with self.subTest(request=name):
                 if name == self.BROWNOUT:
                     crossing = self.RERELEASE
                 else:
@@ -5051,13 +5065,10 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
                     else row
                     for row in before["measurements"]
                 ]
+                self.assertEqual(after["measurements"], expected_measurements)
                 self.assertEqual(
-                    request["measurements"], expected_measurements
+                    {**after, "measurements": before["measurements"]}, before
                 )
-                self.assertEqual(
-                    {**request, "measurements": before["measurements"]}, before
-                )
-        self.assertEqual(moved, len(self.CARRYING))
         # The edit landed in the shared definition: its edge is the one the
         # script states, so no second typed copy could sit in front of it
         # and take the edit.
