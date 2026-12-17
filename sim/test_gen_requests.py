@@ -981,6 +981,19 @@ writer may serialize because it only reads what it is handed.
 the JSON writer recording, and reads two builds per run -- the no-RC body at
 each tier -- and the four files, in their order and byte for byte, off it.
 
+Issue #1052 made one splice of the guard insertion those startup edits
+each kept a copy of. The 2 V pair's step (#943), the slow ramp's stop
+(#972), the brown-out's stop (#990) and the dead-init window (#1003) and
+stuck-rail (#1002) fixtures each found the sandbox generator's
+entry-point guard and rewrote the script with their source above it --
+where #976 and #980 put the override, so the launcher's one run is the
+edited one -- so a change to how the entry point is located and kept had
+five places to move. Each edit is ``_install_above_entry_point``'s now:
+the helper takes the mirrored script's path and the Python to insert and
+returns the ``_run_in_sandbox`` edit. A scenario's source, what is read
+back off its requests and the one launch stay its own, and the committed
+requests keep their bytes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1205,6 +1218,43 @@ def _run_in_sandbox(
         f"{script_rel} failed to run:\n{proc.stdout}\n{proc.stderr}",
     )
     return tmp
+
+
+def _install_above_entry_point(
+    script_rel: str, source: str
+) -> Callable[[pathlib.Path], None]:
+    """An ``_run_in_sandbox`` ``edit``: ``source`` above a script's guard.
+
+    Issue #1052. The startup edits ``_run_in_sandbox`` applies before its
+    one launch -- the dead-init pair's step (#943), the slow ramp's stop
+    (#972), the brown-out's stop (#990) and the dead-init window (#1003)
+    and stuck-rail (#1002) fixtures -- each took that ``edit`` as a closure
+    of its own: find the mirrored generator's entry-point guard and rewrite
+    the script with the scenario's source spliced in above it. A change to
+    how the entry point is located and kept had five places to move. The
+    splice is this once: given ``script_rel``, a path into the sandbox's
+    mirrored ``sim/``, and the Python ``source`` to insert, it returns the
+    edit that rewrites that script with ``source`` where the guard began
+    and the guard, with what followed it, moved to two blank lines below.
+    The source, what is read back off the requests and the one launch stay
+    each test's own.
+
+    Above the guard is where an override has to go (issue #976, and #980
+    for the slow ramp): the launcher's one run is then the edited one, and
+    every request read back was written by it. Appended below the guard
+    with a second ``main()``, the override ran after the normal entry point
+    had already written every request, and a request the edited run dropped
+    passed the file-set check and the byte comparison on the first run's
+    file.
+    """
+    entry_point = '\nif __name__ == "__main__":\n'
+
+    def install(tmp: pathlib.Path) -> None:
+        script = tmp / script_rel
+        head, tail = script.read_text().split(entry_point, 1)
+        script.write_text(f"{head}\n{source}\n\n" + entry_point + tail)
+
+    return install
 
 
 class EditedManifestSandbox(unittest.TestCase):
@@ -3527,16 +3577,9 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
         written all sixteen requests, and a request the edited run dropped
         passed the file-set check and the byte comparison on the first run's
         file."""
-        def install_step(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            head, guard = script.read_text().split(
-                '\nif __name__ == "__main__":\n', 1
-            )
-            script.write_text(
-                f"{head}\n{self.STEP} = {self.PATCHED!r}\n\n\n"
-                '\nif __name__ == "__main__":\n' + guard
-            )
-
+        install_step = _install_above_entry_point(
+            self.GENERATOR, f"{self.STEP} = {self.PATCHED!r}"
+        )
         tmp = _run_in_sandbox(self, self.GENERATOR, install_step)
         written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
@@ -3627,22 +3670,16 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
         written all sixteen requests, and a request the edited run dropped
         passed the file-set check and the byte comparison on the first run's
         file."""
-        def stretch_stop(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            head, guard = script.read_text().split(
-                '\nif __name__ == "__main__":\n', 1
-            )
-            script.write_text(
-                f"{head}\n_unstretched = {self.HELPER}"
-                + "\n\n\ndef "
-                + self.HELPER
-                + "(netlist, step, from_s, to_s, meas, extra=()):\n"
-                f"    if netlist == {self.SLOW_BODY!r}:\n"
-                f"        to_s = {self.PATCHED!r}\n"
-                "    return _unstretched(netlist, step, from_s, to_s, meas, extra)\n\n"
-                '\nif __name__ == "__main__":\n' + guard
-            )
-
+        stretch_stop = _install_above_entry_point(
+            self.GENERATOR,
+            f"_unstretched = {self.HELPER}"
+            + "\n\n\ndef "
+            + self.HELPER
+            + "(netlist, step, from_s, to_s, meas, extra=()):\n"
+            f"    if netlist == {self.SLOW_BODY!r}:\n"
+            f"        to_s = {self.PATCHED!r}\n"
+            "    return _unstretched(netlist, step, from_s, to_s, meas, extra)",
+        )
         tmp = _run_in_sandbox(self, self.GENERATOR, stretch_stop)
         written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
@@ -3846,16 +3883,7 @@ class EditedDeadInitWindow(unittest.TestCase):
         sandbox launcher's one run is the edited one, and every request read
         back was written by it). Returns the tree and the requests it wrote,
         which are exactly the ones git tracks beside the generator."""
-        def install(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            head, guard = script.read_text().split(
-                '\nif __name__ == "__main__":\n', 1
-            )
-            script.write_text(
-                f"{head}\n{above_guard}\n\n"
-                '\nif __name__ == "__main__":\n' + guard
-            )
-
+        install = _install_above_entry_point(self.GENERATOR, above_guard)
         tmp = _run_in_sandbox(self, self.GENERATOR, install)
         written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
@@ -4011,21 +4039,15 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
         written all sixteen requests, and a request the edited run dropped
         passed the file-set check and the byte comparison on the first run's
         file."""
-        def shorten_stop(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            head, guard = script.read_text().split(
-                '\nif __name__ == "__main__":\n', 1
-            )
-            script.write_text(
-                f"{head}\n_unshortened = {self.HELPER}"
-                + "\n\n\ndef "
-                + self.HELPER
-                + "(netlist, step, to_s):\n"
-                f"    to_s = {self.PATCHED!r}\n"
-                "    return _unshortened(netlist, step, to_s)\n\n"
-                '\nif __name__ == "__main__":\n' + guard
-            )
-
+        shorten_stop = _install_above_entry_point(
+            self.GENERATOR,
+            f"_unshortened = {self.HELPER}"
+            + "\n\n\ndef "
+            + self.HELPER
+            + "(netlist, step, to_s):\n"
+            f"    to_s = {self.PATCHED!r}\n"
+            "    return _unshortened(netlist, step, to_s)",
+        )
         request, before = self._regenerate_brownout(shorten_stop)
         self.assertEqual(
             request["analysis"],
@@ -4265,16 +4287,7 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         sandbox launcher's one run is the edited one, and every request read
         back was written by it). Returns the tree and the requests it wrote.
         """
-        def install(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            head, guard = script.read_text().split(
-                '\nif __name__ == "__main__":\n', 1
-            )
-            script.write_text(
-                f"{head}\n{above_guard}\n\n"
-                '\nif __name__ == "__main__":\n' + guard
-            )
-
+        install = _install_above_entry_point(self.GENERATOR, above_guard)
         tmp = _run_in_sandbox(self, self.GENERATOR, install)
         written = _written_requests(tmp, self.DIRECTORY)
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
