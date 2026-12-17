@@ -719,13 +719,13 @@ hard-coded 200 us as the end of the core-alive window, the pair's
 below-window checks and the 5 V case's report-only lockout row -- so a
 transient shortened and regenerated left the windows asking for samples
 past the end of the run with every test green. ``deadinit()`` takes the stop
-now and ``_deadinit()`` hands each run's one ``to_s`` to both.
-``StartupDeadInitRunsShareOneStop`` reads the parity off the committed three
--- every windowed row ends where the transient stops -- and regenerates in a
-sandbox twice, with the pair's shared stop at 190 us and with the 5 V case's
-own at 195 us: in each the transient stop and the windowed rows move
-together, nothing else in the request does, and every other request keeps
-its bytes. The #943 class's step edit overrides the step alone.
+now and ``_deadinit()`` hands each run's one ``to_s`` to both. The parity is
+read off the committed three -- every windowed row ends where the transient
+stops -- and the edit regenerates in a sandbox twice, with the pair's
+shared stop at 190 us and with the 5 V case's own at 195 us: in each the
+transient stop and the windowed rows move together, nothing else in the
+request does, and every other request keeps its bytes. The #943 class's
+step edit overrides the step alone.
 
 Issue #990 tied the brown-out's recovery window to its transient stop, as
 #972 did the ramps and holds and #987 the dead-init runs.
@@ -749,12 +749,12 @@ checks' and the 5 V case's report-only lockout row's -- so an edit to one
 copy and a regeneration left the rows of a request reading different
 portions of the settling trace with every test green, the byte comparison
 holding each request to what its generator writes today. Every settled row
-``deadinit()`` builds reads ``DEADINIT_SETTLED_START`` now.
-``StartupDeadInitRunsShareOneSettledStart`` reads the parity off the
-committed three -- every windowed row of every one starts at the same value
--- and regenerates in a sandbox with the shared start at 160 us: all eight
-windowed rows move, their ends and the transients stay, nothing else in the
-three requests changes, and the other thirteen requests keep their bytes.
+``deadinit()`` builds reads ``DEADINIT_SETTLED_START`` now. The parity is
+read off the committed three -- every windowed row of every one starts at
+the same value -- and the edit regenerates in a sandbox with the shared
+start at 160 us: all eight windowed rows move, their ends and the
+transients stay, nothing else in the three requests changes, and the other
+thirteen requests keep their bytes.
 
 Issue #993 made the UVLO response stop one number in
 ``harness/uvlo_transient.py``: ``RESPONSE_TRAN_ARGS`` is its
@@ -795,6 +795,21 @@ reads both decks and all twenty requests back as the formatter renders it,
 and moves the stop to read the hysteresis deck and the trip request back;
 the stimulus class reads the hysteresis deck's ``tran`` line off the shared
 numbers and covers a ramp ending before, at and after the stop.
+
+Issue #1003 stood the #987 and #991 checks on one fixture,
+``EditedDeadInitWindow``, as #864 did the isolated generator run and #798
+the edited manifest. ``StartupDeadInitRunsShareOneStop`` and
+``StartupDeadInitRunsShareOneSettledStart`` each staged the same generator
+-- the mirror, the edit installed above the entry-point guard (#976), the
+one launch and the written-file check -- and compared the same sixteen
+request files, every request the edit does not name byte for byte and each
+one it names row by row, so a change to the staging or to the comparison
+had two places to move. ``StartupDeadInitWindowEndpointsHaveOneDefinition``
+keeps both parities off the committed three, which a deliberate re-pin with
+inconsistent window endpoints fails, and runs the three edits -- the shared
+start at 160 us, the pair's stop at 190 us and the 5 V case's at 195 us --
+each in a sandbox of its own, through the fixture's one staging and one
+comparison, naming its scenario and its request in every assertion.
 
 Issue #1007 gave each startup measurement one name. ``gen_startup_requests.py``'s
 ``_meas()`` took a row's name twice -- as the JSON ``name`` and again, typed
@@ -1259,6 +1274,20 @@ def _window_starts(request: dict) -> list[str]:
         for row in request["measurements"]
         for window in _WINDOW.findall(row["spice"])
     ]
+
+
+def _rewindowed(row: dict, start: str | None, stop: str | None) -> dict:
+    """A measurement row as a window edit leaves it: every window of it
+    starts at ``start`` and ends at ``stop`` where each is given, and keeps
+    its own endpoint where it is ``None``."""
+
+    def moved(match: re.Match) -> str:
+        origin, end = match.group(0).split(" TO=")
+        if start is not None:
+            origin = f"FROM={start}"
+        return f"{origin} TO={stop or end}"
+
+    return {**row, "spice": _WINDOW.sub(moved, row["spice"])}
 
 
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
@@ -3377,7 +3406,8 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
     (several observation windows) and the dead-init runs (the 2 V pair's
     matched case and control, issue #943) keep their own transients; their
     stops are tied to their windows by ``StartupBrownoutSharesOneStop``
-    (issue #990) and ``StartupDeadInitRunsShareOneStop`` (issue #987).
+    (issue #990) and ``StartupDeadInitWindowEndpointsHaveOneDefinition``
+    (issue #987).
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -3590,59 +3620,33 @@ class StartupBrownoutHoldSharesOneWindow(unittest.TestCase):
         self.assertEqual(moved, 1)
 
 
-class StartupDeadInitRunsShareOneStop(unittest.TestCase):
-    """Each dead-init transient's stop is the end of its settled window.
+class EditedDeadInitWindow(unittest.TestCase):
+    """The shared setup of the class that edits a dead-init window endpoint
+    and regenerates.
 
-    Issue #987: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    each dead-init run's stop time twice -- as the transient's own stop (the
-    2 V pair's ``DEADINIT_2V0_TRAN_ARGS``, issue #943, and the 5 V case's
-    ``tran 10n 200u``) and again inside ``deadinit()``, which hard-coded
-    ``200u`` as the end of the core-alive window, the pair's below-window
-    checks and the 5 V case's report-only lockout row -- and the byte
-    comparison above holds each request to what its generator writes today,
-    so a transient shortened and regenerated left the settled windows asking
-    for samples past the end of the run with every test green. ``deadinit()``
-    takes the stop now and ``_deadinit()`` hands each run's one ``to_s`` to
-    both, as ``_ramp_or_hold()`` does the ramps and holds (#972): the pair
-    shares its stop, the 5 V case keeps its own.
-
-    On the pattern of #972's class: the parity off the committed requests,
-    which survives a deliberate re-pin, and an edit of each stop in a
-    sandbox, which the bytes cannot show.
+    Issue #1003. ``StartupDeadInitRunsShareOneStop`` (#987) and
+    ``StartupDeadInitRunsShareOneSettledStart`` (#991) each staged the same
+    generator -- the mirror, the edit installed above the entry-point guard
+    (#976), the one launch and the written-file check against the tracked
+    set -- and compared the same sixteen request files: every request the
+    edit does not name byte for byte, and each one it names row by row. A
+    change to the staging or to the comparison had two places to move.
+    ``_regenerated`` stages and launches, and ``_assert_window_edit``
+    compares, naming the scenario and the request in every assertion. Which
+    runs an edit moves, and which endpoint it moves them to, stay the
+    class's own. A fixture, not a test: no ``test_*`` method is defined
+    here.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
-    CASE = "request-startup-deadinit-2v0.json"
-    CONTROL = "request-startup-deadinit-2v0-nokick.json"
-    PAIR = (CASE, CONTROL)
-    FIVE_VOLT = "request-startup-deadinit-5v0.json"
-    FIVE_VOLT_BODY = "body-startup-deadinit-5v0.spice"
-    RUNS = PAIR + (FIVE_VOLT,)
-    PAIR_STOP = "DEADINIT_2V0_TRAN_STOP"
-    HELPER = "_deadinit"
-    # The edits are the issue's own: the pair's shared stop, 200 us -> 190
-    # us, and the 5 V case's own, 200 us -> 195 us.
-    PATCHED_PAIR = "190u"
-    PATCHED_FIVE_VOLT = "195u"
-
-    def test_each_settled_window_ends_at_the_transient_stop(self) -> None:
-        """Off the committed files: each of the three carries windowed rows,
-        and every one of them ends where its transient stops."""
-        for name in self.RUNS:
-            with self.subTest(request=name):
-                request = json.loads((STARTUP_KLT / name).read_text())
-                stop = request["analysis"]["args"].split()[1]
-                ends = _window_ends(request)
-                self.assertTrue(ends, f"{name} carries no settled window")
-                self.assertEqual(set(ends), {stop})
 
     def _regenerated(self, above_guard: str) -> tuple[pathlib.Path, list[str]]:
         """The generator run once in a sandbox with ``above_guard`` written
         into the mirrored script above its entry-point guard (issue #976: the
         sandbox launcher's one run is the edited one, and every request read
-        back was written by it). Returns the tree and the requests it wrote.
-        """
+        back was written by it). Returns the tree and the requests it wrote,
+        which are exactly the ones git tracks beside the generator."""
         def install(tmp: pathlib.Path) -> None:
             script = tmp / self.GENERATOR
             head, guard = script.read_text().split(
@@ -3661,45 +3665,72 @@ class StartupDeadInitRunsShareOneStop(unittest.TestCase):
         self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
         return tmp, written
 
-    def _assert_stops_moved_together(
-        self, regenerated: tuple[pathlib.Path, list[str]],
+    def _assert_window_edit(
+        self,
+        scenario: str,
+        regenerated: tuple[pathlib.Path, list[str]],
         moved: tuple[str, ...],
-        patched: str,
+        start: str | None,
+        stop: str | None,
     ) -> None:
-        """In each request of ``moved`` the transient stop and every windowed
-        row now end at ``patched`` and nothing else in it changed; every
-        other request keeps its committed bytes."""
+        """In each request of ``moved`` every windowed row now starts at
+        ``start`` and ends at ``stop`` where each is given -- and, where
+        ``stop`` is, the transient stops there too -- while each endpoint
+        the edit leaves alone and everything else in the request keep their
+        committed content; every other request keeps its committed bytes.
+        ``scenario`` and the request are named in every assertion."""
         tmp, written = regenerated
         seen = 0
         for rel in written:
-            with self.subTest(request=rel):
-                after = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name not in moved:
-                    self.assertEqual(after, committed)
+            name = pathlib.Path(rel).name
+            after = (tmp / rel).read_bytes()
+            committed = (SIM / rel).read_bytes()
+            with self.subTest(scenario=scenario, request=name):
+                if name not in moved:
+                    self.assertEqual(
+                    after,
+                    committed,
+                    f"{scenario}: {name} is not a run this edit moves",
+                )
                     continue
                 seen += 1
                 request = json.loads(after)
                 before = json.loads(committed)
-                step, original_stop = before["analysis"]["args"].split()
+                step, committed_stop = before["analysis"]["args"].split()
+                starts = _window_starts(before)
                 ends = _window_ends(before)
-                self.assertTrue(ends, rel)
+                self.assertTrue(
+                    starts and ends,
+                    f"{scenario}: {name} carries no settled window",
+                )
                 self.assertEqual(
                     request["analysis"],
-                    {"kind": "tran", "args": f"{step} {patched}"},
+                    {
+                        "kind": "tran",
+                        "args": f"{step} {stop or committed_stop}",
+                    },
+                    f"{scenario}: {name} -- the transient follows the stop "
+                    "edits alone",
                 )
-                self.assertEqual(_window_ends(request), [patched] * len(ends))
+                self.assertEqual(
+                    _window_ends(request),
+                    [stop or end for end in ends],
+                    f"{scenario}: {name} -- every settled row ends where its "
+                    "transient stops",
+                )
+                self.assertEqual(
+                    _window_starts(request),
+                    [start or origin for origin in starts],
+                    f"{scenario}: {name} -- every settled row starts at the "
+                    "shared start",
+                )
                 self.assertEqual(
                     request["measurements"],
                     [
-                        {
-                            **row,
-                            "spice": row["spice"].replace(
-                                f" TO={original_stop}", f" TO={patched}"
-                            ),
-                        }
+                        _rewindowed(row, start, stop)
                         for row in before["measurements"]
                     ],
+                    f"{scenario}: {name} -- only the windows moved",
                 )
                 self.assertEqual(
                     {
@@ -3708,42 +3739,13 @@ class StartupDeadInitRunsShareOneStop(unittest.TestCase):
                         "measurements": before["measurements"],
                     },
                     before,
+                    f"{scenario}: {name} -- nothing outside the transient and "
+                    "the measurements moved",
                 )
-        self.assertEqual(seen, len(moved))
-
-    def test_a_pair_stop_edit_moves_the_transient_and_its_settled_rows(
-        self,
-    ) -> None:
-        """The generator, run once with the pair's shared stop at 190 us: in
-        the case and the control alike the transient stop and all three
-        windowed rows move together and nothing else in them does; the other
-        fourteen requests keep their committed bytes."""
-        self._assert_stops_moved_together(
-            self._regenerated(f"{self.PAIR_STOP} = {self.PATCHED_PAIR!r}"),
-            self.PAIR,
-            self.PATCHED_PAIR,
-        )
-
-    def test_a_5v_stop_edit_moves_the_transient_and_its_settled_rows(
-        self,
-    ) -> None:
-        """The generator, run once with the 5 V case's own stop at 195 us: its
-        transient stop and both windowed rows move together and nothing else
-        in it does; the pair keeps its committed bytes, its stop being its
-        own, and so do the other thirteen."""
-        self._assert_stops_moved_together(
-            self._regenerated(
-                f"_unshortened = {self.HELPER}"
-                + "\n\n\ndef "
-                + self.HELPER
-                + "(netlist, step, to_s, graded_output, rail, **overrides):\n"
-                f"    if netlist == {self.FIVE_VOLT_BODY!r}:\n"
-                f"        to_s = {self.PATCHED_FIVE_VOLT!r}\n"
-                "    return _unshortened("
-                "netlist, step, to_s, graded_output, rail, **overrides)\n"
-            ),
-            (self.FIVE_VOLT,),
-            self.PATCHED_FIVE_VOLT,
+        self.assertEqual(
+            seen,
+            len(moved),
+            f"{scenario}: {seen} of the {len(moved)} runs moved",
         )
 
 
@@ -3884,36 +3886,108 @@ class StartupBrownoutSharesOneStop(unittest.TestCase):
         self.assertEqual(moved, 1)
 
 
-class StartupDeadInitRunsShareOneSettledStart(unittest.TestCase):
-    """Every settled row of every dead-init run starts at the one start.
+class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
+    """Every settled row of every dead-init run is the one start to its own
+    transient's stop.
 
-    Issue #991: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    the 150 us start of the dead-init settled window three times inside
-    ``deadinit()`` -- as the core-alive average's ``FROM=``, as the 2 V
-    pair's below-window checks' and as the 5 V case's report-only lockout
-    row's -- and the byte comparison above holds each request to what its
-    generator writes today, so an edit to one copy and a regeneration left
-    the rows of a request reading different portions of the settling trace
-    with every test green. #987 tied each window's end to its own transient
-    stop; the start is the one ``DEADINIT_SETTLED_START`` now, read by every
+    Issue #987: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    each dead-init run's stop time twice -- as the transient's own stop (the
+    2 V pair's ``DEADINIT_2V0_TRAN_STOP``, issue #943, and the 5 V case's
+    ``tran 10n 200u``) and again inside ``deadinit()``, which hard-coded
+    ``200u`` as the end of the core-alive window, the pair's below-window
+    checks and the 5 V case's report-only lockout row -- and the byte
+    comparison above holds each request to what its generator writes today,
+    so a transient shortened and regenerated left the settled windows asking
+    for samples past the end of the run with every test green. ``deadinit()``
+    takes the stop now and ``_deadinit()`` hands each run's one ``to_s`` to
+    both, as ``_ramp_or_hold()`` does the ramps and holds (#972): the pair
+    shares its stop, the 5 V case keeps its own.
+
+    Issue #991: the same generator typed the 150 us start of the dead-init
+    settled window three times inside ``deadinit()`` -- as the core-alive
+    average's ``FROM=``, as the 2 V pair's below-window checks' and as the 5
+    V case's report-only lockout row's -- and the same byte comparison let
+    an edit to one copy and a regeneration leave the rows of a request
+    reading different portions of the settling trace with every test green.
+    The start is the one ``DEADINIT_SETTLED_START`` now, read by every
     windowed row ``deadinit()`` builds.
 
-    On the pattern of #987's class: the parity off the committed requests,
-    which survives a deliberate re-pin, and an edit of the one start in a
-    sandbox, which the bytes cannot show. The brownout's windows (#986,
-    #990) are another stimulus's and are not read here.
+    On the pattern of #972's class, and on the ``EditedDeadInitWindow``
+    fixture since #1003: the parity off the committed requests, which
+    survives a deliberate re-pin, and an edit of each of the three
+    endpoints -- the shared start, the pair's shared stop and the 5 V
+    case's own -- each in a sandbox of its own, which the bytes cannot
+    show. The brownout's windows (#986, #990) are another stimulus's and
+    are not read here.
     """
 
-    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    DIRECTORY = "uvlo-reference-study/klt"
     CASE = "request-startup-deadinit-2v0.json"
     CONTROL = "request-startup-deadinit-2v0-nokick.json"
     PAIR = (CASE, CONTROL)
     FIVE_VOLT = "request-startup-deadinit-5v0.json"
     RUNS = PAIR + (FIVE_VOLT,)
     START = "DEADINIT_SETTLED_START"
-    # The edit is the issue's own: the shared start, 150 us -> 160 us.
-    PATCHED = "160u"
+    HELPER = "_deadinit"
+    FIVE_VOLT_BODY = "body-startup-deadinit-5v0.spice"
+    PAIR_STOP = "DEADINIT_2V0_TRAN_STOP"
+    # The edits are the issues' own: the shared start, 150 us -> 160 us
+    # (#991); the pair's shared stop, 200 us -> 190 us, and the 5 V case's
+    # own, 200 us -> 195 us (#987).
+    PATCHED_START = "160u"
+    PATCHED_PAIR = "190u"
+    PATCHED_FIVE_VOLT = "195u"
+    # The three scenarios, each named: the edit installed above the
+    # entry-point guard, the runs it moves, and the start or the stop it
+    # moves them to -- the other endpoint left where it is. The 5 V case's
+    # stop is a literal of ``main()``, not a name to rebind, so that edit
+    # wraps ``_deadinit()`` as #972's slow-ramp edit wraps
+    # ``_ramp_or_hold()``.
+    SCENARIOS = (
+        (
+            f"the shared start moved to {PATCHED_START}",
+            f"{START} = {PATCHED_START!r}",
+            RUNS,
+            PATCHED_START,
+            None,
+        ),
+        (
+            f"the pair's shared stop moved to {PATCHED_PAIR}",
+            f"{PAIR_STOP} = {PATCHED_PAIR!r}",
+            PAIR,
+            None,
+            PATCHED_PAIR,
+        ),
+        (
+            f"the 5 V case's own stop moved to {PATCHED_FIVE_VOLT}",
+            f"_unshortened = {HELPER}"
+            + "\n\n\ndef "
+            + HELPER
+            + "(netlist, step, to_s, graded_output, rail, **overrides):\n"
+            + f"    if netlist == {FIVE_VOLT_BODY!r}:\n"
+            + f"        to_s = {PATCHED_FIVE_VOLT!r}\n"
+            + "    return _unshortened("
+            + "netlist, step, to_s, graded_output, rail, **overrides)",
+            (FIVE_VOLT,),
+            None,
+            PATCHED_FIVE_VOLT,
+        ),
+    )
+
+    def test_each_settled_window_ends_at_the_transient_stop(self) -> None:
+        """Off the committed files: each of the three carries windowed rows,
+        and every one of them ends where its transient stops."""
+        for name in self.RUNS:
+            with self.subTest(request=name):
+                request = json.loads((STARTUP_KLT / name).read_text())
+                stop = request["analysis"]["args"].split()[1]
+                ends = _window_ends(request)
+                self.assertTrue(ends, f"{name} carries no settled window")
+                self.assertEqual(
+                    set(ends),
+                    {stop},
+                    f"{name}: settled windows end at {sorted(set(ends))}, "
+                    f"its transient stops at {stop}",
+                )
 
     def test_every_settled_row_starts_at_one_value(self) -> None:
         """Off the committed files: each of the three carries windowed rows
@@ -3926,69 +4000,38 @@ class StartupDeadInitRunsShareOneSettledStart(unittest.TestCase):
                 request = json.loads((STARTUP_KLT / name).read_text())
                 found = _window_starts(request)
                 self.assertTrue(found, f"{name} carries no settled window")
-                starts += found
-        self.assertEqual(len(set(starts)), 1, starts)
+                starts += [(name, origin) for origin in found]
+        self.assertEqual(len({origin for _, origin in starts}), 1, starts)
 
-    def test_a_shared_start_edit_moves_every_windowed_row(self) -> None:
-        """The generator, run once with the shared start at 160 us: every
-        windowed row of the three -- the pair's three each and the 5 V
-        case's two -- now starts at 160 us, its end, the transient and the
-        unwindowed ``t_alive`` crossing where they were, and nothing else in
-        the three changes; the other thirteen requests keep their committed
-        bytes.
+    def test_an_endpoint_edit_moves_every_windowed_row_that_names_it(
+        self,
+    ) -> None:
+        """The generator, run once per scenario, each in a sandbox of its
+        own. The shared start at 160 us: every windowed row of the three --
+        the pair's three each and the 5 V case's two -- now starts at 160
+        us, its end, the transient and the unwindowed ``t_alive`` crossing
+        where they were. The pair's shared stop at 190 us: in the case and
+        the control alike the transient stop and all three windowed rows
+        move together. The 5 V case's own stop at 195 us: its transient stop
+        and both windowed rows move together, the pair keeping its bytes,
+        its stop being its own. In each run that moves nothing else changes,
+        and every other request keeps its committed bytes.
 
-        Issue #976: the override is installed above the script's entry-point
+        Issue #976: each edit is installed above the script's entry-point
         guard, so the sandbox launcher's one run is the edited one and every
-        request read back was written by it."""
-
-        def install_start(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            head, guard = script.read_text().split(
-                '\nif __name__ == "__main__":\n', 1
-            )
-            script.write_text(
-                f"{head}\n{self.START} = {self.PATCHED!r}\n\n"
-                '\nif __name__ == "__main__":\n' + guard
-            )
-
-        tmp = _run_in_sandbox(self, self.GENERATOR, install_start)
-        written = sorted(
-            path.relative_to(tmp).as_posix()
-            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
-        )
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        seen = 0
-        for rel in written:
-            with self.subTest(request=rel):
-                regenerated = (tmp / rel).read_bytes()
-                committed = (SIM / rel).read_bytes()
-                if pathlib.Path(rel).name not in self.RUNS:
-                    self.assertEqual(regenerated, committed)
-                    continue
-                seen += 1
-                request = json.loads(regenerated)
-                before = json.loads(committed)
-                starts = _window_starts(before)
-                self.assertTrue(starts, rel)
-                (original_start,) = set(starts)
-                self.assertEqual(_window_starts(request), [self.PATCHED] * len(starts))
-                self.assertEqual(_window_ends(request), _window_ends(before))
-                self.assertEqual(
-                    request["measurements"],
-                    [
-                        {
-                            **row,
-                            "spice": row["spice"].replace(
-                                f" FROM={original_start}", f" FROM={self.PATCHED}"
-                            ),
-                        }
-                        for row in before["measurements"]
-                    ],
+        request read back was written by it. The scenario and the request
+        are named in every assertion, so a regression that pins one
+        endpoint of one request to its original value fails naming the
+        scenario that sought it and the request that kept it."""
+        for scenario, above_guard, moved, start, stop in self.SCENARIOS:
+            with self.subTest(scenario=scenario):
+                self._assert_window_edit(
+                    scenario,
+                    self._regenerated(above_guard),
+                    moved,
+                    start,
+                    stop,
                 )
-                self.assertEqual(
-                    {**request, "measurements": before["measurements"]}, before
-                )
-        self.assertEqual(seen, len(self.RUNS))
 
 
 class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
