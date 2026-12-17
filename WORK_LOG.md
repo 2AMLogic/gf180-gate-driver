@@ -13,6 +13,20 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-17
 
+- **PR #1090**: refactor(sim): share one include lookup between the item-7 generators
+- **PR #1091**: test: stand PEX include-refusal cases on one-script staging
+- **PR #1085**: test(sim): check UVLO load and DUT placement on one deck render
+- **PR #1088**: test(sim): share the byte comparison across oxide-safety edit tests
+- **PR #1087**: test(layout): reuse the CLI fixture in the shared-function tests
+- **PR #1083**: test(sim): tie the oxide-safety measure-map refusal to its guard
+- **PR #1079**: test(sim): reuse untouched inputs in cold-lockout rename test
+- **Issue #1078** (closed): Share active SPICE include lookup between PEX and attribution
+- **Issue #1086** (closed): Isolate PEX include rejection cases from sibling CLIs
+- **Issue #1080** (closed): Check the UVLO load and DUT placement in one deck render
+- **Issue #1081** (closed): Share the byte comparison for oxide-safety manifest edits
+- **Issue #1084** (closed): Reuse the ERC CLI fixture in the shared-function tests
+- **Issue #1077** (closed): Reuse the edited-manifest fixture for the oxide-safety measure-map guard
+- **Issue #1076** (closed): Reuse untouched cold-lockout replay fixtures when renaming a measurement
 - **PR #1065**: refactor(sim): derive the klt pex body from the schematic deck
 - **PR #1075**: test(sim): read both post-layout drive CLI invariants off one run per facet
 - **PR #1074**: test(sim): stage only the edited SS envelope in cold-lockout tests
