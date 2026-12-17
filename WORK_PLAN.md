@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-17T05:12:08Z (snapshot; compare against live labels)_
+_Generated: 2026-12-17T16:58:50Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -40,22 +40,19 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1089**: Ignore untracked files in UVLO startup parity checks
-- **#1097**: Select UVLO sweep evidence fixtures from the Git index
+_None._
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
-- **#1093**: test(sim): read the startup parity checks' inputs off the git index
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#965**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
-- **#1100**: test(sim): select the UVLO sweep evidence fixtures from the git index — closes #1097
 
 ## Proposed
 
@@ -90,10 +87,10 @@ _None._
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 2 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 1 |
 | Architect / Hermit proposals | 12 |
 | Active epics | 0 |
