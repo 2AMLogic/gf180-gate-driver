@@ -1247,6 +1247,23 @@ unchecked. Each test keeps its own runs, output directories and
 assertions -- the isolation check its two, the fixed-grid check its item-5
 command, and the manifest edits their ``out`` and process.
 
+Issue #1126 staged what each facet launches in the two refusal matrices.
+``GeneratorsRejectMalformedTransientCommands`` (#938) and
+``DriveRequestsFollowTheManifestUvloProbes``'s probe-refusal method (#784)
+launch one facet's generators per sandbox -- the item-5 and PEX CLIs, or
+one post-layout drive or the oxide-safety CLI -- but took ``_sandbox`` for
+each of their 22 trees with the class default, so each mirrored all seven
+generators: 154 copies for the 30 launches, and a scratch registry without
+the UVLO startup script failed all 22 at setup, on the mirror's
+``FileNotFoundError`` before any drive or oxide-safety CLI was asked to
+refuse. ``_sandbox`` takes the facet's ``scripts`` now, the same tuple the
+case launches, and stages those generators and their ``SCRIPT_INPUTS``
+alone; the class's ``SCRIPTS`` stays the default for every other caller.
+The two attribution refusals keep the trees their drive CLIs refused in,
+``_mirror_attribution`` staging the CLI's inputs after them as before
+(#1109). Each fresh sandbox, CLI invocation, diagnostic and output
+assertion is as it was.
+
 Issue #1134 stood the two UVLO regressions that edit a shared input of
 their generator on that comparison too.
 ``UvloTypicalFallingTripHasOneDefinition`` (#809) and the step-size edit
@@ -1845,24 +1862,44 @@ class EditedManifestSandbox(unittest.TestCase):
     attribution inputs beside the edited manifest rather than a second
     sandbox, and keeps the nonzero exit, the diagnostic and the empty
     output directory in one place for the #938 and #784 classes.
+    Issue #1126. The class's ``SCRIPTS`` is one tuple for all of a class's
+    sandboxes, but the two refusal matrices launch a different tuple per
+    facet: ``GeneratorsRejectMalformedTransientCommands`` (#938) the item-5
+    and PEX CLIs, one post-layout drive CLI or the oxide-safety CLI, and
+    ``DriveRequestsFollowTheManifestUvloProbes`` (#784) the item-5 and PEX
+    CLIs or the with-uvlo post-layout drive CLI. Each ``_sandbox`` there
+    took the default and staged all seven generators for the one or two the
+    case launched -- 154 generator copies for 30 launches across their 22
+    sandboxes -- so an unavailable UVLO startup script failed all 22 at
+    setup, before a drive or oxide-safety CLI was asked to refuse. Both
+    pass the facet's tuple as ``_sandbox``'s ``scripts`` now, the same one
+    they launch, and the class default stands for every other caller.
     """
 
     SCRIPTS = SCRIPTS
 
-    def _sandbox(self, *edits, attribution=False) -> tuple[pathlib.Path, pathlib.Path]:
+    def _sandbox(
+        self,
+        *edits,
+        attribution: bool = False,
+        scripts: Iterable[str] | None = None,
+    ) -> tuple[pathlib.Path, pathlib.Path]:
         """A fresh mirror of the repo whose manifests ``edits`` have rewritten.
 
         ``edits`` are ``(slug, edit)`` pairs, each ``edit`` rewriting that
         facet's ``testbench/tb.json`` in place. Returns ``(root, sim)``: the
         generators run from the ``sim/`` mirror, and ``attribution`` adds what
         the attribution generator reaches from ``root``
-        (``_mirror_attribution``).
+        (``_mirror_attribution``). ``scripts`` names the generators the
+        mirror stages, each with its ``SCRIPT_INPUTS``: the class's
+        ``SCRIPTS`` when omitted, or the tuple the caller launches when it
+        varies per sandbox (issue #1126).
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         root = pathlib.Path(tmpdir.name)
         sim = root / "sim"
-        _mirror_generators(sim, self.SCRIPTS)
+        _mirror_generators(sim, self.SCRIPTS if scripts is None else scripts)
         if attribution:
             _mirror_attribution(root)
         for slug, edit in edits:
@@ -8576,7 +8613,9 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
         too, so the bare ``tran`` command refused there is offered to it as
         well: in the tree the item-5 and PEX CLIs have just refused in, the
         attribution inputs added and the CLI run into a fresh output
-        directory (``_attribution_refuses``, issue #1109).
+        directory (``_attribution_refuses``, issue #1109). Each sandbox
+        stages the facet's generators alone, the tuple the case launches
+        (issue #1126).
         """
         drive = DriveRequestsFollowTheManifestTransientCommand
         oxide = OxideTransientEdit
@@ -8594,7 +8633,7 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
             ):
                 with self.subTest(facet=slug, case=case):
                     edit = partial(self._restated, command=command, lines=lines)
-                    root, sim = self._sandbox((slug, edit))
+                    root, sim = self._sandbox((slug, edit), scripts=scripts)
                     for script in scripts:
                         with self.subTest(script=script):
                             proc = _run_generator(sim, script)
@@ -8959,7 +8998,8 @@ class DriveRequestsFollowTheManifestUvloProbes(
         ``GeneratorsRejectMalformedTransientCommands``'s. It must refuse,
         and its output directory must hold no file at all, the derived DUT
         included -- read off ``_written_files``, the listing the #1078
-        class's deck refusals read.
+        class's deck refusals read. Each sandbox stages the facet's
+        generators alone, the tuple the case launches (issue #1126).
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
@@ -9010,7 +9050,9 @@ class DriveRequestsFollowTheManifestUvloProbes(
         ):
             for slug in (self.SCHEMATIC, self.UVLO):
                 with self.subTest(case=case, facet=slug):
-                    root, sim = self._sandbox((slug, edit))
+                    root, sim = self._sandbox(
+                        (slug, edit), scripts=self.GENERATORS[slug]
+                    )
                     for script in self.GENERATORS[slug]:
                         proc = _run_generator(sim, script)
                         self.assertNotEqual(
