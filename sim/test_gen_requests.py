@@ -9568,14 +9568,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             with self.subTest(name=name, lines=lines):
                 edit = partial(self._replace_waveform, name, lines)
                 _, sim = self._sandbox((self.SLUG, edit))
-                paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
-                for path in paths:
-                    path.write_bytes(b"previous request")
-                proc = _run_generator(sim, self.GENERATOR)
-                self.assertNotEqual(proc.returncode, 0)
-                self.assertIn(name, proc.stderr)
-                for path in paths:
-                    self.assertEqual(path.read_bytes(), b"previous request", path)
+                self._assert_refusal_preserves_both_requests(sim, name)
 
     def test_each_aggregate_edit_alone_moves_only_its_own_result_in_both_requests(
         self,
@@ -9761,20 +9754,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                         for c, l in edits
                     )
                 )
-                paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
-                for path in paths:
-                    path.write_bytes(b"previous request")
-                proc = _run_generator(sim, self.GENERATOR)
-                self.assertNotEqual(
-                    proc.returncode,
-                    0,
-                    f"an aggregate {case} must fail {self.GENERATOR}, but it "
-                    f"exited 0:\n{proc.stdout}\n{proc.stderr}",
-                )
-                for fragment in expected:
-                    self.assertIn(fragment, proc.stderr)
-                for path in paths:
-                    self.assertEqual(path.read_bytes(), b"previous request", path)
+                self._assert_refusal_preserves_both_requests(sim, *expected)
 
     def _assert_edit_preserves_both_requests(
         self, edit: Callable[[dict], None]
@@ -9804,6 +9784,43 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 self.assertEqual(
                     (sim / request).read_bytes(), (SIM / request).read_bytes()
                 )
+
+    def _assert_refusal_preserves_both_requests(
+        self, sim: pathlib.Path, *fragments: str
+    ) -> None:
+        """Seed both requests, run the oxide-safety CLI on ``sim``, and hold
+        it to a refusal that leaves the seeds alone.
+
+        Issue #1121. The malformed waveform, aggregate and ratio cases each
+        seeded both request paths, ran the CLI, required a nonzero exit and
+        their case's diagnostic, and compared both files with their seeded
+        bytes, so a change to either output path, to the seed or to the
+        overwrite assertion had three places to reach. Given ``sim``, a
+        sandbox whose manifest carries one malformed edit, this writes
+        ``previous request`` to each of ``DUTS``' request paths, requires the
+        CLI to exit nonzero with every one of ``fragments`` in its stderr --
+        a nonzero exit alone is also an unrelated startup failure's (#1077)
+        -- and holds each path to its seeded bytes: the refusal must come
+        before either write. The caller stages the sandbox and names the case
+        in its ``subTest``, so each malformed edit keeps a CLI run of its own.
+        The missing-card and unsupported-peak refusals seed nothing and check
+        an empty listing instead (``_written_requests``), and keep their own.
+        """
+        paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
+        for path in paths:
+            path.write_bytes(b"previous request")
+        proc = _run_generator(sim, self.GENERATOR)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            f"the edited manifest must fail {self.GENERATOR} with a "
+            f"diagnostic naming {fragments}, but it exited 0:\n"
+            f"{proc.stdout}{proc.stderr}",
+        )
+        for fragment in fragments:
+            self.assertIn(fragment, proc.stderr)
+        for path in paths:
+            self.assertEqual(path.read_bytes(), b"previous request", path)
 
     def test_aggregate_reads_its_operands_at_the_let(self) -> None:
         thinox = self.AGGREGATES[0][2]
@@ -9917,20 +9934,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 with self.subTest(ratio=name, case=case):
                     edit = partial(self._restated, command=command, lines=lines)
                     _, sim = self._sandbox((self.SLUG, edit))
-                    paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
-                    for path in paths:
-                        path.write_bytes(b"previous request")
-                    proc = _run_generator(sim, self.GENERATOR)
-                    self.assertNotEqual(
-                        proc.returncode,
-                        0,
-                        f"`let {name}` made {case} must fail {self.GENERATOR}, "
-                        f"but it exited 0:\n{proc.stdout}\n{proc.stderr}",
-                    )
-                    self.assertIn(name, proc.stderr)
-                    self.assertIn(refused, proc.stderr)
-                    for path in paths:
-                        self.assertEqual(path.read_bytes(), b"previous request", path)
+                    self._assert_refusal_preserves_both_requests(sim, name, refused)
 
     def test_generation_refuses_a_missing_ambiguous_or_wrong_kind_command(
         self,
