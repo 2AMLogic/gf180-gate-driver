@@ -846,6 +846,24 @@ keep their bytes. The edge being typed inside the shared builder, there is
 no name to rebind: the edit is the issue's own, the first ``FALL=1`` in the
 sandbox script changed by value.
 
+Issue #1014 did the same for the two oxide-safety peaks, the last waveform
+operands #1001 left typed out: ``level-shifter-oxide-safety-postlayout/klt/
+gen_requests.py`` spelled ``v(x1_na)`` and ``v(x1_nb)`` inside the
+``vecmax`` of the `wave` step's ``vna_peak`` / ``vnb_peak`` results, while
+the facet's own manifest carried the probes as the ``meas tran`` MAX lines
+``na_peak`` / ``nb_peak`` that ``measure`` aliases the two columns to -- the
+lines the harness renders into every local deck. Swapping the two probes in
+the manifest therefore moved the local sweep and left both requests
+byte-identical, and the byte comparison held them to the typed-out copy.
+The generator now looks each peak up through its alias with the cards'
+``meas_card`` and wraps the one operand of that unwindowed MAX in
+``vecmax``; ``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined
+run swaps the probes beside the stop time, the five cards and the eleven
+waveforms, reads both peaks back off both requests and holds the rest of
+each to its committed document, and fails generation on a peak with no,
+two, not a transient, not a MAX, windowed or otherwise malformed command
+behind its alias. The committed requests keep their bytes.
+
 Issue #1016 gave the UVLO trip and response measurements one name, as #1007
 did the startup rows. ``harness/klt_uvlo.py``'s trip builder typed each of
 its rows' names twice -- as the JSON ``name`` and again at the head of the
@@ -8083,7 +8101,16 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     generator run beside the #781 stop-time edit -- and fail generation on a
     card with no, two, or not a transient command of its kind behind its
     name. The combined run also edits each of the eleven named waveforms and
-    checks its reduction in both requests (#1001).
+    checks its reduction in both requests (#1001), and -- since #1014 --
+    swaps the two peak probes and checks each emitted peak in both requests:
+    the two unbounded peak columns (``vna_peak``, ``vnb_peak``) typed their
+    ``vecmax(v(...))`` operands out in the generator while the facet's own
+    tb.json carried them as the ``meas tran`` MAX lines behind ``na_peak``
+    and ``nb_peak`` that ``measure`` aliases the columns to, so an
+    extracted-node rename moved the local sweep and left both requests on
+    the old waveform with every test green. The generator now reads each
+    peak through its alias off its manifest command. Each alias must name
+    exactly one unwindowed transient MAX with a direct voltage probe.
     """
 
     DUTS = ("norcx", "rc")
@@ -8142,6 +8169,25 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             ".meas tran drv FIND v(VDD_DRV) AT=61n",
         ),
     )
+    #: The two peaks, in the step's order, as (column name, committed
+    #: manifest command, moved manifest command, the expression the moved
+    #: command renders), typed out on purpose as the cards are. The moved
+    #: commands swap the two probes -- the issue's own reproduction -- so
+    #: each peak is seen to follow its own command and not the other's.
+    PEAKS = (
+        (
+            "vna_peak",
+            "meas tran na_peak max v(x1_na)",
+            "meas tran na_peak max v(x1_nb)",
+            "vecmax(v(x1_nb))",
+        ),
+        (
+            "vnb_peak",
+            "meas tran nb_peak max v(x1_nb)",
+            "meas tran nb_peak max v(x1_na)",
+            "vecmax(v(x1_na))",
+        ),
+    )
 
     def _request(self, root: pathlib.Path, dut: str) -> dict:
         """One of the two requests under ``root``'s sim/ mirror.
@@ -8186,8 +8232,9 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         )
 
     def _move(self, tb) -> None:
-        """Move each card and give each waveform a distinct probe."""
-        for _, command, moved, _ in self.CARDS:
+        """Move each card, swap the peak probes, and give each waveform a
+        distinct probe."""
+        for _, command, moved, _ in self.CARDS + self.PEAKS:
             self._restated(tb, command, [moved])
         for name in self.WAVEFORMS:
             self._replace_waveform(
@@ -8195,8 +8242,10 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             )
 
     def test_manifest_edits_and_the_shared_parser_reach_both_wave_steps(self) -> None:
-        """Both DUTs follow the edited stop time, five cards and eleven waveforms."""
+        """Both DUTs follow the edited stop time, five cards, two peaks and
+        eleven waveforms."""
         cards = {name: card for name, _, _, card in self.CARDS}
+        peaks = {name: expr for name, _, _, expr in self.PEAKS}
         _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
         self._wrap_parser(sim)
         self._generate_ok(sim, self.GENERATOR)
@@ -8211,12 +8260,26 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     "wraps to append a zero start time",
                 )
                 self.assertEqual(self._cards(regenerated), cards)
+                exprs = {
+                    m["name"]: m["expr"]
+                    for m in self._wave(regenerated)["measurements"]
+                    if "expr" in m
+                }
+                for name, expr in peaks.items():
+                    self.assertEqual(
+                        exprs[name],
+                        expr,
+                        f"the `wave` step's {name} must take its operand off "
+                        "the manifest command its measure alias names",
+                    )
                 expected_request = self._request(SIM, dut)
                 step = self._wave(expected_request)
                 step["analysis"] = self.WRAPPED
                 rows = {row["name"]: row for row in step["measurements"]}
                 for name, card in cards.items():
                     rows[name]["spice"] = card
+                for name, expr in peaks.items():
+                    rows[name]["expr"] = expr
                 for name in self.WAVEFORMS:
                     result = "vccomp_stack_max" if name == "dvcstack" else name
                     rows[result]["expr"] = f"vecmax(v({name}_probe) - v(GND_LOGIC))"
@@ -8279,6 +8342,55 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 ("not transient", [command.replace("meas tran", "meas ac", 1)]),
             ):
                 with self.subTest(card=name, case=case):
+                    _, sim = self._sandbox((self.SLUG, restated(command, lines)))
+                    proc = _run_generator(sim, self.GENERATOR)
+                    self.assertNotEqual(
+                        proc.returncode,
+                        0,
+                        f"`meas tran {label}` made {case} must fail "
+                        f"{self.GENERATOR}, but it exited 0:\n{proc.stdout}\n{proc.stderr}",
+                    )
+                    self.assertIn("meas tran", proc.stderr)
+                    self.assertIn(label, proc.stderr)
+                    written = sorted(
+                        path.relative_to(sim).as_posix()
+                        for path in (sim / self.KLT).rglob("request-*.json")
+                    )
+                    self.assertEqual(
+                        written, [], "a refused generator must write nothing"
+                    )
+
+    def test_generation_refuses_an_unsupported_peak_command(self) -> None:
+        """Both peak aliases require one unwindowed MAX of a direct voltage probe."""
+
+        def restated(command: str, lines):
+            """The edit for one peak: ``command`` made ``lines``."""
+            return lambda tb: self._restated(tb, command, lines)
+
+        for name, command, moved, _ in self.PEAKS:
+            label = command.split()[2]
+            for case, lines in (
+                ("missing", []),
+                ("ambiguous", [command, moved]),
+                ("wrong kind", [f"meas tran {label} min v(x1_na)"]),
+                ("not transient", [command.replace("meas tran", "meas ac", 1)]),
+                ("windowed", [f"{command} from=10n to=100n"]),
+                ("no operand", [f"meas tran {label} max"]),
+                ("two operands", [f"{command} v(IN_DRV)"]),
+                (
+                    "a parameter in place of the operand",
+                    [f"meas tran {label} max val=1"],
+                ),
+                ("numeric literal", [f"meas tran {label} max 42"]),
+                ("malformed probe", [f"meas tran {label} max v(x1_na"]),
+                ("differential probe", [f"meas tran {label} max v(x1_na,x1_nb)"]),
+                ("waveform expression", [f"{command}+v(IN_DRV)"]),
+                (
+                    "manifest-local vector",
+                    ["let peak_probe = v(x1_na)", f"meas tran {label} max peak_probe"],
+                ),
+            ):
+                with self.subTest(peak=name, case=case):
                     _, sim = self._sandbox((self.SLUG, restated(command, lines)))
                     proc = _run_generator(sim, self.GENERATOR)
                     self.assertNotEqual(
