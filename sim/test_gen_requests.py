@@ -1649,6 +1649,12 @@ class SyntheticUvloRecord(unittest.TestCase):
     Decision 4/5 targets back off the rendered body, the copy a reader sees,
     and requires them exactly once. A fixture, not a test: no ``test_*``
     method is defined here.
+
+    Issue #1026: ``_sites`` moved up here from
+    ``UvloStimulusWaveformsHaveOneDefinition`` (#975), the OUT load having
+    joined the stimulus waveforms as a setting both decks and the record
+    state. It renders the hysteresis deck, the response deck and the record
+    over the committed DUT.
     """
 
     RECORD_ID = "20260102-030405-abcdef0"
@@ -1699,6 +1705,17 @@ class SyntheticUvloRecord(unittest.TestCase):
         while end < len(lines) and lines[end].strip(" \t"):
             end += 1
         return "\n".join(lines[start:end])
+
+    def _sites(self, script=None) -> dict[str, str]:
+        """The hysteresis deck, the response deck and the record ``script`` renders."""
+        s = self.script if script is None else script
+        body, _ = self._render(script=s)
+        dut = _committed_uvlo_dut()
+        return {
+            "hysteresis deck": s._hysteresis_deck(dut),
+            "response deck": s._response_deck(dut),
+            "record": body,
+        }
 
 
 class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
@@ -4790,17 +4807,6 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
         super().setUpClass()
         cls.transient = _load_harness_uvlo_transient()
 
-    def _sites(self, script=None) -> dict[str, str]:
-        """The hysteresis deck, the response deck and the record ``script`` renders."""
-        s = self.script if script is None else script
-        body, _ = self._render(script=s)
-        dut = _committed_uvlo_dut()
-        return {
-            "hysteresis deck": s._hysteresis_deck(dut),
-            "response deck": s._response_deck(dut),
-            "record": body,
-        }
-
     @staticmethod
     def _line(text: str, prefix: str) -> str:
         """The one line of ``text`` that starts with ``prefix``."""
@@ -4907,6 +4913,90 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
                 ):
                     deck = self.script._hysteresis_deck(_committed_uvlo_dut())
                     self.assertEqual(self._line(deck, "tran "), f"tran {expected}")
+
+
+class UvloOutLoadHasOneDefinition(SyntheticUvloRecord):
+    """The standalone UVLO decks and their record state one OUT load.
+
+    Issue #1026: ``_deck`` typed ``100k`` / ``6f`` into its ``rpu`` and
+    ``cload`` cards while ``build_record`` typed both again into the
+    extraction-method line -- ``a weak (100k) pull-up plus a small (6fF)
+    load capacitance`` -- so editing the deck moved the load the run used and
+    left the append-only record describing the old one: the reporting
+    problem #975 fixed for the supply waveform, at the OUT boundary
+    condition.
+
+    Both values are now ``OUT_PULLUP`` / ``OUT_LOAD_CAP``, spelled as their
+    cards state them and read by the deck and the record alike. What stands:
+    the boundary-condition block each deck stages -- its comment and the two
+    cards in order -- is pinned as a literal, once and directly before the
+    DUT, in both decks (no committed artifact holds a standalone deck), and
+    the record's extraction-method line renders byte for byte as the newest
+    committed record states it -- the comparison
+    ``UvloStimulusWaveformsHaveOneDefinition`` already makes for that line.
+    The behavioural half is what those bytes cannot show: each value is
+    changed on the runner and both decks and the record are rendered again.
+    The card stating it moves in each deck and the phrase stating it in the
+    record -- the other value's card and phrase stay -- and nothing else in
+    the three renderings does.
+    """
+
+    LOAD_BLOCK = (
+        "* Minimal OUT boundary condition (see testbench/uvlo_trip_tb.spice's\n"
+        "* header for why): a weak attempt to hold OUT high, plus a small\n"
+        "* gate-load-scale capacitance.\n"
+        "rpu VDD_DRV OUT 100k\n"
+        "cload OUT GND_DRV 6f\n"
+    )
+    # Per setting: the phrase stating it in each deck and in the record, as
+    # the template its value fills.
+    PHRASES = {
+        "OUT_PULLUP": {"deck": "rpu VDD_DRV OUT {}\n", "record": "with a weak ({}) pull-up"},
+        "OUT_LOAD_CAP": {"deck": "cload OUT GND_DRV {}\n", "record": "a small ({}F) load "},
+    }
+    MOVED = {"OUT_PULLUP": "120k", "OUT_LOAD_CAP": "8f"}
+
+    def test_default_decks_stage_the_load_block_they_always_did(self) -> None:
+        """The comment and the two cards, in order, once each, right before the DUT."""
+        sites = self._sites()
+        dut = _committed_uvlo_dut()
+        for tag in ("hysteresis", "response"):
+            with self.subTest(deck=tag):
+                deck = sites[f"{tag} deck"]
+                self.assertEqual(deck.count(self.LOAD_BLOCK), 1, deck)
+                self.assertEqual(
+                    deck.count(self.LOAD_BLOCK + dut),
+                    1,
+                    "the OUT boundary condition no longer sits directly before the DUT",
+                )
+
+    def _phrases(self, setting: str, value: str) -> dict[str, str]:
+        """The phrase in each rendering that states ``setting`` at ``value``."""
+        templates = self.PHRASES[setting]
+        return {
+            "hysteresis deck": templates["deck"].format(value),
+            "response deck": templates["deck"].format(value),
+            "record": templates["record"].format(value),
+        }
+
+    def test_editing_a_load_value_moves_its_cards_and_its_record_phrase(self) -> None:
+        s = self.script
+        committed = self._sites()
+        for setting, value in self.MOVED.items():
+            with self.subTest(setting=setting, patched=value):
+                old = self._phrases(setting, getattr(s, setting))
+                new = self._phrases(setting, value)
+                self.assertNotEqual(old, new)
+                with mock.patch.object(s, setting, value):
+                    rendered = self._sites()
+                for site, committed_site in committed.items():
+                    self.assertEqual(committed_site.count(old[site]), 1, f"{site}: {old[site]!r}")
+                    self.assertEqual(
+                        rendered[site],
+                        committed_site.replace(old[site], new[site]),
+                        f"editing {setting} did not move exactly the phrase stating it in "
+                        f"the {site}, and nothing else",
+                    )
 
 
 class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):

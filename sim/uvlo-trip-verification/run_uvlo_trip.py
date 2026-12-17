@@ -147,6 +147,17 @@ STEP_EDGE_END_S = 501e-9
 # that module also formats into RESPONSE_TRAN_ARGS -- so one edit to the stop
 # moves the source card and the `tran` line together (issue #993).
 
+# The OUT boundary condition both standalone decks stage (see
+# testbench/uvlo_trip_tb.spice's header for why): a weak pull-up standing in
+# for "something external trying to hold OUT high", plus a small
+# gate-load-scale capacitance. Each value is spelled once here, the way its
+# card states it, and read twice -- by `_deck`, which renders the `rpu` and
+# `cload` cards, and by `build_record`, which discloses the same load in the
+# record's extraction-method line (issue #1026) -- so an edit to the deck
+# cannot leave the append-only record describing a load the run did not use.
+OUT_PULLUP = "100k"
+OUT_LOAD_CAP = "6f"
+
 
 # --------------------------------------------------------------------------
 # Deck composition
@@ -171,9 +182,11 @@ def _deck(stimulus: str, tran_args: str, prints: str, dut: str) -> str:
     own `vsup` line under its header comment), `tran_args` (its one `tran`
     command) and `prints` (the `print` lines its extractor reads); the
     ground source, the OUT boundary condition, the DUT and the `.control`
-    scaffolding around them are written once, here. `dut` is the DUT text
-    (`_dut_text` of the bytes `main` captured before the first corner,
-    issue #983); nothing on this path reads the live netlist.
+    scaffolding around them are written once, here. The boundary
+    condition's two values are `OUT_PULLUP` and `OUT_LOAD_CAP` -- the ones
+    `build_record` discloses in the record's extraction-method line. `dut`
+    is the DUT text (`_dut_text` of the bytes `main` captured before the
+    first corner, issue #983); nothing on this path reads the live netlist.
     """
     return (
         stimulus
@@ -181,8 +194,8 @@ def _deck(stimulus: str, tran_args: str, prints: str, dut: str) -> str:
         "* Minimal OUT boundary condition (see testbench/uvlo_trip_tb.spice's\n"
         "* header for why): a weak attempt to hold OUT high, plus a small\n"
         "* gate-load-scale capacitance.\n"
-        "rpu VDD_DRV OUT 100k\n"
-        "cload OUT GND_DRV 6f\n"
+        f"rpu VDD_DRV OUT {OUT_PULLUP}\n"
+        f"cload OUT GND_DRV {OUT_LOAD_CAP}\n"
         + dut
         + "\n.control\n"
         + _control_preamble()
@@ -426,10 +439,10 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         f"{STEP_EDGE_START_S * 1e9:g}ns), measuring the delay from VDD_DRV "
         "crossing *that corner's own measured falling threshold* (from the "
         f"hysteresis sweep above) to OUT reaching a {OUT_LOW_V}V low "
-        "proxy level, with a weak (100k) pull-up plus a small (6fF) load "
-        "capacitance on OUT standing in for \"something external trying to "
-        "hold OUT high\" -- output_stage's own specific drive strength is "
-        "arbitrated separately by "
+        f"proxy level, with a weak ({OUT_PULLUP}) pull-up plus a small "
+        f"({OUT_LOAD_CAP}F) load capacitance on OUT standing in for \"something "
+        "external trying to hold OUT high\" -- output_stage's own specific "
+        "drive strength is arbitrated separately by "
         "`sim/gate-driver-core-drive-with-uvlo/` (issue #220 deliverable 4), "
         "not by this standalone cell."
     )
