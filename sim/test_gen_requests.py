@@ -948,6 +948,25 @@ written, which the file-set comparison reports as committed but no longer
 written, and the fifteen requests it does write keep their bytes. The four
 trip requests keep their explicit names.
 
+Issue #1041 gave the oxide-safety requests' two sampled ratios one
+definition, as #1001 did the eleven waveform reductions. The generator
+spelled both quotients out as ``wave.hi / wave.drv`` and ``wave.lo /
+wave.drv`` while the facet's own tb.json defined them as the ``let``
+quotients ``measure`` aliases the graded columns to, so a quotient edited
+in the manifest moved the local sweep's graded reading and left both
+requests dividing the old samples, and no comparison could see it: the
+byte comparison holds each request to what its generator writes today,
+and the ``measure`` map ``manifest()`` cross-checks names each ``let``
+without saying what it divides. The generator now reads each ratio off
+its manifest ``let`` and renders it through the step's FIND aliases,
+refusing a definition that is missing, doubled, empty, divides a sample
+the step does not take, or is not one sample over another.
+``OxideSafetyRequestsFollowTheManifestMeasCards``'s combined run edits
+both quotients beside the stop time, the five cards and the eleven
+waveforms, a quotient edited alone is read back off its own column with
+everything else in both requests held, and each refused shape is shown to
+leave both request files untouched.
+
 Issue #1031 built the post-layout drive requests once per voltage tier.
 ``write_requests`` called ``harness.klt_drive.request`` once per file, so
 within a tier the RC and no-RC requests -- identical but for the top-level
@@ -8239,6 +8258,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     the old waveform with every test green. The generator now reads each
     peak through its alias off its manifest command. Each alias must name
     exactly one unwindowed transient MAX with a direct voltage probe.
+    The combined run also edits both sampled ratios' ``let`` quotients
+    (#1041) and checks the resulting expressions. A quotient edited alone
+    moves its own column alone. A ratio must define exactly one quotient of
+    two sampled values. Case-only edits to those sample names preserve both
+    requests byte for byte.
     """
 
     DUTS = ("norcx", "rc")
@@ -8295,6 +8319,26 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             "meas tran vdrv_now find v(VDD_DRV) at=59n",
             "meas tran vdrv_now find v(VDD_DRV) at=61n",
             ".meas tran drv FIND v(VDD_DRV) AT=61n",
+        ),
+    )
+    #: The two sampled ratios, as (column, committed manifest command, moved
+    #: manifest command, the expression the moved command renders), typed
+    #: out on purpose like ``CARDS``. The high ratio's numerator is made the
+    #: low sample -- the issue's own reproduction -- and the low ratio's
+    #: denominator the high sample, so each column is seen to follow its own
+    #: quotient and not the other's.
+    RATIOS = (
+        (
+            "vout_hi_ratio",
+            "let outhi_ratio = vout_hi_abs/vdrv_now",
+            "let outhi_ratio = vout_lo_abs/vdrv_now",
+            "wave.lo / wave.drv",
+        ),
+        (
+            "vout_lo_ratio",
+            "let outlo_ratio = vout_lo_abs/vdrv_now",
+            "let outlo_ratio = vout_lo_abs/vout_hi_abs",
+            "wave.lo / wave.hi",
         ),
     )
     #: The two peaks, in the step's order, as (column name, committed
@@ -8360,9 +8404,9 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         )
 
     def _move(self, tb) -> None:
-        """Move each card, swap the peak probes, and give each waveform a
-        distinct probe."""
-        for _, command, moved, _ in self.CARDS + self.PEAKS:
+        """Move the cards and ratios, swap the peak probes, and give each
+        waveform a distinct probe."""
+        for _, command, moved, _ in self.CARDS + self.PEAKS + self.RATIOS:
             self._restated(tb, command, [moved])
         for name in self.WAVEFORMS:
             self._replace_waveform(
@@ -8371,7 +8415,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
 
     def test_manifest_edits_and_the_shared_parser_reach_both_wave_steps(self) -> None:
         """Both DUTs follow the edited stop time, five cards, two peaks and
-        eleven waveforms."""
+        eleven waveforms, plus the two ratios."""
         cards = {name: card for name, _, _, card in self.CARDS}
         peaks = {name: expr for name, _, _, expr in self.PEAKS}
         _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
@@ -8411,6 +8455,9 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 for name in self.WAVEFORMS:
                     result = "vccomp_stack_max" if name == "dvcstack" else name
                     rows[result]["expr"] = f"vecmax(v({name}_probe) - v(GND_LOGIC))"
+                columns = {row["name"]: row for row in expected_request["measurements"]}
+                for column, _, _, expression in self.RATIOS:
+                    columns[column]["expr"] = expression
                 self.assertEqual(regenerated, expected_request)
 
         shutil.copy2(
@@ -8443,6 +8490,115 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 self.assertIn(name, proc.stderr)
                 for path in paths:
                     self.assertEqual(path.read_bytes(), b"previous request", path)
+
+    def test_an_edited_quotient_moves_its_own_column_alone(self) -> None:
+        """The issue's reproduction: a ratio's ``let`` edited alone moves that
+        column's expression alone, in both requests."""
+        for column, command, moved, expression in self.RATIOS:
+            with self.subTest(ratio=column):
+                edit = partial(self._restated, command=command, lines=[moved])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    with self.subTest(request=dut):
+                        expected = self._request(SIM, dut)
+                        columns = {
+                            row["name"]: row for row in expected["measurements"]
+                        }
+                        columns[column]["expr"] = expression
+                        self.assertEqual(self._request(sim, dut), expected)
+
+    def test_ratio_operand_casing_preserves_both_requests(self) -> None:
+        for command, changed_case in (
+            (
+                "let outhi_ratio = vout_hi_abs/vdrv_now",
+                "let outhi_ratio = VOUT_HI_ABS/vdrv_now",
+            ),
+            (
+                "let outlo_ratio = vout_lo_abs/vdrv_now",
+                "let outlo_ratio = vout_lo_abs/VdRv_NoW",
+            ),
+        ):
+            with self.subTest(command=changed_case):
+                edit = partial(self._restated, command=command, lines=[changed_case])
+                _, sim = self._sandbox((self.SLUG, edit))
+                self._generate_ok(sim, self.GENERATOR)
+                for dut in self.DUTS:
+                    with self.subTest(request=dut):
+                        request = self.KLT + f"/request-{dut}.json"
+                        self.assertEqual(
+                            (sim / request).read_bytes(), (SIM / request).read_bytes()
+                        )
+
+    def test_invalid_ratio_definitions_preserve_both_requests(self) -> None:
+        """A ratio ``let`` that is missing, doubled, empty, divides a sample
+        the step does not take, or is not one sample over another stops
+        generation before either request is written."""
+        for _, command, moved, _ in self.RATIOS:
+            name = command.split()[1]
+            for case, lines, refused in (
+                ("missing", [], name),
+                ("doubled", [command, moved], name),
+                ("empty", [f"let {name} =   "], name),
+                (
+                    "unknown numerator",
+                    [f"let {name} = vout_unknown/vdrv_now"],
+                    "vout_unknown",
+                ),
+                (
+                    "unknown denominator",
+                    [f"let {name} = vout_hi_abs/vdd_unknown"],
+                    "vdd_unknown",
+                ),
+                (
+                    "a bare sample",
+                    [f"let {name} = vout_hi_abs"],
+                    "found `vout_hi_abs`",
+                ),
+                (
+                    "a product",
+                    [f"let {name} = vout_hi_abs*vdrv_now"],
+                    "found `vout_hi_abs*vdrv_now`",
+                ),
+                (
+                    "a sum",
+                    [f"let {name} = vout_hi_abs+vdrv_now"],
+                    "found `vout_hi_abs+vdrv_now`",
+                ),
+                (
+                    "a scaled quotient",
+                    [f"let {name} = vout_hi_abs/vdrv_now*2"],
+                    "vdrv_now*2",
+                ),
+                (
+                    "a chained quotient",
+                    [f"let {name} = vout_hi_abs/vdrv_now/vdrv_now"],
+                    "vdrv_now/vdrv_now",
+                ),
+                (
+                    "a constant numerator",
+                    [f"let {name} = 2*vout_hi_abs/vdrv_now"],
+                    "2*vout_hi_abs",
+                ),
+                ("a constant denominator", [f"let {name} = vout_hi_abs/2"], "`2`"),
+            ):
+                with self.subTest(ratio=name, case=case):
+                    edit = partial(self._restated, command=command, lines=lines)
+                    _, sim = self._sandbox((self.SLUG, edit))
+                    paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
+                    for path in paths:
+                        path.write_bytes(b"previous request")
+                    proc = _run_generator(sim, self.GENERATOR)
+                    self.assertNotEqual(
+                        proc.returncode,
+                        0,
+                        f"`let {name}` made {case} must fail {self.GENERATOR}, "
+                        f"but it exited 0:\n{proc.stdout}\n{proc.stderr}",
+                    )
+                    self.assertIn(name, proc.stderr)
+                    self.assertIn(refused, proc.stderr)
+                    for path in paths:
+                        self.assertEqual(path.read_bytes(), b"previous request", path)
 
     def test_generation_refuses_a_missing_ambiguous_or_wrong_kind_command(
         self,
