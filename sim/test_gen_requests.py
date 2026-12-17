@@ -691,12 +691,13 @@ the byte comparison above holds each request to what its generator writes
 today, so an edit and a regeneration moved the transient and left the
 settled window on the old stop with every test green, while the plan
 grades the settled state after the ramp or during the hold.
-``StartupRampsAndHoldsShareOneStop`` reads the parity off the committed
-eight -- every windowed row ends where the transient stops -- and
+``StartupRampsShareOneStop`` reads the parity off the committed five
+ramps -- every windowed row ends where the transient stops -- and
 regenerates in a sandbox with the slow ramp's one stop at 260 us: its
 transient stop and both settled rows move together, nothing else in it
-does, and the other fifteen requests keep their bytes. The brownout and
-the dead-init runs keep their own transients.
+does, and the other fifteen requests keep their bytes. The three holds'
+parity is ``StartupStuckRailHoldsShareOneTiming``'s since #1108. The
+brownout and the dead-init runs keep their own transients.
 
 Issue #986 gave the brownout's two hold readings one window.
 ``gen_startup_requests.py`` typed the 1.5 V hold's observation window into
@@ -1171,6 +1172,18 @@ whether the caller mirrored a generator that reads them or none.
 ``sim/`` outside the harness unavailable, and the sibling-CLI isolation
 check holds each control body's includes to staged files. The generator
 invocations and the evidence comparisons are as they were.
+
+Issue #1108 made one committed-fixture check of the stuck-rail holds'
+window endpoints. ``StartupRampsAndHoldsShareOneStop`` read the parity off
+the committed eight since #972 -- every windowed row ends where the
+transient stops -- and ``StartupStuckRailHoldsShareOneTiming`` (#1002)
+read the same off the committed three beside the step and start they
+share, so the 2 V, 3 V and 5 V holds were each loaded twice for one check
+and a hold with a wrong endpoint failed both tests naming the same
+fixture. The #972 class is ``StartupRampsShareOneStop`` now, over the
+``STARTUP_RAMP_REQUESTS`` set, and the holds' parity is #1002's class's
+alone. Each class keeps its own sandbox edit, and the committed requests
+keep their bytes.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -4015,42 +4028,37 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
                 self.assertEqual({**after, "analysis": before["analysis"]}, before)
 
 
-class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
-    """The five power-on ramps and three stuck-rail holds state one stop.
+class StartupRampsShareOneStop(unittest.TestCase):
+    """The five power-on ramps state one stop.
 
     Issue #972: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    each of the eight requests' stop time twice -- as the transient's own
-    stop (``tran 100n 240u``) and again as the end of the settled window
-    its measurements are taken over (``ramp_slow("220u", "240u")``) -- and
-    the byte comparison above holds each request to what its generator
-    writes today, so an edit and a regeneration moved the transient and
-    left the settled window on the old stop with every test green, while
-    the plan grades the settled state after the ramp or during the hold.
-    The eight are ``_ramp_or_hold()`` now: one ``to_s`` reaches both the
-    transient and the measurement builder.
+    each of the eight requests' stop time twice -- the five ramps' and the
+    three stuck-rail holds' -- as the transient's own stop (``tran 100n
+    240u``) and again as the end of the settled window its measurements
+    are taken over (``ramp_slow("220u", "240u")``) -- and the byte
+    comparison above holds each request to what its generator writes
+    today, so an edit and a regeneration moved the transient and left the
+    settled window on the old stop with every test green, while the plan
+    grades the settled state after the ramp or during the hold. The eight
+    are ``_ramp_or_hold()`` now: one ``to_s`` reaches both the transient
+    and the measurement builder.
 
     Two checks, on the pattern of #737's and #943's classes: the parity off
     the committed requests, which survives a deliberate re-pin, and an edit
-    of the one stop in a sandbox, which the bytes cannot show. The brownout
-    (several observation windows) and the dead-init runs (the 2 V pair's
-    matched case and control, issue #943) keep their own transients; their
-    stops are tied to their windows by ``StartupBrownoutSharesOneStop``
-    (issue #990) and ``StartupDeadInitWindowEndpointsHaveOneDefinition``
-    (issue #987).
+    of the one stop in a sandbox, which the bytes cannot show. The committed
+    parity is read off the five ramps here, over ``STARTUP_RAMP_REQUESTS``;
+    the three holds' is ``StartupStuckRailHoldsShareOneTiming``'s (issue
+    #1002), which reads each hold's windowed rows ending where its
+    transient stops beside the step and start the three share (issue
+    #1108). The brownout (several observation windows) and the dead-init
+    runs (the 2 V pair's matched case and control, issue #943) keep their
+    own transients; their stops are tied to their windows by
+    ``StartupBrownoutSharesOneStop`` (issue #990) and
+    ``StartupDeadInitWindowEndpointsHaveOneDefinition`` (issue #987).
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
-    RAMPS_AND_HOLDS = (
-        "request-startup-ramp-slow.json",
-        "request-startup-ramp-harness.json",
-        "request-startup-ramp-fast.json",
-        "request-startup-ramp-vfast.json",
-        "request-startup-ramp-1ns.json",
-        "request-startup-hold-2v0.json",
-        "request-startup-hold-3v0.json",
-        "request-startup-hold-5v0.json",
-    )
     SLOW = "request-startup-ramp-slow.json"
     SLOW_BODY = "body-startup-ramp-slow.spice"
     HELPER = "_ramp_or_hold"
@@ -4058,9 +4066,9 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
     PATCHED = "260u"
 
     def test_each_settled_window_ends_at_the_transient_stop(self) -> None:
-        """Off the committed files: each of the eight carries windowed rows,
-        and every one of them ends where its transient stops."""
-        for name in self.RAMPS_AND_HOLDS:
+        """Off the committed files: each of the five ramps carries windowed
+        rows, and every one of them ends where its transient stops."""
+        for name in sorted(STARTUP_RAMP_REQUESTS):
             with self.subTest(request=name):
                 request = json.loads((STARTUP_KLT / name).read_text())
                 stop = request["analysis"]["args"].split()[1]
@@ -4609,7 +4617,9 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
     requests, which survives a deliberate re-pin, and an edit of each shared
     value in a sandbox, which the bytes cannot show. The five ramps reach
     ``_ramp_or_hold()`` with timings of their own (#972), as the brownout
-    (#986) and the dead-init runs (#987, #991) keep theirs.
+    (#986) and the dead-init runs (#987, #991) keep theirs. Since #1108 this
+    is the one class reading the holds' committed window endpoints;
+    ``StartupRampsShareOneStop`` reads the five ramps'.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
