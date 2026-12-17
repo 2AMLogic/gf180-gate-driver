@@ -7206,12 +7206,11 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
 
     @staticmethod
     def _includes(text: str) -> list[str]:
-        """A deck's ``.include`` cards whatever their case: the lines whose
-        first token is one."""
+        """Return active include cards in deck order."""
         return [
             line
             for line in text.splitlines()
-            if line.split()[:1] and line.split()[0].lower() == ".include"
+            if re.match(r"^\s*\.inc(?:lude)?(?:\s|$)", line, re.IGNORECASE)
         ]
 
     def test_a_scratch_pulse_and_switch_edit_reach_the_pex_body(self) -> None:
@@ -7246,23 +7245,37 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
             self.assertEqual(expected.count(committed), 1, f"{committed!r}")
             expected = expected.replace(committed, edited)
         self.assertEqual(body.read_bytes(), expected.encode())
-        self.assertEqual(self._includes(expected), [self.DUT_INCLUDE])
+        self.assertEqual(self._includes(body.read_text()), [self.DUT_INCLUDE])
         for tier in ("nominal", "stretch"):
             rel = f"{self.PEX}/request-{tier}.json"
             with self.subTest(output=rel):
                 self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
 
-    def test_generation_refuses_a_missing_source_include(self) -> None:
-        """A schematic body without one of the two includes stops generation
-        before a write, naming the include."""
+    def test_generation_refuses_a_missing_or_ambiguous_source_include(self) -> None:
         for include in self.SOURCE_INCLUDES:
-            with self.subTest(missing=include):
-                _, sim = self._sandbox()
-                body = sim / self.SOURCES[0]
-                text = body.read_text()
-                self.assertEqual(text.count(include + "\n"), 1, include)
-                body.write_text(text.replace(include + "\n", ""))
-                self._refused(sim, include)
+            for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
+                with self.subTest(include=include, replacement=replacement):
+                    _, sim = self._sandbox()
+                    body = sim / self.SOURCES[0]
+                    text = body.read_text()
+                    self.assertEqual(text.count(include + "\n"), 1, include)
+                    body.write_text(text.replace(include + "\n", replacement))
+                    self._refused(sim, include)
+
+    def test_each_include_is_replaced_at_its_own_active_line(self) -> None:
+        switch, dut = self.SOURCE_INCLUDES
+        marker = ".param between_includes=1"
+
+        def edit(sim: pathlib.Path) -> None:
+            body = sim / self.SOURCES[0]
+            body.write_text(
+                body.read_text().replace(dut, f"{marker}\n* {switch}\n* {dut}\n{dut}")
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        body = (tmp / self.BODY).read_text()
+        self.assertLess(body.index(".param fnoicor=0"), body.index(marker))
+        self.assertIn(f"{marker}\n* {switch}\n* {dut}\n{self.DUT_INCLUDE}\nxdut ", body)
 
     def test_generation_refuses_more_than_the_one_dut_include(self) -> None:
         """A source that would leave the body a second ``.include`` stops
@@ -7273,13 +7286,14 @@ class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
         cards is inlined -- both past their anchors, so only the rendered
         body shows it.
         """
-        scratch = '.include "scratch.spice"'
         for rel in self.SOURCES:
-            with self.subTest(source=rel):
-                _, sim = self._sandbox()
-                source = sim / rel
-                source.write_text(source.read_text() + scratch + "\n")
-                self._refused(sim, scratch)
+            for directive in (".include", ".InC"):
+                with self.subTest(source=rel, directive=directive):
+                    scratch = f'{directive} "scratch.spice"'
+                    _, sim = self._sandbox()
+                    source = sim / rel
+                    source.write_text(source.read_text() + scratch + "\n")
+                    self._refused(sim, scratch)
 
     def _refused(self, sim: pathlib.Path, named: str) -> None:
         """The PEX generator fails, its stderr naming ``named``, and writes

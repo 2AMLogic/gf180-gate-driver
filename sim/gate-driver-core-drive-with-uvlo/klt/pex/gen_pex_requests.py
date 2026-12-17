@@ -62,8 +62,7 @@ PEX_DUT_SENTENCE = (
     "wrapped as .subckt\n"
     "* gate_driver_core by dut.spice (the one .include below) so `klt pex` can swap it."
 )
-SWITCH_INCLUDE = f'.include "{SWITCHES}"\n'
-DUT_INCLUDE = '.include "../../../design/netlist/gate_driver_core.spice"\n'
+SCHEMATIC_DUT = "../../../design/netlist/gate_driver_core.spice"
 SWITCH_NOTE = (
     "* PDK global switches (gf180mcuD design.ngspice, 7 .param cards) inlined: klt pex\n"
     "* needs EXACTLY ONE .include in the body (the DUT swap point), and these are needed\n"
@@ -83,13 +82,12 @@ def _cards(deck):
     ]
 
 
-def _includes(text):
-    """The ``.include`` cards of a deck, whatever their case."""
-    return [
-        line
-        for line in text.splitlines()
-        if line.split()[:1] and line.split()[0].lower() == ".include"
-    ]
+def _include_target(line):
+    """Return the include operand, or None for other SPICE cards."""
+    fields = line.strip().split(maxsplit=1)
+    if fields and fields[0].lower() in (".include", ".inc"):
+        return fields[1] if len(fields) == 2 else ""
+    return None
 
 
 def pex_body():
@@ -102,12 +100,9 @@ def pex_body():
     """
     template = (SCHEMATIC / BODY).read_text()
     switches = _cards((SCHEMATIC / SWITCHES).read_text())
-    block = "\n".join((SWITCH_NOTE, *switches, DUT_WRAPPER, XDUT)) + "\n"
     for what, anchor, replacement in (
         ("title", TITLE, PEX_TITLE),
         ("DUT sentence", DUT_SENTENCE, PEX_DUT_SENTENCE),
-        ("switch include", SWITCH_INCLUDE, block),
-        ("schematic DUT include", DUT_INCLUDE, ""),
     ):
         found = template.count(anchor)
         if found != 1:
@@ -116,7 +111,24 @@ def pex_body():
                 f"exactly once, found {found}"
             )
         template = template.replace(anchor, replacement)
-    includes = _includes(template)
+    lines = template.split("\n")
+    targets = [_include_target(line) for line in lines]
+    for what, path, replacement in (
+        ("switch include", SWITCHES, "\n".join((SWITCH_NOTE, *switches))),
+        ("schematic DUT include", SCHEMATIC_DUT, f"{DUT_WRAPPER}\n{XDUT}"),
+    ):
+        target = f'"{path}"'
+        found = targets.count(target)
+        if found != 1:
+            raise ValueError(
+                f"Cannot identify the {what} in ../{BODY}: expected one active "
+                f".include {target}, found {found}"
+            )
+        lines[targets.index(target)] = replacement
+    template = "\n".join(lines)
+    includes = [
+        line for line in template.splitlines() if _include_target(line) is not None
+    ]
     if includes != [DUT_WRAPPER]:
         raise ValueError(
             "The PEX body must carry exactly one .include, the DUT wrapper "
