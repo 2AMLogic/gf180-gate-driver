@@ -919,6 +919,17 @@ other request to its committed bytes. Each edit keeps a sandbox of its own,
 and what each class reads back off the document stays its own; the
 dead-init windows' sandbox run is #1003's.
 
+Issue #1027 staged the isolation check's inputs once. The check built two
+sandboxes of the same harness, manifests, layout modules and DUTs that
+differed in the item-5 CLI alone, and enumerated the nine outputs by the
+bare tree's names alone, so an extra output written only with the CLI
+present escaped the byte comparison. The check now mirrors one tree
+without a generator script, runs the attribution CLI there, copies the
+item-5 CLI in and runs it again into a sibling directory at the same depth
+-- neither run writing bytecode, so the first leaves the staged inputs as
+the second finds them -- and holds both filename sets and all nine outputs
+equal. The first run's outputs feed the content assertions.
+
 Issue #1034 named each startup request for the deck it runs.
 ``gen_startup_requests.py``'s ``main()`` typed each case's identifier twice
 per startup request -- as the key of its ``reqs`` dict and again as the
@@ -6732,14 +6743,15 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
     Each committed item-5 shard and PEX request must match the shared builder's
     output byte for byte at its specified corners. The attribution CLI must
-    produce the same nine files in sandboxes with and without the item-5 CLI,
-    and in the tree without it those must be the four controls -- the committed
+    produce the same nine files before and after the item-5 CLI is added to
+    its tree, and without it those must be the four controls -- the committed
     stretch PEX request with only the DUT changed -- with their bodies and the
     derived poly DUT.
     """
 
-    #: The item-5 and attribution CLIs, relative to ``CORE_KLT``: the one the
-    #: attribution sandbox is staged with and without, and the one run there.
+    #: The item-5 and attribution CLIs, relative to ``CORE_KLT``: the one
+    #: copied into the attribution sandbox between its two runs, and the one
+    #: run there.
     ITEM5 = "gen_requests.py"
     ATTRIBUTION = "gen_attribution_requests.py"
 
@@ -6871,15 +6883,24 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     ) -> None:
         """The issue's reproduction: no ``gen_requests.py`` anywhere in the tree.
 
-        The attribution CLI runs with its normal inputs in a sandbox where no
-        generator in ``SCRIPTS`` was mirrored, and its nine outputs -- four
-        requests, four bodies and the derived poly schematic -- match, byte for
-        byte, a run from a sandbox of the same layout whose one generator
-        script is the item-5 CLI. The PEX entry point's own run from such a
+        The attribution CLI runs with its normal inputs -- the harness, the
+        manifests, the layout modules, the schematic and the extracts -- in a
+        sandbox where no generator in ``SCRIPTS`` was mirrored. The item-5 CLI
+        is then copied in and the same command runs again from a fresh
+        interpreter, so the two runs share one staged tree and differ in that
+        one file alone: until #1027 the inputs were staged twice, once per
+        run. Neither run writes bytecode into the tree, which would leave the
+        first run's imports beside the second run's inputs, and their output
+        directories are siblings, so each body's relative includes resolve the
+        same way from both. Both runs must write the same nine names -- four
+        requests, four bodies and the derived poly schematic -- and the same
+        bytes under each; until #1027 only the bare run's names were
+        enumerated, so an extra output written only with the CLI present
+        escaped the byte comparison. The PEX entry point's own run from such a
         tree is the byte comparison's, from a sandbox holding the harness, the
         manifests and the PEX script alone.
 
-        The bare tree's nine outputs then feed every check on what the CLI
+        The first run's nine outputs then feed every check on what the CLI
         wrote. Until #875 those checks read a third run of the CLI, from the
         ordinary checkout, so a generator failure failed both tests. The four
         controls are the committed stretch PEX request at its one ss / 27 C / 3.3 V
@@ -6892,17 +6913,13 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         for byte, which covers the fields the PEX comparison does not name.
         """
         klt = CORE_KLT.relative_to(SIM)
-        sandboxes = []
-        for scripts in (((klt / self.ITEM5).as_posix(),), ()):
-            tmpdir = tempfile.TemporaryDirectory()
-            self.addCleanup(tmpdir.cleanup)
-            root = pathlib.Path(tmpdir.name)
-            _mirror_generators(root / "sim", scripts)
-            _mirror_attribution(root)
-            sandboxes.append(root)
-        with_cli, without = sandboxes
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        root = pathlib.Path(tmpdir.name)
+        _mirror_generators(root / "sim", ())
+        _mirror_attribution(root)
 
-        def staged(root: pathlib.Path) -> set[pathlib.Path]:
+        def staged() -> set[pathlib.Path]:
             """Return sandbox-relative paths matching registered generator names."""
             names = {pathlib.Path(script).name for script in SCRIPTS}
             return {
@@ -6911,21 +6928,12 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                 if path.name in names and path.is_file()
             }
 
-        self.assertEqual(
-            staged(with_cli),
-            {pathlib.Path("sim") / klt / self.ITEM5},
-            "the baseline must hold the item-5 CLI and no other generator",
-        )
-        self.assertEqual(
-            staged(without), set(), "the bare tree must hold no generator script"
-        )
-
-        outputs = []
-        for label, root in (("with the item-5 CLI", with_cli), ("without it", without)):
-            out = root / "attribution-out"
+        def run_attribution(out: pathlib.Path, label: str) -> None:
+            """Run the attribution CLI into ``out`` in a fresh interpreter."""
             proc = subprocess.run(
                 [
                     sys.executable,
+                    "-B",
                     str(root / "sim" / klt / self.ATTRIBUTION),
                     str(out),
                 ],
@@ -6939,26 +6947,44 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                 f"gen_attribution_requests.py failed {label}:\n"
                 f"{proc.stdout}{proc.stderr}",
             )
-            outputs.append(out)
-        baseline, bare = outputs
+
+        self.assertEqual(
+            staged(), set(), "the staged tree must hold no generator script"
+        )
+        bare = root / "attribution-bare"
+        with_cli = root / "attribution-with-cli"
+        run_attribution(bare, "without the item-5 CLI")
+        shutil.copy2(CORE_KLT / self.ITEM5, root / "sim" / klt / self.ITEM5)
+        self.assertEqual(
+            staged(),
+            {pathlib.Path("sim") / klt / self.ITEM5},
+            "the tree must now hold the item-5 CLI and no other generator",
+        )
+        run_attribution(with_cli, "with the item-5 CLI")
+
         names = sorted(path.name for path in bare.iterdir())
+        self.assertEqual(
+            sorted(path.name for path in with_cli.iterdir()),
+            names,
+            "the item-5 CLI must not change which files are written",
+        )
         self.assertEqual(len(names), 9)
         for name in names:
             with self.subTest(output=name):
                 self.assertEqual(
-                    (bare / name).read_bytes(), (baseline / name).read_bytes()
+                    (bare / name).read_bytes(), (with_cli / name).read_bytes()
                 )
 
         built = self._schematic(["ss"], [27.0], [self.STRETCH], "stretch")
         built["measurements"] = self.klt_drive.pex_measurements(
             built["measurements"]
         )
-        switch = without / "sim" / klt / "design.ngspice"
+        switch = root / "sim" / klt / "design.ngspice"
         derived = bare / "gate_driver_core-poly.spice"
         duts = (
-            without / "design/netlist/gate_driver_core.spice",
-            without / "layout/lvs/gate_driver_core.extracted.spice",
-            without / "layout/lvs/gate_driver_core.extracted-rc.spice",
+            root / "design/netlist/gate_driver_core.spice",
+            root / "layout/lvs/gate_driver_core.extracted.spice",
+            root / "layout/lvs/gate_driver_core.extracted-rc.spice",
             derived,
         )
         stretch = json.loads((CORE_KLT / "pex/request-stretch.json").read_text())
