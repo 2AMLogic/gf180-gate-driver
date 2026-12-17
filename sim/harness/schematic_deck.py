@@ -78,7 +78,7 @@ def source_includes(deck):
     by a guess would not be the deck it claims to restate.
     """
     targets = [include_target(line) for line in deck.split("\n")]
-    lines = []
+    found_at = []
     for what, path in (
         ("switch include", SWITCH_INCLUDE),
         ("schematic DUT include", DUT_INCLUDE),
@@ -91,5 +91,5 @@ def source_includes(deck):
                 f"gate-driver-core-drive-with-uvlo/klt/body.spice: expected "
                 f"one active .include {target}, found {found}"
             )
-        lines.append(targets.index(target))
-    return tuple(lines)
+        found_at.append(targets.index(target))
+    return tuple(found_at)

@@ -71,7 +71,10 @@ no card, and `.inc` reads as `.include` -- through
 `gen_attribution_requests.py` uses for the same two in the control bodies it
 renders from `../body.spice` (issue #1078). One edit to the deck therefore
 reads the same way in both generators, and the attribution CLI refuses a deck
-without exactly one active card for each before it writes anything.
+without exactly one active card for each before it writes anything. It builds
+its four requests from the manifest before it writes as well, so a malformed
+`tran` command or a lockout probe without exactly one `FIND` command refuses
+the run with no output -- not the derived poly DUT alone (issue #1092).
 
 **The PEX requests are not the shards above.** `request-nominal.json` and
 `request-stretch.json` are the *un-sharded* 45 + 15 corner matrices at the plain
