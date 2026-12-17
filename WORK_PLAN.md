@@ -5,13 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-17T03:59:33Z (snapshot; compare against live labels)_
+_Generated: 2026-12-17T05:12:08Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#965**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
-- **#997**: Bump Repo Skills 0.27.3 -> 0.29.20 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -41,26 +40,22 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1067**: Share the generated-request comparison across UVLO startup timing tests
-- **#1076**: Reuse untouched cold-lockout replay fixtures when renaming a measurement
-- **#1077**: Reuse the edited-manifest fixture for the oxide-safety measure-map guard
-- **#1078**: Share active SPICE include lookup between PEX and attribution
-- **#1080**: Check the UVLO load and DUT placement in one deck render
+- **#1089**: Ignore untracked files in UVLO startup parity checks
+- **#1097**: Select UVLO sweep evidence fixtures from the Git index
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#712**: docs: link the README signoff bullet to the graded item table *(held)*
+- **#1093**: test(sim): read the startup parity checks' inputs off the git index
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#965**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
-- **#997**: Bump Repo Skills 0.27.3 -> 0.29.20 *(held: champion merge-risk hold)*
-- **#1070**: refactor(sim): share the edited-run request comparison across startup timing tests — closes #1067
-- **#1079**: test(sim): reuse untouched inputs in cold-lockout rename test — closes #1076
+- **#1100**: test(sim): select the UVLO sweep evidence fixtures from the git index — closes #1097
 
 ## Proposed
 
@@ -91,14 +86,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 5 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 4 |
+| PRs awaiting review | 2 |
+| Approved PRs awaiting merge | 2 |
 | Curated | 1 |
 | Architect / Hermit proposals | 12 |
 | Active epics | 0 |

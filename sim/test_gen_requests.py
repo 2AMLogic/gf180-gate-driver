@@ -691,12 +691,13 @@ the byte comparison above holds each request to what its generator writes
 today, so an edit and a regeneration moved the transient and left the
 settled window on the old stop with every test green, while the plan
 grades the settled state after the ramp or during the hold.
-``StartupRampsAndHoldsShareOneStop`` reads the parity off the committed
-eight -- every windowed row ends where the transient stops -- and
+``StartupRampsShareOneStop`` reads the parity off the committed five
+ramps -- every windowed row ends where the transient stops -- and
 regenerates in a sandbox with the slow ramp's one stop at 260 us: its
 transient stop and both settled rows move together, nothing else in it
-does, and the other fifteen requests keep their bytes. The brownout and
-the dead-init runs keep their own transients.
+does, and the other fifteen requests keep their bytes. The three holds'
+parity is ``StartupStuckRailHoldsShareOneTiming``'s since #1108. The
+brownout and the dead-init runs keep their own transients.
 
 Issue #986 gave the brownout's two hold readings one window.
 ``gen_startup_requests.py`` typed the 1.5 V hold's observation window into
@@ -1124,6 +1125,22 @@ also calls; each refusal case stages the PEX generator alone, edits its
 source and launches it through ``_refused``, which still holds the
 diagnostic and the absence of every output.
 
+Issue #1097 took the standalone UVLO sweep's evidence fixtures off the
+working directory. The four checks that pin a record -- the DR-0001 target
+paragraph, the transient-tolerance line, the stimulus lines and the
+fifteen-corner log replay -- all took the newest record from a glob of
+``records/`` for ``*.md``, and the replay took its logs from a glob of the
+selected run's ``corners/``, so a fresh local sweep that dropped an
+untracked draft record beside the committed one took over all four before
+anyone had reviewed it, and one stray log beside the committed run failed
+the corner-ID comparison. The enumeration ``_tracked_requests`` ran for the
+committed requests is ``_tracked_paths`` now, one ``git ls-files -z`` for
+every tracked-fixture selector, and ``_tracked_files`` reads a directory's
+tracked ``*.md`` or ``*.log`` off it in the glob's order. The paths still
+resolve to the working tree, so an edit to a tracked fixture is read as it
+stands; a staged draft record is selected by all four and a staged stray
+log fails the replay, while neither, untracked, moves a check.
+
 Issue #1095 did the same for the two oxide-safety-only classes on the
 edited-manifest fixture. ``OxideSafetyRequestsFollowTheManifestMeasCards``
 and ``OxideSafetyRequestsUseTheSharedBoundResolver`` launch one CLI per
@@ -1150,6 +1167,39 @@ tracked requests filed under the study directory with the
 Each check keeps its assertions, the twelve-request count included, so a
 scratch request staged rather than merely left untracked still fails them.
 
+Issue #1105 took the sibling inputs out of those sandboxes too.
+``SCRIPT_INPUTS`` was one flat list that ``_mirror_generators`` copied whole
+beside whichever generators it was asked for, however few: the oxide-safety
+CLI reads its own manifest alone, yet each of the 122 sandboxes of those 16
+methods also staged the schematic deck, its PDK switch deck and three other
+benches' manifests -- 610 copies of files the CLI never opens -- so a tree
+without the switch deck failed all 122 at setup, on the mirror's
+``FileNotFoundError`` again, before the CLI ran. ``SCRIPT_INPUTS`` now names
+each registered generator's inputs under its ``SCRIPTS`` entry, the empty
+tuple included, and ``_mirror_generators`` stages those of the generators it
+is given, a path two of them share once (``_mirror_inputs``). The attribution
+generator, which no registry lists, had its three from that list unawares;
+``_mirror_attribution`` now stages the schematic bench's manifest, circuit
+body and switch deck itself -- the three it shares with the PEX generator --
+whether the caller mirrored a generator that reads them or none.
+``GeneratorSandboxesStageTheirOwnInputs`` holds ``SCRIPT_INPUTS`` to
+``SCRIPTS``' entries and stages the oxide-safety CLI with the rest of
+``sim/`` outside the harness unavailable, and the sibling-CLI isolation
+check holds each control body's includes to staged files. The generator
+invocations and the evidence comparisons are as they were.
+
+Issue #1108 made one committed-fixture check of the stuck-rail holds'
+window endpoints. ``StartupRampsAndHoldsShareOneStop`` read the parity off
+the committed eight since #972 -- every windowed row ends where the
+transient stops -- and ``StartupStuckRailHoldsShareOneTiming`` (#1002)
+read the same off the committed three beside the step and start they
+share, so the 2 V, 3 V and 5 V holds were each loaded twice for one check
+and a hold with a wrong endpoint failed both tests naming the same
+fixture. The #972 class is ``StartupRampsShareOneStop`` now, over the
+``STARTUP_RAMP_REQUESTS`` set, and the holds' parity is #1002's class's
+alone. Each class keeps its own sandbox edit, and the committed requests
+keep their bytes.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1162,6 +1212,7 @@ there as subprocesses. Nothing under ``sim/`` is written by this test.
 from __future__ import annotations
 
 import datetime
+import errno
 import importlib.util
 import json
 import os
@@ -1173,7 +1224,7 @@ import sys
 import tempfile
 import unittest
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import partial
 from types import SimpleNamespace
 from unittest import mock
@@ -1198,18 +1249,48 @@ SCRIPTS = (
     "level-shifter-oxide-safety-postlayout/klt/gen_requests.py",
 )
 
-# Non-script generator inputs mirrored into every sandbox, relative to sim/.
-# The drive and oxide-safety generators read their own facet's manifest; the
-# PEX generator renders its circuit body from the schematic bench's body and
-# the PDK switch include that body names (issue #1057).
-SCRIPT_INPUTS = (
+# The schematic bench's files the two item-7 generators reach, relative to
+# sim/: its manifest, which builds the PEX requests and the attribution
+# controls; the circuit body each renders its own from; and the PDK switch
+# deck that body's include names (issue #1057), whose cards the PEX body
+# inlines and each control body includes in place. SCRIPT_INPUTS names all
+# three for the PEX generator, and _mirror_attribution stages them for the
+# attribution generator, which no registry lists (issue #1105), so the two
+# cannot disagree about them.
+SCHEMATIC_BENCH_INPUTS = (
     "gate-driver-core-drive-with-uvlo/testbench/tb.json",
-    "level-shifter-oxide-safety-postlayout/testbench/tb.json",
-    "gate-driver-core-drive-postlayout/testbench/tb.json",
-    "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
     "gate-driver-core-drive-with-uvlo/klt/body.spice",
     "gate-driver-core-drive-with-uvlo/klt/design.ngspice",
 )
+
+# Non-script generator inputs by generator, relative to sim/: each key an
+# entry of SCRIPTS, each value the files that generator reads which the
+# harness does not carry -- the drive and oxide-safety generators their own
+# bench's manifest, the PEX generator the schematic bench's three. Every
+# entry of SCRIPTS is a key, empty where the generator reads nothing else,
+# and _mirror_generators stages the inputs of the generators it is given
+# alone, a path two of them share once (issue #1105). A dependency a
+# generator gains is added here; an unstaged read fails in the sandbox on
+# its own merits.
+SCRIPT_INPUTS = {
+    "gate-driver-core-drive-with-uvlo/klt/gen_requests.py": (
+        "gate-driver-core-drive-with-uvlo/testbench/tb.json",
+    ),
+    "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
+        SCHEMATIC_BENCH_INPUTS
+    ),
+    "uvlo-trip-verification/klt/gen_requests.py": (),
+    "uvlo-reference-study/klt/gen_startup_requests.py": (),
+    "gate-driver-core-drive-postlayout/klt/gen_requests.py": (
+        "gate-driver-core-drive-postlayout/testbench/tb.json",
+    ),
+    "gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py": (
+        "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
+    ),
+    "level-shifter-oxide-safety-postlayout/klt/gen_requests.py": (
+        "level-shifter-oxide-safety-postlayout/testbench/tb.json",
+    ),
+}
 
 # The circuit bodies a generator renders from its inputs, relative to sim/,
 # by generator: the PEX body is the schematic bench's body with its two
@@ -1247,6 +1328,20 @@ POSTLAYOUT_DRIVE_FACETS = (
 )
 
 
+def _tracked_paths() -> list[str]:
+    """Every path git tracks under ``sim/``, relative to ``sim/``.
+
+    The one enumeration behind each tracked-fixture selector: the committed
+    requests (``_tracked_requests``, issue #718) file these by directory, and
+    the standalone UVLO sweep's records and corner logs (``_tracked_files``,
+    issue #1097) are read straight off it.
+    """
+    listing = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=SIM, capture_output=True, check=True
+    )
+    return [os.fsdecode(raw) for raw in listing.stdout.split(b"\0") if raw]
+
+
 def _tracked_requests() -> dict[str, list[str]]:
     """The ``request-*.json`` files git tracks under ``sim/``, by directory.
 
@@ -1254,14 +1349,8 @@ def _tracked_requests() -> dict[str, list[str]]:
     the index, as ``scripts/run_tests.py`` reads its module set, so a request
     file is pinned by being committed, not by being listed here as well.
     """
-    listing = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=SIM, capture_output=True, check=True
-    )
     tracked: dict[str, list[str]] = {}
-    for raw in listing.stdout.split(b"\0"):
-        if not raw:
-            continue
-        rel = os.fsdecode(raw)
+    for rel in _tracked_paths():
         path = pathlib.Path(rel)
         if path.name.startswith("request-") and path.name.endswith(".json"):
             tracked.setdefault(path.parent.as_posix(), []).append(rel)
@@ -1286,6 +1375,29 @@ def _tracked_startup_requests() -> list[pathlib.Path]:
         SIM / rel
         for rel in _tracked_requests()[directory]
         if pathlib.Path(rel).name.startswith("request-startup-")
+    ]
+
+
+def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
+    """The ``*<suffix>`` files git tracks directly under ``directory``, sorted.
+
+    Issue #1097: the newest standalone UVLO record and its corner logs were
+    globbed off the working directory, so an untracked draft record, or one
+    stray log beside the committed run, took over the record-pinning checks
+    before anyone had reviewed it. ``directory`` is under ``sim/``; which
+    files are fixtures is the index's (``_tracked_paths``), and each comes
+    back as its working-tree path, so a caller reads a staged addition or an
+    edit as it stands there. The order is the glob's -- a record is named
+    ``<UTC stamp>-<sha>.md``, so sorted is chronological -- and which files
+    a caller reads, and what it holds them to, stay the caller's.
+    """
+    prefix = directory.relative_to(SIM).as_posix() + "/"
+    return [
+        SIM / rel
+        for rel in sorted(_tracked_paths())
+        if rel.startswith(prefix)
+        and "/" not in rel[len(prefix) :]
+        and rel.endswith(suffix)
     ]
 
 
@@ -1332,14 +1444,32 @@ def _written_files(directory: pathlib.Path) -> list[str]:
     )
 
 
-def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
+def _mirror_inputs(tmp: pathlib.Path, inputs: Iterable[str]) -> None:
+    """Copy each of ``inputs``, paths relative to ``sim/``, into ``tmp`` once.
+
+    Issue #1105. ``_mirror_generators`` stages the inputs of the generators
+    it names and ``_mirror_attribution`` the schematic bench's files the
+    attribution generator shares with the PEX one. Both reuse input files
+    already staged in the same sandbox.
+    """
+    for rel in inputs:
+        dest = tmp / rel
+        if dest.is_file():
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SIM / rel, dest)
+
+
+def _mirror_generators(tmp: pathlib.Path, scripts: Iterable[str] = SCRIPTS) -> None:
     """Mirror the parts of ``sim/`` the named generators need into ``tmp``.
 
     The whole harness package, so a generator that starts importing another
     harness module fails on its own merits rather than on a short copy list;
     each named generator script at its real relative path; and the non-script
-    generator inputs listed in SCRIPT_INPUTS. The byte comparison names one
-    generator at a time, so a dependency on a sibling script fails in isolation.
+    inputs ``SCRIPT_INPUTS`` names for each of them -- theirs alone (issue
+    #1105), so a file no named generator reads is not copied for one that
+    would fail on it. The byte comparison names one generator at a time, so
+    a dependency on a sibling script fails in isolation.
     """
     shutil.copytree(
         SIM / "harness",
@@ -1352,10 +1482,7 @@ def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
         dest = tmp / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SIM / rel, dest)
-    for rel in SCRIPT_INPUTS:
-        dest = tmp / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(SIM / rel, dest)
+        _mirror_inputs(tmp, SCRIPT_INPUTS[rel])
 
 
 def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
@@ -1368,9 +1495,13 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     files of ``ATTRIBUTION_INPUTS``, each at its repository-relative path.
     The generator itself is in neither ``SCRIPTS`` nor ``SCRIPT_INPUTS``, so
     it is copied here into the ``klt/`` this creates rather than the one a
-    mirrored generator script would have left; the circuit body and the PDK
-    switch include it reads are ``SCRIPT_INPUTS`` since #1057, when the PEX
-    generator began reading the same two.
+    mirrored generator script would have left. The schematic bench's three
+    -- the manifest and the circuit body it reads, and the PDK switch deck
+    its control bodies include in place -- are staged here as well (issue
+    #1105): since the mirror stopped staging every input for every
+    generator, the files it shares with the PEX generator (#1057) are its
+    own to bring, whether the caller mirrored a generator that reads them
+    or none.
     """
     tmp = root / "sim"
     repo = SIM.parent
@@ -1378,6 +1509,7 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
         dest = root / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(repo / rel, dest)
+    _mirror_inputs(tmp, SCHEMATIC_BENCH_INPUTS)
     klt = tmp / CORE_KLT.relative_to(SIM)
     klt.mkdir(parents=True, exist_ok=True)
     shutil.copy2(CORE_KLT / "gen_attribution_requests.py", klt)
@@ -1410,9 +1542,10 @@ def _stage_generator(case: unittest.TestCase, script_rel: str) -> pathlib.Path:
     the mirror, before the include validator ran -- so the cases proved a
     missing sibling, not a refused include, while the class's two passing
     cases, on ``_run_in_sandbox``, were unaffected. The harness, the one
-    script and the ``SCRIPT_INPUTS`` are mirrored here and the test case owns
-    cleanup. A refusal test edits what it needs into the tree and launches the
-    generator itself, for an exit ``_run_in_sandbox`` would not accept.
+    script and that script's own ``SCRIPT_INPUTS`` are mirrored here and the
+    test case owns cleanup. A refusal test edits what it needs into the tree
+    and launches the generator itself, for an exit ``_run_in_sandbox`` would
+    not accept.
     """
     # (not TestCase.enterContext -- that is 3.11+, and the harness targets
     # python3 >= 3.9, sim/harness/README.md)
@@ -1575,8 +1708,11 @@ class EditedManifestSandbox(unittest.TestCase):
     Until then every sandbox carried all seven generators, so an
     unavailable sibling -- a UVLO startup generator missing from a scratch
     registry -- failed all 122 oxide-safety sandboxes at setup, before
-    their CLI ran. A fixture, not a test: no ``test_*`` method is defined
-    here.
+    their CLI ran, and since #1105 the inputs beside the scripts are those
+    of the class's ``SCRIPTS`` alone: the 122 oxide-safety sandboxes stage
+    one manifest where they staged six inputs, and an unavailable input
+    their CLI never reads no longer fails them at setup either. A fixture,
+    not a test: no ``test_*`` method is defined here.
     """
 
     SCRIPTS = SCRIPTS
@@ -1774,6 +1910,106 @@ def _rewindowed(row: dict, start: str | None, stop: str | None) -> dict:
     return {**row, "spice": _WINDOW.sub(moved, row["spice"])}
 
 
+class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
+    """A sandbox carries the inputs of the generators it stages, and no others.
+
+    Issue #1105. ``SCRIPT_INPUTS`` was one flat list, and ``_mirror_generators``
+    copied all of it beside whichever generators it was asked for, however
+    few. The oxide-safety CLI reads its own manifest alone, yet each of the
+    122 sandboxes of its 16 manifest-edit methods also copied the schematic
+    deck, its PDK switch deck and three other benches' manifests -- 610
+    copies of files that CLI never opens -- and a tree without the switch
+    deck failed all 122 at setup on the mirror's ``FileNotFoundError``,
+    before the CLI ran: #1095 took the sibling scripts out of those
+    sandboxes and left their inputs in. ``SCRIPT_INPUTS`` now names each
+    registered generator's inputs under its ``SCRIPTS`` entry, and the
+    mirror stages those of the generators it names, a path two of them
+    share once. That a generator does run on its declared inputs alone is
+    the byte comparison's, which launches each one in such a sandbox; the
+    attribution generator, which no registry lists, has the three it
+    shares with the PEX generator staged by ``_mirror_attribution``.
+    """
+
+    #: The oxide-safety CLI, and the one file outside the harness it reads.
+    OXIDE = "level-shifter-oxide-safety-postlayout/klt/gen_requests.py"
+    OXIDE_MANIFEST = "level-shifter-oxide-safety-postlayout/testbench/tb.json"
+
+    def test_every_registered_generator_names_its_inputs(self) -> None:
+        """``SCRIPT_INPUTS`` and ``SCRIPTS`` name the same generators, in order.
+
+        The mirror looks a staged generator's inputs up by its registry
+        entry, so a generator registered without them would fail every
+        sandbox of it at that lookup, and an entry left for a generator no
+        longer registered would keep staging files nothing reads. The empty
+        tuple is a declaration too: the UVLO generators read nothing the
+        harness does not carry.
+        """
+        self.assertEqual(
+            tuple(SCRIPT_INPUTS),
+            SCRIPTS,
+            "every generator in SCRIPTS must name its inputs in SCRIPT_INPUTS "
+            "under its own entry, and nothing else may be listed there",
+        )
+
+    def test_attribution_and_generators_copy_each_shared_input_once(self) -> None:
+        item5 = (CORE_KLT / "gen_requests.py").relative_to(SIM).as_posix()
+        schematic = {SIM / rel for rel in SCHEMATIC_BENCH_INPUTS}
+        all_inputs = schematic.union(
+            SIM / rel for inputs in SCRIPT_INPUTS.values() for rel in inputs
+        )
+        for scripts, expected in (
+            (SCRIPTS, all_inputs),
+            ((item5,), schematic),
+            ((), schematic),
+        ):
+            with self.subTest(scripts=scripts), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                with mock.patch.object(shutil, "copy2", wraps=shutil.copy2) as copy:
+                    _mirror_generators(root / "sim", scripts)
+                    _mirror_attribution(root)
+                sources = [pathlib.Path(call.args[0]) for call in copy.call_args_list]
+                self.assertCountEqual(
+                    [src for src in sources if src in all_inputs], expected
+                )
+
+    def test_script_iterator_stages_the_selected_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sim = pathlib.Path(tmp)
+            _mirror_generators(sim, iter((self.OXIDE,)))
+            self.assertTrue((sim / self.OXIDE_MANIFEST).is_file())
+
+    def test_the_oxide_safety_cli_stages_with_the_rest_of_sim_unavailable(
+        self,
+    ) -> None:
+        """The issue's reproduction: the files this CLI does not read are
+        unavailable, and its sandbox is staged all the same.
+
+        The CLI is staged alone with every file under ``sim/`` outside the
+        harness unavailable except itself and its own manifest -- the
+        schematic deck, the switch deck and the other benches' manifests
+        among them -- and the sandbox must then hold exactly those two files
+        beside the harness.
+        """
+        kept = {SIM / self.OXIDE, SIM / self.OXIDE_MANIFEST}
+        harness = SIM / "harness"
+        copy2 = shutil.copy2
+
+        def unavailable(src, dst, *args, **kwargs):
+            source = pathlib.Path(src)
+            if source.is_relative_to(harness) or source in kept:
+                return copy2(src, dst, *args, **kwargs)
+            raise FileNotFoundError(
+                errno.ENOENT, os.strerror(errno.ENOENT), os.fspath(src)
+            )
+
+        with mock.patch.object(shutil, "copy2", unavailable):
+            tmp = _stage_generator(self, self.OXIDE)
+        staged = [
+            rel for rel in _written_files(tmp) if not rel.startswith("harness/")
+        ]
+        self.assertEqual(staged, sorted((self.OXIDE, self.OXIDE_MANIFEST)))
+
+
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
@@ -1881,6 +2117,11 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         """The nine committed requests carry their manifest's bounds, the
         two ratified exceptions aside.
 
+        Which nine is the index's (``_tracked_requests``, issue #1116) -- the
+        selection the byte-for-byte test holds their generator to -- so an
+        untracked scratch copy beside a committed one is no request here.
+        Each is still read as it stands in the working tree.
+
         Read off the committed tree alone. The edit that once ran here --
         the source-current floor tightened at both tiers under an added
         ceiling -- runs through
@@ -1902,10 +2143,10 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             "request-nominal-ss-cold-low.json": {"ipeak_source_a": {"min": 0.45}},
             "request-stretch-hot-slow.json": {"ipeak_sink_a": {"min": 0.85}},
         }
-        for path in (
-            *CORE_KLT.glob("request-*.json"),
-            *CORE_KLT.glob("pex/request-*.json"),
-        ):
+        tracked = _tracked_requests()
+        drive = CORE_KLT.relative_to(SIM).as_posix()
+        for rel in (*tracked[drive], *tracked[f"{drive}/pex"]):
+            path = SIM / rel
             with self.subTest(request=path):
                 req = json.loads(path.read_text())
                 graded = {
@@ -3850,42 +4091,37 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
                 self.assertEqual({**after, "analysis": before["analysis"]}, before)
 
 
-class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
-    """The five power-on ramps and three stuck-rail holds state one stop.
+class StartupRampsShareOneStop(unittest.TestCase):
+    """The five power-on ramps state one stop.
 
     Issue #972: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    each of the eight requests' stop time twice -- as the transient's own
-    stop (``tran 100n 240u``) and again as the end of the settled window
-    its measurements are taken over (``ramp_slow("220u", "240u")``) -- and
-    the byte comparison above holds each request to what its generator
-    writes today, so an edit and a regeneration moved the transient and
-    left the settled window on the old stop with every test green, while
-    the plan grades the settled state after the ramp or during the hold.
-    The eight are ``_ramp_or_hold()`` now: one ``to_s`` reaches both the
-    transient and the measurement builder.
+    each of the eight requests' stop time twice -- the five ramps' and the
+    three stuck-rail holds' -- as the transient's own stop (``tran 100n
+    240u``) and again as the end of the settled window its measurements
+    are taken over (``ramp_slow("220u", "240u")``) -- and the byte
+    comparison above holds each request to what its generator writes
+    today, so an edit and a regeneration moved the transient and left the
+    settled window on the old stop with every test green, while the plan
+    grades the settled state after the ramp or during the hold. The eight
+    are ``_ramp_or_hold()`` now: one ``to_s`` reaches both the transient
+    and the measurement builder.
 
     Two checks, on the pattern of #737's and #943's classes: the parity off
     the committed requests, which survives a deliberate re-pin, and an edit
-    of the one stop in a sandbox, which the bytes cannot show. The brownout
-    (several observation windows) and the dead-init runs (the 2 V pair's
-    matched case and control, issue #943) keep their own transients; their
-    stops are tied to their windows by ``StartupBrownoutSharesOneStop``
-    (issue #990) and ``StartupDeadInitWindowEndpointsHaveOneDefinition``
-    (issue #987).
+    of the one stop in a sandbox, which the bytes cannot show. The committed
+    parity is read off the five ramps here, over ``STARTUP_RAMP_REQUESTS``;
+    the three holds' is ``StartupStuckRailHoldsShareOneTiming``'s (issue
+    #1002), which reads each hold's windowed rows ending where its
+    transient stops beside the step and start the three share (issue
+    #1108). The brownout (several observation windows) and the dead-init
+    runs (the 2 V pair's matched case and control, issue #943) keep their
+    own transients; their stops are tied to their windows by
+    ``StartupBrownoutSharesOneStop`` (issue #990) and
+    ``StartupDeadInitWindowEndpointsHaveOneDefinition`` (issue #987).
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
-    RAMPS_AND_HOLDS = (
-        "request-startup-ramp-slow.json",
-        "request-startup-ramp-harness.json",
-        "request-startup-ramp-fast.json",
-        "request-startup-ramp-vfast.json",
-        "request-startup-ramp-1ns.json",
-        "request-startup-hold-2v0.json",
-        "request-startup-hold-3v0.json",
-        "request-startup-hold-5v0.json",
-    )
     SLOW = "request-startup-ramp-slow.json"
     SLOW_BODY = "body-startup-ramp-slow.spice"
     HELPER = "_ramp_or_hold"
@@ -3893,9 +4129,9 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
     PATCHED = "260u"
 
     def test_each_settled_window_ends_at_the_transient_stop(self) -> None:
-        """Off the committed files: each of the eight carries windowed rows,
-        and every one of them ends where its transient stops."""
-        for name in self.RAMPS_AND_HOLDS:
+        """Off the committed files: each of the five ramps carries windowed
+        rows, and every one of them ends where its transient stops."""
+        for name in sorted(STARTUP_RAMP_REQUESTS):
             with self.subTest(request=name):
                 request = json.loads((STARTUP_KLT / name).read_text())
                 stop = request["analysis"]["args"].split()[1]
@@ -3938,17 +4174,13 @@ class StartupRampsAndHoldsShareOneStop(unittest.TestCase):
                 {"kind": "tran", "args": f"100n {self.PATCHED}"},
             )
             self.assertEqual(_window_ends(after), [self.PATCHED] * 2)
-            original_stop = before["analysis"]["args"].split()[1]
-            expected_measurements = [
-                {
-                    **row,
-                    "spice": row["spice"].replace(
-                        f" TO={original_stop}", f" TO={self.PATCHED}"
-                    ),
-                }
-                for row in before["measurements"]
-            ]
-            self.assertEqual(after["measurements"], expected_measurements)
+            self.assertEqual(
+                after["measurements"],
+                [
+                    _rewindowed(row, None, self.PATCHED)
+                    for row in before["measurements"]
+                ],
+            )
             self.assertEqual(
                 {
                     **after,
@@ -4069,14 +4301,16 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
                 f"{name} did not follow the hold window's edit "
                 f"({self.COMMITTED_END} -> {self.PATCHED_END})",
             )
-        expected_measurements = [
-            {
-                **row,
-                "spice": row["spice"].replace(self.COMMITTED_END, self.PATCHED_END),
-            }
-            for row in before["measurements"]
-        ]
-        self.assertEqual(request["measurements"], expected_measurements)
+        stop = self.PATCHED_END.removeprefix("TO=")
+        self.assertEqual(
+            request["measurements"],
+            [
+                _rewindowed(row, None, stop)
+                if row["name"] in (self.GRADED, self.REPORTED)
+                else row
+                for row in before["measurements"]
+            ],
+        )
         self.assertEqual({**request, "measurements": before["measurements"]}, before)
 
 
@@ -4255,17 +4489,11 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
             request["analysis"],
             {"kind": "tran", "args": f"{self.STEP} {self.PATCHED}"},
         )
-        original_stop = before["analysis"]["args"].split()[1]
         recovery = self._recovery(request)
         self.assertEqual(_window_ends({"measurements": [recovery]}), [self.PATCHED])
         self.assertEqual(
             recovery,
-            {
-                **self._recovery(before),
-                "spice": self._recovery(before)["spice"].replace(
-                    f" TO={original_stop}", f" TO={self.PATCHED}"
-                ),
-            },
+            _rewindowed(self._recovery(before), None, self.PATCHED),
         )
         # The hold probes and the re-release crossing carry no stop:
         # their rows keep their bytes.
@@ -4444,7 +4672,9 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
     requests, which survives a deliberate re-pin, and an edit of each shared
     value in a sandbox, which the bytes cannot show. The five ramps reach
     ``_ramp_or_hold()`` with timings of their own (#972), as the brownout
-    (#986) and the dead-init runs (#987, #991) keep theirs.
+    (#986) and the dead-init runs (#987, #991) keep theirs. Since #1108 this
+    is the one class reading the holds' committed window endpoints;
+    ``StartupRampsShareOneStop`` reads the five ramps'.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -4473,7 +4703,9 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
                 starts = _window_starts(request)
                 self.assertTrue(starts, f"{name} carries no settled window")
                 self.assertEqual(_window_ends(request), [stop] * len(starts))
-                timings[name] = (step, stop, set(starts))
+                start_values = set(starts)
+                timings[name] = (step, stop, start_values)
+                self.assertEqual(len(start_values), 1, starts)
         for name, timing in timings.items():
             self.assertEqual(timing, timings[self.TWO_VOLT], name)
 
@@ -4484,25 +4716,21 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         with it (#972), the start moves every windowed row's ``FROM=``
         alone. Each row keeps its name, unit and limits."""
         step, stop = before["analysis"]["args"].split()
-        moved = None
+        start = end = None
         if edited == self.STEP:
             step = patched
         elif edited == self.STOP:
-            moved = (f" TO={stop}", f" TO={patched}")
+            end = patched
             stop = patched
         else:
-            (start,) = set(_window_starts(before))
-            moved = (f" FROM={start}", f" FROM={patched}")
-
-        def replayed(row: dict) -> dict:
-            if moved is None:
-                return row
-            return {**row, "spice": row["spice"].replace(*moved)}
+            start = patched
 
         return {
             **before,
             "analysis": {"kind": "tran", "args": f"{step} {stop}"},
-            "measurements": [replayed(row) for row in before["measurements"]],
+            "measurements": [
+                _rewindowed(row, start, end) for row in before["measurements"]
+            ],
         }
 
     def test_a_shared_timing_edit_moves_all_three_holds(self) -> None:
@@ -5166,9 +5394,16 @@ class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
 
     @staticmethod
     def _newest_record() -> pathlib.Path:
-        # Record filenames are `<UTC stamp>-<sha>.md`, so lexicographic order is
-        # chronological order (sim/README.md's record-ID convention).
-        records = sorted(UVLO_RECORDS.glob("*.md"))
+        """The newest record git tracks under ``records/``, as a working-tree path.
+
+        Issue #1097: taken off the index (``_tracked_files``) rather than
+        globbed off the working directory, so a draft record a fresh local
+        sweep drops untracked beside the committed one is not a fixture; one
+        staged is, and is what this returns. Record filenames are
+        ``<UTC stamp>-<sha>.md``, so lexicographic order is chronological
+        order (sim/README.md's record-ID convention).
+        """
+        records = _tracked_files(UVLO_RECORDS, ".md")
         if not records:
             raise AssertionError(f"no committed record under {UVLO_RECORDS}")
         return records[-1]
@@ -5977,7 +6212,7 @@ class UvloPrintOrderIsSharedWithTheLogParser(unittest.TestCase):
         extracts the row its record states."""
         record = UvloRecordProseRendersTheRatifiedTargets._newest_record()
         table = self._committed_table(record)
-        logs = sorted((UVLO_RECORDS.parent / "corners" / record.stem).glob("*.log"))
+        logs = _tracked_files(UVLO_RECORDS.parent / "corners" / record.stem, ".log")
         self.assertEqual([log.stem for log in logs], sorted(table))
         headers = set()
         for log in logs:
@@ -7103,21 +7338,24 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         """The issue's reproduction: no ``gen_requests.py`` anywhere in the tree.
 
         The attribution CLI runs with its normal inputs -- the harness, the
-        manifests, the layout modules, the schematic and the extracts -- in a
-        sandbox where no generator in ``SCRIPTS`` was mirrored. The item-5 CLI
-        is then copied in and the same command runs again from a fresh
-        interpreter, so the two runs share one staged tree and differ in that
-        one file alone: until #1027 the inputs were staged twice, once per
-        run. Neither run writes bytecode into the tree, which would leave the
-        first run's imports beside the second run's inputs, and their output
-        directories are siblings, so each body's relative includes resolve the
-        same way from both. Both runs must write the same nine names -- four
-        requests, four bodies and the derived poly schematic -- and the same
-        bytes under each; until #1027 only the bare run's names were
-        enumerated, so an extra output written only with the CLI present
-        escaped the byte comparison. The PEX entry point's own run from such a
-        tree is the byte comparison's, from a sandbox holding the harness, the
-        manifests and the PEX script alone.
+        schematic bench's manifest, circuit body and switch deck (staged by
+        ``_mirror_attribution`` itself since #1105, no mirrored generator
+        bringing them), the layout modules, the schematic and the extracts --
+        in a sandbox where no generator in ``SCRIPTS`` was mirrored. The
+        item-5 CLI is then copied in and the same command runs again from a
+        fresh interpreter, so the two runs share one staged tree and differ
+        in that one file alone: until #1027 the inputs were staged twice,
+        once per run. Neither run writes bytecode into the tree, which would
+        leave the first run's imports beside the second run's inputs, and
+        their output directories are siblings, so each body's relative
+        includes resolve the same way from both. Both runs must write the
+        same nine names -- four requests, four bodies and the derived poly
+        schematic -- and the same bytes under each; until #1027 only the
+        bare run's names were enumerated, so an extra output written only
+        with the CLI present escaped the byte comparison. The PEX entry
+        point's own run from such a tree is the byte comparison's, from a
+        sandbox holding the harness, the PEX script and the schematic
+        bench's three files alone.
 
         The first run's nine outputs then feed every check on what the CLI
         wrote. Until #875 those checks read a third run of the CLI, from the
@@ -7244,6 +7482,14 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                     if line.startswith(".include ")
                 ]
                 self.assertEqual(includes, [switch.resolve(), dut.resolve()])
+                for target in includes:
+                    # .resolve() accepts a path to nothing, and the CLI
+                    # references the switch deck without reading it: only
+                    # this says the sandbox staged it (#1105).
+                    self.assertTrue(
+                        target.is_file(),
+                        f"body-{leg}.spice includes an unstaged file: {target}",
+                    )
                 self.assertIn(".global GND_LOGIC", body)
                 self.assertEqual(
                     [line for line in body if not line.startswith(ignore)], stimulus
@@ -7288,9 +7534,10 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
     item-7 comparison on the old stimulus, and the byte comparison held the
     requests alone, so nothing could see it. ``pex/gen_pex_requests.py``
     renders the body from ``../body.spice`` and the ``../design.ngspice`` it
-    names now, both staged in every sandbox (``SCRIPT_INPUTS``), and the byte
-    comparison holds the committed body to what it writes. What stays here
-    is what the committed bytes cannot show: that a scratch edit of either
+    names now, both staged beside the PEX generator under its
+    ``SCRIPT_INPUTS`` entry, and the byte comparison holds the committed body
+    to what it writes. What stays here is what the committed bytes cannot
+    show: that a scratch edit of either
     source reaches the body with the single DUT include intact and the two
     requests at their committed bytes, and that the generator refuses, before
     it writes, a schematic body that has lost either source include or one
