@@ -540,6 +540,39 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                 self.assertIn(text_expected, stdout.getvalue())
                 self.assertEqual(collect.call_count, 1)
 
+    def test_markdown_timing_cells_follow_the_timing_rows_tuple(self) -> None:
+        mod = _load_module()
+        envelopes = [
+            json.loads(path.read_text())
+            for path in (REPLAY_DRIVE_SF, REPLAY_DRIVE_SS, REPLAY_UVLO_TRIP)
+        ]
+        renamed = copy.deepcopy(envelopes)
+        for envelope in renamed[:2]:
+            for corner in envelope["corners"]:
+                for meas in corner["measurements"]:
+                    if meas["name"] == "trise_s":
+                        meas["name"] = "rise_time_s"
+
+        report = mod._render_table({"cases": mod._analyze_cases(*envelopes)}, None)
+        with mock.patch.object(
+            mod, "TIMING_ROWS", ("rise_time_s", *mod.TIMING_ROWS[1:])
+        ):
+            renamed_report = mod._render_table(
+                {"cases": mod._analyze_cases(*renamed)}, None
+            )
+
+        self.assertIn(
+            "trise=absent (error); tfall=absent (error); "
+            "tpdlh=absent (error); tpdhl=absent (error)",
+            report,
+        )
+        self.assertIn(
+            "trise=3.787 ns (pass); tfall=4.779 ns (pass); "
+            "tpdlh=3.453 ns (pass); tpdhl=3.971 ns (pass)",
+            report,
+        )
+        self.assertEqual(renamed_report, report.replace("trise=", "rise_time="))
+
     def test_committed_baseline_and_replay_envelopes_match_live_closure(
         self,
     ) -> None:
