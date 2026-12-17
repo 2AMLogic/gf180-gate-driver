@@ -54,7 +54,11 @@ OPERATING_POINTS = (
     ("sf", 3.3, 5.0),
 )
 TIMING_ROWS = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s")
-REQUIRED_DRIVE_PROBES = ("uvlo_lockout_at_in_high", "uvlo_vout_at_in_high_v")
+LOCKOUT_PROBE = "uvlo_lockout_at_in_high"
+VOUT_PROBE = "uvlo_vout_at_in_high_v"
+FALLING_TRIP_ROW = "falling_trip_v"
+RISING_TRIP_ROW = "rising_trip_v"
+HYSTERESIS_ROW = "hysteresis_v"
 # Repo-scoped netlist closure each input slot must record. Hash closure alone
 # only proves an envelope's files are intact, not that it is the expected bench.
 EXPECTED_DRIVE_CLOSURE = frozenset(
@@ -186,7 +190,7 @@ def _validate_drive_measurements(
                 raise ValueError(
                     f"{label}: timing row {timing!r} must use rail-normalised v(vout_n)"
                 )
-        for probe in REQUIRED_DRIVE_PROBES:
+        for probe in (LOCKOUT_PROBE, VOUT_PROBE):
             if probe not in by_name:
                 raise ValueError(f"{label}: missing UVLO diagnostic probe {probe!r}")
 
@@ -216,12 +220,12 @@ def _validate_drive_measurements(
 
 def _validate_uvlo_trip_measurements(uvlo_trip: dict[str, Any]) -> None:
     by_name = {m["name"]: m for m in uvlo_trip.get("measurements", [])}
-    for name in ("falling_trip_v", "rising_trip_v"):
+    for name in (FALLING_TRIP_ROW, RISING_TRIP_ROW):
         row = by_name.get(name)
         if row is None or "limits" not in row:
             raise ValueError(f"request-trip.json: {name!r} must exist with limits")
-    if "hysteresis_v" not in by_name:
-        raise ValueError("request-trip.json: missing hysteresis_v")
+    if HYSTERESIS_ROW not in by_name:
+        raise ValueError(f"request-trip.json: missing {HYSTERESIS_ROW}")
 
 
 def generate(
@@ -513,11 +517,11 @@ def _analyze_cases(
         corner = _find_corner(uvlo_trip, process=proc, temp_c=TARGET_TEMP_C)
         mm = _meas_map(corner)
         trip_by_proc[proc] = {
-            "falling_trip_v": float(mm["falling_trip_v"]["value"]),
-            "rising_trip_v": float(mm["rising_trip_v"]["value"]),
-            "hysteresis_v": float(mm["hysteresis_v"]["value"]),
-            "falling_status": mm["falling_trip_v"]["status"],
-            "rising_status": mm["rising_trip_v"]["status"],
+            "falling_trip_v": float(mm[FALLING_TRIP_ROW]["value"]),
+            "rising_trip_v": float(mm[RISING_TRIP_ROW]["value"]),
+            "hysteresis_v": float(mm[HYSTERESIS_ROW]["value"]),
+            "falling_status": mm[FALLING_TRIP_ROW]["status"],
+            "rising_status": mm[RISING_TRIP_ROW]["status"],
         }
 
     cases: list[dict[str, Any]] = []
@@ -537,8 +541,8 @@ def _analyze_cases(
             }
             for name in TIMING_ROWS
         }
-        lockout_v = float(mm["uvlo_lockout_at_in_high"]["value"])
-        vout_v = float(mm["uvlo_vout_at_in_high_v"]["value"])
+        lockout_v = float(mm[LOCKOUT_PROBE]["value"])
+        vout_v = float(mm[VOUT_PROBE]["value"])
         trip = trip_by_proc[proc]
         diagnosis, lockout_state, timing_disposition = _classify_case(
             vdrv=vdrv,
