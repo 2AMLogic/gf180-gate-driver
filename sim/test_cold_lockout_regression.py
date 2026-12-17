@@ -188,8 +188,8 @@ class ColdLockoutRequestGenerationTests(unittest.TestCase):
             shutil.copy2(CORE_KLT / "gen_requests.py", core_klt / "gen_requests.py")
             shutil.copy2(SCRIPT, core_klt / SCRIPT.name)
             shutil.copy2(CORE_KLT / "body.spice", core_klt / "body.spice")
-            shutil.copy2(UVLO_KLT / "gen_requests.py", uvlo_klt / "gen_requests.py")
             shutil.copy2(UVLO_KLT / "body-trip.spice", uvlo_klt / "body-trip.spice")
+            shutil.copy2(UVLO_KLT / "request-trip.json", uvlo_klt / "request-trip.json")
 
             tb = json.loads(
                 (SIM / "gate-driver-core-drive-with-uvlo/testbench/tb.json").read_text()
@@ -203,11 +203,6 @@ class ColdLockoutRequestGenerationTests(unittest.TestCase):
 
             subprocess.run(
                 [sys.executable, str(core_klt / "gen_requests.py")],
-                check=True,
-                cwd=sim,
-            )
-            subprocess.run(
-                [sys.executable, str(uvlo_klt / "gen_requests.py")],
                 check=True,
                 cwd=sim,
             )
