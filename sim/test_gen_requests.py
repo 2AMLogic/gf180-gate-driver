@@ -7608,14 +7608,17 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         Importing ``harness.klt_drive`` for the schematic request builder must
         not evaluate the opt-in stretch points: with no ``extra_v`` the list is
         empty, and a grid computed at import would fail both fixed-grid
-        generators before they wrote anything.
+        generators before they wrote anything. Only the item-5 generator is
+        staged from ``SCRIPTS`` (#1094): the two CLIs need no sibling
+        script, and an absent one failed this setup before either ran.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         root = pathlib.Path(tmpdir.name)
+        item5 = (CORE_KLT / "gen_requests.py").relative_to(SIM).as_posix()
         # The attribution generator reaches the repo root (its layout module,
         # the schematic and the extracts) from its own location: mirror that.
-        _mirror_generators(root / "sim")
+        _mirror_generators(root / "sim", (item5,))
         tmp = _mirror_attribution(root)
         klt = tmp / CORE_KLT.relative_to(SIM)
 
