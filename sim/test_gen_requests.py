@@ -1678,6 +1678,13 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
     use sites first, so the ratified figures stay held -- and is the one check
     that can tell a limit *read* off the harness from a stale copy that agrees
     with it today.
+
+    Issue #1055: the deck ``_response_deck`` stages said ``<500ns`` from a
+    literal of its own while the runner graded the corner against
+    ``RESPONSE_MAX_S``, so a ratified change moved the record's target
+    paragraph and left the deck stating the old limit. The comment reads the
+    shared limit now; ``test_the_response_deck_target_follows_the_shared_limit``
+    makes the same edit and reads the rendered deck back.
     """
 
     # The generated JSON must reflect a change to both ends of each trip window
@@ -1806,6 +1813,38 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             importlib.reload(self.uvlo)
             with self.subTest(limits="patched"):
                 self._assert_written_limits(patched)
+
+    def test_the_response_deck_target_follows_the_shared_limit(self) -> None:
+        """The target ``_response_deck``'s comment states is ``RESPONSE_MAX_S``.
+
+        The comment is rendered from the shared limit the way the record's
+        target paragraph renders it, in nanoseconds. Checked by output, as
+        the verdicts above are: the limit is changed on the shared module,
+        the runner is re-loaded on top of it and the response deck rendered
+        again -- the target comment moves, and nothing else in the deck does.
+        The default deck's bytes are ``UvloStimulusWaveformsHaveOneDefinition``'s
+        to pin.
+        """
+        committed = self.script._response_deck(_committed_uvlo_dut())
+        patched = self.PATCHED["RESPONSE_MAX_S"]
+
+        def target(limit: float) -> str:
+            return (
+                f"* record 0001 Decision 5's <{limit * 1e9:g}ns response-time "
+                "target.\n"
+            )
+
+        old, new = target(self.limits.RESPONSE_MAX_S), target(patched)
+        self.assertNotEqual(new, old)
+        self.assertEqual(committed.count(old), 1, old)
+        with mock.patch.object(self.limits, "RESPONSE_MAX_S", patched):
+            rendered = _load_run_uvlo_trip()._response_deck(_committed_uvlo_dut())
+        self.assertEqual(
+            rendered,
+            committed.replace(old, new),
+            f"editing RESPONSE_MAX_S to {patched!r} did not move the response "
+            f"deck's target comment to {new!r}, and nothing else",
+        )
 
 
 class SyntheticUvloRecord(unittest.TestCase):
