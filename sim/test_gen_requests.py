@@ -1152,6 +1152,21 @@ and an unavailable sibling no longer keeps those 16 methods from their CLI.
 The manifest edits, the fresh sandboxes and every assertion are as they
 were.
 
+Issue #1089 took the startup parity checks' inputs off the index. The four
+classes that read the committed startup requests --
+``StartupRequestsShareTheirMeasurementDefinitions``,
+``StartupMeasurementsCarryOneName``,
+``StartupReleaseCrossingsShareOneDefinition`` and
+``StartupRequestsAreNamedForTheirDecks`` -- each globbed the study's
+``klt/`` for ``request-startup-*.json``, so an untracked scratch request
+dropped beside the committed twelve was counted as a thirteenth input and
+failed all four, while the byte comparison already read its expected set
+from the index. ``_tracked_startup_requests`` is the one selector now: the
+tracked requests filed under the study directory with the
+``request-startup-`` prefix, as working-tree paths in the glob's order.
+Each check keeps its assertions, the twelve-request count included, so a
+scratch request staged rather than merely left untracked still fails them.
+
 Issue #1105 took the sibling inputs out of those sandboxes too.
 ``SCRIPT_INPUTS`` was one flat list that ``_mirror_generators`` copied whole
 beside whichever generators it was asked for, however few: the oxide-safety
@@ -1198,6 +1213,22 @@ attribution inputs, and the attribution CLI then reads the same edited
 deck. The #1057 class keeps the second-include cards -- a refusal only its
 rendered body can show -- and ``_refused``, which they launch through.
 
+Issue #1109 gave each of the attribution CLI's two manifest faults one
+staged tree. ``GeneratorsRejectMalformedTransientCommands`` staged the
+schematic manifest's bare ``tran`` command for the item-5 and PEX CLIs and
+``DriveRequestsFollowTheManifestUvloProbes`` the mixed-kind lockout probe
+for theirs, and the #784 class's attribution loop then staged both faults a
+second time, each in a fresh sandbox with the attribution inputs, so each
+fault had two setups to keep alike. Once the drive CLIs have refused in a
+sandbox, each test now adds the attribution inputs to that same tree
+(``_mirror_attribution``) and runs the CLI into a fresh output directory
+through ``EditedManifestSandbox._attribution_refuses``, which holds the
+nonzero exit, the diagnostic and the empty ``_written_files`` listing --
+two edited-manifest sandboxes fewer, the same twelve attribution fixture
+copies. The launch is ``_run_attribution``'s, the positive controls
+check's too; the #1078 class's deck refusals read the deck rather than a
+manifest and keep their own sandboxes.
+
 Issue #1115 stood the release-crossing edit (#1013) on that comparison
 too. ``StartupReleaseCrossingsShareOneDefinition`` ran the sandbox, held
 the written set to the tracked one and compared the thirteen requests its
@@ -1211,6 +1242,23 @@ field as committed -- and its check that the edit found the one typed edge
 stay the test's own, and the committed-file comparison, the deck
 substitution (#1034) and the measurement renames (#1043) still keep
 theirs.
+
+Issue #1123 made ``_run_attribution`` the launch of every attribution run
+and named its script once. #1109's helper ran without ``-B``, spelled the
+script's path here and in ``_mirror_attribution`` alike, and was the
+positive controls check's and the refusals' alone: ``_run_generator``
+(#883) had shared the no-argument launcher of the scripts run from a
+staged ``sim/`` and left the other attribution invocations separate, so
+the isolation check's two runs and the include edits ran the CLI with
+``-B`` from the sandbox's repository root into a caller's output
+directory and the fixed-grid check typed the same command without it --
+a change to the script's path, the working directory, the output argument
+or the capture settings had four places to move. ``ATTRIBUTION_SCRIPT`` is
+the one name, beside that staging helper, and ``_run_attribution`` the one
+launch, with the established ``-B`` command and its process returned
+unchecked. Each test keeps its own runs, output directories and
+assertions -- the isolation check its two, the fixed-grid check its item-5
+command, and the manifest edits their ``out`` and process.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -1369,6 +1417,27 @@ def _tracked_requests() -> dict[str, list[str]]:
     return {directory: sorted(files) for directory, files in tracked.items()}
 
 
+def _tracked_startup_requests() -> list[pathlib.Path]:
+    """The tracked startup requests, as working-tree paths in sorted order.
+
+    Issue #1089: the startup parity checks each globbed ``STARTUP_KLT`` for
+    ``request-startup-*.json``, so an untracked scratch request beside the
+    committed twelve was counted as a thirteenth input and failed them. The
+    byte comparison takes its expected set from the index
+    (``_tracked_requests``); this takes the same listing, keeps the study
+    directory's entries with the ``request-startup-`` prefix, and returns
+    each as the path of the working-tree file the checks read. Only which
+    files are read: what a check holds them to, the twelve-count included,
+    stays the check's own.
+    """
+    directory = STARTUP_KLT.relative_to(SIM).as_posix()
+    return [
+        SIM / rel
+        for rel in _tracked_requests()[directory]
+        if pathlib.Path(rel).name.startswith("request-startup-")
+    ]
+
+
 def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
     """The ``*<suffix>`` files git tracks directly under ``directory``, sorted.
 
@@ -1476,6 +1545,13 @@ def _mirror_generators(tmp: pathlib.Path, scripts: Iterable[str] = SCRIPTS) -> N
         _mirror_inputs(tmp, SCRIPT_INPUTS[rel])
 
 
+# The attribution CLI, relative to ``CORE_KLT``: the one
+# ``_mirror_attribution`` stages into a sandbox's ``klt/`` and
+# ``_run_attribution`` runs from there. In no registry (issue #1105), so its
+# one definition is beside the two.
+ATTRIBUTION_SCRIPT = "gen_attribution_requests.py"
+
+
 def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     """Add the attribution generator's inputs to a sandbox; return its ``sim/``.
 
@@ -1503,8 +1579,47 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     _mirror_inputs(tmp, SCHEMATIC_BENCH_INPUTS)
     klt = tmp / CORE_KLT.relative_to(SIM)
     klt.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(CORE_KLT / "gen_attribution_requests.py", klt)
+    shutil.copy2(CORE_KLT / ATTRIBUTION_SCRIPT, klt)
     return tmp
+
+
+def _run_attribution(
+    root: pathlib.Path, out: pathlib.Path
+) -> subprocess.CompletedProcess[str]:
+    """Run the attribution CLI from a sandbox's repository root into ``out``.
+
+    Issue #1109. The CLI takes its output directory as its argument and runs
+    from the repository root, as the documented regeneration command does,
+    because it reaches the layout module, the schematic and the extracts
+    from its own location -- what ``_mirror_attribution`` stages under
+    ``root``. Neither is ``_run_generator``'s, which runs a script from the
+    staged ``sim/`` with no argument.
+
+    Issue #1123. The helper was the controls' positive check's and the
+    manifest refusals' alone (``EditedManifestSandbox._attribution_refuses``)
+    while the isolation check's two runs, the include edits and the
+    fixed-grid check typed this command out -- the first two with ``-B`` --
+    and the script's path was spelled here and in ``_mirror_attribution``
+    alike, so a change to the path, the working directory, the output
+    argument or the capture settings had four places to move.
+    ``ATTRIBUTION_SCRIPT`` is the one name and this the one launch, of
+    every attribution run, with ``-B``: without bytecode, a run leaves
+    nothing beside the inputs the next run in the same tree imports
+    (#1027). The process comes back unchecked; each test keeps its own
+    runs, output directories and assertions.
+    """
+    return subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(root / "sim" / CORE_KLT.relative_to(SIM) / ATTRIBUTION_SCRIPT),
+            str(out),
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 def _run_generator(
@@ -1713,6 +1828,11 @@ class EditedManifestSandbox(unittest.TestCase):
     one manifest where they staged six inputs, and an unavailable input
     their CLI never reads no longer fails them at setup either. A fixture,
     not a test: no ``test_*`` method is defined here.
+    Issue #1109. ``_attribution_refuses`` is the attribution CLI's refusal
+    check on a tree the drive CLIs have already refused in: it stages the
+    attribution inputs beside the edited manifest rather than a second
+    sandbox, and keeps the nonzero exit, the diagnostic and the empty
+    output directory in one place for the #938 and #784 classes.
     """
 
     SCRIPTS = SCRIPTS
@@ -1754,6 +1874,41 @@ class EditedManifestSandbox(unittest.TestCase):
         proc = _run_generator(sim, script)
         self.assertEqual(
             proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
+
+    def _attribution_refuses(
+        self, root: pathlib.Path, named: str, fault: str
+    ) -> None:
+        """The attribution CLI refuses the schematic manifest staged under
+        ``root`` and writes nothing.
+
+        Issue #1109. ``root`` is a ``_sandbox`` tree whose manifests are
+        edited and whose drive CLIs have already refused there: the
+        attribution inputs are added to that tree here rather than the
+        fault staged a second time for the CLI alone, and the CLI runs into
+        a fresh output directory. The two manifest faults it checks this
+        way -- a bare ``tran`` command, a lockout probe without exactly one
+        FIND command -- are the ones that until #1092 refused after it had
+        created its output directory and written its derived poly DUT, so
+        the listing is ``_written_files``: no file at all. ``fault`` names
+        the edit in the failure message; ``named`` is what the refusal's
+        stderr carries.
+        """
+        _mirror_attribution(root)
+        out = root / "attribution-out"
+        proc = _run_attribution(root, out)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            "gen_attribution_requests.py accepted a schematic manifest with "
+            f"{fault}:\n{proc.stdout}{proc.stderr}",
+        )
+        self.assertIn(named, proc.stderr)
+        self.assertEqual(
+            _written_files(out),
+            [],
+            "a refused attribution generator must write nothing, "
+            "its derived DUT included",
         )
 
 
@@ -3905,7 +4060,7 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
         cls.levels = _load_harness_uvlo_levels()
         cls.startup = {
             path.name: json.loads(path.read_text())
-            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+            for path in _tracked_startup_requests()
         }
 
     def _rows_named(self, name: str) -> dict[str, list[dict]]:
@@ -4795,7 +4950,7 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
         ``name``. The four trip requests are ``harness/klt_uvlo.py``'s
         ``trip()`` and are read by
         ``UvloTripAndResponseMeasurementsCarryOneName``, not here."""
-        requests = sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        requests = _tracked_startup_requests()
         self.assertEqual(len(requests), 12)
         for path in requests:
             with self.subTest(request=path.name):
@@ -4929,7 +5084,7 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
         none anywhere else."""
         requests = {
             path.name: json.loads(path.read_text())
-            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+            for path in _tracked_startup_requests()
         }
         self.assertEqual(len(requests), 12)
         rows = {
@@ -5278,7 +5433,7 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         sharing a deck, and each filed under its own deck's case name --
         ``request-<case>.json`` for ``body-startup-<case>.spice``."""
         decks = set()
-        requests = sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        requests = _tracked_startup_requests()
         self.assertEqual(len(requests), 12)
         for path in requests:
             with self.subTest(request=path.name):
@@ -7197,7 +7352,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     #: copied into the attribution sandbox between its two runs, and the one
     #: run there.
     ITEM5 = "gen_requests.py"
-    ATTRIBUTION = "gen_attribution_requests.py"
+    ATTRIBUTION = ATTRIBUTION_SCRIPT
 
     # The item-5 shards, typed out on purpose: the expected corners must not
     # be read off the CLI under test. Rail points are (logic V, drive V).
@@ -7377,17 +7532,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
         def run_attribution(out: pathlib.Path, label: str) -> None:
             """Run the attribution CLI into ``out`` in a fresh interpreter."""
-            proc = subprocess.run(
-                [
-                    sys.executable,
-                    "-B",
-                    str(root / "sim" / klt / self.ATTRIBUTION),
-                    str(out),
-                ],
-                capture_output=True,
-                text=True,
-                cwd=root,
-            )
+            proc = _run_attribution(root, out)
             self.assertEqual(
                 proc.returncode,
                 0,
@@ -7581,15 +7726,24 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
         ]
 
     def test_a_scratch_pulse_and_switch_edit_reach_the_pex_body(self) -> None:
-        """Both source edits through the one generator run.
+        """Both source edits and the include placement through the one run.
 
         Each card is edited in its staged source and read back off the
         written body on its own, then the whole body is held to the committed
-        one under exactly those two edits -- so the pulse, the switch and
-        nothing else moves. The body keeps its one ``.include``, the DUT
-        wrapper ``klt pex`` swaps, and the two requests, which name the body
-        and do not read it, keep their committed bytes.
+        one under exactly those two edits and one block more: a marker and
+        the two includes commented out, set just above the deck's DUT include
+        and, in the expectation, just above the body's DUT wrapper -- so the
+        pulse, the switch and nothing else moves, the switch cards inlined at
+        the switch include's own line stay ahead of the marker, both comments
+        are passed over for the active DUT include, and the marker, both
+        comments, the DUT wrapper ``klt pex`` swaps and the ``xdut`` instance
+        keep that order. The body keeps its one ``.include``, and the two
+        requests, which name the body and do not read it, keep their
+        committed bytes.
         """
+        switch, dut = self.SOURCE_INCLUDES
+        marker = ".param between_includes=1"
+        block = f"{marker}\n* {switch}\n* {dut}\n"
 
         def edit(sim: pathlib.Path) -> None:
             for rel, committed, edited in self.EDITS:
@@ -7599,6 +7753,10 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
                     text.count(committed), 1, f"{rel}: {committed!r} exactly once"
                 )
                 staged.write_text(text.replace(committed, edited))
+            deck = sim / self.SOURCES[0]
+            text = deck.read_text()
+            self.assertEqual(text.count(dut), 1, f"{dut!r} exactly once")
+            deck.write_text(text.replace(dut, f"{block}{dut}"))
 
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         body = tmp / self.BODY
@@ -7611,27 +7769,14 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
         for _, committed, edited in self.EDITS:
             self.assertEqual(expected.count(committed), 1, f"{committed!r}")
             expected = expected.replace(committed, edited)
+        self.assertEqual(expected.count(self.DUT_INCLUDE), 1, f"{self.DUT_INCLUDE!r}")
+        expected = expected.replace(self.DUT_INCLUDE, f"{block}{self.DUT_INCLUDE}")
         self.assertEqual(body.read_bytes(), expected.encode())
         self.assertEqual(self._includes(body.read_text()), [self.DUT_INCLUDE])
         for tier in ("nominal", "stretch"):
             rel = f"{self.PEX}/request-{tier}.json"
             with self.subTest(output=rel):
                 self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
-
-    def test_each_include_is_replaced_at_its_own_active_line(self) -> None:
-        switch, dut = self.SOURCE_INCLUDES
-        marker = ".param between_includes=1"
-
-        def edit(sim: pathlib.Path) -> None:
-            body = sim / self.SOURCES[0]
-            body.write_text(
-                body.read_text().replace(dut, f"{marker}\n* {switch}\n* {dut}\n{dut}")
-            )
-
-        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
-        body = (tmp / self.BODY).read_text()
-        self.assertLess(body.index(".param fnoicor=0"), body.index(marker))
-        self.assertIn(f"{marker}\n* {switch}\n* {dut}\n{self.DUT_INCLUDE}\nxdut ", body)
 
     def test_generation_refuses_more_than_the_one_dut_include(self) -> None:
         """A source that would leave the body a second ``.include`` stops
@@ -7733,24 +7878,6 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
         ("respelled", '.InC "design.ngspice"', None),
     )
 
-    def _attribution(
-        self, root: pathlib.Path, out: pathlib.Path
-    ) -> subprocess.CompletedProcess:
-        """Run the attribution CLI from the sandbox's repository root into
-        ``out``, as the documented regeneration command does, without
-        writing bytecode into the staged tree."""
-        return subprocess.run(
-            [
-                sys.executable,
-                "-B",
-                str(root / "sim" / CORE_KLT.relative_to(SIM) / self.ATTRIBUTION),
-                str(out),
-            ],
-            cwd=root,
-            capture_output=True,
-            text=True,
-        )
-
     def test_a_comment_and_a_respelled_directive_move_only_the_comment(
         self,
     ) -> None:
@@ -7772,7 +7899,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
         deck = sim / self.DECK
         committed = deck.read_text()
         bare = root / "attribution-committed"
-        proc = self._attribution(root, bare)
+        proc = _run_attribution(root, bare)
         self.assertEqual(
             proc.returncode,
             0,
@@ -7787,7 +7914,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
             with self.subTest(edit=label):
                 deck.write_text(committed.replace(switch + "\n", replacement + "\n"))
                 out = root / f"attribution-{label}"
-                proc = self._attribution(root, out)
+                proc = _run_attribution(root, out)
                 self.assertEqual(
                     proc.returncode,
                     0,
@@ -7866,7 +7993,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
                     pex = _run_generator(sim, self.PEX_GENERATOR)
                     _mirror_attribution(root)
                     out = root / "attribution-out"
-                    attribution = self._attribution(root, out)
+                    attribution = _run_attribution(root, out)
                     for generator, proc in (
                         (self.PEX_GENERATOR, pex),
                         (self.ATTRIBUTION, attribution),
@@ -7946,19 +8073,23 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         )
 
         out = root / "attribution-out"
-        for argv in (
-            [str(klt / "gen_requests.py")],
-            [str(klt / "gen_attribution_requests.py"), str(out)],
-        ):
-            with self.subTest(generator=pathlib.Path(argv[0]).name):
-                proc = subprocess.run(
-                    [sys.executable, *argv], capture_output=True, text=True, cwd=root
-                )
-                self.assertEqual(
-                    proc.returncode,
-                    0,
-                    f"{argv[0]} failed:\n{proc.stdout}\n{proc.stderr}",
-                )
+        item5 = klt / "gen_requests.py"
+        with self.subTest(generator=item5.name):
+            proc = subprocess.run(
+                [sys.executable, str(item5)], capture_output=True, text=True, cwd=root
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"{item5} failed:\n{proc.stdout}\n{proc.stderr}",
+            )
+        with self.subTest(generator=ATTRIBUTION_SCRIPT):
+            proc = _run_attribution(root, out)
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"{ATTRIBUTION_SCRIPT} failed:\n{proc.stdout}\n{proc.stderr}",
+            )
         self.assertEqual(len(list(klt.glob("request-*.json"))), 7)
         self.assertEqual(len(list(out.glob("request-*.json"))), 4)
 
@@ -8432,6 +8563,14 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
     """Each drive and oxide-safety CLI requires one tran command with arguments."""
 
     def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
+        """Each CLI refuses the three malformed commands, writing nothing.
+
+        The attribution CLI builds its controls on the schematic manifest
+        too, so the bare ``tran`` command refused there is offered to it as
+        well: in the tree the item-5 and PEX CLIs have just refused in, the
+        attribution inputs added and the CLI run into a fresh output
+        directory (``_attribution_refuses``, issue #1109).
+        """
         drive = DriveRequestsFollowTheManifestTransientCommand
         oxide = OxideTransientEdit
         facets = [
@@ -8448,7 +8587,7 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
             ):
                 with self.subTest(facet=slug, case=case):
                     edit = partial(self._restated, command=command, lines=lines)
-                    _, sim = self._sandbox((slug, edit))
+                    root, sim = self._sandbox((slug, edit))
                     for script in scripts:
                         with self.subTest(script=script):
                             proc = _run_generator(sim, script)
@@ -8460,6 +8599,11 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
                                 _written_requests(sim),
                                 [],
                                 "a refused generator must write nothing",
+                            )
+                    if case == "bare" and slug == drive.SCHEMATIC:
+                        with self.subTest(generator="gen_attribution_requests.py"):
+                            self._attribution_refuses(
+                                root, "tran", "a bare tran command"
                             )
 
 
@@ -8730,18 +8874,11 @@ class DriveRequestsFollowTheManifestUvloProbes(
     def _generate_attribution(
         self, *edits
     ) -> tuple[pathlib.Path, subprocess.CompletedProcess]:
-        root, sim = self._sandbox(
+        root, _ = self._sandbox(
             *((self.SCHEMATIC, edit) for edit in edits), attribution=True
         )
-        klt = sim / CORE_KLT.relative_to(SIM)
         out = root / "attribution-out"
-        proc = subprocess.run(
-            [sys.executable, str(klt / "gen_attribution_requests.py"), str(out)],
-            capture_output=True,
-            text=True,
-            cwd=root,
-        )
-        return out, proc
+        return out, _run_attribution(root, out)
 
     def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
         """The four controls stand on the schematic bench's request builder.
@@ -8806,13 +8943,16 @@ class DriveRequestsFollowTheManifestUvloProbes(
         accepted, and hid it from the duplicated, crossing and mixed-kind
         edits, which failed at their own card count.
 
-        The attribution CLI runs on the mixed-kind edit and on the #761
-        class's bare ``tran`` command: the two manifest faults that until
-        #1092 refused after it had created its output directory and written
-        its derived poly DUT, leaving that one file and no request. It must
-        refuse each, and its output directory must hold no file at all, the
-        derived DUT included -- read off ``_written_files``, the listing the
-        #1078 class's deck refusals read.
+        The attribution CLI runs on the mixed-kind edit too, from the tree
+        the schematic CLIs have just refused in (``_attribution_refuses``,
+        issue #1109): one of the two manifest faults that until #1092
+        refused after it had created its output directory and written its
+        derived poly DUT, leaving that one file and no request -- the
+        other, the bare ``tran`` command, is
+        ``GeneratorsRejectMalformedTransientCommands``'s. It must refuse,
+        and its output directory must hold no file at all, the derived DUT
+        included -- read off ``_written_files``, the listing the #1078
+        class's deck refusals read.
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
@@ -8863,7 +9003,7 @@ class DriveRequestsFollowTheManifestUvloProbes(
         ):
             for slug in (self.SCHEMATIC, self.UVLO):
                 with self.subTest(case=case, facet=slug):
-                    _, sim = self._sandbox((slug, edit))
+                    root, sim = self._sandbox((slug, edit))
                     for script in self.GENERATORS[slug]:
                         proc = _run_generator(sim, script)
                         self.assertNotEqual(
@@ -8877,27 +9017,13 @@ class DriveRequestsFollowTheManifestUvloProbes(
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
-
-        bare_tran = partial(self._restated, command=self.COMMITTED, lines=["tran"])
-        for case, edit, named in (
-            ("mixed_kind", mixed_kind, "uvlo_lockout_at_in_high"),
-            ("bare_tran", bare_tran, "tran"),
-        ):
-            with self.subTest(case=case, generator="gen_attribution_requests.py"):
-                out, proc = self._generate_attribution(edit)
-                self.assertNotEqual(
-                    proc.returncode,
-                    0,
-                    f"gen_attribution_requests.py accepted a {case} schematic "
-                    f"manifest:\n{proc.stdout}{proc.stderr}",
-                )
-                self.assertIn(named, proc.stderr)
-                self.assertEqual(
-                    _written_files(out),
-                    [],
-                    "a refused attribution generator must write nothing, "
-                    "its derived DUT included",
-                )
+                    if case == "mixed_kind" and slug == self.SCHEMATIC:
+                        with self.subTest(generator="gen_attribution_requests.py"):
+                            self._attribution_refuses(
+                                root,
+                                "uvlo_lockout_at_in_high",
+                                "a mixed-kind lockout probe command",
+                            )
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
@@ -9439,14 +9565,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             with self.subTest(name=name, lines=lines):
                 edit = partial(self._replace_waveform, name, lines)
                 _, sim = self._sandbox((self.SLUG, edit))
-                paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
-                for path in paths:
-                    path.write_bytes(b"previous request")
-                proc = _run_generator(sim, self.GENERATOR)
-                self.assertNotEqual(proc.returncode, 0)
-                self.assertIn(name, proc.stderr)
-                for path in paths:
-                    self.assertEqual(path.read_bytes(), b"previous request", path)
+                self._assert_refusal_preserves_both_requests(sim, name)
 
     def test_each_aggregate_edit_alone_moves_only_its_own_result_in_both_requests(
         self,
@@ -9632,20 +9751,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                         for c, l in edits
                     )
                 )
-                paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
-                for path in paths:
-                    path.write_bytes(b"previous request")
-                proc = _run_generator(sim, self.GENERATOR)
-                self.assertNotEqual(
-                    proc.returncode,
-                    0,
-                    f"an aggregate {case} must fail {self.GENERATOR}, but it "
-                    f"exited 0:\n{proc.stdout}\n{proc.stderr}",
-                )
-                for fragment in expected:
-                    self.assertIn(fragment, proc.stderr)
-                for path in paths:
-                    self.assertEqual(path.read_bytes(), b"previous request", path)
+                self._assert_refusal_preserves_both_requests(sim, *expected)
 
     def _assert_edit_preserves_both_requests(
         self, edit: Callable[[dict], None]
@@ -9675,6 +9781,43 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 self.assertEqual(
                     (sim / request).read_bytes(), (SIM / request).read_bytes()
                 )
+
+    def _assert_refusal_preserves_both_requests(
+        self, sim: pathlib.Path, *fragments: str
+    ) -> None:
+        """Seed both requests, run the oxide-safety CLI on ``sim``, and hold
+        it to a refusal that leaves the seeds alone.
+
+        Issue #1121. The malformed waveform, aggregate and ratio cases each
+        seeded both request paths, ran the CLI, required a nonzero exit and
+        their case's diagnostic, and compared both files with their seeded
+        bytes, so a change to either output path, to the seed or to the
+        overwrite assertion had three places to reach. Given ``sim``, a
+        sandbox whose manifest carries one malformed edit, this writes
+        ``previous request`` to each of ``DUTS``' request paths, requires the
+        CLI to exit nonzero with every one of ``fragments`` in its stderr --
+        a nonzero exit alone is also an unrelated startup failure's (#1077)
+        -- and holds each path to its seeded bytes: the refusal must come
+        before either write. The caller stages the sandbox and names the case
+        in its ``subTest``, so each malformed edit keeps a CLI run of its own.
+        The missing-card and unsupported-peak refusals seed nothing and check
+        an empty listing instead (``_written_requests``), and keep their own.
+        """
+        paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
+        for path in paths:
+            path.write_bytes(b"previous request")
+        proc = _run_generator(sim, self.GENERATOR)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            f"the edited manifest must fail {self.GENERATOR} with a "
+            f"diagnostic naming {fragments}, but it exited 0:\n"
+            f"{proc.stdout}{proc.stderr}",
+        )
+        for fragment in fragments:
+            self.assertIn(fragment, proc.stderr)
+        for path in paths:
+            self.assertEqual(path.read_bytes(), b"previous request", path)
 
     def test_aggregate_reads_its_operands_at_the_let(self) -> None:
         thinox = self.AGGREGATES[0][2]
@@ -9788,20 +9931,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 with self.subTest(ratio=name, case=case):
                     edit = partial(self._restated, command=command, lines=lines)
                     _, sim = self._sandbox((self.SLUG, edit))
-                    paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
-                    for path in paths:
-                        path.write_bytes(b"previous request")
-                    proc = _run_generator(sim, self.GENERATOR)
-                    self.assertNotEqual(
-                        proc.returncode,
-                        0,
-                        f"`let {name}` made {case} must fail {self.GENERATOR}, "
-                        f"but it exited 0:\n{proc.stdout}\n{proc.stderr}",
-                    )
-                    self.assertIn(name, proc.stderr)
-                    self.assertIn(refused, proc.stderr)
-                    for path in paths:
-                        self.assertEqual(path.read_bytes(), b"previous request", path)
+                    self._assert_refusal_preserves_both_requests(sim, name, refused)
 
     def test_generation_refuses_a_missing_ambiguous_or_wrong_kind_command(
         self,
