@@ -1413,21 +1413,18 @@ def _mirror_inputs(tmp: pathlib.Path, inputs: Iterable[str]) -> None:
 
     Issue #1105. ``_mirror_generators`` stages the inputs of the generators
     it names and ``_mirror_attribution`` the schematic bench's files the
-    attribution generator shares with the PEX one, so how an input reaches a
-    sandbox is one function's. A path named twice among ``inputs`` -- one
-    that two selected generators both read -- is copied once.
+    attribution generator shares with the PEX one. Both reuse input files
+    already staged in the same sandbox.
     """
-    staged: set[str] = set()
     for rel in inputs:
-        if rel in staged:
-            continue
-        staged.add(rel)
         dest = tmp / rel
+        if dest.is_file():
+            continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SIM / rel, dest)
 
 
-def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
+def _mirror_generators(tmp: pathlib.Path, scripts: Iterable[str] = SCRIPTS) -> None:
     """Mirror the parts of ``sim/`` the named generators need into ``tmp``.
 
     The whole harness package, so a generator that starts importing another
@@ -1449,9 +1446,7 @@ def _mirror_generators(tmp: pathlib.Path, scripts=SCRIPTS) -> None:
         dest = tmp / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SIM / rel, dest)
-    _mirror_inputs(
-        tmp, (rel for script in scripts for rel in SCRIPT_INPUTS[script])
-    )
+        _mirror_inputs(tmp, SCRIPT_INPUTS[rel])
 
 
 def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
@@ -1919,6 +1914,33 @@ class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
             "every generator in SCRIPTS must name its inputs in SCRIPT_INPUTS "
             "under its own entry, and nothing else may be listed there",
         )
+
+    def test_attribution_and_generators_copy_each_shared_input_once(self) -> None:
+        item5 = (CORE_KLT / "gen_requests.py").relative_to(SIM).as_posix()
+        schematic = {SIM / rel for rel in SCHEMATIC_BENCH_INPUTS}
+        all_inputs = schematic.union(
+            SIM / rel for inputs in SCRIPT_INPUTS.values() for rel in inputs
+        )
+        for scripts, expected in (
+            (SCRIPTS, all_inputs),
+            ((item5,), schematic),
+            ((), schematic),
+        ):
+            with self.subTest(scripts=scripts), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                with mock.patch.object(shutil, "copy2", wraps=shutil.copy2) as copy:
+                    _mirror_generators(root / "sim", scripts)
+                    _mirror_attribution(root)
+                sources = [pathlib.Path(call.args[0]) for call in copy.call_args_list]
+                self.assertCountEqual(
+                    [src for src in sources if src in all_inputs], expected
+                )
+
+    def test_script_iterator_stages_the_selected_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sim = pathlib.Path(tmp)
+            _mirror_generators(sim, iter((self.OXIDE,)))
+            self.assertTrue((sim / self.OXIDE_MANIFEST).is_file())
 
     def test_the_oxide_safety_cli_stages_with_the_rest_of_sim_unavailable(
         self,
