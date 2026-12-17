@@ -628,7 +628,7 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
         )
         self.assertEqual(renamed_report, report.replace("trise=", "rise_time="))
 
-    def test_markdown_baseline_heading_names_the_supplied_baseline(self) -> None:
+    def test_markdown_headings_and_deltas_with_replay_as_baseline(self) -> None:
         proc = _run_report(
             **{
                 "baseline-drive-main": REPLAY_DRIVE_SF,
@@ -637,30 +637,17 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
             }
         )
         self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+        lines = proc.stdout.splitlines()
+        self.assertIn("| Lockout / OUT at IN high (V) |", lines[0])
+        self.assertNotIn("200 ns", proc.stdout)
+        self.assertNotIn("200ns", proc.stdout)
         self.assertIn("Baseline deltas (replay minus supplied baseline):", proc.stdout)
         self.assertNotIn("2026-10-28", proc.stdout)
-        deltas = [line for line in proc.stdout.splitlines() if line.startswith("- `")]
+        deltas = [line for line in lines if line.startswith("- `")]
         self.assertEqual(len(deltas), 3, proc.stdout)
         for line in deltas:
             for field in ("d_fall", "d_rise", "d_vout", "d_isrc", "d_isnk"):
                 self.assertIn(f"{field}=+0.0000 ", line)
-
-    def test_markdown_probe_labels_name_the_in_high_measurements(self) -> None:
-        proc = _run_report(
-            **{
-                "baseline-drive-main": REPLAY_DRIVE_SF,
-                "baseline-drive-ss": REPLAY_DRIVE_SS,
-                "baseline-uvlo-trip": REPLAY_UVLO_TRIP,
-            }
-        )
-        self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
-        self.assertIn("| Lockout / OUT at IN high (V) |", proc.stdout.splitlines()[0])
-        self.assertNotIn("200 ns", proc.stdout)
-        self.assertNotIn("200ns", proc.stdout)
-        deltas = [line for line in proc.stdout.splitlines() if line.startswith("- `")]
-        self.assertEqual(len(deltas), 3, proc.stdout)
-        for line in deltas:
-            self.assertIn("d_vout=+0.0000 ", line)
 
     def test_committed_baseline_and_replay_envelopes_match_live_closure(
         self,
