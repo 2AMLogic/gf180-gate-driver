@@ -6881,9 +6881,8 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
     and ``nb_peak`` that ``measure`` aliases the columns to, so an
     extracted-node rename moved the local sweep and left both requests on
     the old waveform with every test green. The generator now reads each
-    peak through its alias off its manifest command and fails generation on
-    one with no, two, not a transient, not a MAX, or not a one-operand
-    unwindowed MAX command behind it.
+    peak through its alias off its manifest command. Each alias must name
+    exactly one unwindowed transient MAX with a direct voltage probe.
     """
 
     DUTS = ("norcx", "rc")
@@ -7134,9 +7133,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     )
 
     def test_generation_refuses_an_unsupported_peak_command(self) -> None:
-        """No, two, not a transient, not a MAX, or not a one-operand unwindowed
-        MAX command behind a peak's alias stops generation before a write, for
-        each of the two peaks."""
+        """Both peak aliases require one unwindowed MAX of a direct voltage probe."""
 
         def restated(command: str, lines):
             """The edit for one peak: ``command`` made ``lines``."""
@@ -7155,6 +7152,14 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 (
                     "a parameter in place of the operand",
                     [f"meas tran {label} max val=1"],
+                ),
+                ("numeric literal", [f"meas tran {label} max 42"]),
+                ("malformed probe", [f"meas tran {label} max v(x1_na"]),
+                ("differential probe", [f"meas tran {label} max v(x1_na,x1_nb)"]),
+                ("waveform expression", [f"{command}+v(IN_DRV)"]),
+                (
+                    "manifest-local vector",
+                    ["let peak_probe = v(x1_na)", f"meas tran {label} max peak_probe"],
                 ),
             ):
                 with self.subTest(peak=name, case=case):

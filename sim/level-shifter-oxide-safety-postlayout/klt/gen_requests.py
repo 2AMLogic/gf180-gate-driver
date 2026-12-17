@@ -57,11 +57,10 @@ manifest's meas lines say vout_hi_abs / vout_lo_abs / vdrv_now), required to
 be exactly one transient command of its kind and rendered under the step's
 name (`meas_card`), so the two cannot sample or trigger at different
 points. The eleven thin-oxide and MiM waveform reductions wrap the
-manifest's named `let` expressions in `vecmax`. So does each of the two
-peaks: the waveform operand of the manifest's one unwindowed `meas tran`
-MAX command behind the column's `measure` alias (`vna_peak` being
-`na_peak`, `vnb_peak` being `nb_peak`), looked up through `meas_card`
-(issue #1014).
+manifest's named `let` expressions in `vecmax`. Each peak wraps the direct
+`v(node)` probe from one unwindowed `meas tran` MAX command. The generator uses
+`meas_card` to look up that command by the column's `measure` alias
+(`na_peak` for `vna_peak` and `nb_peak` for `vnb_peak`, issue #1014).
 The process axis and the engine/models/batch/options envelope come
 from sim/harness/klt_request.py (`steps_envelope`, shared with the other
 generators per issue #441), and the sweep grid -- the process set, the
@@ -76,6 +75,7 @@ requests, and that the committed envelopes cover the 60-point grid exactly
 once per DUT.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -141,7 +141,7 @@ def step_measurements(tb):
     Each thin-oxide, MiM leg and full-stack maximum wraps the corresponding
     manifest waveform in `vecmax`. The six thin-oxide and four leg maxima
     feed the checked `thinox_worst` and `vccomp_dev` maxima.
-    Each peak wraps the one waveform operand of the manifest's unwindowed
+    Each peak wraps the direct voltage probe of the manifest's unwindowed
     `meas tran` MAX command its `measure` alias names (:func:`meas_card`).
     The five timing and sample cards are the manifest's own trig/targ and
     FIND...AT commands, each read behind its meas name (:func:`meas_card`)
@@ -167,10 +167,12 @@ def step_measurements(tb):
         label = tb["measure"][name]
         card = meas_card(tb, name, label, "MAX")
         operands = card.split()[4:]
-        if len(operands) != 1 or "=" in operands[0]:
+        if len(operands) != 1 or not re.fullmatch(
+            r"[vV]\([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*\)", operands[0]
+        ):
             raise SystemExit(
                 f"tb.json `meas tran {label} MAX` behind `{name}` must take "
-                f"one unwindowed waveform operand, found `{card}`"
+                f"one unwindowed `v(node)` voltage probe, found `{card}`"
             )
         return f"vecmax({operands[0]})"
 
