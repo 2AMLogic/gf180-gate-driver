@@ -1135,6 +1135,19 @@ and an unavailable sibling no longer keeps those 16 methods from their CLI.
 The manifest edits, the fresh sandboxes and every assertion are as they
 were.
 
+Issue #1107 ran each malformed item-7 deck through the PEX generator once.
+The six lost, commented-out and doubled source includes were the #1057
+class's refusal matrix's, and #1078's class ran the same six decks through
+both generators again for the comparison, so six decks cost twelve PEX CLI
+launches and a new rejection case had two matrices to land in. The matrix
+is ``Item7GeneratorsShareTheSourceIncludeLookup``'s alone now. The class
+names the PEX generator as its ``SCRIPTS``, as #1095's two oxide-safety
+classes name their CLI, so no sandbox of its mirrors a sibling script; each
+refusal case runs the PEX generator before ``_mirror_attribution`` adds the
+attribution inputs, and the attribution CLI then reads the same edited
+deck. The #1057 class keeps the second-include cards -- a refusal only its
+rendered body can show -- and ``_refused``, which they launch through.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1535,7 +1548,9 @@ class EditedManifestSandbox(unittest.TestCase):
     registry by default, for the classes that launch several generators,
     and the one CLI a class launches alone where the class names it --
     ``OxideSafetyRequestsFollowTheManifestMeasCards`` and
-    ``OxideSafetyRequestsUseTheSharedBoundResolver``, the oxide-safety CLI.
+    ``OxideSafetyRequestsUseTheSharedBoundResolver``, the oxide-safety CLI,
+    and ``Item7GeneratorsShareTheSourceIncludeLookup``, the PEX generator
+    (#1107), whose attribution CLI ``_mirror_attribution`` adds.
     Until then every sandbox carried all seven generators, so an
     unavailable sibling -- a UVLO startup generator missing from a scratch
     registry -- failed all 122 oxide-safety sandboxes at setup, before
@@ -7257,12 +7272,15 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
     is what the committed bytes cannot show: that a scratch edit of either
     source reaches the body with the single DUT include intact and the two
     requests at their committed bytes, and that the generator refuses, before
-    it writes, a schematic body that has lost either source include or one
-    that would leave the PEX body with more than the one ``.include``
-    ``klt pex`` re-points. Every case here stages the PEX generator alone
-    (#1086): each refusal case takes a fresh ``_stage_generator`` tree, so a
-    sibling script missing from the registry cannot fail it before the
-    include validator runs.
+    it writes, a source that would leave the PEX body with more than the one
+    ``.include`` ``klt pex`` re-points. A source include lost, commented out
+    or doubled is refused by the lookup both item-7 generators share, and is
+    ``Item7GeneratorsShareTheSourceIncludeLookup``'s to check, each deck
+    once through this generator and once through the attribution CLI
+    (#1107). Every case here stages the PEX generator alone (#1086): each
+    refusal case takes a fresh ``_stage_generator`` tree, so a sibling
+    script missing from the registry cannot fail it before the include
+    validator runs.
     """
 
     #: The PEX generator and its directory, relative to ``sim/``.
@@ -7342,17 +7360,6 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
             with self.subTest(output=rel):
                 self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
 
-    def test_generation_refuses_a_missing_or_ambiguous_source_include(self) -> None:
-        for include in self.SOURCE_INCLUDES:
-            for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
-                with self.subTest(include=include, replacement=replacement):
-                    sim = _stage_generator(self, self.GENERATOR)
-                    body = sim / self.SOURCES[0]
-                    text = body.read_text()
-                    self.assertEqual(text.count(include + "\n"), 1, include)
-                    body.write_text(text.replace(include + "\n", replacement))
-                    self._refused(sim, include)
-
     def test_each_include_is_replaced_at_its_own_active_line(self) -> None:
         switch, dut = self.SOURCE_INCLUDES
         marker = ".param between_includes=1"
@@ -7428,12 +7435,21 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
     The deck, its two includes and the PEX generator's paths are the #1057
     class's, so the two classes cannot disagree about which cards are looked
     for; each edit is made to the one staged deck and read back off both
-    generators' outputs. What stays each generator's own is not here: the
+    generators' outputs. The lost, commented-out and doubled cards are this
+    class's alone (#1107): until then the #1057 class ran the same six decks
+    through the PEX generator a second time, so each new rejection case had
+    two matrices to move. What stays each generator's own is not here: the
     PEX body's final one-include check
     (``PexBodyFollowsTheSchematicDeck``), and the attribution generator's
     logic-ground declaration, per-leg DUT paths and derived DUT, which
     ``SchematicDriveGeneratorsShareTheHarnessBuilder`` reads off the outputs
     of the committed deck.
+
+    Every sandbox stages the PEX generator alone from the registry, #1086's
+    isolation: a sibling script missing from the registry cannot fail a case
+    before the include lookup runs. Each refusal case runs the PEX generator
+    before ``_mirror_attribution`` adds the attribution CLI and its inputs
+    to the tree, and the attribution CLI then reads the same edited deck.
     """
 
     #: The PEX generator's paths, the deck and its two includes: the #1057
@@ -7443,6 +7459,8 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
     PEX_BODY = PexBodyFollowsTheSchematicDeck.BODY
     DECK = PexBodyFollowsTheSchematicDeck.SOURCES[0]
     SOURCE_INCLUDES = PexBodyFollowsTheSchematicDeck.SOURCE_INCLUDES
+    #: The one registry script either test launches, staged alone (#1107).
+    SCRIPTS = (PEX_GENERATOR,)
     #: The attribution CLI, relative to the staged ``klt/``.
     ATTRIBUTION = SchematicDriveGeneratorsShareTheHarnessBuilder.ATTRIBUTION
     #: The edits a card lookup does not see, (label, what stands in for the
@@ -7564,28 +7582,32 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
     def test_a_lost_or_doubled_card_stops_both_generators_before_they_write(
         self,
     ) -> None:
-        """The #1057 class's refusal cases through the attribution CLI, the
-        PEX generator run from the same staged tree for the comparison.
+        """Each of the two includes removed, commented out or doubled: the
+        one deck through the PEX generator, then through the attribution
+        CLI.
 
-        Each of the two includes removed, commented out or doubled: both
-        generators must refuse, each naming the card it could not find
-        exactly once. The PEX generator writes neither a request nor its
-        body, as in that class. The attribution generator writes nothing at
-        all -- until #1078 it read the deck after it had written its derived
-        poly DUT, which a refusal then left behind, and on a commented-out
-        card it wrote all nine files with the replacement made inside the
-        comment, leaving the controls without that active card.
+        Both generators must refuse, each naming the card it could not find
+        exactly once. The PEX generator runs first, from a tree that stages
+        it alone from the registry and holds no attribution input, and
+        writes neither a request nor its body. The attribution inputs are
+        then added beside that same edited deck, and the attribution CLI,
+        run against it, writes nothing at all -- until #1078 it read the
+        deck after it had written its derived poly DUT, which a refusal then
+        left behind, and on a commented-out card it wrote all nine files
+        with the replacement made inside the comment, leaving the controls
+        without that active card.
         """
         for include in self.SOURCE_INCLUDES:
             for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
                 with self.subTest(include=include, replacement=replacement):
-                    root, sim = self._sandbox(attribution=True)
+                    root, sim = self._sandbox()
                     deck = sim / self.DECK
                     text = deck.read_text()
                     self.assertEqual(text.count(include + "\n"), 1, include)
                     deck.write_text(text.replace(include + "\n", replacement))
-                    out = root / "attribution-out"
                     pex = _run_generator(sim, self.PEX_GENERATOR)
+                    _mirror_attribution(root)
+                    out = root / "attribution-out"
                     attribution = self._attribution(root, out)
                     for generator, proc in (
                         (self.PEX_GENERATOR, pex),
