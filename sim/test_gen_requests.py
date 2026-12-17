@@ -1214,6 +1214,21 @@ stay the test's own, and the committed-file comparison, the deck
 substitution (#1034) and the measurement renames (#1043) still keep
 theirs.
 
+Issue #1123 made one launch of the attribution CLI's four typed-out
+commands. ``_run_generator`` (#883) shared the no-argument launcher of the
+scripts run from a staged ``sim/`` and left the attribution invocations
+separate: the isolation check's two runs and the include edits ran the CLI
+with ``-B`` from the sandbox's repository root into a caller's output
+directory, and the fixed-grid check and the manifest edits typed the same
+command without it, so a change to the script's path, the working
+directory, the output argument or the capture settings had four places to
+move, beside the path ``_mirror_attribution`` staged. The script's name is
+``ATTRIBUTION_SCRIPT``, beside that staging helper, and
+``_run_attribution`` is the one launch: the established ``-B`` command,
+its process returned unchecked. Each test keeps its own runs, output
+directories and assertions -- the isolation check its two, the fixed-grid
+check its item-5 command, and the manifest edits their ``out`` and process.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1499,6 +1514,13 @@ def _mirror_generators(tmp: pathlib.Path, scripts: Iterable[str] = SCRIPTS) -> N
         _mirror_inputs(tmp, SCRIPT_INPUTS[rel])
 
 
+# The attribution CLI, relative to ``CORE_KLT``: the one
+# ``_mirror_attribution`` stages into a sandbox's ``klt/`` and
+# ``_run_attribution`` runs from there. In no registry (issue #1105), so its
+# one definition is beside the two.
+ATTRIBUTION_SCRIPT = "gen_attribution_requests.py"
+
+
 def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     """Add the attribution generator's inputs to a sandbox; return its ``sim/``.
 
@@ -1526,8 +1548,41 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     _mirror_inputs(tmp, SCHEMATIC_BENCH_INPUTS)
     klt = tmp / CORE_KLT.relative_to(SIM)
     klt.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(CORE_KLT / "gen_attribution_requests.py", klt)
+    shutil.copy2(CORE_KLT / ATTRIBUTION_SCRIPT, klt)
     return tmp
+
+
+def _run_attribution(
+    root: pathlib.Path, out: pathlib.Path
+) -> subprocess.CompletedProcess[str]:
+    """Run the attribution CLI from a sandbox's repository root into ``out``.
+
+    Issue #1123. The isolation check's two runs, the include edits, the
+    fixed-grid check and the manifest edits each typed this command out, so
+    a change to the script's path, the working directory, the output
+    argument or the capture settings had four places to move, and two of
+    the four ran without ``-B``. The CLI is the one ``_mirror_attribution``
+    staged under ``root``; as the documented regeneration command does, it
+    runs from the repository root -- the layout modules, the schematic and
+    the extracts it reads are repository-relative -- and takes its output
+    directory, so it is not ``_run_generator``'s, which runs a script from
+    the staged ``sim/`` with no argument. Without bytecode: a run leaves
+    nothing beside the inputs the next run in the same tree imports
+    (#1027). The process comes back unchecked; each test keeps its own
+    runs, output directories and assertions.
+    """
+    return subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(root / "sim" / CORE_KLT.relative_to(SIM) / ATTRIBUTION_SCRIPT),
+            str(out),
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 def _run_generator(
@@ -7218,7 +7273,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     #: copied into the attribution sandbox between its two runs, and the one
     #: run there.
     ITEM5 = "gen_requests.py"
-    ATTRIBUTION = "gen_attribution_requests.py"
+    ATTRIBUTION = ATTRIBUTION_SCRIPT
 
     # The item-5 shards, typed out on purpose: the expected corners must not
     # be read off the CLI under test. Rail points are (logic V, drive V).
@@ -7398,17 +7453,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
         def run_attribution(out: pathlib.Path, label: str) -> None:
             """Run the attribution CLI into ``out`` in a fresh interpreter."""
-            proc = subprocess.run(
-                [
-                    sys.executable,
-                    "-B",
-                    str(root / "sim" / klt / self.ATTRIBUTION),
-                    str(out),
-                ],
-                capture_output=True,
-                text=True,
-                cwd=root,
-            )
+            proc = _run_attribution(root, out)
             self.assertEqual(
                 proc.returncode,
                 0,
@@ -7751,24 +7796,6 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
         ("respelled", '.InC "design.ngspice"', None),
     )
 
-    def _attribution(
-        self, root: pathlib.Path, out: pathlib.Path
-    ) -> subprocess.CompletedProcess:
-        """Run the attribution CLI from the sandbox's repository root into
-        ``out``, as the documented regeneration command does, without
-        writing bytecode into the staged tree."""
-        return subprocess.run(
-            [
-                sys.executable,
-                "-B",
-                str(root / "sim" / CORE_KLT.relative_to(SIM) / self.ATTRIBUTION),
-                str(out),
-            ],
-            cwd=root,
-            capture_output=True,
-            text=True,
-        )
-
     def test_a_comment_and_a_respelled_directive_move_only_the_comment(
         self,
     ) -> None:
@@ -7790,7 +7817,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
         deck = sim / self.DECK
         committed = deck.read_text()
         bare = root / "attribution-committed"
-        proc = self._attribution(root, bare)
+        proc = _run_attribution(root, bare)
         self.assertEqual(
             proc.returncode,
             0,
@@ -7805,7 +7832,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
             with self.subTest(edit=label):
                 deck.write_text(committed.replace(switch + "\n", replacement + "\n"))
                 out = root / f"attribution-{label}"
-                proc = self._attribution(root, out)
+                proc = _run_attribution(root, out)
                 self.assertEqual(
                     proc.returncode,
                     0,
@@ -7880,7 +7907,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
                     deck.write_text(text.replace(include + "\n", replacement))
                     out = root / "attribution-out"
                     pex = _run_generator(sim, self.PEX_GENERATOR)
-                    attribution = self._attribution(root, out)
+                    attribution = _run_attribution(root, out)
                     for generator, proc in (
                         (self.PEX_GENERATOR, pex),
                         (self.ATTRIBUTION, attribution),
@@ -7960,19 +7987,23 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         )
 
         out = root / "attribution-out"
-        for argv in (
-            [str(klt / "gen_requests.py")],
-            [str(klt / "gen_attribution_requests.py"), str(out)],
-        ):
-            with self.subTest(generator=pathlib.Path(argv[0]).name):
-                proc = subprocess.run(
-                    [sys.executable, *argv], capture_output=True, text=True, cwd=root
-                )
-                self.assertEqual(
-                    proc.returncode,
-                    0,
-                    f"{argv[0]} failed:\n{proc.stdout}\n{proc.stderr}",
-                )
+        item5 = klt / "gen_requests.py"
+        with self.subTest(generator=item5.name):
+            proc = subprocess.run(
+                [sys.executable, str(item5)], capture_output=True, text=True, cwd=root
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"{item5} failed:\n{proc.stdout}\n{proc.stderr}",
+            )
+        with self.subTest(generator=ATTRIBUTION_SCRIPT):
+            proc = _run_attribution(root, out)
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"{ATTRIBUTION_SCRIPT} failed:\n{proc.stdout}\n{proc.stderr}",
+            )
         self.assertEqual(len(list(klt.glob("request-*.json"))), 7)
         self.assertEqual(len(list(out.glob("request-*.json"))), 4)
 
@@ -8744,18 +8775,11 @@ class DriveRequestsFollowTheManifestUvloProbes(
     def _generate_attribution(
         self, *edits
     ) -> tuple[pathlib.Path, subprocess.CompletedProcess]:
-        root, sim = self._sandbox(
+        root, _ = self._sandbox(
             *((self.SCHEMATIC, edit) for edit in edits), attribution=True
         )
-        klt = sim / CORE_KLT.relative_to(SIM)
         out = root / "attribution-out"
-        proc = subprocess.run(
-            [sys.executable, str(klt / "gen_attribution_requests.py"), str(out)],
-            capture_output=True,
-            text=True,
-            cwd=root,
-        )
-        return out, proc
+        return out, _run_attribution(root, out)
 
     def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
         """The four controls stand on the schematic bench's request builder.
