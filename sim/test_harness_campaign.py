@@ -2244,29 +2244,30 @@ class UvloRunnerFreezesOneDutTests(_PatchedEnvCase):
                 self.assertNotIn(self.DUT_EDITED, deck)
         self.assertEqual(self._snapshot(), self.DUT_AT_START.encode("utf-8"))
 
-    def test_an_unedited_dut_is_the_live_file_in_every_deck_and_the_snapshot(self):
+    def test_an_unedited_dut_reaches_every_deck_the_corner_logs_and_the_snapshot(self):
         run = self._sweep()
         self.assertEqual(run.code, 0, run.out)
-        self.assertEqual(len(run.staged), 2 * self._points())
-        for tag, deck in run.staged:
-            with self.subTest(tag=tag):
-                self.assertEqual(deck.count(self.DUT_AT_START), 1)
-        self.assertEqual(self._snapshot(), self.dut.read_bytes())
 
-    def test_every_corner_log_header_still_names_the_dut_by_its_basename(self):
-        self._sweep()
-        logs = sorted((self.stage / "corners" / self.RECORD).glob("*.log"))
-        self.assertEqual(len(logs), self._points())
+        with self.subTest(output="decks"):
+            self.assertEqual(len(run.staged), 2 * self._points())
+        for tag, deck in run.staged:
+            with self.subTest(output="decks", tag=tag):
+                self.assertEqual(deck.count(self.DUT_AT_START), 1)
+
+        with self.subTest(output="snapshot"):
+            self.assertEqual(self._snapshot(), self.dut.read_bytes())
+
+        with self.subTest(output="logs"):
+            logs = sorted((self.stage / "corners" / self.RECORD).glob("*.log"))
+            self.assertEqual(len(logs), self._points())
         for log in logs:
-            with self.subTest(log=log.name):
+            with self.subTest(output="logs", log=log.name):
                 text = log.read_text(encoding="utf-8")
                 self.assertIn("* testbench : uvlo.spice\n", text)
 
-    def test_the_corner_shim_is_still_staged_per_leg(self):
-        run = self._sweep()
         for tag in ("hysteresis", "response"):
             decks = [deck for tag_, deck in run.staged if tag_ == tag]
-            with self.subTest(tag=tag):
+            with self.subTest(output="shim", tag=tag):
                 self.assertEqual(len(set(decks)), self._points())
                 temps = self._cards(decks, ".temp ")
                 self.assertEqual(len(temps), len(self.runner.TEMPS))
