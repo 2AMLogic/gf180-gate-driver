@@ -19,7 +19,8 @@ and #624). Three parts are the same request in both, so neither defines them:
 * :func:`trip` -- the hysteresis-ramp request, crossed at
   ``uvlo_levels.LOCKOUT_LEVEL_V`` (issue #744) and simulated for
   ``uvlo_transient.TRIP_TRAN_ARGS``, the step and stop the standalone
-  runner's hysteresis deck runs (issue #768).
+  runner's hysteresis deck runs (issue #768); its rows are
+  :func:`klt_request.measurement`'s, each named once (issue #1016).
 
 Until issue #750 the study reached these by loading the sign-off script from
 its sibling testbench's ``klt/`` by file path (the ``gen_requests`` basename
@@ -42,7 +43,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .corners import DEFAULT_TEMPERATURES_C
-from .klt_request import envelope, process_entries
+from .klt_request import envelope, measurement, process_entries
 from .uvlo_levels import LOCKOUT_LEVEL_V
 from .uvlo_limits import FALLING_RANGE
 from .uvlo_limits import RISING_RANGE
@@ -60,6 +61,12 @@ TEMPS = list(DEFAULT_TEMPERATURES_C)
 # (issue #727): klt wants plain numbers.
 FALLING_LIMITS = {"min": FALLING_RANGE[0], "max": FALLING_RANGE[1]}
 RISING_LIMITS = {"min": RISING_RANGE[0], "max": RISING_RANGE[1]}
+
+# The trip request's two graded measurement names (issue #1016): each is its
+# row's JSON name and ``.meas`` label alike, and an operand of the hysteresis
+# row's expression, so the three cannot be edited apart.
+FALLING_TRIP_NAME = "falling_trip_v"
+RISING_TRIP_NAME = "rising_trip_v"
 
 
 def base(
@@ -114,32 +121,30 @@ def trip(netlist: str = "body-trip.spice") -> dict[str, Any]:
     body (issue #624). Its ``tran`` step and stop are ``uvlo_transient.py``'s
     (issue #768), the same arguments ``run_uvlo_trip.py``'s hysteresis deck
     runs, so the standalone sweep and every request that restates it share
-    one resolution and end time.
+    one resolution and end time. Each row is :func:`klt_request.measurement`
+    over its own name (issue #1016), and the hysteresis row reads the two
+    trip names their rows were built with.
     """
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     meas = [
-        {
-            "name": "falling_trip_v",
-            "unit": "V",
-            "spec_row": "uvlo",
+        measurement(
+            FALLING_TRIP_NAME,
             # lockout rises through the level on the way down, after the 20 us peak
-            "spice": f".meas tran falling_trip_v FIND v(VDD_DRV) WHEN {lvl} RISE=1 TD=20u",
-            "limits": dict(FALLING_LIMITS),
-        },
-        {
-            "name": "rising_trip_v",
-            "unit": "V",
-            "spec_row": "uvlo",
+            f"FIND v(VDD_DRV) WHEN {lvl} RISE=1 TD=20u",
+            "V", dict(FALLING_LIMITS), "uvlo",
+        ),
+        measurement(
+            RISING_TRIP_NAME,
             # lockout falls through the level as VDD_DRV climbs past the release point
-            "spice": f".meas tran rising_trip_v FIND v(VDD_DRV) WHEN {lvl} FALL=1",
-            "limits": dict(RISING_LIMITS),
-        },
+            f"FIND v(VDD_DRV) WHEN {lvl} FALL=1",
+            "V", dict(RISING_LIMITS), "uvlo",
+        ),
         # Reported, not graded: 0001 Decision 4 gives hysteresis a typical value
         # (300 mV) and no ratified worst-case range.
-        {
-            "name": "hysteresis_v",
-            "unit": "V",
-            "spice": ".meas tran hysteresis_v PARAM='rising_trip_v-falling_trip_v'",
-        },
+        measurement(
+            "hysteresis_v",
+            f"PARAM='{RISING_TRIP_NAME}-{FALLING_TRIP_NAME}'",
+            "V",
+        ),
     ]
     return base(netlist, {"kind": "tran", "args": TRIP_TRAN_ARGS}, meas)
