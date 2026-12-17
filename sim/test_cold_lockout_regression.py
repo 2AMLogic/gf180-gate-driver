@@ -348,54 +348,57 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
 
     def test_one_input_name_reaches_both_generation_and_reporting(self) -> None:
         mod = _load_module()
-        requests = (
-            (CORE_KLT / "request-nominal-main.json", "core-klt"),
-            (CORE_KLT / "request-nominal-ss-cold-low.json", "core-klt"),
-            (UVLO_KLT / "request-trip.json", "uvlo-klt"),
-        )
-        envelopes = (
-            ("drive_sf", REPLAY_DRIVE_SF),
-            ("drive_ss", REPLAY_DRIVE_SS),
-            ("uvlo_trip", REPLAY_UVLO_TRIP),
-        )
-        for attribute, old, new in (
-            ("LOCKOUT_PROBE", "uvlo_lockout_at_in_high", "scratch_lockout_v"),
-            ("VOUT_PROBE", "uvlo_vout_at_in_high_v", "scratch_vout_v"),
-            ("FALLING_TRIP_ROW", "falling_trip_v", "scratch_falling_v"),
-            ("RISING_TRIP_ROW", "rising_trip_v", "scratch_rising_v"),
-            ("HYSTERESIS_ROW", "hysteresis_v", "scratch_hysteresis_v"),
+        requests = {
+            "drive": (
+                (CORE_KLT / "request-nominal-main.json", "core-klt"),
+                (CORE_KLT / "request-nominal-ss-cold-low.json", "core-klt"),
+            ),
+            "uvlo": ((UVLO_KLT / "request-trip.json", "uvlo-klt"),),
+        }
+        envelopes = {
+            "drive": (("drive_sf", REPLAY_DRIVE_SF), ("drive_ss", REPLAY_DRIVE_SS)),
+            "uvlo": (("uvlo_trip", REPLAY_UVLO_TRIP),),
+        }
+        for attribute, old, new, group in (
+            ("LOCKOUT_PROBE", "uvlo_lockout_at_in_high", "scratch_lockout_v", "drive"),
+            ("VOUT_PROBE", "uvlo_vout_at_in_high_v", "scratch_vout_v", "drive"),
+            ("FALLING_TRIP_ROW", "falling_trip_v", "scratch_falling_v", "uvlo"),
+            ("RISING_TRIP_ROW", "rising_trip_v", "scratch_rising_v", "uvlo"),
+            ("HYSTERESIS_ROW", "hysteresis_v", "scratch_hysteresis_v", "uvlo"),
         ):
             with self.subTest(name=old), tempfile.TemporaryDirectory() as tmp:
                 root = pathlib.Path(tmp)
-                scratch = {
-                    "core-klt": root / "core-klt",
-                    "uvlo-klt": root / "uvlo-klt",
+                request_dirs = {"core-klt": CORE_KLT, "uvlo-klt": UVLO_KLT}
+                envelope_paths = {
+                    "drive_sf": REPLAY_DRIVE_SF,
+                    "drive_ss": REPLAY_DRIVE_SS,
+                    "uvlo_trip": REPLAY_UVLO_TRIP,
                 }
-                for directory in scratch.values():
-                    directory.mkdir()
-                for source, slot in requests:
+                for source, slot in requests[group]:
+                    directory = root / slot
+                    directory.mkdir(exist_ok=True)
+                    request_dirs[slot] = directory
                     payload = json.loads(source.read_text())
-                    (scratch[slot] / source.name).write_text(
+                    (directory / source.name).write_text(
                         json.dumps(_rename_measurement(payload, old, new))
                     )
-                paths: dict[str, pathlib.Path] = {}
-                for slot, source in envelopes:
-                    paths[slot] = root / f"{slot}.json"
+                for slot, source in envelopes[group]:
+                    envelope_paths[slot] = root / f"{slot}.json"
                     payload = json.loads(source.read_text())
                     for corner in _rename_measurement(payload, old, new)["corners"]:
                         _rename_measurement(corner, old, new)
-                    paths[slot].write_text(json.dumps(payload))
+                    envelope_paths[slot].write_text(json.dumps(payload))
 
                 with mock.patch.object(mod, attribute, new):
                     mod.generate(
                         root / "out",
-                        core_klt=scratch["core-klt"],
-                        uvlo_klt=scratch["uvlo-klt"],
+                        core_klt=request_dirs["core-klt"],
+                        uvlo_klt=request_dirs["uvlo-klt"],
                     )
                     summary = mod.analyze_run(
-                        drive_sf_path=paths["drive_sf"],
-                        drive_ss_path=paths["drive_ss"],
-                        uvlo_trip_path=paths["uvlo_trip"],
+                        drive_sf_path=envelope_paths["drive_sf"],
+                        drive_ss_path=envelope_paths["drive_ss"],
+                        uvlo_trip_path=envelope_paths["uvlo_trip"],
                         repo_root=REPO,
                     )
 
