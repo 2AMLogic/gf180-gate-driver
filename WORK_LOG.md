@@ -11,7 +11,37 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-17
+
+- **PR #1011**: refactor(sim): stand the UVLO dead-init window tests on one fixture
+- **PR #1025**: refactor(sim): give each UVLO trip and response measurement one name
+- **PR #1021**: refactor(sim): share the UVLO startup release crossing with the brownout re-ramp
+- **PR #1019**: refactor(sim): share the UVLO print order with its log parser
+- **PR #1018**: refactor(layout): let the deck control read the DRC runner's report directly
+- **Issue #1003** (closed): Reuse one regression fixture for the UVLO dead-init windows
+- **Issue #1016** (closed): Use one name for each UVLO trip and response measurement
+- **Issue #1013** (closed): Use one UVLO release measurement for startup and brownout recovery
+- **Issue #1015** (closed): Share the standalone UVLO print order with its log parser
+- **Issue #1012** (closed): Let the DRC deck control read the runner’s report directly
+
 ### 2026-12-16
+
+- **PR #1009**: refactor(sim): give each UVLO startup measurement one name
+- **PR #996**: refactor(sim): tie the UVLO brownout recovery window to the transient stop
+- **PR #1004**: fix(sim): derive oxide waveform maxima from manifest lets
+- **PR #1008**: refactor(sim): share the UVLO stuck-rail hold timing
+- **PR #1005**: refactor(sim): share the UVLO startup settled lockout average
+- **PR #1000**: refactor(sim): share the UVLO response stop between deck and analysis
+- **PR #995**: refactor(sim): share the UVLO dead-init settled window start
+- **PR #989**: refactor(sim): give the UVLO brownout hold readings one window
+- **Issue #1007** (closed): Use one name for each startup measurement and its SPICE label
+- **Issue #990** (closed): Share the UVLO brownout stop with the recovery measurement
+- **Issue #1001** (closed): Read oxide-safety waveform expressions from the testbench manifest
+- **Issue #1002** (closed): Share the timing of the three UVLO stuck-rail holds
+- **Issue #999** (closed): Share the settled lockout average across UVLO startup requests
+- **Issue #993** (closed): Use one stop time for the standalone UVLO response waveform and analysis
+- **Issue #991** (closed): Share the UVLO dead-init settled window start
+- **Issue #986** (closed): Share the UVLO brownout hold window across both probes
 
 - **PR #988**: refactor(sim): tie the UVLO dead-init measurement windows to the transient stop
 - **PR #985**: fix(sim): render UVLO sweep decks and snapshot from one DUT read
