@@ -5,9 +5,15 @@ A clean DRC report is only evidence if the deck it was produced with would
 have *flagged* something. This script produces that control: it draws a
 deliberately illegal fixture with ``klt draw`` -- two Metal1 rectangles
 0.05 um apart, against gf180mcu's 0.23 um ``metal1.space.1`` minimum -- runs
-the **same** ``layout/drc/run_drc.py`` entry point and the **same**
-``gf180mcu`` deck the block's own report was produced with, and asserts the
-expected rule fires.
+the **same** deck through the **same** ``layout/drc/run_drc.py`` run the
+block's own report was produced with, and asserts the expected rule fires.
+
+The run is shared, not re-invoked: the control calls ``run_drc.run_drc`` --
+the function the runner's own CLI entry point calls -- with the ``klt`` it
+resolved for the draw, and grades the record that function returns once the
+report is stored (issue #1012). The DRC leg therefore cannot run a different
+``klt`` than the draw did, and the verdict cannot depend on the runner's
+summary wording or on re-reading a report path scraped from stdout.
 
 ``klt draw`` is the documented way to build such a fixture (``docs/cli/draw.md``:
 "so a DRC flow's negative case (a known-bad fixture that must come back
@@ -32,20 +38,21 @@ tool/PDK prerequisite is missing) -- a 1 invalidates the sibling
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import control_verdict  # noqa: E402
 import klt_env  # noqa: E402
 import klt_report  # noqa: E402
+import run_drc  # noqa: E402
+import signoff_store  # noqa: E402
 
 BUILD_DIR = REPO_ROOT / "layout" / "build"
 FIXTURE_GDS = BUILD_DIR / "drc-negative-control.gds"
-RUN_DRC = REPO_ROOT / "layout" / "drc" / "run_drc.py"
 FIXTURE_NAME = "deck-negative-control"
 
 #: Metal1 (34/0), two rectangles 0.05 um apart. gf180mcu's metal1.space.1
@@ -77,25 +84,15 @@ def main() -> int:
     except klt_report.KltRunError:
         return 1
 
-    drc = subprocess.run(
-        [sys.executable, str(RUN_DRC), str(FIXTURE_GDS), "--fixture", FIXTURE_NAME,
-         "--store-envelope"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    print(drc.stdout, end="")
-    if drc.returncode != 0:
-        print(drc.stderr, file=sys.stderr)
+    try:
+        signoff_store.preflight_or_exit(REPO_ROOT)
+        record = run_drc.run_drc(
+            klt, FIXTURE_GDS, fixture=FIXTURE_NAME, store_envelope=True
+        )
+    except (klt_report.KltRunError, SystemExit):
         return 1
 
-    report_line = next(
-        line for line in drc.stdout.splitlines() if line.startswith("report (json)")
-    )
-    report_path = REPO_ROOT / report_line.split(":", 1)[1].strip()
-    payload = json.loads(report_path.read_text())
-
+    payload = record.payload
     failures = []
     if payload["status"] != "violations":
         failures.append(f"expected status 'violations', got {payload['status']!r}")

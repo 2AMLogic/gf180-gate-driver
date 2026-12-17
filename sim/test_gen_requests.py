@@ -799,6 +799,27 @@ ramp and the three dead-init runs the JSON name and the SPICE label move
 together, nothing else in the four requests changes, and the other twelve
 requests keep their bytes.
 
+Issue #1013 gave the startup grid's graded release crossing one definition.
+``gen_startup_requests.py`` typed it twice -- ``ramp_slow()``'s
+``release_v`` for the two slow ramps and ``brownout()``'s ``rerelease_v``
+for the re-ramp, the same card, unit, ``uvlo`` spec row and release floor,
+the re-release alone starting its search after the 1.5 V hold -- so an edit
+to one copy and a regeneration left the other grading a different crossing
+with every test green, the byte comparison holding each request to what its
+generator writes today, while the plan grades the one release level on every
+power-on ramp and re-ramp alike. Both rows are ``_release_crossing()`` now,
+each caller passing its own row name and the brown-out its time gate.
+``StartupReleaseCrossingsShareOneDefinition`` reads the parity off the
+committed three -- the same card and grade, differing only in the label and
+the re-release's ``TD=110u`` -- and regenerates in a sandbox with the
+crossing taken at the second falling edge: the release row of both slow
+ramps and the re-release row of the brown-out move in ``FALL=`` alone, the
+re-release keeping its gate, the slow ramps' ``assert_v`` row and everything
+else in the three requests keep their bytes, and the other thirteen requests
+keep their bytes. The edge being typed inside the shared builder, there is
+no name to rebind: the edit is the issue's own, the first ``FALL=1`` in the
+sandbox script changed by value.
+
 Issue #1014 did the same for the two oxide-safety peaks, the last waveform
 operands #1001 left typed out: ``level-shifter-oxide-safety-postlayout/klt/
 gen_requests.py`` spelled ``v(x1_na)`` and ``v(x1_nb)`` inside the
@@ -4136,6 +4157,200 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
         self.assertEqual(moved, len(self.CARRYING))
 
 
+class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
+    """The slow ramps' release and the brown-out's re-release are one card.
+
+    Issue #1013: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
+    the graded release crossing twice -- ``ramp_slow()``'s ``release_v`` for
+    the two slow ramps and ``brownout()``'s ``rerelease_v`` for the re-ramp,
+    the same ``FIND v(VDD_DRV) WHEN v(lockout)=<level>`` card with the same
+    unit, ``uvlo`` spec row and release floor, the re-release alone gated to
+    start after the 1.5 V hold -- and the byte comparison above holds each
+    request to what its generator writes today, so an edit to one copy and a
+    regeneration left the other grading a different crossing with every test
+    green, while the plan (README "Gate 3", item 1) grades the one release
+    level on every power-on ramp and re-ramp alike. Both rows are
+    ``_release_crossing()`` now: the card and its grade are stated once, each
+    caller passing its own row name and the brown-out its time gate.
+
+    On the pattern of #986's and #1007's classes: the parity off the
+    committed requests, which survives a deliberate re-pin, and the issue's
+    own edit in a sandbox, which the bytes cannot show. The slow ramps'
+    report-only ``assert_v`` crossing bounds the pre-assert interval and
+    stays ``ramp_slow()``'s own row; the fast ramps grade the settled end
+    state instead and carry no release row.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    SLOW = "request-startup-ramp-slow.json"
+    HARNESS = "request-startup-ramp-harness.json"
+    RAMPS = (SLOW, HARNESS)
+    BROWNOUT = "request-startup-brownout.json"
+    CARRYING = RAMPS + (BROWNOUT,)
+    RELEASE = "release_v"
+    RERELEASE = "rerelease_v"
+    # The brown-out's time gate: the search starts at the re-ramp, past the
+    # 1.5 V hold, so the crossing found is not the power-on's own release.
+    GATE = "TD=110u"
+    # The edit is the issue's own: the crossing's edge, the first falling
+    # crossing -> the second.
+    COMMITTED_EDGE = "FALL=1"
+    PATCHED_EDGE = "FALL=2"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.levels = _load_harness_uvlo_levels()
+        cls.limits = _load_harness_uvlo_limits()
+
+    def _release_rows(self) -> dict[tuple[str, str], dict]:
+        """The committed release rows, by (request, row name), off the
+        twelve startup requests -- having checked which of them carry one:
+        exactly one row in each of the two slow ramps and the brown-out, and
+        none anywhere else."""
+        requests = {
+            path.name: json.loads(path.read_text())
+            for path in sorted(STARTUP_KLT.glob("request-startup-*.json"))
+        }
+        self.assertEqual(len(requests), 12)
+        rows = {
+            (request, row["name"]): row
+            for request, req in requests.items()
+            for row in req["measurements"]
+            if row["name"] in (self.RELEASE, self.RERELEASE)
+        }
+        self.assertEqual(
+            sorted(rows),
+            [
+                (self.BROWNOUT, self.RERELEASE),
+                (self.HARNESS, self.RELEASE),
+                (self.SLOW, self.RELEASE),
+            ],
+        )
+        return rows
+
+    def _one_definition(self, row: dict) -> dict:
+        """A release row without what is its own -- the row's name, which is
+        its label, and the time gate -- leaving the card and the grade the
+        three rows must share."""
+        shared = {key: value for key, value in row.items() if key != "name"}
+        shared["spice"] = re.sub(
+            r" TD=\S+",
+            "",
+            row["spice"].replace(f".meas tran {row['name']} ", "", 1),
+        )
+        return shared
+
+    def test_the_release_crossings_are_one_definition(self) -> None:
+        """Off the committed files: the two slow ramps carry exactly one
+        ``release_v`` row each, the brown-out exactly one ``rerelease_v``
+        row, and no other startup stimulus carries either. The three rows
+        are the same card and the same grade -- the graded release crossing
+        of the plan's item 1: ``VDD_DRV`` where ``lockout`` falls through
+        the harness's fixed level, in volts, on the ``uvlo`` row, minimum
+        limit at the falling-trip floor -- differing only in the label and
+        in the time gate, which the re-release alone carries."""
+        rows = self._release_rows()
+        gates = {
+            key: re.findall(r" TD=\S+", row["spice"])
+            for key, row in rows.items()
+        }
+        self.assertEqual(
+            gates,
+            {
+                (self.SLOW, self.RELEASE): [],
+                (self.HARNESS, self.RELEASE): [],
+                (self.BROWNOUT, self.RERELEASE): [f" {self.GATE}"],
+            },
+        )
+        reference = self._one_definition(rows[(self.SLOW, self.RELEASE)])
+        for key, row in rows.items():
+            with self.subTest(request=key[0]):
+                self.assertEqual(self._one_definition(row), reference)
+        self.assertEqual(
+            reference,
+            {
+                "unit": "V",
+                "spec_row": "uvlo",
+                "spice": (
+                    "FIND v(VDD_DRV) WHEN v(lockout)="
+                    f"{self.levels.LOCKOUT_LEVEL_V:g} {self.COMMITTED_EDGE}"
+                ),
+                "limits": {"min": self.limits.FALLING_RANGE[0]},
+            },
+        )
+
+    def test_a_single_crossing_edit_moves_all_three_release_rows(self) -> None:
+        """The generator, run once with the release crossing taken at the
+        second falling edge: the release row of both slow ramps and the
+        re-release row of the brown-out move in ``FALL=`` alone -- the
+        re-release keeping its time gate -- and nothing else in the three
+        requests does; the slow ramps' ``assert_v`` crossing keeps its row;
+        the other thirteen requests keep their committed bytes.
+
+        The edge is typed inside the shared builder, so there is no module
+        name to rebind the way #943's and #972's edits do: the edit is the
+        issue's own, applied by value -- the first ``FALL=1`` in the sandbox
+        script, the shared definition's and the only one. On the two typed
+        cards that first one is the slow ramp's, and the brown-out's
+        re-release stays on the first crossing."""
+
+        occurrences = []
+
+        def take_second_edge(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            occurrences.append(source.count(self.COMMITTED_EDGE))
+            script.write_text(
+                source.replace(self.COMMITTED_EDGE, self.PATCHED_EDGE, 1)
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, take_second_edge)
+        written = sorted(
+            path.relative_to(tmp).as_posix()
+            for path in (tmp / self.DIRECTORY).rglob("request-*.json")
+        )
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        moved = 0
+        for rel in written:
+            with self.subTest(request=rel):
+                regenerated = (tmp / rel).read_bytes()
+                committed = (SIM / rel).read_bytes()
+                name = pathlib.Path(rel).name
+                if name not in self.CARRYING:
+                    self.assertEqual(regenerated, committed)
+                    continue
+                moved += 1
+                request = json.loads(regenerated)
+                before = json.loads(committed)
+                if name == self.BROWNOUT:
+                    crossing = self.RERELEASE
+                else:
+                    crossing = self.RELEASE
+                expected_measurements = [
+                    {
+                        **row,
+                        "spice": row["spice"].replace(
+                            self.COMMITTED_EDGE, self.PATCHED_EDGE
+                        ),
+                    }
+                    if row["name"] == crossing
+                    else row
+                    for row in before["measurements"]
+                ]
+                self.assertEqual(
+                    request["measurements"], expected_measurements
+                )
+                self.assertEqual(
+                    {**request, "measurements": before["measurements"]}, before
+                )
+        self.assertEqual(moved, len(self.CARRYING))
+        # The edit landed in the shared definition: its edge is the one the
+        # script states, so no second typed copy could sit in front of it
+        # and take the edit.
+        self.assertEqual(occurrences, [1])
+
+
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
     """The DR-0001 figures in a UVLO record come from the script's own block.
 
@@ -4776,6 +4991,200 @@ class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):
                 committed = render(self.dut)
                 self.assertEqual(committed.count(self.dut), 1)
                 self.assertEqual(render(other), committed.replace(self.dut, other))
+
+
+class UvloPrintOrderIsSharedWithTheLogParser(unittest.TestCase):
+    """The standalone UVLO decks' ``print`` blocks and their parser share one
+    definition of each block's vectors.
+
+    Issue #1015: ``_hysteresis_deck`` and ``_response_deck`` typed their three
+    ``print`` commands by hand while ``extract_hysteresis`` and
+    ``extract_response`` repeated the same three orders as whole
+    ``_merged_series`` lookup keys and then took the voltages they needed out
+    of each row by position (``r[1]``, ``r[3]``). Reordering a block for
+    diagnostics therefore took a matching lookup-key and index edit, and a
+    missed one reached the standalone campaign as a ``KeyError`` when it
+    extracted the live corner output.
+
+    Each block's vectors are now one tuple -- ``HYSTERESIS_RAMP_VECTORS``,
+    ``HYSTERESIS_STATE_VECTORS``, ``RESPONSE_VECTORS`` -- and the deck renders
+    its command from it while the parser derives the lookup header from the
+    same tuple (ngspice's leading ``time`` column, then the vectors lowercased)
+    and reads the columns it needs by name through ``script_helpers.column``.
+
+    What stands: the default decks still stage the print bytes they always
+    did, and the committed evidence still parses -- across the fifteen
+    committed corner logs the ``Index`` headers are exactly the three the
+    tuples derive, and re-extracting each paginated log reproduces its row of
+    the newest committed record's table (today ``20260826-013053-6299c36.md``).
+    The behavioural half is what those bytes cannot show: with each tuple
+    reversed, each deck's print commands move and nothing else in the deck
+    does, and a log printed in the new order -- refused with a ``KeyError``
+    at the committed order -- measures exactly what the committed log does.
+    """
+
+    PRINTS = {
+        "hysteresis": (
+            "print v(VDD_DRV) v(ndiv) v(nref)\n"
+            "print v(lockout) v(uvlo_ok) v(OUT)\n"
+        ),
+        "response": "print v(VDD_DRV) v(lockout) v(OUT)\n",
+    }
+    REVERSED_PRINTS = {
+        "hysteresis": (
+            "print v(nref) v(ndiv) v(VDD_DRV)\n"
+            "print v(OUT) v(uvlo_ok) v(lockout)\n"
+        ),
+        "response": "print v(OUT) v(lockout) v(VDD_DRV)\n",
+    }
+    BLOCKS = ("HYSTERESIS_RAMP_VECTORS", "HYSTERESIS_STATE_VECTORS", "RESPONSE_VECTORS")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.script = _load_run_uvlo_trip()
+        cls.dut = _committed_uvlo_dut()
+
+    def _decks(self) -> dict[str, str]:
+        return {
+            "hysteresis": self.script._hysteresis_deck(self.dut),
+            "response": self.script._response_deck(self.dut),
+        }
+
+    @staticmethod
+    def _legs(text: str) -> tuple[str, str]:
+        """A corner log split into the two legs ``_run_point`` concatenated."""
+        hysteresis, _, response = text.partition("\n\n==== response-time (step) deck ====\n")
+        return hysteresis.removeprefix("==== hysteresis (triangle-wave) deck ====\n"), response
+
+    @staticmethod
+    def _committed_table(record: pathlib.Path) -> dict[str, list[str]]:
+        """The record's per-corner table rows: corner id -> its cells."""
+        table = {}
+        for line in record.read_text().splitlines():
+            cells = [cell.strip() for cell in line.split("|")[1:-1]]
+            if cells and cells[0].startswith("`") and cells[0].endswith("`"):
+                table[cells[0].strip("`")] = cells[1:]
+        return table
+
+    def _reprinted(self, log: str, *blocks: tuple[str, ...]) -> str:
+        """``log`` as ngspice prints it once each of its tables' ``print``
+        commands lists its block's vectors in that order: ``time`` stays the
+        leading column, the rest follow the block. A block must name the
+        table's own vectors, or the log is not that block's output."""
+        out: list[str] = []
+        pending = iter(blocks)
+        order: list[int] | None = None
+        for line in log.splitlines():
+            parts = line.split()
+            if parts[:1] == ["Index"]:
+                header = parts[1:]
+                want = ("time", *(f"v({name.lower()})" for name in next(pending)))
+                self.assertEqual(sorted(want), sorted(header))
+                order = [header.index(name) for name in want]
+                out.append("Index   " + "   ".join(want))
+            elif order is not None and parts and parts[0].isdigit():
+                values = parts[1:]
+                out.append(parts[0] + "\t" + "\t".join(values[i] for i in order))
+            else:
+                out.append(line)
+        return "\n".join(out) + "\n"
+
+    def test_default_decks_keep_their_print_bytes(self) -> None:
+        """Each deck still closes its control block with the commands it has
+        always staged -- diagnostic vectors (``ndiv``, ``nref``, ``uvlo_ok``)
+        and the committed spellings included."""
+        for tag, deck in self._decks().items():
+            with self.subTest(deck=tag):
+                tail = self.PRINTS[tag] + "quit\n.endc\n"
+                self.assertTrue(deck.endswith(tail), deck[-len(tail) :])
+
+    def test_the_committed_corner_logs_parse_to_the_committed_record(self) -> None:
+        """The tuples derive the committed logs' headers, and each committed
+        log -- its tables paginated into repeated-header chunks -- still
+        extracts the row its record states."""
+        record = UvloRecordProseRendersTheRatifiedTargets._newest_record()
+        table = self._committed_table(record)
+        logs = sorted((UVLO_RECORDS.parent / "corners" / record.stem).glob("*.log"))
+        self.assertEqual([log.stem for log in logs], sorted(table))
+        headers = set()
+        for log in logs:
+            with self.subTest(corner=log.stem):
+                text = log.read_text()
+                headers.update(
+                    tuple(line.split()[1:])
+                    for line in text.splitlines()
+                    if line.startswith("Index")
+                )
+                hysteresis, response = self._legs(text)
+                trips = self.script.extract_hysteresis(hysteresis)
+                delay = self.script.extract_response(response, trips["falling_v"])["response_s"]
+                self.assertEqual(
+                    [
+                        self.script.fixed(trips["falling_v"]),
+                        self.script.fixed(trips["rising_v"]),
+                        self.script.fixed(trips["hysteresis_v"]),
+                        self.script.fixed(None if delay is None else delay * 1e9, 1),
+                    ],
+                    table[log.stem][:4],
+                )
+        self.assertEqual(
+            headers,
+            {self.script._table_header(getattr(self.script, name)) for name in self.BLOCKS},
+        )
+
+    def test_hysteresis_extraction_still_requires_matching_time_axes(self) -> None:
+        """The check between the two hysteresis blocks reads each block's own
+        ``time`` column: a state table one sample short is still refused."""
+        lines = UvloMeasurementLevelsHaveOneDefinition._hysteresis_log().splitlines()
+        del lines[-1]
+        with self.assertRaisesRegex(RuntimeError, "mismatched time axes"):
+            self.script.extract_hysteresis("\n".join(lines) + "\n")
+
+    def test_reversing_a_block_moves_its_print_commands_and_its_parser_together(self) -> None:
+        """One edit per block: the deck's print commands and the parser's
+        lookup follow the tuple, nothing else in the deck moves, and a log
+        printed in the new order measures what the committed order does."""
+        levels = UvloMeasurementLevelsHaveOneDefinition
+        out_low = _load_harness_uvlo_levels().OUT_LOW_V
+        log, resp_log = levels._hysteresis_log(), levels._response_log()
+        committed = self.script.extract_hysteresis(log)
+        committed_resp = self.script.extract_response(resp_log, committed["falling_v"])
+        reversed_blocks = {
+            name: tuple(reversed(getattr(self.script, name))) for name in self.BLOCKS
+        }
+        moved_log = self._reprinted(
+            log,
+            reversed_blocks["HYSTERESIS_RAMP_VECTORS"],
+            reversed_blocks["HYSTERESIS_STATE_VECTORS"],
+        )
+        moved_resp_log = self._reprinted(resp_log, reversed_blocks["RESPONSE_VECTORS"])
+        # The reordered output is a different table at the committed order.
+        with self.assertRaises(KeyError):
+            self.script.extract_hysteresis(moved_log)
+        with self.assertRaises(KeyError):
+            self.script.extract_response(moved_resp_log, committed["falling_v"])
+
+        committed_decks = self._decks()
+        with mock.patch.multiple(self.script, **reversed_blocks):
+            for tag, deck in self._decks().items():
+                with self.subTest(deck=tag):
+                    self.assertEqual(committed_decks[tag].count(self.PRINTS[tag]), 1)
+                    self.assertEqual(
+                        deck,
+                        committed_decks[tag].replace(
+                            self.PRINTS[tag], self.REVERSED_PRINTS[tag]
+                        ),
+                    )
+            moved = self.script.extract_hysteresis(moved_log)
+            moved_resp = self.script.extract_response(moved_resp_log, moved["falling_v"])
+
+        self.assertEqual(moved, committed)
+        self.assertEqual(moved_resp, committed_resp)
+        self.assertAlmostEqual(
+            moved_resp["response_s"] * 1e9,
+            levels._expected_response_ns(moved["falling_v"], out_low),
+            places=6,
+        )
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
