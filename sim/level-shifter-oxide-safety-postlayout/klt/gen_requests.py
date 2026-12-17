@@ -39,8 +39,9 @@ step running the manifest's own `tran` command):
   * the top-level `measurements[]` are the nine record columns as derived
     expressions over `wave.*` results -- aliases for the reductions, ns
     conversions for the delays, and the two ratios as `wave.hi / wave.drv`
-    and `wave.lo / wave.drv`, graded through `limits` exactly as the harness
-    grades them.
+    and `wave.lo / wave.drv`, each rendered from the manifest's own `let`
+    quotient through the step's sample aliases, graded through `limits`
+    exactly as the harness grades them.
 
 Every bound is read from ../testbench/tb.json's `checks` at generate time
 (not re-typed), so the request and the harness manifest cannot disagree; the
@@ -66,6 +67,10 @@ Each peak wraps the direct `v(node)` probe from one unwindowed `meas tran`
 MAX command. The generator uses `meas_card` to look up that command by
 the column's `measure` alias
 (`na_peak` for `vna_peak` and `nb_peak` for `vnb_peak`, issue #1014).
+The two top-level ratios come from the manifest's named `let` quotients
+(`outhi_ratio` and `outlo_ratio`, issue #1041). Each quotient divides one
+FIND sample by another, matching sample names case-insensitively to render
+`wave.<alias> / wave.<alias>`.
 The process axis and the engine/models/batch/options envelope come
 from sim/harness/klt_request.py (`steps_envelope`, shared with the other
 generators per issue #441), and the sweep grid -- the process set, the
@@ -75,9 +80,10 @@ generator joined in #755) so a grid change is made in
 sim/harness/corners.py alone. sim/test_gen_requests.py pins that this script
 still reproduces its committed request bytes, that the effective limits
 still equal the tb.json checks, that a harness grid edit, a manifest
-transient edit or an edit of the five timing and sample commands moves the
-requests, and that the committed envelopes cover the 60-point grid exactly
-once per DUT.
+transient edit, an edit of the five timing and sample commands or of either
+ratio's `let` quotient moves the requests, that a quotient the request
+cannot restate is refused before a write, and that the committed envelopes
+cover the 60-point grid exactly once per DUT.
 """
 import ast
 import json
@@ -98,24 +104,6 @@ from harness.klt_drive import (  # noqa: E402
 )
 from harness.testbench import effective_limits  # noqa: E402
 
-# The nine record columns, in the tb.json `measure` order the harness
-# records carry: the unit each is reported in (the delay columns are
-# converted to ns at the top level, as the harness's t_plh_ns does), the
-# tb.json `measure` expression each column restates (the pre-conversion
-# names -- the harness multiplies t_plh/t_phl by 1e9 itself), and the
-# derived request expression over `wave.*` results that reproduces it.
-COLUMNS = (
-    ("vgate_thinox_max", "V", "thinox_worst", "wave.vgate_thinox_max"),
-    ("vna_peak", "V", "na_peak", "wave.vna_peak"),
-    ("vnb_peak", "V", "nb_peak", "wave.vnb_peak"),
-    ("vccomp_dev_max", "V", "vccomp_dev", "wave.vccomp_dev_max"),
-    ("vccomp_stack_max", "V", "vccomp_stack", "wave.vccomp_stack_max"),
-    ("t_plh_ns", "ns", "t_plh*1e9", "wave.t_plh * 1e9"),
-    ("t_phl_ns", "ns", "t_phl*1e9", "wave.t_phl * 1e9"),
-    ("vout_hi_ratio", "V/V", "outhi_ratio", "wave.hi / wave.drv"),
-    ("vout_lo_ratio", "V/V", "outlo_ratio", "wave.lo / wave.drv"),
-)
-
 # The `wave` step's five timing and sample cards, in the step's order, as
 # (step name, manifest meas name, kind): the delays keep their names, and
 # the step's hi / lo / drv are the manifest's vout_hi_abs / vout_lo_abs /
@@ -126,6 +114,90 @@ CARDS = (
     ("hi", "vout_hi_abs", "FIND"),
     ("lo", "vout_lo_abs", "FIND"),
     ("drv", "vdrv_now", "FIND"),
+)
+
+
+def let_expression(tb, name):
+    """The expression the manifest's one ``let <name>`` command defines.
+
+    ``analyses`` is the control block the harness renders into every local
+    deck. Exactly one ``let <name>`` must stand in it, with a non-empty
+    expression: the request restates that definition, so with none, with
+    two, or with nothing on the right of the ``=``, nothing would say which
+    formula the request should carry.
+    """
+    expressions = []
+    for command in tb["analyses"]:
+        lhs, _, rhs = command.partition("=")
+        if lhs.lower().split() == ["let", name]:
+            expressions.append(rhs.strip())
+    if len(expressions) != 1:
+        raise SystemExit(
+            f"tb.json analyses must define `let {name}` exactly once, "
+            f"found {len(expressions)}"
+        )
+    if not expressions[0]:
+        raise SystemExit(f"tb.json `let {name}` has an empty expression")
+    return expressions[0]
+
+
+def sample_ratio(tb, name):
+    """The request expression for the manifest's ``let <name>``, a sampled
+    ratio: one of the `wave` step's FIND samples over another, as
+    ``wave.<alias> / wave.<alias>``.
+
+    The harness grades each output ratio as a ``let`` quotient of two
+    ``.meas`` results -- ``outhi_ratio = vout_hi_abs/vdrv_now``,
+    ``outlo_ratio = vout_lo_abs/vdrv_now`` -- and ``measure`` aliases the
+    graded column to that ``let`` by name alone, so the two can agree while
+    the quotient behind the name changes. The request therefore divides the
+    same two samples, each under the name the step samples it as
+    (:data:`CARDS`: ``vout_hi_abs`` is ``hi``, ``vdrv_now`` is ``drv``).
+    Only this shape translates: the definition must stand exactly once
+    (:func:`let_expression`), both operands must be samples the step takes,
+    and nothing else may enter the formula -- any other shape fails
+    generation rather than leave the request dividing something the harness
+    does not.
+    """
+    expression = let_expression(tb, name)
+    numerator, slash, denominator = expression.partition("/")
+    if not slash:
+        raise SystemExit(
+            f"tb.json `let {name}` must be one sample over another, "
+            f"found `{expression}`"
+        )
+    aliases = {label.lower(): step for step, label, kind in CARDS if kind == "FIND"}
+    samples = []
+    for operand in (numerator.strip(), denominator.strip()):
+        alias = aliases.get(operand.lower())
+        if alias is None:
+            raise SystemExit(
+                f"tb.json `let {name}` must be one sample over another: "
+                f"`{operand}` is not a sample the wave step takes "
+                f"({', '.join(aliases)})"
+            )
+        samples.append(f"wave.{alias}")
+    return " / ".join(samples)
+
+
+# The nine record columns, in the tb.json `measure` order the harness
+# records carry: the unit each is reported in (the delay columns are
+# converted to ns at the top level, as the harness's t_plh_ns does), the
+# tb.json `measure` expression each column restates (the pre-conversion
+# names -- the harness multiplies t_plh/t_phl by 1e9 itself), and the
+# derived request expression over `wave.*` results that reproduces it: a
+# typed alias or conversion, or, for the two sampled ratios, the function
+# that renders the manifest's own `let` quotient (:func:`sample_ratio`).
+COLUMNS = (
+    ("vgate_thinox_max", "V", "thinox_worst", "wave.vgate_thinox_max"),
+    ("vna_peak", "V", "na_peak", "wave.vna_peak"),
+    ("vnb_peak", "V", "nb_peak", "wave.vnb_peak"),
+    ("vccomp_dev_max", "V", "vccomp_dev", "wave.vccomp_dev_max"),
+    ("vccomp_stack_max", "V", "vccomp_stack", "wave.vccomp_stack_max"),
+    ("t_plh_ns", "ns", "t_plh*1e9", "wave.t_plh * 1e9"),
+    ("t_phl_ns", "ns", "t_phl*1e9", "wave.t_phl * 1e9"),
+    ("vout_hi_ratio", "V/V", "outhi_ratio", sample_ratio),
+    ("vout_lo_ratio", "V/V", "outlo_ratio", sample_ratio),
 )
 
 def manifest():
@@ -155,23 +227,8 @@ def step_measurements(tb):
     and rendered under the step's names.
     """
 
-    def let_expression(name):
-        expressions = []
-        for command in tb["analyses"]:
-            lhs, _, rhs = command.partition("=")
-            if lhs.lower().split() == ["let", name]:
-                expressions.append(rhs.strip())
-        if len(expressions) != 1:
-            raise SystemExit(
-                f"tb.json analyses must define `let {name}` exactly once, "
-                f"found {len(expressions)}"
-            )
-        if not expressions[0]:
-            raise SystemExit(f"tb.json `let {name}` has an empty expression")
-        return expressions[0]
-
     def waveform_max(name):
-        return f"vecmax({let_expression(name)})"
+        return f"vecmax({let_expression(tb, name)})"
 
     def aggregate_max(column, waveforms):
         """The ``let`` that ``measure`` aliases ``column`` to, translated.
@@ -186,7 +243,7 @@ def step_measurements(tb):
         grade a reduction the local sweep does not.
         """
         name = tb["measure"][column]
-        expression = let_expression(name)
+        expression = let_expression(tb, name)
         maxima = {}
         for command in tb["analyses"]:
             words = command.split()
@@ -281,9 +338,17 @@ def step_measurements(tb):
 
 
 def measurements(tb):
-    """The nine record columns as derived expressions over `wave.*` results."""
+    """The nine record columns as derived expressions over `wave.*` results.
+
+    The two sampled ratios are rendered from the manifest's own ``let``
+    quotients (:func:`sample_ratio`); the other seven are typed aliases and
+    conversions. Every column is settled before the caller writes, so a
+    quotient the request cannot restate refuses generation before a write.
+    """
     out = []
-    for name, unit, _, request_expr in COLUMNS:
+    for name, unit, measure, request_expr in COLUMNS:
+        if callable(request_expr):
+            request_expr = request_expr(tb, measure)
         entry = {"name": name, "unit": unit, "expr": request_expr}
         # The checked bounds come from the manifest itself, never re-typed:
         # vgate_thinox_max / vccomp_dev_max / vout_hi_ratio / vout_lo_ratio
@@ -315,7 +380,8 @@ def request(netlist, tb):
     (issue #781): the manifest of the facet being regenerated, the one the
     harness runs for its local sweep, so the two cannot run for different
     durations. So are the step's five timing and sample cards, through
-    ``meas_card`` (issue #789).
+    ``meas_card`` (issue #789), and the two top-level ratios, through the
+    manifest's ``let`` quotients (:func:`sample_ratio`, issue #1041).
     """
     # One request per DUT holds the whole harness grid (sim/README.md
     # "Two-tier checks"): the tied nominal rail points, then the vdrv 6 V
