@@ -11,6 +11,18 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-18
+
+- **Issue #959** (closed): Compare post-layout drive requests without a second JSON formatter
+- **PR #1142**: test(sim): compare post-layout drive requests parsed in the builder test
+- **Issue #998** (closed): Use one evidence-compatible formatter for device corner IDs
+- **PR #1146**: fix: keep decimal points in device corner IDs and use them in UVLO
+- **Issue #941** (closed): Keep stored-evidence validation in Harness self-test
+- **PR #1144**: ci: drop Lint's duplicate stored-evidence manifest step
+- **Issue #981** (closed): Check UVLO rail and response supply axes in committed requests
+- **PR #1143**: test(sim): assert the UVLO supply axes on the committed requests
+- **PR #965**: chore(loom): resync installed Loom to v0.20.144
+
 ### 2026-12-17
 
 - **PR #1140**: test(sim): reuse one unchanged-DUT sweep in the UVLO campaign tests
