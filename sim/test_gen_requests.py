@@ -1312,6 +1312,22 @@ off the two rail documents, the whole document with its committed axis
 restored, the diagnostic and the empty listing -- stays theirs, and the
 two runs stay in sandboxes of their own.
 
+Issue #981, on the operator's ruling, took the supply-axis check off the
+in-process rendering. ``UvloGeneratorsShareTheTripRequest``'s
+``test_the_supply_axis_still_rides_the_shared_envelope`` built the response
+and the two rail rows in the test process -- through the sign-off generator,
+loaded by path for it -- and compared ``_rendered`` to their committed
+bytes: a second two-space formatter beside ``harness/klt_request.py``'s
+writer, which the isolated CLI test already holds to every committed request
+byte for byte, and a whole-document comparison that passed a supply axis
+added to the response request and its generator together, the test's
+docstring calling both transient rows supply-free while only the trip got an
+absence check. The check now reads the axis order, the nominal and stretch
+points and Sec.3's limits off the two committed rail requests and the
+absence of a supply axis off the committed trip and response requests, and
+the class no longer loads the sign-off generator; the study's trip
+comparison keeps ``_rendered`` (#955).
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -3456,12 +3472,12 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
 
     The committed-byte comparison runs each generator from a sandbox holding
     the harness and its own script alone, which is what refuses a by-path
-    load. This class pins what those bytes cannot show: that every request a
-    generator writes comes from the shared builders, that the committed trip
-    requests are the shared builder over each body, and that the optional
-    supply axis still reaches the requests. The study's own optional axes --
-    its process / temperature overrides and its initial conditions -- are
-    read off the committed startup requests by
+    load. This class pins what those bytes cannot show -- that every request
+    a generator writes comes from the shared builders, and that the committed
+    trip requests are the shared builder over each body -- and reads the
+    optional supply axis off the committed sign-off requests. The study's own
+    optional axes -- its process / temperature overrides and its initial
+    conditions -- are read off the committed startup requests by
     ``StartupDeadInitPairSharesOneRequestDefinition`` (issue #958), not off
     a ``base()`` call built here to agree with one of them.
 
@@ -3476,12 +3492,24 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     ``trip`` in each sandbox's copy of ``harness/klt_uvlo.py`` and reads the
     markers off every request the two CLIs write, which holds each request
     to the shared builders without constraining import style.
+
+    Issue #981, on the operator's ruling, took the supply-axis check off an
+    in-process comparison. It built the response and the two rail rows here
+    through the sign-off generator, loaded by path for it, and compared
+    ``_rendered`` to their committed bytes -- a second two-space formatter
+    beside ``harness/klt_request.py``'s writer, which the isolated CLI test
+    already holds to every committed request byte for byte -- and compared
+    the response request whole, so a supply axis added to it and to its
+    generator together passed. The check now reads the axis order, the
+    nominal and stretch points and Sec.3's limits off the two committed rail
+    requests and the absence of a supply axis off the committed trip and
+    response requests, and the class no longer loads the sign-off generator.
+    The study's trip comparison keeps ``_rendered`` (#955).
     """
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.uvlo = _load_harness_klt_uvlo()
-        cls.gen = _load_uvlo_trip_generator()
         cls.startup = _load_startup_generator()
 
     # The two UVLO generators, relative to sim/, each run in a sandbox whose
@@ -3624,28 +3652,41 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
 
     def test_the_supply_axis_still_rides_the_shared_envelope(self) -> None:
         """The drive-rail rows' tied ``supply_v`` axis lands after the two
-        default axes, where the committed bytes carry it, and the trip and
-        response rows carry none."""
-        stretch = self.gen.rail([6.0], {"min": 6.0, "max": 6.0})
-        self.assertEqual(list(stretch["corners"]), ["process", "temperature_c", "supply_v"])
-        self.assertEqual(stretch["corners"]["supply_v"], {"vsup_drv": [6.0]})
-        for request, name in (
-            (self.gen.response(), "request-response.json"),
-            (
-                self.gen.rail([4.5, 5.0, 5.5], {"min": 4.5, "max": 5.5}),
-                "request-rail-nominal.json",
-            ),
-            (stretch, "request-rail-stretch.json"),
+        default axes in the committed requests, over the nominal points and
+        the stretch point and each graded against Sec.3's own limits; the
+        trip and response rows carry no supply axis.
+
+        Read off the four committed sign-off requests, each as it stands in
+        the working tree. Until #981 the response and the two rail rows were
+        built in this process through the sign-off generator and compared
+        through ``_rendered`` to their committed bytes: a second two-space
+        formatter beside ``harness/klt_request.py``'s writer, which the
+        isolated CLI test already holds to every committed request byte for
+        byte, and a whole-document comparison that passed a supply axis added
+        to the response request and its generator together.
+        """
+        for name, points, limits in (
+            ("request-rail-nominal.json", [4.5, 5.0, 5.5], {"min": 4.5, "max": 5.5}),
+            ("request-rail-stretch.json", [6.0], {"min": 6.0, "max": 6.0}),
         ):
-            self.assertEqual(self._rendered(request), (UVLO_KLT / name).read_bytes(), name)
-        self.assertNotIn("supply_v", self.gen.trip()["corners"])
+            with self.subTest(request=name):
+                request = json.loads((UVLO_KLT / name).read_text())
+                self.assertEqual(
+                    list(request["corners"]), ["process", "temperature_c", "supply_v"]
+                )
+                self.assertEqual(request["corners"]["supply_v"], {"vsup_drv": points})
+                self.assertEqual(request["measurements"][0]["limits"], limits)
+        for name in ("request-trip.json", "request-response.json"):
+            with self.subTest(request=name):
+                request = json.loads((UVLO_KLT / name).read_text())
+                self.assertNotIn("supply_v", request["corners"])
 
 
 class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
     """The drive-rail requests sweep the harness's own ``vdrv`` rail (issue #766).
 
-    ``test_the_supply_axis_still_rides_the_shared_envelope`` renders the two
-    rail requests against the committed bytes, and the byte comparison re-runs
+    ``test_the_supply_axis_still_rides_the_shared_envelope`` reads the supply
+    axis off the two committed rail requests, and the byte comparison re-runs
     the generator -- neither can tell a generator that *reads* the rail
     stimulus off ``harness/corners.py`` from one that restates it. Before
     #766 the generator typed ``[4.5, 5.0, 5.5]`` and ``[6.0]`` out beside the
