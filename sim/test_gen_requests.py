@@ -1343,7 +1343,24 @@ absence check. The check now reads the axis order, the nominal and stretch
 points and Sec.3's limits off the two committed rail requests and the
 absence of a supply axis off the committed trip and response requests, and
 the class no longer loads the sign-off generator; the study's trip
-comparison keeps ``_rendered`` (#955).
+comparison kept ``_rendered`` until #955.
+
+Issue #955, on the operator's ruling, took the study's trip comparison off
+the in-process rendering too.
+``test_every_committed_trip_request_is_the_shared_builder_over_its_body``
+built the study's four trip requests through ``harness.klt_uvlo.trip()`` and
+the study generator's own ``trip_mc0()``, loaded by path for it, and
+compared ``_rendered`` to their committed bytes: the second two-space
+formatter #981 named, and an expectation for the control read off the same
+wrapper that writes its fixture, so the control's Monte Carlo settings moved
+in the wrapper and regenerated passed every test. The test now reads the
+committed documents alone: the study's ``request-trip.json`` against the
+sign-off one byte for byte, the bandgap and PDK-resistor requests, parsed,
+against the sign-off request with their own ``netlist``, and the control
+against it with the PDK-resistor deck, its 600 s capacity wait and the Monte
+Carlo settings recorded for it, typed in the test. The class loads no builder
+or generator, and the isolated CLI test keeps every committed request byte
+for byte.
 
 Issue #956 replaced the #761 class's in-process call-list check with an
 output one, on the operator's ruling, as #871 did the oxide-safety side's.
@@ -3513,11 +3530,12 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     The committed-byte comparison runs each generator from a sandbox holding
     the harness and its own script alone, which is what refuses a by-path
     load. This class pins what those bytes cannot show -- that every request
-    a generator writes comes from the shared builders, and that the committed
-    trip requests are the shared builder over each body -- and reads the
-    optional supply axis off the committed sign-off requests. The study's own
-    optional axes -- its process / temperature overrides and its initial
-    conditions -- are read off the committed startup requests by
+    a generator writes comes from the shared builders, and that the study's
+    trip requests are the sign-off trip request over each earlier
+    candidate's body -- and reads the optional supply axis off the committed
+    sign-off requests. The study's own optional axes -- its process /
+    temperature overrides and its initial conditions -- are read off the
+    committed startup requests by
     ``StartupDeadInitPairSharesOneRequestDefinition`` (issue #958), not off
     a ``base()`` call built here to agree with one of them.
 
@@ -3544,13 +3562,21 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     nominal and stretch points and Sec.3's limits off the two committed rail
     requests and the absence of a supply axis off the committed trip and
     response requests, and the class no longer loads the sign-off generator.
-    The study's trip comparison keeps ``_rendered`` (#955).
-    """
 
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.uvlo = _load_harness_klt_uvlo()
-        cls.startup = _load_startup_generator()
+    Issue #955, on the operator's ruling, took the study's trip comparison
+    off the in-process rendering too. It built the study's four trip requests
+    here -- three through ``harness.klt_uvlo.trip()``, the mc0 control through
+    the study generator's own ``trip_mc0()`` -- and compared ``_rendered`` to
+    their committed bytes: a second two-space formatter beside
+    ``harness/klt_request.py``'s writer, which the isolated CLI test already
+    holds to every committed request byte for byte, and for the control an
+    expectation read off the same wrapper that writes its fixture, so the
+    control's Monte Carlo settings moved in the wrapper and regenerated
+    passed. The comparison now reads the committed documents: the two
+    ``request-trip.json`` files byte for byte, and the bandgap, PDK-resistor
+    and control requests, parsed, against the sign-off request with the
+    differences each is allowed. The class loads no builder or generator.
+    """
 
     # The two UVLO generators, relative to sim/, each run in a sandbox whose
     # ``harness/klt_uvlo.py`` carries the markers; the five requests that
@@ -3572,11 +3598,6 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     )
     BASE_MARKER = "_test_shared_base"
     TRIP_MARKER = "_test_shared_trip"
-
-    @staticmethod
-    def _rendered(request) -> bytes:
-        """A request as its generator writes it: the committed bytes' shape."""
-        return (json.dumps(request, indent=2) + "\n").encode()
 
     @classmethod
     def _mark_builders(
@@ -3614,19 +3635,18 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         the marks off what each CLI writes.
 
         The byte comparison holds the twenty committed requests still, and
-        the builder comparison below holds the trip ones to
-        ``harness.klt_uvlo.trip()`` called in this process -- neither can see
-        whether a CLI reached its request through the shared builders or
-        through a builder of its own that agrees with them today. Each
-        generator runs in its sandbox with the sandbox copy of
-        ``harness/klt_uvlo.py`` wrapping ``base`` and ``trip``, each wrapper
-        stamping a marker drawn for this run into the ``options`` of the
-        request it returns: a generator that keeps the import but builds a
-        request elsewhere leaves the marker off, and one that reaches the
-        builder through a forwarding function carries it. Every written
-        request must carry ``base``'s marker -- ``trip()`` is built on
-        ``base()``, so the five trip requests carry both -- and no other
-        request may carry ``trip``'s.
+        the parity comparison below holds the study's trip requests to the
+        committed sign-off one -- neither can see whether a CLI reached its
+        request through the shared builders or through a builder of its own
+        that agrees with them today. Each generator runs in its sandbox with
+        the sandbox copy of ``harness/klt_uvlo.py`` wrapping ``base`` and
+        ``trip``, each wrapper stamping a marker drawn for this run into the
+        ``options`` of the request it returns: a generator that keeps the
+        import but builds a request elsewhere leaves the marker off, and one
+        that reaches the builder through a forwarding function carries it.
+        Every written request must carry ``base``'s marker -- ``trip()`` is
+        built on ``base()``, so the five trip requests carry both -- and no
+        other request may carry ``trip``'s.
         """
         base_marker, trip_marker = uuid.uuid4().hex, uuid.uuid4().hex
         tracked = _tracked_requests()
@@ -3661,34 +3681,71 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                             + ("trip()" if rel in self.TRIP_REQUESTS else "base() alone"),
                         )
 
-    def test_every_committed_trip_request_is_the_shared_builder_over_its_body(
+    def test_every_committed_trip_request_is_the_signoff_request_over_its_body(
         self,
     ) -> None:
-        """The four ``request-*trip*.json`` beside the startup grid are
-        ``harness.klt_uvlo.trip()`` over each candidate's body, byte for byte
-        (issue #624, now through the shared builder rather than a by-path
-        load), the mc0 control included with its 600 s capacity wait; and the
-        sign-off ``request-trip.json`` is the same bytes as the study's."""
+        """The four ``request-*trip*.json`` beside the startup grid are the
+        sign-off trip request (issue #624), read off the committed documents:
+        the study's ``request-trip.json`` is the sign-off ``request-trip.json``
+        byte for byte; the bandgap and PDK-resistor requests, parsed, are that
+        request with their own ``netlist``; and the mc0 determinism control is
+        the PDK-resistor one under its 600 s capacity wait, the README's
+        reproduce command's ``--wait-for-capacity 600``, with the Monte Carlo
+        settings recorded for it -- the README's "Controls" and the committed
+        envelope's ``environment.monte_carlo`` (issue #555) -- typed here
+        rather than read off the generator's wrapper, so an edit to the
+        control and a regeneration cannot agree with each other. The parsed
+        comparisons distinguish JSON booleans from numbers at every depth
+        and accept equivalent numeric spellings such as 0 and 0.0.
+
+        Until #955 the study's four trip requests were built in this process
+        -- three through ``harness.klt_uvlo.trip()``, the control through the
+        study generator's ``trip_mc0()`` -- and compared through
+        ``_rendered`` to their committed bytes: a second two-space formatter
+        beside ``harness/klt_request.py``'s writer, which the isolated CLI
+        test already holds to every committed request byte for byte, and for
+        the control an expectation from the same wrapper that writes its
+        fixture.
+        """
+        signoff_bytes = (UVLO_KLT / "request-trip.json").read_bytes()
+        self.assertEqual(
+            (STARTUP_KLT / "request-trip.json").read_bytes(), signoff_bytes
+        )
+
+        def json_number(value: str | int) -> tuple[Decimal]:
+            # JSON arrays decode to lists, so only numbers have this tuple tag.
+            return (Decimal(value),)
+
+        parse_request = partial(
+            json.loads, parse_int=json_number, parse_float=json_number
+        )
+        signoff = parse_request(signoff_bytes)
         for name, netlist in (
-            ("request-trip.json", "body-trip.spice"),
             ("request-bandgap-trip.json", "body-bandgap-trip.spice"),
             ("request-bandgap-pdk-r-trip.json", "body-bandgap-pdk-r-trip.spice"),
         ):
+            with self.subTest(request=name):
+                self.assertEqual(
+                    parse_request((STARTUP_KLT / name).read_text()),
+                    {**signoff, "netlist": netlist},
+                )
+        control = STARTUP_KLT / "request-bandgap-pdk-r-trip-mc0.json"
+        with self.subTest(request=control.name):
             self.assertEqual(
-                self._rendered(self.uvlo.trip(netlist)),
-                (STARTUP_KLT / name).read_bytes(),
-                name,
+                parse_request(control.read_text()),
+                {
+                    **signoff,
+                    "netlist": "body-bandgap-pdk-r-trip.spice",
+                    "batch": {**signoff["batch"], "capacity_wait_s": json_number(600)},
+                    "monte_carlo": {
+                        "n": json_number(4),
+                        "seed": json_number(20261122),
+                        "vary": "mismatch",
+                        "seed_scope": "point",
+                        "mismatch_scale": json_number(0),
+                    },
+                },
             )
-        self.assertEqual(
-            self._rendered(
-                self.startup.trip_mc0("body-bandgap-pdk-r-trip.spice")
-            ),
-            (STARTUP_KLT / "request-bandgap-pdk-r-trip-mc0.json").read_bytes(),
-        )
-        self.assertEqual(
-            (UVLO_KLT / "request-trip.json").read_bytes(),
-            (STARTUP_KLT / "request-trip.json").read_bytes(),
-        )
 
     def test_the_supply_axis_still_rides_the_shared_envelope(self) -> None:
         """The drive-rail rows' tied ``supply_v`` axis lands after the two
