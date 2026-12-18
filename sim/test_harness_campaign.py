@@ -54,6 +54,7 @@ from harness import report as harness_report  # noqa: E402
 from harness import runner as harness_runner  # noqa: E402
 from harness import script_helpers  # noqa: E402
 from harness.corners import CORNERS, PvtPoint, Rail  # noqa: E402
+from harness.evidence_lint import parse_corner_id  # noqa: E402
 from harness.montecarlo import CONTROL_SAMPLE, MismatchSample, sample_seed  # noqa: E402
 from harness.pdk import Pdk  # noqa: E402
 from harness.runner import PointResult  # noqa: E402
@@ -2081,6 +2082,64 @@ class RunDeviceMainTests(_PatchedEnvCase):
         self.assertEqual(self._run().code, 0)
 
 
+class DeviceCornerIdTests(unittest.TestCase):
+    """`corners.device_corner_id` mints ids the evidence linter accepts.
+
+    Issue #998. The helper's port from gf180-bandgap (#12) spelled a
+    fractional temperature `27p5c`, but `evidence_lint.parse_corner_id`,
+    which checks every raw corner-log filename, accepts only a decimal point
+    there -- so a device runner sweeping one staged a log the linter rejects,
+    and `run_uvlo_trip.py` carried two hand-built copies of the rule. The
+    helper's temperature field is now the evidence grammar's own, which
+    `PvtPoint.corner_id` already spelled that way; integer temperatures,
+    every committed log among them, are unchanged.
+    """
+
+    def test_integer_temperatures_keep_their_spelling(self):
+        for temp, expected in ((-40.0, "-40c"), (27.0, "27c"), (125.0, "125c")):
+            with self.subTest(temp_c=temp):
+                self.assertEqual(
+                    corners_mod.device_corner_id("typical", temp),
+                    f"typical_{expected}_nosupply",
+                )
+
+    def test_every_committed_nosupply_log_name_is_what_the_helper_mints(self):
+        """The three existing callers' records stay as recorded: each
+        `<process>_<temp>c_nosupply` log is the helper's id for the process
+        section and temperature its own name carries."""
+        tracked = sorted(SIM_DIR.glob("*/corners/*/*_nosupply.log"))
+        self.assertTrue(tracked, "no committed nosupply corner logs found")
+        for path in tracked:
+            stem = path.name[: -len(".log")]
+            process, temp, supply = stem.rsplit("_", 2)
+            with self.subTest(log=stem):
+                self.assertEqual(supply, corners_mod.NO_SUPPLY)
+                self.assertEqual(
+                    corners_mod.device_corner_id(process, float(temp[:-1])), stem
+                )
+
+    def test_a_fractional_temperature_keeps_its_decimal_point_and_parses(self):
+        for temp, expected in ((-27.5, "-27.5c"), (27.5, "27.5c")):
+            with self.subTest(temp_c=temp):
+                cid = corners_mod.device_corner_id("typical", temp)
+                self.assertEqual(cid, f"typical_{expected}_nosupply")
+                self.assertIsNone(parse_corner_id(cid))
+                # ... spelled the way the PVT formatter spells the same field.
+                pvt = PvtPoint(corner=CORNERS["tt"], temp_c=temp, supplies={})
+                self.assertEqual(
+                    pvt.corner_id, corners_mod.device_corner_id("tt", temp)
+                )
+
+    def test_the_supply_argument_still_names_the_supply_field(self):
+        self.assertEqual(
+            corners_mod.device_corner_id("typical", 27.5, "nwell2p97v"),
+            "typical_27.5c_nwell2p97v",
+        )
+        self.assertIsNone(
+            parse_corner_id(corners_mod.device_corner_id("typical", 27.5, "nwell2p97v"))
+        )
+
+
 class RunnerHookSmokeTests(unittest.TestCase):
     """A real runner's `_progress_detail` -- the hook no stub ever reaches.
 
@@ -2116,31 +2175,26 @@ class RunnerHookSmokeTests(unittest.TestCase):
         )
 
 
-class UvloRunnerFreezesOneDutTests(_PatchedEnvCase):
-    """`run_uvlo_trip.py` stages every deck, and its snapshot, from one read.
+class _UvloScratchSweepCase(_PatchedEnvCase):
+    """Shared fixture: the real UVLO runner's `main()` over a scratch DUT.
 
-    Issue #983: the runner rendered its hysteresis and response deck bodies
-    at each of the grid's corners, and every render reread the live
-    `design/netlist/uvlo.spice`; `campaign.run_device_main` then copied that
-    same live file into the record's netlist snapshot after the grid had
-    finished. An edit to the netlist during the sweep could put one circuit
-    in a corner's hysteresis leg, another in its response leg, and a third
-    in the snapshot that is supposed to identify both -- and nothing in the
-    evidence would say so.
-
-    What stands: the runner's real `main()` drives the real
-    `campaign.run_device_main` -- grid loop, corner-log writer and snapshot
-    writer -- over a scratch DUT, stopped at the boundary `_PatchedEnvCase`
-    already stubs (PDK/ngspice discovery, git provenance, the record-id
-    mint, the evidence store). The simulator is a fake that reads each
-    staged deck before "running" it and, once the first leg is staged, edits
-    the DUT the way a concurrent netlist edit would; the two extractors are
-    stubbed too, because the deck a leg stages, not the number it measures,
-    is what is under test. Every deck the sweep stages and the snapshot it
-    freezes must carry the DUT the sweep started from.
+    `UvloRunnerFreezesOneDutTests` (#983) and
+    `UvloCornerIdsComeFromTheSharedFormatterTests` (#998) each stand the
+    runner's real `main()` on the real `campaign.run_device_main` -- grid
+    loop, corner-log writer and snapshot writer -- stopped at the boundary
+    `_PatchedEnvCase` already stubs (PDK/ngspice discovery, git provenance,
+    the record-id mint, the evidence store). The simulator is a fake that
+    reads each staged deck before "running" it and, once `edit_after_leg`
+    decks are staged, edits the DUT the way a concurrent netlist edit would;
+    the two extractors are stubbed too, so every corner measures the same
+    trips. `_sweep` returns the run's exit code, its console output and the
+    decks the fake simulator was handed; the staged corner logs are under
+    `self.stage / "corners" / <record>` and the record body in
+    `self.committed`, as for every `_PatchedEnvCase`.
 
     Loaded by path the way `RunnerHookSmokeTests` loads it: stdlib-only at
-    import, so this stays PDK-free like the rest of the suite.
+    import, so this stays PDK-free like the rest of the suite. A fixture,
+    not a test: no `test_*` method is defined here.
     """
 
     MANIFEST = Path("sim/.evidence/manifests/fake-uvlo/uvlo.json")
@@ -2230,6 +2284,25 @@ class UvloRunnerFreezesOneDutTests(_PatchedEnvCase):
         lines = (line for deck in decks for line in deck.splitlines())
         return {line for line in lines if line.startswith(prefix)}
 
+
+class UvloRunnerFreezesOneDutTests(_UvloScratchSweepCase):
+    """`run_uvlo_trip.py` stages every deck, and its snapshot, from one read.
+
+    Issue #983: the runner rendered its hysteresis and response deck bodies
+    at each of the grid's corners, and every render reread the live
+    `design/netlist/uvlo.spice`; `campaign.run_device_main` then copied that
+    same live file into the record's netlist snapshot after the grid had
+    finished. An edit to the netlist during the sweep could put one circuit
+    in a corner's hysteresis leg, another in its response leg, and a third
+    in the snapshot that is supposed to identify both -- and nothing in the
+    evidence would say so.
+
+    What stands: every deck the sweep stages and the snapshot it freezes
+    carries the DUT the sweep started from. The deck a leg stages, not the
+    number it measures, is what is under test, which is why `_sweep` stubs
+    the two extractors.
+    """
+
     def test_an_edit_after_the_first_leg_reaches_no_deck_nor_the_snapshot(self):
         run = self._sweep(edit_after_leg=1)
         self.assertEqual(run.code, 0, run.out)
@@ -2273,6 +2346,98 @@ class UvloRunnerFreezesOneDutTests(_PatchedEnvCase):
                 self.assertEqual(len(temps), len(self.runner.TEMPS))
                 libs = self._cards(decks, ".lib ")
                 self.assertEqual(len(libs), len(self.runner.SECTIONS))
+
+
+class UvloCornerIdsComeFromTheSharedFormatterTests(_UvloScratchSweepCase):
+    """The sweep's corner-log ids and Markdown row labels are one rule's.
+
+    Issue #998. `run_uvlo_trip.py` kept two hand-built copies of the
+    corner-id rule in sync -- `_run_point`'s, which names the log file and
+    the progress line through `campaign.run_device_main`, and
+    `build_record`'s, the per-corner table's row label -- and could not take
+    them from `corners.device_corner_id`, whose `27p5c` spelling of a
+    fractional temperature `evidence_lint.parse_corner_id` rejects on a raw
+    log filename. The helper now keeps the decimal point the evidence
+    grammar and the PVT formatter already use, and the sweep takes both ids
+    from it, as the FET, low-side switch and Ron·W runners do.
+
+    What stands: the default grid still stages the committed record's
+    fifteen log names; a fractional temperature -- one negative, one
+    positive -- stages logs the evidence parser accepts; at either kind of
+    temperature the log name, the progress line and the Markdown row are
+    spelled the same; and both ids are the shared formatter's, asked for the
+    sweep's own `(section, temperature)`.
+    """
+
+    #: The committed record's raw per-corner logs -- append-only evidence,
+    #: so the fifteen names the default grid keeps staging.
+    COMMITTED_LOGS = SIM_DIR / "uvlo-trip-verification" / "corners" / "20260826-013053-6299c36"
+
+    FRACTIONAL_TEMPS = [-27.5, 27.5, 125.0]
+
+    def _log_names(self):
+        """The staged corner logs' filenames, sorted."""
+        corners = self.stage / "corners" / self.RECORD
+        return sorted(path.name for path in corners.glob("*.log"))
+
+    def _sweep_fractional(self):
+        self._patch(((self.runner, "TEMPS", self.FRACTIONAL_TEMPS),))
+        run = self._sweep()
+        self.assertEqual(run.code, 0, run.out)
+        return run
+
+    def test_the_default_grid_stages_the_log_names_of_the_committed_record(self):
+        run = self._sweep()
+        self.assertEqual(run.code, 0, run.out)
+        committed = sorted(path.name for path in self.COMMITTED_LOGS.glob("*.log"))
+        self.assertEqual(len(committed), 15)
+        self.assertEqual(self._log_names(), committed)
+
+    def test_a_fractional_temperature_stages_logs_the_evidence_parser_accepts(self):
+        self._sweep_fractional()
+        names = self._log_names()
+        self.assertIn("typical_-27.5c_nosupply.log", names)
+        self.assertIn("typical_27.5c_nosupply.log", names)
+        self.assertEqual(
+            len(names), len(self.runner.SECTIONS) * len(self.FRACTIONAL_TEMPS)
+        )
+        for name in names:
+            with self.subTest(log=name):
+                self.assertIsNone(parse_corner_id(name[: -len(".log")]))
+
+    def test_each_log_name_labels_its_progress_line_and_markdown_row(self):
+        run = self._sweep_fractional()
+        self.assertEqual(len(self.committed), 1)
+        body = self.committed[0]["record_text"]
+        for name in self._log_names():
+            cid = name[: -len(".log")]
+            with self.subTest(corner=cid):
+                self.assertIn(
+                    f"  {cid}: falling=3.6000 rising=3.9000 hyst=0.3000 "
+                    "response=150.0ns\n",
+                    run.out,
+                )
+                self.assertEqual(body.count(f"| `{cid}` |"), 1)
+
+    def test_the_log_id_and_the_row_label_both_come_from_the_shared_formatter(self):
+        calls = []
+        shared = self.runner.device_corner_id
+
+        def spy(section, temp_c, supply="nosupply"):
+            calls.append((section, temp_c, supply))
+            return shared(section, temp_c, supply)
+
+        self._patch(((self.runner, "device_corner_id", spy),))
+        run = self._sweep()
+        self.assertEqual(run.code, 0, run.out)
+        # One call names the log (hence the progress line), one the row.
+        expected = [
+            (section, temp, "nosupply")
+            for section in self.runner.SECTIONS
+            for temp in self.runner.TEMPS
+            for _ in range(2)
+        ]
+        self.assertEqual(sorted(calls), sorted(expected))
 
 
 class CliDisclosureTests(_PatchedEnvCase):
