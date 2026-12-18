@@ -3668,7 +3668,9 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         settings recorded for it -- the README's "Controls" and the committed
         envelope's ``environment.monte_carlo`` (issue #555) -- typed here
         rather than read off the generator's wrapper, so an edit to the
-        control and a regeneration cannot agree with each other.
+        control and a regeneration cannot agree with each other. The parsed
+        comparisons distinguish JSON booleans from numbers at every depth
+        and accept equivalent numeric spellings such as 0 and 0.0.
 
         Until #955 the study's four trip requests were built in this process
         -- three through ``harness.klt_uvlo.trip()``, the control through the
@@ -3683,30 +3685,38 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         self.assertEqual(
             (STARTUP_KLT / "request-trip.json").read_bytes(), signoff_bytes
         )
-        signoff = json.loads(signoff_bytes)
+
+        def json_number(value: str | int) -> tuple[Decimal]:
+            # JSON arrays decode to lists, so only numbers have this tuple tag.
+            return (Decimal(value),)
+
+        parse_request = partial(
+            json.loads, parse_int=json_number, parse_float=json_number
+        )
+        signoff = parse_request(signoff_bytes)
         for name, netlist in (
             ("request-bandgap-trip.json", "body-bandgap-trip.spice"),
             ("request-bandgap-pdk-r-trip.json", "body-bandgap-pdk-r-trip.spice"),
         ):
             with self.subTest(request=name):
                 self.assertEqual(
-                    json.loads((STARTUP_KLT / name).read_text()),
+                    parse_request((STARTUP_KLT / name).read_text()),
                     {**signoff, "netlist": netlist},
                 )
         control = STARTUP_KLT / "request-bandgap-pdk-r-trip-mc0.json"
         with self.subTest(request=control.name):
             self.assertEqual(
-                json.loads(control.read_text()),
+                parse_request(control.read_text()),
                 {
                     **signoff,
                     "netlist": "body-bandgap-pdk-r-trip.spice",
-                    "batch": {**signoff["batch"], "capacity_wait_s": 600},
+                    "batch": {**signoff["batch"], "capacity_wait_s": json_number(600)},
                     "monte_carlo": {
-                        "n": 4,
-                        "seed": 20261122,
+                        "n": json_number(4),
+                        "seed": json_number(20261122),
                         "vary": "mismatch",
                         "seed_scope": "point",
-                        "mismatch_scale": 0,
+                        "mismatch_scale": json_number(0),
                     },
                 },
             )
