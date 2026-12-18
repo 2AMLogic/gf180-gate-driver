@@ -133,7 +133,11 @@ class edits a sandbox manifest's stop time, regenerates, and reads ``analysis``
 back off the requests -- one with-uvlo facet's edit against the other
 post-layout bench's committed bytes through the #686 class's single-facet run,
 since #942, and every drive request and the attribution controls through the
-#784 class's combined runs, since #913 and #925.
+#784 class's combined runs, since #913 and #925. The class's own in-process
+check of the shared parser -- the two builders called directly under a
+patched ``transient_analysis``, their call list held exactly -- went with
+#956, which reads the parser's mark off the 17 requests the combined run
+emits instead.
 ``GeneratorsRejectMalformedTransientCommands`` checks missing, bare, and
 duplicate ``tran`` commands across the drive and oxide-safety CLIs.
 
@@ -1340,6 +1344,28 @@ points and Sec.3's limits off the two committed rail requests and the
 absence of a supply axis off the committed trip and response requests, and
 the class no longer loads the sign-off generator; the study's trip
 comparison keeps ``_rendered`` (#955).
+
+Issue #956 replaced the #761 class's in-process call-list check with an
+output one, on the operator's ruling, as #871 did the oxide-safety side's.
+``DriveRequestsFollowTheManifestTransientCommand`` patched
+``transient_analysis``, called the post-layout and the schematic builder
+directly, held the two to calling the parser exactly twice, each with its
+own manifest, and the parser to leaving a ``let`` and a ``meas`` line out
+of ``analysis``. The writer that serializes the post-layout builder's
+result never ran under the patch and no emitted request was read for it,
+so a writer that replaced that ``analysis`` with the same object assembled
+off the manifest passed every test.
+``DriveRequestsFollowTheManifestUvloProbes``'s combined run now wraps
+``transient_analysis`` in the sandbox's ``harness/klt_drive.py`` -- the
+wrapper calls the real parser and adds a test-only field to what it
+returns -- beside its three manifest edits, and holds all 17 requests'
+``analysis`` to the moved command under that field; a harmless ``let``
+command put first in each edited manifest keeps the check that the local
+grading lines stay out of it. The class went, its facet names onto
+``DriveTransientEdit``, which the #784 class stands on and
+``GeneratorsRejectMalformedTransientCommands`` reads as it already read
+``COMMITTED``. The malformed-command refusals, the committed-byte
+comparison and the attribution controls check are as they were.
 
 Issue #1043, on the operator's ruling, ran the measurement renames once
 per generator and stood them on that comparison too. The falling-trip
@@ -6797,26 +6823,48 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
 
 class DriveTransientEdit:
     """The drive manifests' transient edit (#761), one definition for the
-    three classes that apply it.
+    classes that apply it.
 
     ``COMMITTED`` is the one ``tran`` line the three drive manifests carry
     and ``MOVED`` the ``analysis`` their requests hold once ``_lengthen``
     has swapped it, through ``_restated`` -- ``EditedManifestSandbox``'s,
     which every class standing here stands on too -- a restatement that
     insists on finding that line exactly once: the sweep's stop time,
-    700 ns -> 800 ns. ``GeneratorsRejectMalformedTransientCommands`` (#938)
-    reads ``COMMITTED`` off the #761 class for the drive manifests it
-    restates. Since #942 ``PostlayoutDriveGeneratorsReadTheirManifests``
-    applies the same lengthening in its single-facet run, beside the #686
-    taper-bound edit; that class precedes the #761 class in this file, so
-    it cannot borrow the edit by aliasing the later class's attributes, as
+    700 ns -> 800 ns. ``SCHEMATIC``, ``DRIVE``, ``UVLO`` and ``GENERATORS``
+    name the three drive facets and, for each, the generators that read its
+    manifest into a request, so the classes that launch or restate them
+    cannot disagree about which CLI reads which manifest.
+    ``GeneratorsRejectMalformedTransientCommands`` (#938) reads ``COMMITTED``
+    and ``GENERATORS`` off here for the drive manifests it restates. Since
+    #942 ``PostlayoutDriveGeneratorsReadTheirManifests`` applies the same
+    lengthening in its single-facet run, beside the #686 taper-bound edit;
+    that class preceded the #761 class in this file, so it could not borrow
+    the edit by aliasing the later class's attributes, which
     ``DriveRequestsFollowTheManifestUvloProbes`` did until #946 stood it
-    here as well. A fixture, not a test: no ``test_*`` method is defined
-    here.
+    here as well. The facet names were that #761 class's,
+    ``DriveRequestsFollowTheManifestTransientCommand``, until #956 retired
+    the class: its one test called the two builders in process under a
+    patched ``transient_analysis`` and read their call list, where the #784
+    class's combined run now wraps the parser in its sandbox and reads its
+    mark off all 17 emitted requests. A fixture, not a test: no ``test_*``
+    method is defined here.
     """
 
     COMMITTED = "tran 0.1n 700n"
     MOVED = {"kind": "tran", "args": "0.1n 800n"}
+    SCHEMATIC = "gate-driver-core-drive-with-uvlo"
+    DRIVE = "gate-driver-core-drive-postlayout"
+    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
+    #: Each facet's generators, relative to sim/: the builders that read the
+    #: facet's manifest into a request.
+    GENERATORS = {
+        SCHEMATIC: (
+            "gate-driver-core-drive-with-uvlo/klt/gen_requests.py",
+            "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py",
+        ),
+        DRIVE: ("gate-driver-core-drive-postlayout/klt/gen_requests.py",),
+        UVLO: ("gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",),
+    }
 
     def _lengthen(self, tb) -> None:
         """The edit: the sweep's stop time, 700 ns -> 800 ns."""
@@ -8665,87 +8713,6 @@ print(json.dumps(report.evaluate_checks(
             )
 
 
-class DriveRequestsFollowTheManifestTransientCommand(
-    DriveTransientEdit, EditedManifestSandbox
-):
-    """The drive requests run the ``tran`` command their manifest runs (#761).
-
-    The classes above read every bound and sweep axis of a drive request back
-    to its manifest or to the harness, but the transient command itself --
-    the one ``analyses`` entry the harness simulates -- was typed out as
-    ``"0.1n 700n"`` in both drive builders until #761, so a facet that
-    lengthened its local sweep went on submitting 700 ns requests and no
-    comparison could see it. ``harness/klt_drive.py`` now translates the
-    single ``tran`` command of each builder's own manifest into the request's
-    ``analysis``, so the manifest-edit classes edit a sandbox manifest,
-    regenerate, and read ``analysis`` back off the requests: one facet's
-    edit against the other post-layout bench's committed bytes, since #942,
-    in ``PostlayoutDriveGeneratorsReadTheirManifests``'s single-facet run
-    beside the taper-bound edit; over every drive request, since #925, in
-    ``DriveRequestsFollowTheManifestUvloProbes``'s combined run beside the
-    probe edit and, since #932, the schematic manifest's source-current
-    bound edit. The edit itself -- ``COMMITTED``, ``MOVED`` and ``_lengthen``
-    -- is ``DriveTransientEdit``'s, which this class, the #686 class and,
-    since #946, the #784 class stand on; what stays here is the in-process
-    check of the shared helper and ``COMMITTED``, the line the refusals
-    restate each drive manifest from --
-    ``GeneratorsRejectMalformedTransientCommands``'s since #938.
-    """
-
-    SCHEMATIC = "gate-driver-core-drive-with-uvlo"
-    DRIVE = "gate-driver-core-drive-postlayout"
-    UVLO = "gate-driver-core-drive-with-uvlo-postlayout"
-    #: Each facet's generators, relative to sim/: the builders that read the
-    #: facet's manifest into a request.
-    GENERATORS = {
-        SCHEMATIC: (
-            "gate-driver-core-drive-with-uvlo/klt/gen_requests.py",
-            "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py",
-        ),
-        DRIVE: ("gate-driver-core-drive-postlayout/klt/gen_requests.py",),
-        UVLO: ("gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",),
-    }
-
-    def test_both_drive_paths_translate_the_command_with_the_shared_helper(self) -> None:
-        sys.path.insert(0, str(SIM))  # sim/, for the harness package
-        from harness import klt_drive
-
-        # Both drive paths are the harness builder's own (issues #760 and
-        # #778): the CLIs bind ``write_requests`` / ``schematic_request``, and
-        # the request each writes goes through this module's
-        # ``transient_analysis`` -- patched here and read back off the
-        # analysis -- so one parser validates both paths.
-        patched = {"kind": "tran", "args": "patched"}
-        drive_tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
-        schematic_tb = klt_drive.manifest(SIM / self.SCHEMATIC / "klt")
-        with mock.patch.object(
-            klt_drive, "transient_analysis", return_value=patched
-        ) as translate:
-            postlayout = klt_drive.request("body.spice", drive_tb, False)
-            schematic = klt_drive.schematic_request(
-                schematic_tb, ["tt"], [27.0], [3.3], [5.0], "nominal"
-            )
-        self.assertEqual(postlayout["analysis"], patched)
-        self.assertEqual(schematic["analysis"], patched)
-        self.assertEqual(
-            translate.call_args_list, [mock.call(drive_tb), mock.call(schematic_tb)]
-        )
-        # the grading lines around the command stay with the local harness
-        self.assertEqual(
-            klt_drive.transient_analysis(
-                {
-                    "name": "sandbox",
-                    "analyses": [
-                        "let a = 1",
-                        "tran 0.05n 1u",
-                        "meas tran m FIND v(a) AT=1n",
-                    ],
-                }
-            ),
-            {"kind": "tran", "args": "0.05n 1u"},
-        )
-
-
 class OxideTransientEdit:
     """The oxide-safety manifest's transient edit (#781), one definition for
     the classes that apply it.
@@ -8792,7 +8759,7 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
         stages the facet's generators alone, the tuple the case launches
         (issue #1126).
         """
-        drive = DriveRequestsFollowTheManifestTransientCommand
+        drive = DriveTransientEdit
         oxide = OxideTransientEdit
         facets = [
             (slug, drive.COMMITTED, scripts)
@@ -8852,17 +8819,39 @@ class DriveRequestsFollowTheManifestUvloProbes(
     probes on its own, and since #932 the schematic manifest's
     source-current bounds are tightened in that sandbox too, each read back
     for its graded rows as well. Since #946 the class stands on
-    ``DriveTransientEdit`` for that edit, as the #686 class does, rather
-    than aliasing the #761 class's.
+    ``DriveTransientEdit`` for that edit, as the #686 class does, and since
+    #956 for the facets' names too, which were the #761 class's.
+
+    Since #956 the same run reads the shared transient parser's reach off
+    each of the 17 requests, as the oxide-safety pair's does (#871, in
+    ``OxideSafetyRequestsFollowTheManifestMeasCards``). The #761 class,
+    ``DriveRequestsFollowTheManifestTransientCommand``, called the two
+    builders in process under a patched ``transient_analysis``, held them
+    to an exact call list and read the patch back off what they returned;
+    the writer that serializes a builder's result and every emitted
+    request stayed outside it, so a writer that assembled the same
+    ``analysis`` off the manifest without the parser passed every test. The
+    sandbox's ``harness/klt_drive.py`` now wraps the real parser to add
+    ``PARSER_MARK`` to the ``analysis`` it returns, and each request's
+    ``analysis`` must be ``WRAPPED``: the moved command under that field. A
+    harmless ``let`` grading command stands first in each edited manifest,
+    where the committed ones carry the ``tran`` command first, so the
+    output still shows the local grading lines staying out of the
+    ``analysis``, the #761 class's grading-line assertion.
     """
 
-    # The three drive facets and their generators: the #761 class's, so the
-    # two manifest-edit classes cannot disagree about which CLI reads which
-    # manifest.
-    SCHEMATIC = DriveRequestsFollowTheManifestTransientCommand.SCHEMATIC
-    DRIVE = DriveRequestsFollowTheManifestTransientCommand.DRIVE
-    UVLO = DriveRequestsFollowTheManifestTransientCommand.UVLO
-    GENERATORS = DriveRequestsFollowTheManifestTransientCommand.GENERATORS
+    #: The test-only field the sandbox's parser wrapper adds to the
+    #: ``analysis`` it returns, and the ``analysis`` every request carries
+    #: in the combined run: the edited manifests supply the kind and the
+    #: stop time, the wrapper its mark.
+    PARSER_MARK = "_test_shared_parser"
+    WRAPPED = {**DriveTransientEdit.MOVED, PARSER_MARK: True}
+    #: A grading line the local harness renders into every deck and a
+    #: request leaves out of ``analysis``. It is put first in each edited
+    #: manifest, ahead of the ``tran`` command the committed manifests
+    #: carry first, so a request that took its command from the manifest's
+    #: first line shows it.
+    GRADING = "let grading_stays_local = 1"
     #: Each bench's probes as its requests carry them -- (fleet measurement
     #: name, probed node) -- typed out on purpose: the expectation must not
     #: be read off the generator or the manifest under test. The schematic
@@ -8955,6 +8944,40 @@ class DriveRequestsFollowTheManifestUvloProbes(
         the DR-0020 shard too, under its own floor."""
         tb["checks"]["ipeak_source_a"].update(min=0.6, max=2.0, stretch={"min": 1.1})
 
+    def _grade(self, tb) -> None:
+        """The edit: a harmless ``let`` grading command first in ``analyses``.
+
+        No request may show it (#956): a request carries the simulation
+        alone, and the ``let`` / ``meas`` lines that grade the local sweep
+        stay with the local harness. Standing ahead of the ``tran``
+        command, it is what a request assembling its ``analysis`` off the
+        manifest's first line would run.
+        """
+        tb["analyses"].insert(0, self.GRADING)
+
+    @classmethod
+    def _wrap_parser(cls, sim: pathlib.Path) -> None:
+        """Wrap ``transient_analysis`` in the sandbox's ``harness/klt_drive.py``.
+
+        The wrapper calls the real parser and adds ``PARSER_MARK`` to the
+        ``analysis`` it returns (#956), so a request whose ``analysis``
+        carries the field took its command through that module's parser --
+        bound by ``from harness.klt_drive import transient_analysis`` or
+        read off the module at the call, the wrapper being the name both
+        resolve to once the module has run -- and one whose ``analysis``
+        was assembled off the manifest, or anywhere but that function, did
+        not, its bytes matching or not.
+        """
+        klt_drive = sim / "harness" / "klt_drive.py"
+        klt_drive.write_text(
+            klt_drive.read_text()
+            + "\n\n_transient_analysis = transient_analysis\n"
+            "\n\n"
+            "def transient_analysis(tb):\n"
+            "    analysis = _transient_analysis(tb)\n"
+            f"    return {{**analysis, {cls.PARSER_MARK!r}: True}}\n"
+        )
+
     @classmethod
     def _probe_rows(cls, probes, at: str) -> dict:
         """The probe rows a request carries when its manifest samples at ``at``."""
@@ -9007,9 +9030,9 @@ class DriveRequestsFollowTheManifestUvloProbes(
     @classmethod
     def _edited(cls, committed: dict, probes: dict, limits: dict) -> dict:
         """A committed request under the three edits: the ``analysis``
-        moved, the probe rows carrying ``probes`` and the graded rows named
-        in ``limits`` carrying those, so a regenerated request that moved
-        anything else compares unequal."""
+        moved and marked, the probe rows carrying ``probes`` and the graded
+        rows named in ``limits`` carrying those, so a regenerated request
+        that moved anything else compares unequal."""
 
         def edited(row):
             if row["name"] in probes:
@@ -9020,16 +9043,17 @@ class DriveRequestsFollowTheManifestUvloProbes(
 
         return {
             **committed,
-            "analysis": cls.MOVED,
+            "analysis": cls.WRAPPED,
             "measurements": [edited(m) for m in committed["measurements"]],
         }
 
     def test_a_longer_command_later_samples_and_tighter_limits_move_every_drive_request(
         self,
     ) -> None:
-        """Three edits, three manifests, all 17 requests.
+        """Three edits, three manifests, all 17 requests -- each through the
+        shared transient parser.
 
-        One sandbox carries the #761 class's lengthening on all three
+        One sandbox carries ``DriveTransientEdit``'s lengthening on all three
         manifests -- the stop time, 700 ns -> 800 ns -- this class's
         resampling on the two with-uvlo ones -- the schematic bench's probes
         to 225 ns, the extracted bench's to 250 ns -- and, since #932, the
@@ -9049,15 +9073,28 @@ class DriveRequestsFollowTheManifestUvloProbes(
         their graded rows stay the committed ones. The PEX pair keeps the
         flat OUT probe alone, and the plain drive facet's manifest carries
         no probe: there the analysis is the only change.
+
+        Since #956 the sandbox's ``harness/klt_drive.py`` wraps
+        ``transient_analysis`` -- the real parser, its result given a
+        test-only field -- and a harmless ``let`` grading command stands
+        first in each edited manifest, ahead of the ``tran`` command. Every
+        request's ``analysis`` must be ``WRAPPED``, the moved command under
+        that field: one assembled off the manifest without the parser
+        leaves the field off, its bytes matching or not, and one that let
+        a grading line in shows it here.
         """
         _, sim = self._sandbox(
             (self.SCHEMATIC, self._lengthen),
             (self.SCHEMATIC, self._schematic_sample),
             (self.SCHEMATIC, self._tighten),
+            (self.SCHEMATIC, self._grade),
             (self.DRIVE, self._lengthen),
+            (self.DRIVE, self._grade),
             (self.UVLO, self._lengthen),
             (self.UVLO, self._extracted_sample),
+            (self.UVLO, self._grade),
         )
+        self._wrap_parser(sim)
         for scripts in self.GENERATORS.values():
             for script in scripts:
                 self._generate_ok(sim, script)
@@ -9080,7 +9117,13 @@ class DriveRequestsFollowTheManifestUvloProbes(
                     regenerated = json.loads((sim / rel).read_text())
                     committed = json.loads((SIM / rel).read_text())
                     limits = self._source_limits(rel)
-                    self.assertEqual(regenerated["analysis"], self.MOVED)
+                    self.assertEqual(
+                        regenerated["analysis"],
+                        self.WRAPPED,
+                        "the request must take its command through "
+                        "harness/klt_drive's transient_analysis, which the "
+                        "sandbox wraps to mark the analysis it returns",
+                    )
                     self.assertEqual(self._probes(regenerated), probes)
                     self.assertEqual(
                         self._limits(regenerated), {**self._limits(committed), **limits}
