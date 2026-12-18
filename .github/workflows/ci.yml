@@ -10,7 +10,7 @@ name: CI
 # | `.github/scripts/lint.sh`                     | python3      | `lint` (here)  |
 # | evidence-record format + append-only          | python3+git  | `lint` (here)  |
 # | every tracked `test_*.py` (`scripts/run_tests.py`) | python3+git | `test` (here) |
-# | `scripts/check_artifact_manifests.py check`   | python3+git  | `lint` (here)  |
+# | `scripts/check_artifact_manifests.py check` (via `scripts/tests/test_check_artifact_manifests.py`) | python3+git | `test` (here) |
 # | `.loom/hooks/tests/*.sh` regression suites     | bash         | `test` (here)  |
 #
 # Deliberate exclusion: actually *running* the PVT sweep needs ngspice and
@@ -76,15 +76,6 @@ jobs:
           fi
           .github/scripts/lint.sh --require-shellcheck --require-append-only
 
-      - name: Stored-evidence manifests
-        # New sim evidence lives in the fleet artifact store; git keeps only
-        # manifests/artifacts/*.manifest.json. This checks the schema, that
-        # every uri is artifact:<key>, and that no stored object's bytes are
-        # also committed. CI cannot reach the broker, so it does NOT
-        # hash-verify the bytes: schema-valid is not hash-verified (run
-        # `klt artifact verify <manifest>` from a fleet worker for that).
-        run: python3 scripts/check_artifact_manifests.py check --tree HEAD
-
   test:
     name: Harness self-test (no PDK)
     runs-on: ubuntu-latest
@@ -123,6 +114,17 @@ jobs:
         # skips its klt class -- and the module keeps its explicit klt-backed
         # step: the `signoff` job below is where those cases execute. This
         # step running a module is not a licence to drop such a step.
+        #
+        # The #333 stored-evidence manifest gate runs here, and only here:
+        # RepoManifests.test_head_manifests_pass, discovered with every other
+        # module, runs the same checker as
+        # `scripts/check_artifact_manifests.py check --tree HEAD` -- the
+        # command the `lint` job's `Stored-evidence manifests` step ran beside
+        # it, so one bad manifest turned two required checks red with the same
+        # diagnostics (#941). A manifest failure is reported under this step's
+        # `== scripts/tests/test_check_artifact_manifests.py` header, and the
+        # checker's caveat is unchanged: CI cannot reach the broker, so
+        # schema-valid is not hash-verified.
         run: python3 scripts/run_tests.py
 
       - name: Extracted post-layout DUT netlists are in sync with their reports
