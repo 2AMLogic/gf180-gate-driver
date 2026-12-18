@@ -61,6 +61,7 @@ from harness import uvlo_transient  # noqa: E402
 from harness.corners import CORNER_SETS  # noqa: E402
 from harness.corners import CORNERS  # noqa: E402
 from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
+from harness.corners import device_corner_id  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
 from harness.script_helpers import fixed  # noqa: E402
 from harness.script_helpers import column as _column  # noqa: E402
@@ -491,7 +492,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
             n_total += 1
             if overall == "PASS":
                 n_pass += 1
-            cid = f"{section}_{temp:g}c_nosupply"
+            cid = device_corner_id(section, temp)
             resp_ns = fixed(rs * 1e9 if rs is not None else None, 1)
             add(
                 f"| `{cid}` | {fixed(fv)} | {fixed(rv)} | {fixed(hy)} | {resp_ns} "
@@ -555,6 +556,11 @@ def _run_point(
     `main` binds them to this hook. What still varies leg by leg -- the
     corner shim, the temperature, the transient tolerance -- is added per
     leg by `_run_corner`, as before.
+
+    The id returned is `harness.corners.device_corner_id`'s -- the same
+    rule that names the record's per-corner row in `build_record`, and the
+    FET, low-side switch and Ron·W runners' logs -- so the log filename,
+    the progress line and the Markdown row cannot spell a corner three ways.
     """
     hyst_log = _run_corner(hysteresis, pdk, section, temp_c, "hysteresis")
     hyst = extract_hysteresis(hyst_log)
@@ -569,7 +575,7 @@ def _run_point(
         + resp_log
     )
     return (
-        f"{section}_{temp_c:g}c_nosupply",
+        device_corner_id(section, temp_c),
         combined_log,
         {"hysteresis": hyst, "response": resp},
     )
