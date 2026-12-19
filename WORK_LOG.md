@@ -11,6 +11,422 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-18
+
+- **Issue #959** (closed): Compare post-layout drive requests without a second JSON formatter
+- **PR #1142**: test(sim): compare post-layout drive requests parsed in the builder test
+- **Issue #998** (closed): Use one evidence-compatible formatter for device corner IDs
+- **PR #1146**: fix: keep decimal points in device corner IDs and use them in UVLO
+- **Issue #941** (closed): Keep stored-evidence validation in Harness self-test
+- **PR #1144**: ci: drop Lint's duplicate stored-evidence manifest step
+- **Issue #981** (closed): Check UVLO rail and response supply axes in committed requests
+- **PR #1143**: test(sim): assert the UVLO supply axes on the committed requests
+- **PR #965**: chore(loom): resync installed Loom to v0.20.144
+
+### 2026-12-17
+
+- **PR #1140**: test(sim): reuse one unchanged-DUT sweep in the UVLO campaign tests
+- **PR #1138**: test(sim): reuse the sandbox helpers in the UVLO rail tests
+- **PR #1136**: test(sim): reuse _regenerate_under_edit for UVLO shared-input edits
+- **PR #1112**: test(sim): run each malformed item-7 deck through PEX once
+- **PR #1135**: refactor(lvs): share MOS card formatting in mk_extracted_dut
+- **PR #1129**: test(sim): stage only the generators each refusal facet launches
+- **PR #1133**: test(sim): stage committed UVLO request in the cold-lockout sandbox
+- **PR #1132**: test(sim): check cold-lockout Markdown headings and deltas in one run
+- **PR #1127**: refactor(sim): share the staged attribution CLI launcher
+- **PR #1125**: test(sim): share the oxide-safety refusal check for malformed inputs
+- **PR #1124**: refactor: share testbench manifest lookup with the corner CLI
+- **PR #1113**: test(sim): run attribution refusals in the drive CLI sandboxes
+- **PR #1093**: test(sim): read the startup parity checks' inputs off the git index
+- **PR #1120**: test(sim): check PEX include placement in the scratch-body run
+- **PR #1119**: test(sim): reuse _regenerate_under_edit in the release-crossing test
+- **PR #1118**: test(sim): read the drive bounds requests from the git index
+- **PR #1114**: test(sim): stage only the selected generators' inputs in a sandbox
+- **PR #1110**: test(sim): reuse _rewindowed in four window-edit checks
+- **PR #1111**: test(sim): read the committed hold window endpoints in one class
+- **PR #1100**: test(sim): select the UVLO sweep evidence fixtures from the git index
+- **PR #1104**: test(sim): reuse _written_requests in four sandbox checks
+- **Issue #1139** (closed): Reuse one unchanged-DUT sweep in the UVLO campaign tests
+- **Issue #1137** (closed): Reuse the generator sandbox and output checks in UVLO rail tests
+- **Issue #1134** (closed): Reuse the request comparison for UVLO trigger and step-size edits
+- **Issue #1107** (closed): Run each malformed item-7 deck through PEX once
+- **Issue #1131** (closed): Share MOS card formatting in the extracted DUT generator
+- **Issue #1126** (closed): Stage only the generators each malformed manifest test launches
+- **Issue #1130** (closed): Reuse the verified UVLO request in the cold-lockout drive sandbox
+- **Issue #1128** (closed): Run the cold-lockout Markdown report once for both heading checks
+- **Issue #1123** (closed): Keep attribution subprocess settings in one helper
+- **Issue #1121** (closed): Share the oxide-safety request preservation check for malformed inputs
+- **Issue #1122** (closed): Use one testbench manifest lookup for run_corners and the loader
+- **Issue #1109** (closed): Reuse malformed drive manifests for attribution refusal tests
+- **Issue #1089** (closed): Ignore untracked files in UVLO startup parity checks
+- **Issue #1117** (closed): Check PEX include placement in the existing scratch-body run
+- **Issue #1115** (closed): Reuse the sandbox comparison for the startup release-crossing test
+- **Issue #1116** (closed): Use the tracked request list for schematic drive bounds checks
+- **Issue #1105** (closed): Keep oxide-safety setup independent of design.ngspice
+- **Issue #1106** (closed): Use _rewindowed for expected UVLO measurement rows
+- **Issue #1108** (closed): Check committed UVLO hold window endpoints once
+- **Issue #1097** (closed): Select UVLO sweep evidence fixtures from the Git index
+- **Issue #1103** (closed): Reuse the sandbox request listing in four remaining generator checks
+- **PR #1101**: test: stage only the oxide-safety CLI in the oxide-safety manifest sandboxes
+- **PR #1099**: test: stage only the item-5 generator in the empty-stretch sandbox
+- **PR #1098**: fix(sim): build the attribution request before the generator writes
+- **PR #1070**: refactor(sim): share the edited-run request comparison across startup timing tests
+- **PR #997**: Bump Repo Skills 0.27.3 -> 0.29.20
+- **Issue #1095** (closed): Isolate oxide-safety manifest regressions from sibling generators
+- **Issue #1094** (closed): Stage only the two fixed-grid CLIs for the empty-stretch regression
+- **Issue #1092** (closed): Attribution generator: refuse manifest faults before writing the derived DUT
+- **Issue #1067** (closed): Share the generated-request comparison across UVLO startup timing tests
+- **PR #1090**: refactor(sim): share one include lookup between the item-7 generators
+- **PR #1091**: test: stand PEX include-refusal cases on one-script staging
+- **PR #1085**: test(sim): check UVLO load and DUT placement on one deck render
+- **PR #1088**: test(sim): share the byte comparison across oxide-safety edit tests
+- **PR #1087**: test(layout): reuse the CLI fixture in the shared-function tests
+- **PR #1083**: test(sim): tie the oxide-safety measure-map refusal to its guard
+- **PR #1079**: test(sim): reuse untouched inputs in cold-lockout rename test
+- **Issue #1078** (closed): Share active SPICE include lookup between PEX and attribution
+- **Issue #1086** (closed): Isolate PEX include rejection cases from sibling CLIs
+- **Issue #1080** (closed): Check the UVLO load and DUT placement in one deck render
+- **Issue #1081** (closed): Share the byte comparison for oxide-safety manifest edits
+- **Issue #1084** (closed): Reuse the ERC CLI fixture in the shared-function tests
+- **Issue #1077** (closed): Reuse the edited-manifest fixture for the oxide-safety measure-map guard
+- **Issue #1076** (closed): Reuse untouched cold-lockout replay fixtures when renaming a measurement
+- **PR #1065**: refactor(sim): derive the klt pex body from the schematic deck
+- **PR #1075**: test(sim): read both post-layout drive CLI invariants off one run per facet
+- **PR #1074**: test(sim): stage only the edited SS envelope in cold-lockout tests
+- **PR #1071**: fix(sim): drop the fixed probe time from cold-lockout report labels
+- **PR #1050**: fix(sim): read oxide-safety aggregate maxima from the manifest lets
+- **PR #1068**: refactor(sim): build the oxide-safety postlayout request once for both DUTs
+- **PR #1066**: refactor(layout): share the ERC invocation between runner and control
+- **PR #1064**: refactor(sim): format UVLO response timing when building decks and requests
+- **PR #1059**: test(sim): give the UVLO startup sandbox edits one guard insertion
+- **PR #1062**: fix(sim): drop the fixed baseline date from cold-lockout reports
+- **PR #1058**: fix(sim): render the UVLO response deck target from the shared limit
+- **PR #1056**: refactor(sim): build UVLO startup requests directly from their decks
+- **PR #1051**: fix(sim): derive oxide-safety output ratios from manifest lets
+- **PR #1053**: refactor(sim): share the PDK resistor trip deck with its control
+- **PR #1029**: test(sim): stage the attribution parity inputs once
+- **PR #1037**: refactor(sim): build post-layout drive requests once per tier
+- **PR #1047**: test(sim): list the sandbox's written requests through one helper
+- **PR #1017**: fix(sim): read oxide-safety peak probes from the manifest
+- **PR #1023**: fix(sim): read post-layout drive voltage extrema from the manifest
+- **PR #1045**: refactor: define cold-lockout UVLO input names once
+- **PR #1042**: refactor(sim): derive UVLO startup request names from their decks
+- **PR #1044**: refactor(sim): reuse TIMING_ROWS in cold-lockout timing cells
+- **PR #1010**: refactor(sim): format the UVLO trip tran arguments from shared numbers
+- **PR #1033**: refactor(sim): derive drive timing SPICE labels from measurement names
+- **PR #1028**: refactor(layout): share the LVS comparison between runner and control
+- **PR #1035**: test(sim): give the UVLO brownout regressions one sandbox fixture
+- **PR #1030**: refactor(sim): share the standalone UVLO OUT load with its record
+- **Issue #1057** (closed): Generate the PEX circuit body from the schematic deck
+- **Issue #1072** (closed): Exercise both post-layout drive generator invariants in one run per facet
+- **Issue #1073** (closed): Stage only the edited SS envelope in analyzer tests
+- **Issue #1069** (closed): Remove the fixed UVLO probe time from cold-lockout reports
+- **Issue #1046** (closed): Read oxide-safety aggregate maxima from the testbench
+- **Issue #1063** (closed): Build the post-layout oxide-safety request once for both DUTs
+- **Issue #1054** (closed): Share the ERC invocation between the runner and its negative control
+- **Issue #1061** (closed): Remove the synthetic timing module from the UVLO response test
+- **Issue #1052** (closed): Share the guard insertion for UVLO startup test edits
+- **Issue #1060** (closed): Remove the fixed baseline date from cold-lockout Markdown reports
+- **Issue #1055** (closed): Render the UVLO response deck target from the shared grading limit
+- **Issue #1048** (closed): Build UVLO startup requests directly from their decks
+- **Issue #1041** (closed): Generate oxide-safety ratios from the testbench formulas
+- **Issue #1049** (closed): Use one deck selection for the UVLO nominal trip and its determinism control
+- **Issue #1027** (closed): Stage attribution parity inputs once
+- **Issue #1031** (closed): Build post-layout drive requests once per voltage tier
+- **Issue #1036** (closed): Centralize sandbox request-path listings
+- **Issue #1014** (closed): Read the oxide-safety peak probes from the testbench manifest
+- **Issue #1020** (closed): Read post-layout drive voltage extrema from their testbench manifests
+- **Issue #1040** (closed): Share the UVLO input names used by cold-lockout generation and reporting
+- **Issue #1034** (closed): Derive UVLO startup request filenames from their SPICE decks
+- **Issue #1039** (closed): Reuse the cold-lockout timing rows in the Markdown report
+- **Issue #1006** (closed): Remove SPICE stop-time parsing from the standalone UVLO triangle
+- **Issue #1032** (closed): Use one name for each fleet drive timing measurement
+- **Issue #1022** (closed): Share the LVS comparison between the runner and its negative control
+- **Issue #1024** (closed): Share the UVLO brownout request comparison across timing regressions
+- **Issue #1026** (closed): Share the standalone UVLO OUT load values with its simulation record
+- **PR #1011**: refactor(sim): stand the UVLO dead-init window tests on one fixture
+- **PR #1025**: refactor(sim): give each UVLO trip and response measurement one name
+- **PR #1021**: refactor(sim): share the UVLO startup release crossing with the brownout re-ramp
+- **PR #1019**: refactor(sim): share the UVLO print order with its log parser
+- **PR #1018**: refactor(layout): let the deck control read the DRC runner's report directly
+- **Issue #1003** (closed): Reuse one regression fixture for the UVLO dead-init windows
+- **Issue #1016** (closed): Use one name for each UVLO trip and response measurement
+- **Issue #1013** (closed): Use one UVLO release measurement for startup and brownout recovery
+- **Issue #1015** (closed): Share the standalone UVLO print order with its log parser
+- **Issue #1012** (closed): Let the DRC deck control read the runner’s report directly
+
+### 2026-12-16
+
+- **PR #1009**: refactor(sim): give each UVLO startup measurement one name
+- **PR #996**: refactor(sim): tie the UVLO brownout recovery window to the transient stop
+- **PR #1004**: fix(sim): derive oxide waveform maxima from manifest lets
+- **PR #1008**: refactor(sim): share the UVLO stuck-rail hold timing
+- **PR #1005**: refactor(sim): share the UVLO startup settled lockout average
+- **PR #1000**: refactor(sim): share the UVLO response stop between deck and analysis
+- **PR #995**: refactor(sim): share the UVLO dead-init settled window start
+- **PR #989**: refactor(sim): give the UVLO brownout hold readings one window
+- **Issue #1007** (closed): Use one name for each startup measurement and its SPICE label
+- **Issue #990** (closed): Share the UVLO brownout stop with the recovery measurement
+- **Issue #1001** (closed): Read oxide-safety waveform expressions from the testbench manifest
+- **Issue #1002** (closed): Share the timing of the three UVLO stuck-rail holds
+- **Issue #999** (closed): Share the settled lockout average across UVLO startup requests
+- **Issue #993** (closed): Use one stop time for the standalone UVLO response waveform and analysis
+- **Issue #991** (closed): Share the UVLO dead-init settled window start
+- **Issue #986** (closed): Share the UVLO brownout hold window across both probes
+
+- **PR #988**: refactor(sim): tie the UVLO dead-init measurement windows to the transient stop
+- **PR #985**: fix(sim): render UVLO sweep decks and snapshot from one DUT read
+- **PR #984**: test(sim): run the UVLO ramp-stop regression with one generation pass
+- **PR #977**: refactor(sim): define UVLO trip stimuli once for decks and record
+- **Issue #992** (closed): Use one start time for the UVLO dead-init measurements
+- **Issue #987** (closed): Tie dead-init measurement windows to the transient stop
+- **Issue #983** (closed): Reuse one DUT snapshot for the standalone UVLO sweep
+- **Issue #980** (closed): Run the UVLO ramp-stop regression with one generation pass
+- **Issue #975** (closed): Render UVLO record waveforms from the standalone stimulus settings
+- **PR #979**: test(sim): install the dead-init step edit before the generator runs
+- **PR #974**: refactor(sim): give the UVLO startup ramps and holds one stop
+- **Issue #976** (closed): Generate startup requests once under the dead-init step edit
+- **Issue #972** (closed): Share the UVLO startup transient stop and settled measurement endpoint
+
+- **PR #971**: refactor(layout): share one import walk for writer and checker
+- **Issue #966** (closed): Share the generator import walk used to write and verify layout provenance
+- **PR #970**: test(sim): drop the synthetic UVLO startup temperature test
+- **Issue #968** (closed): Drop the synthetic UVLO startup temperature test
+- **PR #964**: refactor(sim): read the unsharded grid axes off the default-key regeneration
+- **Issue #963** (closed): Exercise corner-set selection and grid edits in one KLT regeneration
+- **PR #962**: refactor(sim): share the KLT request JSON writer
+- **Issue #961** (closed): Use one JSON writer for generated KLT requests
+- **PR #960**: test(sim): read the UVLO startup grid and dead-init payloads off the committed requests
+- **Issue #958** (closed): Check UVLO startup initial conditions in generated requests
+- **PR #951**: test(sim): check the oxide-safety shared parser through both emitted requests
+- **Issue #871** (closed): Trace the oxide-safety wave analysis through the fleet request CLI
+- **PR #957**: test(sim): drive mismatch report fixtures through the reference-log lookup
+- **Issue #954** (closed): Drive mismatch report tests with reference log inputs
+- **PR #953**: test(sim): check the UVLO requests through marked shared builders instead of import identity
+- **Issue #855** (closed): Verify shared UVLO request builders through generated JSON
+- **PR #952**: test(sim): replace the bound prose source scan with a render check
+- **Issue #878** (closed): Verify mismatch exception bounds through rendered reports
+- **PR #950**: test(sim): check the drive bound resolver through consumer outputs
+- **Issue #858** (closed): Check the shared drive bound resolver through consumer outputs
+- **PR #949**: test(sim): check INDRV mismatch families through rendered output
+- **Issue #852** (closed): Verify INDRV mismatch family prose through rendered output
+- **PR #947**: test(sim): reuse the manifest restatement for both stop-time edits
+- **Issue #946** (closed): Reuse the manifest command editor in request generator tests
+- **PR #945**: refactor(sim): define the UVLO 2 V dead-init case and control once
+- **Issue #943** (closed): Share the 2 V UVLO startup settings with its no-kick control
+- **PR #944**: test(sim): check both post-layout single-facet edits in one sandbox
+- **Issue #942** (closed): Share the single-facet manifest fixture for post-layout drive and UVLO
+- **PR #939**: test(sim): match the UVLO deck reltol card by exact line
+- **Issue #936** (closed): Simplify UVLO reltol deck test: drop test-side ngspice card parser
+- **PR #940**: test(sim): consolidate malformed tran checks across five generators
+- **Issue #938** (closed): Use one rejection test for malformed transient commands in fleet request generators
+
+### 2026-12-15
+
+- **PR #935**: test(sim): check both oxide-safety wave edits in one generator run
+- **PR #933**: test(sim): check the schematic drive limit edit in the combined run
+- **PR #931**: refactor(sim): reuse parsed cold-lockout requests
+- **PR #928**: test(sim): check both drive manifest edits in one generator run
+- **PR #926**: refactor(uvlo-trip): assemble both standalone decks through one renderer
+- **Issue #934** (closed): Check oxide-safety wave timing and cards in one regeneration run
+- **Issue #932** (closed): Check schematic and PEX current limits in the existing drive regeneration run
+- **Issue #930** (closed): Remove redundant request copies in cold-lockout generation
+- **Issue #925** (closed): Check drive transient and UVLO probe manifest edits in one run
+- **Issue #923** (closed): Assemble both standalone UVLO decks through one renderer
+- **PR #911**: test(sim): count only .options reltol assignments in UVLO decks
+- **PR #922**: test(sim): reuse cold-lockout JSON report for committed evidence
+- **PR #921**: refactor(sim): classify cold-lockout cases from one return path
+- **Issue #907** (closed): Count only solver tolerance assignments in the UVLO deck test
+- **Issue #920** (closed): Reuse the full cold-lockout JSON report for committed evidence assertions
+- **Issue #918** (closed): Remove the redundant absent-timing branch from cold-lockout classification
+- **PR #919**: test(signoff): use a scratch manifest in the tier-report drift test
+- **PR #917**: test(sim): check both attribution manifest edits in one generator run
+- **PR #915**: perf(signoff): hash the body netlist once per simulation citation
+- **Issue #916** (closed): Use a scratch manifest in the signoff report-drift regression
+- **Issue #913** (closed): Check both attribution manifest edits in one generator run
+- **Issue #912** (closed): Reuse the item 5 body netlist digest within each signoff citation
+- **Issue #906** (closed): Match lockout command casing in the UVLO invalid-card fixture
+- **PR #910**: refactor(sim): render cold-lockout report from one evidence pass
+- **PR #909**: test(sim): match the lockout card without regard to case in the UVLO invalid-card fixture
+- **PR #903**: test(sim): read the UVLO DR-0001 targets off the rendered record
+- **PR #901**: test(sim): resample the UVLO probe cards by token, not committed spelling
+- **Issue #908** (closed): Validate cold-lockout evidence once per report
+- **Issue #896** (closed): Check UVLO targets in the rendered record with the shared corner fixture
+- **Issue #895** (closed): Set UVLO probe sample times without matching manifest spelling
+- **PR #902**: refactor(sim): reuse the manifest fixture for schematic drive limits
+- **PR #900**: fix(sim): validate cold-lockout closure entries before comparing bench paths
+- **PR #899**: test(signoff): anchor the committed manifest in one regression test
+- **Issue #897** (closed): Reuse the manifest fixture for the item 5 and item 7 drive limits regression
+- **Issue #894** (closed): Report malformed closure paths in cold-lockout verification
+- **Issue #892** (closed): Run the committed signoff manifest through one regression test
+- **PR #898**: test(sim): fold baseline cold-lockout checks into the replay test
+- **PR #891**: test(sim): empty the stretch grid through rail values, not source text
+- **PR #889**: refactor(sim): share repo-scoped netlist closure checks across signoff and cold-lockout
+- **Issue #893** (closed): Check the item-5 baseline and cold-lockout replay together
+- **Issue #888** (closed): Remove literal source matching from the empty stretch grid test
+- **Issue #887** (closed): Share repo-scoped netlist closure checks across signoff and cold-lockout reports
+- **PR #886**: test(sim): fold the DUT-hash drift case into the report CLI test
+- **PR #885**: refactor(sim): share the staged request generator launcher
+- **PR #880**: test(signoff): fold the build-drift assertions into the exit test
+- **PR #882**: test(sim): check attribution outputs from the isolated bare tree
+- **PR #881**: fix(signoff): count citations in the anchor pass and fail cleanly on a missing evidence object
+- **PR #853**: test(sim): pin UVLO sweep axes by a tt section edit, not identity
+- **PR #879**: fix: report failed klt version probes once
+- **PR #877**: fix(sim): read each simulation evidence record once during lint
+- **PR #872**: fix(signoff): report the compared digest for stale simulation inputs
+- **PR #869**: test: check full series resistor cards in both combine modes
+- **PR #867**: refactor(sim): run the isolated CLI sandboxes through one helper
+- **PR #863**: test(run_tests): merge the two all-passing scratch-repo scenarios
+- **Issue #884** (closed): Exercise cold-lockout hash mismatches through the report CLI
+- **Issue #883** (closed): Share request generator subprocess setup across test sandboxes
+- **Issue #873** (closed): Consolidate the signoff build-drift assertions in the exit test
+- **Issue #875** (closed): Reuse the isolated attribution run for output checks
+- **Issue #874** (closed): Count signoff citations during the anchor pass
+- **Issue #842** (closed): Retire direct-import assertions for the UVLO sweep axes
+- **Issue #876** (closed): Keep failed klt version probes out of the missing-binary path
+- **Issue #870** (closed): Read each simulation evidence record once during lint
+- **Issue #866** (closed): Reuse the checked digest in stale simulation input diagnostics
+- **Issue #865** (closed): Consolidate extracted-DUT series resistor regression checks
+- **Issue #864** (closed): Reuse the committed-request CLI fixture for two harness overrides
+- **Issue #860** (closed): Combine the passing test-runner header checks
+- **PR #862**: test(sim): override the default corner set by append in the KLT sandbox
+- **PR #850**: test(sim): replace UVLO grading-limit scans with verdict and request checks
+- **PR #861**: test: override the drive rail by name in the UVLO rail sandboxes
+- **Issue #857** (closed): Set the default process selector directly in the KLT regression sandbox
+- **Issue #835** (closed): Replace UVLO grading-limit source scans with verdict and request checks
+- **Issue #856** (closed): Override the drive rail by name in UVLO test sandboxes
+- **PR #848**: test(sim): retire schematic-drive source-shape checks
+- **PR #851**: ci: remove the empty hook-suite skip list from the test job
+- **PR #847**: test(sim): retire the UVLO rail-table import-identity test
+- **PR #845**: test(sim): retire post-layout drive CLI writer-binding tests
+- **PR #846**: ci: drop the standalone testbench manifest --list check
+- **PR #844**: ci: drop the unconditional --check-env step from the PDK-free test job
+- **Issue #832** (closed): Retire schematic-drive request tests that reject equivalent calls to the shared builder
+- **Issue #834** (closed): Let hook regression suites handle their own CI skips
+- **Issue #839** (closed): Retire the UVLO rail request import-identity test
+- **Issue #824** (closed): Retire post-layout request tests that reject equivalent writer calls
+- **Issue #825** (closed): Remove the redundant CI testbench manifest listing check
+- **Issue #827** (closed): Stop printing simulator setup instructions on PDK-free runners
+- **PR #841**: test(sim): append corner-axis overrides instead of matching source text
+- **Issue #840** (closed): Remove exact corner-axis source matching from two generator tests
+- **PR #837**: test(sim): append UVLO tran overrides instead of matching assignments
+- **Issue #836** (closed): Remove the exact assignment match from the UVLO transient test
+
+### 2026-12-14
+
+- **PR #833**: test(sim): replace UVLO axis source scan with harness-edit check
+- **PR #830**: test(sim): check UVLO target edits through the rendered paragraph
+- **Issue #831** (closed): Test UVLO sweep axes through campaign inputs and generated requests
+- **Issue #829** (closed): Test UVLO target updates through the rendered report paragraph
+
+### 2026-12-13
+
+- **PR #818**: refactor(sim): use effective_limits in oxide-safety request generator
+- **PR #822**: refactor(sim): share cold-lockout operating points in replay script
+- **PR #817**: refactor(sim): check the default-key edit on one regeneration
+- **PR #819**: test(sim): check shared UVLO measurement levels by output
+- **Issue #816** (closed): Use the shared bound resolver for combined oxide-safety requests
+- **Issue #821** (closed): Share cold-lockout operating points between requests and reports
+- **Issue #814** (closed): Regenerate KLT requests once for the default process-set regression
+- **Issue #812** (closed): Test shared UVLO measurement levels through their outputs
+- **PR #811**: test: add three-point cold-lockout regression and live replay
+- **PR #815**: test(sim): stage the attribution inputs file by file, not by tree
+- **PR #810**: refactor(sim): share UVLO typical falling trip in uvlo_limits
+- **Issue #807** (closed): T1 item 5 — reproduce both cold lockouts against the current UVLO trip sweep
+- **Issue #813** (closed): Stage only the attribution test’s layout and netlist inputs
+- **Issue #809** (closed): Define the typical UVLO falling trip once for records and KLT
+- **PR #806**: refactor(sim): share transient meas_card validation across UVLO and oxide-safety requests
+- **Issue #805** (closed): Share transient measurement validation between UVLO and oxide-safety requests
+
+### 2026-12-10
+
+- **PR #801**: refactor(sim): reuse the manifest fixture for post-layout grading
+- **PR #799**: refactor(sim): give the manifest-edit tests one sandbox fixture
+- **PR #797**: test(sim): check shared UVLO tran args by output, not source shape
+- **PR #794**: fix(sim): read each post-layout drive manifest once per run
+- **PR #795**: refactor(sim): check the attribution controls on one generator run
+- **PR #791**: refactor(sim): read oxide-safety wave meas cards from its manifest
+- **PR #790**: refactor(sim): read the drive UVLO probes from testbench manifests
+- **PR #787**: refactor(sim): run the PEX request byte check in one test
+- **PR #786**: refactor(sim): read the oxide-safety wave transient from its manifest
+- **PR #785**: docs(sim): point the with-UVLO klt README test paragraph at SCRIPTS
+- **Issue #800** (closed): Reuse the manifest fixture for post-layout drive grading tests
+- **Issue #798** (closed): Share the edited-manifest sandbox in KLT request tests
+- **Issue #796** (closed): Drop brittle source-shape checks from the UVLO transient tests
+- **Issue #793** (closed): Read each post-layout drive manifest once
+- **Issue #792** (closed): Generate the baseline attribution controls once in the request tests
+- **Issue #789** (closed): Read the oxide-safety fleet timing and sample cards from the bench manifest
+- **Issue #784** (closed): Read the drive UVLO probe commands from their testbench manifests
+- **Issue #783** (closed): Run the PEX request byte check once
+- **Issue #781** (closed): Read the oxide-safety fleet transient from its testbench manifest
+- **Issue #780** (closed): Stale generator enumeration in the with-UVLO klt/ README's test paragraph
+- **PR #779**: refactor(sim): share the schematic drive request builder in klt_drive
+- **Issue #778** (closed): Remove the PEX and attribution generators' dependency on the schematic CLI
+
+### 2026-12-09
+
+- **PR #772**: chore(loom): resync installed Loom to v0.20.112
+
+### 2026-12-08
+
+- **PR #775**: refactor(sim): fold test_gen_requests loaders into two helpers
+- **Issue #774** (closed): Collapse eleven copy-pasted module loaders in sim/test_gen_requests.py into two helpers
+- **PR #770**: refactor(sim): share the post-layout drive builder in klt_drive
+- **Issue #760** (closed): Remove the post-layout UVLO generator's dependency on the plain drive CLI
+- **PR #769**: refactor(sim): share the UVLO transient arguments in harness/uvlo_transient
+- **Issue #768** (closed): Share standalone and KLT UVLO transient arguments
+- **PR #767**: refactor(sim): read the UVLO rail requests' stimulus from the harness
+- **Issue #766** (closed): Source item-5 rail assertion stimuli from the harness
+
+### 2026-12-07
+
+- **PR #764**: refactor(sim): read the drive requests' transient command from the testbench manifests
+- **Issue #761** (closed): Read drive request transient commands from the testbench manifests
+- **PR #753**: refactor(sim): share ngspice scalar parsing with device runner
+- **Issue #752** (closed): Share ngspice scalar parsing with the device characterization runner
+- **PR #759**: refactor(sim): read the KLT default process set from corners.DEFAULT_CORNER_SET
+- **PR #758**: fix(sim): copy the axis containers in klt_uvlo.base()
+- **PR #756**: refactor(sim): read the oxide-safety request grid from klt_drive
+- **PR #751**: refactor(sim): share the UVLO trip request and grid in klt_uvlo
+- **PR #738**: refactor(sim): reuse the harness DEFAULT_TRAN_RELTOL in UVLO trip decks and record
+- **PR #748**: refactor(sim): share the UVLO measurement levels in harness/uvlo_levels
+- **PR #735**: refactor(sim): read unsharded drive request axes from the harness
+- **PR #734**: chore(loom): resync installed Loom to v0.20.103
+- **PR #749**: refactor(sim): read the UVLO sweep axes from harness corners
+- **PR #740**: refactor(sim): share one stretch-bound resolver between the harness evaluator and KLT drive requests
+- **PR #743**: refactor(sim): define repeated UVLO startup measurements once
+- **Issue #757** (closed): Use one default process set for the harness and KLT requests
+- **Issue #755** (closed): Reuse the klt_drive grid in the oxide-safety postlayout request generator
+- **Issue #754** (closed): harness/klt_uvlo.py's "freshly-built containers" docstring claim is false for base()
+- **Issue #750** (closed): Remove the reference study’s dependency on the UVLO sign-off script
+- **Issue #745** (closed): Reuse harness corner axes for UVLO verification
+- **Issue #744** (closed): Share the UVLO lockout crossing and OUT-low proxy levels
+- **Issue #737** (closed): Share repeated UVLO startup measurement definitions
+- **Issue #736** (closed): Reuse the harness transient tolerance in UVLO trip decks and reports
+- **Issue #733** (closed): Share stretch-bound resolution between the harness and KLT drive requests
+- **Issue #731** (closed): Reuse the harness grid in unsharded drive requests
+- **PR #742**: refactor(sim): share the drive generators' UVLO probes in klt_drive
+- **PR #728**: refactor: share UVLO grading limits between the runner and KLT generator
+- **PR #729**: fix(sim): drop the fixed "inside the bound" clause from the inb, taper and IN_DRV verdict lines
+- **PR #730**: ci: run the .loom/hooks/tests suites by glob with a skip list and retire the partition checker
+- **Issue #741** (closed): Share the KLT drive generators' mid-pulse UVLO probes
+- **Issue #727** (closed): Share UVLO trip and response grading limits between the runner and KLT generator
+- **Issue #725** (closed): Drop the fixed "inside the bound" clause from the inb, taper and IN_DRV mismatch verdict lines
+- **Issue #717** (closed): Run the .loom/hooks/tests suites by glob with a skip list and retire the partition checker
+- **PR #724**: test(sim): derive request-generator outputs from the tracked tree
+- **PR #722**: feat(signoff): report tier-report drift as a bounded JSON diff
+- **PR #716**: chore(loom): resync installed Loom to v0.20.101
+- **Issue #721** (closed): Read the schematic item-5 and PEX drive request bounds from the with-UVLO tb.json instead of re-typing them (extend #686 beyond the post-layout generators)
+- **Issue #719** (closed): Use a bounded JSON diff for signoff report drift
+- **Issue #718** (closed): Derive the request-generator output list in sim/test_gen_requests.py from the tree instead of hand-listing 39 request files
+- **Issue #709** (closed): Run tracked tests via run_tests.py in CI and retire lint step 5/5
+- **Issue #670** (closed): Drop the fixed simulator-version conclusion from IN_DRV mismatch reports
+- **Issue #662** (closed): Remove the hardcoded slow/cold finding from new UVLO trip reports
+- **PR #713**: fix: replace the hardcoded UVLO trip finding with a historical link
+- **PR #715**: fix(sim): drop the simulator-version conclusion from IN_DRV mismatch reports
+- **PR #720**: chore(ci): run tracked tests via run_tests.py and drop lint stage 5
+- **PR #723**: fix(sim): read schematic and PEX drive limits from the manifest
+
 ### 2026-12-06
 
 - **PR #710**: docs(roadmap): retire completed item 7 PEX investigations from Next
@@ -376,30 +792,3 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **Issue #309** (closed): Consolidate helpers copy-pasted across sim/*/run_*.py experiment scripts
 - **PR #310**: refactor(sim): share fmt/parse_dc_tables/column across experiment scripts
 - **PR #307**: Bump Repo Skills 0.24.3 -> 0.24.7
-
-### 2026-10-16
-
-- **PR #303**: Bump Repo Skills 0.24.1 -> 0.24.3
-
-### 2026-10-15
-
-- **PR #299**: Bump Repo Skills 0.19.5 -> 0.24.1
-
-### 2026-10-14
-
-- **Issue #251** (closed): README: embed the fleet burndown chart (one line)
-
-### 2026-10-13
-
-- **PR #296**: chore(loom): drop onIdle [auditor] — follow the fleet idle-role setting
-
-### 2026-10-09
-
-- **PR #292**: README: status refresh, spec table, reproduction steps; attest T1 item 10 (#289)
-- **Issue #289** (closed): README: add reproduction steps and refresh the stale status line (blocks T1 item 10)
-
-### 2026-10-08
-
-- **Issue #288** (closed): T1 items 1, 2, 9, 10: cite artifact-anchored evidence now that klt signoff can bind it (klayout-tools#2843)
-- **PR #290**: feat(signoff): bind T1 items 1, 2, 9 to audited artifacts; move grader pin (#288)
-

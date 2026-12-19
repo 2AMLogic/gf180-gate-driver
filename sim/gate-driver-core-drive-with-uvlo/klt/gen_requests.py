@@ -11,8 +11,11 @@ The union of the shards is exactly the original 45 nominal + 15 stretch corners.
 
 Writes request-nominal-*.json (the +/-10 % tied-rail matrix, TARGET bounds) and
 request-stretch-*.json (the 6 V stretch rail, STRETCH bounds for the rows that
-have one). Bounds that differ from Sec.3 -- only these three, each stated by a
-ratified decision record:
+have one). The drive bounds come from ../testbench/tb.json at the request's
+tier, read through harness.testbench.effective_limits -- the resolver the
+harness evaluator grades local results with, so a request and its record read
+a check the same way (issue #733). Two decision records override a single
+bound on their respective shards:
 
   * DR-0016: stretch ipeak_sink_a >= 0.85 A (not 1.0 A) at ss_125c and sf_125c
     (request-stretch-hot-slow.json).
@@ -25,83 +28,66 @@ have no ratified exception (issue #378).
 
 The process axis and the engine/models/batch/options envelope are not defined
 here: both come from sim/harness/klt_request.py, which derives the five MOS
-corner bundles from the harness's own corners.CORNERS (issue #441). Only what
-is specific to this testbench -- netlist, analysis, UVLO probes, the sharded
-corner matrices -- lives in this file. sim/test_gen_requests.py pins that every
-generator still reproduces its committed request bytes.
+corner bundles from the harness's own corners.CORNERS (issue #441). The
+request itself is not built here either (issue #778):
+harness.klt_drive.schematic_request assembles it -- the netlist, the two UVLO
+probes the schematic netlist samples, the six drive rows at the shard's tier,
+and the transient command read from ../testbench/tb.json at generate time,
+whose one `analyses` `tran` line (the command the harness runs locally) becomes
+the request's `analysis` (issue #761), so a facet that edits its sweep length
+moves its requests with it. Only what is specific to item 5 lives in this file:
+the seven shard corner selections and the decision records' overrides.
+pex/gen_pex_requests.py and gen_attribution_requests.py import that builder
+directly with this bench's manifest; neither imports this script, so a change
+here cannot break item-7 regeneration (#424). sim/test_gen_requests.py pins
+that every generator still reproduces its committed request bytes.
 """
-import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
-from harness import klt_request  # noqa: E402
-from harness.klt_drive import drive_measurements  # noqa: E402
-
-
-def measurements(tpd_max, ipk_source_min, ipk_sink_min):
-    # UVLO end-to-end behaviour (decision record 0001 Decision 5): reported, not
-    # graded -- the harness record scores these informational too, and the UVLO
-    # trip points are an open finding (spec Sec.5, DR-0018), not a ratified bound.
-    return drive_measurements(tpd_max, ipk_source_min, ipk_sink_min) + [
-        {
-            "name": "uvlo_lockout_at_in_high",
-            "unit": "V",
-            "spice": ".meas tran uvlo_lockout_at_in_high FIND v(x3.lockout) AT=200n",
-        },
-        {
-            "name": "uvlo_vout_at_in_high_v",
-            "unit": "V",
-            "spice": ".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=200n",
-        },
-    ]
-
-
-def pex_measurements(probes):
-    """Keep probes usable on the flat extracted DUT and its attribution controls."""
-    # The flat netlist cannot resolve schematic node names such as x3.lockout.
-    return [probe for probe in probes if "x3." not in probe.get("spice", "")]
-
-
-def request(processes, temps, vlogic, vdrv, tpd_max, ipk_source_min, ipk_sink_min):
-    return klt_request.envelope(
-        "body.spice",
-        {
-            "process": klt_request.process_entries(processes),
-            "temperature_c": temps,
-            "supply_v": {"vsup_logic": vlogic, "vsup_drv": vdrv},
-        },
-        {"kind": "tran", "args": "0.1n 700n"},
-        measurements(tpd_max, ipk_source_min, ipk_sink_min),
-    )
+from harness.klt_drive import manifest, schematic_request  # noqa: E402
+from harness.klt_request import write_request  # noqa: E402
 
 
 def main():
+    tb = manifest(HERE)
     # tied two-rail points: (vlogic, vdrv) low / nominal / high, as the harness ties them
     lo, mid, hi = ([2.97, 4.5], [3.3, 5.0], [3.63, 5.5])
 
-    def rails(points):
-        return [p[0] for p in points], [p[1] for p in points]
+    def write_shard(tier, shard, processes, temps, points, *, overrides=None):
+        vlogic = [p[0] for p in points]
+        vdrv = [p[1] for p in points]
+        req = schematic_request(
+            tb, processes, temps, vlogic, vdrv, tier, overrides=overrides
+        )
+        write_request(HERE / f"request-{tier}-{shard}.json", req)
 
-    # (processes, temps, rail points, tpd_max, source_min, sink_min)
-    shards = {
-        # Sec.3 target bounds, every corner without a ratified exception
-        "request-nominal-main.json": (["tt", "ff", "fs", "sf"], [-40.0, 27.0, 125.0], [lo, mid, hi], 50e-9, 0.5, 0.5),
-        "request-nominal-ss-warm-hot.json": (["ss"], [27.0, 125.0], [lo, mid, hi], 50e-9, 0.5, 0.5),
-        "request-nominal-ss-cold-mid-high.json": (["ss"], [-40.0], [mid, hi], 50e-9, 0.5, 0.5),
-        # DR-0020: ss / -40 C / low line, ipeak_source_a >= 0.45 A
-        "request-nominal-ss-cold-low.json": (["ss"], [-40.0], [lo], 50e-9, 0.45, 0.5),
-        # Sec.3 stretch bounds
-        "request-stretch-main.json": (["tt", "ff", "fs"], [-40.0, 27.0, 125.0], [[3.3, 6.0]], 25e-9, 1.0, 1.0),
-        "request-stretch-slow-cold-mid.json": (["ss", "sf"], [-40.0, 27.0], [[3.3, 6.0]], 25e-9, 1.0, 1.0),
-        # DR-0016: ss_125c / sf_125c, ipeak_sink_a >= 0.85 A
-        "request-stretch-hot-slow.json": (["ss", "sf"], [125.0], [[3.3, 6.0]], 25e-9, 1.0, 0.85),
-    }
-    for name, (procs, temps, points, tpd, src, snk) in shards.items():
-        vlogic, vdrv = rails(points)
-        req = request(procs, temps, vlogic, vdrv, tpd, src, snk)
-        (HERE / name).write_text(json.dumps(req, indent=2) + "\n")
+    all_temps = [-40.0, 27.0, 125.0]
+    nominal_rails = [lo, mid, hi]
+    stretch_rails = [[3.3, 6.0]]
+    write_shard("nominal", "main", ["tt", "ff", "fs", "sf"], all_temps, nominal_rails)
+    write_shard("nominal", "ss-warm-hot", ["ss"], [27.0, 125.0], nominal_rails)
+    write_shard("nominal", "ss-cold-mid-high", ["ss"], [-40.0], [mid, hi])
+    write_shard(
+        "nominal",
+        "ss-cold-low",
+        ["ss"],
+        [-40.0],
+        [lo],
+        overrides={"ipeak_source_a": {"min": 0.45}},  # DR-0020
+    )
+    write_shard("stretch", "main", ["tt", "ff", "fs"], all_temps, stretch_rails)
+    write_shard("stretch", "slow-cold-mid", ["ss", "sf"], [-40.0, 27.0], stretch_rails)
+    write_shard(
+        "stretch",
+        "hot-slow",
+        ["ss", "sf"],
+        [125.0],
+        stretch_rails,
+        overrides={"ipeak_sink_a": {"min": 0.85}},  # DR-0016
+    )
 
 
 if __name__ == "__main__":

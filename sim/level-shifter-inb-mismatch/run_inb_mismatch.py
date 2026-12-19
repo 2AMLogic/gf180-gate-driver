@@ -308,11 +308,9 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"spanning the full process × temperature grid at the "
             f"`vlogic3p63v-vdrv5p50v` tied point, the worst observed `inb` "
             f"peak is **{campaign.sigfig(hi)} V ({_mv(over_rail)} mV over "
-            f"`VDD_LOGIC`)** at `{outcome.corner_id}`, inside "
+            f"`VDD_LOGIC`)** at `{outcome.corner_id}`, against "
             f"`spec/gate-driver.md` §5 Exception 1's ratified "
-            f"≤ {EXCEPTION1_BOUND_V * 1000:.0f} mV bound "
-            f"with {_mv(EXCEPTION1_BOUND_V - over_rail)} mV of the bound "
-            f"still unspent. "
+            f"≤ {EXCEPTION1_BOUND_V * 1000:.0f} mV bound. "
             + campaign.verdict_control_tail(
                 control_ok=control_ok, worst_ref_delta=worst_ref_delta, ref_note=ref_note,
                 residual_clause=(

@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T11:01:34Z (snapshot; compare against live labels)_
+_Generated: 2026-12-18T22:13:40Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -22,31 +22,40 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#370**: Track the gap to T1 sim-validated / bronze (graded: 8 of 11, items 5-7 open)
+- **#370**: Track the gap to T1 sim-validated / bronze (graded: 9 of 11, items 5 and 7 open)
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#955**: Check UVLO study trip parity without a second JSON renderer
+- **#1043**: Run UVLO measurement rename checks once per generator
 
 ## Issues with Open PRs (Not Dispatchable)
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-_None._
+- **#702**: Link the root README to the graded signoff items and remove the stale breakdown — open PR #712 (held)
 
 ## In Progress
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#941**: Keep stored-evidence validation in Harness self-test
+- **#956**: Verify the drive transient parser in emitted requests
+- **#959**: Compare post-layout drive requests without a second JSON formatter
+- **#981**: Check UVLO rail and response supply axes in committed requests
+- **#998**: Use one evidence-compatible formatter for device corner IDs
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#712**: docs: link the README signoff bullet to the graded item table *(held)*
+- **#1143**: test(sim): assert the UVLO supply axes on the committed requests
+- **#1144**: ci: drop Lint's duplicate stored-evidence manifest step
+- **#1145**: test(sim): fold the drive parser check into the emitted-request run
+- **#1146**: fix: keep decimal points in device corner IDs and use them in UVLO
 
 ## Approved (Awaiting Merge)
 
@@ -58,15 +67,15 @@ _None._
 
 Issues carrying `loom:curated`.
 
-_None._
+- **#702**: Link the root README to the graded signoff items and remove the stale breakdown *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
-- **#662**: Remove the hardcoded slow/cold finding from new UVLO trip reports *(hermit)* *(held)*
-- **#670**: Drop the fixed simulator-version conclusion from IN_DRV mismatch reports *(hermit)* *(held)*
-- **#702**: Link the root README to the graded signoff items and remove the stale breakdown *(hermit)* *(held)*
-- **#709**: Run tracked tests via run_tests.py in CI and retire lint step 5/5 *(hermit)* *(held)*
+- **#854**: Run layout provenance regression tests once in CI *(hermit)* *(held)*
+- **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)* *(held)*
+- **#948**: Drop the duplicate PEX request renderer from the tests *(hermit)* *(held)*
+- **#969**: Skip the discarded SPICE file in post-layout RC extraction *(hermit)* *(held)*
 
 ## Epics
 
@@ -79,12 +88,12 @@ _None._
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 1 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 5 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 0 |
+| Curated | 1 |
 | Architect / Hermit proposals | 5 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

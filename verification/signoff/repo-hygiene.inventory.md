@@ -40,8 +40,8 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
-| `sim/harness/README.md` | `sha256:60e0ae0e5418973f1ab32db12d6e4dcf594b4f5b5f35445cd856d73111aac868` |
-| `layout/README.md` | `sha256:bdd049a1f2f46b581ae4a2a47a59784a32667b06e009e21fef559231a54c3608` |
+| `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
+| `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
 | `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
 
 ## Findings
@@ -1785,6 +1785,80 @@ layout/README.md` at this head; the envelope's member rows were re-attested
 with the CI-pinned klt (`33df0b12`). No `.github/workflows/ci.yml` edit is
 in this PR, so no canonical pin moved.
 
+## Re-audit for issue #727 (2026-12-07)
+
+At the issue-#727 branch head, `sim/harness/README.md` gained one section,
+"The UVLO grading limits: `harness/uvlo_limits.py`", describing the
+constants-only module that the UVLO runner and the `klt sim` trip generator
+now both import. I read the diff. No link target the README relies on moved,
+and no claim the README makes about what the block is changed; the section
+restates the DR-0001 Decisions 4-5 bounds by name only, so no spec text,
+`tb.json` bound or verdict figure was edited. No simulation, netlisting or
+layout flow was run for this re-audit. The `sim/harness/README.md` row in
+the reproduction table above moves from `60e0ae0e...` to `0e870307...`,
+matching `sha256sum sim/harness/README.md` at this head; the envelope's
+member rows were re-attested with the CI-pinned klt (`33df0b12`). No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #733 (2026-12-07)
+
+At the issue-#733 branch head, `sim/harness/README.md` gained one paragraph in
+the stretch-tier section naming `testbench.effective_limits(check, stretch)`,
+the single function through which `report.evaluate_checks` and the KLT drive
+generators resolve a check's per-point `min`/`max`. I read the diff. No link
+target the README relies on moved, and no claim the README makes about what
+the block is changed; the paragraph describes the resolver the PR introduces
+and restates the existing stretch-tier rule by reference, so no spec text,
+`tb.json` bound or verdict figure was edited. No simulation, netlisting or
+layout flow was run for this re-audit. The `sim/harness/README.md` row in
+the reproduction table above moves from `0e870307...` to `6dd11303...`,
+matching `sha256sum sim/harness/README.md` at this head; the envelope's
+member rows were re-attested with the CI-pinned klt (`33df0b12`). No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #966 (2026-12-16)
+
+At the issue-#966 branch head, two listed files changed and were re-read
+against the findings above; the refreshed row is in the table:
+
+- `layout/README.md` (**read** the diff): the "Reproducibility: pin the
+  klt install (#190)" section's drift paragraph gains one narrative entry
+  recording the pin refresh for the shared import walk -- the generator's
+  `layout/common/` import walk moves into `common/import_closure.py`, the
+  one implementation its `generator_deps` writer and
+  `check_layout_provenance.py` now both call; the generator pin moves to
+  `8b98d88f...`, GDS bytes untouched, all 41 outputs byte-identical on both
+  sides, and `generator_deps` gains the walker itself -- and the sentence
+  describing how the `generator_deps` set is derived names that shared
+  walk. No link target the README relies on moved, and no claim the README
+  makes about what the block is changed. No simulation, netlisting or
+  layout flow was run for this re-audit; the same-klt comparison the entry
+  records was the change's own GDS-neutrality measurement. The
+  `layout/README.md` row in the reproduction table above moves from
+  `bdd049a1...` to `13f5a2dd...`, matching `sha256sum layout/README.md` at
+  this head.
+- `.github/workflows/ci.yml` (**read** the diff): the `signoff` job's
+  "Layout provenance freshness" step changes only in its explanatory
+  comment, whose parenthetical list of the pinned `generator_deps` modules
+  gains `import_closure`. No job, step, command or pin otherwise moves, and
+  a comment is outside the entry's canonical-YAML parse of `jobs.signoff`:
+  the re-attested `ci.yml` row holds the same `sha256:ced34a1e...`.
+
+The envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
+
+## Re-audit for issue #983 (2026-12-16)
+
+The shared device runner section of `sim/harness/README.md` now documents
+`deck_bytes`. The UVLO runner reads its DUT once before the first corner
+and uses that copy for both deck bodies and the netlist snapshot. I checked
+the README diff against the runner and harness changes. The edit preserves
+the reproduction commands, spec limits, and evidence layout.
+
+The README hash in the reproduction table moves from `6dd11303…` to
+`783c5e03…`. The CI-pinned klt (`33df0b12`) re-attested the staged inventory
+and passed all 13 checks.
+
 ## Re-audit for issue #702 (2026-12-06)
 
 At the issue-#702 branch head (on top of `origin/main` at `5f7eae99`),
@@ -1813,3 +1887,10 @@ the table above moves from `fc9e1a78...` to `825c49b8...`, matching
 `sha256sum README.md` at this head; the envelope's member rows were
 re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for the PR #712 merge (2026-12-19)
+
+The merged README retains the two signoff links audited in #702. Both files
+exist, and the graded table still reports 9 of 11 T1 items met. The merge
+retains the layout and harness README updates audited on main through #983.
+Item 10 was re-attested against the combined inventory.

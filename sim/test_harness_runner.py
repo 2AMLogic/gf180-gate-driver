@@ -58,6 +58,20 @@ for each side: results in *input* order (not completion order) and one
 arguments each wrapper passes -- ``log_dir`` for the grid, ``mc`` /
 ``keep_output=True`` / ``log_dir=None`` for the campaign. ``run_point`` is
 stubbed, so like the rest of this suite they need no ngspice.
+
+Why ``ParseScalarAssignmentsTests`` exists (issue #752)
+--------------------------------------------------------
+
+``runner.parse_measurements`` and ``sim/device-mv-fet``'s own parser each
+carried a copy of ngspice's scalar-assignment numeric grammar and conversion
+loop, so a correction to the grammar had to be made twice. Both now share one
+grammar and one loop with two entry points that keep their own contract:
+``parse_measurements`` reads only ``m_``-prefixed lines, strips the prefix
+and *skips* a value ``float()`` rejects; ``parse_scalars`` reads bare
+assignments under their exact names and *raises* on such a value.
+``DeviceScalarsFromCommittedLogsTests`` replays the device record's 15
+committed corner logs through the shared parser -- PDK-free, ngspice-free,
+reading append-only evidence that never changes.
 """
 
 from __future__ import annotations
@@ -520,6 +534,127 @@ class RunSamplesTests(_RunPointStubbed):
                 kwargs,
                 {"timeout_s": 7, "log_dir": None, "mc": mc, "keep_output": True},
             )
+
+
+class ParseScalarAssignmentsTests(unittest.TestCase):
+    """``parse_measurements`` / ``parse_scalars``: one ngspice scalar-assignment
+    grammar and conversion loop, two entry points that differ in what they
+    read and in what they do with a malformed value."""
+
+    def test_parse_measurements_keeps_prefixed_assignments_and_strips_the_prefix(self):
+        text = (
+            "m_vout = 6.9043645202e-01\n"
+            "idsat_n06 = 5.6936940284e-03\n"
+            " Reference value :  0.00000e+00\n"
+            "Doing analysis at TEMP = 27.000000 and TNOM = 27.000000\n"
+            "\n"
+        )
+        self.assertEqual(harness_runner.parse_measurements(text), {"vout": 0.69043645202})
+
+    def test_parse_scalars_keeps_bare_assignments_under_their_exact_names(self):
+        # Nothing is stripped here: a prefixed line is just another lowercase
+        # name, and the ``m_`` filter belongs to ``parse_measurements`` alone.
+        text = (
+            "idsat_n06 = 5.6936940284e-03\n"
+            "  \tcgd_n06 = -1.215032816e-18  \n"
+            "m_vout = 6.9043645202e-01\n"
+            "Doing analysis at TEMP = 27.000000 and TNOM = 27.000000\n"
+        )
+        self.assertEqual(
+            harness_runner.parse_scalars(text),
+            {
+                "idsat_n06": 5.6936940284e-03,
+                "cgd_n06": -1.215032816e-18,
+                "m_vout": 0.69043645202,
+            },
+        )
+
+    def test_signed_values_and_exponents_convert_through_both_entry_points(self):
+        numbers = "x = -1.5e+00\nx2 = +2E-03\nx3 = 3\nx4 = .5\nx5 = 5.\nx6 = 1e-12\n"
+        expected = {"x": -1.5, "x2": 0.002, "x3": 3.0, "x4": 0.5, "x5": 5.0, "x6": 1e-12}
+        self.assertEqual(harness_runner.parse_scalars(numbers), expected)
+        prefixed = "".join(f"m_{line}\n" for line in numbers.splitlines())
+        self.assertEqual(harness_runner.parse_measurements(prefixed), expected)
+
+    def test_parse_measurements_skips_a_malformed_value(self):
+        text = "m_good = 3.0\nm_bad = 1..2\nm_other = 4.0\n"
+        self.assertEqual(
+            harness_runner.parse_measurements(text), {"good": 3.0, "other": 4.0}
+        )
+
+    def test_parse_scalars_raises_on_a_malformed_value(self):
+        with self.assertRaises(ValueError):
+            harness_runner.parse_scalars("idsat_n06 = 1..2\n")
+
+    def test_last_assignment_of_a_name_wins_in_both_entry_points(self):
+        self.assertEqual(harness_runner.parse_scalars("x = 1.0\nx = 2.0\n"), {"x": 2.0})
+        self.assertEqual(
+            harness_runner.parse_measurements("m_x = 1.0\nm_x = 2.0\n"), {"x": 2.0}
+        )
+
+    def test_bare_names_are_lowercase_only_unlike_measurement_names(self):
+        text = "Idsat = 1.0\n_x = 1.0\n1x = 1.0\nidsat = 1.0\n"
+        self.assertEqual(harness_runner.parse_scalars(text), {"idsat": 1.0})
+        self.assertEqual(
+            harness_runner.parse_measurements("m_Vout = 1.0\nm__x = 2.0\n"),
+            {"Vout": 1.0, "_x": 2.0},
+        )
+
+
+#: The device record's committed corner logs: 5 process x 3 temperature
+#: points, each printing the same 24 scalars.
+_DEVICE_CORNERS = SIM_DIR / "device-mv-fet" / "corners" / "20260808-023237-61e0c25"
+
+#: The ``idsat_*`` / ``ioff_*`` / ``cgg_*`` / ``cgd_*`` assignments of
+#: ``typical_27c_nosupply.log`` -- the six devices x four quantities the device
+#: deck prints at every corner, exactly as its ``extract()`` indexes them.
+_DEVICE_SCALARS = {
+    "idsat_n06": 5.6936940284e-03,
+    "idsat_p06": -2.890415449e-03,
+    "idsat_n05": 4.9858223960e-03,
+    "idsat_p05": -2.339996494e-03,
+    "idsat_n33": 5.0844381122e-03,
+    "idsat_p33": -2.495778054e-03,
+    "ioff_n06": 7.0391664308e-12,
+    "ioff_p06": -8.333423067e-12,
+    "ioff_n05": 6.4549649257e-12,
+    "ioff_p05": -6.963588070e-12,
+    "ioff_n33": 1.5606088895e-11,
+    "ioff_p33": -5.520632327e-12,
+    "cgg_n06": 9.5830358509e-15,
+    "cgd_n06": -1.215032816e-18,
+    "cgg_p06": 9.1873666080e-15,
+    "cgd_p06": 2.0969794564e-17,
+    "cgg_n05": 7.9943960748e-15,
+    "cgd_n05": -1.193879497e-18,
+    "cgg_p05": 8.4394996639e-15,
+    "cgd_p05": 2.9168958383e-17,
+    "cgg_n33": 6.9332026709e-15,
+    "cgd_n33": 1.0691557830e-16,
+    "cgg_p33": 9.5947370556e-15,
+    "cgd_p33": 6.8002152264e-17,
+}
+
+
+class DeviceScalarsFromCommittedLogsTests(unittest.TestCase):
+    """The device runner's entry point reads each committed corner log back as
+    exactly the scalars its extractor consumes, and the harness entry point
+    reads none of them."""
+
+    def test_every_committed_corner_log_yields_exactly_the_24_device_scalars(self):
+        logs = sorted(_DEVICE_CORNERS.glob("*.log"))
+        self.assertEqual(len(logs), 15)
+        for log in logs:
+            with self.subTest(log=log.name):
+                self.assertEqual(
+                    set(harness_runner.parse_scalars(log.read_text())),
+                    set(_DEVICE_SCALARS),
+                )
+
+    def test_committed_scalars_convert_verbatim_and_none_carry_the_harness_prefix(self):
+        text = (_DEVICE_CORNERS / "typical_27c_nosupply.log").read_text()
+        self.assertEqual(harness_runner.parse_scalars(text), _DEVICE_SCALARS)
+        self.assertEqual(harness_runner.parse_measurements(text), {})
 
 
 if __name__ == "__main__":

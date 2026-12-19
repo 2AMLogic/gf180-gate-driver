@@ -423,31 +423,37 @@ class ResistorDeviceTest(unittest.TestCase):
             }
         return extract
 
-    def test_emits_a_plain_two_terminal_r_card_per_unit_resistor(self) -> None:
-        lines, info = mk.emit(self._synthetic_extract(with_parasitics=False))
-        r_cards = [c for c in _cards(lines) if c[0].startswith("R")]
-        self.assertEqual(len(r_cards), 2)
-        self.assertEqual(r_cards[0], ["R100", "VDD_DRV", "ANON101", "66666.7"])
-        self.assertEqual(r_cards[1], ["R102", "ANON101", "GND_DRV", "66666.7"])
-        self.assertEqual(info["devices"]["ppolyf_u"], 2)
+    EXPECTED_R_CARDS = [
+        ["R100", "VDD_DRV", "ANON101", "66666.7"],
+        ["R102", "ANON101", "GND_DRV", "66666.7"],
+    ]
 
-    def test_the_w_terminal_is_never_referenced_by_the_r_card(self) -> None:
-        lines, _ = mk.emit(self._synthetic_extract(with_parasitics=False))
-        r_cards = [c for c in _cards(lines) if c[0].startswith("R")]
-        for card in r_cards:
-            self.assertNotIn("GND_LOGIC", card, "the 'w' guard/tap terminal must not appear (BA4)")
+    def test_series_resistor_cards_and_count_in_both_combine_modes(self) -> None:
+        """One plain two-terminal `R` card per unit resistor, with or without --combine.
 
-    def test_never_folded_by_combine(self) -> None:
-        """Unlike MOS fingers, --combine must not attempt to fold two
+        Unlike MOS fingers (T6), --combine must not attempt to fold two
         electrically-distinct series unit resistors into one card -- there is
         no simulation-cost case for it (T9), and folding would silently
         change the circuit (two distinct series resistors are not the same
-        as one resistor with `m=2`).
+        as one resistor with `m=2`). The complete cards are compared, not
+        just the count, so a combine-only wiring change that still emits two
+        cards fails here as well.
+
+        ``EXPECTED_R_CARDS`` is the full card: name, `a`, `b`, value. Each
+        fixture resistor ties its `w` terminal (the device's own guard/tap
+        net) to GND_LOGIC, which no `a`/`b` net in the fixture names, so the
+        same equality also rejects a stray guard/tap token on the card or a
+        guard/tap node standing in for an `a`/`b` endpoint (BA4: the `R` card
+        has no node for `w`).
         """
-        lines, info = mk.emit(self._synthetic_extract(with_parasitics=False), combine=True)
-        r_cards = [c for c in _cards(lines) if c[0].startswith("R")]
-        self.assertEqual(len(r_cards), 2)
-        self.assertEqual(info["devices"]["ppolyf_u"], 2)
+        for combine in (False, True):
+            with self.subTest(combine=combine):
+                lines, info = mk.emit(
+                    self._synthetic_extract(with_parasitics=False), combine=combine
+                )
+                r_cards = [c for c in _cards(lines) if c[0].startswith("R")]
+                self.assertEqual(r_cards, self.EXPECTED_R_CARDS)
+                self.assertEqual(info["devices"]["ppolyf_u"], 2)
 
     def test_resistor_terminals_route_through_t5_parasitic_legs(self) -> None:
         lines, info = mk.emit(self._synthetic_extract(with_parasitics=True))

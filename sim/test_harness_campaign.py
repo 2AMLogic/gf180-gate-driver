@@ -40,6 +40,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM_DIR))
@@ -48,9 +49,12 @@ import mismatch_body_fixture as fixture  # noqa: E402
 from harness import campaign  # noqa: E402
 from harness import cli as harness_cli  # noqa: E402
 from harness import corners as corners_mod  # noqa: E402
+from harness import montecarlo as harness_montecarlo  # noqa: E402
 from harness import report as harness_report  # noqa: E402
 from harness import runner as harness_runner  # noqa: E402
+from harness import script_helpers  # noqa: E402
 from harness.corners import CORNERS, PvtPoint, Rail  # noqa: E402
+from harness.evidence_lint import parse_corner_id  # noqa: E402
 from harness.montecarlo import CONTROL_SAMPLE, MismatchSample, sample_seed  # noqa: E402
 from harness.pdk import Pdk  # noqa: E402
 from harness.runner import PointResult  # noqa: E402
@@ -99,64 +103,6 @@ def _outcome(values, control=5.0, baseline=5.0, statuses=None) -> campaign.Point
         for i, (v, status) in enumerate(zip(values, statuses))
     ]
     return campaign.PointOutcome(_POINT, _result(_POINT, baseline), controls, samples)
-
-
-# Bound figures an editor might re-type into `build_record_body` prose (issue
-# #520): the positive `≤ <n> mV` shape (the `:.0f` on `EXCEPTION*_BOUND_V *
-# 1000` form #509 established) and the negative `−<n>.mmm mV` margin shape
-# (U+2212 minus, `:.3f`, same source). Value-agnostic on purpose: a decision
-# record that re-ratifies a bound must not also require remembering to widen
-# this guard.
-_BOUND_PROSE_LITERALS = (
-    re.compile(r"(?:≤|<=)\s*\d"),
-    re.compile(r"−\d+\.\d{3}\s*mV"),
-)
-
-# f-strings inside `build_record_body` whose bound prose #509's curation
-# ratified to stay literal: the **Claim** paragraph (one per runner) and inb's
-# `over_rail` glossary footnote. A constant part containing any of these
-# anchors exempts its whole f-string; plain non-f strings, table headers and
-# docstrings are not f-strings and are never scanned.
-_RATIFIED_BOUND_PROSE_ANCHORS = (
-    "**Claim**",
-    "`over_rail` is the measured peak minus",
-)
-
-
-def _fstring_bound_prose_violations(dirname, filename):
-    """Literal bound figures re-typed into ``build_record_body`` f-strings.
-
-    Source-level guard (issue #520): the goldens compare *output*, so an edit
-    that re-types ``≤ {EXCEPTION*_BOUND_V * 1000:.0f} mV`` back into a literal
-    renders byte-identical prose and still passes them -- the blind spot
-    #464's family-name guard covers, one interpolation layer over. Returns
-    ``(line, excerpt)`` pairs for every f-string constant part under
-    ``build_record_body`` matching a re-typed bound shape.
-    """
-    path = SIM_DIR / dirname / filename
-    source = path.read_text()
-    fn = next(
-        node for node in ast.parse(source).body
-        if isinstance(node, ast.FunctionDef) and node.name == "build_record_body"
-    )
-    violations = []
-    for node in ast.walk(fn):
-        if not isinstance(node, ast.JoinedStr):
-            continue
-        constants = [
-            part.value for part in node.values
-            if isinstance(part, ast.Constant) and isinstance(part.value, str)
-        ]
-        if any(
-            anchor in text
-            for text in constants
-            for anchor in _RATIFIED_BOUND_PROSE_ANCHORS
-        ):
-            continue
-        for text in constants:
-            if any(pattern.search(text) for pattern in _BOUND_PROSE_LITERALS):
-                violations.append((node.lineno, text.strip()))
-    return violations
 
 
 class StubRunner:
@@ -940,74 +886,139 @@ class RecordBodyGoldenTests(unittest.TestCase):
         self.assertNotIn("noticeably less", body)
         self.assertNotIn("already absorbs the measured local-mismatch spread", body)
 
+    _SYNTHETIC_FAMILIES = ("fake_nfet", "fake_pfet")
+
     def test_indrv_item1_re_types_none_of_the_mismatch_families(self):
-        # Source-level guard (issue #464): the goldens compare *output*, so an
-        # edit that re-typed a family name as a literal in the item-1 record
-        # paragraph would render identical bytes and still pass them --
-        # silently restoring the second source of truth the interpolation
-        # removes. Locate the add() call by `ast` so this does not rot when
-        # the file shifts; read the families as the runner sees them, through
-        # its own `mc_mod` import.
-        path = SIM_DIR / "gate-driver-indrv-mismatch" / "run_indrv_mismatch.py"
-        source = path.read_text()
-        tree = ast.parse(source)
-        calls = [
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and getattr(node.func, "id", "") == "add"
-            and node.args
-            and "MOSFET local mismatch" in (ast.get_source_segment(source, node.args[0]) or "")
-        ]
-        self.assertEqual(len(calls), 1, "could not locate the item-1 add() call")
-        segment = ast.get_source_segment(source, calls[0])
-        for family in fixture.load_runner("indrv").mc_mod.MISMATCH_FAMILIES:
-            self.assertNotIn(
-                f"`{family}`", segment,
-                f"{family!r} is hard-coded in the item-1 record paragraph; "
-                "interpolate harness.montecarlo.MISMATCH_FAMILIES instead so the "
-                "record prose cannot drift from the families a run perturbs.",
-            )
-
-    def test_indrv_build_record_body_interpolates_the_exception_bound(self):
-        # Source-level guard (issue #520): #509 interpolated the Exception 2/3
-        # bounds out of this runner's record prose, and the goldens cannot
-        # catch an edit that re-types a literal -- it renders identical bytes
-        # and still passes them. Same reasoning as the family-name guard
-        # above, one interpolation layer over.
+        # Output guard (issue #464, moved from a source scan to the render by
+        # #852): the goldens compare *output*, so an edit that re-typed a
+        # family name as a literal in the item-1 record paragraph would
+        # render identical bytes and still pass them -- silently restoring
+        # the second source of truth the interpolation removes. Swap the
+        # shared tuple for names no literal could contain and read the
+        # wrapper clause back from the render: it must list exactly those,
+        # in order, however the paragraph is built.
+        with mock.patch.object(
+            harness_montecarlo, "MISMATCH_FAMILIES", self._SYNTHETIC_FAMILIES
+        ):
+            body = fixture.render("indrv", "clean", smoke=False)
+        clause = re.search(r"wrappers named (.+?) whose MOS instance line", body)
+        self.assertIsNotNone(clause, "could not locate the item-1 wrapper clause")
         self.assertEqual(
-            [],
-            _fstring_bound_prose_violations(
-                "gate-driver-indrv-mismatch", "run_indrv_mismatch.py"
-            ),
-            "a bound figure is re-typed as a literal in an indrv "
-            "build_record_body f-string; interpolate EXCEPTION1/2/3_BOUND_V "
-            "from sim/harness/script_helpers.py instead (#509)",
+            clause.group(1),
+            ", ".join(f"`{name}`" for name in self._SYNTHETIC_FAMILIES),
+            "the item-1 wrapper clause does not follow "
+            "harness.montecarlo.MISMATCH_FAMILIES; interpolate it instead of "
+            "re-typing the family names so the record prose cannot drift "
+            "from the families a run perturbs.",
         )
 
-    def test_inb_build_record_body_interpolates_the_exception_bound(self):
-        # As above, for the inb runner's Exception 1 bound prose (#520).
-        self.assertEqual(
-            [],
-            _fstring_bound_prose_violations(
-                "level-shifter-inb-mismatch", "run_inb_mismatch.py"
-            ),
-            "a bound figure is re-typed as a literal in an inb "
-            "build_record_body f-string; interpolate EXCEPTION1_BOUND_V from "
-            "sim/harness/script_helpers.py instead (#509)",
-        )
+    # Issue #725: each transient runner's verdict sentence typed "inside ...
+    # with N mV of the bound still unspent" next to a verdict word computed
+    # from `within`, so an over-bound draw read "FAIL ... inside the bound".
+    # Only the `inb` goldens reach that branch (their fixture values sit over
+    # the rail); these pin the words rather than the bytes, so the FAIL branch
+    # is covered for `taper` and `indrv` too and a re-pinned golden cannot
+    # bring the clause back.
+    _OVER_BOUND_BUMP_V = 3.5
 
-    def test_output_stage_build_record_body_interpolates_the_exception_bound(self):
-        # As above, for the output-stage runner's Exception 2 bound prose
-        # (#520).
-        self.assertEqual(
-            [],
-            _fstring_bound_prose_violations(
-                "output-stage-taper-mismatch", "run_output_stage_mismatch.py"
-            ),
-            "a bound figure is re-typed as a literal in an output-stage "
-            "build_record_body f-string; interpolate EXCEPTION2_BOUND_V from "
-            "sim/harness/script_helpers.py instead (#509)",
+    def _over_bound_render(self, key, measurement):
+        """`render(key, "clean", False)` with one draw pushed well over the bound."""
+        module = fixture.load_runner(key)
+        outcomes = fixture.build_outcomes(module, "clean")
+        outcomes[0].samples[0][1].measurements[measurement] += self._OVER_BOUND_BUMP_V
+        return fixture.render_outcomes(key, outcomes, False)
+
+    def _assert_over_bound_verdict_line_carries_no_conclusion(self, key, measurement):
+        text = self._over_bound_render(key, measurement)
+        verdict_line = next(line for line in text.splitlines() if "**Overall:" in line)
+        self.assertIn("**Overall: FAIL**", verdict_line)
+        for word in ("inside", "unspent", "absorbs"):
+            self.assertNotIn(word, verdict_line, f"{key}: {verdict_line}")
+        return text
+
+    def test_inb_over_bound_verdict_line_carries_no_conclusion(self):
+        self._assert_over_bound_verdict_line_carries_no_conclusion("inb", "vinb_max_v")
+
+    def test_taper_over_bound_verdict_line_carries_no_conclusion(self):
+        self._assert_over_bound_verdict_line_carries_no_conclusion("taper", "n3_max_v")
+
+    def test_indrv_over_bound_verdict_line_carries_no_conclusion(self):
+        text = self._assert_over_bound_verdict_line_carries_no_conclusion(
+            "indrv", "indrv_max_v"
         )
+        self.assertNotIn("absorbs", text)
+
+
+class ExceptionBoundRenderTests(unittest.TestCase):
+    """The mismatch runners' record prose follows the configured exception
+    bound (issue #520, re-worked by #878).
+
+    #509 replaced the `≤ <n> mV` ceilings and `−<n>.mmm mV` margin thresholds
+    re-typed into the runners' `build_record_body` prose with interpolations
+    of the shared `EXCEPTION*_BOUND_V` constants in
+    ``sim/harness/script_helpers.py``. The goldens in
+    ``RecordBodyGoldenTests`` compare *output*, so an edit that re-types one
+    of those interpolations back into its default literal renders the same
+    bytes and passes them.
+
+    #520 closed that blind spot by scanning the runners' source for the
+    literal shapes, which also flagged prose #509 had deliberately left
+    literal. These tests instead render the PDK-free fixtures with the bound
+    patched to a non-default value and read the figures off each live-bound
+    line: a re-typed literal keeps the default figure and fails here, while a
+    byte-preserving edit to literal prose changes no output and passes. The
+    default renders, literal prose included, stay pinned by the goldens.
+
+    ``LIVE_BOUND_LINES`` is one row per line #509 interpolated: the runner,
+    the opening of the line, and whether it also carries the signed margin
+    threshold (``inb`` states its bound as an over-rail ceiling only, and
+    ``indrv``'s spread line carries the ceiling only). Each varied limit sits
+    close enough to its default that every verdict stays on the branch the
+    default render takes, so only the bound prose moves.
+    """
+
+    BOUND_MV = {"inb": 44, "taper": 185, "indrv": 12}
+
+    BOUND_NAME = {
+        "inb": "EXCEPTION1_BOUND_V",
+        "taper": "EXCEPTION2_BOUND_V",
+        "indrv": "EXCEPTION3_BOUND_V",
+    }
+
+    LIVE_BOUND_LINES = (
+        ("inb", "**Overall:", False),
+        ("inb", "**Worst draw vs. the ratified bound**", False),
+        ("taper", "**Overall:", True),
+        ("taper", "**Worst draw vs. the ratified bound**", True),
+        ("indrv", "**Spread**", False),
+        ("indrv", "**Overall:", True),
+        ("indrv", "**Worst draw vs. the ratified bound**", True),
+    )
+
+    def _render_with_bound_mv(self, key, bound_mv):
+        """`fixture.render(key, "clean", False)` under a patched shared bound.
+
+        `fixture.render` loads a fresh runner module on every call, and each
+        runner aliases its `EXCEPTION*_BOUND_V` from `script_helpers` at
+        import, so the patch reaches the record prose through the runner's
+        own name.
+        """
+        with mock.patch.object(script_helpers, self.BOUND_NAME[key], bound_mv / 1000):
+            return fixture.render(key, "clean", False)
+
+    def test_live_bound_lines_follow_the_configured_exception_bound(self):
+        for key, opening, has_threshold in self.LIVE_BOUND_LINES:
+            with self.subTest(runner=key, line=opening):
+                bound_mv = self.BOUND_MV[key]
+                default_mv = getattr(script_helpers, self.BOUND_NAME[key]) * 1000
+                text = self._render_with_bound_mv(key, bound_mv)
+                lines = [line for line in text.splitlines() if opening in line]
+                self.assertEqual(len(lines), 1, f"expected exactly one {opening!r} line")
+                self.assertIn(f"≤ {bound_mv} mV", lines[0])
+                self.assertNotIn(f"≤ {default_mv:.0f} mV", lines[0])
+                if has_threshold:
+                    self.assertIn(f"−{bound_mv:.3f} mV", lines[0])
+                    self.assertNotIn(f"−{default_mv:.3f} mV", lines[0])
 
 
 class RonwNoConvergedDrawTests(unittest.TestCase):
@@ -1201,19 +1212,20 @@ class SkippedReferenceCrossCheckTests(unittest.TestCase):
         self.assertIn("anomalies=[]", ronw)
         self.assertIn("| n/a |", ronw)
 
-    def test_indrv_drops_its_ngspice_version_finding_without_a_residual(self):
-        # That whole section is arithmetic on the residual -- sigma ratio, % of
-        # Exception 3's bound -- so with nothing measured it must not be built.
+    def test_indrv_drops_its_reference_cross_check_finding_without_a_residual(self):
+        # The finding states a measured reference delta, so with no point
+        # compared there is nothing for it to report; the disclosure that the
+        # cross-check did not run stands in its place.
         body = fixture.render_without_reference("indrv")
-        self.assertNotIn("moves this node more than mismatch does", body)
+        self.assertNotIn("### Finding: the committed-reference cross-check\n", body)
         self.assertIn("the committed-reference cross-check did not run", body)
         self.assertIn(
             "makes **no** claim about the ngspice-46 \u2192 ngspice-47 difference",
             body,
         )
-        # ...and it is still there when the residual *was* measured.
+        # ...and it is there when a residual *was* measured.
         self.assertIn(
-            "moves this node more than mismatch does",
+            "### Finding: the committed-reference cross-check\n",
             fixture.render("indrv", "clean", False),
         )
 
@@ -1222,18 +1234,22 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
     """What the `indrv` record writes when the cross-check reached *some* points.
 
     Issue #442 closed the `compared == 0` end: a cross-check that never ran no
-    longer reports a residual. `0 < compared < total` still took the measured
-    branch, so the ngspice-version Finding section restated a subset residual,
-    the arithmetic derived from it, and a hardcoded claim about the binding
-    corner -- all with no coverage disclosure of its own, and the binding-corner
-    sentence citing a control-table row that read `n/a` (issue #447).
+    longer reports a residual. `0 < compared < total` still reports a subset
+    residual, so the finding built from it must disclose its own coverage --
+    the Overall verdict line's copy is not enough, because the section
+    restates the residual (#447).
+
+    Since #670 the finding states that residual, the mismatch spread and the
+    coverage and nothing more: the sigma ratio, the attribution to the ngspice
+    version and the claims about the binding corner are gone at every
+    coverage, and each compared corner's own delta stays in the control table.
 
     `SkippedReferenceCrossCheckTests` above covers the two ends; these pin the
-    middle, which is the only case where the section is built from an
-    incomplete sample.
+    middle, the only case where the section is built from an incomplete
+    sample.
     """
 
-    FINDING = "### Finding: the ngspice version change moves this node more than mismatch does"
+    FINDING = "### Finding: the committed-reference cross-check\n"
     NEXT_SECTION = "### What the open PDK does and does not model"
 
     def setUp(self):
@@ -1247,11 +1263,15 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         ] + [self.binding]
 
     def finding_section(self, body):
-        """Just the ngspice-version Finding section, so an assertion about its
-        own disclosure cannot be satisfied by the Overall verdict line's."""
+        """Just the reference-cross-check Finding section, so an assertion about
+        its own disclosure cannot be satisfied by the Overall verdict line's."""
         self.assertIn(self.FINDING, body)
         start = body.index(self.FINDING)
         return body[start:body.index(self.NEXT_SECTION, start)]
+
+    def control_table(self, body):
+        start = body.index("### Deterministic negative control")
+        return body[start:body.index("### `IN_DRV` peak under local mismatch", start)]
 
     def render(self, compared):
         return fixture.render_with_partial_reference(
@@ -1264,42 +1284,46 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         section = self.finding_section(body)
         # The residual is stated, and the coverage it covers with it -- the
         # Overall line's copy is not enough, because this section restates the
-        # residual and derives further figures from it.
+        # residual.
         self.assertIn("covers 1 of 4 PVT points only", section)
         self.assertIn("were not cross-checked", section)
-        # ...and the figures derived from that subset are scoped, not grid-wide.
+        # ...and the residual it states is scoped, not grid-wide.
         self.assertNotIn("at the worst point", section)
-        self.assertIn("at the only point it could compare", section)
-        self.assertIn(
-            "than local device mismatch is** at the points it compared", section
-        )
-
-    def test_the_binding_corner_claim_is_dropped_when_it_was_not_compared(self):
-        section = self.finding_section(self.render({self.corners[0]}))
-        # The dropped sentence cited a row that reads `n/a`: the parenthetical
-        # pointed the reader at evidence that does not exist.
-        self.assertNotIn("reproduces the reference record", section)
-        self.assertNotIn("see the control table above", section)
-        self.assertIn(f"`{self.binding}` is **not** among", section)
-        self.assertIn("makes no claim about the residue there", section)
-        # The claim that rested on that corner being clean goes with it.
-        self.assertNotIn("**It does not threaten Exception 3's bound.**", section)
-        self.assertIn("**It is not shown to threaten Exception 3's bound.**", section)
-
-    def test_the_binding_corner_claim_survives_when_it_was_compared(self):
-        # Partial coverage alone must not drop the sentence -- only the binding
-        # corner's own `n/a` row does.
-        section = self.finding_section(self.render({self.corners[0], self.binding}))
-        self.assertIn(
-            f"at the binding corner `{self.binding}` the control reproduces the "
-            f"reference record to well under a microvolt (see the control table "
-            f"above).",
+        self.assertRegex(
             section,
+            r"differs from that record by up to \*\*-?\d+ µV\*\* at the only point "
+            r"it could compare\. That residual covers 1 of 4 PVT points only",
         )
-        self.assertIn("**It does not threaten Exception 3's bound.**", section)
-        # ...and the coverage disclosure and scoping are still there.
-        self.assertIn("covers 2 of 4 PVT points only", section)
-        self.assertIn("at the worst of the 2 points it could compare", section)
+
+    def test_a_multi_point_partial_residual_is_scoped_to_those_points(self):
+        section = self.finding_section(self.render({self.corners[0], self.binding}))
+        self.assertRegex(
+            section,
+            r"differs from that record by up to \*\*-?\d+ µV\*\* at the worst of the 2 "
+            r"points it could compare\. That residual covers 2 of 4 PVT points only",
+        )
+
+    def test_no_binding_corner_claim_is_made_whether_compared_or_not(self):
+        # The dropped sentence cited a row that read `n/a` when the corner was
+        # not compared, and rested a threat-to-the-bound claim on it when it
+        # was; neither is the record's to make (#670). The corner's own delta
+        # stays readable in the control table either way.
+        for compared in ({self.corners[0]}, {self.corners[0], self.binding}):
+            with self.subTest(compared=sorted(compared)):
+                body = self.render(compared)
+                section = self.finding_section(body)
+                self.assertNotIn(self.binding, section)
+                self.assertNotIn("reproduces the reference record", section)
+                self.assertNotIn("see the control table above", section)
+                self.assertNotIn("Exception 3's bound", section)
+                row = next(
+                    line for line in self.control_table(body).splitlines()
+                    if line.startswith(f"  | `{self.binding}` |")
+                )
+                if self.binding in compared:
+                    self.assertRegex(row, r"\| [+-]\d+\.\d+ \|$")
+                else:
+                    self.assertTrue(row.endswith("| n/a |"), row)
 
     def test_a_partial_cross_check_does_not_read_pass(self):
         # `reference_anomaly` fires on any uncompared point; this pins that a
@@ -1307,19 +1331,27 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         # new disclosure (#442's guarantee).
         self.assertTrue(self.render({self.corners[0]}).startswith("verdict=FAIL"))
 
-    def test_a_fully_compared_run_is_unchanged(self):
-        # The disclosure, the scope qualifiers and the binding-corner guard are
-        # all no-ops at full coverage: `render` is byte-pinned by the committed
-        # goldens, and the same must hold for an explicit all-compared render.
+    def test_a_fully_compared_run_carries_no_coverage_qualifier(self):
         body = self.render(self.corners)
         self.assertNotIn("| n/a |", body)
         section = self.finding_section(body)
         self.assertIn("at the worst point", section)
+        self.assertIn(
+            "The largest per-point mismatch σ this campaign measured is **", section
+        )
         self.assertNotIn("PVT points only", section)
         self.assertNotIn("it could compare", section)
-        self.assertNotIn("at the points it compared", section)
-        self.assertIn("**It does not threaten Exception 3's bound.**", section)
-        self.assertIn("see the control table above", section)
+        self.assertNotIn(self.binding, section)
+
+    def test_an_explicit_all_compared_render_is_byte_identical_to_the_default(self):
+        # The coverage qualifiers are all no-ops at full coverage: patching
+        # every point as compared must render exactly what the unpatched
+        # runner does, which the committed goldens pin.
+        corners = [point.corner_id for point in self.module.build_points()[:4]]
+        self.assertEqual(
+            fixture.render_with_partial_reference("indrv", corners),
+            fixture.render("indrv", "clean", False),
+        )
 
     def test_a_smoke_run_at_the_binding_corner_is_complete_not_partial(self):
         # A `--smoke` run visits the binding corner and nothing else, so it is
@@ -1334,6 +1366,102 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         skipped = fixture.render_without_reference("indrv", smoke=True)
         self.assertNotIn("PVT points only", skipped)
         self.assertIn("the committed-reference cross-check did not run", skipped)
+
+
+class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
+    """What the `indrv` reference-cross-check finding states once a residual was
+    measured (issue #670).
+
+    It used to divide the residual by the largest per-point mismatch σ
+    through a `1e-12` floor and, whenever any point had been compared, call
+    the simulator version change the larger perturbation: a 0 µV residual
+    against a 63,246 µV σ still read as "larger", and a run with no converged
+    draw printed a ratio near three trillion. The finding now states the two
+    measured quantities and the coverage, says when the spread cannot be
+    estimated, and leaves the interpretation to the historical record.
+    """
+
+    FINDING = "### Finding: the committed-reference cross-check\n"
+    NEXT_SECTION = "### What the open PDK does and does not model"
+    RESIDUAL = "differs from that record by up to **3000124 µV** at the worst point."
+    SPREAD = "The largest per-point mismatch σ this campaign measured is **63246 µV**."
+    NOT_ESTIMABLE = (
+        "The per-point mismatch σ is **not estimable** from this run: no PVT "
+        "point has more than one converged draw."
+    )
+
+    def setUp(self):
+        self.module = fixture.load_runner("indrv")
+
+    def finding_section(self, body):
+        start = body.index(self.FINDING)
+        return body[start:body.index(self.NEXT_SECTION, start)]
+
+    def assert_reported_without_interpretation(self, section):
+        self.assertNotIn("×", section)
+        self.assertNotRegex(section, r"\d+(?:\.\d+)? %")
+        for phrase in (
+            "larger perturbation",
+            "isolated to the simulator",
+            "ngspice binary",
+            "threaten",
+            "±1 mV",
+            "states both as measured",
+            self.module.BINDING_CORNER_ID,
+        ):
+            self.assertNotIn(phrase, section)
+
+    def test_a_measured_residual_is_reported_next_to_the_spread(self):
+        section = self.finding_section(fixture.render("indrv", "clean", False))
+        self.assertIn(f"{self.RESIDUAL} {self.SPREAD}", section)
+        self.assertTrue(section.rstrip().endswith(self.SPREAD))
+        self.assert_reported_without_interpretation(section)
+
+    def test_a_zero_residual_is_not_called_larger_than_the_spread(self):
+        section = self.finding_section(fixture.render_with_zero_residual("indrv"))
+        self.assertIn(
+            "differs from that record by up to **0 µV** at the worst point. "
+            f"{self.SPREAD}",
+            section,
+        )
+        self.assert_reported_without_interpretation(section)
+
+    def test_the_spread_is_not_estimable_when_no_draw_converged(self):
+        body = fixture.render("indrv", "error", False)
+        section = self.finding_section(body)
+        self.assertIn(f"{self.RESIDUAL} {self.NOT_ESTIMABLE}", section)
+        self.assertTrue(section.rstrip().endswith(self.NOT_ESTIMABLE))
+        self.assertNotIn("3000123956900", section)
+        self.assert_reported_without_interpretation(section)
+        self.assertTrue(body.startswith("verdict=ERROR"))
+
+    def test_the_spread_is_not_estimable_with_one_converged_draw_per_point(self):
+        # A sample standard deviation needs two converged draws at a point.
+        outcomes = fixture.build_outcomes(self.module, "error")
+        for outcome in outcomes:
+            mc, failed = outcome.samples[0]
+            outcome.samples[0] = (
+                mc,
+                PointResult(
+                    point=failed.point,
+                    status="ok",
+                    measurements=dict(outcome.controls[0][1].measurements),
+                ),
+            )
+        section = self.finding_section(fixture.render_outcomes("indrv", outcomes))
+        self.assertIn(f"{self.RESIDUAL} {self.NOT_ESTIMABLE}", section)
+        self.assertTrue(section.rstrip().endswith(self.NOT_ESTIMABLE))
+        self.assertNotIn(self.SPREAD, section)
+        self.assert_reported_without_interpretation(section)
+
+    def test_the_verdict_line_does_not_attribute_the_residual_either(self):
+        for body in (
+            fixture.render("indrv", "clean", False),
+            fixture.render_with_zero_residual("indrv"),
+        ):
+            with self.subTest(verdict=body.splitlines()[0]):
+                self.assertNotIn("ngspice-47 effect", body)
+                self.assertIn("not folded into this claim", body)
 
 
 class RecordSectionHelperTests(unittest.TestCase):
@@ -1954,6 +2082,64 @@ class RunDeviceMainTests(_PatchedEnvCase):
         self.assertEqual(self._run().code, 0)
 
 
+class DeviceCornerIdTests(unittest.TestCase):
+    """`corners.device_corner_id` mints ids the evidence linter accepts.
+
+    Issue #998. The helper's port from gf180-bandgap (#12) spelled a
+    fractional temperature `27p5c`, but `evidence_lint.parse_corner_id`,
+    which checks every raw corner-log filename, accepts only a decimal point
+    there -- so a device runner sweeping one staged a log the linter rejects,
+    and `run_uvlo_trip.py` carried two hand-built copies of the rule. The
+    helper's temperature field is now the evidence grammar's own, which
+    `PvtPoint.corner_id` already spelled that way; integer temperatures,
+    every committed log among them, are unchanged.
+    """
+
+    def test_integer_temperatures_keep_their_spelling(self):
+        for temp, expected in ((-40.0, "-40c"), (27.0, "27c"), (125.0, "125c")):
+            with self.subTest(temp_c=temp):
+                self.assertEqual(
+                    corners_mod.device_corner_id("typical", temp),
+                    f"typical_{expected}_nosupply",
+                )
+
+    def test_every_committed_nosupply_log_name_is_what_the_helper_mints(self):
+        """The three existing callers' records stay as recorded: each
+        `<process>_<temp>c_nosupply` log is the helper's id for the process
+        section and temperature its own name carries."""
+        tracked = sorted(SIM_DIR.glob("*/corners/*/*_nosupply.log"))
+        self.assertTrue(tracked, "no committed nosupply corner logs found")
+        for path in tracked:
+            stem = path.name[: -len(".log")]
+            process, temp, supply = stem.rsplit("_", 2)
+            with self.subTest(log=stem):
+                self.assertEqual(supply, corners_mod.NO_SUPPLY)
+                self.assertEqual(
+                    corners_mod.device_corner_id(process, float(temp[:-1])), stem
+                )
+
+    def test_a_fractional_temperature_keeps_its_decimal_point_and_parses(self):
+        for temp, expected in ((-27.5, "-27.5c"), (27.5, "27.5c")):
+            with self.subTest(temp_c=temp):
+                cid = corners_mod.device_corner_id("typical", temp)
+                self.assertEqual(cid, f"typical_{expected}_nosupply")
+                self.assertIsNone(parse_corner_id(cid))
+                # ... spelled the way the PVT formatter spells the same field.
+                pvt = PvtPoint(corner=CORNERS["tt"], temp_c=temp, supplies={})
+                self.assertEqual(
+                    pvt.corner_id, corners_mod.device_corner_id("tt", temp)
+                )
+
+    def test_the_supply_argument_still_names_the_supply_field(self):
+        self.assertEqual(
+            corners_mod.device_corner_id("typical", 27.5, "nwell2p97v"),
+            "typical_27.5c_nwell2p97v",
+        )
+        self.assertIsNone(
+            parse_corner_id(corners_mod.device_corner_id("typical", 27.5, "nwell2p97v"))
+        )
+
+
 class RunnerHookSmokeTests(unittest.TestCase):
     """A real runner's `_progress_detail` -- the hook no stub ever reaches.
 
@@ -1989,6 +2175,271 @@ class RunnerHookSmokeTests(unittest.TestCase):
         )
 
 
+class _UvloScratchSweepCase(_PatchedEnvCase):
+    """Shared fixture: the real UVLO runner's `main()` over a scratch DUT.
+
+    `UvloRunnerFreezesOneDutTests` (#983) and
+    `UvloCornerIdsComeFromTheSharedFormatterTests` (#998) each stand the
+    runner's real `main()` on the real `campaign.run_device_main` -- grid
+    loop, corner-log writer and snapshot writer -- stopped at the boundary
+    `_PatchedEnvCase` already stubs (PDK/ngspice discovery, git provenance,
+    the record-id mint, the evidence store). The simulator is a fake that
+    reads each staged deck before "running" it and, once `edit_after_leg`
+    decks are staged, edits the DUT the way a concurrent netlist edit would;
+    the two extractors are stubbed too, so every corner measures the same
+    trips. `_sweep` returns the run's exit code, its console output and the
+    decks the fake simulator was handed; the staged corner logs are under
+    `self.stage / "corners" / <record>` and the record body in
+    `self.committed`, as for every `_PatchedEnvCase`.
+
+    Loaded by path the way `RunnerHookSmokeTests` loads it: stdlib-only at
+    import, so this stays PDK-free like the rest of the suite. A fixture,
+    not a test: no `test_*` method is defined here.
+    """
+
+    MANIFEST = Path("sim/.evidence/manifests/fake-uvlo/uvlo.json")
+    DUT_AT_START = (
+        "* scratch uvlo.spice as the sweep found it\n"
+        ".subckt uvlo VDD_DRV GND_DRV OUT\n"
+        "r1 VDD_DRV OUT 1k\n"
+        ".ends uvlo\n"
+    )
+    DUT_EDITED = (
+        "* scratch uvlo.spice, edited while the sweep ran\n"
+        ".subckt uvlo VDD_DRV GND_DRV OUT\n"
+        "r1 VDD_DRV OUT 2k\n"
+        ".ends uvlo\n"
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.here = self.root / "sim" / "uvlo-trip-verification"
+        (self.here / "records").mkdir(parents=True)
+        self.stage = self.root / "stage"
+        self.stage.mkdir()
+        self.dut = self.root / "design" / "netlist" / "uvlo.spice"
+        self.dut.parent.mkdir(parents=True)
+        self.dut.write_text(self.DUT_AT_START, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location(
+            "run_uvlo_trip_for_freeze_test",
+            SIM_DIR / "uvlo-trip-verification" / "run_uvlo_trip.py",
+        )
+        self.runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.runner)
+        self._patch((
+            (campaign.harness_pdk, "find_pdk", lambda: _PDK),
+            (campaign.harness_pdk, "REPO_ROOT", self.root),
+            (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
+            (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
+            (campaign.evidence_store, "stage_dir", lambda *a, **k: self.stage),
+            (campaign.evidence_store, "commit_run_or_exit", self._record_commit),
+            (campaign.report, "git_provenance", self._fake_git),
+            (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
+            (self.runner, "HERE", self.here),
+            (self.runner, "DUT", self.dut),
+        ))
+
+    def _sweep(self, edit_after_leg=None):
+        """The runner's `main()` over the scratch DUT, the simulator faked.
+
+        Returns the run's exit code, its console output and the decks the
+        fake simulator was handed, `(tag, deck text)` in grid order. Once
+        `edit_after_leg` decks are staged the fake edits the DUT source.
+        """
+        staged = []
+
+        def fake_run_ngspice(work, deck_name, label):
+            staged.append(
+                (Path(deck_name).stem, (work / deck_name).read_text(encoding="utf-8"))
+            )
+            if edit_after_leg == len(staged):
+                self.dut.write_text(self.DUT_EDITED, encoding="utf-8")
+            return ""
+
+        def trips(log):
+            return {"rising_v": 3.9, "falling_v": 3.6, "hysteresis_v": 0.3}
+
+        def response(log, falling_v):
+            return {"response_s": 150e-9, "note": ""}
+
+        self._patch((
+            (self.runner, "_run_ngspice", fake_run_ngspice),
+            (self.runner, "extract_hysteresis", trips),
+            (self.runner, "extract_response", response),
+        ))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = self.runner.main()
+        return SimpleNamespace(code=code, out=buf.getvalue(), staged=staged)
+
+    def _points(self):
+        return len(self.runner.SECTIONS) * len(self.runner.TEMPS)
+
+    def _snapshot(self):
+        return (self.stage / "netlist-snapshots" / f"{self.RECORD}.spice").read_bytes()
+
+    @staticmethod
+    def _cards(decks, prefix):
+        """The distinct lines opening with ``prefix`` across ``decks``."""
+        lines = (line for deck in decks for line in deck.splitlines())
+        return {line for line in lines if line.startswith(prefix)}
+
+
+class UvloRunnerFreezesOneDutTests(_UvloScratchSweepCase):
+    """`run_uvlo_trip.py` stages every deck, and its snapshot, from one read.
+
+    Issue #983: the runner rendered its hysteresis and response deck bodies
+    at each of the grid's corners, and every render reread the live
+    `design/netlist/uvlo.spice`; `campaign.run_device_main` then copied that
+    same live file into the record's netlist snapshot after the grid had
+    finished. An edit to the netlist during the sweep could put one circuit
+    in a corner's hysteresis leg, another in its response leg, and a third
+    in the snapshot that is supposed to identify both -- and nothing in the
+    evidence would say so.
+
+    What stands: every deck the sweep stages and the snapshot it freezes
+    carries the DUT the sweep started from. The deck a leg stages, not the
+    number it measures, is what is under test, which is why `_sweep` stubs
+    the two extractors.
+    """
+
+    def test_an_edit_after_the_first_leg_reaches_no_deck_nor_the_snapshot(self):
+        run = self._sweep(edit_after_leg=1)
+        self.assertEqual(run.code, 0, run.out)
+        # The edit really did land mid-sweep, after one leg was staged.
+        self.assertEqual(self.dut.read_text(encoding="utf-8"), self.DUT_EDITED)
+        self.assertEqual(
+            [tag for tag, _ in run.staged], ["hysteresis", "response"] * self._points()
+        )
+        for leg, (tag, deck) in enumerate(run.staged, start=1):
+            with self.subTest(leg=leg, tag=tag):
+                self.assertIn(self.DUT_AT_START, deck)
+                self.assertNotIn(self.DUT_EDITED, deck)
+        self.assertEqual(self._snapshot(), self.DUT_AT_START.encode("utf-8"))
+
+    def test_an_unedited_dut_reaches_every_deck_the_corner_logs_and_the_snapshot(self):
+        run = self._sweep()
+        self.assertEqual(run.code, 0, run.out)
+
+        with self.subTest(output="decks"):
+            self.assertEqual(len(run.staged), 2 * self._points())
+        for tag, deck in run.staged:
+            with self.subTest(output="decks", tag=tag):
+                self.assertEqual(deck.count(self.DUT_AT_START), 1)
+
+        with self.subTest(output="snapshot"):
+            self.assertEqual(self._snapshot(), self.dut.read_bytes())
+
+        with self.subTest(output="logs"):
+            logs = sorted((self.stage / "corners" / self.RECORD).glob("*.log"))
+            self.assertEqual(len(logs), self._points())
+        for log in logs:
+            with self.subTest(output="logs", log=log.name):
+                text = log.read_text(encoding="utf-8")
+                self.assertIn("* testbench : uvlo.spice\n", text)
+
+        for tag in ("hysteresis", "response"):
+            decks = [deck for tag_, deck in run.staged if tag_ == tag]
+            with self.subTest(output="shim", tag=tag):
+                self.assertEqual(len(set(decks)), self._points())
+                temps = self._cards(decks, ".temp ")
+                self.assertEqual(len(temps), len(self.runner.TEMPS))
+                libs = self._cards(decks, ".lib ")
+                self.assertEqual(len(libs), len(self.runner.SECTIONS))
+
+
+class UvloCornerIdsComeFromTheSharedFormatterTests(_UvloScratchSweepCase):
+    """The sweep's corner-log ids and Markdown row labels are one rule's.
+
+    Issue #998. `run_uvlo_trip.py` kept two hand-built copies of the
+    corner-id rule in sync -- `_run_point`'s, which names the log file and
+    the progress line through `campaign.run_device_main`, and
+    `build_record`'s, the per-corner table's row label -- and could not take
+    them from `corners.device_corner_id`, whose `27p5c` spelling of a
+    fractional temperature `evidence_lint.parse_corner_id` rejects on a raw
+    log filename. The helper now keeps the decimal point the evidence
+    grammar and the PVT formatter already use, and the sweep takes both ids
+    from it, as the FET, low-side switch and Ron·W runners do.
+
+    What stands: the default grid still stages the committed record's
+    fifteen log names; a fractional temperature -- one negative, one
+    positive -- stages logs the evidence parser accepts; at either kind of
+    temperature the log name, the progress line and the Markdown row are
+    spelled the same; and both ids are the shared formatter's, asked for the
+    sweep's own `(section, temperature)`.
+    """
+
+    #: The committed record's raw per-corner logs -- append-only evidence,
+    #: so the fifteen names the default grid keeps staging.
+    COMMITTED_LOGS = SIM_DIR / "uvlo-trip-verification" / "corners" / "20260826-013053-6299c36"
+
+    FRACTIONAL_TEMPS = [-27.5, 27.5, 125.0]
+
+    def _log_names(self):
+        """The staged corner logs' filenames, sorted."""
+        corners = self.stage / "corners" / self.RECORD
+        return sorted(path.name for path in corners.glob("*.log"))
+
+    def _sweep_fractional(self):
+        self._patch(((self.runner, "TEMPS", self.FRACTIONAL_TEMPS),))
+        run = self._sweep()
+        self.assertEqual(run.code, 0, run.out)
+        return run
+
+    def test_the_default_grid_stages_the_log_names_of_the_committed_record(self):
+        run = self._sweep()
+        self.assertEqual(run.code, 0, run.out)
+        committed = sorted(path.name for path in self.COMMITTED_LOGS.glob("*.log"))
+        self.assertEqual(len(committed), 15)
+        self.assertEqual(self._log_names(), committed)
+
+    def test_a_fractional_temperature_stages_logs_the_evidence_parser_accepts(self):
+        self._sweep_fractional()
+        names = self._log_names()
+        self.assertIn("typical_-27.5c_nosupply.log", names)
+        self.assertIn("typical_27.5c_nosupply.log", names)
+        self.assertEqual(
+            len(names), len(self.runner.SECTIONS) * len(self.FRACTIONAL_TEMPS)
+        )
+        for name in names:
+            with self.subTest(log=name):
+                self.assertIsNone(parse_corner_id(name[: -len(".log")]))
+
+    def test_each_log_name_labels_its_progress_line_and_markdown_row(self):
+        run = self._sweep_fractional()
+        self.assertEqual(len(self.committed), 1)
+        body = self.committed[0]["record_text"]
+        for name in self._log_names():
+            cid = name[: -len(".log")]
+            with self.subTest(corner=cid):
+                self.assertIn(
+                    f"  {cid}: falling=3.6000 rising=3.9000 hyst=0.3000 "
+                    "response=150.0ns\n",
+                    run.out,
+                )
+                self.assertEqual(body.count(f"| `{cid}` |"), 1)
+
+    def test_the_log_id_and_the_row_label_both_come_from_the_shared_formatter(self):
+        calls = []
+        shared = self.runner.device_corner_id
+
+        def spy(section, temp_c, supply="nosupply"):
+            calls.append((section, temp_c, supply))
+            return shared(section, temp_c, supply)
+
+        self._patch(((self.runner, "device_corner_id", spy),))
+        run = self._sweep()
+        self.assertEqual(run.code, 0, run.out)
+        # One call names the log (hence the progress line), one the row.
+        expected = [
+            (section, temp, "nosupply")
+            for section in self.runner.SECTIONS
+            for temp in self.runner.TEMPS
+            for _ in range(2)
+        ]
+        self.assertEqual(sorted(calls), sorted(expected))
+
+
 class CliDisclosureTests(_PatchedEnvCase):
     """`run_corners.py` discloses a dirty input tree like the envelope (#541).
 
@@ -2016,8 +2467,7 @@ class CliDisclosureTests(_PatchedEnvCase):
             raise harness_runner.NgspiceMissing("stub: no ngspice in this test")
 
         self._patch((
-            (harness_cli, "_resolve_tb_path", lambda argument: self.root / "tb"),
-            (harness_cli.tb_mod, "load", lambda *a, **k: fake_tb),
+            (harness_cli, "_load_testbench", lambda argument, dut: fake_tb),
             (harness_cli, "find_pdk", lambda: SimpleNamespace()),
             (harness_cli.runner, "ngspice_version", lambda: "ngspice stub"),
             (harness_cli.report, "matrix_conformance",

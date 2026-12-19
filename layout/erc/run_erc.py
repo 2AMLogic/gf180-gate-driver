@@ -28,6 +28,13 @@ not the exit code"): 0 (clean/clean_partial), 3 (violations), and 4
 (antenna `not_checked`) are all successful runs and all record a report;
 only exit 1/2 (failed to run / usage) are errors.
 
+The ``klt erc`` call itself is the ``run_erc_check`` function below -- the
+one place the command and the accepted exit codes are defined -- so the ERC
+negative control (``layout/erc/erc_negative_control.py``) grades its arms
+through the same code, with the same resolved ``klt`` and the same deck
+default, instead of keeping a second copy that its clean arm could drift
+from (issue #1054).
+
 Usage (from the repo root):
 
     python3 layout/erc/run_erc.py layout/gate_driver_core.gds
@@ -53,6 +60,16 @@ import signoff_store  # noqa: E402
 REPORTS_ROOT = Path(__file__).resolve().parent / "reports"
 DEFAULT_SPEC = REPO_ROOT / "layout" / "erc-supply-spec.json"
 
+#: The curated deck every ``klt erc`` run in this directory grades with unless
+#: a caller names another: this CLI's ``--deck`` default and the negative
+#: control's deck-enabled arms both read it here (issue #1054).
+DEFAULT_DECK = "gf180mcu"
+
+#: klt erc exit codes that mean "the run succeeded" -- 0 (clean), 3
+#: (violations) and 4 (antenna not_checked); only 1/2 (failed to run / usage)
+#: are errors. The one definition the runner and the control grade through.
+OK_EXITS = (0, 3, 4)
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -67,12 +84,40 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_SPEC,
         help="klt erc spec file (default: layout/erc-supply-spec.json)",
     )
-    parser.add_argument("--deck", default="gf180mcu", help="curated deck (default: gf180mcu)")
+    parser.add_argument(
+        "--deck", default=DEFAULT_DECK, help="curated deck (default: gf180mcu)"
+    )
     parser.add_argument(
         "--klt",
         help="path to the klt binary (default: 'klt' on PATH)",
     )
     return parser
+
+
+def run_erc_check(
+    klt: str, gds: Path, spec: Path, *, deck: str | None = DEFAULT_DECK
+) -> klt_report.KltReport:
+    """Run the one ``klt erc`` invocation the runner and the control share.
+
+    ``klt`` is the resolved binary (``klt_env.require_klt``). ``gds`` and
+    ``spec`` are the GDS and the supply spec as repo-relative paths: the
+    command runs from ``REPO_ROOT``, so the report's ``file`` and ``spec``
+    fields are reproducible regardless of the caller's cwd. ``deck`` names the
+    curated deck (``DEFAULT_DECK`` unless given); ``None`` omits ``--deck``
+    outright, which only the control's ``no-deck`` arm wants.
+
+    Assembles the argv and calls ``klt_report.run_klt_report`` with
+    ``OK_EXITS``, so the command and klt erc's exit contract each have one
+    definition and the control's clean arm cannot grade a different check
+    than this runner does (issue #1054). Raises
+    :class:`klt_report.KltRunError` on an exit outside that contract; where
+    the report's bytes go stays the caller's decision
+    (``signoff_store.store_report``).
+    """
+    argv = [klt, "erc", str(gds), str(spec)]
+    if deck is not None:
+        argv += ["--deck", deck]
+    return klt_report.run_klt_report(REPO_ROOT, argv, ok_codes=OK_EXITS)
 
 
 def main() -> int:
@@ -95,15 +140,8 @@ def main() -> int:
     gds_rel = gds_path.relative_to(REPO_ROOT)
     spec_rel = spec_path.relative_to(REPO_ROOT)
 
-    # exit 0 (clean), 3 (violations found) and 4 (antenna not_checked) are
-    # all successful runs per klt erc's documented exit-code contract; only
-    # exit 1/2 are errors.
     try:
-        report = klt_report.run_klt_report(
-            REPO_ROOT,
-            [klt, "erc", str(gds_rel), str(spec_rel), "--deck", args.deck],
-            ok_codes=(0, 3, 4),
-        )
+        report = run_erc_check(klt, gds_rel, spec_rel, deck=args.deck)
     except klt_report.KltRunError:
         return 1
 

@@ -41,7 +41,7 @@ verdict=FAIL
 
   None -- all 20 mismatch draws completed and every one is in the statistics above.
 
-  - **Overall: FAIL** -- across 20 converged local-mismatch draws (of 20 run) spanning the full process × temperature grid at the `vlogic3p63v-vdrv5p50v` tied point, the worst observed `inb` peak is **4.621 V (+991.000 mV over `VDD_LOGIC`)** at `ff_-40c_vlogic3p63v-vdrv5p50v`, inside `spec/gate-driver.md` §5 Exception 1's ratified ≤ 40 mV bound with -951.000 mV of the bound still unspent. The three-leg deterministic negative control holds at every PVT point (baseline = seed-A control = seed-B control, bit-for-bit, on every measurement). Against the **committed** corner-matrix record's own raw `mq6` value the same control differs by up to 850660 µV. No ratified bound is amended by this record.
+  - **Overall: FAIL** -- across 20 converged local-mismatch draws (of 20 run) spanning the full process × temperature grid at the `vlogic3p63v-vdrv5p50v` tied point, the worst observed `inb` peak is **4.621 V (+991.000 mV over `VDD_LOGIC`)** at `ff_-40c_vlogic3p63v-vdrv5p50v`, against `spec/gate-driver.md` §5 Exception 1's ratified ≤ 40 mV bound. The three-leg deterministic negative control holds at every PVT point (baseline = seed-A control = seed-B control, bit-for-bit, on every measurement). Against the **committed** corner-matrix record's own raw `mq6` value the same control differs by up to 850660 µV. No ratified bound is amended by this record.
 
   ### Finding: Exception 1's ~4.3 mV of headroom under local mismatch
 

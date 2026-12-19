@@ -18,13 +18,17 @@ differences.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import importlib.util
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from harness import runner as harness_runner
+from harness import script_helpers
 from harness.montecarlo import CONTROL_SAMPLE, MismatchSample
 from harness.runner import PointResult
 
@@ -151,51 +155,45 @@ def build_outcomes(module, scenario: str, points=None):
 
 
 # --------------------------------------------------------------------------
-# Patched renders. Every runner's `PointOutcome.reference_delta` returns
-# `None` when the committed reference record has no log for a point; the
-# patch below drives all four runners down that path (issue #442), or down
-# the partly-compared one (#447), without deleting committed evidence to do
-# it.
+# Patched renders. Every runner resolves the committed reference record's log
+# for a point through `script_helpers.reference_log_path`, directly or via
+# `reference_measurements`, and reads `None` there as "no reference for this
+# point". The scoped patch below answers at that one seam, so each runner's
+# own `reference_delta` -- the real lookup, parse and subtraction -- runs on
+# the absent (issue #442), the partly-compared (#447) and the zero-residual
+# (#670) inputs, without deleting or editing committed evidence to do it.
 # --------------------------------------------------------------------------
 
 
-def _partial_reference(module, compared):
-    """Patch `reference_delta` to return `None` outside the `compared` ids.
+def _render_patched(build_body, *, compared=None, logs=None, pin_reltol=False):
+    """`build_body()` under scoped patches, undone on exit.
 
-    A proper subset leaves the real comparison in place wherever a reference
-    log *was* found, so the render exercises the `0 < compared < total` path
-    (#447) with genuine residuals at the points it kept, not a synthetic
-    number; an empty one is the no-reference-at-all rendering.
+    `compared` and `logs` stand in for the shared reference-log lookup: it
+    returns `None` -- no reference log for this point -- outside the
+    `compared` corner ids, the stand-in log `logs[corner_id]` where one is
+    given, and otherwise delegates to the real lookup and its committed
+    record. `pin_reltol` pins `harness_runner.effective_reltol`, which the
+    transient runners' record body reads through the option-less `TB`
+    stand-in.
     """
-    original = module.PointOutcome.reference_delta
+    lookup = script_helpers.reference_log_path
 
-    def reference_delta(self, *args, **kwargs):
-        if self.corner_id not in compared:
+    def reference_log_path(source_experiment, reference_record, corner_id):
+        if compared is not None and corner_id not in compared:
             return None
-        return original(self, *args, **kwargs)
+        if logs is not None and corner_id in logs:
+            return logs[corner_id]
+        return lookup(source_experiment, reference_record, corner_id)
 
-    module.PointOutcome.reference_delta = reference_delta
-    return original
-
-
-def _render_patched(module, build_body, *, compared=None, pin_reltol=False):
-    """`build_body()` under this runner's patched render seams, undone on exit.
-
-    `compared` not `None` applies `_partial_reference` over those corner ids.
-    `pin_reltol` pins `harness_runner.effective_reltol`, which the transient
-    runners' record body reads through the option-less `TB` stand-in.
-    """
-    original_delta = None if compared is None else _partial_reference(module, frozenset(compared))
-    original_reltol = harness_runner.effective_reltol
-    if pin_reltol:
-        harness_runner.effective_reltol = lambda tb: _RELTOL
-    try:
-        return build_body()
-    finally:
+    with contextlib.ExitStack() as patches:
+        patches.enter_context(
+            mock.patch.object(script_helpers, "reference_log_path", reference_log_path)
+        )
         if pin_reltol:
-            harness_runner.effective_reltol = original_reltol
-        if compared is not None:
-            module.PointOutcome.reference_delta = original_delta
+            patches.enter_context(
+                mock.patch.object(harness_runner, "effective_reltol", lambda tb: _RELTOL)
+            )
+        return build_body()
 
 
 def _transient_body(module, outcomes, smoke):
@@ -209,7 +207,7 @@ def _transient_body(module, outcomes, smoke):
 def render(key: str, scenario: str, smoke: bool) -> str:
     module = load_runner(key)
     return _render_patched(
-        module, lambda: _transient_body(module, build_outcomes(module, scenario), smoke),
+        lambda: _transient_body(module, build_outcomes(module, scenario), smoke),
         pin_reltol=True,
     )
 
@@ -218,7 +216,7 @@ def render_without_reference(key: str, smoke: bool = False) -> str:
     """`render(key, "clean", smoke)` with no reference available at any point."""
     module = load_runner(key)
     return _render_patched(
-        module, lambda: _transient_body(module, build_outcomes(module, "clean"), smoke),
+        lambda: _transient_body(module, build_outcomes(module, "clean"), smoke),
         compared=frozenset(), pin_reltol=True,
     )
 
@@ -236,8 +234,41 @@ def render_with_partial_reference(
     module = load_runner(key)
     points = None if corners is None else points_by_corner_id(module, corners)
     return _render_patched(
-        module, lambda: _transient_body(module, build_outcomes(module, "clean", points), smoke),
+        lambda: _transient_body(module, build_outcomes(module, "clean", points), smoke),
         compared=compared, pin_reltol=True,
+    )
+
+
+def render_with_zero_residual(key: str) -> str:
+    """`render(key, "clean", False)` with a reference equal to every control.
+
+    A stand-in record holds one ngspice-style log per point, carrying that
+    point's synthetic control measurements, so the runner's own subtraction
+    yields a residual of exactly zero at every point (issue #670).
+    """
+    module = load_runner(key)
+    outcomes = build_outcomes(module, "clean")
+    with tempfile.TemporaryDirectory() as tmp:
+        logs = {}
+        for outcome in outcomes:
+            log = Path(tmp) / f"{outcome.corner_id}.log"
+            log.write_text(
+                "".join(
+                    f"m_{name} = {value:.10e}\n"
+                    for name, value in outcome.controls[0][1].measurements.items()
+                )
+            )
+            logs[outcome.corner_id] = log
+        return _render_patched(
+            lambda: _transient_body(module, outcomes, False), logs=logs, pin_reltol=True,
+        )
+
+
+def render_outcomes(key: str, outcomes, smoke: bool = False) -> str:
+    """Render over `outcomes` the caller built with `build_outcomes` and edited."""
+    module = load_runner(key)
+    return _render_patched(
+        lambda: _transient_body(module, outcomes, smoke), pin_reltol=True,
     )
 
 
@@ -289,6 +320,6 @@ def render_ronw_without_reference(smoke: bool = False) -> str:
     """`render_ronw("clean", smoke)` with no reference available at any point."""
     module = load_ronw()
     return _render_patched(
-        module, lambda: _ronw_body(module, build_ronw_outcomes(module, "clean"), smoke),
+        lambda: _ronw_body(module, build_ronw_outcomes(module, "clean"), smoke),
         compared=frozenset(),
     )

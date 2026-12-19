@@ -33,7 +33,12 @@ Measurements follow the schematic-facet method signoff Item 5 records
 (vin_n, vout_n) rather than the harness's measured-swing thresholds, the IN
 pulse built from a unit pulse scaled by v(VDD_LOGIC), and the flat extracted
 probe names (v(x2_n1)..v(x2_n5), v(x3_lockout)) the deck-level DUT .include
-preserves. All three 200 ns probes of the harness bench are kept: they are
+preserves. The 16 voltage extrema -- the maximum and minimum of OUT, IN,
+IN_DRV and the five taper nodes -- are the manifest's own `measure`
+expressions (issue #1020): each `maximum(v(node))` / `minimum(v(node))` is
+translated to KLT's `vecmax` / `vecmin`, and a row whose expression is
+missing, under the other reduction or not one node's voltage fails the run,
+naming the row. All three 200 ns probes of the harness bench are kept: they are
 FIND-based (crossing-free), so unlike the timing rows they return a value at
 every corner, UVLO-locked included -- that asymmetry is how a locked corner
 is told apart from a switching one, and why a locked corner's rise/fall/
@@ -44,69 +49,44 @@ columns of this facet's records; no tb.json check). See this directory's
 README.md.
 
 The 20 base checks, the corner axes, the request builder, and the four-file
-writer are not restated here (issue #584): this script loads the sibling
-drive generator -- sim/gate-driver-core-drive-postlayout/klt/gen_requests.py,
-whose ``gen_requests`` basename collides with this file's own, hence the
-by-path importlib load rather than ``import gen_requests`` -- and passes the
-three 200 ns probes below as ``extra_measurements``, appended after the base
-set exactly where the committed request-*.json files carry them. The probes
-carry no ``limits``: the shared writer reads every bound, these three
-included, from this facet's own ../testbench/tb.json `checks` by name, so
-editing the manifest and regenerating is enough to move these four requests
-(issue #686). The process axis and the engine/models/batch/options envelope
+writer are not restated here (issues #584 and #760): all are
+sim/harness/klt_drive.py's, and this script loads ../testbench/tb.json once
+and passes its own directory and that one parsed manifest to that module's
+writer, together with the three UVLO probes of the same module, shared with
+the schematic drive generator, as ``extra_measurements`` -- appended after
+the base set exactly where the committed request-*.json files carry them.
+The probes are this facet's own manifest commands (issue #784):
+``uvlo_probes`` takes each ``meas tran`` FIND line of ../testbench/tb.json --
+the 200 ns samples, on the flat extracted ``x3_lockout`` -- through the
+``measure`` alias of its fleet measurement name, the same lines the harness
+renders into the local decks, so a sample time is edited in tb.json alone.
+The probes carry no ``limits``: the shared writer reads every bound, these
+three included, from this facet's own ../testbench/tb.json `checks` by name,
+so editing the manifest and regenerating is enough to move these four
+requests (issue #686). The manifest is read once per invocation (issue
+#793) and the one parsed object feeds the probes and the writer alike:
+until the writer reopened the file for itself, a manifest saved between the
+two reads left these four requests mixing the first read's probes with the
+second read's transient duration. Neither this script nor the plain drive
+generator loads the other, so moving either cannot break the other's
+regeneration. The process axis and the engine/models/batch/options envelope
 likewise come from sim/harness/klt_request.py, shared with the other
 generators (issue #441). sim/test_gen_requests.py pins that this script
-still reproduces its committed request bytes and that the effective limits
-still equal the tb.json checks.
+still reproduces its committed request bytes from a sandbox holding the
+harness package and this script alone, that the effective limits still
+equal the tb.json checks, and that it loads its manifest once.
 """
-import importlib.util
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SIBLING = (
-    HERE.parents[1] / "gate-driver-core-drive-postlayout" / "klt" / "gen_requests.py"
-)
-
-_spec = importlib.util.spec_from_file_location("drive_postlayout_gen", SIBLING)
-drive_postlayout = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(drive_postlayout)
-
-
-def uvlo_probes():
-    """The three 200 ns probes this facet adds to the sibling's base 20.
-
-    tb.json analyses: lockout_at_in_high / vout_at_in_high /
-    vdrv_at_in_high, mid-way through IN's first high pulse, decision record
-    0001 Decision 5 evidence: FIND-based, so they never go missing at a
-    UVLO-locked corner. Flat extracted name v(x3_lockout) in place of the
-    schematic's v(x3.lockout). Fields follow the committed request order
-    (name, unit, spice); the bounds are not written here -- the shared writer
-    grades each probe against this facet's own tb.json ``checks`` by name
-    (issue #686), which is where the three extra bounds live.
-    """
-    return [
-        {
-            "name": "uvlo_lockout_at_in_high",
-            "unit": "V",
-            "spice": (
-                ".meas tran uvlo_lockout_at_in_high FIND v(x3_lockout) AT=200n"
-            ),
-        },
-        {
-            "name": "uvlo_vout_at_in_high_v",
-            "unit": "V",
-            "spice": ".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=200n",
-        },
-        {
-            "name": "uvlo_vdrv_at_in_high_v",
-            "unit": "V",
-            "spice": ".meas tran uvlo_vdrv_at_in_high_v FIND v(VDD_DRV) AT=200n",
-        },
-    ]
+sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
+from harness.klt_drive import manifest, uvlo_probes, write_requests  # noqa: E402
 
 
 def main():
-    drive_postlayout.write_requests(HERE, uvlo_probes())
+    tb = manifest(HERE)
+    write_requests(HERE, tb, uvlo_probes(tb))
 
 
 if __name__ == "__main__":

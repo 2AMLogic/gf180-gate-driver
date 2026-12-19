@@ -339,9 +339,14 @@ def device_corner_id(section: str, temp_c: float, supply: str = "nosupply") -> s
     """``<section>_<temp>c_<supply>`` -- the corner-id grammar's two-terminal
     device-testbench form documented in ``sim/README.md``.
 
+    A fractional temperature keeps its decimal point (``27.5`` -> ``27.5c``):
+    that is the spelling ``evidence_lint.parse_corner_id`` accepts on a raw
+    corner-log filename and ``PvtPoint.corner_id`` already emits, so an id
+    minted here can name a committed log at any temperature (issue #998).
+    Integer temperatures are unchanged (``27c``).
+
     ``supply`` may also carry a named auxiliary sweep node instead of the
     literal ``nosupply`` (e.g. a well-tie sensitivity sweep outside the main
     PVT grid), which is why it is a parameter rather than hardcoded.
     """
-    temp = f"{temp_c:g}".replace(".", "p")
-    return f"{section}_{temp}c_{supply}"
+    return f"{section}_{temp_c:g}c_{supply}"

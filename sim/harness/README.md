@@ -347,6 +347,13 @@ The record reports which tier each verdict came from: the limits column
 reads `min=0.5, stretch min=1`, and a failure at a stretch point is tagged
 `ipeak_sink_a min [stretch]=1 (got 0.875334)`.
 
+Both tiers of a check resolve through one function,
+`testbench.effective_limits(check, stretch)`, which returns the per-point
+`min`/`max` that apply at that tier. `report.evaluate_checks` calls it for
+the local evidence and the KLT drive generators call it for their requests
+(issue #733), so the rule above cannot be edited in one path and left behind
+in the other.
+
 `sim/test_harness_checks.py` pins this behavior (stdlib `unittest`, no PDK):
 
 ```bash
@@ -538,7 +545,7 @@ pair, freezing `deck` as the record's netlist snapshot, and
 
 What stays in a device script: the deck, what a grid point runs and extracts
 (`run_point`), and the record's own narrative (`build_record_body`) and
-closing summary (`summarize`). Two optional hooks cover the rest of the
+closing summary (`summarize`). Three optional keywords cover the rest of the
 spread:
 
 - `corner_key` -- the corner's name, used as both the `results` key and the
@@ -548,11 +555,19 @@ spread:
   bundle) and passes `lambda c: c.name`.
 - `progress_detail` -- the text after `<corner-id>: ` on a progress line;
   the default is the bare `ok` two of the three runners print.
+- `deck_bytes` -- what `deck` held when the runner read it *before* its first
+  corner. By default the snapshot is a copy of `deck` taken once the grid is
+  over; a runner that renders its decks from one early read of `deck` passes
+  those bytes, so the snapshot is the file every deck was rendered from
+  rather than whatever an edit left at the path later (issue #983). Only
+  `deck`'s basename reaches the log headers either way.
 
 A runner whose grid point is *several* ngspice runs concatenates their logs
 inside its own `run_point` rather than teaching the driver about it --
 `run_uvlo_trip.py` files its hysteresis and response-time decks as one corner
-log that way.
+log that way, and is the one runner that passes `deck_bytes`: its `main()`
+reads `design/netlist/uvlo.spice` once, renders both deck bodies from that
+copy, and hands the same bytes to the driver for the snapshot.
 
 **A dirty input tree is disclosed by every recorded run.** Before
 #450 only `run_low_side_power_switch.py` printed the "record will not be
@@ -586,6 +601,24 @@ a temp mirror of `sim/` and fails if any output moves a byte. **Editing
 `CORNERS` for tt/ff/ss/fs/sf now fails that test** — which is the point: the
 harness and the `klt sim` requests can no longer disagree about what `ss` means,
 and a change to either one surfaces the graded evidence that must be re-run.
+
+## The UVLO grading limits: `harness/uvlo_limits.py`
+
+Three constants -- the ratified falling-trip and rising-trip corner ranges and
+the maximum response time of decision record 0001 Decisions 4-5 -- that two
+execution paths grade `design/uvlo.sch` against: the standalone runner
+`uvlo-trip-verification/run_uvlo_trip.py` (its per-corner verdicts, and the
+target paragraph it renders into each record) and the `klt sim` generator
+`uvlo-trip-verification/klt/gen_requests.py` (the graded `limits` of the item-5
+trip and response requests). Until issue #727 each carried its own literals and
+agreed only because `sim/test_gen_requests.py` compared them. Constants only,
+with no imports, so the generator stays importable on the PDK-free CI runner;
+each range is a `(low, high)` tuple the runner unpacks into
+`script_helpers.range_verdict`, and the generator derives klt's
+`{"min", "max"}` dicts from it. **Editing a value here now fails
+`sim/test_gen_requests.py`** -- the committed requests and the newest record
+move with it -- which is the point: an amendment to DR-0001 is one edit, and it
+surfaces the graded evidence that must be re-run.
 
 ## smoke-mv-inverter
 

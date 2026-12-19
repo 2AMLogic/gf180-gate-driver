@@ -21,6 +21,9 @@ hashes the GDS alone. This script anchors the chain to the live tree instead:
    committed GDS. The closure is *derived* from the live generator's own
    imports rather than trusted from the record, so a generator that gains
    or loses a common import fails here until the provenance record says so.
+   The walk itself lives in ``common/import_closure.py`` and is the one the
+   generator's writer records through (issue #966): this script re-runs it
+   on the live tree and owns the comparisons and diagnostics.
 2. **klt drift (advisory).** When a ``klt`` is on ``PATH``, compare the host
    ``klt --version`` with the recorded ``tools.klt_version``. Byte-equality
    against the committed GDS is *not* expected to hold under a different
@@ -45,12 +48,16 @@ Usage (repo root or anywhere beneath it)::
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "common"))
+
+import import_closure  # noqa: E402  (path set above)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PROVENANCE = REPO_ROOT / "layout" / "gate_driver_core.provenance.json"
@@ -148,46 +155,6 @@ def check_pinned_inputs(provenance: dict, repo_root: Path = REPO_ROOT) -> list[s
     return failures
 
 
-def generator_common_imports(generator_path: Path) -> dict[str, Path]:
-    """The ``layout/common/`` import closure of ``generator_path``.
-
-    Absolute ``import X`` / ``from X import ...`` statements are kept when a
-    ``common/X.py`` exists beside the generator, and those files' own imports
-    are walked the same way (``klt_report`` imports ``klt_env``), so the
-    result is the transitive closure of local modules the generator's
-    execution reads: module name -> path, sorted by module name. A file that
-    does not parse contributes no imports; that cannot hide a drift, because
-    the generator's own bytes are pinned by the ``generator`` block and a
-    dependency's by its ``generator_deps`` entry.
-    """
-    common = generator_path.parent / "common"
-    closure: dict[str, Path] = {}
-    pending = [generator_path]
-    seen: set[Path] = set()
-    while pending:
-        current = pending.pop()
-        if current in seen:
-            continue
-        seen.add(current)
-        try:
-            tree = ast.parse(current.read_text(encoding="utf-8"))
-        except (OSError, SyntaxError, ValueError):
-            continue
-        names: list[str] = []
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                names.extend(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                names.append(node.module)
-        for name in names:
-            top = name.split(".")[0]
-            candidate = common / f"{top}.py"
-            if top not in closure and candidate.is_file():
-                closure[top] = candidate
-                pending.append(candidate)
-    return dict(sorted(closure.items()))
-
-
 def check_generator_deps(
     provenance: dict, repo_root: Path = REPO_ROOT
 ) -> tuple[list[str], list[str]]:
@@ -218,7 +185,7 @@ def check_generator_deps(
     if not generator.is_file():
         return [], []
 
-    live = generator_common_imports(generator)
+    live = import_closure.common_import_closure(generator)
     failures: list[str] = []
     recorded = provenance.get("generator_deps")
     if recorded is None:
@@ -331,19 +298,24 @@ def run_check(
     try:
         host_version = klt_runner(klt)
     except KltVersionError as exc:
-        host_version = None
         lines.append(f"klt version    : skipped ({exc}) -- advisory arm only")
-    if host_version is None:
-        lines.append("klt version    : no klt on PATH -- version-drift advisory arm skipped (not a failure)")
     else:
-        advisory = klt_drift_advisory(provenance, host_version)
-        if advisory:
-            lines.append(f"klt version    : {host_version}")
-            lines.append(advisory)
+        if host_version is None:
+            lines.append(
+                "klt version    : no klt on PATH -- version-drift advisory arm skipped (not a failure)"
+            )
         else:
-            recorded = (provenance.get("tools") or {}).get("klt_version")
-            lines.append(f"klt version    : {host_version} matches the recorded build" if host_version == recorded
-                         else f"klt version    : {host_version} (no recorded klt_version to compare)")
+            advisory = klt_drift_advisory(provenance, host_version)
+            if advisory:
+                lines.append(f"klt version    : {host_version}")
+                lines.append(advisory)
+            else:
+                recorded = (provenance.get("tools") or {}).get("klt_version")
+                lines.append(
+                    f"klt version    : {host_version} matches the recorded build"
+                    if host_version == recorded
+                    else f"klt version    : {host_version} (no recorded klt_version to compare)"
+                )
 
     if failures:
         for failure in failures:

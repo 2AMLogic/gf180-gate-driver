@@ -50,7 +50,7 @@ verdict=PASS
 
   None -- all 20 mismatch draws completed and every one is in the statistics above.
 
-  - **Overall: PASS** -- across 20 converged local-mismatch draws (of 20 run) spanning the full process × temperature grid at the 6 V stretch rail, the worst observed taper-node peak is **4.626 V (margin +1374.000 mV)** at `ff_-40c_vdrv6p00v` (node `n5_max_v`), inside `spec/gate-driver.md` §5 Exception 2's ratified ≤ 175 mV bound (margin ≥ −175.000 mV) with +1549.000 mV of the bound still unspent. The three-leg deterministic negative control holds at every PVT point (baseline = seed-A control = seed-B control, bit-for-bit, on every measurement). Against the **committed** corner-matrix record the same control's binding node differs by up to 3045656 µV. No ratified bound is amended by this record.
+  - **Overall: PASS** -- across 20 converged local-mismatch draws (of 20 run) spanning the full process × temperature grid at the 6 V stretch rail, the worst observed taper-node peak is **4.626 V (margin +1374.000 mV)** at `ff_-40c_vdrv6p00v` (node `n5_max_v`), against `spec/gate-driver.md` §5 Exception 2's ratified ≤ 175 mV bound (margin ≥ −175.000 mV). The three-leg deterministic negative control holds at every PVT point (baseline = seed-A control = seed-B control, bit-for-bit, on every measurement). Against the **committed** corner-matrix record the same control's binding node differs by up to 3045656 µV. No ratified bound is amended by this record.
 
   ### Finding: is the ~27 mV of headroom decision record 0013 left unspent?
 

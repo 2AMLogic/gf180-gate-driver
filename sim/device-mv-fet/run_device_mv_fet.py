@@ -26,7 +26,6 @@ Usage:
 
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
 
@@ -36,6 +35,7 @@ sys.path.insert(0, str(HERE.parent))
 from harness import campaign as harness_campaign  # noqa: E402
 from harness import corners as harness_corners  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
+from harness.runner import parse_scalars as _parse_scalars  # noqa: E402
 from harness.script_helpers import column as _column  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
 from harness.script_helpers import fixed  # noqa: E402
@@ -171,17 +171,6 @@ def _run_corner(deck: Path, pdk: harness_pdk.Pdk, section: str, temp_c: float) -
 # --------------------------------------------------------------------------
 # Parsing
 # --------------------------------------------------------------------------
-
-_SCALAR_RE = re.compile(r"^([a-z][a-z0-9_]*)\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$")
-
-
-def _parse_scalars(log: str) -> dict[str, float]:
-    found: dict[str, float] = {}
-    for line in log.splitlines():
-        match = _SCALAR_RE.match(line.strip())
-        if match:
-            found[match.group(1)] = float(match.group(2))
-    return found
 
 
 def extract(log: str) -> dict:

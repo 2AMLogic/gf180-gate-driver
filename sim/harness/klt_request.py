@@ -2,21 +2,27 @@
 
 A `klt sim` request is a JSON document; the generators in `sim/*/klt/` are the
 deterministic scripts that write the committed `request-*.json` files cited as
-sign-off evidence. Two parts of that document are *not* specific to any one
+sign-off evidence. Three parts of that document are *not* specific to any one
 testbench:
 
-* the **process axis** -- `corners.process`, the five MOS corner bundles, which
-  is the same five-way `.lib`-section table `corners.CORNERS` already defines
-  for the ngspice harness. It is derived here (``process_entries``) rather than
-  re-typed, so the harness and the `klt sim` requests cannot disagree about what
-  ``ss`` means.
+* the **process axis** -- `corners.process`, the corner bundles of the
+  harness's default corner set (``corners.DEFAULT_CORNER_SET``), each the same
+  `.lib`-section bundle ``corners.CORNERS`` already defines for the ngspice
+  harness. Both are derived here (``process_entries``) rather than re-typed,
+  so the harness and the `klt sim` requests cannot disagree about what ``ss``
+  means or which corner set is the default (issue #757).
 * the **request envelope** -- `engine` / `models` / `batch` / `options`, the
   simulator, PDK model library, batch-submit policy and ngspice init every
   request in this repo carries identically (``envelope``).
+* the **measurement row** -- one ``.meas tran`` card as a ``measurements``
+  entry whose JSON ``name`` is its own SPICE label, typed once
+  (``measurement``, issue #1007).
 
-Before issue #441 both lived as hand-typed copies in each generator: the
-process table in three places (here, plus one dict per generator) and the
+Before issue #441 the first two lived as hand-typed copies in each generator:
+the process table in three places (here, plus one dict per generator) and the
 envelope in two. They agreed only because nobody had yet edited one of them.
+The row helper lived in the UVLO reference-study generator alone until issue
+#1016, while the UVLO trip and sign-off response rows typed each name twice.
 
 Stdlib-only and import-cheap on purpose -- the generators run on the PDK-free
 CI runner (`sim/test_gen_requests.py`), so this module must not pull in ngspice,
@@ -29,10 +35,12 @@ mutate the request it is handed (``pex/gen_pex_requests.py`` re-points
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
-from .corners import CORNERS, CORNER_SETS
+from .corners import CORNERS, CORNER_SETS, DEFAULT_CORNER_SET
 
 #: Simulator the `klt sim` requests name. One engine in this repo.
 ENGINE = "ngspice"
@@ -56,21 +64,58 @@ TIMEOUT_S = 3000
 KEEP_ARTIFACTS = False
 NGSPICE_INIT: tuple[str, ...] = ("set measureprec=10", "set numdgt=10")
 
-#: Which ``corners.CORNER_SETS`` entry the `klt sim` requests sweep by default:
-#: the five classic MOS corners, the harness's own default corner set.
-DEFAULT_PROCESS_SET = "mos"
+
+def write_request(path: Path, request: dict[str, Any]) -> None:
+    """Preserve key order, two-space indentation and the final newline in request files."""
+    path.write_text(json.dumps(request, indent=2) + "\n")
+
+
+def measurement(
+    name: str,
+    command: str,
+    unit: str,
+    limits: Mapping[str, Any] | None = None,
+    spec_row: str | None = None,
+    on_unreached: str | None = None,
+) -> dict[str, Any]:
+    """One measurement row: ``name`` is the row's JSON name and its own
+    ``.meas tran`` label alike (issue #1007), so the two cannot be edited
+    apart; ``command`` is the rest of that line.
+
+    A row a later one's expression reads by name -- the UVLO trip request's
+    hysteresis, ``PARAM='<rising>-<falling>'`` -- takes those operands from
+    the same names their own rows were built with (issue #1016). ``limits``
+    grades the row and ``spec_row`` names the spec table row it is reported
+    against; ``on_unreached`` is klt's handling of a reading the corner never
+    produces. Each is left out when ``None``, and the keys land in the order
+    the committed requests carry.
+    """
+    row: dict[str, Any] = {"name": name, "unit": unit}
+    if spec_row is not None:
+        row["spec_row"] = spec_row
+    row["spice"] = f".meas tran {name} {command}"
+    if limits is not None:
+        row["limits"] = limits
+    if on_unreached is not None:
+        row["on_unreached"] = on_unreached
+    return row
 
 
 def process_entries(names: Iterable[str] | None = None) -> list[dict[str, Any]]:
     """The `corners.process` array: one ``{name, sections}`` entry per corner.
 
-    ``names`` defaults to ``CORNER_SETS[DEFAULT_PROCESS_SET]`` (tt/ff/ss/fs/sf,
-    in that order). ``sections`` is ``corners.CORNERS[name].sections`` converted
-    to a list -- the harness holds it as a tuple for hashability, and the
-    committed requests render it as a JSON array.
+    ``names`` defaults to the harness's own default corner set,
+    ``corners.CORNER_SETS[corners.DEFAULT_CORNER_SET]`` -- the five classic MOS
+    corners (tt/ff/ss/fs/sf, in that order) while that default is ``mos``.
+    Which set is the default is ``corners``'s to define, not this module's
+    (issue #757): ``corners.resolve_corners`` and ``klt_drive.PROCESSES`` read
+    the same name, so the harness and the `klt sim` requests cannot select
+    different default sets. ``sections`` is ``corners.CORNERS[name].sections``
+    converted to a list -- the harness holds it as a tuple for hashability,
+    and the committed requests render it as a JSON array.
     """
     if names is None:
-        names = CORNER_SETS[DEFAULT_PROCESS_SET]
+        names = CORNER_SETS[DEFAULT_CORNER_SET]
     return [{"name": name, "sections": list(CORNERS[name].sections)} for name in names]
 
 
@@ -82,9 +127,7 @@ def envelope(
 ) -> dict[str, Any]:
     """A complete `klt sim` request: the shared envelope around four fields.
 
-    Key order is the order the committed ``request-*.json`` files carry, and both
-    generators write ``json.dumps(..., indent=2)`` straight into the tree, so it
-    is part of the committed bytes -- do not reorder.
+    ``write_request`` preserves this key order in the committed ``request-*.json`` files.
     """
     return _request(
         netlist,

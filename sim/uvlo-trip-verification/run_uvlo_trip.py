@@ -46,6 +46,7 @@ Usage:
 
 from __future__ import annotations
 
+import functools
 import sys
 import tempfile
 from pathlib import Path
@@ -55,64 +56,102 @@ sys.path.insert(0, str(HERE.parent))
 
 from harness import campaign as harness_campaign  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
+from harness import runner as harness_runner  # noqa: E402
+from harness import uvlo_transient  # noqa: E402
+from harness.corners import CORNER_SETS  # noqa: E402
+from harness.corners import CORNERS  # noqa: E402
+from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
+from harness.corners import device_corner_id  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
 from harness.script_helpers import fixed  # noqa: E402
+from harness.script_helpers import column as _column  # noqa: E402
 from harness.script_helpers import control_preamble as _control_preamble  # noqa: E402
 from harness.script_helpers import corner_shim as _corner_shim  # noqa: E402
 from harness.script_helpers import parse_dc_tables as _parse_dc_tables  # noqa: E402
 from harness.script_helpers import range_verdict as _range_verdict  # noqa: E402
 from harness.script_helpers import run_ngspice as _run_ngspice  # noqa: E402
+from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
+from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
+from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
+from harness.uvlo_limits import FALLING_TYP  # noqa: E402
+from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
+from harness.uvlo_limits import RISING_RANGE  # noqa: E402
 
 # gf180mcu top-level MOS `.LIB` sections in sm141064.ngspice -- same five
 # names sim/harness/corners.py's module docstring confirms already bundle
 # the thick-oxide nfet_06v0/pfet_06v0 corner overlay this cell's devices use.
-SECTIONS = ["typical", "ff", "ss", "fs", "sf"]
-TEMPS = [-40.0, 27.0, 125.0]
+# Both axes are read off the harness (issue #745) so this sweep and the
+# `klt sim` requests cannot drift: the MOS section (`sections[0]`, the
+# MOS-first order corners.py documents) of each corner in the ordered `mos`
+# set, and the harness's default temperatures.
+SECTIONS = [CORNERS[name].sections[0] for name in CORNER_SETS["mos"]]
+TEMPS = list(DEFAULT_TEMPERATURES_C)
 
 DUT = HERE.parent.parent / "design" / "netlist" / "uvlo.spice"
 
-# decision record 0001 Decision 4/5 targets.
-FALLING_TYP = 3.6
-FALLING_RANGE = (3.3, 3.9)
+# decision record 0001 Decision 4/5 targets. The three scored bounds --
+# FALLING_RANGE, RISING_RANGE, RESPONSE_MAX_S (issue #727) -- and the typical
+# falling trip FALLING_TYP (issue #809) are harness/uvlo_limits.py's (imported
+# above), the same single definition the `klt sim` request generator in
+# klt/gen_requests.py uses for its item-5 limits and fixed response trigger.
+# The two typicals below still have only this runner's record prose as a
+# consumer; nothing is graded against them.
 RISING_TYP = 3.9
-RISING_RANGE = (3.6, 4.2)
 HYST_TYP = 0.3
-RESPONSE_MAX_S = 500e-9
 
 # The Decision 4/5 paragraph every record of this claim opens its results
 # section with, rendered from the constants above instead of carrying a second
 # hand-typed copy of the same ratified figures (issue #454). The copy that
 # reaches append-only evidence is this one, so it is the copy that has to read
-# the block. Built at module scope -- not inline in build_record() -- so
+# the block. Rendered by its own function -- not inline in build_record() -- so
 # sim/test_gen_requests.py can pin it against the committed record
-# byte-for-byte without composing a whole record.
-DR0001_TARGETS_PROSE = (
-    f"Decision record 0001 Decision 4: falling typ {FALLING_TYP:g}V / "
-    f"worst-case corner range {FALLING_RANGE[0]:g}-{FALLING_RANGE[1]:g}V; "
-    f"rising typ {RISING_TYP:g}V / worst-case corner range "
-    f"{RISING_RANGE[0]:g}-{RISING_RANGE[1]:g}V; hysteresis typ "
-    f"{HYST_TYP * 1e3:g}mV (no stated worst-case *range* for hysteresis, so "
-    "it is reported but not scored, matching the convention "
-    "`sim/device-mv-fet/run_device_mv_fet.py` uses for Cgg/Cgd/Ron). "
-    f"Decision 5: response time < {RESPONSE_MAX_S * 1e9:g}ns, scored at every "
-    "corner. Each point's verdict is **PASS** only if falling AND rising both "
-    "land inside their stated worst-case range AND response time is under "
-    f"{RESPONSE_MAX_S * 1e9:g}ns; a single measurement outside its bound fails "
-    "that corner."
-)
+# byte-for-byte without composing a whole record, and can change a target and
+# render again to see the paragraph follow it (issue #829).
+def _dr0001_targets_prose() -> str:
+    return (
+        f"Decision record 0001 Decision 4: falling typ {FALLING_TYP:g}V / "
+        f"worst-case corner range {FALLING_RANGE[0]:g}-{FALLING_RANGE[1]:g}V; "
+        f"rising typ {RISING_TYP:g}V / worst-case corner range "
+        f"{RISING_RANGE[0]:g}-{RISING_RANGE[1]:g}V; hysteresis typ "
+        f"{HYST_TYP * 1e3:g}mV (no stated worst-case *range* for hysteresis, so "
+        "it is reported but not scored, matching the convention "
+        "`sim/device-mv-fet/run_device_mv_fet.py` uses for Cgg/Cgd/Ron). "
+        f"Decision 5: response time < {RESPONSE_MAX_S * 1e9:g}ns, scored at every "
+        "corner. Each point's verdict is **PASS** only if falling AND rising both "
+        "land inside their stated worst-case range AND response time is under "
+        f"{RESPONSE_MAX_S * 1e9:g}ns; a single measurement outside its bound fails "
+        "that corner."
+    )
+
+RAMP_PEAK_V = 6.0
+RAMP_EDGE_S = 20e-6
 
 # Response-time step deck: from a voltage guaranteed above every measured
 # corner's rising threshold (issue #220's own PVT sweep found a worst case
 # of ~5.11V at ss/-40C) down to one guaranteed below every measured corner's
 # falling threshold (worst case ~2.23V at ff/125C), with margin on both ends.
+# The two levels the extractors below read at -- the lockout crossing
+# (LOCKOUT_LEVEL_V) and the OUT-low proxy (OUT_LOW_V) -- are
+# harness/uvlo_levels.py's (imported above), the same single definition the
+# `klt sim` request generator in klt/gen_requests.py writes into its item-5
+# trip and response requests (issue #744). The response trigger is deliberately
+# not shared: this runner times from each corner's own measured falling trip,
+# the generator from the fixed typical trip.
 STEP_HIGH_V = 6.0
 STEP_LOW_V = 1.8
 STEP_EDGE_START_S = 500e-9
 STEP_EDGE_END_S = 501e-9
-STEP_STOP_S = 2000e-9
-OUT_LOW_PROXY_V = 0.5
-LOCKOUT_ABS_THRESHOLD_V = 1.5  # see module docstring: well below every
-# measured corner's rising/falling voltage (2.2V..5.5V), safely above 0V.
+
+# The OUT boundary condition both standalone decks stage (see
+# testbench/uvlo_trip_tb.spice's header for why): a weak pull-up standing in
+# for "something external trying to hold OUT high", plus a small
+# gate-load-scale capacitance. Each value is spelled once here, the way its
+# card states it, and read twice -- by `_deck`, which renders the `rpu` and
+# `cload` cards, and by `build_record`, which discloses the same load in the
+# record's extraction-method line (issue #1026) -- so an edit to the deck
+# cannot leave the append-only record describing a load the run did not use.
+OUT_PULLUP = "100k"
+OUT_LOAD_CAP = "6f"
 
 
 # --------------------------------------------------------------------------
@@ -120,58 +159,97 @@ LOCKOUT_ABS_THRESHOLD_V = 1.5  # see module docstring: well below every
 # --------------------------------------------------------------------------
 
 
-def _dut_fragment() -> str:
-    return DUT.read_text(encoding="utf-8")
+def _dut_text(data: bytes) -> str:
+    """The DUT bytes `main` captured as the text a deck splices in.
+
+    Decoded the way ``Path.read_text`` decoded the live netlist on every
+    render before issue #983 -- UTF-8, every line ending normalized to
+    ``\\n`` -- so rendering from one read leaves each deck body byte for byte
+    what the per-leg reads staged.
+    """
+    return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
 
-def _boundary_stimulus() -> str:
+def _deck(stimulus: str, tran_args: str, prints: str, dut: str) -> str:
+    """One standalone deck, everything but the corner shim `_run_corner` adds.
+
+    Both decks of a grid point differ only in `stimulus` (the experiment's
+    own `vsup` line under its header comment), `tran_args` (its one `tran`
+    command) and `prints` (the `print` lines its extractor reads); the
+    ground source, the OUT boundary condition, the DUT and the `.control`
+    scaffolding around them are written once, here. The boundary
+    condition's two values are `OUT_PULLUP` and `OUT_LOAD_CAP` -- the ones
+    `build_record` discloses in the record's extraction-method line. `dut`
+    is the DUT text (`_dut_text` of the bytes `main` captured before the
+    first corner, issue #983); nothing on this path reads the live netlist.
+    """
     return (
+        stimulus
+        + "vgnd GND_DRV 0 dc 0\n"
         "* Minimal OUT boundary condition (see testbench/uvlo_trip_tb.spice's\n"
         "* header for why): a weak attempt to hold OUT high, plus a small\n"
         "* gate-load-scale capacitance.\n"
-        "rpu VDD_DRV OUT 100k\n"
-        "cload OUT GND_DRV 6f\n"
-    )
-
-
-def _hysteresis_deck() -> str:
-    return (
-        "* Triangle-wave VDD_DRV ramp: 0V -> 6V over 20us, then back to 0V\n"
-        "* over another 20us -- quasi-static relative to the comparator's own\n"
-        "* bandwidth (see module docstring for why a transient ramp, not a\n"
-        "* .dc sweep).\n"
-        "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)\n"
-        "vgnd GND_DRV 0 dc 0\n"
-        + _boundary_stimulus()
-        + _dut_fragment()
+        f"rpu VDD_DRV OUT {OUT_PULLUP}\n"
+        f"cload OUT GND_DRV {OUT_LOAD_CAP}\n"
+        + dut
         + "\n.control\n"
         + _control_preamble()
-        + "tran 10n 40u\n"
-        "print v(VDD_DRV) v(ndiv) v(nref)\n"
-        "print v(lockout) v(uvlo_ok) v(OUT)\n"
-        "quit\n"
-        ".endc\n"
+        + f"tran {tran_args}\n"
+        + prints
+        + "quit\n.endc\n"
     )
 
 
-def _response_deck() -> str:
-    return (
+# The ngspice vectors each of the decks' three `print` blocks lists, in the
+# order the block prints them and spelled as the deck spells them. Each list
+# is the one definition of its block (issue #1015): `_print` renders the
+# command from it, and the extractors derive the header they look the block's
+# table up by from the same list, so reordering a block for diagnostics is one
+# edit here rather than a matching lookup and index edit.
+HYSTERESIS_RAMP_VECTORS = ("VDD_DRV", "ndiv", "nref")
+HYSTERESIS_STATE_VECTORS = ("lockout", "uvlo_ok", "OUT")
+RESPONSE_VECTORS = ("VDD_DRV", "lockout", "OUT")
+
+
+def _print(vectors: tuple[str, ...]) -> str:
+    """The newline-terminated ``print`` command listing `vectors`."""
+    return "print " + " ".join(f"v({name})" for name in vectors) + "\n"
+
+
+def _hysteresis_deck(dut: str) -> str:
+    """The triangle-wave deck body, rendered from the DUT text `dut`."""
+    ramp_end_s = 2 * RAMP_EDGE_S
+    edge_us = RAMP_EDGE_S * 1e6
+    ramp_end_us = ramp_end_s * 1e6
+    return _deck(
+        f"* Triangle-wave VDD_DRV ramp: 0V -> {RAMP_PEAK_V:g}V over {edge_us:g}us, "
+        f"then back to 0V\n"
+        f"* over another {edge_us:g}us -- quasi-static relative to the "
+        "comparator's own\n"
+        "* bandwidth (see module docstring for why a transient ramp, not a\n"
+        "* .dc sweep).\n"
+        f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {RAMP_PEAK_V:g} {ramp_end_us:g}u 0)\n",
+        uvlo_transient.trip_tran_args(ramp_end_s),
+        _print(HYSTERESIS_RAMP_VECTORS) + _print(HYSTERESIS_STATE_VECTORS),
+        dut,
+    )
+
+
+def _response_deck(dut: str) -> str:
+    """The step deck body, rendered from the DUT text `dut`."""
+    return _deck(
         f"* Fast VDD_DRV step: {STEP_HIGH_V}V (released at every measured\n"
         f"* corner) held until {STEP_EDGE_START_S * 1e9:g}ns, then a "
         f"{(STEP_EDGE_END_S - STEP_EDGE_START_S) * 1e9:g}ns edge down to\n"
         f"* {STEP_LOW_V}V (locked out at every measured corner) -- decision\n"
-        "* record 0001 Decision 5's <500ns response-time target.\n"
+        f"* record 0001 Decision 5's <{RESPONSE_MAX_S * 1e9:g}ns response-time "
+        "target.\n"
         f"vsup VDD_DRV 0 pwl(0 {STEP_HIGH_V:g} {STEP_EDGE_START_S:g} {STEP_HIGH_V:g}"
-        f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g} {STEP_STOP_S:g} {STEP_LOW_V:g})\n"
-        "vgnd GND_DRV 0 dc 0\n"
-        + _boundary_stimulus()
-        + _dut_fragment()
-        + "\n.control\n"
-        + _control_preamble()
-        + "tran 0.05n 2000n\n"
-        "print v(VDD_DRV) v(lockout) v(OUT)\n"
-        "quit\n"
-        ".endc\n"
+        f" {STEP_EDGE_END_S:g} {STEP_LOW_V:g}"
+        f" {uvlo_transient.RESPONSE_STOP_S:g} {STEP_LOW_V:g})\n",
+        uvlo_transient.response_tran_args(),
+        _print(RESPONSE_VECTORS),
+        dut,
     )
 
 
@@ -190,7 +268,7 @@ def _run_corner(body: str, pdk: harness_pdk.Pdk, section: str, temp_c: float, ta
                 # sim/README.md's harness-wide transient tolerance convention
                 # (issue #156) -- this script bypasses runner.compose_deck so
                 # it must apply the same default by hand.
-                extra_lines=[".options reltol=1e-4"],
+                extra_lines=[f".options reltol={harness_runner.DEFAULT_TRAN_RELTOL}"],
             )
             + body
             + ".end\n",
@@ -214,6 +292,17 @@ def _merged_series(log: str) -> dict[tuple[str, ...], list[list[float]]]:
     return series
 
 
+def _vector(name: str) -> str:
+    """`name`'s column as ngspice's batch-mode ASCII table header spells it."""
+    return f"v({name.lower()})"
+
+
+def _table_header(vectors: tuple[str, ...]) -> tuple[str, ...]:
+    """The `_merged_series` key of a `print` of `vectors`: ngspice's leading
+    `time` column, then the vectors as their table header spells them."""
+    return ("time", *(_vector(name) for name in vectors))
+
+
 def _interp(xs: list[float], ys: list[float], x: float | None) -> float | None:
     if x is None:
         return None
@@ -227,12 +316,13 @@ def _interp(xs: list[float], ys: list[float], x: float | None) -> float | None:
 
 def extract_hysteresis(log: str) -> dict:
     series = _merged_series(log)
-    t1 = series[("time", "v(vdd_drv)", "v(ndiv)", "v(nref)")]
-    t2 = series[("time", "v(lockout)", "v(uvlo_ok)", "v(out)")]
-    time1 = [r[0] for r in t1]
-    vdd = [r[1] for r in t1]
-    time2 = [r[0] for r in t2]
-    lockout = [r[1] for r in t2]
+    ramp = _table_header(HYSTERESIS_RAMP_VECTORS)
+    state = _table_header(HYSTERESIS_STATE_VECTORS)
+    t1, t2 = series[ramp], series[state]
+    time1 = _column(ramp, t1, "time")
+    vdd = _column(ramp, t1, _vector("VDD_DRV"))
+    time2 = _column(state, t2, "time")
+    lockout = _column(state, t2, _vector("lockout"))
     if time1 != time2:
         raise RuntimeError("hysteresis deck: mismatched time axes between print blocks")
 
@@ -242,10 +332,10 @@ def extract_hysteresis(log: str) -> dict:
 
     # Rising half: lockout starts HIGH (locked out) and falls through the
     # absolute threshold as VDD_DRV climbs past the RISING trip point.
-    t_rise = _first_crossing(time_up, lock_up, LOCKOUT_ABS_THRESHOLD_V, rising=False)
+    t_rise = _first_crossing(time_up, lock_up, LOCKOUT_LEVEL_V, rising=False)
     # Falling half: lockout starts LOW (released) and rises back through the
     # threshold as VDD_DRV drops past the FALLING trip point.
-    t_fall = _first_crossing(time_dn, lock_dn, LOCKOUT_ABS_THRESHOLD_V, rising=True)
+    t_fall = _first_crossing(time_dn, lock_dn, LOCKOUT_LEVEL_V, rising=True)
 
     v_rise = _interp(time1, vdd, t_rise)
     v_fall = _interp(time1, vdd, t_fall)
@@ -257,10 +347,11 @@ def extract_response(log: str, falling_v: float | None) -> dict:
     if falling_v is None:
         return {"response_s": None, "note": "no falling threshold measured this corner"}
     series = _merged_series(log)
-    t = series[("time", "v(vdd_drv)", "v(lockout)", "v(out)")]
-    time = [r[0] for r in t]
-    vdd = [r[1] for r in t]
-    outv = [r[3] for r in t]
+    header = _table_header(RESPONSE_VECTORS)
+    t = series[header]
+    time = _column(header, t, "time")
+    vdd = _column(header, t, _vector("VDD_DRV"))
+    outv = _column(header, t, _vector("OUT"))
 
     t_vdrv_cross = _first_crossing(time, vdd, falling_v, rising=False)
     if t_vdrv_cross is None:
@@ -271,7 +362,7 @@ def extract_response(log: str, falling_v: float | None) -> dict:
         }
     # Only look for the OUT crossing after the VDD_DRV edge.
     idx0 = next(i for i, tt in enumerate(time) if tt >= t_vdrv_cross)
-    t_out_cross = _first_crossing(time[idx0:], outv[idx0:], OUT_LOW_PROXY_V, rising=False)
+    t_out_cross = _first_crossing(time[idx0:], outv[idx0:], OUT_LOW_V, rising=False)
     if t_out_cross is None:
         return {"response_s": None, "note": "OUT never reached the low proxy level in this deck's window"}
     return {"response_s": t_out_cross - t_vdrv_cross, "note": ""}
@@ -305,13 +396,16 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "decision record 0001 was a **design target**, not yet a verified "
         "result, before this record."
     )
+    ramp_edge_us = RAMP_EDGE_S * 1e6
+    step_edge_ns = (STEP_EDGE_END_S - STEP_EDGE_START_S) * 1e9
     add(
         "- **Extraction method**: **Rising/falling trip voltage and "
-        "hysteresis** -- a transient triangle-wave ramp of VDD_DRV (0V -> 6V "
-        "over 20us, then back to 0V over another 20us; quasi-static relative "
+        "hysteresis** -- a transient triangle-wave ramp of VDD_DRV (0V -> "
+        f"{RAMP_PEAK_V:g}V over {ramp_edge_us:g}us, then back to 0V over another "
+        f"{ramp_edge_us:g}us; quasi-static relative "
         "to the comparator's own bandwidth) with `design/netlist/uvlo.spice`'s "
         "internal `lockout` node (the active-high OUT-pulldown-enable signal) "
-        f"crossing a fixed {LOCKOUT_ABS_THRESHOLD_V}V absolute level -- well "
+        f"crossing a fixed {LOCKOUT_LEVEL_V}V absolute level -- well "
         "below every measured corner's trip voltage and safely above 0V, so a "
         "single fixed threshold is valid across the whole grid. A raw `.dc` "
         "sweep was tried first and rejected: this comparator is a regenerative "
@@ -322,15 +416,16 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "point in the transition region -- observed directly while developing "
         "this script to take minutes or longer per corner. See "
         "`run_uvlo_trip.py`'s module docstring for the full account. "
-        "**Response time** -- a fast (1ns) VDD_DRV step "
+        "**Response time** -- a fast ("
+        f"{step_edge_ns:g}ns) VDD_DRV step "
         f"({STEP_HIGH_V}V -> {STEP_LOW_V}V at "
         f"{STEP_EDGE_START_S * 1e9:g}ns), measuring the delay from VDD_DRV "
         "crossing *that corner's own measured falling threshold* (from the "
-        f"hysteresis sweep above) to OUT reaching a {OUT_LOW_PROXY_V}V low "
-        "proxy level, with a weak (100k) pull-up plus a small (6fF) load "
-        "capacitance on OUT standing in for \"something external trying to "
-        "hold OUT high\" -- output_stage's own specific drive strength is "
-        "arbitrated separately by "
+        f"hysteresis sweep above) to OUT reaching a {OUT_LOW_V}V low "
+        f"proxy level, with a weak ({OUT_PULLUP}) pull-up plus a small "
+        f"({OUT_LOAD_CAP}F) load capacitance on OUT standing in for \"something "
+        "external trying to hold OUT high\" -- output_stage's own specific "
+        "drive strength is arbitrated separately by "
         "`sim/gate-driver-core-drive-with-uvlo/` (issue #220 deliverable 4), "
         "not by this standalone cell."
     )
@@ -347,7 +442,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     )
     add("  - Temperature: " + ", ".join(f"{t:g} C" for t in TEMPS))
     add(
-        "  - Supply: **VDD_DRV itself is the swept quantity** (0V -> 6V "
+        f"  - Supply: **VDD_DRV itself is the swept quantity** (0V -> {RAMP_PEAK_V:g}V "
         "internal transient ramp per corner point), not a +/-10% tied-supply "
         "grid -- this cell has no independent supply rail to hold at a fixed "
         "tolerance point while VDD_DRV is what is under test. Per "
@@ -368,7 +463,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
 
     add("### Rising / falling trip voltage, hysteresis, response time")
     add("")
-    add(DR0001_TARGETS_PROSE)
+    add(_dr0001_targets_prose())
     add("")
     add(
         "| corner | falling (V) | rising (V) | hysteresis (V) | response (ns) "
@@ -397,7 +492,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
             n_total += 1
             if overall == "PASS":
                 n_pass += 1
-            cid = f"{section}_{temp:g}c_nosupply"
+            cid = device_corner_id(section, temp)
             resp_ns = fixed(rs * 1e9 if rs is not None else None, 1)
             add(
                 f"| `{cid}` | {fixed(fv)} | {fixed(rv)} | {fixed(hy)} | {resp_ns} "
@@ -411,29 +506,19 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     )
     add("")
     add(
-        "**Finding (recorded honestly, per CLAUDE.md -- \"agents do not relax "
-        "the ratified spec to make results pass\")**: the measured PVT spread "
-        "of both thresholds is substantially wider than decision record 0001 "
-        "Decision 4's targets, driven primarily by temperature -- the "
-        "reference is a single diode-connected `nfet_06v0`'s Vgs (no bandgap, "
-        "decision record 0001 Decision 5's own explicit tradeoff), and the "
-        "divider's ~5x gain (needed to scale that ~0.7-0.8V reference up into "
-        "the 3.3-4.2V trip-voltage range) amplifies the reference's own "
-        "temperature/process spread by the same ~5x. See "
-        "spec/decision-records/0018-uvlo-comparator-pvt-measurement.md for "
-        "the full analysis, the specific corners that violate decision "
-        "record 0001's stated worst-case bounds, and the safety implication "
-        "(a false-trip risk at the slow/cold corner, where the rising "
-        "threshold measured above the drive rail's -10% low-line floor)."
+        "**Historical note**: [decision record 0018]"
+        "(../../../spec/decision-records/0018-uvlo-comparator-pvt-"
+        "measurement.md) is the recorded analysis of the original campaign "
+        "(record `sim/uvlo-trip-verification/records/20260826-013053-6299c36.md`, "
+        "whose slow/cold `ss_-40c` rising threshold measured 5.115 V); this "
+        "run's result is the table and overall verdict."
     )
     add("")
 
     overall_all = "PASS" if n_pass == n_total else "FAIL"
     add(
         f"- **Overall: {overall_all}** ({n_pass}/{n_total} corners pass all "
-        "three checks; see spec/decision-records/0018-uvlo-comparator-pvt-"
-        "measurement.md for the honest disposition of the failing corners -- "
-        "this is not silently relaxed to a passing result)"
+        "three checks)"
     )
     add("")
     add("- **Links**:")
@@ -443,7 +528,11 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     add(f"  - Netlist snapshot: `sim/uvlo-trip-verification/netlist-snapshots/{record}.spice`")
     add(f"  - Raw logs: `sim/uvlo-trip-verification/corners/{record}/`")
     add(f"  - PDK: {pdk.variant} ({pdk.path}), ngspice {ngspice}")
-    add(f"  - Transient tolerance: reltol=1e-4 (harness default, applied by hand -- see module docstring)")
+    add(
+        f"  - Transient tolerance: reltol={harness_runner.DEFAULT_TRAN_RELTOL} "
+        f"({harness_runner.RELTOL_SOURCE_DEFAULT}, applied by hand -- see module "
+        "docstring)"
+    )
     add(f"- **Timestamp / author**: {stamp:%Y-%m-%dT%H:%M:%SZ}, agent-builder (issue #220)")
     add("- **Supersedes**: (none -- first record for this claim)")
     add("")
@@ -451,7 +540,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
 
 
 def _run_point(
-    pdk: harness_pdk.Pdk, section: str, temp_c: float
+    pdk: harness_pdk.Pdk, section: str, temp_c: float, *, hysteresis: str, response: str
 ) -> tuple[str, str, dict]:
     """One grid point: *two* decks, filed as a single corner log.
 
@@ -461,11 +550,22 @@ def _run_point(
     1 ns `VDD_DRV` step, see the module docstring), so a grid point is two
     ngspice runs whose raw output is concatenated into one log. The
     concatenation stays here rather than in the shared driver.
+
+    `hysteresis` and `response` are the two deck bodies, each rendered once
+    by `main` from the DUT it captured before the first corner (issue #983);
+    `main` binds them to this hook. What still varies leg by leg -- the
+    corner shim, the temperature, the transient tolerance -- is added per
+    leg by `_run_corner`, as before.
+
+    The id returned is `harness.corners.device_corner_id`'s -- the same
+    rule that names the record's per-corner row in `build_record`, and the
+    FET, low-side switch and Ron·W runners' logs -- so the log filename,
+    the progress line and the Markdown row cannot spell a corner three ways.
     """
-    hyst_log = _run_corner(_hysteresis_deck(), pdk, section, temp_c, "hysteresis")
+    hyst_log = _run_corner(hysteresis, pdk, section, temp_c, "hysteresis")
     hyst = extract_hysteresis(hyst_log)
 
-    resp_log = _run_corner(_response_deck(), pdk, section, temp_c, "response")
+    resp_log = _run_corner(response, pdk, section, temp_c, "response")
     resp = extract_response(resp_log, hyst["falling_v"])
 
     combined_log = (
@@ -475,7 +575,7 @@ def _run_point(
         + resp_log
     )
     return (
-        f"{section}_{temp_c:g}c_nosupply",
+        device_corner_id(section, temp_c),
         combined_log,
         {"hysteresis": hyst, "response": resp},
     )
@@ -498,16 +598,31 @@ def _summarize(verdicts: dict) -> list[str]:
 
 
 def main() -> int:
+    # One read of the DUT, before the campaign opens its first corner
+    # (issue #983). Both deck bodies are rendered from these bytes once, and
+    # the same bytes are what the record freezes as its netlist snapshot --
+    # so an edit to design/netlist/uvlo.spice while the sweep runs cannot put
+    # one circuit in a corner's hysteresis leg, another in its response leg,
+    # and a third in the snapshot that is meant to identify both.
+    dut = DUT.read_bytes()
+    text = _dut_text(dut)
     return harness_campaign.run_device_main(
         here=HERE,
         repo_root=harness_pdk.REPO_ROOT,
         # Unlike the other two device runners this experiment composes its
         # decks in a temp dir per point (`_run_corner`); what a record freezes
-        # as its netlist snapshot is the DUT itself.
+        # as its netlist snapshot is the DUT itself. `deck` stays the live
+        # path -- only its basename reaches the corner-log headers -- and
+        # `deck_bytes` is the copy read above that actually gets frozen.
         deck=DUT,
+        deck_bytes=dut,
         process_corners=SECTIONS,
         temperatures_c=TEMPS,
-        run_point=_run_point,
+        run_point=functools.partial(
+            _run_point,
+            hysteresis=_hysteresis_deck(text),
+            response=_response_deck(text),
+        ),
         build_record_body=build_record,
         summarize=_summarize,
         progress_detail=_progress_detail,

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -206,7 +208,8 @@ class KltVersionArm(unittest.TestCase):
     def test_absent_klt_is_skipped_cleanly(self):
         code, out = self.r.check(klt_runner=NO_KLT)
         self.assertEqual(code, 0, out)
-        self.assertIn("skip", out.lower())
+        self.assertIn("no klt on PATH", out)
+        self.assertNotIn("skipped (klt --version", out)
 
     def test_failing_klt_version_is_skipped_cleanly(self):
         def failing(binary):
@@ -214,7 +217,8 @@ class KltVersionArm(unittest.TestCase):
 
         code, out = self.r.check(klt_runner=failing)
         self.assertEqual(code, 0, out)
-        self.assertIn("skip", out.lower())
+        self.assertIn("skipped (klt --version exited 1)", out)
+        self.assertNotIn("no klt on PATH", out)
 
 
 class GeneratorDepsPin(unittest.TestCase):
@@ -373,6 +377,30 @@ class CommittedTree(unittest.TestCase):
             c.PROVENANCE, repo_root=c.REPO_ROOT, klt_runner=NO_KLT
         )
         self.assertEqual(code, 0, out)
+
+    def test_checker_runs_without_importing_the_generator(self):
+        # The checker walks the generator's source and never imports it: a
+        # generator module is free to need things at import time that the
+        # PDK-free signoff runner does not have. A ``None`` in sys.modules
+        # turns any ``import gen_gate_driver_core`` into an ImportError.
+        probe = (
+            "import sys\n"
+            "sys.modules['gen_gate_driver_core'] = None\n"
+            "sys.path.insert(0, 'layout')\n"
+            "import check_layout_provenance as c\n"
+            "code, out = c.run_check(klt_runner=lambda binary: None)\n"
+            "sys.stdout.write(out)\n"
+            "raise SystemExit(code)\n"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=c.REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("PASS", proc.stdout)
 
 
 if __name__ == "__main__":

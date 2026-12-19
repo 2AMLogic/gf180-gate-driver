@@ -836,6 +836,7 @@ def run_device_main(
     summarize: Callable[[Any], Sequence[str]],
     corner_key: Callable[[Any], str] = lambda corner: corner,
     progress_detail: Callable[[str, dict], str] = lambda cid, extracted: "ok",
+    deck_bytes: bytes | None = None,
 ) -> int:
     """The `main()` shared by the device-characterization runners.
 
@@ -865,6 +866,13 @@ def run_device_main(
       runner's own record markdown, plus whatever summary object it wants
       handed back to `summarize`.
     * `summarize(summary)` -- the closing lines printed after the manifest.
+    * `deck_bytes` -- what `deck` held when the runner read it *before* its
+      first corner, for a runner that renders its decks from that one read
+      (`run_uvlo_trip.py`, issue #983). Frozen as the netlist snapshot in
+      place of re-reading the live path after the grid, so the snapshot is
+      the file every deck was rendered from. `None` (the default) copies
+      `deck` once the grid is over, as before. Either way only `deck`'s
+      basename reaches the log headers.
 
     A dirty input tree is disclosed for **every** recorded run via
     :func:`start_run` (issue #483). Before #450 only
@@ -896,7 +904,9 @@ def run_device_main(
             results[(name, temp)] = extracted
             print(f"  {cid}: {progress_detail(cid, extracted)}")
 
-    report.write_device_netlist_snapshot(stage / report.SNAPSHOT_DIR, run.record, deck)
+    report.write_device_netlist_snapshot(
+        stage / report.SNAPSHOT_DIR, run.record, deck, deck_bytes=deck_bytes
+    )
     body, summary = build_record_body(run.record, run.stamp, pdk, ngspice, results)
     path, manifest = commit_run(
         stage=stage, repo_root=repo_root, here=here, record=run.record, body=body,

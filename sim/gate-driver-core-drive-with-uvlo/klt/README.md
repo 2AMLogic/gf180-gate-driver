@@ -6,7 +6,8 @@ sign-off grader can read it. The harness records in `../records/` are untouched.
 
 | File | What |
 |---|---|
-| `gen_requests.py` | Emits all seven requests (deterministic). Bounds are copied from `spec/gate-driver.md` §3; the three corner-scoped ratified exceptions below are the only differences. The process axis and the `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py), shared with the UVLO generator (issue #441). |
+| `gen_requests.py` | Emits all seven requests (deterministic). Each shard reads its six §3 drive bounds from [the testbench manifest](../testbench/tb.json) at its nominal or stretch tier, its two UVLO probes' `FIND` commands through the manifest's `measure` aliases (issue #784), and its transient command from the manifest's one `analyses` `tran` line (issue #761), so regenerating after a manifest edit moves the requests. DR-0020 and DR-0016 override one current minimum each on the shards listed below. The process axis and the `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py), shared with the UVLO generator (issue #441). |
+| `cold_lockout_regression.py` | Focused three-point cold-lockout regression (issue #807): slices `request-nominal-main.json`, `request-nominal-ss-cold-low.json` and `sim/uvlo-trip-verification/klt/request-trip.json` down to the two -40 C low-line points (`sf`/`ss` at 2.97/4.50 V), the `sf` 3.30/5.00 V passing control and the paired standalone UVLO trip sweep, and reports closure hashes, provenance, thresholds and lockout diagnosis. The repo-scoped closure selection and live-file hashing behind those closure hashes come from [`sim/harness/netlist_closure.py`](../../harness/netlist_closure.py), shared with the signoff checker (issue #887). See `verification/signoff/README.md` § "Cold-lockout three-point replay". |
 | `body.spice`, `design.ngspice` | Circuit body (includes `design/netlist/gate_driver_core.spice`) and the PDK `design.ngspice` it needs, copied so the batch worker can stage them. |
 | `request-nominal-main.json` | tt/ff/fs/sf x 3 temperatures x 3 tied rail points (2.97/4.5, 3.3/5.0, 3.63/5.5 V) = 36 corners, §3 target bounds. |
 | `request-nominal-ss-warm-hot.json` | ss x {27, 125} C x 3 rail points = 6 corners, §3 target bounds. |
@@ -41,11 +42,39 @@ Result and caveats: `verification/signoff/README.md` § "Item 5".
 
 The same bench restated for `klt pex` (T1 item 7): `dut.spice` wraps the DUT
 fragment as `.subckt gate_driver_core`, `body.spice` instantiates it as `xdut`
-and carries the single DUT `.include`, and `gen_pex_requests.py` calls
-`../gen_requests.py`'s `request()` (same corner construction, same measurement
-set) with `remote.hosts` set because `klt pex` has no `--hosts` flag. The
-diagnostic `uvlo_lockout_at_in_high` probe is omitted. Command and result:
-`verification/signoff/README.md` § "Item 7".
+and carries the single DUT `.include`, and `gen_pex_requests.py` builds both
+requests with the schematic bench's request builder, `schematic_request` in
+[`sim/harness/klt_drive.py`](../../harness/klt_drive.py) (issue #778) -- the
+builder `gen_requests.py` emits the item-5 shards with, fed this bench's own
+manifest, so the corner construction, transient command and measurement set
+are the same. It then drops the probe the flat netlist cannot resolve
+(`pex_measurements`, same module) and sets `remote.hosts` because `klt pex`
+has no `--hosts` flag; the sweep axes are the harness's own grid, read through
+the same module (issue #731). Neither `gen_pex_requests.py` nor
+`gen_attribution_requests.py` (the four attribution controls, built the same
+way) imports `gen_requests.py`. The diagnostic `uvlo_lockout_at_in_high` probe
+is omitted. Command and result: `verification/signoff/README.md` § "Item 7".
+
+The same generator also writes `pex/body.spice` (issue #1057). It is
+`../body.spice` carried through with its two includes swapped: the PDK switch
+include becomes the active cards of `../design.ngspice` inlined under a note,
+and the schematic DUT include gives way to `.include "dut.spice"` and the
+`xdut` instance -- so the item-7 comparison cannot drift from the item-5
+stimulus. The generator refuses a schematic body that has lost either include,
+or a rendered body that would carry more than the one `.include` `klt pex`
+swaps, before it writes anything. The committed body is the bytes the cited
+report's `netlist_sha256` attests.
+
+The two includes are located by their active cards -- a commented-out card is
+no card, and `.inc` reads as `.include` -- through
+[`sim/harness/schematic_deck.py`](../../harness/schematic_deck.py), which
+`gen_attribution_requests.py` uses for the same two in the control bodies it
+renders from `../body.spice` (issue #1078). One edit to the deck therefore
+reads the same way in both generators, and the attribution CLI refuses a deck
+without exactly one active card for each before it writes anything. It builds
+its four requests from the manifest before it writes as well, so a malformed
+`tran` command or a lockout probe without exactly one `FIND` command refuses
+the run with no output -- not the derived poly DUT alone (issue #1092).
 
 **The PEX requests are not the shards above.** `request-nominal.json` and
 `request-stretch.json` are the *un-sharded* 45 + 15 corner matrices at the plain
@@ -55,8 +84,8 @@ the two, so item 7 relaxes nothing; whether it *should* adopt the shards is a sp
 and verification question (it would change graded evidence), not a property of the
 generator.
 
-[`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs every
-`sim/*/klt/` generator -- both of these and
-`../../uvlo-trip-verification/klt/gen_requests.py` -- in a temp mirror of `sim/`
-and fails if any stops reproducing its committed request bytes (issues #424,
-#441). It lives at `sim/` rather than here because it now spans two testbenches.
+[`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs each
+generator listed in `SCRIPTS` in a temporary mirror of `sim/` and checks
+that it reproduces its committed request files byte for byte (issues #424,
+#441) -- and, for `gen_pex_requests.py`, its committed circuit body too
+(#1057). The suite lives at `sim/` because it covers several testbenches.

@@ -11,10 +11,13 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
   edge of ../../uvlo-trip-verification/klt/body-response.spice;
 * three power-ons to a stuck rail (2.0 / 3.0 / 5.0 V), the dynamic form of
-  record 0024's settled six-row table;
+  record 0024's settled six-row table, all from _hold() over the one step,
+  settled-window start and stop since issue #1002;
 * one brown-out: 6 V -> 1.5 V in 1 ns, hold, re-ramp (the partially
   discharged state -- 1.5 V is below the core's regulation headroom but not
-  0 V);
+  0 V); since issue #990 it comes from _brownout(): its transient stop is
+  also the end of its post-ramp recovery window, as _ramp_or_hold() and
+  _deadinit() tie the ramps, holds and dead-init runs (#972, #987);
 * two dead-initialised cores (.ic nfb = rail, uic zeroes the rest) at fixed
   2.0 / 5.0 V rails -- 0024's adverse initial condition, expressed natively
   through `options.initial_conditions` (klt issue #3881), never by editing
@@ -23,13 +26,30 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   (../../uvlo_bandgap_ref_nokick.spice), dead-initialised at 2.0 V, at the
   single deterministic point tt/27 C that 0024 measured by hand. It carries
   the SAME measurements and limits as the MKICK-present dead-init request so
-  the committed checks demonstrably detect the known-bad circuit;
+  the committed checks demonstrably detect the known-bad circuit, and since
+  issue #943 both come from deadinit_2v0() -- one definition of the
+  transient, the graded checks and the initial condition, so an edit and a
+  regeneration cannot move the case without the control matched to it. Since
+  issue #987 every dead-init run comes from _deadinit(): its transient stop
+  is also the end of its settled window, the 2 V pair sharing one stop and
+  the 5 V case keeping its own; and since issue #991 every settled row of
+  every dead-init run starts at the one DEADINIT_SETTLED_START;
 
 plus the four trip requests of the three earlier studies in this directory
 (request-trip.json, request-bandgap-trip.json,
-request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted from
-../../uvlo-trip-verification/klt/gen_requests.py's trip() per candidate body
-rather than hand-copied (issue #624).
+request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted by
+harness/klt_uvlo.py's trip() per candidate body rather than hand-copied
+(issue #624) -- the same builder ../../uvlo-trip-verification/klt/gen_requests.py
+emits its own request-trip.json with (issue #750).
+
+Each of the twelve startup requests is written to the file its own deck
+names (issue #1034): body-startup-hold-3v0.spice to
+request-startup-hold-3v0.json, the deck stated once per request, so a
+request cannot keep a name its deck does not give it -- the README's replay
+command names all twelve files, and a 3 V request that ran the 2 V deck
+would run the 2 V stimulus twice and omit the 3 V one with every check
+green. The four trip requests keep their explicit names: two of them share
+one deck, the mc0 control running the #555 candidate's.
 
 Pass criterion (tied to the ratified windows of decision record 0001
 Decision 4, nothing relaxed): `lockout` must be asserted and OUT unreleased
@@ -37,7 +57,7 @@ whenever VDD_DRV is below the ratified falling-trip window's 3.3 V floor --
 graded as (a) the release crossing (lockout falling through the harness's
 fixed 1.5 V level) occurring at VDD_DRV >= 3.3 V on every ramp and re-ramp,
 and (b) settled lockout HIGH / OUT <= 0.5 V (the harness response row's own
-low proxy, ../../uvlo-trip-verification/klt/gen_requests.py OUT_LOW_V) on
+low proxy, harness/uvlo_levels.py's OUT_LOW_V) on
 every stimulus that parks below the window. The reference core must be alive
 (settled nvref >= 1.1 V against the measured 1.215-1.239 V corner range)
 whenever the UVLO is expected to function. The pre-assert power-up interval
@@ -46,93 +66,110 @@ threshold) is bounded per corner by the reported `assert_v` and is a
 property of every UVLO, the DR-0018 baseline included; it is stated in the
 plan, not graded.
 
-The process axis and the request envelope come from sim/harness/klt_request.py
-(issue #441), exactly as in ../../uvlo-trip-verification/klt/gen_requests.py
--- this is a thin script over the shared helpers, not a third copy of the
-scaffolding -- and the UVLO thresholds it grades against (the lockout level,
-the falling-trip floor and the OUT-low proxy) are bound from that generator
-by path, not re-typed. Bounds stay literals (klt wants plain numbers), and
+The process axis, the request envelope and the trip request come from
+sim/harness/klt_uvlo.py (issue #750), exactly as in
+../../uvlo-trip-verification/klt/gen_requests.py -- this is a thin script over
+the shared helpers, not a third copy of the scaffolding, and it loads no other
+generator -- every measurement row is sim/harness/klt_request.py's
+measurement(), its JSON name its own `.meas` label (issue #1007; the helper
+is the trip and response rows' too since #1016) -- and the UVLO thresholds
+it grades against (the lockout level, the falling-trip floor and the OUT-low
+proxy) are imported from sim/harness/uvlo_levels.py and
+sim/harness/uvlo_limits.py, not re-typed.
+Bounds stay literals (klt wants plain numbers), and
 sim/test_gen_requests.py pins these generators to their committed request
 bytes.
 """
-import importlib.util
-import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
-from harness import klt_request  # noqa: E402
+from harness.klt_request import measurement  # noqa: E402
+from harness.klt_request import write_request  # noqa: E402
+from harness.klt_uvlo import base  # noqa: E402
+from harness.klt_uvlo import trip  # noqa: E402
+from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
+from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
+from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 
-# The UVLO trip generator (its `gen_requests` basename collides with the other
-# generators', hence the by-path load rather than `import gen_requests`): the
-# thresholds below are bound from it, never re-typed (issue #624).
-_trip_gen = (
-    HERE.parents[1] / "uvlo-trip-verification" / "klt" / "gen_requests.py"
-)
-_spec = importlib.util.spec_from_file_location("uvlo_trip_gen", _trip_gen)
-uvlo_gen = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(uvlo_gen)
-
-TEMPS = uvlo_gen.TEMPS
-# The harness's fixed absolute lockout level (below every measured corner's
-# trip voltage, above 0 V; klt requires WHEN thresholds as numbers).
-LOCKOUT_LEVEL_V = uvlo_gen.LOCKOUT_LEVEL_V
 # Ratified falling-trip window floor, DR-0001 Decision 4 (3.3-3.9 V): the
 # release decision -- lockout falling through the level -- must never happen
 # below it.
-RELEASE_FLOOR_V = uvlo_gen.FALLING_LIMITS["min"]
+RELEASE_FLOOR_V = FALLING_RANGE[0]
 # Settled reference floor: the measured 15-corner range is 1.215-1.239 V
 # (README study 2); 1.1 V grades "core alive" with >100 mV of margin, and the
 # dead core reads 0.117-0.373 V (record 0024).
 NVREF_FLOOR_V = 1.1
-# OUT low proxy of the ratified response row.
-OUT_LOW_V = uvlo_gen.OUT_LOW_V
 
 
-def _meas(name, spice, unit, limits=None, spec_row=None, on_unreached=None):
-    row = {"name": name, "unit": unit}
-    if spec_row is not None:
-        row["spec_row"] = spec_row
-    row["spice"] = spice
-    if limits is not None:
-        row["limits"] = limits
-    if on_unreached is not None:
-        row["on_unreached"] = on_unreached
-    return row
+def _nvref_settled(from_s, to_s):
+    """The core-alive grade: the reference averaged over its settled window."""
+    return measurement(
+        "nvref_settled",
+        f"AVG v(nvref) FROM={from_s} TO={to_s}",
+        "V", {"min": NVREF_FLOOR_V}, "uvlo",
+    )
 
 
-def base(netlist, analysis, measurements, initial_conditions=None,
-         process=None, temps=None):
-    corners = {
-        "process": process if process is not None else klt_request.process_entries(),
-        "temperature_c": TEMPS if temps is None else temps,
-    }
-    req = klt_request.envelope(netlist, corners, analysis, measurements)
-    if initial_conditions is not None:
-        # klt issue #3881: rendered as file-scope `.ic v(n)=<v>` cards plus
-        # `uic` on the tran command; every node the map does not name starts
-        # the transient at 0 V -- exactly 0024's dead initial condition.
-        req["options"]["initial_conditions"] = [
-            {"match": {}, "values": dict(initial_conditions)}
-        ]
-    return req
+def _below_window(from_s, to_s):
+    """Rail parked below the ratified window: lockout never de-asserts and
+    OUT never releases over the window -- the output checks every graded
+    below-window stimulus carries, stuck-rail holds and dead-init alike."""
+    return [
+        measurement(
+            "lockout_min",
+            f"MIN v(lockout) FROM={from_s} TO={to_s}",
+            "V", {"min": LOCKOUT_LEVEL_V}, "uvlo",
+        ),
+        measurement(
+            "out_max",
+            f"MAX v(OUT) FROM={from_s} TO={to_s}",
+            "V", {"max": OUT_LOW_V}, "uvlo",
+        ),
+    ]
+
+
+def _lockout_settled(from_s, to_s, graded):
+    """The settled lockout average over ``from_s``..``to_s``, one card for
+    every stimulus that reports it (issue #999). ``graded`` is the caller's:
+    a ramp that parks at 6 V must be released, so its reading is the graded
+    check -- the maximum limit on the ``uvlo`` row -- while the 5 V dead-init
+    run grades only the restart (``deadinit``) and reports the reading
+    alone."""
+    return measurement(
+        "lockout_settled",
+        f"AVG v(lockout) FROM={from_s} TO={to_s}",
+        "V",
+        {"max": LOCKOUT_LEVEL_V} if graded else None,
+        "uvlo" if graded else None,
+    )
 
 
 def _settled(from_s, to_s):
     """Core-alive and released-end-state grades for a ramp that parks at 6 V."""
     return [
-        _meas(
-            "nvref_settled",
-            f".meas tran nvref_settled AVG v(nvref) FROM={from_s} TO={to_s}",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
-        _meas(
-            "lockout_settled",
-            f".meas tran lockout_settled AVG v(lockout) FROM={from_s} TO={to_s}",
-            "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
-        ),
+        _nvref_settled(from_s, to_s),
+        _lockout_settled(from_s, to_s, graded=True),
     ]
+
+
+def _release_crossing(name, td=None):
+    """The graded release crossing, the plan's item 1 (issue #1013): the
+    rail level ``VDD_DRV`` at which ``lockout`` falls through the harness's
+    fixed level -- the release decision, which on every power-on ramp and
+    re-ramp alike must sit at or above the ratified falling-trip floor. One
+    card and one grade for both stimuli: ``name`` keeps each request's own
+    row name, and ``td`` is the brown-out's time gate -- its first falling
+    crossing is the power-on's own release, so the caller starts the search
+    after the 1.5 V hold, at the re-ramp; the slow ramps pass none."""
+    lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
+    gate = f" TD={td}" if td is not None else ""
+    return measurement(
+        name,
+        f"FIND v(VDD_DRV) WHEN {lvl} FALL=1{gate}",
+        "V", {"min": RELEASE_FLOOR_V}, "uvlo",
+    )
 
 
 def ramp_slow(from_s, to_s):
@@ -141,16 +178,12 @@ def ramp_slow(from_s, to_s):
     quantity."""
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     return [
-        _meas(
-            "release_v",
-            f".meas tran release_v FIND v(VDD_DRV) WHEN {lvl} FALL=1",
-            "V", {"min": RELEASE_FLOOR_V}, "uvlo",
-        ),
+        _release_crossing("release_v"),
         # Reported, not graded: bounds the pre-assert power-up interval
         # (lockout cannot be driven high before the chain has supply).
-        _meas(
+        measurement(
             "assert_v",
-            f".meas tran assert_v FIND v(VDD_DRV) WHEN {lvl} RISE=1",
+            f"FIND v(VDD_DRV) WHEN {lvl} RISE=1",
             "V",
         ),
     ] + _settled(from_s, to_s)
@@ -158,69 +191,99 @@ def ramp_slow(from_s, to_s):
 
 def hold_below(from_s, to_s):
     """Rail parked below the window: lockout asserted, OUT low, core alive."""
-    return [
-        _meas(
-            "lockout_min",
-            f".meas tran lockout_min MIN v(lockout) FROM={from_s} TO={to_s}",
-            "V", {"min": LOCKOUT_LEVEL_V}, "uvlo",
-        ),
-        _meas(
-            "out_max",
-            f".meas tran out_max MAX v(OUT) FROM={from_s} TO={to_s}",
-            "V", {"max": OUT_LOW_V}, "uvlo",
-        ),
-        _meas(
-            "nvref_settled",
-            f".meas tran nvref_settled AVG v(nvref) FROM={from_s} TO={to_s}",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
-    ]
+    return _below_window(from_s, to_s) + [_nvref_settled(from_s, to_s)]
 
 
 def hold_5v(from_s, to_s):
     """Rail parked at 5 V (above every corner's rising trip): released with
     the core alive -- the 0024 5 V row at 15 corners."""
     return [
-        _meas(
+        measurement(
             "lockout_max",
-            f".meas tran lockout_max MAX v(lockout) FROM={from_s} TO={to_s}",
+            f"MAX v(lockout) FROM={from_s} TO={to_s}",
             "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
         ),
-        _meas(
-            "nvref_settled",
-            f".meas tran nvref_settled AVG v(nvref) FROM={from_s} TO={to_s}",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
+        _nvref_settled(from_s, to_s),
     ]
 
 
-def brownout():
-    lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
+def tran(args):
+    return {"kind": "tran", "args": args}
+
+
+def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
+    """One power-on ramp or stuck-rail hold (issue #972): the transient
+    runs to ``to_s`` and the settled window ``meas`` builds ends at the same
+    ``to_s``, so the two endpoints that must agree -- the plan grades the
+    settled state after the ramp or during the hold -- are one value, not
+    one per builder. ``extra`` rows follow the settled ones."""
+    return base(
+        netlist, tran(f"{step} {to_s}"),
+        meas(from_s, to_s) + list(extra),
+    )
+
+
+# The timing of the three stuck-rail holds (issue #1002): one step, one
+# settled-window start and one transient stop for the 2 V, 3 V and 5 V
+# requests alike -- all three DUT bodies park at 20 us and carry the rail to
+# 220 us -- so a timing edit cannot leave one of them reporting a different
+# slice of the same hold protocol. The stop ends the settled window too
+# (issue #972). The ramps', the brownout's and the dead-init runs' timings
+# belong to other stimuli.
+HOLD_TRAN_STEP = "10n"
+HOLD_SETTLED_START = "120u"
+HOLD_TRAN_STOP = "220u"
+
+
+def _hold(netlist, meas):
+    """One stuck-rail hold (issue #1002): ``_ramp_or_hold`` over the holds'
+    one step, settled-window start and stop, so the 2 V, 3 V and 5 V
+    requests share a timing. ``meas`` grades the parked state -- the
+    below-window checks at 2 V and 3 V, the released state at 5 V."""
+    return _ramp_or_hold(
+        netlist, HOLD_TRAN_STEP, HOLD_SETTLED_START, HOLD_TRAN_STOP, meas,
+    )
+
+
+def brownout(to_s):
+    """The brown-out measurements. The hold probes and the re-release
+    crossing keep their own fixed times; the post-ramp recovery window
+    ``150u``..``to_s`` ends at the transient's own stop (issue #990), so the
+    core-alive grade cannot ask for samples past the end of the run."""
+    # The 1.5 V hold's observation window, stated once for both hold
+    # readings (issue #986): the graded OUT maximum and the reported lockout
+    # minimum describe the same slice of the hold, and the README presents
+    # them together.
+    hold_window = "FROM=70u TO=105u"
     return [
-        _meas(
+        measurement(
             "hold_out_max",
-            ".meas tran hold_out_max MAX v(OUT) FROM=70u TO=105u",
+            f"MAX v(OUT) {hold_window}",
             "V", {"max": OUT_LOW_V}, "uvlo",
         ),
         # Reported, not graded: at a 1.5 V rail the inverters' own high level
         # (~1.5 V) leaves no margin over the 1.5 V level, so OUT -- pulled to
         # the rail by rpu on a wrongful release -- is the discriminator.
-        _meas(
+        measurement(
             "hold_lockout_min",
-            ".meas tran hold_lockout_min MIN v(lockout) FROM=70u TO=105u",
+            f"MIN v(lockout) {hold_window}",
             "V",
         ),
-        _meas(
-            "rerelease_v",
-            f".meas tran rerelease_v FIND v(VDD_DRV) WHEN {lvl} FALL=1 TD=110u",
-            "V", {"min": RELEASE_FLOOR_V}, "uvlo",
-        ),
-        _meas(
-            "nvref_settled",
-            ".meas tran nvref_settled AVG v(nvref) FROM=150u TO=180u",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
+        _release_crossing("rerelease_v", td="110u"),
+        _nvref_settled("150u", to_s),
     ]
+
+
+def _brownout(netlist, step, to_s):
+    """One brown-out and re-ramp (issue #990), as ``_ramp_or_hold`` and
+    ``_deadinit`` do the ramps, holds and dead-init runs: the transient runs
+    to ``to_s`` and the recovery window ``brownout`` builds ends at the same
+    ``to_s``, so the two endpoints that must agree are one value, not one
+    per builder."""
+    return base(
+        netlist, tran(f"{step} {to_s}"),
+        brownout(to_s),
+    )
 
 
 def _t_alive():
@@ -230,47 +293,81 @@ def _t_alive():
     # on_unreached "null" keeps this report-only probe from erroring the
     # corner in the negative control, where nvref never gets there -- the
     # control must FAIL on the same graded limits, not on this row.
-    return _meas(
+    return measurement(
         "t_alive",
-        f".meas tran t_alive WHEN v(nvref)={NVREF_FLOOR_V:g} RISE=1",
+        f"WHEN v(nvref)={NVREF_FLOOR_V:g} RISE=1",
         "s", None, None, "null",
     )
 
 
-def deadinit(graded_output):
+# The start of the dead-init settled window (issue #991): one value for
+# every settled row of every dead-init run -- the core-alive average, the
+# 2 V pair's below-window checks and the 5 V case's report-only lockout row
+# -- so no row of a request reads a different portion of the settling trace
+# than its companions. The brownout's own windows (#986, #990) belong to a
+# different stimulus.
+DEADINIT_SETTLED_START = "150u"
+
+
+def deadinit(graded_output, to_s):
+    """The dead-init measurements over the settled window
+    ``DEADINIT_SETTLED_START``..``to_s``: the start is the shared one (issue
+    #991) and ``to_s`` is the transient's own stop (issue #987), so no row
+    can ask for samples past the end of the run."""
     meas = [
-        _meas(
-            "nvref_settled",
-            ".meas tran nvref_settled AVG v(nvref) FROM=150u TO=200u",
-            "V", {"min": NVREF_FLOOR_V}, "uvlo",
-        ),
+        _nvref_settled(DEADINIT_SETTLED_START, to_s),
         _t_alive(),
     ]
     if graded_output:
-        # 2.0 V rail: below the window, so the output state is graded too
-        # with the same hold_below checks. At 5.0 V released is the correct
-        # settled state, so only the restart is graded there.
-        meas += [
-            _meas(
-                "lockout_min",
-                ".meas tran lockout_min MIN v(lockout) FROM=150u TO=200u",
-                "V", {"min": LOCKOUT_LEVEL_V}, "uvlo",
-            ),
-            _meas(
-                "out_max",
-                ".meas tran out_max MAX v(OUT) FROM=150u TO=200u",
-                "V", {"max": OUT_LOW_V}, "uvlo",
-            ),
-        ]
+        # 2.0 V rail: below the window, so the output state is graded too,
+        # with the stuck-rail holds' own checks. At 5.0 V released is the
+        # correct settled state, so only the restart is graded there.
+        meas += _below_window(DEADINIT_SETTLED_START, to_s)
     else:
         meas.append(
-            _meas(
-                "lockout_settled",
-                ".meas tran lockout_settled AVG v(lockout) FROM=150u TO=200u",
-                "V",
-            )
+            _lockout_settled(DEADINIT_SETTLED_START, to_s, graded=False)
         )
     return meas
+
+
+def _deadinit(netlist, step, to_s, graded_output, rail, **overrides):
+    """One dead-initialised run (issue #987), as ``_ramp_or_hold`` does the
+    ramps and holds: the transient runs to ``to_s`` and the settled window
+    ``deadinit`` builds ends at the same ``to_s``. ``rail`` is the voltage
+    ``nfb`` starts at; ``overrides`` are the shared envelope's per-request
+    grid overrides."""
+    return base(
+        netlist, tran(f"{step} {to_s}"),
+        deadinit(graded_output, to_s),
+        initial_conditions={"nfb": rail},
+        **overrides,
+    )
+
+
+# The transient of the 2 V dead-init pair, the graded case and its
+# MKICK-deleted negative control (issue #943): one definition, so an edit
+# to the pair's step or stop reaches both requests and nothing else. The
+# stop ends the pair's settled window too (issue #987).
+DEADINIT_2V0_TRAN_STEP = "10n"
+DEADINIT_2V0_TRAN_STOP = "200u"
+
+
+def deadinit_2v0(netlist, **overrides):
+    """The 2.0 V dead-init request: the graded case and its negative control.
+
+    The transient, the graded measurements and the dead initial condition
+    are stated here once for the matched pair (issue #943): the README holds
+    the control to the 2.0 V dead-init case's stimulus and checks, and typed
+    into two separate requests an edit and a regeneration could move them
+    apart. The 5.0 V dead-init case has its own grading and is not this
+    request. ``netlist`` is the DUT body, the candidate's or the MKICK-deleted
+    copy; ``overrides`` are the shared envelope's per-request grid overrides,
+    which only the control passes (its single tt / 27 C point).
+    """
+    return _deadinit(
+        netlist, DEADINIT_2V0_TRAN_STEP, DEADINIT_2V0_TRAN_STOP,
+        graded_output=True, rail=2.0, **overrides,
+    )
 
 
 # The #555 determinism control (README "Controls"): the gate-2 trip grid at
@@ -286,91 +383,100 @@ MC0 = {
 
 
 def trip_mc0(netlist):
-    req = uvlo_gen.trip(netlist)
+    req = trip(netlist)
     req["batch"]["capacity_wait_s"] = MC0_CAPACITY_WAIT_S
     req["monte_carlo"] = dict(MC0)
     return req
 
 
+def _startup_request_name(body):
+    """The file the startup request over ``body`` is written to: the deck's
+    own case name (issue #1034), ``body-startup-hold-3v0.spice`` being
+    ``request-startup-hold-3v0.json``.
+
+    ``main()`` typed each case's identifier twice per startup request -- as
+    the key of its ``reqs`` dict and again as the deck the request runs --
+    and the byte comparison holds each request to what its generator writes
+    today, so the 3 V hold pointed at the 2 V deck and regenerated left the
+    3 V request on the 2 V stimulus with every test green, while the
+    README's replay command names all twelve files and the study reports
+    the two decks as separate rows. Each case names its deck once now, and
+    ``main()`` passes the completed request's own ``netlist`` -- the field
+    that tells klt which deck to run -- here, so a request cannot keep a
+    name its deck does not give it. The four trip requests are named in
+    ``main()`` instead: two of them share one deck, the mc0 control running
+    the #555 candidate's.
+    """
+    case = body.removeprefix("body-").removesuffix(".spice")
+    return f"request-{case}.json"
+
+
 def main():
-    tran = lambda args: {"kind": "tran", "args": args}  # noqa: E731
-    reqs = {
+    # One startup request per deck (issue #1034), each case naming its deck
+    # once and written to the file _startup_request_name() makes of the
+    # request's own ``netlist`` -- the field that tells klt which deck to
+    # run.
+    startup = [
         # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
-        "request-startup-ramp-slow.json": base(
-            "body-startup-ramp-slow.spice", tran("100n 240u"),
-            ramp_slow("220u", "240u"),
+        _ramp_or_hold(
+            "body-startup-ramp-slow.spice", "100n", "220u", "240u", ramp_slow,
         ),
-        "request-startup-ramp-harness.json": base(
-            "body-startup-ramp-harness.spice", tran("10n 60u"),
-            ramp_slow("50u", "60u"),
+        _ramp_or_hold(
+            "body-startup-ramp-harness.spice", "10n", "50u", "60u", ramp_slow,
         ),
         # Fast: no comparator can assert inside the ramp's own sub-us window
         # crossing, so a no-crossing .meas would read as a false error; the
         # settled end state is graded instead (plan states this per rate).
-        "request-startup-ramp-fast.json": base(
-            "body-startup-ramp-fast.spice", tran("1n 60u"),
-            _settled("50u", "60u"),
+        _ramp_or_hold(
+            "body-startup-ramp-fast.spice", "1n", "50u", "60u", _settled,
         ),
-        "request-startup-ramp-vfast.json": base(
-            "body-startup-ramp-vfast.spice", tran("0.1n 20u"),
-            _settled("18u", "20u"),
+        _ramp_or_hold(
+            "body-startup-ramp-vfast.spice", "0.1n", "18u", "20u", _settled,
         ),
-        "request-startup-ramp-1ns.json": base(
-            "body-startup-ramp-1ns.spice", tran("0.1n 40u"),
-            _settled("30u", "40u") + [_t_alive()],
+        _ramp_or_hold(
+            "body-startup-ramp-1ns.spice", "0.1n", "30u", "40u", _settled,
+            [_t_alive()],
         ),
         # Stuck rails: the dynamic form of 0024's settled table.
-        "request-startup-hold-2v0.json": base(
-            "body-startup-hold-2v0.spice", tran("10n 220u"),
-            hold_below("120u", "220u"),
-        ),
-        "request-startup-hold-3v0.json": base(
-            "body-startup-hold-3v0.spice", tran("10n 220u"),
-            hold_below("120u", "220u"),
-        ),
-        "request-startup-hold-5v0.json": base(
-            "body-startup-hold-5v0.spice", tran("10n 220u"),
-            hold_5v("120u", "220u"),
-        ),
+        _hold("body-startup-hold-2v0.spice", hold_below),
+        _hold("body-startup-hold-3v0.spice", hold_below),
+        _hold("body-startup-hold-5v0.spice", hold_5v),
         # Brown-out and re-ramp from a partially discharged rail.
-        "request-startup-brownout.json": base(
-            "body-startup-brownout.spice", tran("5n 180u"), brownout(),
-        ),
+        _brownout("body-startup-brownout.spice", "5n", "180u"),
         # Dead-initialised core, 0024's adverse initial condition.
-        "request-startup-deadinit-2v0.json": base(
-            "body-startup-deadinit-2v0.spice", tran("10n 200u"),
-            deadinit(graded_output=True),
-            initial_conditions={"nfb": 2.0},
+        deadinit_2v0("body-startup-deadinit-2v0.spice"),
+        _deadinit(
+            "body-startup-deadinit-5v0.spice", "10n", "200u",
+            graded_output=False, rail=5.0,
         ),
-        "request-startup-deadinit-5v0.json": base(
-            "body-startup-deadinit-5v0.spice", tran("10n 200u"),
-            deadinit(graded_output=False),
-            initial_conditions={"nfb": 5.0},
+        # Negative control: the 2.0 V dead-init request above -- same
+        # transient, measurements, limits and initial condition -- on the
+        # MKICK-deleted DUT, at the single deterministic point (tt/27 C)
+        # 0024 measured by hand.
+        deadinit_2v0(
+            "body-startup-deadinit-2v0-nokick.spice",
+            process=["tt"], temps=[27.0],
         ),
-        # Negative control: same measurements and limits as the 2.0 V
-        # dead-init request above, on the MKICK-deleted DUT, at the single
-        # deterministic point (tt/27 C) 0024 measured by hand.
-        "request-startup-deadinit-2v0-nokick.json": base(
-            "body-startup-deadinit-2v0-nokick.spice", tran("10n 200u"),
-            deadinit(graded_output=True),
-            initial_conditions={"nfb": 2.0},
-            process=klt_request.process_entries(["tt"]),
-            temps=[27.0],
-        ),
-        # The three earlier studies' trip requests (issues #412 / #457 / #555):
-        # the sign-off trip request over each candidate's body, byte-identical
-        # but for the netlist; the mc0 determinism control on the #555 one.
-        "request-trip.json": uvlo_gen.trip("body-trip.spice"),
-        "request-bandgap-trip.json": uvlo_gen.trip("body-bandgap-trip.spice"),
-        "request-bandgap-pdk-r-trip.json": uvlo_gen.trip(
-            "body-bandgap-pdk-r-trip.spice"
-        ),
-        "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(
-            "body-bandgap-pdk-r-trip.spice"
-        ),
+    ]
+    # The three earlier studies' trip requests (issues #412 / #457 / #555):
+    # the sign-off trip request over each candidate's body, byte-identical
+    # but for the netlist; the mc0 determinism control on the #555 one, which
+    # shares that candidate's deck -- so these four are named here (issue
+    # #1034), not after their decks.
+    pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
+    trips = {
+        "request-trip.json": trip(),
+        "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
+        "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
+        "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
     }
+    reqs = {
+        _startup_request_name(req["netlist"]): req
+        for req in startup
+    }
+    reqs.update(trips)
     for name, req in reqs.items():
-        (HERE / name).write_text(json.dumps(req, indent=2) + "\n")
+        write_request(HERE / name, req)
 
 
 if __name__ == "__main__":
