@@ -11,8 +11,19 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-19
+
+- **PR #712**: docs: link the README signoff bullet to the graded item table
+- **Issue #702** (closed): Link the root README to the graded signoff items and remove the stale breakdown
+
 ### 2026-12-18
 
+- **PR #1150**: test(sim): run the UVLO measurement renames once per generator
+- **Issue #1043** (closed): Run UVLO measurement rename checks once per generator
+- **PR #1149**: test(sim): assert the UVLO study trip parity on committed requests
+- **Issue #955** (closed): Check UVLO study trip parity without a second JSON renderer
+- **PR #1145**: test(sim): fold the drive parser check into the emitted-request run
+- **Issue #956** (closed): Verify the drive transient parser in emitted requests
 - **Issue #959** (closed): Compare post-layout drive requests without a second JSON formatter
 - **PR #1142**: test(sim): compare post-layout drive requests parsed in the builder test
 - **Issue #998** (closed): Use one evidence-compatible formatter for device corner IDs
