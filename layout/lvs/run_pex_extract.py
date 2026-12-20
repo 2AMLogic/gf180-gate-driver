@@ -19,6 +19,23 @@ file into ``layout/lvs/reports/<block>/`` under the same name and commit it
 (``layout/README.md``, "Stored vs committed signoff outputs"). Never
 overwritten, same append-only convention as ``run_drc.py``/``run_lvs.py``.
 
+The extraction is a report-only run (issue #969): ``--no-netlist`` asks
+``klt`` for the JSON report and no retained netlist, because the report is
+the only thing this runner keeps -- ``mk_extracted_dut.py`` builds the
+simulatable DUT from the JSON, and the raw klt deck used to be staged here
+solely to be deleted before the store. A report-only run therefore records
+``netlist_path`` / ``netlist_sha256`` / ``netlist_normalized_sha256`` as
+``null`` instead of citing that discarded file, and ``klt`` refuses ``-o``
+beside the flag. (``klt`` itself still renders the deck into a private
+temporary directory under the flag and removes it: what the run drops is the
+staged copy, not the write.) The exception is the batch backend: its
+collector writes the netlist named by ``-o`` only after checking it against
+the runner's ``netlist_sha256``, and collects nothing under ``--no-netlist``.
+This runner passes no ``--backend``, so ``$KLT_EXTRACT_BACKEND`` is the only
+way its invocation reaches that collector -- a run so routed keeps naming
+the SPICE file, omits the flag, and stores the collected deck with the
+report.
+
 Like ``run_drc.py``/``run_erc.py``, it accepts ``--klt <path>`` so an
 extraction can be produced from a specific pinned ``klt`` install without
 touching the ``PATH`` pin -- see ``layout/README.md`` ("Reproducibility:
@@ -39,6 +56,7 @@ Usage (from the repo root)::
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -50,6 +68,7 @@ import klt_report  # noqa: E402
 import signoff_store  # noqa: E402
 
 REPORTS_ROOT = Path(__file__).resolve().parent / "reports"
+BACKEND_ENV = "KLT_EXTRACT_BACKEND"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -63,6 +82,42 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to the klt binary (default: 'klt' on PATH)",
     )
     return parser
+
+
+def routed_to_batch() -> bool:
+    """Whether ``klt`` will send this runner's invocation to the batch backend.
+
+    Resolved the way ``klt extract`` resolves a command that carries no
+    ``--backend`` of its own: ``$KLT_EXTRACT_BACKEND`` (:data:`BACKEND_ENV`),
+    stripped, is ``batch`` -- otherwise the run is local. Reading the same
+    variable with the same rule keeps the runner and ``klt`` from choosing
+    different backends for the one invocation. A value ``klt`` refuses is
+    ``klt``'s own error to raise.
+    """
+    return os.environ.get(BACKEND_ENV, "").strip() == "batch"
+
+
+def build_extract_argv(
+    klt: str, gds: Path, *, deck: str, top: str, spice_path: Path
+) -> list[str]:
+    """The ``klt extract`` command for one run: the JSON report, plus the raw
+    deck only where the batch collector checks it.
+
+    A local run passes ``--no-netlist`` and names no output (``klt`` refuses
+    the two together). A batch-routed run names ``spice_path`` instead and
+    omits the flag: the collector writes the deck there after matching it to
+    the runner's ``netlist_sha256``, a check it skips under ``--no-netlist``.
+    """
+    argv = [
+        klt, "extract", str(gds),
+        "--deck", deck,
+        "--top", top,
+        "--parasitics",
+        "--format", "json",
+    ]
+    if routed_to_batch():
+        return [*argv, "-o", str(spice_path)]
+    return [*argv, "--no-netlist"]
 
 
 def main() -> int:
@@ -80,31 +135,19 @@ def main() -> int:
     record_id = signoff_store.new_record_id(REPO_ROOT, bench, reports_dir)
     stage = signoff_store.stage_dir(REPO_ROOT, bench, record_id)
     gds_rel = gds_path.relative_to(REPO_ROOT)
-    scratch_spice = stage / f"{record_id}.pex-extract.spice"
+    spice_path = stage / f"{record_id}.pex-extract.spice"
 
     try:
         proc = klt_report.run_klt(
             REPO_ROOT,
-            [
-                klt, "extract", str(gds_rel),
-                "--deck", args.deck,
-                "--top", top,
-                "--parasitics",
-                "--format", "json",
-                "-o", str(scratch_spice),
-            ],
+            build_extract_argv(
+                klt, gds_rel, deck=args.deck, top=top, spice_path=spice_path),
         )
     except klt_report.KltRunError:
         return 1
 
     json_path = stage / f"{record_id}.pex-extract.json"
     json_path.write_text(proc.stdout)
-    # The raw klt SPICE writer's own output is a scratch intermediate --
-    # mk_extracted_dut.py rebuilds a simulatable netlist directly from the
-    # JSON (see that script's docstring), so this file is not committed
-    # evidence in its own right; drop it rather than leave an unused
-    # near-duplicate of the committed .json report next to it.
-    scratch_spice.unlink(missing_ok=True)
     manifest = signoff_store.store_or_exit(
         stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
         name_prefix=str(reports_dir.relative_to(REPO_ROOT)),
