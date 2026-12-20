@@ -260,6 +260,85 @@ class MergedGroundParasiticsTest(unittest.TestCase):
             mk.emit(extract)
 
 
+class SpiceNameCollisionTest(unittest.TestCase):
+    @staticmethod
+    def rc_report(other_net: str, device: str = "$1") -> dict:
+        # Each end of one physical resistor has a measured leg to its own hub.
+        nets = {"a": "x1_na", "b": other_net}
+        return {
+            "devices": [{
+                "class": "ppolyf_u", "name": device, "nets": nets, "params": {"r_ohm": 10},
+            }],
+            "nets": [{"name": net} for net in nets.values()],
+            "parasitics": {"nets": [
+                {
+                    "net": net, "hub_net": net, "capacitance_ff": 1,
+                    "terminals": [{
+                        "device": device, "terminal": terminal,
+                        "leg_net": f"{net}__t0", "resistance_ohm": 1,
+                    }],
+                }
+                for terminal, net in nets.items()
+            ]},
+        }
+
+    def test_physical_hub_cannot_share_a_spice_node_with_another_nets_leg(self) -> None:
+        for hub in ("X1_NA__T0", "x1_na__t0"):
+            with self.subTest(hub=hub):
+                with self.assertRaisesRegex(SystemExit, "SPICE node") as error:
+                    mk.emit(self.rc_report(hub))
+                self.assertIn(hub, str(error.exception))
+                self.assertIn("x1_na__t0", str(error.exception))
+
+    def test_extracted_and_parasitic_resistors_cannot_share_an_element_name(self) -> None:
+        # The node names are distinct. Only the two resistor card names collide.
+        for device in ("X1_NA__T0", "x1_na__t0"):
+            with self.subTest(device=device):
+                with self.assertRaisesRegex(SystemExit, "SPICE element") as error:
+                    mk.emit(self.rc_report("OUT", device=device))
+                self.assertIn("R" + device, str(error.exception))
+                self.assertIn("Rx1_na__t0", str(error.exception))
+
+    def test_body_uses_the_layout_spelling_of_a_single_supply(self) -> None:
+        for report, combine in ((RC_REPORT, False), (FLAT_REPORT, False), (FLAT_REPORT, True)):
+            with self.subTest(report=report.name, combine=combine):
+                extract = json.loads(report.read_text().replace("VDD_LOGIC", "vdd_logic"))
+                lines, _ = mk.emit(extract, combine=combine)
+                bodies = {
+                    c[4] for c in _cards(lines) if c[0].startswith("X") and c[5] == "pfet_03v3"
+                }
+                self.assertEqual(bodies, {"vdd_logic"})
+
+    def test_merged_ground_and_capacitor_references_use_the_physical_rail(self) -> None:
+        for report in (FLAT_REPORT, RC_REPORT):
+            with self.subTest(report=report.name):
+                extract = json.loads(report.read_text())
+                original, _ = mk.emit(extract)
+                # These fixtures have a merged ground. Also expose a separate
+                # physical rail for the schematic ground references to bind to.
+                extract["nets"].append({"name": "gnd_logic"})
+                lines, _ = mk.emit(extract)
+                expected = [
+                    ["gnd_logic" if token == "GND_LOGIC" else token for token in card]
+                    for card in _cards(original)
+                ]
+                self.assertEqual(_cards(lines), expected)
+
+    def test_two_physical_supply_nets_are_still_ambiguous(self) -> None:
+        for second_label in ("VDD_LOGIC", "vdd_logic"):
+            with self.subTest(second_label=second_label):
+                report = self.rc_report("vdd_logic")
+                report["nets"].append({"name": second_label})
+                with self.assertRaisesRegex(SystemExit, "ambiguous SPICE node"):
+                    mk.emit(report)
+
+    def test_generated_ground_reference_cannot_alias_an_rc_leg(self) -> None:
+        report = self.rc_report("OUT")
+        report["parasitics"]["nets"][0]["terminals"][0]["leg_net"] = "gnd_logic"
+        with self.assertRaisesRegex(SystemExit, "ambiguous SPICE node"):
+            mk.emit(report)
+
+
 class AnonymousNetNameTest(unittest.TestCase):
     """``klt extract`` names an internal net with no schematic label ``$N``
     (its own anonymous-net convention) -- this design's first real case is

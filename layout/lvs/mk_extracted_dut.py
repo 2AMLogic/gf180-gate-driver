@@ -424,6 +424,54 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
         "",
     ]
     counts: dict[str, int] = {}
+    node_origins: dict[str, tuple[str, str]] = {}
+    element_names: dict[str, str] = {}
+
+    def node(raw: str, *, leg: bool = False) -> str:
+        """Keep distinct report nodes distinct after renaming and SPICE case folding."""
+        name = _spice_node(raw)
+        if raw.startswith(MERGED_GROUND_RAW + "__"):
+            name = MERGED_GROUND_NODE + raw[len(MERGED_GROUND_RAW) :]
+        # klt versions spell the same anonymous node as either $N or \$N.
+        source = raw[1:] if raw.startswith("\\$") else raw
+        kind = "RC leg" if leg else "net"
+        previous = node_origins.setdefault(name.casefold(), (kind, source))
+        if previous != (kind, source):
+            raise SystemExit(
+                f"ambiguous SPICE node {name!r}: {previous[0]} {previous[1]!r} "
+                f"and {kind} {source!r} resolve to the same node"
+            )
+        return name
+
+    # A schematic rail refers to the layout's net even if the label case
+    # differs. Bind it before emitting cards so the result is order-independent.
+    rail_labels: dict[str, str | None] = {
+        rail.casefold(): None for _, rail in MODEL_AND_BODY_BY_CLASS_L.values()
+    }
+    if "nets" in extract:
+        physical_names = (net["name"] for net in extract["nets"])
+    else:
+        physical_names = {raw for dev in extract["devices"] for raw in dev["nets"].values()}
+    for raw in physical_names:
+        key = raw.casefold()
+        if key in rail_labels:
+            if rail_labels[key] is not None:
+                raise SystemExit(
+                    f"ambiguous SPICE node {raw!r}: physical nets {rail_labels[key]!r} "
+                    f"and {raw!r} both match the same schematic rail"
+                )
+            rail_labels[key] = node(raw)
+
+    def rail_node(rail: str) -> str:
+        return node(rail_labels[rail.casefold()] or rail)
+
+    def add_card(card: str) -> None:
+        name = card.partition(" ")[0]
+        key = name.casefold()
+        if key in element_names:
+            raise SystemExit(f"duplicate SPICE element names: {element_names[key]!r} and {name!r}")
+        element_names[key] = name
+        lines.append(card)
 
     # T6 (only with --combine): fold parallel-identical fingers back into one
     # `m=<n>` card. `klt gen mos_array` draws each schematic device's `nf*m`
@@ -480,13 +528,13 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
           extraction): there is nothing to route through, so bind straight to
           this device's own real rail.
         """
-        raw = legs.get((dev["name"], terminal), dev["nets"][terminal])
-        if not _is_merged_ground(raw):
-            return _spice_node(raw)  # T8: e.g. XCCOMP's anonymous inter-cap nodes
-        _assert_nmos_ground(dev, terminal, raw)
-        if raw == MERGED_GROUND_RAW:
-            return own_ground
-        return MERGED_GROUND_NODE + raw[len(MERGED_GROUND_RAW) :]
+        key = (dev["name"], terminal)
+        raw = legs.get(key, dev["nets"][terminal])
+        if _is_merged_ground(raw):
+            _assert_nmos_ground(dev, terminal, raw)
+            if raw == MERGED_GROUND_RAW:
+                return rail_node(own_ground)
+        return node(raw, leg=key in legs)
 
     # T7/T9: CAP_CLASSES devices (the four `XCCOMP*` MiM caps) and RES_CLASSES
     # devices (uvlo's Rref/R1/R2/Rfb bias-resistor network, issue #221/#222)
@@ -504,13 +552,13 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
             cls, name, params = dev["class"], dev["name"], dev["params"]
             model, body = _model_and_body(cls, params["l_um"])
             counts[model] = counts.get(model, 0) + 1
-            lines.append(
+            add_card(
                 _mos_card(
                     name.lstrip("$"),
                     leg_of(dev, "d", body),
                     leg_of(dev, "g", body),
                     leg_of(dev, "s", body),
-                    body,
+                    rail_node(body),
                     model,
                     l_um=params["l_um"],
                     w_um=params["w_um"],
@@ -537,13 +585,13 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
         for index, (key, members) in enumerate(sorted(grouped.items()), start=1):
             model, d, g, s, body, l_um, w_um, ad, as_, pd, ps = key
             counts[model] = counts.get(model, 0) + len(members)
-            lines.append(
+            add_card(
                 _mos_card(
                     index,
                     d,
                     g,
                     s,
-                    body,
+                    rail_node(body),
                     model,
                     l_um=l_um,
                     w_um=w_um,
@@ -561,7 +609,7 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
             cls, name, params = dev["class"], dev["name"], dev["params"]
             counts[cls] = counts.get(cls, 0) + 1
             inst = name.lstrip("$")
-            lines.append(
+            add_card(
                 f"C{inst} {leg_of(dev, 'a', dev['nets']['a'])} "
                 f"{leg_of(dev, 'b', dev['nets']['b'])} {_fmt(params['c_f'])}"
             )
@@ -576,7 +624,7 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
             cls, name, params = dev["class"], dev["name"], dev["params"]
             counts[cls] = counts.get(cls, 0) + 1
             inst = name.lstrip("$")
-            lines.append(
+            add_card(
                 f"R{inst} {leg_of(dev, 'a', dev['nets']['a'])} "
                 f"{leg_of(dev, 'b', dev['nets']['b'])} {_fmt(params['r_ohm'])}"
             )
@@ -622,21 +670,18 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
         devices_by_name = {dev["name"]: dev for dev in extract["devices"]}
         for net in sorted(parasitics["nets"], key=lambda n: n["net"]):
             merged = net["net"] == MERGED_GROUND_RAW
-            hub = _spice_node(net["hub_net"])  # T8: e.g. an XCCOMP inter-cap net's own hub
             for terminal in net["terminals"]:
                 term_dev = devices_by_name[terminal["device"]]
                 if term_dev["class"] not in _no_body_concept and terminal["terminal"].upper() == "B":
                     continue
-                leg = terminal["leg_net"]
-                leg_hub = hub
                 if merged:
-                    dev = devices_by_name[terminal["device"]]
-                    _assert_nmos_ground(dev, terminal["terminal"].lower(), leg)
-                    leg_hub = _model_and_body(dev["class"], dev["params"]["l_um"])[1]
-                    leg = MERGED_GROUND_NODE + leg[len(MERGED_GROUND_RAW) :]
+                    _assert_nmos_ground(term_dev, terminal["terminal"].lower(), terminal["leg_net"])
+                    _, rail = _model_and_body(term_dev["class"], term_dev["params"]["l_um"])
+                    leg_hub = rail_node(rail)
                 else:
-                    leg = _spice_node(leg)  # T8: e.g. an XCCOMP inter-cap net's own leg
-                lines.append(f"R{leg} {leg} {leg_hub} {_fmt(terminal['resistance_ohm'])}")
+                    leg_hub = node(net["hub_net"])
+                leg = node(terminal["leg_net"], leg=True)
+                add_card(f"R{leg} {leg} {leg_hub} {_fmt(terminal['resistance_ohm'])}")
                 par_count["r"] += 1
             if merged:
                 # One measured lumped ground capacitance for metal that spans
@@ -649,15 +694,12 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                 # place: referenced to GROUND_REF it was a cap from GND_LOGIC
                 # to itself, a degenerate no-op card, which is why this is 17
                 # C where pre-#132 was 18.
-                lines.append(
-                    f"C{MERGED_GROUND_NODE} {MERGED_GROUND_RAILS[0]} {MERGED_GROUND_RAILS[1]} "
-                    f"{_fmt(net['capacitance_ff'] * 1e-15)}"
-                )
+                cap_name = MERGED_GROUND_NODE
+                cap_hub, cap_ref = map(rail_node, MERGED_GROUND_RAILS)
             else:
-                lines.append(
-                    f"C{_spice_node(net['net'])} {hub} {GROUND_REF} "
-                    f"{_fmt(net['capacitance_ff'] * 1e-15)}"
-                )
+                cap_name = _spice_node(net["net"])
+                cap_hub, cap_ref = node(net["hub_net"]), rail_node(GROUND_REF)
+            add_card(f"C{cap_name} {cap_hub} {cap_ref} {_fmt(net['capacitance_ff'] * 1e-15)}")
             par_count["c"] += 1
 
     return lines, {"devices": counts, "parasitics": par_count}
