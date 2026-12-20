@@ -443,6 +443,28 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
             )
         return name
 
+    # A schematic rail refers to the layout's net even if the label case
+    # differs. Bind it before emitting cards so the result is order-independent.
+    rail_labels: dict[str, str | None] = {
+        rail.casefold(): None for _, rail in MODEL_AND_BODY_BY_CLASS_L.values()
+    }
+    if "nets" in extract:
+        physical_names = (net["name"] for net in extract["nets"])
+    else:
+        physical_names = {raw for dev in extract["devices"] for raw in dev["nets"].values()}
+    for raw in physical_names:
+        key = raw.casefold()
+        if key in rail_labels:
+            if rail_labels[key] is not None:
+                raise SystemExit(
+                    f"ambiguous SPICE node {raw!r}: physical nets {rail_labels[key]!r} "
+                    f"and {raw!r} both match the same schematic rail"
+                )
+            rail_labels[key] = node(raw)
+
+    def rail_node(rail: str) -> str:
+        return node(rail_labels[rail.casefold()] or rail)
+
     def add_card(card: str) -> None:
         name = card.partition(" ")[0]
         key = name.casefold()
@@ -511,7 +533,7 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
         if _is_merged_ground(raw):
             _assert_nmos_ground(dev, terminal, raw)
             if raw == MERGED_GROUND_RAW:
-                return node(own_ground)
+                return rail_node(own_ground)
         return node(raw, leg=key in legs)
 
     # T7/T9: CAP_CLASSES devices (the four `XCCOMP*` MiM caps) and RES_CLASSES
@@ -536,7 +558,7 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                     leg_of(dev, "d", body),
                     leg_of(dev, "g", body),
                     leg_of(dev, "s", body),
-                    node(body),
+                    rail_node(body),
                     model,
                     l_um=params["l_um"],
                     w_um=params["w_um"],
@@ -569,7 +591,7 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                     d,
                     g,
                     s,
-                    node(body),
+                    rail_node(body),
                     model,
                     l_um=l_um,
                     w_um=w_um,
@@ -652,12 +674,14 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                 term_dev = devices_by_name[terminal["device"]]
                 if term_dev["class"] not in _no_body_concept and terminal["terminal"].upper() == "B":
                     continue
-                leg_hub = net["hub_net"]
                 if merged:
                     _assert_nmos_ground(term_dev, terminal["terminal"].lower(), terminal["leg_net"])
-                    leg_hub = _model_and_body(term_dev["class"], term_dev["params"]["l_um"])[1]
+                    _, rail = _model_and_body(term_dev["class"], term_dev["params"]["l_um"])
+                    leg_hub = rail_node(rail)
+                else:
+                    leg_hub = node(net["hub_net"])
                 leg = node(terminal["leg_net"], leg=True)
-                add_card(f"R{leg} {leg} {node(leg_hub)} {_fmt(terminal['resistance_ohm'])}")
+                add_card(f"R{leg} {leg} {leg_hub} {_fmt(terminal['resistance_ohm'])}")
                 par_count["r"] += 1
             if merged:
                 # One measured lumped ground capacitance for metal that spans
@@ -671,11 +695,11 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                 # to itself, a degenerate no-op card, which is why this is 17
                 # C where pre-#132 was 18.
                 cap_name = MERGED_GROUND_NODE
-                cap_hub, cap_ref = MERGED_GROUND_RAILS
+                cap_hub, cap_ref = map(rail_node, MERGED_GROUND_RAILS)
             else:
                 cap_name = _spice_node(net["net"])
-                cap_hub, cap_ref = net["hub_net"], GROUND_REF
-            add_card(f"C{cap_name} {node(cap_hub)} {node(cap_ref)} {_fmt(net['capacitance_ff'] * 1e-15)}")
+                cap_hub, cap_ref = node(net["hub_net"]), rail_node(GROUND_REF)
+            add_card(f"C{cap_name} {cap_hub} {cap_ref} {_fmt(net['capacitance_ff'] * 1e-15)}")
             par_count["c"] += 1
 
     return lines, {"devices": counts, "parasitics": par_count}

@@ -299,6 +299,45 @@ class SpiceNameCollisionTest(unittest.TestCase):
                 self.assertIn("R" + device, str(error.exception))
                 self.assertIn("Rx1_na__t0", str(error.exception))
 
+    def test_body_uses_the_layout_spelling_of_a_single_supply(self) -> None:
+        for report, combine in ((RC_REPORT, False), (FLAT_REPORT, False), (FLAT_REPORT, True)):
+            with self.subTest(report=report.name, combine=combine):
+                extract = json.loads(report.read_text().replace("VDD_LOGIC", "vdd_logic"))
+                lines, _ = mk.emit(extract, combine=combine)
+                bodies = {
+                    c[4] for c in _cards(lines) if c[0].startswith("X") and c[5] == "pfet_03v3"
+                }
+                self.assertEqual(bodies, {"vdd_logic"})
+
+    def test_merged_ground_and_capacitor_references_use_the_physical_rail(self) -> None:
+        for report in (FLAT_REPORT, RC_REPORT):
+            with self.subTest(report=report.name):
+                extract = json.loads(report.read_text())
+                original, _ = mk.emit(extract)
+                # These fixtures have a merged ground. Also expose a separate
+                # physical rail for the schematic ground references to bind to.
+                extract["nets"].append({"name": "gnd_logic"})
+                lines, _ = mk.emit(extract)
+                expected = [
+                    ["gnd_logic" if token == "GND_LOGIC" else token for token in card]
+                    for card in _cards(original)
+                ]
+                self.assertEqual(_cards(lines), expected)
+
+    def test_two_physical_supply_nets_are_still_ambiguous(self) -> None:
+        for second_label in ("VDD_LOGIC", "vdd_logic"):
+            with self.subTest(second_label=second_label):
+                report = self.rc_report("vdd_logic")
+                report["nets"].append({"name": second_label})
+                with self.assertRaisesRegex(SystemExit, "ambiguous SPICE node"):
+                    mk.emit(report)
+
+    def test_generated_ground_reference_cannot_alias_an_rc_leg(self) -> None:
+        report = self.rc_report("OUT")
+        report["parasitics"]["nets"][0]["terminals"][0]["leg_net"] = "gnd_logic"
+        with self.assertRaisesRegex(SystemExit, "ambiguous SPICE node"):
+            mk.emit(report)
+
 
 class AnonymousNetNameTest(unittest.TestCase):
     """``klt extract`` names an internal net with no schematic label ``$N``
