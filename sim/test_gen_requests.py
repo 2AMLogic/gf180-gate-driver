@@ -412,7 +412,7 @@ failed both. The isolated CLI regeneration already refuses a CLI that
 reaches for its sibling's script, the builder comparison holds every
 committed request to ``harness.klt_drive.request()`` byte for byte until
 #959 below, the probe order and bounds check holds the with-UVLO rows to
-their manifest, and
+their manifest until #1157 below, and
 ``PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce`` (#793)
 fails a second manifest read; the class's in-process CLI loader went with
 the two tests.
@@ -1418,6 +1418,24 @@ edit, that it leaves the other edit's requests byte-identical. Both
 committed-file parity checks are as they were,
 ``StartupMeasurementsCarryOneName`` keeping its own while the study sandbox
 run that was its is the trip and response class's.
+
+Issue #1157, on the operator's ruling, folded the drive class's probe order
+and bounds check into the 200 ns probe test of
+``PostlayoutDriveRequestsMatchTheirManifests`` and retired the standalone
+``test_the_probes_follow_the_base_rows_at_the_uvlo_manifests_bounds``,
+reversing the #824 / #959 choice to keep it. That test rebuilt the
+with-UVLO rows through the builder -- two manifest reads -- and compared
+them, parsed, with the committed nominal request: a second builder-to-
+fixture comparison beside
+``test_every_committed_request_is_the_shared_builder_over_its_body``, so a
+nominal UVLO row that moved failed both and both had to be maintained. The
+probe test reads the committed documents alone now: each of the four
+with-UVLO requests carries the plain drive request's measurement names, for
+the same tier and DUT variant, followed by the three probe names in request
+order, each graded by the with-UVLO manifest's checks and carrying limits,
+and the plain drive's four requests carry no probe. The manifest bound
+comparison, the parsed builder comparison and the isolated CLI regeneration
+are as they were.
 
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
@@ -6758,6 +6776,12 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     post-layout manifests carry no DR-0016 / DR-0020 exception, so the
     stretch sink bound is 1 A even at ss/sf 125 C -- pinned here the same way
     the PEX test above pins the schematic policy.
+
+    The with-UVLO facet's three 200 ns probes are checked here too, off the
+    committed requests alone (#1157): each of its four requests carries the
+    plain drive request's rows, for the same tier and DUT variant, then the
+    probes in request order, each graded by the with-UVLO manifest and
+    carrying its limits.
     """
 
     def _request(self, facet, tier, suffix=""):
@@ -6872,34 +6896,68 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
                 )
 
     def test_uvlo_facet_keeps_the_three_200ns_probes_flat_named(self) -> None:
+        """Each with-UVLO request is the plain drive request's rows, in its
+        order, then the three probes in request order (#1157).
+
+        Each probe is the with-UVLO manifest's own 200 ns FIND command,
+        graded by that manifest and carrying its limits; the plain drive's
+        manifest carries no probe, so its four requests carry none."""
         facet = "gate-driver-core-drive-with-uvlo-postlayout"
+        drive = "gate-driver-core-drive-postlayout"
+        probes = (
+            ("uvlo_lockout_at_in_high", "x3_lockout"),
+            ("uvlo_vout_at_in_high_v", "OUT"),
+            ("uvlo_vdrv_at_in_high_v", "VDD_DRV"),
+        )
+        checks = json.loads(
+            (SIM / facet / "testbench" / "tb.json").read_text()
+        )["checks"]
         for tier in ("nominal", "stretch"):
             for suffix in ("", "-rc"):
                 req = self._request(facet, tier, suffix)
+                where = f"{facet} request-{tier}{suffix}"
+                rows = {m["name"]: m for m in req["measurements"]}
                 forms = {
-                    m["name"]: m.get("spice", "") + m.get("expr", "")
-                    for m in req["measurements"]
+                    name: m.get("spice", "") + m.get("expr", "")
+                    for name, m in rows.items()
                 }
-                for name, node in (
-                    ("uvlo_lockout_at_in_high", "x3_lockout"),
-                    ("uvlo_vout_at_in_high_v", "OUT"),
-                    ("uvlo_vdrv_at_in_high_v", "VDD_DRV"),
-                ):
+                for name, node in probes:
                     self.assertIn(
                         f"FIND v({node}) AT=200n",
                         forms[name],
-                        f"{facet} request-{tier}{suffix}: {name} must stay "
-                        "a 200 ns FIND probe (crossing-free, so it returns "
-                        "a value at a UVLO-locked corner)",
+                        f"{where}: {name} must stay a 200 ns FIND probe "
+                        "(crossing-free, so it returns a value at a "
+                        "UVLO-locked corner)",
+                    )
+                    self.assertIn(
+                        name,
+                        checks,
+                        f"{where}: {name} must be graded by the "
+                        "with-UVLO manifest",
+                    )
+                    self.assertIn(
+                        "limits",
+                        rows[name],
+                        f"{where}: {name} must carry the manifest's bounds",
                     )
                 # the flat extracted taper-node names, not the schematic's
                 # dotted hierarchy
                 self.assertIn("v(x2_n1)", forms["n1_max_v"])
-        drive = self._request("gate-driver-core-drive-postlayout", "nominal")
-        self.assertFalse(
-            [m["name"] for m in drive["measurements"] if m["name"].startswith("uvlo_")],
-            "the drive facet's manifest carries no uvlo probes",
-        )
+                base = [
+                    m["name"]
+                    for m in self._request(drive, tier, suffix)["measurements"]
+                ]
+                self.assertFalse(
+                    [name for name in base if name.startswith("uvlo_")],
+                    f"{drive} request-{tier}{suffix}: the drive facet's "
+                    "manifest carries no uvlo probes",
+                )
+                self.assertEqual(
+                    [m["name"] for m in req["measurements"]],
+                    base + [name for name, _ in probes],
+                    f"{where}: the probes must follow the plain drive's rows "
+                    "in request order (lockout, OUT, VDD_DRV)",
+                )
 
 
 class DriveTransientEdit:
@@ -7432,9 +7490,11 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     ``measurements`` / ``request`` / ``write_requests`` function or mentions
     ``importlib``. A CLI that imported the harness by name and delegated
     through a forwarding function reproduced every request byte yet failed
-    both. The isolated regeneration, the builder comparison and the probe
-    order and bounds checks stay, and hold the two CLIs to the one builder
-    from what they write.
+    both. The isolated regeneration and the builder comparison stay, and
+    hold the two CLIs to the one builder from what they write; the probe
+    order and bounds check that stayed with them until #1157 now reads the
+    committed requests alone, in
+    ``PostlayoutDriveRequestsMatchTheirManifests``'s 200 ns probe test.
 
     Issue #959, on the operator's ruling, took the builder comparison off
     the committed bytes. Until then it serialized the builder's dictionary
@@ -7484,36 +7544,6 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                         self.assertEqual(
                             _parse_request(json.dumps(built)), _parse_request(committed)
                         )
-
-    def test_the_probes_follow_the_base_rows_at_the_uvlo_manifests_bounds(
-        self,
-    ) -> None:
-        """The extras land after the base rows, in the order the committed
-        with-UVLO requests carry them, each graded by the with-UVLO manifest;
-        the plain facet's manifest grades no probe, so its rows carry none."""
-        probes = (
-            "uvlo_lockout_at_in_high",
-            "uvlo_vout_at_in_high_v",
-            "uvlo_vdrv_at_in_high_v",
-        )
-        drive_tb = self.klt_drive.manifest(SIM / self.DRIVE / "klt")
-        base = [m["name"] for m in self.klt_drive.measurements(drive_tb, False)]
-        self.assertFalse([name for name in base if name.startswith("uvlo_")])
-
-        uvlo_tb = self.klt_drive.manifest(SIM / self.UVLO / "klt")
-        rows = self.klt_drive.measurements(
-            uvlo_tb, False, self.klt_drive.uvlo_probes(uvlo_tb)
-        )
-        names = [m["name"] for m in rows]
-        self.assertEqual(names[: len(base)], base)
-        self.assertEqual(names[len(base) :], list(probes))
-        for row in rows[len(base) :]:
-            self.assertIn(row["name"], uvlo_tb["checks"])
-            self.assertIn("limits", row)
-        committed = json.loads(
-            (SIM / self.UVLO / "klt" / "request-nominal.json").read_text()
-        )
-        self.assertEqual(rows, committed["measurements"])
 
 
 class PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce(
