@@ -260,6 +260,46 @@ class MergedGroundParasiticsTest(unittest.TestCase):
             mk.emit(extract)
 
 
+class SpiceNameCollisionTest(unittest.TestCase):
+    @staticmethod
+    def rc_report(other_net: str, device: str = "$1") -> dict:
+        # Each end of one physical resistor has a measured leg to its own hub.
+        nets = {"a": "x1_na", "b": other_net}
+        return {
+            "devices": [{
+                "class": "ppolyf_u", "name": device, "nets": nets, "params": {"r_ohm": 10},
+            }],
+            "nets": [{"name": net} for net in nets.values()],
+            "parasitics": {"nets": [
+                {
+                    "net": net, "hub_net": net, "capacitance_ff": 1,
+                    "terminals": [{
+                        "device": device, "terminal": terminal,
+                        "leg_net": f"{net}__t0", "resistance_ohm": 1,
+                    }],
+                }
+                for terminal, net in nets.items()
+            ]},
+        }
+
+    def test_physical_hub_cannot_share_a_spice_node_with_another_nets_leg(self) -> None:
+        for hub in ("X1_NA__T0", "x1_na__t0"):
+            with self.subTest(hub=hub):
+                with self.assertRaisesRegex(SystemExit, "SPICE node") as error:
+                    mk.emit(self.rc_report(hub))
+                self.assertIn(hub, str(error.exception))
+                self.assertIn("x1_na__t0", str(error.exception))
+
+    def test_extracted_and_parasitic_resistors_cannot_share_an_element_name(self) -> None:
+        # The node names are distinct. Only the two resistor card names collide.
+        for device in ("X1_NA__T0", "x1_na__t0"):
+            with self.subTest(device=device):
+                with self.assertRaisesRegex(SystemExit, "SPICE element") as error:
+                    mk.emit(self.rc_report("OUT", device=device))
+                self.assertIn("R" + device, str(error.exception))
+                self.assertIn("Rx1_na__t0", str(error.exception))
+
+
 class AnonymousNetNameTest(unittest.TestCase):
     """``klt extract`` names an internal net with no schematic label ``$N``
     (its own anonymous-net convention) -- this design's first real case is
