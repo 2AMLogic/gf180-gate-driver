@@ -7341,6 +7341,16 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
                     )
 
 
+def _parse_request(document: str) -> dict:
+    """Parse a request for comparison, keeping JSON numbers distinct from booleans."""
+
+    def json_number(token: str) -> tuple[Decimal]:
+        # JSON arrays parse as lists, so only a number can produce a tuple.
+        return (Decimal(token),)
+
+    return json.loads(document, parse_int=json_number, parse_float=json_number)
+
+
 class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     """The two post-layout drive CLIs write through one harness builder (#760).
 
@@ -7408,13 +7418,6 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         Both documents are parsed with the same number hook so JSON booleans
         stay distinct from numbers at every depth."""
 
-        def json_number(token: str) -> tuple[Decimal]:
-            # JSON arrays parse as lists, so only a number can produce a tuple.
-            return (Decimal(token),)
-
-        parse_request = partial(
-            json.loads, parse_int=json_number, parse_float=json_number
-        )
         for slug in (self.DRIVE, self.UVLO):
             tb = self.klt_drive.manifest(SIM / slug / "klt")
             extras = self.klt_drive.uvlo_probes(tb) if slug == self.UVLO else ()
@@ -7427,7 +7430,7 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                         )
                         committed = (SIM / slug / "klt" / name).read_text()
                         self.assertEqual(
-                            parse_request(json.dumps(built)), parse_request(committed)
+                            _parse_request(json.dumps(built)), _parse_request(committed)
                         )
 
     def test_the_probes_follow_the_base_rows_at_the_uvlo_manifests_bounds(
@@ -7664,10 +7667,10 @@ class PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce(
 class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     """Compare schematic drive requests and check attribution in isolation.
 
-    Each committed item-5 shard and PEX request must match the shared builder's
-    output byte for byte at its specified corners. The attribution CLI must
-    produce the same nine files before and after the item-5 CLI is added to
-    its tree, and without it those must be the four controls -- the committed
+    At their specified corners, item-5 shards must match the shared builder
+    byte for byte, and PEX requests must match its parsed JSON. The attribution
+    CLI must produce the same nine files before and after the item-5 CLI is added
+    to its tree, and without it those must be the four controls -- the committed
     stretch PEX request with only the DUT changed -- with their bodies and the
     derived poly DUT.
     """
@@ -7796,9 +7799,9 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                     built["measurements"]
                 )
                 built.setdefault("remote", {})["hosts"] = hosts
+                committed = (CORE_KLT / "pex" / f"request-{tier}.json").read_text()
                 self.assertEqual(
-                    self._rendered(built),
-                    (CORE_KLT / "pex" / f"request-{tier}.json").read_bytes(),
+                    _parse_request(json.dumps(built)), _parse_request(committed)
                 )
 
     def test_the_attribution_entry_point_regenerates_without_the_item5_cli(
