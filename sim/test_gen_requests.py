@@ -1329,6 +1329,21 @@ off the two rail documents, the whole document with its committed axis
 restored, the diagnostic and the empty listing -- stays theirs, and the
 two runs stay in sandboxes of their own.
 
+Issue #1155 staged what each case launches in the post-layout manifest
+class, #1126's approach on ``PostlayoutDriveGeneratorsReadTheirManifests``
+(#686). Its ten sandboxed methods launch both post-layout drive CLIs in
+three sandboxes -- the taper-bound and transient edit, and the re-pointed
+``measure`` operands once per facet -- each holding the sibling facet's
+four requests to its committed bytes, and one facet's CLI in the other 27,
+the 18 untranslatable-expression refusals included; but each of the 30
+took ``_sandbox`` with the class default too, so each mirrored all seven
+generators: 210 copies for the 33 launches, and a scratch registry without
+the UVLO startup script failed 29 at setup, before any post-layout CLI
+ran. Each passes the tuple the case launches now, both facets' where the
+sibling is compared and the one facet's elsewhere, with their
+``SCRIPT_INPUTS``; the manifest edits, the fresh sandboxes, the CLI launch
+order, the diagnostics and the output comparisons are as they were.
+
 Issue #981, on the operator's ruling, took the supply-axis check off the
 in-process rendering. ``UvloGeneratorsShareTheTripRequest``'s
 ``test_the_supply_axis_still_rides_the_shared_envelope`` built the response
@@ -2024,6 +2039,15 @@ class EditedManifestSandbox(unittest.TestCase):
     setup, before a drive or oxide-safety CLI was asked to refuse. Both
     pass the facet's tuple as ``_sandbox``'s ``scripts`` now, the same one
     they launch, and the class default stands for every other caller.
+    Issue #1155. ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686)
+    launches both post-layout drive CLIs in three of its sandboxes, where
+    each facet's four requests are held to their committed bytes beside
+    the other's edited manifest, and one facet's CLI in the other 27, but
+    each of the 30 took the default as well: 210 generator copies for the
+    33 launches, and 29 setup errors under the same scratch registry.
+    Each passes the tuple it launches now -- both facets' generators where
+    the sibling is compared, the one facet's generator elsewhere -- and
+    stages their ``SCRIPT_INPUTS`` alone.
     """
 
     SCRIPTS = SCRIPTS
@@ -6964,6 +6988,16 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
     respelled expression is read back in the requests' spelling; and a
     missing, wrong-reduction or unsupported expression must stop either
     CLI before it writes.
+
+    Issue #1155. Each sandbox stages the generators its case launches,
+    through ``_sandbox``'s ``scripts``: both facets' in the taper-bound and
+    transient edit and in the two re-pointed-measure runs, which regenerate
+    each facet once and hold the sibling's four requests to their committed
+    bytes, and the edited facet's alone in the single-facet bound and
+    expression cases, the 18 untranslatable-expression refusals included.
+    Until then each of the 30 mirrored all seven generators -- 210 copies
+    for the 33 launches -- and an unavailable UVLO startup script failed 29
+    of them at setup, before any post-layout CLI ran.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -7044,7 +7078,11 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         def tighten(tb):
             tb["checks"]["n3_max_v"]["max"] = 6.5
 
-        _, sim = self._sandbox((self.UVLO, tighten), (self.UVLO, self._lengthen))
+        _, sim = self._sandbox(
+            (self.UVLO, tighten),
+            (self.UVLO, self._lengthen),
+            scripts=tuple(self.GENERATORS.values()),
+        )
         self._generate_ok(sim, self.GENERATORS[self.DRIVE])
         self._generate_ok(sim, self.GENERATORS[self.UVLO])
         drive_klt = pathlib.Path(self.DRIVE) / "klt"
@@ -7082,7 +7120,9 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         def add_ceiling(tb):
             tb["checks"]["ipeak_source_a"]["max"] = 2.0
 
-        _, sim = self._sandbox((self.DRIVE, add_ceiling))
+        _, sim = self._sandbox(
+            (self.DRIVE, add_ceiling), scripts=(self.GENERATORS[self.DRIVE],)
+        )
         self._generate_ok(sim, self.GENERATORS[self.DRIVE])
         nominal = self._limits(sim, self.DRIVE, "nominal")
         stretch = self._limits(sim, self.DRIVE, "stretch")
@@ -7100,7 +7140,9 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
             for name in removed:
                 del tb["checks"][name]
 
-        _, sim = self._sandbox((self.DRIVE, remove_checks))
+        _, sim = self._sandbox(
+            (self.DRIVE, remove_checks), scripts=(self.GENERATORS[self.DRIVE],)
+        )
         self._generate_ok(sim, self.GENERATORS[self.DRIVE])
         for tier in self.TIERS:
             for suffix in self.SUFFIXES:
@@ -7118,7 +7160,9 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
             checks["ipeak_source_a"] = {"max": 2.0, "stretch": {"min": 1.0}}
             checks["ipeak_sink_a"] = {"max": 3.0}
 
-        _, sim = self._sandbox((self.UVLO, change_sides))
+        _, sim = self._sandbox(
+            (self.UVLO, change_sides), scripts=(self.GENERATORS[self.UVLO],)
+        )
         self._generate_ok(sim, self.GENERATORS[self.UVLO])
         for suffix in self.SUFFIXES:
             with self.subTest(suffix=suffix):
@@ -7135,7 +7179,9 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         def stretch_only(tb):
             tb["checks"]["n3_max_v"] = {"stretch": {"max": 6.5}}
 
-        _, sim = self._sandbox((self.DRIVE, stretch_only))
+        _, sim = self._sandbox(
+            (self.DRIVE, stretch_only), scripts=(self.GENERATORS[self.DRIVE],)
+        )
         self._generate_ok(sim, self.GENERATORS[self.DRIVE])
         for suffix in self.SUFFIXES:
             with self.subTest(suffix=suffix):
@@ -7155,7 +7201,9 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         def orphan_check(tb):
             tb["checks"]["n6_max_v"] = {"max": 6.6, "description": "no such row"}
 
-        _, sim = self._sandbox((self.DRIVE, orphan_check))
+        _, sim = self._sandbox(
+            (self.DRIVE, orphan_check), scripts=(self.GENERATORS[self.DRIVE],)
+        )
         proc = _run_generator(sim, self.GENERATORS[self.DRIVE])
         self.assertNotEqual(
             proc.returncode,
@@ -7208,7 +7256,9 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         all four requests of the edited facet came back byte-identical.
         """
         for edited, sibling in ((self.UVLO, self.DRIVE), (self.DRIVE, self.UVLO)):
-            _, sim = self._sandbox((edited, self._repoint))
+            _, sim = self._sandbox(
+                (edited, self._repoint), scripts=tuple(self.GENERATORS.values())
+            )
             self._generate_ok(sim, self.GENERATORS[edited])
             self._generate_ok(sim, self.GENERATORS[sibling])
             for tier in self.TIERS:
@@ -7244,7 +7294,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
 
         for slug, script in self.GENERATORS.items():
             with self.subTest(facet=slug):
-                _, sim = self._sandbox((slug, respell))
+                _, sim = self._sandbox((slug, respell), scripts=(script,))
                 self._generate_ok(sim, script)
                 for tier in self.TIERS:
                     for suffix in self.SUFFIXES:
@@ -7262,7 +7312,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
 
         for slug, script in self.GENERATORS.items():
             with self.subTest(facet=slug):
-                _, sim = self._sandbox((slug, use_dotted_node))
+                _, sim = self._sandbox((slug, use_dotted_node), scripts=(script,))
                 self._generate_ok(sim, script)
                 for tier in self.TIERS:
                     for suffix in self.SUFFIXES:
@@ -7325,7 +7375,9 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         ):
             for slug in (self.DRIVE, self.UVLO):
                 with self.subTest(case=case, facet=slug):
-                    _, sim = self._sandbox((slug, edit))
+                    _, sim = self._sandbox(
+                        (slug, edit), scripts=(self.GENERATORS[slug],)
+                    )
                     proc = _run_generator(sim, self.GENERATORS[slug])
                     self.assertNotEqual(
                         proc.returncode,
