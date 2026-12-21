@@ -1,51 +1,13 @@
 """The one definition of the UVLO transient arguments (issue #768).
 
-Two execution paths run the same two transient experiments on
-``design/uvlo.sch``, and a sign-off request restates a standalone sweep only
-if it simulates the same stimulus at the same resolution over the same
-window. Both read that ``tran`` step and stop from here:
+The ``tran`` step and stop of the hysteresis ramp (``TRIP_*``) and the
+response step (``RESPONSE_*``) on ``design/uvlo.sch``. The standalone ngspice
+runner and the ``klt sim`` requests both read them here, so a request restates
+a standalone sweep at the same resolution over the same window.
 
-* ``TRIP_STEP_S`` / ``TRIP_STOP_S`` and :func:`trip_tran_args` -- the
-  hysteresis ramp: VDD_DRV's 0 -> 6 -> 0 V triangle, 20 us per edge, run at a
-  10 ns step out to 40 us. The step and the stop are numbers, in seconds
-  (issue #1006), and the function is the one rendering of them as ``tran``
-  arguments: the step in nanoseconds and the stop in microseconds, the stop
-  put later when the ramp a caller hands it outlasts the default window, so
-  the standalone triangle runs through its return to zero;
-* ``RESPONSE_STEP_S`` / ``RESPONSE_STOP_S`` and :func:`response_tran_args` --
-  the response-time deck runs the 6 -> 1.8 V step at 0.05 ns resolution
-  through 2000 ns. Both analysis arguments are rendered in nanoseconds.
-  The standalone deck also uses the stop in seconds to end its low hold.
-
-The paths are ``uvlo-trip-verification/run_uvlo_trip.py`` -- the standalone
-ngspice runner, which composes its own decks and prepends ``tran`` to each
-name in its control block, and calls :func:`trip_tran_args` with the end of
-its triangle -- and the ``klt sim`` request side, which carries the command
-as each request's ``analysis`` (``kind`` ``tran``, ``args`` the step and
-stop): the shared trip builder ``harness/klt_uvlo.py`` for the item-5
-``request-trip.json`` and the reference study's four trip requests, which
-call :func:`trip_tran_args` for the default stop, and
-``uvlo-trip-verification/klt/gen_requests.py`` for its response row.
-
-Until this module the runner typed both commands and the two builders typed
-each again, and nothing compared them -- so a one-sided edit gave local
-verification and sign-off different time resolutions or end times, and in
-the trip case split the standalone sweep from the four reference-study trip
-requests as well as the sign-off one. All now import this module.
-
-Until issue #1006 the trip command was one string, ``"10n 40u"``, which the
-runner split and decoded through its own table of SPICE suffixes to tell
-whether its triangle outlasted the shared stop -- so an edit to the step
-went through a second implementation of SPICE time notation. The numbers and
-their one formatting are this module's now; the committed decks, requests
-and evidence keep their ``10n 40u``.
-
-Constants and formatters, importing nothing but the ``__future__``
-annotations directive -- the same boundary ``uvlo_limits.py`` and
-``uvlo_levels.py`` keep: the generator runs on the PDK-free CI runner, so
-this module must not pull in ``pdk.py``, ``klt``, ngspice or a located PDK.
-Each number is in seconds; each string is the argument tail of one ``tran``
-command, without the keyword.
+Constants and formatters, importing nothing but the ``__future__`` annotations
+directive: the generators run on the PDK-free CI runner, so this module must
+not pull in ``pdk.py``, ``klt``, ngspice or a located PDK.
 
 Deliberately not here: the stimuli -- the triangle's voltage points and the
 step's levels and edge (each deck's and request body's own ``vsup`` card; the
