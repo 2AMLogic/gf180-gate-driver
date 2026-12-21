@@ -5781,53 +5781,71 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
                         (SIM / drive_klt / name).read_bytes(),
                     )
 
-    def test_stretch_override_replaces_only_the_sides_it_names(self) -> None:
-        """A named side is replaced at the stretch tier; an omitted one inherited.
+    def test_one_regeneration_resolves_removed_overridden_and_stretch_only_bounds(
+        self,
+    ) -> None:
+        """Three bound cases read back off one edited manifest and one run.
 
-        The committed manifests override only single-sided checks (the
-        propagation-delay ceilings, the peak-current floors), so the byte
-        comparison cannot tell an override that replaces the whole check
-        from one that merges side by side. Give ``ipeak_source_a`` a ceiling
-        the committed manifest lacks and leave its stretch override naming
-        only the floor: the nominal request must grade both sides, and the
-        stretch request the override's floor under the inherited nominal
-        ceiling.
+        The committed manifests grade every check and override only
+        single-sided ones (the propagation-delay ceilings, the peak-current
+        floors), so the byte comparison can tell neither a removed check
+        from a graded one nor an override that replaces the whole check from
+        one that merges side by side. Three edits on disjoint checks of the
+        plain drive manifest -- ``trise_s``, ``tfall_s`` and ``tpdhl_s``
+        removed with ``tpdlh_s`` kept as a graded control, ``ipeak_source_a``
+        given a ceiling the committed manifest lacks under a stretch
+        override that still names the floor only, and ``n3_max_v`` made
+        stretch-only -- share one sandbox and one regeneration. Each RC
+        variant's nominal and stretch rows are loaded once: a removed check
+        leaves its measurement in the request without a ``limits`` field,
+        ungraded at both tiers, and the stretch-only check the same at the
+        nominal tier; the override's floor sits under the inherited ceiling
+        at the stretch tier, the sibling floor and a check without an
+        override unchanged; and the delay control keeps its committed bound
+        at each tier.
         """
+        removed = ("trise_s", "tfall_s", "tpdhl_s")
+
         def add_ceiling(tb):
             tb["checks"]["ipeak_source_a"]["max"] = 2.0
-
-        _, sim = self._sandbox(
-            (self.DRIVE, add_ceiling), scripts=(self.GENERATORS[self.DRIVE],)
-        )
-        self._generate_ok(sim, self.GENERATORS[self.DRIVE])
-        nominal = self._limits(sim, self.DRIVE, "nominal")
-        stretch = self._limits(sim, self.DRIVE, "stretch")
-        self.assertEqual(nominal["ipeak_source_a"], {"min": 0.5, "max": 2.0})
-        self.assertEqual(stretch["ipeak_source_a"], {"min": 1.0, "max": 2.0})
-        # the sibling floor is the manifest's own, untouched by the edit
-        self.assertEqual(stretch["ipeak_sink_a"], {"min": 1.0})
-        # and a check without an override reads the same at both tiers
-        self.assertEqual(nominal["vout_max_v"], stretch["vout_max_v"])
-
-    def test_removed_checks_leave_shared_measurements_ungraded(self) -> None:
-        removed = ("trise_s", "tfall_s", "tpdhl_s")
 
         def remove_checks(tb):
             for name in removed:
                 del tb["checks"][name]
 
+        def stretch_only(tb):
+            tb["checks"]["n3_max_v"] = {"stretch": {"max": 6.5}}
+
         _, sim = self._sandbox(
-            (self.DRIVE, remove_checks), scripts=(self.GENERATORS[self.DRIVE],)
+            (self.DRIVE, add_ceiling),
+            (self.DRIVE, remove_checks),
+            (self.DRIVE, stretch_only),
+            scripts=(self.GENERATORS[self.DRIVE],),
         )
         self._generate_ok(sim, self.GENERATORS[self.DRIVE])
-        for tier in self.TIERS:
-            for suffix in self.SUFFIXES:
-                with self.subTest(tier=tier, suffix=suffix):
-                    rows = self._rows(sim, self.DRIVE, tier, suffix)
+        for suffix in self.SUFFIXES:
+            with self.subTest(suffix=suffix):
+                nominal = self._rows(sim, self.DRIVE, "nominal", suffix)
+                stretch = self._rows(sim, self.DRIVE, "stretch", suffix)
+                for rows in (nominal, stretch):
                     for name in removed:
                         self.assertNotIn("limits", rows[name])
-                    expected_max = 25e-9 if tier == "stretch" else 50e-9
-                    self.assertEqual(rows["tpdlh_s"]["limits"], {"max": expected_max})
+                self.assertEqual(nominal["tpdlh_s"]["limits"], {"max": 50e-9})
+                self.assertEqual(stretch["tpdlh_s"]["limits"], {"max": 25e-9})
+                self.assertEqual(
+                    nominal["ipeak_source_a"]["limits"], {"min": 0.5, "max": 2.0}
+                )
+                self.assertEqual(
+                    stretch["ipeak_source_a"]["limits"], {"min": 1.0, "max": 2.0}
+                )
+                # the sibling floor is the manifest's own, untouched by the edit
+                self.assertEqual(stretch["ipeak_sink_a"]["limits"], {"min": 1.0})
+                # and a check without an override reads the same at both tiers
+                self.assertEqual(
+                    nominal["vout_max_v"]["limits"], stretch["vout_max_v"]["limits"]
+                )
+                self.assertNotIn("limits", nominal["n3_max_v"])
+                self.assertEqual(stretch["n3_max_v"]["limits"], {"max": 6.5})
 
     def test_shared_rows_accept_either_side_as_the_nominal_bound(self) -> None:
         def change_sides(tb):
@@ -5850,21 +5868,6 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
                 self.assertEqual(stretch["ipeak_source_a"], {"max": 2.0, "min": 1.0})
                 self.assertEqual(nominal["ipeak_sink_a"], {"max": 3.0})
                 self.assertEqual(stretch["ipeak_sink_a"], {"max": 3.0})
-
-    def test_stretch_only_check_leaves_nominal_measurement_ungraded(self) -> None:
-        def stretch_only(tb):
-            tb["checks"]["n3_max_v"] = {"stretch": {"max": 6.5}}
-
-        _, sim = self._sandbox(
-            (self.DRIVE, stretch_only), scripts=(self.GENERATORS[self.DRIVE],)
-        )
-        self._generate_ok(sim, self.GENERATORS[self.DRIVE])
-        for suffix in self.SUFFIXES:
-            with self.subTest(suffix=suffix):
-                nominal = self._rows(sim, self.DRIVE, "nominal", suffix)
-                stretch = self._rows(sim, self.DRIVE, "stretch", suffix)
-                self.assertNotIn("limits", nominal["n3_max_v"])
-                self.assertEqual(stretch["n3_max_v"]["limits"], {"max": 6.5})
 
     def test_generator_refuses_a_check_no_measurement_carries(self) -> None:
         """A check the request cannot grade fails generation (#686).
