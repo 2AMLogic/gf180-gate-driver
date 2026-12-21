@@ -121,6 +121,7 @@ SCRIPT_INPUTS = {
     "level-shifter-oxide-safety-postlayout/klt/gen_requests.py": (
         "level-shifter-oxide-safety-postlayout/testbench/tb.json",
     ),
+    "input-transfer-characteristic/klt/gen_requests.py": (),
 }
 
 # Every registered generator, relative to sim/: SCRIPT_INPUTS' keys in the
@@ -138,6 +139,9 @@ SCRIPTS = tuple(SCRIPT_INPUTS)
 GENERATED_BODIES = {
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
+    ),
+    "input-transfer-characteristic/klt/gen_requests.py": (
+        "input-transfer-characteristic/klt/body-levels.spice",
     ),
 }
 
