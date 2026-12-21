@@ -1200,11 +1200,12 @@ generator, which no registry lists, had its three from that list unawares;
 ``_mirror_attribution`` now stages the schematic bench's manifest, circuit
 body and switch deck itself -- the three it shares with the PEX generator --
 whether the caller mirrored a generator that reads them or none.
-``GeneratorSandboxesStageTheirOwnInputs`` holds ``SCRIPT_INPUTS`` to
-``SCRIPTS``' entries and stages the oxide-safety CLI with the rest of
-``sim/`` outside the harness unavailable, and the sibling-CLI isolation
-check holds each control body's includes to staged files. The generator
-invocations and the evidence comparisons are as they were.
+``GeneratorSandboxesStageTheirOwnInputs`` held ``SCRIPT_INPUTS`` to
+``SCRIPTS``' entries until #1171 below and stages the oxide-safety CLI
+with the rest of ``sim/`` outside the harness unavailable, and the
+sibling-CLI isolation check holds each control body's includes to staged
+files. The generator invocations and the evidence comparisons are as they
+were.
 
 Issue #1108 made one committed-fixture check of the stuck-rail holds'
 window endpoints. ``StartupRampsAndHoldsShareOneStop`` read the parity off
@@ -1437,6 +1438,21 @@ and the plain drive's four requests carry no probe. The manifest bound
 comparison, the parsed builder comparison and the isolated CLI regeneration
 are as they were.
 
+Issue #1171 made ``SCRIPT_INPUTS`` the one registry. ``SCRIPTS`` was a
+typed-out tuple of the same seven generator paths in the same order, and
+``test_every_registered_generator_names_its_inputs`` existed to hold the
+two to each other, so adding or renaming a generator meant editing both.
+``SCRIPTS`` is ``tuple(SCRIPT_INPUTS)`` now, the mapping's keys in
+insertion order, and that registry check is gone: a generator is
+registered by its entry in ``SCRIPT_INPUTS``, which names the inputs its
+sandbox stages, an empty tuple where those are all in the harness. The
+generator order, the per-generator sandbox inputs (#1105), the attribution
+generator's own staging and the byte comparison's independent
+tracked-request ownership checks are as they were -- a generator dropped
+from the mapping still fails that comparison on its tracked requests, which
+then sit beside no registered generator -- and the unowned-request
+diagnostic names the mapping as the place a generator is registered.
+
 This file lives at ``sim/`` rather than inside one testbench's ``klt/`` directory
 because the generators it runs live under multiple testbenches.
 
@@ -1473,20 +1489,6 @@ UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
 UVLO_RECORDS = SIM / "uvlo-trip-verification" / "records"
 STARTUP_KLT = SIM / "uvlo-reference-study" / "klt"
 
-# Every generator, relative to sim/: the byte comparison below runs each one,
-# and each owns the ``request-*.json`` files tracked in its own directory. Each
-# does ``sys.path.insert(0, HERE.parents[1])`` and imports the harness package
-# from sim/, which every sandbox carries whole.
-SCRIPTS = (
-    "gate-driver-core-drive-with-uvlo/klt/gen_requests.py",
-    "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py",
-    "uvlo-trip-verification/klt/gen_requests.py",
-    "uvlo-reference-study/klt/gen_startup_requests.py",
-    "gate-driver-core-drive-postlayout/klt/gen_requests.py",
-    "gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py",
-    "level-shifter-oxide-safety-postlayout/klt/gen_requests.py",
-)
-
 # The schematic bench's files the two item-7 generators reach, relative to
 # sim/: its manifest, which builds the PEX requests and the attribution
 # controls; the circuit body each renders its own from; and the PDK switch
@@ -1501,15 +1503,16 @@ SCHEMATIC_BENCH_INPUTS = (
     "gate-driver-core-drive-with-uvlo/klt/design.ngspice",
 )
 
-# Non-script generator inputs by generator, relative to sim/: each key an
-# entry of SCRIPTS, each value the files that generator reads which the
-# harness does not carry -- the drive and oxide-safety generators their own
-# bench's manifest, the PEX generator the schematic bench's three. Every
-# entry of SCRIPTS is a key, empty where the generator reads nothing else,
-# and _mirror_generators stages the inputs of the generators it is given
-# alone, a path two of them share once (issue #1105). A dependency a
-# generator gains is added here; an unstaged read fails in the sandbox on
-# its own merits.
+# The registry (issue #1171): every generator, relative to sim/, keyed to
+# the files it reads which the harness does not carry -- the drive and
+# oxide-safety generators their own bench's manifest, the PEX generator the
+# schematic bench's three, and the two UVLO CLIs nothing, an empty tuple
+# where a generator's dependencies are all in the harness. SCRIPTS is these
+# keys in insertion order, so a generator is registered, renamed or given a
+# dependency by its one entry here and no second list can disagree.
+# _mirror_generators stages the inputs of the generators it is given alone,
+# a path two of them share once (issue #1105); an unstaged read fails in
+# the sandbox on its own merits.
 SCRIPT_INPUTS = {
     "gate-driver-core-drive-with-uvlo/klt/gen_requests.py": (
         "gate-driver-core-drive-with-uvlo/testbench/tb.json",
@@ -1529,6 +1532,13 @@ SCRIPT_INPUTS = {
         "level-shifter-oxide-safety-postlayout/testbench/tb.json",
     ),
 }
+
+# Every registered generator, relative to sim/: SCRIPT_INPUTS' keys in the
+# order it lists them (issue #1171). The byte comparison below runs each
+# one, and each owns the ``request-*.json`` files tracked in its own
+# directory. Each does ``sys.path.insert(0, HERE.parents[1])`` and imports
+# the harness package from sim/, which every sandbox carries whole.
+SCRIPTS = tuple(SCRIPT_INPUTS)
 
 # The circuit bodies a generator renders from its inputs, relative to sim/,
 # by generator: the PEX body is the schematic bench's body with its two
@@ -2331,10 +2341,11 @@ class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
     deck failed all 122 at setup on the mirror's ``FileNotFoundError``,
     before the CLI ran: #1095 took the sibling scripts out of those
     sandboxes and left their inputs in. ``SCRIPT_INPUTS`` now names each
-    registered generator's inputs under its ``SCRIPTS`` entry, and the
-    mirror stages those of the generators it names, a path two of them
-    share once. That a generator does run on its declared inputs alone is
-    the byte comparison's, which launches each one in such a sandbox; the
+    registered generator under its own entry, with the inputs it reads --
+    ``SCRIPTS`` is those entries' keys (#1171) -- and the mirror stages
+    those of the generators it names, a path two of them share once. That
+    a generator does run on its declared inputs alone is the byte
+    comparison's, which launches each one in such a sandbox; the
     attribution generator, which no registry lists, has the three it
     shares with the PEX generator staged by ``_mirror_attribution``.
     """
@@ -2342,23 +2353,6 @@ class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
     #: The oxide-safety CLI, and the one file outside the harness it reads.
     OXIDE = "level-shifter-oxide-safety-postlayout/klt/gen_requests.py"
     OXIDE_MANIFEST = "level-shifter-oxide-safety-postlayout/testbench/tb.json"
-
-    def test_every_registered_generator_names_its_inputs(self) -> None:
-        """``SCRIPT_INPUTS`` and ``SCRIPTS`` name the same generators, in order.
-
-        The mirror looks a staged generator's inputs up by its registry
-        entry, so a generator registered without them would fail every
-        sandbox of it at that lookup, and an entry left for a generator no
-        longer registered would keep staging files nothing reads. The empty
-        tuple is a declaration too: the UVLO generators read nothing the
-        harness does not carry.
-        """
-        self.assertEqual(
-            tuple(SCRIPT_INPUTS),
-            SCRIPTS,
-            "every generator in SCRIPTS must name its inputs in SCRIPT_INPUTS "
-            "under its own entry, and nothing else may be listed there",
-        )
 
     def test_attribution_and_generators_copy_each_shared_input_once(self) -> None:
         item5 = (CORE_KLT / "gen_requests.py").relative_to(SIM).as_posix()
@@ -2447,8 +2441,9 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             [],
             "request-*.json files are tracked under sim/ beside no generator in "
             "SCRIPTS, so nothing pins them to one. Every committed request file is an "
-            "input of cited sign-off evidence: run their generator here (add it to "
-            "SCRIPTS), or stop committing them.",
+            "input of cited sign-off evidence: run their generator here "
+            "(register it as a key of SCRIPT_INPUTS, beside the files it "
+            "reads outside the harness), or stop committing them.",
         )
         for script_rel in SCRIPTS:
             directory = pathlib.Path(script_rel).parent.as_posix()
