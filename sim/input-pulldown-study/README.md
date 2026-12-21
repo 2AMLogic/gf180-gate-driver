@@ -9,7 +9,7 @@ driver leaves on the pin is retained. Evidence only: no schematic, netlist,
 layout or ratified spec text changes. The characterization report links the
 study and the signoff chain that pins that report is refreshed with it; the
 proposed decision record is
-[`0029`](../../spec/decision-records/0029-input-weak-pulldown-measured-candidate.md).
+[`0032`](../../spec/decision-records/0032-input-weak-pulldown-measured-candidate.md).
 
 **Result: positive.** One `ppolyf_u` body of 1.000 Mohm nominal from `IN` to
 `GND_LOGIC`, 0.8 um wide, releases a retained-high input in **2.0-3.1 us**
@@ -329,7 +329,7 @@ Stated so a reader does not have to infer them:
   a 2 pF pin.
 - It does **not** change `design/gate_driver_core.sch`, the layout, or any
   ratified text. Adopting the element is the subsequent change the issue
-  names, and the proposed decision record 0029 awaits operator
+  names, and the proposed decision record 0032 awaits operator
   ratification.
 - It does not address `VDD_LOGIC` absent, which decision record 0001
   records as an open item: with the logic rail away this bench does not

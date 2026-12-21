@@ -1,4 +1,4 @@
-# 0029: Input weak pull-down — a measured 1 Mohm `ppolyf_u` candidate for Decision 2's floating-pin default
+# 0032: Input weak pull-down — a measured 1 Mohm `ppolyf_u` candidate for Decision 2's floating-pin default
 
 - **Status**: proposed
 - **Date**: 2026-12-21
@@ -40,8 +40,8 @@ change.
 **Proposed element**: one `ppolyf_u` resistor from `IN` to `GND_LOGIC`,
 0.8 um wide (the `PRES.1` minimum) and sized to **1.000 Mohm nominal**
 (`r_length` 2140.04 um under the SPICE model; 1,712 um2 of poly body,
-623.26 x 4.84 um = 3,017 um2 as `klt gen res_array` draws it in four rows of
-28 units with end dummies), third terminal on the logic ground. The drawn
+623.26 x 4.84 um = 3,017 um2 with `klt gen res_array` folding 28 series
+units into four rows with end dummies), third terminal on the logic ground. The drawn
 cell has no `PRES.1` violation; `PRES.5` / `PRES.6` implant and
 salicide-block violations of the generated cell remain open.
 

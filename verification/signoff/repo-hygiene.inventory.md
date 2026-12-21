@@ -39,10 +39,10 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:e05d3d989f8a00132e4639457eb3acd92c43f55967dea8c52bf997bb91e29967` |
+| `sim/README.md` | `sha256:9ae538225ce20f743da80330d0dd28d4181470c7bd20fd5e42b67913df1222d7` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
-| `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
-| `design/gate-driver-characterization.md` | `sha256:3bb88524002dd20bc15428306c42cc7276281213b304c5630b1cdeaf63d66d54` |
+| `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
+| `design/gate-driver-characterization.md` | `sha256:d8496ad8dfaa0e4eb4f938da1bd0ec772d44944ad092d5b672c2dca4773e7ec6` |
 
 ## Findings
 
@@ -1979,6 +1979,43 @@ the table above moves from `825c49b8...` to `1d254033...`, matching
 re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
 
+## Re-audit for issue #1189 (2026-12-21)
+
+At the issue-#1189 branch head (on top of `origin/main` at `70a043a2`), one
+listed file changed and was re-read against the findings above; the
+refreshed row is in the table:
+
+- `layout/README.md` (**read** the diff): five additions, no removal. The
+  DRC row of the Status table and the paragraph under that table each gain
+  a sentence saying that the PDK's own DRC runset reports real violations
+  on the committed GDS. The runner block under "Signoff checks" gains the
+  opt-in `run_drc.py --engine both` command. The "Stored vs committed
+  signoff outputs" table gains two rows, for the `<id>.drc-both.json`
+  envelope (git) and the `<id>.drc-klayout.json` envelope (store). A new
+  subsection, "What the PDK's own runset reports (#1189)", sits at the end
+  of "What the DRC verdict covers" and summarises the recorded run and the
+  classification in `layout/drc/triage_native_runset.md`.
+
+I checked each added statement against its source. The counts (1,825
+markers, 17 rule ids, the 1,813 / 4 / 8 split) match the `rule_counts` of
+the committed envelope
+`layout/drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json`,
+whose curated half is `clean`. The added command is the one that produced
+that record. The three new link targets resolve: the envelope and the
+triage note exist on disk, and the in-page anchor matches the new heading.
+The existing curated-deck statements are unchanged: the row still names
+report `20261024-090822-de97a29` and still says the verdict is the curated
+deck's only. No reproduction command, spec limit or other link target
+moved. The layout itself, `spec/` and the manifest's item 3 citation are
+untouched.
+
+The DRC runs behind the new text were made for issue #1189, not for this
+re-audit; no simulation or netlisting was run. The `layout/README.md` row
+in the reproduction table above moves from `13f5a2dd...` to
+`20649677...`, matching `sha256sum layout/README.md` at this head. The
+envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
+
 ## Re-audit for issue #1209 (2026-12-21)
 
 At the issue-#1209 branch head, merged with `main`, two listed documents
@@ -1986,20 +2023,20 @@ changed. `design/gate-driver-characterization.md` gained, at the end of its
 "Coverage" section, an "Input fail-safe" subsection and one Links entry for
 the schematic study `sim/input-pulldown-study/` (issue #1209: decision
 record 0001 Decision 2's floating-pin default, measured on the batch fleet
-against the unmodified block, recorded as proposed decision record 0029).
+against the unmodified block, recorded as proposed decision record 0032).
 `sim/README.md`'s "Facets in this repo" table gained that study as a
 seventeenth row and its count sentence moved from sixteen to seventeen.
 
 I read both diffs. The links the new text carries
 (`sim/input-pulldown-study/README.md`,
-`spec/decision-records/0029-input-weak-pulldown-measured-candidate.md`)
+`spec/decision-records/0032-input-weak-pulldown-measured-candidate.md`)
 resolve to files on disk; no spec-table row, reproduction command or other
 link target moved; the decision record is cited as proposed, not ratified;
 and no claim either document makes about what the block is changed. No
 simulation, netlisting or layout flow was run for this re-audit. The
 `sim/README.md` row in the table above moves from `997d380b...` to
-`e05d3d98...` and the `design/gate-driver-characterization.md` row from
-`5d81f381...` to `3bb88524...`, matching `sha256sum` at this head; the
+`9ae53822...` and the `design/gate-driver-characterization.md` row from
+`5d81f381...` to `d8496ad8...`, matching `sha256sum` at this head; the
 envelope's member rows were re-attested with the CI-pinned klt
 (`33df0b12`), and item 8's envelope and manifest pin were moved to the
 report's new hash. No `.github/workflows/ci.yml` edit is in this PR, so no

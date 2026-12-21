@@ -20,7 +20,7 @@
     },
     "8": {
       "file": "verification/signoff/gate-driver-characterization.generic.json",
-      "content_hash": "sha256:3bb88524002dd20bc15428306c42cc7276281213b304c5630b1cdeaf63d66d54"
+      "content_hash": "sha256:d8496ad8dfaa0e4eb4f938da1bd0ec772d44944ad092d5b672c2dca4773e7ec6"
     },
     "9": {
       "file": "verification/signoff/testbenches.generic.json",
