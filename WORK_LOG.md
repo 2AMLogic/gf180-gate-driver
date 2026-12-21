@@ -13,6 +13,7 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-21
 
+- **PR #1192**: test(sim): prepare matched UVLO clamp probes for the December PEX deck
 - **PR #1180**: test(sim): drop issue history from generator self-test docstrings
 - **PR #1179**: test(sim): fold three post-layout drive bound cases into one run
 - **Issue #1176** (closed): Trim issue-history narrative from test_gen_requests.py class and function docstrings
