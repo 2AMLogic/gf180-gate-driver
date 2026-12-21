@@ -48,10 +48,10 @@ s1 IN drv ctl 0 swdisc
 cin IN GND_LOGIC {cin}
 
 * The candidate weak pull-down (issue #1209): one ppolyf_u body, IN to
-* GND_LOGIC, third terminal on the logic ground. 0.42 um wide, sized so the
-* PDK model realises 1.000 Mohm at res_typical / 27 C; the res_* corner
+* GND_LOGIC, third terminal on the logic ground. 0.8 um wide (PRES.1), sized so
+* the PDK model realises 1.000 Mohm at res_typical / 27 C; the res_* corner
 * sections spread it +/-20 %.
-xpd IN GND_LOGIC GND_LOGIC ppolyf_u r_width=0.42u r_length=1054.13u
+xpd IN GND_LOGIC GND_LOGIC ppolyf_u r_width=0.8u r_length=2140.04u
 
 * 1 nF reference load (spec Sec.3)
 vimeas OUT outcap

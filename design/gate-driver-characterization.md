@@ -879,13 +879,14 @@ measured that gap and one candidate on the same bench: the live
 that disconnects at 1 us behind a 1 ohm / 1e15 ohm switch, 2 pF on the pin,
 over the mandated 45-point grid on the batch fleet.
 
-- **Unmodified**: 0 of 45. `IN` holds 0.99999995 x `VDD_LOGIC` and `OUT`
-  the full drive rail 99 us after the controller left; the gate drive
-  stays on.
+- **Unmodified**: 0 of 45. `IN` holds 0.99999995 x `VDD_LOGIC` at every
+  point 99 us after the controller left; `OUT` stays at the drive rail at
+  42 of 45, and ends at 0.240-0.334 V at the three UVLO-locked points.
 - **Candidate, one 1.000 Mohm `ppolyf_u` body from `IN` to `GND_LOGIC`**
-  (0.42 um wide, 443 um2 of poly): 45 of 45. `IN` crosses the ratified VIL
-  boundary 2.0-3.0 us after the disconnect and `OUT` turns off 1.2-1.9 us
-  after it, for a DC load of 2.45-4.55 uA on a controller holding `IN`
+  (0.8 um wide, 1,712 um2 of poly): 45 of 45. `IN` crosses the ratified VIL
+  boundary 2.0-3.1 us after the disconnect. `OUT` has a falling crossing at
+  43 of 45, 1.2-2.0 us after it (at the other two the UVLO already held it
+  low), for a DC load of 2.45-4.55 uA on a controller holding `IN`
   high. The low-to-disconnected sequence passes with and without it, and
   the driven-high control reaches the same `OUT` level with `uvlo` released
   on both DUTs at every point where the UVLO is not locked out (the cold

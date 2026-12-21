@@ -122,13 +122,13 @@ RPD = 1e6
 RPD_SWEEP = (1e5, 1e6, 1e7)
 
 # --- the DUT variants: what hangs on IN ------------------------------------------
-# The candidate: one ppolyf_u body, 0.42 um wide (the repo's unit resistor
-# width, layout/gen_gate_driver_core.py RES_WIDTH_UM), solved so the PDK model
-# realises 1.000 Mohm at res_typical / 27 C including its two modelled end
-# resistors (a local .op probe, the way DR-0025 solved its geometry).
+# The candidate: one ppolyf_u body, 0.8 um wide -- the gf180mcuD minimum width
+# for unsalicided poly (PRES.1) -- solved so the PDK model realises 1.000 Mohm
+# at res_typical / 27 C including its two modelled end resistors (a local .op
+# probe, the way DR-0025 solved its geometry).
 RPD_MODEL = "ppolyf_u"
-RPD_WIDTH = "0.42u"
-RPD_LENGTH = "1054.13u"
+RPD_WIDTH = "0.8u"
+RPD_LENGTH = "2140.04u"
 # The alternative measured: a minimum-width long-L nfet_03v3 gated by VDD_LOGIC,
 # sized to about the candidate's hold current at tt / 27 C / 3.3 V. Its area
 # params mirror the xschem-generated lines of the DUT's own thin-oxide devices.
@@ -145,8 +145,8 @@ PULLDOWNS = {
     ),
     "candidate": (
         "* The candidate weak pull-down (issue #1209): one ppolyf_u body, IN to\n"
-        "* GND_LOGIC, third terminal on the logic ground. 0.42 um wide, sized so the\n"
-        "* PDK model realises 1.000 Mohm at res_typical / 27 C; the res_* corner\n"
+        "* GND_LOGIC, third terminal on the logic ground. 0.8 um wide (PRES.1), sized so\n"
+        "* the PDK model realises 1.000 Mohm at res_typical / 27 C; the res_* corner\n"
         "* sections spread it +/-20 %.\n"
         f"xpd IN GND_LOGIC GND_LOGIC {RPD_MODEL} r_width={RPD_WIDTH} r_length={RPD_LENGTH}"
     ),
