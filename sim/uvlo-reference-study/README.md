@@ -2,8 +2,8 @@
 
 Schematic-level studies of the UVLO reference named in decision record 0018
 ("Why no design fix is undertaken here"), on one harness and one set of ratified
-bounds. Evidence only: `design/`, `layout/`, `verification/signoff/` and
-`spec/gate-driver.md` are untouched by both studies.
+bounds. Both studies retain the design in `design/`, the layout in `layout/`
+and the limits in `spec/gate-driver.md`.
 
 Two candidates have been measured, both against the DR-0018 baseline:
 
@@ -1235,9 +1235,9 @@ Response time is a condition on adoption beside record 0024's four gates: the
 netlist that is adopted, with its resistors as real devices in the form they
 will be drawn, must pass the graded response request at all 15 corners. The
 ideal-resistor pass does not discharge it, and the PDK-resistor variant as
-netlisted for gate 2 does not meet it. The 500 ns target stays as ratified in
-record 0001 Decision 5; no bound is moved, and nothing in `design/`,
-`layout/`, `verification/signoff/` or `spec/gate-driver.md` changes.
+netlisted for gate 2 does not meet it. The ratified target remains 500 ns
+(record 0001, Decision 5). We re-attested T1 item 10 (repo hygiene) for the
+edit to `sim/harness/README.md`. All sign-off items keep their previous grades.
 
 ## Reproduce (response time)
 

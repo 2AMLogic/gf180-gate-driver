@@ -106,5 +106,6 @@ ideal-resistor pass, which has no resistor capacitance in it.
 - `sim/test_gen_requests.py` pins two more requests; the sign-off
   `request-response.json` is byte-identical, now emitted through the shared
   builder.
-- Nothing in `design/`, `layout/`, `verification/signoff/`,
-  `spec/gate-driver.md` or any ratified record changes.
+- The study retains the existing design, layout and ratified requirements.
+  The T1 item 10 repo-hygiene attestation is refreshed for the edit to
+  `sim/harness/README.md`. Every sign-off item keeps its previous grade.

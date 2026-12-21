@@ -40,7 +40,7 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
-| `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
+| `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
 | `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
 
@@ -1894,3 +1894,12 @@ The merged README retains the two signoff links audited in #702. Both files
 exist, and the graded table still reports 9 of 11 T1 items met. The merge
 retains the layout and harness README updates audited on main through #983.
 Item 10 was re-attested against the combined inventory.
+
+## Re-audit for issue #1202 (2026-12-21)
+
+The UVLO limits section of `sim/harness/README.md` now names the shared
+`trip()` and `response()` request builders. I checked their definitions in
+`sim/harness/klt_uvlo.py` and their use in both the sign-off and reference
+study generators. The edit preserves the documented reproduction commands,
+link targets and graded limits. The reproduction table records the new README
+hash, and the item-10 attestation binds that hash to this audit.
