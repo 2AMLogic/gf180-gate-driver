@@ -28,7 +28,7 @@ process/temperature dependence").
 | `klt/request-bandgap-pdk-r-trip.json`, `klt/body-bandgap-pdk-r-trip.spice` | #555 gate-2 trip request/body. Copies of the #457 pair; only the `netlist` key and the DUT `.include` differ. |
 | `klt/campaign-bandgap-pdk-r.json` | #555 gate-1 `klt yield-campaign` spec (seeded mismatch campaign + negative control). |
 | `klt/request-bandgap-pdk-r-trip-mc0.json` | #555 determinism-control request (`mismatch_scale: 0`). |
-| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_uvlo.py` (the issue #441 pattern — no third copy of the scaffolding; since #750 the UVLO corner envelope both generators build on, imported directly), and since #624 the four trip requests above too — each one that module's `trip()` over the candidate's body, the same builder `uvlo-trip-verification/klt/gen_requests.py` emits its own `request-trip.json` with, imported rather than re-typed or loaded by path; all sixteen pinned byte-for-byte by `sim/test_gen_requests.py`. |
+| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_uvlo.py` (the issue #441 pattern — no third copy of the scaffolding; since #750 the UVLO corner envelope both generators build on, imported directly), and since #624 the four trip requests above too — each one that module's `trip()` over the candidate's body, the same builder `uvlo-trip-verification/klt/gen_requests.py` emits its own `request-trip.json` with, imported rather than re-typed or loaded by path; the #1214 device-budget and mirror requests share an instrumented trip body. The self-test in `sim/test_gen_requests.py` pins all eighteen requests. |
 | `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). |
 | `klt/design.ngspice` | DR-0018 PDK globals, shared unchanged by all four studies. |
 | `envelopes/20261106-453297f-klt-sim-uvlo-stacked-ref-trip.json` | #412 committed `klt sim` report (batch backend, 3 shards). |
@@ -485,9 +485,8 @@ per-corner trip sigma is **0.47-0.57 V**, the 3-sigma windows fail all 15
 corners on both ratified windows, and the pooled yield against the windows is
 **43.1 % (falling) / 45.4 % (rising)**. This is the negative outcome DR-0024
 flagged as "the measurement most likely to overturn the result", recorded here
-the way 0023 recorded its negative result. The response it points to is a
-design iteration (offset cancellation in the loop amplifier), never a wider
-trip window. See decision record 0025.
+the way 0023 recorded its negative result. The device budget below identifies
+the core mirror as the primary source of the spread.
 
 ## Variant (gate 2 setup)
 
@@ -669,9 +668,9 @@ Quoting the nominal envelope's `environment.monte_carlo.family_mismatch`
 
 - `mosfet` — `active: true` (the `fets_mm` include; per-device `delvto`/
   `mulu0` under `sw_stat_mismatch`). Every `*_06v0` MOS in the candidate is
-  perturbed. Per DR-0017, `nfet_06v0`/`pfet_06v0` carry **threshold mismatch
-  only** (`par_k = 0`, so `mulu0` = 1) — the loop amplifier's input pair and
-  mirror load vary in `vth`, not in beta.
+  perturbed. Per DR-0017, both 6 V flavours carry threshold
+  mismatch. The NFET has `par_k = 0` and the PFET has `par_k = 0.00517`,
+  which also varies `mulu0` on each PMOS instance.
 - `bipolar` — `active: true` (the `bjt_mc` include; the same switch). The
   `pnp_05p00x05p00` reference pair is perturbed per instance.
 - `resistor` — **`active: false`**: the poly-resistor subcircuits' mismatch
@@ -693,23 +692,156 @@ the 15 points (study-2 Limitations, unchanged).
 
 ## Reading
 
-Referred back through the loop, the measured trip sigma of ~0.51-0.54 V
-corresponds to an input-referred loop-amplifier offset sigma of ~15 mV
-(trip = Vref x 3.135, Vref error = Vos x (1 + Rsa/Rp) = 11.19 x Vos, so
-1 mV of offset is ~35 mV of trip). That is exactly the amplification DR-0024
-flagged ("~10 mV of random offset is ~100 mV of reference error"), measured
-rather than estimated — and it is worse than the estimate: the vth-only
-mismatch of the 6 V flavour input pair plus its mirror load and the PNP pair
-sum to ~15 mV. Neither of 0024's two named follow-ups recovers the window
-alone at that offset: dropping `Rsa/Rp` to ~2 (giving up the zero-TC ratio,
-with different compensation) still leaves ~0.14 V of trip sigma = 0.41 V of
-3-sigma window against the 0.30 V falling half-window, while offset
-cancellation to ~2.8 mV input-referred keeps today's ratio inside the windows.
-The numbers therefore point primarily at **offset cancellation in the loop
-amplifier** (larger input pair, or chopping/auto-zero), with the ratio
-re-optimization as a secondary lever — a design iteration for a new issue,
-recorded in decision record 0025. The ratified windows are not moved by this
-study.
+**The reference-core PMOS mirror, `MP1`/`MP2`, dominates at every corner.**
+It accounts for 94.8–96.2% of the first-order MOS trip variance. At tt/27 °C
+its falling/rising contributions are 0.488/0.524 V. The loop-amplifier
+input pair contributes 0.090/0.095 V. Removing its mismatch entirely would
+reduce total sigma there by only 1.6% on each trip. That is smaller than the
+roughly 2.2% relative sampling error of a standard deviation from 1,000
+independent normal draws. Read the larger-input-pair experiment (#1183)
+against this prediction.
+
+The ~15 mV in proposed DR-0025 is an *equivalent* offset obtained by dividing
+the measured spread by the amplifier-to-trip gain. The model gives the input
+pair 2.82 mV differential threshold sigma and the core mirror 3.47 mV.
+Mirror imbalance changes the two reference branch currents and their resistor
+drops even with a perfectly balanced amplifier. **DR-0025's attribution to the
+loop amplifier and its resulting sizing recommendation need correcting before
+ratification.** Gate 1 still fails both windows at every corner.
+
+### Per-device trip mismatch budget (#1214)
+
+Each point uses the gate-2 20 µs-per-edge triangle, 10 ns transient step,
+and the same 1.5 V lockout crossings. Both statistical switches are zero.
+The generator instruments a copy of the candidate with the MOS primitive
+cards from `fets_mm` and changes one instance parameter at a time. The
+signed steps are ±1 mV in `delvto` on all 21 MOS instances and ±0.001 in
+the mobility multiplier `mulu0` on all nine PMOS instances. A signed step
+in the latter is a fraction of unity. The remaining three probes vary
+resistor ratios. All 15 zero cases match both gate-2 trips to the ten
+printed decimals. All 1,005 cases produced both trips. Twenty perturbed
+cases crossed a ratified limit and retain their failing grades in the
+[probe envelope](envelopes/20261221-2048ac5-klt-sim-uvlo-bandgap-pdk-r-budget.json).
+
+The [device budget](envelopes/20261221-2048ac5-uvlo-trip-device-budget.csv)
+contains every corner, instance and mechanism, the actual shift for the positive
+step, the signed central slope `(T+ − T−)/(2 step)`, and the absolute trip
+sigma `|slope| × model_sigma`. For the two MOS families the per-instance sigma
+is `0.7071 × coefficient / sqrt((L − dl)(W − dw))` with lengths in µm.
+The `(par_vth, par_k, dl, dw)` tuples are (0.01155, 0, 0.4, −0.5) for NFET
+and (0.01051, 0.00517, 0.3, −0.4) for PFET. The deck uses `par=1` here,
+including the single `MPD` instance with electrical multiplier `m=800`.
+The library digest matches the campaign. Each independent term enters the
+variance sum once. At tt/27 °C PMOS mobility contributes 0.44% of falling
+and 0.46% of rising variance. The PNP pair's saturation-current and
+forward-beta draws occur in the campaign and are outside this MOS sum.
+
+F/R means falling/rising. Allowances use the nearer ratified edge on each
+side of the mismatch-off trip divided by three, the 20 µs placement basis
+of #1201. They are local sizing budgets around the nominal trip. The campaign
+grades around the measured sample mean. Its conditional tails, mean shifts
+and the 6 V ramp ceiling matter when extrapolating a local slope.
+
+| Process / °C | Zero trips F/R (V) | Allowance F/R (mV) | MOS budget F/R (V) | Campaign F/R (V) | Relative error F/R (%) |
+|---|---:|---:|---:|---:|---:|
+| tt / -40 | 3.487 / 4.006 | 62.5 / 64.7 | 0.505 / 0.536 | 0.513 / 0.542 | -1.5 / -1.1 |
+| tt / 27 | 3.489 / 4.012 | 62.9 / 62.6 | 0.500 / 0.536 | 0.505 / 0.540 | -0.9 / -0.8 |
+| tt / 125 | 3.478 / 4.014 | 59.5 / 62.2 | 0.500 / 0.532 | 0.512 / 0.547 | -2.2 / -2.7 |
+| ff / -40 | 3.506 / 3.933 | 68.6 / 88.9 | 0.484 / 0.518 | 0.503 / 0.537 | -3.7 / -3.5 |
+| ff / 27 | 3.506 / 3.939 | 68.5 / 86.9 | 0.478 / 0.505 | 0.471 / 0.501 | +1.6 / +0.8 |
+| ff / 125 | 3.495 / 3.936 | 64.9 / 87.8 | 0.475 / 0.496 | 0.489 / 0.518 | -2.9 / -4.1 |
+| ss / -40 | 3.477 / 4.137 | 59.0 / 20.8 | 0.518 / 0.455 | 0.515 / 0.534 | +0.6 / -14.8 |
+| ss / 27 | 3.484 / 4.111 | 61.2 / 29.8 | 0.515 / 0.525 | 0.511 / 0.521 | +0.6 / +0.8 |
+| ss / 125 | 3.480 / 4.102 | 60.0 / 32.6 | 0.515 / 0.576 | 0.524 / 0.570 | -1.7 / +1.0 |
+| fs / -40 | 3.481 / 3.988 | 60.4 / 70.6 | 0.486 / 0.521 | 0.501 / 0.552 | -2.8 / -5.6 |
+| fs / 27 | 3.481 / 3.995 | 60.5 / 68.2 | 0.482 / 0.515 | 0.510 / 0.543 | -5.5 / -5.2 |
+| fs / 125 | 3.471 / 3.996 | 57.0 / 68.0 | 0.481 / 0.509 | 0.476 / 0.507 | +1.1 / +0.3 |
+| sf / -40 | 3.494 / 4.028 | 64.7 / 57.5 | 0.524 / 0.547 | 0.520 / 0.547 | +0.9 / +0.1 |
+| sf / 27 | 3.497 / 4.032 | 65.6 / 56.1 | 0.520 / 0.557 | 0.531 / 0.553 | -2.1 / +0.8 |
+| sf / 125 | 3.488 / 4.035 | 62.6 / 55.2 | 0.521 / 0.557 | 0.509 / 0.557 | +2.3 / +0.1 |
+
+With a ±10% relative closure tolerance, all falling and 14 of 15 rising
+comparisons close. The largest absolute error among those 29 is 5.64%.
+At ss/−40 °C the rising budget is 14.8% low. Its missing term is the
+**nonlinear response to differential mirror threshold error**. A separate
+[seven-point deterministic sweep](envelopes/20261221-2048ac5-klt-sim-uvlo-bandgap-pdk-r-mirror.json)
+moves the two mirror thresholds by +d/2 and −d/2 while holding every other
+offset at zero. At d = −6.008, 0 and +6.008 mV it measures 3.727, 4.137
+and 5.406 V rising. These are the three-point normal quadrature nodes
+(±√3 differential sigmas and zero). Weights 1/6, 2/3, 1/6 give **0.525 V**
+for the standard deviation of that transfer. Replacing its linear differential
+term (0.446 V) while retaining the 0.092 V RSS of common-mode and other terms
+gives **0.533 V**, versus the campaign's **0.534 V**. This diagnoses the
+first-order discrepancy. It does not establish a tail yield. At the outer
++9.910 mV probe the harness reports an early 1.483 V crossing and the
+falling crossing is out of interval. The envelope retains this error, and
+the three-point estimate uses only the complete readings at d = 0 and ±6.008 mV.
+
+### Pair sizing and resistor sensitivity
+
+The [pair budget](envelopes/20261221-2048ac5-uvlo-trip-pair-budget.csv)
+gives the result at each corner. The factors below divide both members'
+model sigmas and fit both trips. The pair-alone factors give that pair the
+entire allowance. With other devices held at today's mismatch, the residual
+variance remains even for a perfect pair. If its sigma is below the allowance
+`A`, the required division is `max(1, pair_sigma / sqrt(A² − residual_sigma²))`,
+taking the larger factor across the two trips.
+
+| Matched pair | Share of MOS variance (%) | Pair alone, centred 98 mV | Pair alone, measured placement | Other devices at today's mismatch |
+|---|---:|---:|---:|---|
+| Core mirror MP1/MP2 | 94.84–96.20 | 4.94–5.74× | 6.79–21.43× | No single-pair solution at any corner |
+| Amplifier input MAMP1/MAMP2 | 2.52–3.68 | 1.00–1.04× | 1.31–3.47× | Same |
+| Amplifier load MALP1/MALP2 | 1.12–1.46 | 1.00× | 1.00–2.32× | Same |
+| Comparator input MINP/MINN | 0.087–0.117 | 1.00× | 1.00× | Same |
+| Comparator load MLOADP/MLOADN | 0.045–0.071 | 1.00× | 1.00× | Same |
+
+For example, removing the core mirror's mismatch at tt/27 °C leaves
+0.109/0.114 V F/R, already above even the centred 0.098 V allowance.
+The most restrictive measured placement is 20.84 mV rising at ss/−40 °C.
+The factors use local slopes near zero error, which is the regime a design
+with reduced mismatch would approach.
+
+The following are actual trip shifts for a **+1% ratio change**. Each probe
+divides just the denominator resistance by 1.01, including both poly end
+resistances, preserving substrate capacitance, temperature dependence and
+the other two ratios. For `ppolyf_u`, scaling `s` scales the ends, keeping
+`r_l` fixed preserves the capacitances, and scaling `r_n` applies the same
+factor to the body. The device CSV also gives the central slope around zero
+for each point. These rows have blank model sigmas because the PDK supplies
+no distribution to propagate.
+
+| Ratio | tt/27 °C shift F/R (mV) | Falling shift, all corners (mV) | Rising shift, all corners (mV) |
+|---|---:|---:|---:|
+| Rsa/Rsb | +185.4 / +203.9 | +142.3 to +249.1 | +141.2 to +278.6 |
+| Rsa/Rp | +16.6 / +18.2 | +12.7 to +22.2 | +12.2 to +25.0 |
+| R1/R2 | +24.7 / +24.8 | +24.5 to +25.2 | +21.5 to +26.4 |
+
+### Reproduce the device budget
+
+From `sim/uvlo-reference-study/klt` with ngspice 47 and `gf180mcuD`
+at open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The envelopes
+record klt `0.9.2.dev111+g978f7464fae1`. The first command regenerates the
+two requests and shared body that the request self-test pins. The expected
+klt exits are 3 for the grid's limit violations and 4 for the diagnostic's
+unmeasurable tail. Keep both reports.
+
+```bash
+python3 gen_startup_requests.py
+klt sim --backend local-parallel --max-workers 3 --pdk-root ~/.ciel \
+  --report-out /tmp/uvlo-budget.json request-bandgap-pdk-r-budget.json
+klt sim --backend local --pdk-root ~/.ciel \
+  --report-out /tmp/uvlo-mirror.json request-bandgap-pdk-r-mirror.json
+python3 trip_budget.py /tmp/uvlo-budget.json
+python3 trip_budget.py /tmp/uvlo-budget.json --table devices
+python3 trip_budget.py /tmp/uvlo-budget.json --table pairs
+```
+
+The signed parameter axis requires an instrumented circuit, and
+`yield-sensitivity` requires individual parameter draws absent from the
+campaign envelope. The deterministic contribution request is tracked in
+[klayout-tools #10179](https://github.com/2AMLogic/klayout-tools/issues/10179).
+The related [#10175](https://github.com/2AMLogic/klayout-tools/issues/10175)
+covers Monte Carlo selection on included devices.
 
 ## Reproduce
 
