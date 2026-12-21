@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Unit tests for ``mk_extracted_dut.py``'s merged-ground parasitic handling.
+"""Tests for the committed extracted DUTs and ``mk_extracted_dut.py``'s transforms.
 
-Stdlib-only, no ``klt``, no PDK, no ngspice: builds the DUT in-process from
-the same committed ``klt extract --parasitics`` report the CI "Extracted
-post-layout DUT netlists are in sync" step re-derives the committed netlist
-from, so this runs on the PDK-free runner alongside
-``layout/lvs/test_make_reference.py``.
+Each committed DUT is checked against the extraction report in its regenerate
+header. The transform tests use pinned reports and synthetic extracts. Both
+run with the Python standard library on the PDK-free runner.
 
-What it pins is the one transform in this script whose *wrong* form still
+The merged-ground tests pin a transform whose *wrong* form still
 produces a plausible-looking, simulatable netlist: since issue #132 the
 extraction deck reports both drawn ground rails under one merged identity
 (``GND_DRV|GND_LOGIC``, klayout-tools #1128), and that net's parasitic star
@@ -33,7 +31,10 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -44,12 +45,11 @@ import mk_extracted_dut as mk  # noqa: E402  (path set above)
 
 REPORTS = Path(__file__).resolve().parent / "reports" / "gate_driver_core"
 
-#: A pre-#166 (pre-XCCOMP) pair of committed reports, pinned deliberately
-#: rather than tracked to whatever CI's `--check` step currently re-derives
-#: the committed DUTs from (issue #201): every count this module's assertions
-#: pin below (297 legs, 2877 R / 17 C, the 294/3 domain split, 16 "other"
-#: ground-referenced capacitors) is a fact about the merged-ground star
-#: transform on *MOS terminals*, and is unaffected by #166's XCCOMP MiM
+#: A pre-#166 (pre-XCCOMP) pair of committed reports, pinned independently
+#: of the reports named by the current DUTs (issue #201). The counts pinned
+#: below (297 legs, 2877 R / 17 C, the 294/3 domain split, 16 "other"
+#: ground-referenced capacitors) describe the merged-ground star transform
+#: on *MOS terminals* and are unaffected by #166's XCCOMP MiM
 #: stack. Re-pointing these constants at a post-#166 report would also pull
 #: in T7's four series MiM device cards, which the "capacitors" fixture below
 #: cannot yet distinguish from T5's per-net ground-star cards (both emit `C*`
@@ -64,6 +64,57 @@ MERGED_LEG_PREFIX = mk.MERGED_GROUND_NODE + "__"
 
 def _cards(lines: list[str]) -> list[list[str]]:
     return [line.split() for line in lines if line and not line.startswith("*")]
+
+
+class CommittedDutSyncTest(unittest.TestCase):
+    def assert_dut_in_sync(self, dut: Path) -> str:
+        header = re.search(
+            r"^\* regenerate +: .* --extract (\S+)( --combine)? -o \S+$",
+            dut.read_text(),
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(header, f"{dut}: missing or malformed regenerate header")
+        report, combine = header.groups()
+        args = [sys.executable, mk.__file__, "--check", "--extract", report]
+        if combine:
+            args.append("--combine")
+        result = subprocess.run(
+            [*args, "-o", dut],
+            cwd=mk.REPO_ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        return result.stdout.strip()
+
+    def test_committed_duts_match_their_reports(self) -> None:
+        for name in ("gate_driver_core.extracted.spice", "gate_driver_core.extracted-rc.spice"):
+            with self.subTest(dut=name):
+                print(self.assert_dut_in_sync(Path(__file__).with_name(name).resolve()))
+
+    def test_detects_device_and_header_edits(self) -> None:
+        # The generator records its output path relative to the repository.
+        with tempfile.TemporaryDirectory(dir=mk.REPO_ROOT) as tmp:
+            dut = Path(tmp) / "fixture.spice"
+            subprocess.run(
+                [sys.executable, mk.__file__, "--extract", FLAT_REPORT, "-o", dut],
+                check=True, stdout=subprocess.DEVNULL,
+            )
+            self.assert_dut_in_sync(dut)
+            original = dut.read_text()
+            header = next(line for line in original.splitlines() if line.startswith("* regenerate"))
+            changed_report = header.replace(FLAT_REPORT.name, RC_REPORT.name)
+            edited_device = re.sub(r"^X", "Xedited", original, count=1, flags=re.MULTILINE)
+            for case, edited, error in (
+                ("edited device", edited_device, "is stale"),
+                ("changed report", original.replace(header, changed_report), "is stale"),
+                ("deleted header", original.replace(header + "\n", ""), "regenerate header"),
+            ):
+                with self.subTest(case=case):
+                    dut.write_text(edited)
+                    with self.assertRaisesRegex(AssertionError, error):
+                        self.assert_dut_in_sync(dut)
 
 
 class MergedGroundParasiticsTest(unittest.TestCase):
