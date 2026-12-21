@@ -13,6 +13,26 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-21
 
+- **PR #1223**: feat(sim): measure drive-rail current while the UVLO clamp is asserted
+- **PR #1240**: feat(signoff): declare input and oxide gap rows for item 5
+- **PR #1216**: docs: trim the UVLO trip and startup request generator docstrings
+- **PR #1236**: docs: price the UVLO reference layout cost at the node's 1k poly
+- **Issue #1208** (closed): Characterize sustained drive-rail current during UVLO lockout
+- **Issue #1232** (closed): Declare the ratified input-interface and gate-oxide rows in T1 item 5's row set
+- **Issue #1207** (closed): Trim the module docstrings of the UVLO trip and UVLO startup request generators
+- **Issue #1215** (closed): Re-derive the UVLO reference candidate's layout cost at resistor widths the PDK runset accepts
+- **PR #1233**: docs(spec): propose DR-0016 sink floor for item 7 hot stretch rows
+- **PR #1222**: docs(sim): trim post-layout drive CLI and UVLO constant docstrings
+- **PR #1193**: fix: verify post-layout testbench inputs during signoff
+- **PR #1228**: docs(chipalooza): cite the manifest-selected DRC and LVS reports in the layout-signoff row
+- **PR #1195**: docs(sim): point the UVLO trip klt README at the generator self-test
+- **PR #1191**: test(lvs): check extracted DUTs against the reports in their headers
+- **Issue #1200** (closed): Prepare the item 7 grading decision for the two hot stretch sink-current rows
+- **Issue #1188** (closed): Trim the docstrings of the post-layout drive CLIs and the UVLO constant modules
+- **Issue #1185** (closed): Detect stale post-layout testbench inputs during signoff
+- **Issue #1199** (closed): Correct the Chipalooza layout-signoff row using the reports for the committed GDS
+- **Issue #1190** (closed): Point the UVLO trip klt README at the generator self-test instead of restating it
+- **Issue #1186** (closed): Check each extracted DUT netlist against the report its own header names
 - **PR #1192**: test(sim): prepare matched UVLO clamp probes for the December PEX deck
 - **PR #1180**: test(sim): drop issue history from generator self-test docstrings
 - **PR #1179**: test(sim): fold three post-layout drive bound cases into one run
