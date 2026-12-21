@@ -18,7 +18,9 @@ def peak_interval(rows, crossing_spec):
 
     peak_at = rows["out_peak_at_s"]["value"]
     start, stop = crossing_spec["from"], crossing_spec["to"]
-    for at, edge in zip(series["times"], series["edges"], strict=True):
+    if len(series["times"]) != len(series["edges"]):
+        raise ValueError("inconsistent crossing times and edge directions")
+    for at, edge in zip(series["times"], series["edges"]):
         if at <= peak_at:
             if edge == "rise":
                 start = at

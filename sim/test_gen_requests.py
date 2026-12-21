@@ -6752,11 +6752,14 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # same klt/ since #731, and the oxide-safety generator since #755 moved it
     # onto ``klt_drive``.
     NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
-    # The startup negative control pins its single deterministic point by name
-    # (tt/27 C) while the rest of the study takes the default.
-    STARTUP_CONTROL = (
-        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
-    )
+    # The startup negative control and the logic-rail ramp/impedance sweeps
+    # pin tt/27 C while the corresponding full grids take the default.
+    NOMINAL_ONLY = frozenset({
+        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json",
+        "gate-driver-logic-rail/klt/request-absent-fast.json",
+        "gate-driver-logic-rail/klt/request-absent-slow.json",
+        "gate-driver-logic-rail/klt/request-open.json",
+    })
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
     # post-layout facets' nominal and stretch tiers, and the oxide-safety
@@ -6869,7 +6872,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         default carries the nine ``full`` processes, and a request of one of
         the four unsharded generators also the edited temperatures and the
         rail points of its tier; a schematic shard that names its corners
-        keeps its committed bytes; and the startup control keeps ``tt``.
+        keeps its committed bytes; and the nominal-only requests keep ``tt``.
         """
         tmp = self._regenerate_under_full()
         moved = [
@@ -6877,7 +6880,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             for files in _tracked_requests().values()
             for rel in files
             if pathlib.Path(rel).parent.as_posix() not in self.NAMES_ITS_CORNERS
-            and rel != self.STARTUP_CONTROL
+            and rel not in self.NOMINAL_ONLY
         ]
         self.assertTrue(moved)
         grid = set()
@@ -6914,8 +6917,9 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                     f"{rel} names its own corners and must not follow the harness "
                     "default, but changed under it",
                 )
-        with self.subTest(request=self.STARTUP_CONTROL):
-            self.assertEqual(self._process_names(tmp / self.STARTUP_CONTROL), ["tt"])
+        for rel in sorted(self.NOMINAL_ONLY):
+            with self.subTest(request=rel):
+                self.assertEqual(self._process_names(tmp / rel), ["tt"])
 
 
 class DriveGeneratorsShareTheHarnessResolver(EditedManifestSandbox):
