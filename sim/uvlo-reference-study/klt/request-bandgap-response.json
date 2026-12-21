@@ -1,0 +1,133 @@
+{
+  "netlist": "body-bandgap-response.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "res_ff",
+          "bjt_ff",
+          "diode_ff",
+          "moscap_ff",
+          "mimcap_ff"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "res_ss",
+          "bjt_ss",
+          "diode_ss",
+          "moscap_ss",
+          "mimcap_ss"
+        ]
+      },
+      {
+        "name": "fs",
+        "sections": [
+          "fs",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      -40.0,
+      27.0,
+      125.0
+    ]
+  },
+  "batch": {
+    "runner_version_check": "warn",
+    "capacity_wait_s": 1800
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "0.05n 2000n"
+  },
+  "measurements": [
+    {
+      "name": "response_s",
+      "unit": "s",
+      "spec_row": "uvlo",
+      "spice": ".meas tran response_s TRIG v(VDD_DRV) VAL=3.6 FALL=1 TARG v(OUT) VAL=0.5 FALL=1",
+      "limits": {
+        "max": 5e-07
+      }
+    },
+    {
+      "name": "start_lockout_max",
+      "unit": "V",
+      "spec_row": "uvlo",
+      "spice": ".meas tran start_lockout_max MAX v(lockout) FROM=0 TO=500n",
+      "limits": {
+        "max": 1.5
+      }
+    },
+    {
+      "name": "start_out_min",
+      "unit": "V",
+      "spice": ".meas tran start_out_min MIN v(OUT) FROM=0 TO=500n"
+    },
+    {
+      "name": "end_out_max",
+      "unit": "V",
+      "spec_row": "uvlo",
+      "spice": ".meas tran end_out_max MAX v(OUT) FROM=1900n TO=2000n",
+      "limits": {
+        "max": 0.5
+      }
+    },
+    {
+      "name": "end_lockout_min",
+      "unit": "V",
+      "spice": ".meas tran end_lockout_min MIN v(lockout) FROM=1900n TO=2000n"
+    },
+    {
+      "name": "tap_cross_s",
+      "unit": "s",
+      "spice": ".meas tran tap_cross_s TRIG v(VDD_DRV) VAL=3.6 FALL=1 TARG par('v(ndiv)-v(nvref)') VAL=0 FALL=1",
+      "on_unreached": "null"
+    }
+  ],
+  "options": {
+    "timeout_s": 3000,
+    "keep_artifacts": false,
+    "ngspice_init": [
+      "set measureprec=10",
+      "set numdgt=10"
+    ]
+  }
+}
