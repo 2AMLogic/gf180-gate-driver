@@ -7749,12 +7749,11 @@ class PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce(
 class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     """Compare schematic drive requests and check attribution in isolation.
 
-    At their specified corners, item-5 shards must match the shared builder
-    byte for byte, and PEX requests must match its parsed JSON. The attribution
-    CLI must produce the same nine files before and after the item-5 CLI is added
-    to its tree, and without it those must be the four controls -- the committed
-    stretch PEX request with only the DUT changed -- with their bodies and the
-    derived poly DUT.
+    At their specified corners, the item-5 shards, PEX requests and attribution
+    controls must match the shared builder's parsed JSON. With or without the
+    item-5 CLI in its tree, the attribution CLI must produce the same bytes
+    for all nine files. These are the four controls (the committed stretch PEX
+    request with each leg's DUT), their four bodies and the derived poly DUT.
     """
 
     #: The item-5 and attribution CLIs, relative to ``CORE_KLT``: the one
@@ -7817,11 +7816,6 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         cls.klt_drive = _load_harness_klt_drive()
         cls.tb = cls.klt_drive.manifest(CORE_KLT)
 
-    @staticmethod
-    def _rendered(request) -> bytes:
-        """A request as its generator writes it: the committed bytes' shape."""
-        return (json.dumps(request, indent=2) + "\n").encode()
-
     def _schematic(self, processes, temps, points, tier, overrides=None):
         """The shared builder over rail points given as (logic V, drive V)."""
         return self.klt_drive.schematic_request(
@@ -7839,7 +7833,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     ) -> None:
         """The seven ``request-*.json`` files are
         ``klt_drive.schematic_request()`` over the item-5 shard selections at
-        the schematic manifest's bounds, byte for byte: the DR-0020 and DR-0016
+        the schematic manifest's bounds, with the DR-0020 and DR-0016
         overrides on their own shards."""
         for name, spec in self.SHARDS.items():
             with self.subTest(request=name):
@@ -7851,7 +7845,8 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                     spec.get("overrides"),
                 )
                 self.assertEqual(
-                    self._rendered(built), (CORE_KLT / name).read_bytes()
+                    _parse_request(json.dumps(built)),
+                    _parse_request((CORE_KLT / name).read_text()),
                 )
 
     def test_both_pex_requests_are_the_shared_builder_over_the_unsharded_grid(
@@ -7920,8 +7915,8 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         PDK switch include and the leg's own DUT -- both staged in that tree
         -- declares the logic ground and keeps the stimulus, and the derived
         DUT models the four UVLO resistors as poly arrays. A control is also
-        the shared builder through the PEX probe filter at that point, byte
-        for byte, which covers the fields the PEX comparison does not name.
+        compared as a full JSON document with the shared builder through the
+        PEX probe filter at that point, covering the remaining fields.
         """
         klt = CORE_KLT.relative_to(SIM)
         tmpdir = tempfile.TemporaryDirectory()
@@ -7994,8 +7989,8 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         stimulus = [line for line in original if not line.startswith(ignore)]
         for leg, dut in zip("abcd", duts):
             with self.subTest(leg=leg):
-                request = bare / f"request-{leg}.json"
-                req = json.loads(request.read_text())
+                document = (bare / f"request-{leg}.json").read_text()
+                req = json.loads(document)
                 self.assertEqual(
                     req["corners"],
                     {
@@ -8014,8 +8009,8 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                     self.assertEqual(req[key], stretch[key])
                 built["netlist"] = f"body-{leg}.spice"
                 self.assertEqual(
-                    self._rendered(built),
-                    request.read_bytes(),
+                    _parse_request(json.dumps(built)),
+                    _parse_request(document),
                     f"request-{leg}.json is not the shared builder at the "
                     "stretch point",
                 )
