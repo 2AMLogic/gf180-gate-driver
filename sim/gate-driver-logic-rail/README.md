@@ -55,7 +55,7 @@ for request in request-*.json; do
     name=${request%.json}
     klt sim "$request" --backend batch --wait-for-capacity 600 \
         --outdir "$run_dir/$name" --report-out "$run_dir/$name.json" || exit 1
-    python3 excursions.py "$request" "$run_dir/$name.json" > "$run_dir/$name.csv"
+    python3 excursions.py "$request" "$run_dir/$name.json" > "$run_dir/$name.csv" || exit 1
 done
 ```
 
