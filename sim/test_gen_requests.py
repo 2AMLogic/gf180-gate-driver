@@ -123,6 +123,9 @@ SCRIPT_INPUTS = {
     "gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py": (
         "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
     ),
+    "gate-driver-core-drive-with-uvlo-postlayout/klt/challenge5/gen_challenge5_requests.py": (
+        "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
+    ),
     "level-shifter-oxide-safety-postlayout/klt/gen_requests.py": (
         "level-shifter-oxide-safety-postlayout/testbench/tb.json",
     ),
@@ -7340,18 +7343,30 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # (``harness.klt_drive.schematic_request``) the attribution point builds
     # on with its own selection, and the guaranteed-off probe, which names
     # its one process and temperature (issue #1196). Their committed bytes
-    # are the expectation.
+    # are the expectation. Everything else takes the default -- the PEX
+    # generator nested under the same klt/ since #731, and the oxide-safety
+    # generator since #755 moved it onto ``klt_drive``.
     NAMES_ITS_CORNERS = frozenset(
         {
             "gate-driver-core-drive-with-uvlo/klt",
             "gate-driver-core-uvlo-guaranteed-off/klt",
         }
     )
-    # The startup negative control and nonlinear mirror diagnostic each pin a
-    # single process and temperature while the rest of the study takes the default.
+    # The startup negative control, the nonlinear mirror diagnostic and the
+    # Challenge rail crossing check (a locked example and a switching control
+    # on one rail pair) each pin their processes and temperature while the
+    # studies around them take the default.
     FIXED_POINTS = {
-        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": ("tt", 27.0),
-        "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json": ("ss", -40.0),
+        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": (
+            ["tt"],
+            27.0,
+        ),
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json": (
+            ["ss"],
+            -40.0,
+        ),
+        "gate-driver-core-drive-with-uvlo-postlayout/klt/challenge5/"
+        "request-challenge5-rc-crossings.json": (["sf", "tt"], 27.0),
     }
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
@@ -7465,8 +7480,9 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         default carries the nine ``full`` processes, and a request of one of
         the four unsharded generators also the edited temperatures and the
         rail points of its tier; a schematic shard that names its corners
-        keeps its committed bytes; and the startup control and mirror
-        diagnostic keep their named process and temperature.
+        keeps its committed bytes; and the startup control, mirror
+        diagnostic and Challenge rail crossing check keep their named
+        processes and temperature.
         """
         tmp = self._regenerate_under_full()
         moved = [
@@ -7511,10 +7527,12 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                     f"{rel} names its own corners and must not follow the harness "
                     "default, but changed under it",
                 )
-        for rel, (process, temperature) in self.FIXED_POINTS.items():
+        for rel, (processes, temperature) in self.FIXED_POINTS.items():
             with self.subTest(request=rel):
                 axes = json.loads((tmp / rel).read_text())["corners"]
-                self.assertEqual([entry["name"] for entry in axes["process"]], [process])
+                self.assertEqual(
+                    [entry["name"] for entry in axes["process"]], processes
+                )
                 self.assertEqual(axes["temperature_c"], [temperature])
 
     def test_the_mirror_diagnostic_keeps_ss_when_the_default_omits_it(self) -> None:
