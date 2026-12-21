@@ -233,7 +233,7 @@ a status per feature with the reason, not a circuit.
 | Thermal sense + shutdown | **In scope** | §3 establishes that there is **no published EM allowance above 125 °C**, and §2.2 that the channel dissipates 0.1–0.2 W continuously with a 3:1 PVT window on top. Deferring thermal shutdown, as `gate-driver.md` §5 does for facet (a), is not defensible here: facet (a) drives a 1 nF gate, this facet drives 1 A into a load. |
 | Undervoltage lockout (UVLO) | **In scope, inherited framing only** | `Vgs` *is* the cell voltage, so a collapsing cell directly degrades `Ron` (§2.1: at `tt`/27 °C, 3.6 V is 1.25× the 5.0 V figure, and it keeps climbing below 3.6 V, outside the measured range) rather than merely weakening a drive rail. Parameters are not ratified here — decision record 0001's UVLO parameters are specified against facet (a)'s 5 V drive rail and do not transfer. A per-facet UVLO threshold is an open item (§6). |
 | Dead-time / shoot-through control | **Deferred** | There is exactly one switch per channel and (per §5) no actively driven high-side device, so there is nothing to sequence against. This is the same reasoning `gate-driver.md` §5 gives, and it is re-evaluated the moment §5's synchronous-PMOS option is revisited. |
-| Overvoltage / gate-oxide protection | **In scope. Flyback gate stress open.** | The grounded-source switch has up to 5.0 V gate drive. During inductive turn-off, the drain can rise above the cell even with the clamp intact. Checking the 6.0 V gate-to-drain ceiling requires simultaneous gate and drain waveforms (§5.3). A missing or open clamp remains an unresolved fault case. See [proposed DR 0028](decision-records/0028-hv-device-withstand-ledger.md). |
+| Overvoltage / gate-oxide protection | **In scope. Flyback gate-stress exception pending.** | The grounded-source switch has up to 5.0 V gate drive. Turn-off pulls the gate toward ground as the drain rises above the cell. The expected gate-to-drain excursion needs simultaneous waveforms to establish its magnitude and duration (§5.3). A missing or open clamp remains an unresolved fault case. See [proposed DR 0028](decision-records/0028-hv-device-withstand-ledger.md). |
 
 ### 4.1 OCP reference structure
 
@@ -325,18 +325,27 @@ measurement covers two of them.
 | Chosen | **(b) — a dedicated `diode_pd2nw_06v0` from the switch drain to the cell rail**, drawn at ≥ 10⁴ µm² of junction area per ampere of recirculation current, on its own EM budget per §3 (the flyback path carries the same 1 A the switch does, so it needs the same width/via allowance, not a token strap). |
 | Rationale | (a) is rejected not because it performs worse — it is the same junction — but because it makes the recirculation area an *implicit* consequence of a channel width chosen for something else, and because with (c) rejected there is no high-side PMOS in the design for its body diode to belong to. Drawing the junction explicitly costs nothing and makes the current path visible to DRC, to LVS, and to a reader. (c) is rejected for this increment on measured area cost plus two whole subsystems (high-side floating drive, dead time) that this facet's scope excludes; it is the natural revisit if a future increment already carries a high-side drive for other reasons, at which point (b)'s diode becomes that PMOS's body diode and the two options converge. |
 
-### 5.3 Ratified consequences
+### 5.3 Flyback consequences
 
-- At 1 A, the largest forward drop in §5.2's diode sweep is 1.0418 V.
-  With a 5.0 V cell this gives an estimated **6.0418 V at the drain**,
-  below the 6.6 V drain ceiling derived in
-  [proposed DR 0028](decision-records/0028-hv-device-withstand-ledger.md)
-  for the grounded-source 6 V NMOS. If the gate were at 0 V at that
-  instant, the gate-to-drain magnitude would be **41.8 mV above** the
-  6.0 V DC gate-node ceiling of `gate-driver.md` §2.3. The bench sweeps
-  the diode independently. Flyback gate stress remains open until
-  simultaneous gate and drain waveforms establish the peak differential
-  and the duration of any excursion.
+**Pending operator ratification of DR 0028.** At 1 A, §5.2's largest DC
+diode drop is 1.0418 V. At that corner and a 5.0 V cell, the static clamp
+level is **5.0 + 1.0418 = 6.0418 V**. This is a floor for estimating the
+worst-case turn-off peak. The DC sweep omits diode forward recovery and
+the voltage across the recirculation path's parasitic inductance as current
+commutates (L·di/dt). The static level is 0.5582 V below the proposed 6.6 V
+drain ceiling. The margin at the transient peak is unverified. [Proposed DR 0028](decision-records/0028-hv-device-withstand-ledger.md)
+
+**Pending gate-stress exception.** Turn-off drives the gate toward 0 V
+while the inductive load drives the drain up to the clamp. With a grounded
+gate at the static clamp level, the expected gate-to-drain magnitude is
+6.0418 V, **41.8 mV above** the 6.0 V DC gate-node ceiling in
+`gate-driver.md` §2.3. That estimate supplies neither an excursion bound
+nor a waiver. Simultaneous gate and drain waveforms through turn-off must
+establish peak drain voltage, peak |Vgd| and time above 6.0 V for a
+disposition (§6 item 4).
+
+**Ratified consequences of the diode choice (DR 0011)**
+
 - The diode is reverse-biased at the cell voltage whenever the switch is on.
   `diode_pd2nw_06v0`'s model gives `bv` = 10.5 V, so 5.0 V reverse is
   well inside breakdown. Its reverse **leakage** at that bias and 125 °C
@@ -371,9 +380,10 @@ Cited to PDK documentation or the installed PDK, not simulated here:
 2. The §4 UVLO threshold for this facet.
 3. `diode_pd2nw_06v0` reverse leakage at cell-voltage reverse bias and
    125 °C (§5.3), which is an on-state loss term for the channel.
-4. The governing rule for the estimated ~6.1 V clamped drain excursion.
-   Section 5.3 gives DR 0028's proposed drain bound. The actual peak drain
-   voltage and the simultaneous gate-to-drain stress still need verification.
+4. Flyback drain and gate stress (§5.3). DR 0028 proposes the 6.6 V
+   drain comparison. Its adoption awaits ratification. The DC sweep leaves
+   the turn-off drain peak and the magnitude and duration of the expected
+   gate-to-drain excursion open.
 5. Switching loss and the gate-charge budget for a 23–91 mm device driven
    from the cell rail. §2 is a DC on-resistance spec; nothing here bounds
    the turn-on/turn-off transition.
