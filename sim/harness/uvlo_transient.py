@@ -5,13 +5,17 @@ Two execution paths run the same two transient experiments on
 if it simulates the same stimulus at the same resolution over the same
 window. Both read that ``tran`` step and stop from here:
 
-* ``TRIP_STEP_S`` / ``TRIP_STOP_S`` and :func:`trip_tran_args` -- the
-  hysteresis ramp: VDD_DRV's 0 -> 6 -> 0 V triangle, 20 us per edge, run at a
-  10 ns step out to 40 us. The step and the stop are numbers, in seconds
-  (issue #1006), and the function is the one rendering of them as ``tran``
-  arguments: the step in nanoseconds and the stop in microseconds, the stop
-  put later when the ramp a caller hands it outlasts the default window, so
-  the standalone triangle runs through its return to zero;
+* ``TRIP_STEP_S`` / ``TRIP_EDGE_S`` / ``TRIP_STOP_S`` and
+  :func:`trip_tran_args` -- the hysteresis ramp: VDD_DRV's 0 -> 6 -> 0 V
+  triangle, 20 us per edge, run at a 10 ns step out to 40 us. The step, the
+  edge and the stop are numbers, in seconds (issue #1006), and the function
+  is the one rendering of the step and stop as ``tran`` arguments: the step
+  in nanoseconds and the stop in microseconds, the stop put later when a
+  ramp a caller hands it outlasts the default window, so the standalone
+  triangle runs through its return to zero. The edge is the triangle's peak,
+  where the trip request's falling-crossing search starts (``TD``), and
+  half its return to zero (issue #1201: the reference study's slow trip
+  grid hands the shared trip builder a longer edge);
 * ``RESPONSE_STEP_S`` / ``RESPONSE_STOP_S`` and :func:`response_tran_args` --
   the response-time deck runs the 6 -> 1.8 V step at 0.05 ns resolution
   through 2000 ns. Both analysis arguments are rendered in nanoseconds.
@@ -23,8 +27,9 @@ name in its control block, and calls :func:`trip_tran_args` with the end of
 its triangle -- and the ``klt sim`` request side, which carries the command
 as each request's ``analysis`` (``kind`` ``tran``, ``args`` the step and
 stop): the shared trip builder ``harness/klt_uvlo.py`` for the item-5
-``request-trip.json`` and the reference study's four trip requests, which
-call :func:`trip_tran_args` for the default stop, and
+``request-trip.json`` and the reference study's five trip requests, which
+call :func:`trip_tran_args` for the default stop -- the slow-ramp one for
+its own triangle's -- and
 ``uvlo-trip-verification/klt/gen_requests.py`` for its response row.
 
 Until this module the runner typed both commands and the two builders typed
@@ -60,6 +65,14 @@ from __future__ import annotations
 #: in seconds: the 0 -> 6 -> 0 V VDD_DRV triangle (20 us per edge) is run at
 #: 10 ns.
 TRIP_STEP_S: float = 10e-9
+#: The hysteresis ramp's edge, in seconds: the committed trip decks' 0 -> 6
+#: -> 0 V VDD_DRV triangle takes 20 us to reach its peak and as long again
+#: to return to zero. The peak is where the trip request's falling-crossing
+#: search starts (its ``TD``, issue #1201) and twice the edge is the ramp end
+#: the shared trip builder hands :func:`trip_tran_args`, so a trip request
+#: over a slower deck moves both with the one number. The stimulus itself is
+#: each deck's own ``vsup`` card, as below.
+TRIP_EDGE_S: float = 20e-6
 #: The ``tran`` stop of the hysteresis-ramp deck and of every trip request,
 #: in seconds: the default window, which ends at the triangle's return to
 #: zero at 40 us. :func:`trip_tran_args` moves it later for a ramp that

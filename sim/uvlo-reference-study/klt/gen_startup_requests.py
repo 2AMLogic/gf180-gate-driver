@@ -5,7 +5,7 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Sixteen requests: the twelve startup stimuli of the plan committed in
+Seventeen requests: the twelve startup stimuli of the plan committed in
 ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
@@ -35,12 +35,17 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   the 5 V case keeping its own; and since issue #991 every settled row of
   every dead-init run starts at the one DEADINIT_SETTLED_START;
 
-plus the four trip requests of the three earlier studies in this directory
+plus the five trip requests of the studies in this directory
 (request-trip.json, request-bandgap-trip.json,
-request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted by
+request-bandgap-pdk-r-trip.json, the mc0 determinism control and, since
+issue #1201, request-bandgap-pdk-r-trip-slow.json), emitted by
 harness/klt_uvlo.py's trip() per candidate body rather than hand-copied
 (issue #624) -- the same builder ../../uvlo-trip-verification/klt/gen_requests.py
-emits its own request-trip.json with (issue #750).
+emits its own request-trip.json with (issue #750). The slow one is the #555
+candidate's own trip request at the 200 us edge its deck ramps at, the
+startup grid's slow-ramp rate: the same builder at ``edge_s``, so the falling
+search starts at that deck's peak and its window runs to that deck's return
+to zero, and nothing else in the request differs from the 20 us grid's.
 
 Each of the twelve startup requests is written to the file its own deck
 names (issue #1034): body-startup-hold-3v0.spice to
@@ -48,8 +53,9 @@ request-startup-hold-3v0.json, the deck stated once per request, so a
 request cannot keep a name its deck does not give it -- the README's replay
 command names all twelve files, and a 3 V request that ran the 2 V deck
 would run the 2 V stimulus twice and omit the 3 V one with every check
-green. The four trip requests keep their explicit names: two of them share
-one deck, the mc0 control running the #555 candidate's.
+green. The five trip requests keep their explicit names: two of them share
+one deck, the mc0 control running the #555 candidate's, and the slow grid
+its own.
 
 Pass criterion (tied to the ratified windows of decision record 0001
 Decision 4, nothing relaxed): `lockout` must be asserted and OUT unreleased
@@ -389,6 +395,17 @@ def trip_mc0(netlist):
     return req
 
 
+# The slow trip grid's edge (issue #1201): the #555 candidate's trip triangle
+# at 200 us per edge, the rate body-startup-ramp-slow.spice climbs at. The
+# committed gate-2 trips were measured on the 20 us harness ramp, which the
+# study shows is not slow enough for the lockout transition it probes; this
+# is the same triangle, DUT and graded windows at a rate ten times slower,
+# so the two envelopes differ in the ramp rate alone. One number: the deck's
+# vsup card states the stimulus, and the request takes its falling search's
+# start and its window from this, through trip()'s ``edge_s``.
+SLOW_TRIP_EDGE_S = 200e-6
+
+
 def _startup_request_name(body):
     """The file the startup request over ``body`` is written to: the deck's
     own case name (issue #1034), ``body-startup-hold-3v0.spice`` being
@@ -458,17 +475,21 @@ def main():
             process=["tt"], temps=[27.0],
         ),
     ]
-    # The three earlier studies' trip requests (issues #412 / #457 / #555):
-    # the sign-off trip request over each candidate's body, byte-identical
-    # but for the netlist; the mc0 determinism control on the #555 one, which
-    # shares that candidate's deck -- so these four are named here (issue
-    # #1034), not after their decks.
+    # The studies' trip requests (issues #412 / #457 / #555 / #1201): the
+    # sign-off trip request over each candidate's body, byte-identical but
+    # for the netlist; the mc0 determinism control on the #555 one, which
+    # shares that candidate's deck -- so these are named here (issue #1034),
+    # not after their decks -- and the slow-ramp grid on the #555 candidate's
+    # own slow deck, the same request at the 200 us edge.
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
     trips = {
         "request-trip.json": trip(),
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
         "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
         "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
+        "request-bandgap-pdk-r-trip-slow.json": trip(
+            "body-bandgap-pdk-r-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
+        ),
     }
     reqs = {
         _startup_request_name(req["netlist"]): req

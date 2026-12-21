@@ -19,7 +19,10 @@ and #624). Three parts are the same request in both, so neither defines them:
 * :func:`trip` -- the hysteresis-ramp request, crossed at
   ``uvlo_levels.LOCKOUT_LEVEL_V`` (issue #744). The request gets its default
   ``tran`` step and stop from ``uvlo_transient.trip_tran_args``, the same
-  formatter the standalone hysteresis deck uses (issues #768, #1006).
+  formatter the standalone hysteresis deck uses (issues #768, #1006), and
+  the default edge -- the ramp's peak, where its falling-crossing search
+  starts -- from ``uvlo_transient.TRIP_EDGE_S``; a caller's ``edge_s`` moves
+  both with the one number (issue #1201).
   :func:`klt_request.measurement` uses each row's name for both JSON and SPICE
   (issue #1016).
 
@@ -48,6 +51,7 @@ from .klt_request import envelope, measurement, process_entries
 from .uvlo_levels import LOCKOUT_LEVEL_V
 from .uvlo_limits import FALLING_RANGE
 from .uvlo_limits import RISING_RANGE
+from .uvlo_transient import TRIP_EDGE_S
 from .uvlo_transient import trip_tran_args
 
 # The harness's default temperature axis (issue #745), not a re-typed copy:
@@ -111,7 +115,9 @@ def base(
     return req
 
 
-def trip(netlist: str = "body-trip.spice") -> dict[str, Any]:
+def trip(
+    netlist: str = "body-trip.spice", edge_s: float | None = None
+) -> dict[str, Any]:
     """The hysteresis-ramp request over ``netlist``.
 
     VDD_DRV's 0 -> 6 -> 0 V triangle, with ``falling_trip_v`` and
@@ -119,19 +125,29 @@ def trip(netlist: str = "body-trip.spice") -> dict[str, Any]:
     level and ``hysteresis_v`` reported ungraded (Decision 4 gives it a
     typical value only and no worst-case range). The sign-off UVLO DUT by
     default; the reference-study generator passes each earlier candidate's
-    body (issue #624). ``uvlo_transient.trip_tran_args`` renders the default
-    ``tran`` step and stop (issues #768, #1006). The standalone hysteresis
-    deck uses the same step and extends the stop only if its triangle ends
-    after the default window. :func:`klt_request.measurement` uses each row's
-    name for both JSON and SPICE (issue #1016). The hysteresis expression uses
-    the names of the rising and falling trip rows.
+    body (issue #624). ``uvlo_transient.trip_tran_args`` renders the
+    ``tran`` step and stop (issues #768, #1006): the default window for the
+    default ramp, the later stop for one that outlasts it. The standalone
+    hysteresis deck uses the same step and extends the stop only if its
+    triangle ends after the default window. :func:`klt_request.measurement`
+    uses each row's name for both JSON and SPICE (issue #1016). The hysteresis
+    expression uses the names of the rising and falling trip rows.
+
+    ``edge_s`` is the deck's triangle edge, in seconds: the ramp's peak,
+    where the falling-crossing row starts its search (``TD``), and half its
+    return to zero, which ends the window. ``None`` is ``uvlo_transient.TRIP_EDGE_S``, the committed trip
+    decks' 20 us; the study's slow grid passes the 200 us its own deck ramps
+    at (issue #1201), so the request follows its deck's rate from the one
+    number. The deck's ``vsup`` card is the stimulus and stays the deck's
+    own: this only times the request to match it.
     """
+    edge_s = TRIP_EDGE_S if edge_s is None else edge_s
     lvl = f"v(lockout)={LOCKOUT_LEVEL_V:g}"
     meas = [
         measurement(
             FALLING_TRIP_NAME,
-            # lockout rises through the level on the way down, after the 20 us peak
-            f"FIND v(VDD_DRV) WHEN {lvl} RISE=1 TD=20u",
+            # lockout rises through the level on the way down, after the ramp's peak
+            f"FIND v(VDD_DRV) WHEN {lvl} RISE=1 TD={edge_s * 1e6:g}u",
             "V", dict(FALLING_LIMITS), "uvlo",
         ),
         measurement(
@@ -148,4 +164,4 @@ def trip(netlist: str = "body-trip.spice") -> dict[str, Any]:
             "V",
         ),
     ]
-    return base(netlist, {"kind": "tran", "args": trip_tran_args()}, meas)
+    return base(netlist, {"kind": "tran", "args": trip_tran_args(2 * edge_s)}, meas)

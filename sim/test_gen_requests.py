@@ -1262,6 +1262,7 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             "request-bandgap-trip.json": trip,
             "request-bandgap-pdk-r-trip.json": trip,
             "request-bandgap-pdk-r-trip-mc0.json": trip,
+            "request-bandgap-pdk-r-trip-slow.json": trip,
             "request-startup-ramp-slow.json": {"release_v": {"min": falling_min}},
             "request-startup-brownout.json": {"rerelease_v": {"min": falling_min}},
         }
@@ -2067,10 +2068,11 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     """
 
     # The two UVLO generators, relative to sim/, each run in a sandbox whose
-    # ``harness/klt_uvlo.py`` carries the markers; the five requests that
+    # ``harness/klt_uvlo.py`` carries the markers; the six requests that
     # must carry ``trip``'s marker beside ``base``'s -- the sign-off trip
-    # request and the study's four, the mc0 determinism control included;
-    # and where the sandbox wrappers stamp their markers in a request.
+    # request and the study's five, the mc0 determinism control and the
+    # slow-ramp grid included; and where the sandbox wrappers stamp their
+    # markers in a request.
     GENERATORS = (
         "uvlo-trip-verification/klt/gen_requests.py",
         "uvlo-reference-study/klt/gen_startup_requests.py",
@@ -2082,6 +2084,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             "uvlo-reference-study/klt/request-bandgap-trip.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-trip.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-slow.json",
         }
     )
     BASE_MARKER = "_test_shared_base"
@@ -2122,7 +2125,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         one that only reproduces their bytes: mark the builders, and read
         the marks off what each CLI writes.
 
-        The byte comparison holds the twenty committed requests still, and
+        The byte comparison holds the twenty-one committed requests still, and
         the parity comparison below holds the study's trip requests to the
         committed sign-off one -- neither can see whether a CLI reached its
         request through the shared builders or through a builder of its own
@@ -2133,7 +2136,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         import but builds a request elsewhere leaves the marker off, and one
         that reaches the builder through a forwarding function carries it.
         Every written request must carry ``base``'s marker -- ``trip()`` is
-        built on ``base()``, so the five trip requests carry both -- and no
+        built on ``base()``, so the six trip requests carry both -- and no
         other request may carry ``trip``'s.
         """
         base_marker, trip_marker = uuid.uuid4().hex, uuid.uuid4().hex
@@ -2172,19 +2175,22 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     def test_every_committed_trip_request_is_the_signoff_request_over_its_body(
         self,
     ) -> None:
-        """The four ``request-*trip*.json`` beside the startup grid are the
+        """The five ``request-*trip*.json`` beside the startup grid are the
         sign-off trip request, read off the committed documents: the study's
         ``request-trip.json`` is the sign-off ``request-trip.json`` byte for
         byte; the bandgap and PDK-resistor requests, parsed, are that request
-        with their own ``netlist``; and the mc0 determinism control is the
-        PDK-resistor one under its 600 s capacity wait, the README's
-        reproduce command's ``--wait-for-capacity 600``, with the Monte Carlo
-        settings recorded for it -- the README's "Controls" and the committed
-        envelope's ``environment.monte_carlo`` -- typed here rather than read
-        off the generator's wrapper, so an edit to the control and a
-        regeneration cannot agree with each other. The parsed comparisons
-        distinguish JSON booleans from numbers at every depth and accept
-        equivalent numeric spellings such as 0 and 0.0.
+        with their own ``netlist``; the slow-ramp grid (issue #1201) is the
+        PDK-resistor one with its own ``netlist``, its falling search started
+        at the slow deck's 200 us peak and its window run to that triangle's
+        400 us return to zero, nothing else moved; and the mc0 determinism
+        control is the PDK-resistor one under its 600 s capacity wait, the
+        README's reproduce command's ``--wait-for-capacity 600``, with the
+        Monte Carlo settings recorded for it -- the README's "Controls" and
+        the committed envelope's ``environment.monte_carlo`` -- typed here
+        rather than read off the generator's wrapper, so an edit to the
+        control and a regeneration cannot agree with each other. The parsed
+        comparisons distinguish JSON booleans from numbers at every depth and
+        accept equivalent numeric spellings such as 0 and 0.0.
         """
         signoff_bytes = (UVLO_KLT / "request-trip.json").read_bytes()
         self.assertEqual(
@@ -2223,6 +2229,29 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                         "seed_scope": "point",
                         "mismatch_scale": json_number(0),
                     },
+                },
+            )
+        slow = STARTUP_KLT / "request-bandgap-pdk-r-trip-slow.json"
+        with self.subTest(request=slow.name):
+            # The issue's own move: the slow deck's triangle peaks at 200 us
+            # and returns to zero at 400 us, so the falling search starts
+            # there and the window runs to there -- the committed 10 ns step
+            # and every row, limit and corner of the 20 us grid kept.
+            falling = signoff["measurements"][0]
+            self.assertIn(" TD=20u", falling["spice"])
+            self.assertEqual(
+                parse_request(slow.read_text()),
+                {
+                    **signoff,
+                    "netlist": "body-bandgap-pdk-r-trip-slow.spice",
+                    "analysis": {"kind": "tran", "args": "10n 400u"},
+                    "measurements": [
+                        {
+                            **falling,
+                            "spice": falling["spice"].replace(" TD=20u", " TD=200u"),
+                        },
+                        *signoff["measurements"][1:],
+                    ],
                 },
             )
 
@@ -2363,29 +2392,32 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
     ``run_uvlo_trip.py``'s two control blocks, ``harness/klt_uvlo.py``'s
     trip builder -- behind the sign-off trip request and the reference
-    study's four -- and ``klt/gen_requests.py``'s response row all read
-    ``harness/uvlo_transient.py``. The byte comparison holds the requests
-    against their committed bytes and never sees a standalone deck, so a
-    one-sided edit would give local verification and sign-off different time
-    resolutions or end times, and in the trip case split the standalone
-    sweep from five requests at once; this class holds the four places to
-    the shared module from what they render, not from how their source is
-    written.
+    study's five, the slow-ramp grid included -- and ``klt/gen_requests.py``'s
+    response row all read ``harness/uvlo_transient.py``. The byte comparison
+    holds the requests against their committed bytes and never sees a
+    standalone deck, so a one-sided edit would give local verification and
+    sign-off different time resolutions or end times, and in the trip case
+    split the standalone sweep from six requests at once; this class holds
+    the four places to the shared module from what they render, not from how
+    their source is written.
 
     The committed-output check is what stands today: each deck's one ``tran``
-    line and the six requests that restate the two decks carry the shared
-    strings, and no other committed UVLO request does. The behavioural half
-    is what the bytes cannot show -- that each path reads its name at the
-    point of use -- so it moves the shared step sizes (10 ns -> 12 ns,
-    0.05 ns -> 0.08 ns) and reads the command back off both standalone decks
-    and all twenty committed UVLO requests: the two decks and the six requests
-    that restate them move in that one line or field and nowhere else, and the
-    twelve startup and two rail requests keep their bytes. A comment quoting
-    the default command changes no deck or request, and a render site
-    hardcoded to today's value fails one of the two behavioural tests, which
-    do not care how a module imports or documents the command; the overrides
-    are appended to the sandbox copy rather than matched against the literal
-    text of the assignments, so a change of quote style moves nothing.
+    line and the seven requests that restate the two decks carry the shared
+    strings, and no other committed UVLO request does -- the study's
+    slow-ramp trip grid (issue #1201) restates the shared trip step at its
+    own deck's 400 us stop, the same step its 20 us twin carries. The
+    behavioural half is what the bytes cannot show -- that each path reads
+    its name at the point of use -- so it moves the shared step sizes
+    (10 ns -> 12 ns, 0.05 ns -> 0.08 ns) and reads the command back off both
+    standalone decks and all twenty-one committed UVLO requests: the two
+    decks and the seven requests that restate them move in that one line or
+    field and nowhere else, and the twelve startup and two rail requests keep
+    their bytes. A comment quoting the default command changes no deck or
+    request, and a render site hardcoded to today's value fails one of the
+    two behavioural tests, which do not care how a module imports or
+    documents the command; the overrides are appended to the sandbox copy
+    rather than matched against the literal text of the assignments, so a
+    change of quote style moves nothing.
 
     The trip step and stop are the module's ``TRIP_STEP_S`` and
     ``TRIP_STOP_S``, in seconds, and ``trip_tran_args`` is their one
@@ -2393,8 +2425,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     window and the ramp end a caller hands it -- read at the point of use, so
     both entry points follow an edit of either number without the module's
     source being re-run. The step edit moves the number and reads the command
-    back off both decks and all twenty requests as the formatter renders it;
-    a stop edit at 2500 ns moves only the low hold endpoint and the two
+    back off both decks and all twenty-one requests as the formatter renders
+    it; a stop edit at 2500 ns moves only the low hold endpoint and the two
     analysis stops of the response deck and request; the trip stop edit
     moves the hysteresis deck and the trip request together; the ramp ending
     before, at and after the stop is ``UvloStimulusWaveformsHaveOneDefinition``'s.
@@ -2402,14 +2434,19 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     ``_regenerate`` hands ``_regenerate_under_edit`` the two appended steps
     and the requests of that directory which restate a deck; what is read
     back off their documents -- ``analysis`` alone moved, every other field
-    as committed -- and the six-request count across the two generators,
+    as committed -- and the seven-request count across the two generators,
     each in a sandbox of its own, stay this class's.
     """
 
     # Move both step sizes in seconds and keep the default analysis stops.
     PATCHED = {"TRIP_STEP_S": 12e-9, "RESPONSE_STEP_S": 0.08e-9}
-    # What each shared command says under the step edit.
-    EDITED = {"trip": "12n 40u", "response": "0.08n 2000n"}
+    # What each shared command says under the step edit: the trip command,
+    # and the same step at the slow trip deck's own stop (its 200 us edge's
+    # return to zero, issue #1201).
+    EDITED = {"trip": "12n 40u", "trip_slow": "12n 400u", "response": "0.08n 2000n"}
+    # The slow trip deck's triangle end, in seconds (issue #1201): twice the
+    # 200 us edge its vsup card ramps at, the one the committed request runs to.
+    SLOW_TRIP_END_S = 400e-6
     # The response stop edit (#993): 2000 ns -> 2500 ns, with the step sizes
     # as committed.
     MOVED_STOP_S = 2500e-9
@@ -2417,11 +2454,17 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     # The trip stop edit (#1006): 40 us -> 50 us, with the step as committed.
     MOVED_TRIP_STOP_S = 50e-6
     MOVED_TRIP_STOP = "50u"
+    # The trip edge edit (issue #1201): 20 us -> 30 us, the step and the stop
+    # as committed, so the edited triangle's 60 us return to zero outlasts
+    # the default window and moves the stop too.
+    MOVED_TRIP_EDGE_S = 30e-6
     # The standalone decks, by the runner's own tag -- the shared command each
     # control block's one `tran` line carries.
     DECKS = {"hysteresis": "trip", "response": "response"}
     # The two UVLO generators, relative to sim/, and the request files that
-    # restate a standalone deck -- the shared command each carries. Every
+    # restate a standalone deck -- the shared command each carries, keyed by
+    # the tag of the command it restates: the study's slow-ramp trip grid
+    # restates the trip step at its own deck's stop (issue #1201). Every
     # other committed request of theirs is its own experiment: the study's
     # startup analyses and the op drive-rail rows.
     SHARED = {
@@ -2439,6 +2482,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 "request-bandgap-trip.json": "trip",
                 "request-bandgap-pdk-r-trip.json": "trip",
                 "request-bandgap-pdk-r-trip-mc0.json": "trip",
+                "request-bandgap-pdk-r-trip-slow.json": "trip_slow",
             },
         ),
     }
@@ -2460,19 +2504,24 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     def _tran_args(self) -> dict[str, str]:
         return {
             "trip": self.transient.trip_tran_args(),
+            "trip_slow": self.transient.trip_tran_args(self.SLOW_TRIP_END_S),
             "response": self.transient.response_tran_args(),
         }
 
     def test_committed_bytes_carry_the_shared_arguments(self) -> None:
-        """What stands today: each deck's one ``tran`` line and the six
+        """What stands today: each deck's one ``tran`` line and the seven
         requests that restate the two decks carry the shared commands -- the
         trip one ``10n 40u``, the formatter's rendering of the committed step
-        and stop -- no other committed UVLO request does, and the response
-        source card holds its low level to the stop that deck's ``tran`` line
-        names -- the shared stop in nanoseconds there, in seconds on the
-        card."""
+        and stop, and the slow-ramp trip grid the same step at its own deck's
+        ``400u`` stop -- no other committed UVLO request does, and the
+        response source card holds its low level to the stop that deck's
+        ``tran`` line names -- the shared stop in nanoseconds there, in
+        seconds on the card."""
         shared = self._tran_args()
-        self.assertEqual(shared, {"trip": "10n 40u", "response": "0.05n 2000n"})
+        self.assertEqual(
+            shared,
+            {"trip": "10n 40u", "trip_slow": "10n 400u", "response": "0.05n 2000n"},
+        )
         decks = self._decks()
         for tag, key in self.DECKS.items():
             self.assertEqual(decks[tag].count(f"tran {shared[key]}\n"), 1, tag)
@@ -2505,7 +2554,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                     self.assertEqual(
                         request["analysis"], {"kind": "tran", "args": shared[files[name]]}
                     )
-        self.assertEqual(restating, 6)
+        self.assertEqual(restating, 7)
 
     def test_a_shared_step_size_edit_moves_both_standalone_decks(self) -> None:
         """Each deck changes only its ``tran`` step when rendered again."""
@@ -2619,15 +2668,78 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 self.assertEqual({**regenerated, "analysis": committed["analysis"]}, committed)
         return len(documents)
 
-    def test_a_shared_step_size_edit_moves_the_six_restatement_requests_only(self) -> None:
-        """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the five trip
-        and one response requests move in ``analysis.args`` alone, and the
-        other fourteen -- the study's twelve startup analyses and the two
-        drive-rail rows -- keep their committed bytes."""
+    def test_a_shared_step_size_edit_moves_the_seven_restatement_requests_only(
+        self,
+    ) -> None:
+        """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the six trip
+        and one response requests move in ``analysis.args`` alone -- the
+        study's slow-ramp grid to ``12n 400u``, its own stop -- and the other
+        fourteen -- the study's twelve startup analyses and the two drive-rail
+        rows -- keep their committed bytes."""
         restating = 0
         for directory, (script, _) in self.SHARED.items():
             restating += self._regenerate(directory, script)
-        self.assertEqual(restating, 6)
+        self.assertEqual(restating, 7)
+
+    def test_a_shared_edge_edit_moves_the_default_trips_search_and_window(self) -> None:
+        """``TRIP_EDGE_S`` starts the falling-crossing search and, doubled,
+        ends the window (issue #1201): both UVLO generators, regenerated once
+        with the sandbox module's edge at 30 us -- each of the five default
+        trip requests (the sign-off one and the study's four) moves in
+        ``analysis`` to ``10n 60u``, the edited edge's return to zero
+        outlasting the 40 us stop, and in the falling row's ``TD`` to
+        ``30u``, and nothing else in it does; the slow-ramp grid, whose edge
+        is its generator's own 200 us, keeps its committed bytes with the
+        response, rail and startup requests.
+
+        The parity off the committed slow request holds its two timings to
+        the sign-off request's; this is the proof, which the bytes cannot
+        show, that they are one number on the default path as well."""
+        for directory, (script, files) in self.SHARED.items():
+            default_trips = tuple(name for name, tag in files.items() if tag == "trip")
+            documents = _regenerate_under_edit(
+                self,
+                f"{directory}/{script}",
+                directory,
+                self._append_edge,
+                default_trips,
+            )
+            for name, (before, after) in documents.items():
+                with self.subTest(request=f"{directory}/{name}"):
+                    self.assertEqual(
+                        after["analysis"], {"kind": "tran", "args": "10n 60u"}
+                    )
+                    falling, *rest = before["measurements"]
+                    self.assertIn(" TD=20u", falling["spice"])
+                    self.assertEqual(
+                        after["measurements"],
+                        [
+                            {
+                                **falling,
+                                "spice": falling["spice"].replace(
+                                    " TD=20u", f" TD={self.MOVED_TRIP_EDGE_S * 1e6:g}u"
+                                ),
+                            },
+                            *rest,
+                        ],
+                    )
+                    self.assertEqual(
+                        {
+                            **after,
+                            "analysis": before["analysis"],
+                            "measurements": before["measurements"],
+                        },
+                        before,
+                    )
+
+    def _append_edge(self, tmp: pathlib.Path) -> None:
+        """The edge edit, appended to the sandbox's ``harness/uvlo_transient.py``
+        the way the step edit is: the builder reads the edge off its module
+        when it runs."""
+        shared = tmp / "harness" / "uvlo_transient.py"
+        shared.write_text(
+            shared.read_text() + f"\nTRIP_EDGE_S = {self.MOVED_TRIP_EDGE_S!r}\n"
+        )
 
 
 class UvloBuildersReturnFreshContainers(unittest.TestCase):
@@ -2903,7 +3015,7 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
 
     def test_a_shared_step_edit_moves_the_pair_alone(self) -> None:
         """The generator, run once under the pair's step at 5 ns: the case
-        and the control move in ``analysis`` alone, and the other fourteen
+        and the control move in ``analysis`` alone, and the other fifteen
         requests keep their committed bytes.
 
         The step is overridden alone. The pair's stop, which ends its
@@ -2915,7 +3027,7 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
         the sandbox launcher's one run is the edited one and every request
         read back was written by it: appended below the guard with a second
         ``main()``, it would run after the normal entry point had already
-        written all sixteen requests, and a request the edited run dropped
+        written all seventeen requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
         run's file."""
         install_step = _install_above_entry_point(
@@ -2983,14 +3095,14 @@ class StartupRampsShareOneStop(unittest.TestCase):
     ) -> None:
         """The generator, run once with the slow ramp's one stop at
         260 us: its transient stop and both settled rows move together and
-        nothing else in it does; the other fifteen requests keep their
+        nothing else in it does; the other sixteen requests keep their
         committed bytes.
 
         The override is installed above the script's entry-point guard, so
         the sandbox launcher's one run is the edited one and every request
         read back was written by it: appended below the guard with a second
         ``main()``, it would run after the normal entry point had already
-        written all sixteen requests, and a request the edited run dropped
+        written all seventeen requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
         run's file."""
         stretch_stop = _install_above_entry_point(
@@ -3114,7 +3226,7 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
         """The generator, run once with the hold window's end at 100 us:
         both hold cards move in ``TO=`` alone, the re-release and settled
         rows keep their committed bytes, nothing else in the request does;
-        the other fifteen requests keep their committed bytes.
+        the other sixteen requests keep their committed bytes.
 
         The window is a local of ``brownout()``, so there is no module name
         to rebind the way the step and stop edits do: the edit is applied by
@@ -3292,13 +3404,13 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
         """The generator, run once with the brown-out's one stop at 175 us:
         its transient stop and the recovery row move together, the hold
         probes and the re-release crossing keep their rows, and the other
-        fifteen requests keep their bytes.
+        sixteen requests keep their bytes.
 
         The override is installed above the script's entry-point guard, so
         the sandbox launcher's one run is the edited one and every request
         read back was written by it: appended below the guard with a second
         ``main()``, it would run after the normal entry point had already
-        written all sixteen requests, and a request the edited run dropped
+        written all seventeen requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
         run's file."""
         shorten_stop = _install_above_entry_point(
@@ -3593,7 +3705,7 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
     def test_every_row_is_labelled_by_its_own_name(self) -> None:
         """Off the committed files: the twelve startup requests each carry
         rows, and every one of them opens ``.meas tran`` with its own
-        ``name``. The four trip requests are ``harness/klt_uvlo.py``'s
+        ``name``. The five trip requests are ``harness/klt_uvlo.py``'s
         ``trip()`` and are read by
         ``UvloTripAndResponseMeasurementsCarryOneName``, not here."""
         requests = _tracked_startup_requests()
@@ -3822,15 +3934,17 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     STUDY = "uvlo-reference-study/klt"
     TRIP_GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
     STARTUP_GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    # The five requests ``harness/klt_uvlo.py``'s ``trip()`` builds, the mc0
-    # control included: the sign-off generator's one, and the study's four
-    # that the study generator writes beside its twelve startup requests.
+    # The six requests ``harness/klt_uvlo.py``'s ``trip()`` builds, the mc0
+    # control and the slow-ramp grid included: the sign-off generator's one,
+    # and the study's five that the study generator writes beside its twelve
+    # startup requests.
     SIGNOFF_TRIP = "uvlo-trip-verification/klt/request-trip.json"
     STUDY_TRIPS = (
         "uvlo-reference-study/klt/request-trip.json",
         "uvlo-reference-study/klt/request-bandgap-trip.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-trip.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-slow.json",
     )
     TRIP_REQUESTS = frozenset((SIGNOFF_TRIP, *STUDY_TRIPS))
     RESPONSE_REQUEST = "uvlo-trip-verification/klt/request-response.json"
@@ -3854,7 +3968,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     RESPONSE_PATCHED = "out_low_s"
 
     def test_every_row_is_labelled_by_its_own_name(self) -> None:
-        """Off the committed files: the five trip requests and the response
+        """Off the committed files: the six trip requests and the response
         request each carry rows, and every one of them opens ``.meas tran``
         with its own ``name``; each trip request's hysteresis row reads the
         two other rows of its own request by name."""
@@ -3885,7 +3999,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         carry the ``t_alive`` row -- the 1 ns ramp and the three dead-init
         runs -- the JSON name and the ``.meas`` label move together, the
         row's unit and ``on_unreached`` and everything else in the request
-        stay as committed; in each of the study's four trip requests the
+        stay as committed; in each of the study's five trip requests the
         JSON name, the ``.meas`` label and the hysteresis operand move
         together, the old name is gone from the request and nothing else in
         it changes; the other eight requests keep their committed bytes.
@@ -4054,9 +4168,10 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
     leave ``request-startup-hold-3v0.json`` on the 2 V stimulus with every
     test green, while the README's replay command names all twelve files and
     the study reports the two decks as separate rows: the batch would have
-    run the 2 V stimulus twice and omitted the 3 V one. The four trip
+    run the 2 V stimulus twice and omitted the 3 V one. The five trip
     requests keep their explicit names: the mc0 control shares the
-    PDK-resistor candidate's deck by design.
+    PDK-resistor candidate's deck by design, and the slow-ramp grid has its
+    own deck (issue #1201).
 
     The parity off the committed requests, which survives a deliberate
     re-pin, and the substitution in a sandbox, which the bytes cannot show.
@@ -4096,7 +4211,7 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         states that deck: ``request-startup-hold-3v0.json`` is not written,
         which the file-set comparison of
         ``GeneratorsReproduceCommittedRequests`` reports as committed but no
-        longer written, and the fifteen requests it does write are the
+        longer written, and the sixteen requests it does write are the
         other committed ones, byte for byte. On the two typed copies the
         same edit left the 3 V request keeping its name on the 2 V deck."""
         occurrences = []
