@@ -2,8 +2,8 @@
 
 Schematic-level studies of the UVLO reference named in decision record 0018
 ("Why no design fix is undertaken here"), on one harness and one set of ratified
-bounds. Evidence only: `design/`, `layout/`, `verification/signoff/` and
-`spec/gate-driver.md` are untouched by both studies.
+bounds. Both studies retain the design in `design/`, the layout in `layout/`
+and the limits in `spec/gate-driver.md`.
 
 Two candidates have been measured, both against the DR-0018 baseline:
 
@@ -12,6 +12,7 @@ Two candidates have been measured, both against the DR-0018 baseline:
 | 3-diode stack | #412 (record 0023) | 3 diode-connected `nfet_06v0` in series: `N x Vgs` | **negative** — 2 of 15 corners, spread unchanged |
 | `Vbe`/`dVbe` core | #457 (this study) | substrate PNPs `pnp_05p00x05p00`: junction `Vbe` + PTAT `dVbe` | **positive** — 15 of 15 corners, falling-trip spread 91 mV |
 | same, adoption gates 3 + 4 | #556 (this study) | — | **gate 3 satisfied** (startup grid 165/165 units pass, `MKICK`-deleted control detected as failing); **gate 4 costed** (the 50 MOhm `Rfb` dominates; high-sheet flavour proposal below) |
+| same, lockout response time | #1202 (this study, record 0030) | — | ideal-resistor candidate **passes 15 of 15** (58-161 ns against the ratified 500 ns); PDK-resistor variant **fails the three `ss` corners** (547-560 ns) — the divider tap sets the delay; recorded as a condition on adoption |
 
 Read the two sections below in that order; the second is the follow-up record
 0023's Consequences section asks for ("a reference with weaker
@@ -26,9 +27,11 @@ process/temperature dependence").
 | `klt/request-trip.json`, `klt/body-trip.spice` | #412 trip request/body. |
 | `klt/request-bandgap-trip.json`, `klt/body-bandgap-trip.spice` | #457 trip request/body. Copies of the #412 pair; only the `netlist` key and the DUT `.include` differ. |
 | `klt/request-bandgap-pdk-r-trip.json`, `klt/body-bandgap-pdk-r-trip.spice` | #555 gate-2 trip request/body. Copies of the #457 pair; only the `netlist` key and the DUT `.include` differ. |
+| `klt/request-bandgap-response.json`, `klt/body-bandgap-response.spice` | #1202 response request/body for the #457 candidate. The request is the sign-off `request-response.json` plus five appended rows; the body is the sign-off `body-response.spice` with only the DUT `.include` changed. |
+| `klt/request-bandgap-pdk-r-response.json`, `klt/body-bandgap-pdk-r-response.spice` | #1202 response request/body for the #555 PDK-resistor variant. Same as the pair above; only the `netlist` key and the DUT `.include` differ. |
 | `klt/campaign-bandgap-pdk-r.json` | #555 gate-1 `klt yield-campaign` spec (seeded mismatch campaign + negative control). |
 | `klt/request-bandgap-pdk-r-trip-mc0.json` | #555 determinism-control request (`mismatch_scale: 0`). |
-| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_uvlo.py` (the issue #441 pattern — no third copy of the scaffolding; since #750 the UVLO corner envelope both generators build on, imported directly), and since #624 the four trip requests above too — each one that module's `trip()` over the candidate's body, the same builder `uvlo-trip-verification/klt/gen_requests.py` emits its own `request-trip.json` with, imported rather than re-typed or loaded by path; the #1214 device-budget and mirror requests share an instrumented trip body. The self-test in `sim/test_gen_requests.py` pins all eighteen requests. |
+| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_uvlo.py` (the issue #441 pattern — no third copy of the scaffolding; since #750 the UVLO corner envelope both generators build on, imported directly), and since #624 the four trip requests above too — each one that module's `trip()` over the candidate's body, the same builder `uvlo-trip-verification/klt/gen_requests.py` emits its own `request-trip.json` with, imported rather than re-typed or loaded by path; the #1214 device-budget and mirror requests share an instrumented trip body; and since #1202 the two response requests, each that module's `response()` (the builder the sign-off `request-response.json` is emitted with) plus the appended rows. The self-test in `sim/test_gen_requests.py` pins all twenty requests byte-for-byte. |
 | `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). |
 | `klt/design.ngspice` | DR-0018 PDK globals, shared unchanged by all four studies. |
 | `envelopes/20261106-453297f-klt-sim-uvlo-stacked-ref-trip.json` | #412 committed `klt sim` report (batch backend, 3 shards). |
@@ -39,6 +42,9 @@ process/temperature dependence").
 | `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc-control.json` | #555 known-bad control campaign `klt sim` report (`mismatch_scale: 2.5`). |
 | `envelopes/20261120-e1cfcba-klt-yield-uvlo-bandgap-pdk-r-mc.json` | #555 `klt yield` report over the nominal + control campaigns. |
 | `envelopes/20261121-0160c0d-klt-sim-uvlo-bandgap-startup.json` (+ `20261121-0160c0d-uvlo-bandgap-startup/`) | #556 gate-3 committed `klt sim --batch-set` evidence: one aggregate envelope over twelve member reports (batch backend, 12 jobs, all done exit 0 — the negative-control member's job exit 3 is its graded FAIL, by design). |
+| `envelopes/20261221-59d082a-klt-sim-uvlo-baseline-response-control.json` | #1202 control: the sign-off `request-response.json` re-run on the present UVLO (batch backend, 3 shards). |
+| `envelopes/20261221-59d082a-klt-sim-uvlo-bandgap-response.json` | #1202 committed `klt sim` report, #457 candidate (batch backend, 3 shards). |
+| `envelopes/20261221-59d082a-klt-sim-uvlo-bandgap-pdk-r-response.json` | #1202 committed `klt sim` report, #555 PDK-resistor variant (batch backend, 3 shards; one shard's exit 3 is the graded FAIL of the `ss` corners). |
 
 Both requests carry the same ramp (`tran 10n 40u`, a 0 -> 6 V -> 0 V triangle at
 20 us per edge), the same 5 process x 3 temperature points, and the same
@@ -1236,7 +1242,7 @@ grid has not been re-run with `Rfb` and `Rdet` drawn as the 1k device
 
 ```bash
 cd sim/uvlo-reference-study/klt
-python3 gen_startup_requests.py        # regenerates the twelve requests, plus the four trip requests
+python3 gen_startup_requests.py        # regenerates the twelve requests, plus the four trip and two response requests
 klt sim --backend batch --wait-for-capacity 600 --max-in-flight 4 \
   --batch-set request-startup-ramp-slow.json request-startup-ramp-harness.json \
   request-startup-ramp-fast.json request-startup-ramp-vfast.json \
@@ -1257,3 +1263,224 @@ envelope's `status: fail` is the negative-control member's graded FAIL — the
 designed outcome; every `MKICK`-present member reports `pass`. The gate-4
 tables re-derive from the PDK GDS, `klt gen mos_array`, and the committed
 layout provenance as cited inline.
+
+---
+
+# Lockout response time (issue #1202)
+
+Decision record 0001 Decision 5 ratifies a lockout response under 500 ns, from
+the rail crossing the falling threshold to `OUT` reaching its low state. The
+present UVLO meets it at 107-238 ns over the 15 corners
+(`sim/uvlo-trip-verification/`). Neither candidate above had been measured on
+it: every trip grid in this study ramps the rail at 20 us per edge, which
+cannot show a response time. This section runs the sign-off response request
+on the ideal-resistor candidate and on the PDK-resistor variant, with the
+present UVLO re-run as the control. The outcome is recorded in decision record
+`spec/decision-records/0030-uvlo-vbe-reference-response-time.md`.
+
+**Result.** The ideal-resistor candidate passes at 15 of 15 corners, 58-161 ns,
+faster than the present UVLO at every corner. The PDK-resistor variant passes
+12 corners and **fails the three `ss` corners at 547-560 ns**. The divider tap
+sets that delay, not the comparator bias: the tap alone takes 257-387 ns to
+fall through the reference, 69-78 % of the response. Response time is
+therefore recorded as a fifth condition on adoption. The 500 ns target is
+unchanged.
+
+## The request
+
+`request-bandgap-response.json` and `request-bandgap-pdk-r-response.json` are
+`sim/harness/klt_uvlo.py`'s `response()`, the builder the sign-off generator
+emits `request-response.json` with, over a body that differs from the sign-off
+`body-response.spice` in the DUT `.include` line and a four-line comment
+header. The step (6.0 V to 1.8 V in 1 ns, starting at 500 ns), the load
+(`rpu` 100k, `cload` 6 fF), the analysis (`tran 0.05n 2000n`), the 15 corners
+and the graded row are the sign-off request's own: `response_s`, from
+`VDD_DRV` falling through 3.6 V to `OUT` falling through 0.5 V, limit 500 ns.
+
+The candidates' requests append five rows. They add `.meas` cards only; the
+stimulus, options and timestep are untouched.
+
+| Row | Measures | Limit |
+|---|---|---|
+| `start_lockout_max` | highest `lockout` over 0-500 ns, before the step | <= 1.5 V (graded) |
+| `start_out_min` | lowest `OUT` over the same window | reported |
+| `end_out_max` | highest `OUT` over the last 100 ns (1900-2000 ns) | <= 0.5 V (graded) |
+| `end_lockout_min` | lowest `lockout` over the same window | reported |
+| `tap_cross_s` | from the same 3.6 V trigger to the divider tap `ndiv` falling through the reference `nvref`, the comparator's two inputs crossing | reported |
+
+The 1.5 V and 0.5 V levels are the harness's `LOCKOUT_LEVEL_V` and `OUT_LOW_V`
+(`sim/harness/uvlo_levels.py`), the same literals the trip and startup
+requests grade on.
+
+## Result (15 corners)
+
+`response_s` in ns, graded against 500 ns.
+
+| Corner | Present UVLO (control) | Ideal-resistor candidate | PDK-resistor variant | PDK-resistor margin to 500 ns |
+|---|---|---|---|---|
+| `tt/-40C` | 165.0 | 92.0 | 430.9 | +69.1 |
+| `tt/27C` | 154.6 | 90.8 | 435.7 | +64.3 |
+| `tt/125C` | 141.2 | 88.3 | 441.5 | +58.5 |
+| `ff/-40C` | 122.0 | 60.2 | 333.1 | +166.9 |
+| `ff/27C` | 113.3 | 59.6 | 336.3 | +163.7 |
+| `ff/125C` | 106.6 | 58.4 | 340.2 | +159.8 |
+| `ss/-40C` | 237.7 | 161.5 | **546.8** | **-46.8 (FAIL)** |
+| `ss/27C` | 225.4 | 156.8 | **553.6** | **-53.6 (FAIL)** |
+| `ss/125C` | 206.1 | 147.0 | **559.7** | **-59.7 (FAIL)** |
+| `fs/-40C` | 171.8 | 106.4 | 466.4 | +33.6 |
+| `fs/27C` | 162.2 | 106.3 | 470.6 | +29.4 |
+| `fs/125C` | 150.6 | 104.3 | 471.7 | +28.3 |
+| `sf/-40C` | 161.6 | 87.0 | 413.6 | +86.4 |
+| `sf/27C` | 150.7 | 84.1 | 417.8 | +82.2 |
+| `sf/125C` | 136.7 | 80.0 | 425.1 | +74.9 |
+| **range** | 106.6-237.7 | 58.4-161.5 | 333.1-559.7 | |
+
+- **Control.** The present UVLO reproduces the committed sign-off envelope
+  (`sim/uvlo-trip-verification/klt/envelopes/20261028-d7a2b69-klt-sim-uvlo-response.json`,
+  107-238 ns). 14 of the 15 corners are identical to the last printed digit;
+  `sf/-40C` differs in the eleventh significant digit (161.55421022 ns
+  committed, 161.55421023 ns here). The committed envelope ran on ngspice 46
+  and this one on ngspice 47, over the same staged netlist (SHA-256
+  `3f76c8d9…`).
+- **Start and end state.** Both candidates start released and end locked out
+  at every corner. Before the step `lockout` stays below 37 nV and `OUT` above
+  5.83 V (lowest at `ff/125C`); over the last 100 ns `OUT` stays below 22 uV
+  and `lockout` above 1.79999 V. All 60 graded state rows pass, including at
+  the three corners where the PDK-resistor variant's response row fails: those
+  three are late lockouts, not missed ones.
+- **Ideal-resistor candidate.** 0.49-0.71x the present UVLO's response at the
+  same corner.
+- **PDK-resistor variant.** 273-413 ns slower than the ideal-resistor
+  candidate at the same corner. Its smallest passing margin is 28 ns
+  (`fs/125C`).
+
+## What sets the delay
+
+`tap_cross_s` splits each response at the comparator's inputs: the time for
+the divider tap to fall through the reference, and the remainder (comparator,
+buffer, and `MPD` pulling `OUT` to 0.5 V). In ns:
+
+| Corner | PDK-resistor: tap | PDK-resistor: remainder | Ideal-resistor: tap | Ideal-resistor: remainder |
+|---|---|---|---|---|
+| `tt/-40C` | 325.6 | 105.3 | 2.8 | 89.2 |
+| `tt/27C` | 322.9 | 112.8 | 2.7 | 88.1 |
+| `tt/125C` | 324.7 | 116.8 | 2.6 | 85.7 |
+| `ff/-40C` | 259.3 | 73.8 | 2.4 | 57.8 |
+| `ff/27C` | 257.0 | 79.3 | 2.4 | 57.2 |
+| `ff/125C` | 258.6 | 81.7 | 2.3 | 56.1 |
+| `ss/-40C` | 387.3 | 159.6 | 3.6 | 157.9 |
+| `ss/27C` | 384.3 | 169.3 | 3.2 | 153.7 |
+| `ss/125C` | 386.1 | 173.6 | 2.9 | 144.1 |
+| `fs/-40C` | 326.2 | 140.1 | 2.4 | 104.0 |
+| `fs/27C` | 323.5 | 147.1 | 2.4 | 103.9 |
+| `fs/125C` | 325.9 | 145.9 | 2.3 | 102.0 |
+| `sf/-40C` | 324.2 | 89.5 | 3.4 | 83.5 |
+| `sf/27C` | 321.9 | 95.9 | 3.1 | 81.0 |
+| `sf/125C` | 324.1 | 100.9 | 2.9 | 77.1 |
+| **range** | 257.0-387.3 | 73.8-173.6 | 2.3-3.6 | 56.1-157.9 |
+
+- **The tap is the delay.** In the PDK-resistor variant the tap takes
+  257-387 ns, 69-78 % of the response. In the ideal-resistor candidate the
+  same crossing takes 2.3-3.6 ns.
+- **It follows the resistor section and little else.** 257-259 ns at `ff`
+  (`res_ff`), 322-326 ns at `tt`, `fs` and `sf` (all three select
+  `res_typical`), 384-387 ns at `ss` (`res_ss`): about -20 % and +20 %, the
+  poly sheet spread. Across temperature and the MOS corners it moves by under
+  5 ns.
+- **The comparator bias is not the limit.** Everything after the tap crossing
+  takes 74-174 ns in the PDK-resistor variant against 56-158 ns in the
+  ideal-resistor candidate, 2-44 ns more at the same corner. The comparator
+  tail is biased from the core's `nib` node in both netlists, and with that
+  bias the ideal-resistor candidate is faster than the present UVLO at every
+  corner.
+- **Where the capacitance is.** The PDK model gives each poly resistor two
+  `fox_sub` capacitors to its substrate terminal, one at each end, each for
+  half the device's poly area at 8.85e-5 F/m2. On `ndiv` that is 109 fF from
+  `R1`, 51 fF from `R2` and 1012 fF from `Rfb`: 1.17 pF on a divider source
+  resistance `R1 || R2` of 306 kOhm, a time constant of about 0.36 us at
+  `res_typical`. This is arithmetic on the model at the variant's
+  `r_width=1u` geometry (24.0 mm for `Rfb`), not a separate measurement.
+
+## Two single-corner probes (not fleet evidence)
+
+Two local probes at the worst corner, `ss/125C` (`klt sim --backend local`,
+one corner each, not committed), changed only the `XRfb` line of the
+PDK-resistor variant:
+
+| `Rfb` at `ss/125C` | `response_s` | `tap_cross_s` |
+|---|---|---|
+| one `ppolyf_u_2k_6p0`, `r_length=23951.412u` (the committed variant, fleet value) | 559.7 ns | 386.1 ns |
+| ideal `Rfb uvlo_ok ndiv 50000k` | 206.8 ns | 59.2 ns |
+| 32 series `ppolyf_u_2k_6p0` segments, `r_length=748.30105u` each (same total body length and total model capacitance) | 241.3 ns | 80.8 ns |
+
+So the over-limit response comes from the feedback resistor's capacitance as
+the model lumps it: half of the 2.0 pF of a 24 mm resistor sits directly on
+the tap. Netlisted as a chain, most of that capacitance is behind the
+resistor's own megaohms and the tap does not see it on this time scale. A
+drawn 24 mm resistor is a chain of short units (the layout generator folds at
+80 um), so the single-device netlist is probably the pessimistic one. That is
+one corner per probe on one host. The 15-corner evidence above covers the
+single-device netlist only, and a segmented variant has not been run on the
+grid.
+
+## Limits of this result
+
+- Schematic only, `sw_stat_global=0` and `sw_stat_mismatch=0`, like every grid
+  in this study. No layout and no extraction.
+- `fs` and `sf` select `res_typical` and `bjt_typical` (the inherited #412
+  corners block), so resistor spread is exercised at 9 of the 15 points.
+- The PDK-resistor result holds for that variant's geometry and its
+  one-device-per-resistor netlist. The model capacitance on the tap scales
+  with drawn poly area; the gate-4 proposal's 0.42 um width would draw `Rfb`
+  at about a fifth of the area measured here. That geometry is not measured.
+- The ideal-resistor candidate's 58-161 ns has no resistor capacitance in it.
+  It is a floor for an implementation of this candidate, not a prediction.
+
+## Reading
+
+Response time is a condition on adoption beside record 0024's four gates: the
+netlist that is adopted, with its resistors as real devices in the form they
+will be drawn, must pass the graded response request at all 15 corners. The
+ideal-resistor pass does not discharge it, and the PDK-resistor variant as
+netlisted for gate 2 does not meet it. The ratified target remains 500 ns
+(record 0001, Decision 5). We re-attested T1 item 10 (repo hygiene) for the
+edit to `sim/harness/README.md`. All sign-off items keep their previous grades.
+
+## Reproduce (response time)
+
+```bash
+cd sim/uvlo-reference-study/klt
+python3 gen_startup_requests.py        # regenerates the two response requests with the other sixteen
+klt sim --backend batch --hosts 3 --portable-paths \
+  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-response.json \
+  --format json request-bandgap-response.json
+klt sim --backend batch --hosts 3 --portable-paths \
+  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-response.json \
+  --format json request-bandgap-pdk-r-response.json     # exits 3: the graded FAIL at ss
+# control: the sign-off request, unchanged, on the present UVLO
+cd ../../uvlo-trip-verification/klt
+klt sim --backend batch --hosts 3 --portable-paths \
+  --report-out ../../uvlo-reference-study/envelopes/<date>-<sha>-klt-sim-uvlo-baseline-response-control.json \
+  --format json request-response.json
+```
+
+All three requests carry `batch.capacity_wait_s: 1800`, which the fleet
+honoured as the capacity wait (`capacity_wait.source: request` in each
+envelope; none of the nine jobs had to wait).
+
+The committed envelopes were produced with klt `0.10.10.dev246+gee6e74a21e78`
+against runner `0.10.0` (`runner_compatibility: match`), ngspice `47`, PDK
+`gf180mcuD` / `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`
+(`models_lib_sha256 f6f4a96e…`), on three `m6i.4xlarge` spot shards each. Job
+ids under `environment.remote.fleet`: control `klt-sim-6f8fa684c3b7`,
+`klt-sim-ccd19df77d31`, `klt-sim-47c35314de4d`; ideal-resistor candidate
+`klt-sim-eaddf90a9f64`, `klt-sim-2f54c7257ee6`, `klt-sim-e71e22dbc340`;
+PDK-resistor variant `klt-sim-fa75e081dc1f`, `klt-sim-e229a6d78204`,
+`klt-sim-2692c1d39f4a`. Eight are `state=done exit_code=0`;
+`klt-sim-e229a6d78204` is `state=failed exit_code=3`, which is the graded FAIL
+of the three `ss` corners it carried, not a run error (0 errored corners).
+Each envelope carries one `batch_ngspice_init_unverified` warning (the workers
+report the requested `ngspice_init` contents but not that ngspice applied
+them); the two candidates' envelopes also carry `dc_homotopy_recovery` info
+diagnostics on 6 and 8 corners (the operating point was found by stepping),
+and the control carries none.
