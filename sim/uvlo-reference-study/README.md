@@ -26,6 +26,7 @@ process/temperature dependence").
 | `klt/request-trip.json`, `klt/body-trip.spice` | #412 trip request/body. |
 | `klt/request-bandgap-trip.json`, `klt/body-bandgap-trip.spice` | #457 trip request/body. Copies of the #412 pair; only the `netlist` key and the DUT `.include` differ. |
 | `klt/request-bandgap-pdk-r-trip.json`, `klt/body-bandgap-pdk-r-trip.spice` | #555 gate-2 trip request/body. Copies of the #457 pair; only the `netlist` key and the DUT `.include` differ. |
+| `klt/request-bandgap-pdk-r-trip-slow.json`, `klt/body-bandgap-pdk-r-trip-slow.spice` | #1201 slow-ramp trip request/body: the #555 pair with the triangle at 200 us per edge. The request is the shared `trip()` at that edge — only the `netlist` key, the transient stop (`10n 400u`) and the falling search's `TD=200u` differ from the #555 request's. |
 | `klt/campaign-bandgap-pdk-r.json` | #555 gate-1 `klt yield-campaign` spec (seeded mismatch campaign + negative control). |
 | `klt/request-bandgap-pdk-r-trip-mc0.json` | #555 determinism-control request (`mismatch_scale: 0`). |
 | `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_uvlo.py` (the issue #441 pattern — no third copy of the scaffolding; since #750 the UVLO corner envelope both generators build on, imported directly), and since #624 the four trip requests above too — each one that module's `trip()` over the candidate's body, the same builder `uvlo-trip-verification/klt/gen_requests.py` emits its own `request-trip.json` with, imported rather than re-typed or loaded by path — and since #1201 the slow-ramp trip request below, the same `trip()` at its deck's 200 µs edge; all seventeen pinned byte-for-byte by `sim/test_gen_requests.py`. |
@@ -39,6 +40,7 @@ process/temperature dependence").
 | `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc-control.json` | #555 known-bad control campaign `klt sim` report (`mismatch_scale: 2.5`). |
 | `envelopes/20261120-e1cfcba-klt-yield-uvlo-bandgap-pdk-r-mc.json` | #555 `klt yield` report over the nominal + control campaigns. |
 | `envelopes/20261121-0160c0d-klt-sim-uvlo-bandgap-startup.json` (+ `20261121-0160c0d-uvlo-bandgap-startup/`) | #556 gate-3 committed `klt sim --batch-set` evidence: one aggregate envelope over twelve member reports (batch backend, 12 jobs, all done exit 0 — the negative-control member's job exit 3 is its graded FAIL, by design). |
+| `envelopes/20261221-2bb4316-klt-sim-uvlo-bandgap-pdk-r-trip-ramp-rates.json` (+ `20261221-2bb4316-uvlo-bandgap-pdk-r-trip-ramp-rates/`) | #1201 committed `klt sim --batch-set` evidence: one aggregate envelope over two member reports, the #555 candidate's 15-corner trip grid at the 20 us harness ramp (re-run) and at 200 us per edge (batch backend, 2 jobs, both done exit 0). |
 
 Both requests carry the same ramp (`tran 10n 40u`, a 0 -> 6 V -> 0 V triangle at
 20 us per edge), the same 5 process x 3 temperature points, and the same
@@ -1050,3 +1052,233 @@ envelope's `status: fail` is the negative-control member's graded FAIL — the
 designed outcome; every `MKICK`-present member reports `pass`. The gate-4
 tables re-derive from the PDK GDS, `klt gen mos_array`, and the committed
 layout provenance as cited inline.
+
+---
+
+# Trip placement at two ramp rates (issue #1201)
+
+Decision record 0025's sizing target — input-referred loop-amplifier offset
+sigma <= 2.8 mV, about 0.098 V of trip sigma by the record's own
+35 mV-per-mV conversion — assumes each trip sits mid-window with 0.30 V
+either side. The committed gate-2 trips do not sit there: with the resistor
+spread live they are 3.471-3.506 V (falling) and 3.933-4.138 V (rising) on
+the 20 us harness ramp, and the study had already shown that ramp is not
+slow enough for the transition the trip measurement probes (0.245 V of
+hysteresis left with `Rfb` effectively removed in study 2; 0.09-0.11 V of
+release-level shift between the 20 us and 200 us ramps on the ideal-resistor
+candidate in the gate-3 table).
+This section measures the PDK-resistor variant's 15-corner nominal trip grid
+(mismatch off) at 200 us per edge — the startup grid's slow-ramp rate —
+beside the 20 us grid, and states, for each corner and rate, the margin each
+trip leaves to each window edge and to the 4.50 V low-line rail, and the
+trip sigma that margin allows at three sigma. Schematic-only study evidence:
+no resistor value, trip window or graded request changes here, and retuning
+the candidate, choosing the graded ramp rate and adopting the reference stay
+separate decisions.
+
+## Result
+
+Both grids ran as one `klt sim --batch-set` (two batch jobs, both
+`done`/exit 0, 15 of 15 corners passing each). The 20 us member reproduces
+the committed gate-2 envelope's trips **exactly** — all 30 values agree to
+the ten printed digits — on klt `0.10.10` against the `0.9.3` that produced
+it, so what follows compares the committed trips with the slow ones, not two
+tool versions.
+
+At 200 us the falling trip rises by 0.157-0.228 V and the rising trip falls
+by 0.159-0.285 V at every corner; the hysteresis falls from 0.428-0.661 V to
+0.112-0.172 V. The trips stay inside both ratified windows at all 15 corners
+(falling 3.651-3.708 V, rising 3.774-3.881 V, 0 fail, 0 error).
+
+### Placement: 20 us against 200 us
+
+| Corner | Falling 20 us (V) | Falling 200 us (V) | Shift (V) | Rising 20 us (V) | Rising 200 us (V) | Shift (V) | Width 20 us (V) | Width 200 us (V) | Midpoint 20 us (V) | Midpoint 200 us (V) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.487 | 3.675 | +0.188 | 4.006 | 3.807 | -0.199 | 0.519 | 0.132 | 3.747 | 3.741 |
+| `tt/27C` | 3.489 | 3.680 | +0.191 | 4.012 | 3.817 | -0.195 | 0.523 | 0.138 | 3.750 | 3.748 |
+| `tt/125C` | 3.478 | 3.673 | +0.195 | 4.014 | 3.818 | -0.195 | 0.535 | 0.145 | 3.746 | 3.746 |
+| `ff/-40C` | 3.506 | 3.662 | +0.157 | 3.933 | 3.774 | -0.159 | 0.428 | 0.112 | 3.720 | 3.718 |
+| `ff/27C` | 3.506 | 3.663 | +0.157 | 3.939 | 3.780 | -0.159 | 0.434 | 0.117 | 3.722 | 3.722 |
+| `ff/125C` | 3.495 | 3.651 | +0.157 | 3.936 | 3.776 | -0.160 | 0.442 | 0.125 | 3.716 | 3.714 |
+| `ss/-40C` | 3.477 | 3.695 | +0.218 | 4.137 | 3.853 | -0.285 | 0.661 | 0.158 | 3.807 | 3.774 |
+| `ss/27C` | 3.484 | 3.706 | +0.222 | 4.111 | 3.870 | -0.241 | 0.627 | 0.164 | 3.797 | 3.788 |
+| `ss/125C` | 3.480 | 3.708 | +0.228 | 4.102 | 3.881 | -0.221 | 0.622 | 0.172 | 3.791 | 3.795 |
+| `fs/-40C` | 3.481 | 3.671 | +0.190 | 3.988 | 3.801 | -0.187 | 0.507 | 0.130 | 3.735 | 3.736 |
+| `fs/27C` | 3.481 | 3.675 | +0.193 | 3.995 | 3.810 | -0.185 | 0.514 | 0.136 | 3.738 | 3.742 |
+| `fs/125C` | 3.471 | 3.667 | +0.196 | 3.996 | 3.810 | -0.186 | 0.525 | 0.143 | 3.733 | 3.738 |
+| `sf/-40C` | 3.494 | 3.680 | +0.186 | 4.028 | 3.815 | -0.213 | 0.533 | 0.134 | 3.761 | 3.748 |
+| `sf/27C` | 3.497 | 3.686 | +0.189 | 4.032 | 3.826 | -0.206 | 0.535 | 0.140 | 3.764 | 3.756 |
+| `sf/125C` | 3.488 | 3.681 | +0.193 | 4.035 | 3.829 | -0.206 | 0.547 | 0.148 | 3.761 | 3.755 |
+
+- **The ramp rate acts on the width, not the centre.** The midpoint of the
+  two trips moves by at most 34 mV between the rates (`ss/-40C`; every other
+  corner by 14 mV or less), 3.716-3.807 V at 20 us against 3.714-3.795 V at
+  200 us, while the width falls from 0.428-0.661 V to 0.112-0.172 V.
+- **The off-centre placement at 20 us disappears entirely, and nothing of it
+  remains in its original direction.** On the 20 us ramp the falling trip
+  sits 0.094-0.129 V below the 3.6 V centre of its window and the rising
+  trip 0.033-0.237 V above the 3.9 V centre of its. On the 200 us ramp the
+  slow rate has added 0.191 V to the falling trip and taken 0.200 V from the
+  rising trip on average: 0.112 V and 0.118 V of that (the means) is the
+  20 us placement, and the rest carries each trip through its centre.
+- **What remains is a smaller placement of the opposite sign.** At 200 us
+  the falling trip sits 0.051-0.108 V above its centre and the rising trip
+  0.019-0.126 V below its — on average +0.078 V and -0.082 V, which is half
+  of the 0.16 V by which the slow-rate hysteresis (mean 0.140 V) is narrower
+  than the 0.30 V that centres both trips. The ideal-resistor candidate's
+  release level moves 0.09-0.11 V between the same two rates (the gate-3
+  table); this variant's rising trip moves 0.159-0.285 V, the difference
+  being the parasitic capacitance on the 20 MOhm and 50 MOhm devices that the
+  gate-2 reading credited with the wider hysteresis.
+- **The width at 200 us is not yet static.** The nominal resistor values
+  imply a static hysteresis of 0.071 V at the measured threshold (below);
+  0.112-0.172 V is measured, so 0.04-0.10 V of width at 200 us is still the
+  ramp's, against 0.36-0.59 V at 20 us. The graded ramp rate therefore has
+  to be settled before any width retuned for one rate means anything.
+
+### Margins, and the trip sigma each allows
+
+`sigma allowed` is the smaller of the trip's two edge margins divided by
+three — the trip sigma a 3-sigma window could just absorb at that corner.
+`Measured sigma` is the committed gate-1 campaign's per-corner value
+(`envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json`), measured
+on the 20 us ramp only; the 200 us grid has mismatch off.
+
+20 us (the committed gate-2 grid, re-run):
+
+| Corner | Falling (V) | to 3.3 V | to 3.9 V | sigma allowed | Rising (V) | to 3.6 V | to 4.2 V | sigma allowed | to 4.50 V | Measured sigma, fall / rise (V) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.487 | 0.187 | 0.413 | 62 mV | 4.006 | 0.406 | 0.194 | 65 mV | 0.494 | 0.513 / 0.542 |
+| `tt/27C` | 3.489 | 0.189 | 0.411 | 63 mV | 4.012 | 0.412 | 0.188 | 63 mV | 0.488 | 0.505 / 0.540 |
+| `tt/125C` | 3.478 | 0.178 | 0.422 | 59 mV | 4.014 | 0.414 | 0.186 | 62 mV | 0.486 | 0.512 / 0.547 |
+| `ff/-40C` | 3.506 | 0.206 | 0.394 | 69 mV | 3.933 | 0.333 | 0.267 | 89 mV | 0.567 | 0.503 / 0.537 |
+| `ff/27C` | 3.506 | 0.206 | 0.394 | 69 mV | 3.939 | 0.339 | 0.261 | 87 mV | 0.561 | 0.471 / 0.501 |
+| `ff/125C` | 3.495 | 0.195 | 0.405 | 65 mV | 3.936 | 0.336 | 0.264 | 88 mV | 0.564 | 0.489 / 0.518 |
+| `ss/-40C` | 3.477 | 0.177 | 0.423 | 59 mV | 4.137 | 0.537 | 0.063 | 21 mV | 0.363 | 0.515 / 0.534 |
+| `ss/27C` | 3.484 | 0.184 | 0.416 | 61 mV | 4.111 | 0.511 | 0.089 | 30 mV | 0.389 | 0.511 / 0.521 |
+| `ss/125C` | 3.480 | 0.180 | 0.420 | 60 mV | 4.102 | 0.502 | 0.098 | 33 mV | 0.398 | 0.524 / 0.570 |
+| `fs/-40C` | 3.481 | 0.181 | 0.419 | 60 mV | 3.988 | 0.388 | 0.212 | 71 mV | 0.512 | 0.501 / 0.552 |
+| `fs/27C` | 3.481 | 0.181 | 0.419 | 60 mV | 3.995 | 0.395 | 0.205 | 68 mV | 0.505 | 0.510 / 0.543 |
+| `fs/125C` | 3.471 | 0.171 | 0.429 | 57 mV | 3.996 | 0.396 | 0.204 | 68 mV | 0.504 | 0.476 / 0.507 |
+| `sf/-40C` | 3.494 | 0.194 | 0.406 | 65 mV | 4.028 | 0.428 | 0.172 | 57 mV | 0.472 | 0.520 / 0.547 |
+| `sf/27C` | 3.497 | 0.197 | 0.403 | 66 mV | 4.032 | 0.432 | 0.168 | 56 mV | 0.468 | 0.531 / 0.553 |
+| `sf/125C` | 3.488 | 0.188 | 0.412 | 63 mV | 4.035 | 0.435 | 0.165 | 55 mV | 0.465 | 0.509 / 0.557 |
+
+200 us (this issue's grid):
+
+| Corner | Falling (V) | to 3.3 V | to 3.9 V | sigma allowed | Rising (V) | to 3.6 V | to 4.2 V | sigma allowed | to 4.50 V |
+|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.675 | 0.375 | 0.225 | 75 mV | 3.807 | 0.207 | 0.393 | 69 mV | 0.693 |
+| `tt/27C` | 3.680 | 0.380 | 0.220 | 73 mV | 3.817 | 0.217 | 0.383 | 72 mV | 0.683 |
+| `tt/125C` | 3.673 | 0.373 | 0.227 | 76 mV | 3.818 | 0.218 | 0.382 | 73 mV | 0.682 |
+| `ff/-40C` | 3.662 | 0.362 | 0.238 | 79 mV | 3.774 | 0.174 | 0.426 | 58 mV | 0.726 |
+| `ff/27C` | 3.663 | 0.363 | 0.237 | 79 mV | 3.780 | 0.180 | 0.420 | 60 mV | 0.720 |
+| `ff/125C` | 3.651 | 0.351 | 0.249 | 83 mV | 3.776 | 0.176 | 0.424 | 59 mV | 0.724 |
+| `ss/-40C` | 3.695 | 0.395 | 0.205 | 68 mV | 3.853 | 0.253 | 0.347 | 84 mV | 0.647 |
+| `ss/27C` | 3.706 | 0.406 | 0.194 | 65 mV | 3.870 | 0.270 | 0.330 | 90 mV | 0.630 |
+| `ss/125C` | 3.708 | 0.408 | 0.192 | 64 mV | 3.881 | 0.281 | 0.319 | 94 mV | 0.619 |
+| `fs/-40C` | 3.671 | 0.371 | 0.229 | 76 mV | 3.801 | 0.201 | 0.399 | 67 mV | 0.699 |
+| `fs/27C` | 3.675 | 0.375 | 0.225 | 75 mV | 3.810 | 0.210 | 0.390 | 70 mV | 0.690 |
+| `fs/125C` | 3.667 | 0.367 | 0.233 | 78 mV | 3.810 | 0.210 | 0.390 | 70 mV | 0.690 |
+| `sf/-40C` | 3.680 | 0.380 | 0.220 | 73 mV | 3.815 | 0.215 | 0.385 | 72 mV | 0.685 |
+| `sf/27C` | 3.686 | 0.386 | 0.214 | 71 mV | 3.826 | 0.226 | 0.374 | 75 mV | 0.674 |
+| `sf/125C` | 3.681 | 0.381 | 0.219 | 73 mV | 3.829 | 0.229 | 0.371 | 76 mV | 0.671 |
+
+- **The binding edge flips on both trips.** At 20 us the falling trip is
+  limited by the 3.3 V floor (0.171 V at `fs/125C`) and the rising trip by
+  the 4.2 V ceiling (0.063 V at `ss/-40C`); at 200 us the falling trip is
+  limited by the 3.9 V ceiling (0.192 V at `ss/125C`) and the rising trip by
+  the 3.6 V floor (0.174 V at `ff/-40C`).
+- **The rising trip's margin to the 4.50 V low-line rail grows from
+  0.363-0.567 V to 0.619-0.726 V**; at 20 us DR-0018 Finding 2's floor was
+  cleared by 0.363 V at the worst corner, at 200 us by 0.619 V.
+
+### The measured budget beside DR-0025's centred target
+
+| Rate | Trip | Binding corner and edge | Smallest margin | Trip sigma allowed (margin / 3) | Input-referred, at 35 mV per mV | Trip sigma measured at that corner (20 us MC) | Measured / allowed |
+|---|---|---|---|---|---|---|---|
+| 20 us | falling | `fs/125C`, to 3.3 V | 0.171 V | 57 mV | 1.63 mV | 0.476 V | 8.4 |
+| 20 us | rising | `ss/-40C`, to 4.2 V | 0.063 V | 21 mV | 0.60 mV | 0.534 V | 25.6 |
+| 200 us | falling | `ss/125C`, to 3.9 V | 0.192 V | 64 mV | 1.82 mV | 0.524 V | 8.2 |
+| 200 us | rising | `ff/-40C`, to 3.6 V | 0.174 V | 58 mV | 1.66 mV | 0.537 V | 9.2 |
+| DR-0025 target | either | centred, 0.30 V either side | 0.300 V | 100 mV | 2.86 mV (the record's 2.8 mV, 0.098 V) | — | — |
+
+- **The 2.8 mV target is necessary and not sufficient, at either rate.**
+  Its 0.098 V of trip sigma is 0.294 V at three sigma, and no corner's
+  smallest margin reaches 0.294 V on either trip at either rate (the
+  largest are 0.267 V at 20 us and 0.281 V at 200 us, both rising): at the
+  target's sigma, 0 of 15 corners fit either window on either ramp.
+- **What the placement alone allows.** At 20 us the nominal rising trip
+  leaves room for 0.60 mV of input-referred offset sigma at its binding
+  corner — 4.7x tighter than the target — and the falling trip for
+  1.63 mV. At 200 us the two allowances nearly meet, 1.66 mV (rising) and
+  1.82 mV (falling): the slow ramp recovers a factor of 2.8 on the rising
+  trip's allowance (21 -> 58 mV of trip sigma) and 1.1 on the falling
+  trip's (57 -> 64 mV). Later sizing or offset-cancellation results —
+  #1183's — should be read against these per-corner allowances, not against
+  the 2.8 mV a centred trip would allow; a candidate is not inside the
+  windows at three sigma until its input-referred sigma is below 0.60 mV at
+  the binding corner if the 20 us ramp is graded, or below 1.66 mV if the
+  200 us ramp is.
+- **The measured sigma is the 20 us campaign's.** The 200 us rows pair the
+  slow placement's allowance with the 20 us sigma at the same corner because
+  that is the only measured sigma; whether the sigma itself moves with the
+  ramp rate is not measured here (mismatch is off on the slow grid).
+
+## Reading: the ratio that sets each trip
+
+The divider is `R1` from `VDD_DRV` to the tap, `R2` from the tap to ground,
+and `Rfb` from `uvlo_ok` to the tap; the comparator decides at the tap level
+`Vth`. The state the output is already in decides what `Rfb` shunts, so the
+two trips are set by the same three resistors seen two ways:
+
+- **Falling trip** — measured on the way down with the UVLO released
+  (`uvlo_ok` high), so `Rfb` shunts `R1`:
+  `VDD_fall = Vth / (R2 / (R1|Rfb + R2))`, gain 0.3233 at the nominal values.
+- **Rising trip** — measured on the way up from lockout (`uvlo_ok` low), so
+  `Rfb` shunts `R2`:
+  `VDD_rise = Vth / ((R2|Rfb) / (R1 + R2|Rfb))`, gain 0.3172.
+
+So at the slow rate the ratio that sets **each** trip is `R1:R2`, through
+the divider gain `R2/(R1+R2)` = 0.319 that fixes where the midpoint falls,
+and the ratio that sets **how far apart** the two trips sit is `Rfb` against
+`R1|R2` (306 kOhm), which fixes the width. First order, at the nominal
+values and `Vth` = 1.20 V: 1 % on `R1` moves the midpoint +25 mV and 1 % on
+`R2` -25 mV, the width by about 1 mV either way; `Rfb` 10 % lower moves the
+width +7.8 mV and the midpoint -1.3 mV; and +10 mV on `Vth` moves both trips
++31 mV together. The measured slow trips, read back through the nominal
+gains, put `Vth` at 1.189-1.215 V — 11-37 mV below the 1.2264 V reference,
+the comparator's own systematic offset, smallest at `ss` and largest at
+`ff` — and the midpoint at 3.714-3.795 V against the 3.75 V centre of the
+two windows.
+
+For a retuned variant, from these numbers: at 200 us the trips are off their
+window centres because the **width** is too narrow (0.112-0.172 V against
+0.30 V), not because the divider is off — the midpoint is within 45 mV of
+3.75 V at every corner. Widening is `Rfb`'s to do (the width scales as
+roughly `1/Rfb`; a static 0.30 V at `Vth` = 1.20 V needs about 11.5 MOhm),
+with `R1:R2` holding the midpoint; but the width at 200 us still carries
+0.04-0.10 V of ramp, so that figure is the static model's and would have to
+be re-measured at whichever rate is graded. Retuning the candidate, choosing
+the graded ramp rate and adopting the reference are separate decisions.
+
+## Reproduce
+
+```bash
+cd sim/uvlo-reference-study/klt
+python3 gen_startup_requests.py        # regenerates the twelve startup and the five trip requests
+klt sim --backend batch --batch-set --wait-for-capacity 600 --max-in-flight 2 \
+  request-bandgap-pdk-r-trip.json request-bandgap-pdk-r-trip-slow.json \
+  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-trip-ramp-rates.json \
+  -o ../envelopes/<date>-<sha>-uvlo-bandgap-pdk-r-trip-ramp-rates/ --format json
+```
+
+The committed envelopes were produced with klt `0.10.10.dev239+gd9d962590e15`
+against runner `0.10.0` (`runner_compatibility: match`), ngspice `47`, PDK
+`gf180mcuD` / `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`
+(`models_lib_sha256 f6f4a96e…` — the same install the gate-2 envelope
+records), on two `c6i.4xlarge` spot shards: `klt-sim-2e80886c47dc` for the
+20 us grid (12 s) and `klt-sim-6308abc46a6b` for the 200 us grid (19 s), both
+`state=done exit_code=0`. The slow deck is
+`netlist_sha256 a2289790…`; the 20 us member ran the gate-2 deck
+(`7825c440…`, the committed envelope's own hash) unchanged.
