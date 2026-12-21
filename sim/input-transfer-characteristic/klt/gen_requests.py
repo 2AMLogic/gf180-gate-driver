@@ -103,8 +103,8 @@ RAMP_PLATEAU_FRAC = 0.1
 RAMP_STEP_FRAC = 1e-3
 
 # The levels stimulus: the unit levels IN is driven to, in order, each held
-# PLATEAU_S. 0.7 is approached from 0 and from 1.0, 0.3 from 1.0 and from 0;
-# the full-swing plateaux give the block's own reference levels.
+# PLATEAU_S. Both 0.7 and 0.3 are approached first from 0, then from 1.
+# The full-swing plateaux give the block's own reference levels.
 LEVEL_SEQUENCE = (0.0, VIH_FRAC, 1.0, VIH_FRAC, 0.0, VIL_FRAC, 1.0, VIL_FRAC)
 PLATEAU_S = 5e-6
 LEVEL_EDGE_S = 1e-9

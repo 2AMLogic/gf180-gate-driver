@@ -48,9 +48,9 @@ at 3.30 / 5.00 V and sweeps the harness's process and temperature axes: the
 not a corner artefact. The widths are graded at every corner for that reason.
 
 **Levels.** `IN` steps (1 ns edges) through 0, 0.7, 1.0, 0.7, 0, 0.3, 1.0, 0.3
-of `VDD_LOGIC`, each level held 5 us. So 0.7 is approached from below and
-from above, and 0.3 from above and from below, and the two full-swing plateaux
-give the block's own reference levels at that corner. Each sample is taken
+of `VDD_LOGIC`, each level held 5 us. At both 0.7 and 0.3, the stimulus
+arrives first from 0 and then from 1. The two full-swing plateaux give
+the block's own reference levels at that corner. Each sample is taken
 50 ns before its plateau ends.
 
 "Reads high" / "reads low" is the bench's definition: `IN_DRV` at or above
@@ -101,7 +101,7 @@ done
 Recorded 2026-12-21 from `363345bd` on ngspice-47, gf180mcuD at open_pdks
 `f6eeac7d`: `envelopes/20261221-363345bd-klt-sim-input-hysteresis.json` and
 `envelopes/20261221-363345bd-klt-sim-input-levels.json`, tabled and cited in
-[`../records/20261221-200816-363345bd.md`](../records/20261221-200816-363345bd.md).
+[`../records/20261221-223316-363345bd.md`](../records/20261221-223316-363345bd.md).
 
 - **Typical hysteresis: FAIL.** At `tt` / 27 C the quasi-static width is
   -0.011 mV at `IN_DRV` and +0.013 mV at `OUT` against the 330 mV target; at
