@@ -104,19 +104,25 @@ and 17.2k µm² figures reproduce at 0.42 µm, below the gf180mcuD
 minimum widths for base poly (PRES.1, 0.8 µm) and high-sheet poly
 (HRES.2, 1.0 µm). The “about half the present UVLO” conclusion is withdrawn.
 
-At those minimum widths, summing drawn resistor-block bounding boxes and
-2.812k µm² of added PNP, MIM and MOS area gives **204.8k µm² all-base**
-or **59.5k µm² with high-sheet `Rfb` and `Rdet`**. The present UVLO is
-34.0k µm² as drawn and 66.9k µm² with its four base resistors at 0.8 µm.
-At the **1 µm width and lengths used for the gate-2 measurements**, the
-mixed candidate additions occupy **59.1k µm²**, or **0.66×** the present
-UVLO estimated at the same width (89.7k µm²).
+The 17.2k figure also assumed a 2 kΩ/sq high-sheet device. The installed
+node builds that flavour at 1 kΩ/sq only (`ppolyf_u_1k_6p0`; #1234), so at
+the same resistance and width the two megaohm resistors need twice the
+squares. At the minimum widths, summing drawn resistor-block bounding
+boxes and 2.812k µm² of added PNP, MIM and MOS area gives **204.8k µm²
+all-base** or **109.9k µm² with high-sheet `Rfb` and `Rdet`**. The present
+UVLO is 34.0k µm² as drawn and 66.9k µm² with its four base resistors at
+0.8 µm. At the **1 µm width, with the five base resistors at the lengths
+the gate-2 measurements used and `Rfb`/`Rdet` at the lengths the same model
+arithmetic gives the 1k device**, the mixed candidate additions occupy
+**108.3k µm²**: **1.21×** the present UVLO estimated at the same width
+(89.7k µm²), 3.2× its as-drawn footprint and 7.5 % of the block outline.
 
-The 6 V probe extracted as `ppolyf_u_2k_6p0`. Its missing Pplus heads
+The 6 V probe extracted as `ppolyf_u_1k_6p0`. Its missing Pplus heads
 prevented the native runset from selecting the high-sheet bodies. The base
 probes also retain implant and SAB violations. The estimate therefore
 describes the generated geometry. Physical qualification of either fold
-remains open. Gate 1 (mismatch) remains the blocker to adoption. See the
+remains open, and the trip grid has not been re-run with the 1k device.
+Gate 1 (mismatch) remains the blocker to adoption. See the
 [area comparison and probe evidence](../../sim/uvlo-reference-study/README.md#gate-4-correction-at-runset-widths-2026-12-21).
 
 ## Alternatives considered
@@ -157,10 +163,10 @@ remains open. Gate 1 (mismatch) remains the blocker to adoption. See the
   references remain safer (no degenerate state, no single-point kicker).
   A future design change may harden this (fail-safe default); this record
   does not require it.
-- The corrected mixed-flavour estimate at the gate-2 geometry is 59.1k µm²
-  of additions (4.1 % of the committed block outline), including 617 µm²
-  for the nine PNPs. Width and flavour selection belong to a future layout
-  decision.
+- The corrected mixed-flavour estimate at the 1 µm, 1 kΩ/sq geometry is
+  108.3k µm² of additions (7.5 % of the committed block outline), including
+  617 µm² for the nine PNPs. Width and flavour selection belong to a future
+  layout decision.
 - `sim/test_gen_requests.py` now pins a fourth generator; the three existing
   generators' pinned bytes are unchanged.
 - Nothing in `design/`, `layout/`, `verification/signoff/`,
