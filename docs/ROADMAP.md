@@ -11,7 +11,7 @@ report reads 9 of 11. Item 5 has failing UVLO checks and six gaps in corner
 coverage. Item 7 is held by the UVLO and, separately, by the output stage's
 peak sink current at 6 V and 125 C, which a UVLO redesign does not change.
 
-Status as of 2026-12-21, `main` @ `f581b47a`. This file orders the work. It is
+Status as of 2026-12-21, `main` @ `2d880f82`. This file orders the work. It is
 not evidence: the verdict of record is `tier-report.json`, which wins over this
 file, and what each grade claims is in
 [`verification/signoff/README.md`](../verification/signoff/README.md). Live
@@ -36,7 +36,8 @@ Facet (a), the gate driver (`spec/gate-driver.md`, ratified 2026-08-05):
 | 8 Characterization, 9 Testbenches, 10 Hygiene, 11 Power delivery | met | |
 
 - Two ratified, bounded exceptions stay in force (decision records 0016 and
-  0020). Six decision records have status `proposed` (0022 through 0027).
+  0020). Seven decision records have status `proposed` (0022 through 0027
+  and 0030).
 - The open design finding is the UVLO: falling trip 2.23 to 4.74 V against a
   3.3 to 3.9 V band, and `sf` / `ss` at -40 C stay locked out at the
   legitimate 4.5 V low-line rail (decision record 0018 Finding 2). A replay on
@@ -56,7 +57,9 @@ Facet (a), the gate driver (`spec/gate-driver.md`, ratified 2026-08-05):
   holds with PDK resistors (35 mV falling-trip spread) and has a verified
   startup path and a layout-cost estimate (0025, 0026), but **fails the
   local-mismatch gate**: per-corner trip sigma 0.471 to 0.570 V, pooled yield
-  43.1 % falling and 45.4 % rising (0025). It cannot be adopted as sized.
+  43.1 % falling and 45.4 % rising (0025). The PDK-resistor candidate also
+  exceeds the 500 ns lockout-response limit at all three `ss` temperatures
+  (546.8–559.7 ns). [Decision record 0030](../spec/decision-records/0030-uvlo-vbe-reference-response-time.md)
 
 Facet (b), the low-side on-die power switch (`spec/low-side-power-switch.md`):
 spec and test-structure plan ratified (decision records 0010, 0011, 0012);
@@ -73,10 +76,9 @@ test-suite and generator simplification under `sim/`.
 ## Now
 
 [Tracker #370](https://github.com/2AMLogic/gf180-gate-driver/issues/370) lists the
-current investigations; the two below are examples, and others (for example
-[trip placement #1201](https://github.com/2AMLogic/gf180-gate-driver/issues/1201)
-and [lockout response #1202](https://github.com/2AMLogic/gf180-gate-driver/issues/1202))
-are also part of it.
+current investigations. The two below and the
+[trip placement study #1201](https://github.com/2AMLogic/gf180-gate-driver/issues/1201)
+are examples.
 The committed T1 grade remains 9 of 11.
 
 - **Item 5. Measure the effect of a larger UVLO input pair.** The schematic
@@ -104,13 +106,13 @@ The committed T1 grade remains 9 of 11.
 
 ## Next
 
-- **Adopt a UVLO reference that clears all four gates of decision record
-  0024**: a decision record proposing the topology change, then schematic,
-  layout, DRC/LVS and post-layout re-verification, carrying the startup grid
-  and its `MKICK` negative control as a regression (0026). This is the only
-  route that closes decision record 0018 Finding 2 rather than bounding it. It would
-  move item 5 and the UVLO rows of item 7. It does not by itself make item 7
-  `met`. The layout decision must select the width and flavour of `Rfb` and
+- **Qualify a UVLO reference for adoption.** In addition to the four gates in
+  0024, proposed record 0030 calls for the resistor netlist as drawn to meet
+  the lockout-response limit at all 15 corners. A candidate that passes can
+  go forward for a topology decision, schematic, layout, DRC/LVS and
+  post-layout verification. Carry the startup grid and its `MKICK` negative
+  control as a regression. This work addresses 0018 Finding 2 and the UVLO
+  rows of items 5 and 7. The layout decision must select the width and flavour of `Rfb` and
   `Rdet`. The 1 kΩ/sq high-sheet resistor is one candidate in the area
   estimate. Physical qualification and a trip-grid run with that device
   are still open. [Decision record 0026](../spec/decision-records/0026-uvlo-vbe-reference-startup-and-layout-cost.md)
@@ -141,7 +143,7 @@ The committed T1 grade remains 9 of 11.
 
 ## Blocked and waiting
 
-- **Decision records 0022 through 0027** await an operator decision (0022 since
+- **Decision records 0022 through 0027 and 0030** await an operator decision (0022 since
   2026-10-28). Ratifying and encoding 0022 clears the no-value timing rows of
   item 5. It does **not** by itself make item 5 `met`: the UVLO trip envelope
   still fails 11 of 15 corners. 0023 to 0026 adopt no change.
@@ -179,11 +181,11 @@ The committed T1 grade remains 9 of 11.
 
 ## Open direction questions
 
-1. If the `Vbe`/`dVbe` reference clears all four gates of decision record
-   0024 after the sizing study (#1183) or further offset reduction, should
+1. If the `Vbe`/`dVbe` reference clears 0024's four gates and meets the
+   500 ns lockout-response limit with the resistors as drawn (0030), should
    facet (a) adopt it or retain the present UVLO and consider decision record
    0022 for the missing timing crossings?
-2. Which of the six proposed decision records (0022 through 0027) should the
+2. Which of the seven proposed decision records (0022 through 0027 and 0030) should the
    operator ratify as drafted, amend or reject?
 3. Should the operator adopt 0027 and grade item 7's hot stretch sink current
    at 0016's 0.85 A floor on both legs at `ss` and `sf`, 3.3 V / 6.0 V,
