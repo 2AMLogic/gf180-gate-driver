@@ -10209,8 +10209,6 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         -- and holds each path to its seeded bytes: the refusal must come
         before either write. The caller stages the sandbox and names the case
         in its ``subTest``, so each malformed edit keeps a CLI run of its own.
-        The missing-card and unsupported-peak refusals seed nothing and check
-        an empty listing instead (``_written_requests``), and keep their own.
         """
         paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
         for path in paths:
@@ -10342,16 +10340,29 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     _, sim = self._sandbox((self.SLUG, edit))
                     self._assert_refusal_preserves_both_requests(sim, name, refused)
 
+    def _assert_refusal_writes_no_requests(
+        self, sim: pathlib.Path, edit: str, *fragments: str
+    ) -> None:
+        """Run the generator on the edited sandbox and check its refusal and output."""
+        proc = _run_generator(sim, self.GENERATOR)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            f"{edit} must fail {self.GENERATOR}, but it exited 0:\n"
+            f"{proc.stdout}\n{proc.stderr}",
+        )
+        for fragment in fragments:
+            self.assertIn(fragment, proc.stderr)
+        self.assertEqual(
+            _written_requests(sim, self.KLT), [], f"{edit} must leave no requests"
+        )
+
     def test_generation_refuses_a_missing_ambiguous_or_wrong_kind_command(
         self,
     ) -> None:
         """No, two, two of different kinds, or not a transient command of its
         kind behind a card's name stops generation before a write, for each
         of the five cards."""
-
-        def restated(command: str, lines):
-            """The edit for one card: ``command`` made ``lines``."""
-            return lambda tb: self._restated(tb, command, lines)
 
         for name, command, moved, _ in self.CARDS:
             label = command.split()[2]
@@ -10368,27 +10379,14 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 ("not transient", [command.replace("meas tran", "meas ac", 1)]),
             ):
                 with self.subTest(card=name, case=case):
-                    _, sim = self._sandbox((self.SLUG, restated(command, lines)))
-                    proc = _run_generator(sim, self.GENERATOR)
-                    self.assertNotEqual(
-                        proc.returncode,
-                        0,
-                        f"`meas tran {label}` made {case} must fail "
-                        f"{self.GENERATOR}, but it exited 0:\n{proc.stdout}\n{proc.stderr}",
-                    )
-                    self.assertIn("meas tran", proc.stderr)
-                    self.assertIn(label, proc.stderr)
-                    written = _written_requests(sim, self.KLT)
-                    self.assertEqual(
-                        written, [], "a refused generator must write nothing"
+                    edit = partial(self._restated, command=command, lines=lines)
+                    _, sim = self._sandbox((self.SLUG, edit))
+                    self._assert_refusal_writes_no_requests(
+                        sim, f"`meas tran {label}` made {case}", "meas tran", label
                     )
 
     def test_generation_refuses_an_unsupported_peak_command(self) -> None:
         """Both peak aliases require one unwindowed MAX of a direct voltage probe."""
-
-        def restated(command: str, lines):
-            """The edit for one peak: ``command`` made ``lines``."""
-            return lambda tb: self._restated(tb, command, lines)
 
         for name, command, moved, _ in self.PEAKS:
             label = command.split()[2]
@@ -10414,19 +10412,10 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 ),
             ):
                 with self.subTest(peak=name, case=case):
-                    _, sim = self._sandbox((self.SLUG, restated(command, lines)))
-                    proc = _run_generator(sim, self.GENERATOR)
-                    self.assertNotEqual(
-                        proc.returncode,
-                        0,
-                        f"`meas tran {label}` made {case} must fail "
-                        f"{self.GENERATOR}, but it exited 0:\n{proc.stdout}\n{proc.stderr}",
-                    )
-                    self.assertIn("meas tran", proc.stderr)
-                    self.assertIn(label, proc.stderr)
-                    written = _written_requests(sim, self.KLT)
-                    self.assertEqual(
-                        written, [], "a refused generator must write nothing"
+                    edit = partial(self._restated, command=command, lines=lines)
+                    _, sim = self._sandbox((self.SLUG, edit))
+                    self._assert_refusal_writes_no_requests(
+                        sim, f"`meas tran {label}` made {case}", "meas tran", label
                     )
 
     def test_generator_refuses_a_drifted_measure_expression(self) -> None:
@@ -10452,29 +10441,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             tb["measure"]["t_plh_ns"] = "t_plh*1e6"
 
         _, sim = self._sandbox((self.SLUG, drift))
-        proc = _run_generator(sim, self.GENERATOR)
-        self.assertNotEqual(
-            proc.returncode,
-            0,
-            "a drifted tb.json `measure` expression must fail generation, "
-            f"but gen_requests.py exited 0:\n{proc.stdout}\n{proc.stderr}",
-        )
-        self.assertIn(
+        self._assert_refusal_writes_no_requests(
+            sim,
+            "a drifted tb.json `measure` expression",
             "tb.json `measure` map drifted from the generator's COLUMNS",
-            proc.stderr,
-            "the refusal must come from the measure-map guard, not from an "
-            f"earlier failure:\n{proc.stdout}{proc.stderr}",
-        )
-        self.assertIn(
             "('t_plh_ns', 't_plh*1e6')",
-            proc.stderr,
-            "the measure-map guard must name the edited column",
-        )
-        self.assertEqual(
-            _written_requests(sim, self.KLT),
-            [],
-            "the measure-map guard runs before either write, so a refused "
-            "generator must write nothing",
         )
 
 
