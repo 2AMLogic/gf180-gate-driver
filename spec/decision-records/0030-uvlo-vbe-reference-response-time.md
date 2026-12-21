@@ -1,4 +1,4 @@
-# 0027: UVLO `Vbe`/`dVbe` reference — lockout response time measured; a fifth condition on adoption
+# 0030: UVLO `Vbe`/`dVbe` reference — lockout response time measured; a fifth condition on adoption
 
 - **Status**: proposed
 - **Date**: 2026-12-21
