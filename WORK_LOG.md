@@ -11,6 +11,17 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-20
+
+- **PR #1158**: test(sim): fold the UVLO probe order check into the 200 ns probe test
+- **PR #1156**: test(sim): stage only the generators each post-layout case launches
+- **PR #1154**: refactor(lvs): make the post-layout RC extraction report-only
+- **PR #1153**: test(sim): compare PEX builder requests as parsed JSON
+- **Issue #1157** (closed): Check post-layout UVLO probe order alongside the probe commands
+- **Issue #1155** (closed): Stage only the generators used by post-layout manifest tests
+- **Issue #969** (closed): Skip the discarded SPICE file in post-layout RC extraction
+- **Issue #948** (closed): Drop the duplicate PEX request renderer from the tests
+
 ### 2026-12-19
 
 - **PR #712**: docs: link the README signoff bullet to the graded item table
