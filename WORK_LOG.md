@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-21
 
+- **PR #1174**: test(sim): trim test_gen_requests module docstring to what it pins
+- **PR #1172**: test(sim): derive the generator registry from its input mapping
+- **Issue #1173** (closed): Trim test_gen_requests.py module docstring: 1,445-line issue changelog
+- **Issue #1171** (closed): Use one registry for request generators and their sandbox inputs
 - **PR #1169**: refactor(sim): read mismatch runners' PVT axes from harness corners
 - **PR #1167**: test(sim): stage only the CLIs three edited-manifest sandboxes launch
 - **Issue #1168** (closed): Reuse the harness PVT axes in the three transient mismatch runners
@@ -809,19 +813,3 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **PR #329**: docs: state power_array_folded is kept on purpose for future power-stage growth
 - **Issue #317** (closed): Remove unused folded power-array generator (power_array_folded.py): no consumer in repo
 
-### 2026-10-21
-
-- **PR #326**: refactor: hoist mismatch campaign main() into campaign.run_mismatch_main
-- **Issue #323** (closed): Dedupe main() driver skeleton across four mismatch campaign scripts
-- **PR #324**: refactor: share ngspice run and error-scan helper across sim scripts
-- **Issue #322** (closed): Share ngspice run/error-check tail of _run_corner across sim experiment scripts (follow-up to #313)
-- **PR #320**: refactor: share reference-log lookup and delta across mismatch campaigns
-- **Issue #315** (closed): Dedupe reference-log lookup and reference_delta across mismatch campaigns
-- **PR #319**: refactor: share per-outcome raw-log writer across mismatch runners
-- **Issue #318** (closed): Dedup per-outcome raw-log writer across three mismatch campaign runners
-- **PR #314**: refactor(sim): share corner_shim across experiment scripts
-- **Issue #313** (closed): Share _corner_shim/_run_corner across sim experiment scripts (follow-up to #309)
-- **PR #311**: refactor(sim): share build_points and claim sigma summary across mismatch campaigns
-- **Issue #309** (closed): Consolidate helpers copy-pasted across sim/*/run_*.py experiment scripts
-- **PR #310**: refactor(sim): share fmt/parse_dc_tables/column across experiment scripts
-- **PR #307**: Bump Repo Skills 0.24.3 -> 0.24.7
