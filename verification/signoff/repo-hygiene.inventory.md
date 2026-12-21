@@ -42,7 +42,7 @@ re-audit of the links):
 | `sim/README.md` | `sha256:e05d3d989f8a00132e4639457eb3acd92c43f55967dea8c52bf997bb91e29967` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
 | `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
-| `design/gate-driver-characterization.md` | `sha256:44c77905de75bf01b49fa2315abc544a725daac7936f4a51b5db38206a87f1c5` |
+| `design/gate-driver-characterization.md` | `sha256:546b3cc63760f423b616cda6925da6656c4862b6763450d7048b99f5367e0685` |
 
 ## Findings
 
@@ -1895,6 +1895,26 @@ exist, and the graded table still reports 9 of 11 T1 items met. The merge
 retains the layout and harness README updates audited on main through #983.
 Item 10 was re-attested against the combined inventory.
 
+## Re-audit for issue #1208 (2026-12-21)
+
+At the issue-#1208 branch head, `design/gate-driver-characterization.md`
+gained one section, "Drive-rail current while the UVLO clamp is asserted",
+one TL;DR bullet pointing to it and one Links entry. The section reports the
+drive-source current of the schematic block while the UVLO clamp is
+asserted, from two `klt sim` envelopes committed in the same PR
+(`20261221-be7c8258-klt-sim-lockout-hold-ss-cold-low.json` and
+`20261221-be7c8258-klt-sim-lockout-hold-tt-room.json`, both under
+`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/`). I read the diff and
+checked every table cell against those envelopes. No existing figure,
+verdict, `tb.json` bound or spec text changed, and no link target the README
+relies on moved. The section states that it has no spec section 3 row and
+that decision record 0020's bound is unchanged. Those two batch runs are the
+only simulations behind this re-audit; no netlisting or layout flow was run.
+The `design/gate-driver-characterization.md` row in the reproduction table
+above moves from `3d5ccb90...` to `5d81f381...`, matching `sha256sum` at
+this head; the envelope's member rows were re-attested with the CI-pinned
+klt (`33df0b12`). No `.github/workflows/ci.yml` edit is in this PR, so no
+canonical pin moved.
 ## Re-audit for issue #1209 (2026-12-21)
 
 At the issue-#1209 branch head, two listed documents changed.
@@ -1914,8 +1934,9 @@ decision record is cited as proposed, not ratified; and no claim either
 document makes about what the block is changed. No simulation, netlisting
 or layout flow was run for this re-audit. The `sim/README.md` row in the
 table above moves from `997d380b...` to `e05d3d98...` and the
-`design/gate-driver-characterization.md` row from `3d5ccb90...` to
-`44c77905...`, matching `sha256sum` at this head; the envelope's
+`design/gate-driver-characterization.md` row from `5d81f381...` (the
+issue-#1208 re-audit above, merged with this branch) to
+`546b3cc6...`, matching `sha256sum` at the merged head; the envelope's
 member rows were re-attested with the CI-pinned klt (`33df0b12`), and item
 8's envelope and manifest pin were moved to the report's new hash. No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.

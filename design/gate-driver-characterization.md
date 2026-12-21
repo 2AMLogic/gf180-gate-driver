@@ -119,6 +119,12 @@ section below; no `tb.json` bound changed.
   with-UVLO figures this report previously cited (within ~0.1 ns; see
   "Results"). The same two UVLO-locked nominal corners carry no rise/fall
   value (caveat above).
+- **Drive-rail current in lockout** (no spec §3 row; issue #1208): with the
+  UVLO clamp asserted and `IN` high, the schematic block draws a steady
+  0.828 A (3.73 W) from the 4.50 V rail at `ss_-40c_vlogic2p97v-vdrv4p50v`
+  for as long as `IN` stays high. The drive-strength rows above read the
+  load branch and do not see it — see "Drive-rail current while the UVLO
+  clamp is asserted" below.
 - The primary cited record spans the full CLAUDE.md PVT matrix (process
   corners `tt`/`ff`/`ss`/`fs`/`sf` × −40/27/125 °C × tied two-rail supply
   point, 60 points — 58 with timing values, the two locked corners above
@@ -888,9 +894,142 @@ over the mandated 45-point grid on the batch fleet.
 No schematic, netlist or layout changes: the element is a measured
 candidate for a subsequent schematic and layout change to implement, and
 the decision record awaits ratification.
+## Drive-rail current while the UVLO clamp is asserted (issue #1208)
+
+Every drive-strength figure above is a load current: the `vimeas` ammeter
+sits in series with the 1 nF load. With the clamp asserted and `IN` high,
+the output stage's final pull-up (`XMP6`, `m=500`) and the UVLO pulldown
+(`XMPD`, `m=800`) both conduct into `OUT`, and that current does not pass
+through the load branch. This section measures it at the drive source. It
+has no spec §3 row and no bound, and decision record 0020's ≥ 0.45 A bound
+still applies only to the load-current reading it was written for.
+
+**Result (schematic DUT, 2026-12-21).** In lockout with `IN` high the block
+draws a steady **0.828 A (3.73 W)** from a 4.50 V drive rail at `ss`,
+−40 °C, and **0.142 A (0.284 W)** from a 2.00 V rail at `tt`, 27 °C. The
+current is at its DC value in every window from 100 ns to 5 µs after the
+edge, and is back within 0.1 % of the `IN`-low level in the first window
+after `IN` falls. The released control draws 17.95 µA in both input states.
+
+Drive-source current (`-i(vsup_drv)`), as two DC operating points and as
+averages over successive windows of one transient. `IN` rises at 20 ns,
+stays high for 5 µs and is low again from 5.022 µs:
+
+| Step | `ss`, −40 °C, 2.97 / 4.50 V (locked) | `tt`, 27 °C, 3.30 / 2.00 V (locked) | `tt`, 27 °C, 3.30 / 5.00 V (released) |
+|---|---:|---:|---:|
+| DC operating point, `IN` high | 0.82818332 A | 0.14217951 A | 17.9537 µA |
+| `IN` high, 0.1–1 µs | 0.8281833 A | 0.1421795 A | 17.9600 µA |
+| `IN` high, 1–2 µs | 0.8281833 A | 0.1421795 A | 17.9544 µA |
+| `IN` high, 2–3 µs | 0.8281833 A | 0.1421795 A | 17.9542 µA |
+| `IN` high, 3–4 µs | 0.8281833 A | 0.1421795 A | 17.9541 µA |
+| `IN` high, 4–5 µs | 0.8281833 A | 0.1421795 A | 17.9540 µA |
+| `IN` low, 5.2–5.6 µs | 10.2371 µA | 3.4984 µA | 17.9572 µA |
+| `IN` low, 5.6–6.0 µs | 10.2338 µA | 3.4961 µA | 17.9545 µA |
+| DC operating point, `IN` low | 10.2289 µA | 3.4959 µA | 17.9511 µA |
+
+The clamp gate, `OUT`, the load current and the rail power recorded with
+those currents while `IN` is high:
+
+| Quantity, `IN` high | `ss`, −40 °C, 2.97 / 4.50 V | `tt`, 27 °C, 3.30 / 2.00 V | `tt`, 27 °C, 3.30 / 5.00 V |
+|---|---:|---:|---:|
+| Clamp gate `v(x3.lockout)`, DC | 4.5000 V | 2.0000 V | 2.1e-8 V |
+| `IN_DRV`, DC | 4.5000 V | 2.0000 V | 5.0000 V |
+| `OUT`, DC | 0.240425 V | 0.094409 V | 5.0000 V |
+| `OUT`, 4–5 µs | 0.2404254 V | 0.0944090 V | 5.0000 V |
+| Load current `i(vimeas)`, 0.1–1 µs | 8.4 nA | 230 nA | 80 pA |
+| Load current, largest of the four windows from 1 to 5 µs | 1.1 pA | 0.34 pA | 1.6 pA |
+| Drive-rail power, DC | 3.72682 W | 0.284359 W | 89.77 µW |
+| Drive-rail power, 4–5 µs | 3.726825 W | 0.284359 W | 89.77 µW |
+| Peak drive-rail current over the transient | 0.8678 A | 0.1544 A | 1.0603 A |
+| Peak load current over the transient | 0.4991 A | 0.0934 A | 1.0487 A |
+| Highest `OUT` over the transient | 0.2414 V | 0.0956 V | 5.0046 V |
+
+**Reading the tables.**
+
+- **Magnitude.** The load branch carries no DC current and the locked block
+  draws 10.2 µA with `IN` low, so the 0.828 A is the pull-up conducting into
+  the asserted clamp. `OUT` settles at 0.240 V, which puts about 0.29 Ω
+  across the clamp and the remaining 4.26 V across the pull-up.
+- **Duration.** The `IN`-high operating point is itself the 0.828 A state,
+  so the contention lasts as long as `IN` is high. In both locked cases all
+  five windows equal the operating point to the seven digits the window
+  averages resolve.
+- **Against the load-side probe.** At `ss`, −40 °C the load current peaks at
+  0.4991 A on the edge and averages 8.4 nA over the first window. The
+  item-5 bench reads that same peak (0.4994 A in
+  [`20261213-c35b0902-klt-sim-cold-lockout-ss.json`](../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261213-c35b0902-klt-sim-cold-lockout-ss.json))
+  and records nothing of the rail current that continues after it.
+- **After `IN` falls** the clamp stays asserted and the rail current is
+  within 0.1 % of the `IN`-low operating point in the first window and
+  0.05 % in the second, in both locked cases.
+- **Released control.** With the clamp gate at 21 nV, `OUT` reaches the rail
+  and every window is within 0.04 % of its operating point. Its 1.06 A rail
+  peak is the load charging: the load branch peaks at 1.05 A.
+
+**What this does not cover.** These are three points, the cases the issue
+named, on the schematic DUT; the `sf` cold low-line lockout and the rest of
+the PVT matrix were not run. The supplies are ideal, the grounds are joined
+by the bench's 1 mΩ tie, and temperature is fixed, so the model has no
+supply droop, no package or interconnect resistance and no self-heating at
+3.7 W. Whether the output stage needs an inhibit during lockout is a design
+decision this section informs and does not make.
+
+**Method and identities.**
+[`gen_lockout_hold_requests.py`](../sim/gate-driver-core-drive-with-uvlo/klt/gen_lockout_hold_requests.py)
+renders the item-5 schematic deck
+(`sim/gate-driver-core-drive-with-uvlo/klt/body.spice`,
+`748db69ba6837218d4bcf066a1b39b81a5c48c58fd14525aa6aff6fb29f35ccb`) with
+only its `IN` stimulus swapped, and writes two `klt sim` requests. Each
+corner solves three steps from a freshly parsed circuit: the operating point
+with `IN` low, the operating point with `IN` high, and `tran 0.1n 6000n`.
+Mismatch is off and the transient tolerance is the harness default,
+`reltol=1e-4`.
+
+```bash
+run_dir=sim/.work/lockout-hold
+python3 sim/gate-driver-core-drive-with-uvlo/klt/gen_lockout_hold_requests.py "$run_dir"
+for r in ss-cold-low tt-room; do
+  klt sim "$run_dir/request-$r.json" --backend batch --wait-for-capacity 600 \
+    -o "$run_dir/run-$r" --format json --report-out "$run_dir/envelope-$r.json"
+done
+```
+
+- **Envelopes (append-only, `aws-batch-fleet`, both exit 0):**
+  [`20261221-be7c8258-klt-sim-lockout-hold-ss-cold-low.json`](../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261221-be7c8258-klt-sim-lockout-hold-ss-cold-low.json)
+  (job `klt-sim-b998110339dd`, one corner) and
+  [`20261221-be7c8258-klt-sim-lockout-hold-tt-room.json`](../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261221-be7c8258-klt-sim-lockout-hold-tt-room.json)
+  (job `klt-sim-89c70935e49d`, two corners). No row declares a limit, so
+  their `pass` status means every solve completed.
+- **Netlist closure (`netlist_identity`
+  `sha256:f23ebc1ab06941fc033ed31ce93573ed2daa2750ca1ee7b807081e97ab58b58c`,
+  worker-verified):** the rendered body
+  (`3942ebf16057814189b444076125a8f7ce5d5a000be6428f2212cf5461a08702`),
+  `sim/gate-driver-core-drive-with-uvlo/klt/design.ngspice`
+  (`7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561`) and
+  `design/netlist/gate_driver_core.spice`
+  (`1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c`). The
+  body's includes are relative to the output directory, so its hash
+  reproduces for the `run_dir` above. The generator ran at `be7c8258`.
+- **Tools and models:** client `klt` `0.10.10.dev246+gee6e74a21e78`, fleet
+  runner `klt 0.10.0` (`runner_compatibility: "match"`), `ngspice-47` on
+  client and worker, PDK `gf180mcuD` at `open_pdks
+  f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (`pdk_stamp_comparison:
+  "match"`), and `sm141064.ngspice`
+  `sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24`
+  on both (`models_lib_comparison.status: "match"`), with the harness's
+  `ss` and `tt` section bundles.
+- **Resolution.** ngspice stores a step-scoped `meas` result to seven
+  significant digits, so the window averages resolve no finer. The two
+  derived rows that subtract an operating point from a window read −24 nA
+  and −14 nA for the locked `IN`-high cases, which is that rounding.
+- **One warning per envelope,** `batch_ngspice_init_unverified`: the worker
+  does not confirm that ngspice applied the requested `measureprec` and
+  `numdgt`. The operating-point rows carry the eleven digits `numdgt=10`
+  prints.
 
 ## Links
 
+- UVLO lockout-hold drive-rail current (issue #1208): generator [`sim/gate-driver-core-drive-with-uvlo/klt/gen_lockout_hold_requests.py`](../sim/gate-driver-core-drive-with-uvlo/klt/gen_lockout_hold_requests.py); envelopes [`20261221-be7c8258-klt-sim-lockout-hold-ss-cold-low.json`](../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261221-be7c8258-klt-sim-lockout-hold-ss-cold-low.json), [`20261221-be7c8258-klt-sim-lockout-hold-tt-room.json`](../sim/gate-driver-core-drive-with-uvlo/klt/envelopes/20261221-be7c8258-klt-sim-lockout-hold-tt-room.json)
 - Gate-driver-core-drive-with-uvlo-postlayout (primary, RC-extracted, #485 re-run on the #510-regenerated extraction) record: [`sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261123-222300-23c67d0.md`](../sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261123-222300-23c67d0.md)
 - Gate-driver-core-drive-with-uvlo-postlayout (no-RC cross-check, #485 re-run) record: [`sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261123-222200-23c67d0.md`](../sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261123-222200-23c67d0.md)
 - Gate-driver-core-drive-postlayout (pre-UVLO facet, #485 re-run — historical comparison for the "Diagnosis" section) records: [`20261123-222100-23c67d0`](../sim/gate-driver-core-drive-postlayout/records/20261123-222100-23c67d0.md) (RC), [`20261123-222000-23c67d0`](../sim/gate-driver-core-drive-postlayout/records/20261123-222000-23c67d0.md) (no-RC)

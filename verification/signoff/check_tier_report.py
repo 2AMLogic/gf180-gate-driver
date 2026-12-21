@@ -12,9 +12,10 @@ the live tree instead, in two passes:
 
 1. **Pin anchor.** For every manifest citation, re-resolve which committed
    artifact the pin refers to (per envelope kind -- see ``INPUT_PATH_FIELDS``)
-   and recompute its sha256. A manifest citing an artifact that has since
-   changed fails here rather than rotting, and so does a manifest with no
-   evidence object at all, before the grader is re-run.
+   and recompute its sha256. For PEX reports, also verify each testbench's
+   request, SPICE body and schematic DUT against their recorded digests.
+   A manifest citing a changed artifact or missing its evidence object
+   fails this pass.
 2. **Report reproducibility.** Re-run ``klt signoff --manifest ... --format
    json`` and compare the fresh grading against the committed
    ``tier-report.json``. Any drift -- an envelope edited, a pin changed, a
@@ -162,6 +163,56 @@ def check_netlist_closure(
                 f"netlist_closure: stale simulation input {rel} -- envelope simulated sha256:{listed} "
                 f"but the live file is {actual}; re-run the sim and refresh the envelope"
             )
+    return failures
+
+
+def check_pex_testbenches(envelope: dict, repo_root: Path) -> list[str]:
+    """Anchor the inputs of each reported bench. The top-level netlist is extracted output."""
+    benches = envelope.get("testbenches")
+    if not isinstance(benches, list) or not benches:
+        return ["PEX report records no testbenches to anchor"]
+    failures: list[str] = []
+    repo_root = repo_root.resolve()
+    for index, bench in enumerate(benches):
+        label = f"PEX testbenches[{index}]"
+        if not isinstance(bench, dict):
+            failures.append(f"{label}: expected a testbench object")
+            continue
+        for field in ("request", "netlist", "schematic_netlist"):
+            ref = bench.get(field)
+            if not isinstance(ref, dict) or ref.get("scope") != "repo":
+                failures.append(
+                    f"{label}: {field} must name a repo-scoped input, got {ref!r}"
+                )
+                continue
+            rel = ref.get("path")
+            if not isinstance(rel, str) or not rel or Path(rel).is_absolute():
+                failures.append(
+                    f"{label}: {field} has no usable repository-relative path: {rel!r}"
+                )
+                continue
+            pin = bench.get(f"{field}_sha256")
+            if not isinstance(pin, str) or not pin:
+                failures.append(f"{label}: missing {field}_sha256 for {rel}")
+                continue
+            try:
+                target = (repo_root / rel).resolve()
+                if not target.is_relative_to(repo_root):
+                    failures.append(
+                        f"{label}: {field} resolves outside the repository: {rel}"
+                    )
+                    continue
+                actual = sha256_file(target)
+            except FileNotFoundError:
+                failures.append(f"{label}: {field} does not exist: {rel}")
+                continue
+            except (OSError, RuntimeError, ValueError) as exc:
+                failures.append(f"{label}: cannot read {field} {rel}: {exc}")
+                continue
+            if actual != pin:
+                failures.append(
+                    f"{label}: stale {field} {rel} -- report records {pin} but the live file is {actual}"
+                )
     return failures
 
 
@@ -324,6 +375,8 @@ def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> tuple[list[
                     envelope, repo_root, artifact, actual
                 ):
                     failures.append(f"item {label}: {message}")
+            if kind == "pex":
+                failures.extend(f"item {label}: {message}" for message in check_pex_testbenches(envelope, repo_root))
             if declared and artifact.name.endswith(INVENTORY_SUFFIX):
                 failures += [f"item {label}: {m}" for m in check_inventory_hashes(artifact, repo_root)]
     return failures, citation_count
