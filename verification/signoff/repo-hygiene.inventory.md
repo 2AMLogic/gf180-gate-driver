@@ -40,8 +40,8 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
-| `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
-| `layout/README.md` | `sha256:e0affac3f081965f943f568fb281fe5cb99d4cf00b8a701fb6e304efef227c28` |
+| `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
+| `layout/README.md` | `sha256:72ec6f4b69da5352d4ffbbfcdb7efccbe62849f4a66e2edab5a0fe0fca0b21bd` |
 | `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
 
 ## Findings
@@ -1979,6 +1979,62 @@ the table above moves from `825c49b8...` to `1d254033...`, matching
 re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
 
+## Re-audit for issue #1189 (2026-12-21)
+
+At the issue-#1189 branch head (on top of `origin/main` at `70a043a2`), one
+listed file changed and was re-read against the findings above; the
+refreshed row is in the table:
+
+- `layout/README.md` (**read** the diff): five additions, no removal. The
+  DRC row of the Status table and the paragraph under that table each gain
+  a sentence saying that the PDK's own DRC runset reports real violations
+  on the committed GDS. The runner block under "Signoff checks" gains the
+  opt-in `run_drc.py --engine both` command. The "Stored vs committed
+  signoff outputs" table gains two rows, for the `<id>.drc-both.json`
+  envelope (git) and the `<id>.drc-klayout.json` envelope (store). A new
+  subsection, "What the PDK's own runset reports (#1189)", sits at the end
+  of "What the DRC verdict covers" and summarises the recorded run and the
+  classification in `layout/drc/triage_native_runset.md`.
+
+I checked each added statement against its source. The counts (1,825
+markers, 17 rule ids, the 1,813 / 4 / 8 split) match the `rule_counts` of
+the committed envelope
+`layout/drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json`,
+whose curated half is `clean`. The added command is the one that produced
+that record. The three new link targets resolve: the envelope and the
+triage note exist on disk, and the in-page anchor matches the new heading.
+The existing curated-deck statements are unchanged: the row still names
+report `20261024-090822-de97a29` and still says the verdict is the curated
+deck's only. No reproduction command, spec limit or other link target
+moved. The layout itself, `spec/` and the manifest's item 3 citation are
+untouched.
+
+The DRC runs behind the new text were made for issue #1189, not for this
+re-audit; no simulation or netlisting was run. The `layout/README.md` row
+in the reproduction table above moves from `13f5a2dd...` to
+`20649677...`, matching `sha256sum layout/README.md` at this head. The
+envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
+
+## Re-audit for issue #1202 (2026-12-21)
+
+The UVLO limits section of `sim/harness/README.md` now names the shared
+`trip()` and `response()` request builders. I checked their definitions in
+`sim/harness/klt_uvlo.py` and their use in both the sign-off and reference
+study generators. The edit preserves the documented reproduction commands,
+link targets and graded limits. The reproduction table records the new README
+hash, and the item-10 attestation binds that hash to this audit.
+
+After merging `origin/main` at `95b20f4f` (which carries the #1208 and #1226
+re-audits above), the `sim/harness/README.md` hash is unchanged by the merge,
+and the envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
+combined inventory. The issue-#1202 decision record was renumbered to 0030
+because `main` already holds a 0027.
+
+The later merge of `origin/main` at `f581b47a` brought the #1189 re-audit above
+and its `layout/README.md` row. The table keeps that row and this branch's
+`sim/harness/README.md` row, and the envelope was re-attested over both.
+
 ## Re-audit for issue #1194 (2026-12-21)
 
 The edit to `spec/gate-driver.md` adds the §7 link to proposed decision
@@ -2016,3 +2072,12 @@ simulation evidence and signoff job are unchanged in this follow-up.
 The raw layout-guide hash above moves from `d989b56b…` to
 `e0affac3…`. Item 10 is re-attested against the staged files with CI's pinned klt
 (`33df0b12`).
+
+## Re-audit after merging main into PR #1238 (2026-12-21)
+
+The merged layout guide keeps the native-runset results from #1189 and
+the core netlist counts from #1238. I checked both sections against
+`layout/drc/triage_native_runset.md` and `design/netlist/gate_driver_core.spice`.
+The layout guide's combined bytes hash to `72ec6f4b…`. The harness
+guide matches main at `4f716fa0…`, and the spec still links DR 0028
+from §7. The reproduction table and item 10 envelope cover this merged tree.
