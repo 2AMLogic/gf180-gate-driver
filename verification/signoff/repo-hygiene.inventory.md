@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
-| `layout/README.md` | `sha256:d989b56b66366a850e35d42798e55aca9b9c39331534c8de6f63b6f992b24c65` |
+| `layout/README.md` | `sha256:e0affac3f081965f943f568fb281fe5cb99d4cf00b8a701fb6e304efef227c28` |
 | `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
 
 ## Findings
@@ -1995,3 +1995,24 @@ counts their gate regions separately (1,765 inside the DNWELL, four
 outside). This correction changes no layout reproduction command.
 The raw hashes for the spec and layout guide above cover the reviewed
 files. The same item 10 inventory and signoff job apply.
+
+## Re-audit for PR #1238 EE-key follow-up (2026-12-21)
+
+The floorplan and DNWELL partition sections of `layout/README.md` now cite
+the full core netlist for the device counts. Counting the MOS instance
+lines by subcircuit in `design/netlist/gate_driver_core.spice` gives eight
+thick-oxide and four thin-oxide devices in `level_shifter`, twelve
+thick-oxide devices in `output_stage`, and eleven in `uvlo`. The
+level-shifter partition table supplies the original domain assignment.
+The committed layout check accounts for 1,765 gate regions inside the
+DNWELL and four outside.
+
+I also read the changes to proposed record 0028 against DRM §14.1.2 and
+§14.1.4.1–2 at `de3240d7`. The 5.5 V and 6.6 V HV drain comparisons
+are derived from the conservative reading of the 10 % rule. The gate
+checks retain the spec's DC differential limits and three exception
+bounds. The spec itself, layout geometry, reproduction commands,
+simulation evidence and signoff job are unchanged in this follow-up.
+The raw layout-guide hash above moves from `d989b56b…` to
+`e0affac3…`. Item 10 is re-attested against the staged files with CI's pinned klt
+(`33df0b12`).

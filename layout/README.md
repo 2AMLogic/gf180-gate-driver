@@ -144,11 +144,12 @@ klt cells layout/gate_driver_core.gds
 
 Every device is a left-aligned horizontal strip; strips stack upward in
 netlist order — the four thin-oxide 3.3 V devices first, then a 20 µm domain
-gap, then the thirty-one thick-oxide 5 V/6 V devices (up from twenty pre-#221:
-`output_stage`'s ten plus `uvlo`'s own eleven MOSFETs, one of them — `MPD`,
-the OUT pulldown — folded `m=800`, by far the widest single strip in the
-block). `mos_array` puts a strip's source pad on its left edge, its drain pad
-on its right edge and its gate pad on its top edge, which gives a
+gap, then the thirty-one thick-oxide 5 V/6 V devices. The
+[core netlist](../design/netlist/gate_driver_core.spice) contains eight in
+`level_shifter`, twelve in `output_stage` and eleven added in `uvlo` by
+#221. The OUT pulldown (`MPD`, folded `m=800`) is by far the widest single
+strip in the block. `mos_array` puts a strip's source pad on its left edge,
+its drain pad on its right edge and its gate pad on its top edge, which gives a
 router-free orthogonal wiring scheme:
 
 - net rails run **vertically on Metal2**, in a channel left of the strips
@@ -395,9 +396,11 @@ from `match` to `mismatch` with `device.unmatched` on every capacitor.
 
 ### Two-rail / DNWELL partition
 
-Per [`../spec/gate-driver.md` §2.4](../spec/gate-driver.md) (DRM 7.2) and the
-device table in
-[`../design/level-shifter-partition.md`](../design/level-shifter-partition.md):
+The partition follows [`../spec/gate-driver.md` §2.4](../spec/gate-driver.md)
+(DRM 7.2) and the domain assignment in the
+[level-shifter partition table](../design/level-shifter-partition.md).
+The full-core MOS instance counts come from
+[`design/netlist/gate_driver_core.spice`](../design/netlist/gate_driver_core.spice).
 
 - the thirty-one `*_06v0` thick-oxide devices sit inside one `DNWELL` (12/0)
   region — `DNWELL_DRV` — with `Dualgate` (55/0) over the same group and an

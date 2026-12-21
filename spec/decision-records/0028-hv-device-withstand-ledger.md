@@ -76,21 +76,45 @@ from it are unchanged by this record.
 
 ### 2. Withstand ledger
 
-One row per limit class. "Documented" is what the PDK publishes, re-fetched
-2026-12-21 (D1–D7 under "Reproduce"); "Deck" is the installed PDK (M1)
+One row per limit class. The source column gives what the PDK publishes,
+re-fetched 2026-12-21 (D1–D7 under "Reproduce"), and explicitly labels
+limits derived from those sources. "Deck" is the installed PDK (M1)
 unless marked. `--` is the table's own "not listed". Read the triplets as MIN / TYP / MAX in source order.
 Use the DRM operating limits for voltage checks. BVox, BVDSS, BVDSF,
 junction breakdown and model `bv` describe behavior at breakdown.
 
-| # | Limit class (devices) | Documented number, and source | Deck | This repo's simulation | Withstand is established today by |
+| # | Limit class (devices) | Source and derived limits | Deck | This repo's simulation | Withstand is established today by |
 |---|---|---|---|---|---|
-| 1 | Thin-oxide gate node (`nfet_03v3`/`pfet_03v3`) | DC gate-node ceiling 3.63 V (D1); supply 3.3 V + 10 % (D1) | none found | Decision record 0002: cascode-protected thin-oxide drains 1.88–2.78 V at all 60 points; the worst thin-oxide gate node reaches 3.66533 V at the +10 % logic corner. Exception 1 bounded at ≤ 40 mV above the rail (0003, 0015). Post-layout: 0019 | Documentation, for the ceiling only. Using the duty-cycle excursion allowance needs foundry TDDB data, which the open PDK does not carry; survival needs silicon |
-| 2 | Thick-oxide gate node (`nfet_06v0`/`pfet_06v0`, and the `*_05v0` wrappers) | "6.5V/6V for 5V/6V process thick gate" (D1); **adopted 6.0 V** (§2.3, unchanged); supply 5 V/6 V + 10 % (D1) | none found | Decision record 0004: taper nodes exceed 6.0 V at all 15 stretch-rail points and at none of the 4.5/5.0/5.5 V points. Exception 2 bounded at ≤ 175 mV (0005, 0013). Exception 3 on `IN_DRV` bounded at ≤ 10 mV, measured 6.00266 V (0006, 0007, 0014). Post-layout: 0019 | Documentation, for the ceiling only; as row 1 |
+| 1 | Thin-oxide gate node (`nfet_03v3`/`pfet_03v3`) | DC gate-node ceiling 3.63 V (D1 §14.1.4.2). Supply 3.3 V + 10 % (D1 §14.1.2). The latter section’s +10 % drain and gate clause applies to HV devices. The LV gate-node ceiling follows §14.1.4.2 (see interpretation below) | none found | Decision record 0002: cascode-protected thin-oxide drains 1.88–2.78 V at all 60 points; the worst thin-oxide gate node reaches 3.66533 V at the +10 % logic corner. Exception 1 bounded at ≤ 40 mV above the rail (0003, 0015). Post-layout: 0019 | Documentation, for the ceiling only. Using the duty-cycle excursion allowance needs foundry TDDB data, which the open PDK does not carry; survival needs silicon |
+| 2 | Thick-oxide gate node (`nfet_06v0`/`pfet_06v0`, and the `*_05v0` wrappers) | "6.5V/6V for 5V/6V process thick gate" (D1); **adopted 6.0 V** (§2.3, unchanged). Supply 5 V/6 V + 10 % (D1 §14.1.2), which also limits HV drain and gate voltages to +10 % of the operating reference. The gate-node checks use §14.1.4.2 and §2.3 (see interpretation below) | none found | Decision record 0004: taper nodes exceed 6.0 V at all 15 stretch-rail points and at none of the 4.5/5.0/5.5 V points. Exception 2 bounded at ≤ 175 mV (0005, 0013). Exception 3 on `IN_DRV` bounded at ≤ 10 mV, measured 6.00266 V (0006, 0007, 0014). Post-layout: 0019 | Documentation, for the ceiling only; as row 1 |
 | 3 | Gate-oxide hard breakdown (BVox) | 3.3 V gate: NCH -- / −9 / −7 V, PCH 7 / 8.8 / -- V. 6 V gate: NCH -- / −16 / −12 V, PCH 12 / 16 / -- V (D4). D4 reports only negative gate bias for NCH and positive gate bias for PCH. It gives no BVox for positive NMOS gate drive as used here, or for negative PMOS gate drive | none found | Nothing: no testbench approaches it, and ngspice would not flag it — issue #5 biased every gate to its ceiling with no warning or clamp | Nothing beyond a documented breakdown point: no TDDB or margin data |
-| 4 | Drain-to-source (Vds) | **HV drain overshoot ceiling** (D1 §14.1.2): 6.6 V for the 6 V option, 5.5 V for 5 V. §14.1.4.1 relates hot-carrier degradation to Vds and time under stress. D6 gives separate punch-through (BVDSS) and field-assisted (BVDSF) breakdown measurements by geometry, tabulated below | none found | Nothing measures Vds as a limit. Facet (a)'s output-stage and level-shifter drains are biased by the drive rail (4.5–6.0 V) and the output swing; facet (b)'s switch drain is clamped at ≈ 6.04 V (row 5) | D1 bounds HV drain voltage. A lifetime or safe operating area at a given Vds, current, temperature and duty cycle needs foundry reliability data or silicon stress testing |
+| 4 | Drain-to-source (Vds) | **Derived HV drain overshoot ceiling** (D1 §14.1.2): 1.1 × nominal supply, or 6.6 V for the 6 V option and 5.5 V for 5 V, using the conservative interpretation below. §14.1.4.1 relates hot-carrier degradation to Vds and time under stress. D6 gives separate punch-through (BVDSS) and field-assisted (BVDSF) breakdown measurements by geometry, tabulated below | none found | Nothing measures Vds as a limit. Facet (a)'s output-stage and level-shifter drains are biased by the drive rail (4.5–6.0 V) and the output swing; facet (b)'s switch drain is clamped at ≈ 6.04 V (row 5) | The derived ceiling gives a conservative comparison for HV drain voltage. A lifetime or safe operating area at a given Vds, current, temperature and duty cycle needs foundry reliability data or silicon stress testing |
 | 5 | Drain/source-to-bulk junction | **Operating limit: none found.** *Breakdown*: N+/P- (6V NMOS) 8.5 / 11 / -- V; P+/N- (6V PMOS) -- / −10.5 / −8.5 V; 3.3 V N+/P- 7 / 11 / -- V, P+/N- -- / −10.5 / −6.5 V (D5) | The four diffusion-to-bulk diode models match the magnitudes of D5's **typical** figures: `diode_nd2ps_06v0` 11 V, `diode_pd2nw_06v0` 10.5 V, `diode_nd2ps_03v3` 11 V, `diode_pd2nw_03v3` 10.5 V | Facet (b): the `diode_pd2nw_06v0` clamp drops 0.8687–1.0418 V at 1 A (0011), so the switch drain sits at ≈ 6.04 V, about 2.46 V under the documented 8.5 V minimum — arithmetic, not a design claim. The same diode is reverse-biased at 5.0 V while the switch is on; that leakage is unmeasured | Nothing: no operating limit is published. Needs foundry reliability data, or silicon (facet (b)'s shuttle plan, 0012) |
-| 6 | Well and DNWELL isolation | *Breakdown*, Nwell/P-Substrate: 10 / 14 / -- V (D5). **DNWELL-to-substrate and LVPWELL-to-DNWELL ratings: none found.** DRM §7.2 gives geometry and one placement rule — "Both 3.3V and 5V/6V transistors are not allowed in the same DNWELL" — and no voltage rating (D2) | `diode_nw2ps_06v0` has `bv` = 14 V, matching the D5 typical. `diode_nw2ps_03v3` has `bv` = 11 V. D5 gives one Nwell/P-substrate row for both comparisons. `diode_pw2dw` `bv` = 14.732 V and `diode_dw2ps` `bv` = 30.48 V, with no documented counterpart found | Nothing: no testbench biases a well or DNWELL junction. Layout keeps one `DNWELL_DRV` under the 31 thick-oxide MOS instances and the four thin-oxide devices outside every DNWELL (`layout/README.md`), which satisfies DRM §7.2 | Nothing for DNWELL; a documented breakdown point for Nwell/P-substrate. Needs foundry reliability data or silicon |
+| 6 | Well and DNWELL isolation | *Breakdown*, Nwell/P-Substrate: 10 / 14 / -- V (D5). **DNWELL-to-substrate and LVPWELL-to-DNWELL ratings: none found.** DRM §7.2 gives geometry and one placement rule — "Both 3.3V and 5V/6V transistors are not allowed in the same DNWELL" — and no voltage rating (D2) | `diode_nw2ps_06v0` has `bv` = 14 V, matching the D5 typical. `diode_nw2ps_03v3` has `bv` = 11 V. D5 gives one Nwell/P-substrate row for both comparisons. `diode_pw2dw` `bv` = 14.732 V and `diode_dw2ps` `bv` = 30.48 V, with no documented counterpart found | Nothing: no testbench biases a well or DNWELL junction. Layout keeps one `DNWELL_DRV` under the 31 thick-oxide MOS instances and the four thin-oxide devices outside every DNWELL (`design/netlist/gate_driver_core.spice`, `layout/README.md`), which satisfies DRM §7.2 | Nothing for DNWELL; a documented breakdown point for Nwell/P-substrate. Needs foundry reliability data or silicon |
 | 7 | `nfet_10v0_asym`/`pfet_10v0_asym` (10 V LDMOS) | §8.1/§8.2 at W/L = 25/0.6 (D7): BVDSS 13.2 / 14.5 / -- V (LDNMOS) and -- / −14.5 / −13.2 V (LDPMOS); `Idsat` at \|Vgs\| = 6 V, \|Vds\| = 10 V; `Ioff` at \|Vds\| = 11 V. **Gate-node ceiling, BVox and junction breakdown: none found** (D1 lists thin and 5 V/6 V thick gate only) | (M2): BSIM4 core plus a drift resistance, the model for the devices Appendix A lists under spec `SM-BB-000149` (D3); rating parameter: none found | Nothing: this repo never simulates them, and its harness never loads (M2) | Nothing beyond the documented breakdown figures. Needs characterization on (M2) first, then foundry reliability data or silicon |
+
+**Interpreting DRM §14.1.2 (rows 1, 2 and 4).** D1 states the
+nominal LV and HV supplies and a 10 % supply overshoot tolerance. It also
+limits HV drain and gate voltages to 10 % above the maximum operating
+voltages. That phrase is ambiguous about the reference for the 10 %.
+Applying it once to the nominal 5 V and 6 V options gives 5.5 V and
+6.6 V. Applying it to the already raised supply maximum (Vddmax) would
+give 6.05 V and 7.26 V, respectively. D1 does not print these derived
+numbers or explicitly distinguish the two readings. This record adopts
+the lower, single-overshoot interpretation for the drain comparison.
+This is consistent with §14.1.4.1's guidance to control supply voltage
+within 10 % over Vdd and to limit the time spent above Vddmax across a FET.
+
+For gates, the general HV clause of §14.1.2 supplies context for voltage
+overshoot. It provides no gate-to-each-terminal DC rating or quantified
+duty-cycle allowance. Section 14.1.4.2 specifically limits the absolute
+DC differential between a gate and any other FET node and makes periodic
+excursions dependent on TDDB lifetime and duty cycle. The design therefore
+continues to check against the thin-oxide 3.63 V and adopted thick-oxide
+6.0 V gate-node ceilings in spec §2.3. The general HV overshoot clause
+does not grant an additional allowance on those differential ceilings.
+The three exceptions in spec §5 retain their existing measured-excursion
+bounds and evidence scope (§3).
 
 **Drain breakdown (row 4).** D6 gives the following measurements. W/L is
 drawn width/length in µm. The 5 V table has no BVDSF entry.
@@ -113,9 +137,14 @@ tolerance and explicitly applies the 10 % bound to HV drain and gate
 voltages. For the grounded-source `nfet_06v0` switch the drain voltage
 also equals Vds. At the 5.0 V cell maximum, §5.3 derives 5.0 + 1.0418 ≈
 6.04 V at the drain from the simulated diode forward drop at 1 A.
-Even rounding up to 6.1 V leaves 0.5 V to the 6.6 V drain ceiling for
-the 6 V device option. The comparison answers the rule-and-bound question.
+Even rounding up to 6.1 V leaves 0.5 V to the derived 6.6 V drain
+ceiling for the 6 V device option. This gives a conservative answer to
+the rule-and-bound question under the interpretation above.
 The switch's independent DC gate-to-node constraint still applies (row 2).
+If its gate is at 0 V when the estimated 6.0418 V drain peak occurs,
+the gate-to-drain magnitude would exceed 6.0 V by 41.8 mV. The diode-drop
+calculation gives neither the simultaneous gate voltage nor the duration
+of any such excursion. The drain comparison supplies no gate-node margin.
 DR 0012's proposed shuttle measurement would check the actual drain peak.
 Lifetime at the flyback current, temperature and repetition rate still
 requires reliability evidence. D1 §14.1.4.1 specifically identifies time
@@ -189,6 +218,7 @@ at `de3240d7`).
 
 - **D1** DRM §14.1 Chip Operating Conditions (§14.1.2, §14.1.4.1, §14.1.4.2) —
   <https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_1.html>
+  ([source at de3240d7](https://github.com/google/gf180mcu-pdk/blob/de3240d7/docs/physical_verification/design_manual/drm_14_1.rst))
 - **D2** DRM §7.2 Dnwell —
   <https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_07_03.html>
 - **D3** DRM Appendix A, Device List for Model and LVS Deck —
@@ -237,11 +267,12 @@ at `de3240d7`).
 - The three exceptions are now scoped for what they are: simulation claims
   against a documentation ceiling. A bound on an excursion cannot be read as
   a demonstrated survival margin.
-- For facet (b) §6 item 4, the estimated drain peak is below the 6.6 V HV
-  drain overshoot ceiling and the 8.5 V minimum BVDSS and BVDSF for
-  D6's 6 V NCH test devices. Only the first comparison checks an
-  operating rule. Peak drain voltage on silicon and long-term reliability
-  at repeated flyback remain unverified.
+- For facet (b) §6 item 4, the estimated drain peak is below the
+  derived 6.6 V HV drain overshoot ceiling and the 8.5 V minimum BVDSS and
+  BVDSF for D6's 6 V NCH test devices. The operating-rule comparison uses
+  the conservative reading of D1 §14.1.2 above. The gate-node differential,
+  peak drain voltage on silicon and long-term reliability at repeated
+  flyback remain unverified.
 - The ledger is a snapshot of the PDK revision named in §1. A deck whose
   digest differs from `f6f4a96e…` needs the "Reproduce" block re-run before
   its line numbers are trusted.
@@ -253,8 +284,9 @@ at `de3240d7`).
 This does not reopen the CAN rejection (`README.md`). For anyone weighing
 such a block later, the ledger says:
 
-- **Drain, junction and isolation (rows 4–6).** D1 bounds HV drain
-  overshoot for the 5 V and 6 V options. D1–D7 supply no junction or well
+- **Drain, junction and isolation (rows 4–6).** The conservative reading
+  of D1 §14.1.2 gives derived HV drain overshoot ceilings for the 5 V
+  and 6 V options. D1–D7 supply no junction or well
   operating limit and no drain safe operating area for repetitive bus
   faults. A future block would need foundry qualification data or silicon
   stress measurements for its voltage, current, temperature and duty cycle.
