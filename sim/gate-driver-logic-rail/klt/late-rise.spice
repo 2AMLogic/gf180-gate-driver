@@ -1,0 +1,5 @@
+* Logic-rail sequence: late-rise
+.include "common.spice"
+venvelope fraction 0 PWL(0 0 100u 1)
+vlogic VDD_LOGIC 0 PWL(0 0 1m 0 1.1m 3.3)
+vin IN GND_LOGIC 0

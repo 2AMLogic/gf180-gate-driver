@@ -104,6 +104,7 @@ SCHEMATIC_BENCH_INPUTS = (
 # a path two of them share once (issue #1105); an unstaged read fails in
 # the sandbox on its own merits.
 SCRIPT_INPUTS = {
+    "gate-driver-logic-rail/klt/gen_requests.py": (),
     "gate-driver-core-drive-with-uvlo/klt/gen_requests.py": (
         "gate-driver-core-drive-with-uvlo/testbench/tb.json",
     ),
