@@ -7,7 +7,9 @@ the open-source xschem + ngspice analog flow.
 
 **Status: spec ratified; schematic captured and PVT-simulated; layout
 LVS-match, DRC-clean under the current curated deck (#362; not a medium-voltage signoff); post-layout PVT records
-committed (taken on earlier GDS revisions, not re-run on the #362 layout). Not tapeout-ready, not tier T1.** Ratified targets are not all met
+committed, including the re-run of both post-layout drive facets on the
+current #362 extraction (#485), whose four records each report
+`Overall: FAIL`. Not tapeout-ready, not tier T1.** Ratified targets are not all met
 (two bounded, documented exceptions; one open UVLO finding), and silicon has
 not been measured. See [Current status](#current-status) and [Target
 specification](#target-specification) below.
@@ -134,10 +136,13 @@ is a large job -- run it deliberately, not as a casual check.
    hash, `ngspice` version, harness version and git commit it ran against.
 3. **Layout generation**: `python3 layout/gen_gate_driver_core.py`, then
    `python3 layout/check_gate_driver_core.py` (see
-   [`layout/README.md`](layout/README.md)). **Known limitation:** the layout
-   README says regeneration is byte-identical; a 2026-10-08 audit with
-   `klt` 0.6.0 produced different bytes, and the committed GDS records an
-   older `klt` on a dirty tree (details in
+   [`layout/README.md`](layout/README.md)). **Known limitation:** the
+   byte-identical regeneration the layout README describes is tied to one
+   `klt` build. The committed GDS reproduced exactly with klt
+   `0.7.1.dev2599` (2026-10-24); the previous GDS did not under klt 0.6.0
+   (2026-10-08), because a different `klt gen` can change the cells. The
+   committed GDS's provenance also records a dirty tree (`git.describe` in
+   `layout/gate_driver_core.provenance.json`; details in
    [`verification/signoff/README.md`](verification/signoff/README.md)).
 4. **DRC / LVS / extraction / ERC** (append-only reports under
    `layout/*/reports/`): `python3 layout/drc/run_drc.py layout/gate_driver_core.gds`,
@@ -166,12 +171,16 @@ is a large job -- run it deliberately, not as a casual check.
 
 Records are pinned per record (PDK `open_pdks` revision, `ngspice` version,
 harness version, git commit), not machine-pinned at the repo level:
-`sim/pdk.json` pins only the PDK variant. Cited post-layout records state
-they were taken on a dirty working tree, record `ngspice`-46 where this
-README's audit host has `ngspice`-42, and simulator-version comparability is
-governed by the decision record in `sim/README.md`. The grading-only signoff
-check proves the attested bytes did not change; it does not re-run any
-simulation or regenerate any layout.
+`sim/pdk.json` pins only the PDK variant. The primary post-layout record the
+characterization report cites (`20261123-222300-23c67d0`) was taken on a
+clean tree and carries no dirty-tree caveat; the superseded 2026-08-26
+with-UVLO records it keeps for comparison were each taken on a dirty working
+tree, as their own provenance lines say. That primary record ran under
+`ngspice`-47 on the batch worker and the submitting client alike (the
+`engine_version` its committed envelopes record); simulator-version
+comparability is governed by the decision record in `sim/README.md`. The
+grading-only signoff check proves the attested bytes did not change; it does
+not re-run any simulation or regenerate any layout.
 
 ## Two facets, one shared device base
 
