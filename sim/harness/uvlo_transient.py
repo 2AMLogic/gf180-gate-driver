@@ -23,14 +23,14 @@ name in its control block, and calls :func:`trip_tran_args` with the end of
 its triangle -- and the ``klt sim`` request side, which carries the command
 as each request's ``analysis`` (``kind`` ``tran``, ``args`` the step and
 stop): the shared trip builder ``harness/klt_uvlo.py`` for the item-5
-``request-trip.json`` and the reference study's four trip requests, which
+``request-trip.json`` and the reference study's six trip requests, which
 call :func:`trip_tran_args` for the default stop, and
 ``uvlo-trip-verification/klt/gen_requests.py`` for its response row.
 
 Until this module the runner typed both commands and the two builders typed
 each again, and nothing compared them -- so a one-sided edit gave local
 verification and sign-off different time resolutions or end times, and in
-the trip case split the standalone sweep from the four reference-study trip
+the trip case split the standalone sweep from the reference-study trip
 requests as well as the sign-off one. All now import this module.
 
 Until issue #1006 the trip command was one string, ``"10n 40u"``, which the

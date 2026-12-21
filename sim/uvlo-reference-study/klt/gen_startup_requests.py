@@ -5,7 +5,7 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Sixteen requests: the twelve startup stimuli of the plan committed in
+Eighteen requests: the twelve startup stimuli of the plan committed in
 ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
@@ -35,9 +35,10 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   the 5 V case keeping its own; and since issue #991 every settled row of
   every dead-init run starts at the one DEADINIT_SETTLED_START;
 
-plus the four trip requests of the three earlier studies in this directory
+plus the six trip requests of the trip studies in this directory
 (request-trip.json, request-bandgap-trip.json,
-request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted by
+request-bandgap-pdk-r-trip.json and its mc0 determinism control, and for
+issue #1183 the same pair over the enlarged-input-pair variant), emitted by
 harness/klt_uvlo.py's trip() per candidate body rather than hand-copied
 (issue #624) -- the same builder ../../uvlo-trip-verification/klt/gen_requests.py
 emits its own request-trip.json with (issue #750).
@@ -48,8 +49,8 @@ request-startup-hold-3v0.json, the deck stated once per request, so a
 request cannot keep a name its deck does not give it -- the README's replay
 command names all twelve files, and a 3 V request that ran the 2 V deck
 would run the 2 V stimulus twice and omit the 3 V one with every check
-green. The four trip requests keep their explicit names: two of them share
-one deck, the mc0 control running the #555 candidate's.
+green. The six trip requests keep their explicit names: each mc0 control
+shares its candidate's deck.
 
 Pass criterion (tied to the ratified windows of decision record 0001
 Decision 4, nothing relaxed): `lockout` must be asserted and OUT unreleased
@@ -370,12 +371,14 @@ def deadinit_2v0(netlist, **overrides):
     )
 
 
-# The #555 determinism control (README "Controls"): the gate-2 trip grid at
+# The determinism control (README "Controls"): a candidate's trip grid at
 # mismatch_scale 0, four seeds per point that must agree to every printed
-# digit. Its committed envelope was measured on a request that waited 600 s
-# for batch capacity (the reproduce command's `--wait-for-capacity 600`),
-# not the shared default the other three trip requests carry; the request
-# keeps that wait so the committed bytes stay the ones the evidence cites.
+# digit -- the #555 candidate's, and the same control over its
+# enlarged-input-pair variant. The #555 envelope was measured on a request
+# that waited 600 s for batch capacity (the reproduce command's
+# `--wait-for-capacity 600`), not the shared default the plain trip requests
+# carry; the request keeps that wait so the committed bytes stay the ones
+# the evidence cites, and the variant's control is the same request.
 MC0_CAPACITY_WAIT_S = 600
 MC0 = {
     "n": 4, "seed": 20261122, "vary": "mismatch", "seed_scope": "point", "mismatch_scale": 0,
@@ -403,9 +406,8 @@ def _startup_request_name(body):
     the two decks as separate rows. Each case names its deck once now, and
     ``main()`` passes the completed request's own ``netlist`` -- the field
     that tells klt which deck to run -- here, so a request cannot keep a
-    name its deck does not give it. The four trip requests are named in
-    ``main()`` instead: two of them share one deck, the mc0 control running
-    the #555 candidate's.
+    name its deck does not give it. The six trip requests are named in
+    ``main()`` instead: each mc0 control shares its candidate's deck.
     """
     case = body.removeprefix("body-").removesuffix(".spice")
     return f"request-{case}.json"
@@ -458,16 +460,14 @@ def main():
             process=["tt"], temps=[27.0],
         ),
     ]
-    # The three earlier studies' trip requests (issues #412 / #457 / #555):
-    # the sign-off trip request over each candidate's body, byte-identical
-    # but for the netlist; the mc0 determinism control on the #555 one, which
-    # shares that candidate's deck -- so these four are named here (issue
-    # #1034), not after their decks.
+    # The trip studies' requests (issues #412 / #457 / #555 / #1183): the
+    # sign-off trip request over each candidate's body, byte-identical but
+    # for the netlist; and the mc0 determinism control on the #555 candidate
+    # and on its enlarged-input-pair variant, each sharing its candidate's
+    # deck -- so these six are named here (issue #1034), not after their
+    # decks. The variant repeats the #555 pair of requests, so the two
+    # candidates are measured by one request and differ in their DUT alone.
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
-    # The input-pair sizing experiment (issue #1183) repeats the #555 pair --
-    # the trip grid and its mc0 determinism control -- over the
-    # enlarged-pair variant's deck, so the two candidates are measured by
-    # one request and differ in their DUT alone.
     bigpair_trip_deck = "body-bandgap-pdk-r-bigpair-trip.spice"
     trips = {
         "request-trip.json": trip(),
