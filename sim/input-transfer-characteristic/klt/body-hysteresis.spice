@@ -1,0 +1,41 @@
+* input-transfer-characteristic -- `klt sim` circuit BODY for the input
+* switching-threshold rows (issue #1210, decision record 0001 Decision 2).
+*
+* Same DUT, two rails, ground tie and 1 nF reference load as
+* ../../gate-driver-core-drive-with-uvlo/klt/body.spice (the item-5 bench), with
+* IN driven by a triangle instead of a pulse: an external source actively drives
+* IN from 0 up to VDD_LOGIC and back down, and the block's two input switching
+* thresholds are the IN values at which the level-shifter output (IN_DRV) and
+* the loaded OUT pin cross half the drive rail. The ramp is a unit triangle
+* `pls` scaled by v(VDD_LOGIC) in `bin`, because `corners.supply_v` alters DC
+* sources only; the placeholder PWL below is retargeted per ramp rate by the
+* request's analysis steps (`alter @vpls[pwl]`). No models/.lib/.temp/.control/
+* .end -- klt owns those. The DUT is the live fragment
+* design/netlist/gate_driver_core.spice, pulled in by .include so its sha256
+* lands in the report's environment.netlist_closure.
+*
+* Harness-wide transient tolerance (sim/harness/runner.py DEFAULT_TRAN_RELTOL).
+* Carried here, not in options.ngspice_options: the batch fleet's runner drops
+* that request field.
+.options reltol=1e-4
+
+.include "design.ngspice"
+.include "../../../design/netlist/gate_driver_core.spice"
+
+vsup_logic VDD_LOGIC 0        dc 3.3
+vsup_drv   VDD_DRV   0        dc 5.0
+vgnd_logic GND_LOGIC 0        dc 0
+rgndtie    GND_LOGIC GND_DRV  1m
+
+* unit triangle 0 -> 1 -> 0 (placeholder; each analysis step retargets it)
+vpls pls 0 pwl(0 0 1 0)
+bin IN GND_LOGIC V='v(VDD_LOGIC)*v(pls)'
+
+* 1 nF reference load (spec Sec.3)
+vimeas OUT outcap
+cload outcap GND_DRV 1n
+
+* rail-normalised monitors (measurement only; nothing in the DUT reads them)
+bin_n    in_n    0 V='v(IN)/v(VDD_LOGIC)'
+bindrv_n indrv_n 0 V='v(IN_DRV)/v(VDD_DRV)'
+bout_n   out_n   0 V='v(OUT)/v(VDD_DRV)'
