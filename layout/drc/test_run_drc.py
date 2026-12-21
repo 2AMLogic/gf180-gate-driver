@@ -16,6 +16,7 @@ makes such a record usable as evidence:
 * an option the curated engine would silently ignore is refused rather than
   recorded as if it had taken effect;
 * a cross-check whose native half did not run is not stored at all.
+* both cross-check artifacts come from the same invocation.
 
 Stdlib only: no ``klt``, no PDK, no broker -- ``klt`` and the store are
 replaced by recording stubs, as in the sibling CLI tests.
@@ -29,6 +30,8 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -67,21 +70,33 @@ def _crosscheck_payload(**overrides) -> dict:
     return payload
 
 
-def _cli(argv, *, payload) -> SimpleNamespace:
+def _cli(argv, *, payload, fail_text_only=False) -> SimpleNamespace:
     """Call ``run_drc.main()`` with ``argv`` after the script name.
 
     Returns ``rc`` (``None`` if a ``SystemExit`` escaped, then in ``exit``),
     the captured ``out`` / ``err``, and the recorded ``drc`` / ``store`` calls.
     """
-    calls = {"drc": [], "store": []}
+    calls = {"drc": [], "store": [], "reports": []}
     result = SimpleNamespace(rc=None, exit=None, out=None, err=None, calls=calls)
 
-    def fake_run_klt_report(cwd, argv, *, ok_codes=(0,)):
-        calls["drc"].append((cwd, list(argv), ok_codes))
-        return klt_report.KltReport(json="{}", text="", payload=payload)
+    def fake_klt(argv, *, cwd, capture_output, text, check):
+        calls["drc"].append((cwd, list(argv)))
+        report_format = argv[argv.index("--format") + 1]
+        returncode = {"clean": 0, "violations": 3, "not_checked": 4}[payload["status"]]
+        envelope = json.dumps(payload)
+        if report_format == "json":
+            return subprocess.CompletedProcess(argv, returncode, stdout=envelope)
+        if "-o" in argv:
+            Path(argv[argv.index("-o") + 1]).write_text(envelope, encoding="utf-8")
+        elif fail_text_only:
+            return subprocess.CompletedProcess(
+                argv, 4, stdout="status: not_checked\ncomparison: engine_failed\nnative: not run\n",
+            )
+        return subprocess.CompletedProcess(argv, returncode, stdout="text report\n")
 
     def fake_store_report(report, **kwargs):
         calls["store"].append(kwargs)
+        calls["reports"].append(report)
         folder = kwargs["stage"] if kwargs["store_envelope"] else kwargs["reports_dir"]
         manifest = (kwargs["repo_root"] / "manifests/artifacts"
                     / f"{kwargs['bench']}-{kwargs['rid']}.manifest.json")
@@ -101,7 +116,7 @@ def _cli(argv, *, payload) -> SimpleNamespace:
             signoff_store, "stage_dir",
             lambda root, bench, rid: run_drc.REPO_ROOT / signoff_store.STAGE_ROOT / bench / RID))
         stack.enter_context(mock.patch.object(signoff_store, "store_report", fake_store_report))
-        stack.enter_context(mock.patch.object(klt_report, "run_klt_report", fake_run_klt_report))
+        stack.enter_context(mock.patch.object(klt_report.subprocess, "run", fake_klt))
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
@@ -118,9 +133,11 @@ class DefaultEngineTest(unittest.TestCase):
     def test_default_invocation_and_record_name_are_unchanged(self):
         r = _cli(["x.gds"], payload={"status": "clean", "violation_count": 0})
         self.assertEqual(r.rc, 0)
-        self.assertEqual(r.calls["drc"], [(
-            run_drc.REPO_ROOT, [PINNED_KLT, "drc", "layout/x.gds", "--deck", "gf180mcu"], (0, 3),
-        )])
+        argv = [PINNED_KLT, "drc", "layout/x.gds", "--deck", "gf180mcu"]
+        self.assertEqual(r.calls["drc"], [
+            (run_drc.REPO_ROOT, [*argv, "--format", report_format])
+            for report_format in ("json", "text")
+        ])
         (stored,) = r.calls["store"]
         self.assertEqual(stored["suffix"], "drc")
         self.assertEqual(r.out, (
@@ -136,9 +153,11 @@ class DefaultEngineTest(unittest.TestCase):
         r = _cli(["x.gds", "--engine", "curated"],
                  payload={"status": "clean", "violation_count": 0})
         self.assertEqual(r.rc, 0)
-        ((_cwd, argv, ok_codes),) = r.calls["drc"]
-        self.assertEqual(argv, [PINNED_KLT, "drc", "layout/x.gds", "--deck", "gf180mcu"])
-        self.assertEqual(ok_codes, (0, 3))
+        argv = [PINNED_KLT, "drc", "layout/x.gds", "--deck", "gf180mcu"]
+        self.assertEqual(r.calls["drc"], [
+            (run_drc.REPO_ROOT, [*argv, "--format", report_format])
+            for report_format in ("json", "text")
+        ])
         self.assertEqual(r.calls["store"][0]["suffix"], "drc")
 
 
@@ -153,14 +172,16 @@ class NativeEngineTest(unittest.TestCase):
         )
         self.assertEqual(r.exit, None)
         self.assertEqual(r.rc, 0)
-        self.assertEqual(r.calls["drc"], [(
-            run_drc.REPO_ROOT,
+        ((cwd, argv),) = r.calls["drc"]
+        self.assertEqual(cwd, run_drc.REPO_ROOT)
+        self.assertEqual(
+            argv[:-1],
             [PINNED_KLT, "drc", "layout/x.gds", "--deck", "gf180mcu",
              "--engine", "both", "--pdk", "gf180mcuD",
              "--deck-var", "threads=2", "--deck-var", "run_mode=deep",
-             "--portable-paths"],
-            (0, 3, 4),
-        )])
+             "--portable-paths", "--format", "text", "-o"],
+        )
+        self.assertEqual(Path(argv[-1]).suffix, ".json")
 
     def test_both_is_recorded_apart_from_a_curated_verdict(self):
         r = _cli(["x.gds", "--engine", "both", "--pdk", "gf180mcuD"],
@@ -194,13 +215,13 @@ class NativeEngineTest(unittest.TestCase):
                      "rule_counts": {"DV.1": 1, "DF.18": 3, "DBU": 1}},
         )
         self.assertEqual(r.rc, 0)
-        self.assertEqual(r.calls["drc"], [(
-            run_drc.REPO_ROOT,
-            [PINNED_KLT, "drc", "layout/x.gds",
-             "--engine", "klayout", "--pdk", "gf180mcuD",
-             "--deck-var", "threads=2", "--repeat", "3", "--portable-paths"],
-            (0, 3, 4),
-        )])
+        argv = [PINNED_KLT, "drc", "layout/x.gds",
+                "--engine", "klayout", "--pdk", "gf180mcuD",
+                "--deck-var", "threads=2", "--repeat", "3", "--portable-paths"]
+        self.assertEqual(r.calls["drc"], [
+            (run_drc.REPO_ROOT, [*argv, "--format", report_format])
+            for report_format in ("json", "text")
+        ])
         self.assertEqual(r.calls["store"][0]["suffix"], "drc-klayout")
         self.assertEqual(r.out, (
             f"record id      : {RID}\n"
@@ -211,6 +232,19 @@ class NativeEngineTest(unittest.TestCase):
             f"report (json)  : layout/drc/reports/x/{RID}.drc-klayout.json\n"
             f"manifest       : manifests/artifacts/layout-drc-x-{RID}.manifest.json\n"
         ))
+
+    def test_crosscheck_cannot_store_failed_text_from_a_second_invocation(self):
+        payload = _crosscheck_payload()
+        r = _cli(
+            ["x.gds", "--engine", "both", "--pdk", "gf180mcuD"],
+            payload=payload,
+            fail_text_only=True,
+        )
+        self.assertEqual(r.rc, 0)
+        (report,) = r.calls["reports"]
+        self.assertEqual(report.text, "text report\n")
+        self.assertEqual(json.loads(report.json), payload)
+        self.assertEqual(len(r.calls["drc"]), 1)
 
     def test_crosscheck_without_a_native_report_is_not_stored(self):
         for state in ("native_unavailable", "engine_failed"):

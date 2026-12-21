@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Reproducible, append-only ``klt drc`` invocation for ``layout/``.
 
-Runs ``klt drc <gds> --deck gf180mcu`` (both ``--format json`` and
-``--format text``) and writes the output under
+Runs ``klt drc <gds> --deck gf180mcu`` and writes the JSON output under
 ``layout/drc/reports/<fixture>/<record-id>.drc.json``; the text twin goes to the
 artifact store (``layout/common/signoff_store.py``, issue #348) and only its
 manifest is committed. Fails closed if it cannot be stored.
@@ -33,7 +32,7 @@ produced from a specific pinned ``klt`` install without touching the
 The default run is the curated deck, and the default invocation is exactly
 ``klt drc <gds> --deck <deck>``: the committed verdict and the deck negative
 control depend on it. ``--engine both`` runs the curated deck and the PDK's
-native DRC runset on the same stream and embeds both reports;
+native DRC runset on the same stream and emits JSON and text from that run;
 ``--engine klayout`` runs the native runset alone (and is the only engine
 ``--repeat N`` applies to). Either one:
 
@@ -71,7 +70,9 @@ Usage (from the repo root):
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
@@ -245,6 +246,26 @@ def summary_lines(engine: str, payload: dict) -> list[str]:
     return lines
 
 
+def _run_crosscheck(argv: Sequence[str]) -> klt_report.KltReport:
+    """Capture the JSON file and text stdout from one klt cross-check."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="klt-drc-") as output_dir:
+            json_path = Path(output_dir) / "crosscheck.json"
+            proc = klt_report.run_klt(
+                REPO_ROOT, [*argv, "--format", "text", "-o", str(json_path)],
+                ok_codes=NATIVE_OK_CODES,
+            )
+            envelope = json_path.read_text(encoding="utf-8")
+            payload = json.loads(envelope)
+            if not proc.stdout.strip():
+                raise ValueError("empty text report")
+    except (OSError, ValueError) as exc:
+        print(f"error: could not capture both klt DRC reports: {exc}; nothing was stored",
+              file=sys.stderr)
+        raise klt_report.KltRunError("drc") from exc
+    return klt_report.KltReport(json=envelope, text=proc.stdout, payload=payload)
+
+
 def run_drc(
     klt: str,
     gds_path: Path,
@@ -269,9 +290,10 @@ def run_drc(
 
     Raises :class:`klt_report.KltRunError` when ``klt drc`` exits outside its
     success contract (0 clean, 3 violations; a native engine adds 4), or when
-    an ``--engine both`` run comes back without a native report. A report that
-    cannot be stored exits ``EXIT_NOT_STORED`` before the summary or the
-    return, so nothing is summarized or graded that was not stored
+    an ``--engine both`` run cannot produce both formats or comes back without
+    a native report. A report that cannot be stored exits ``EXIT_NOT_STORED``
+    before the summary or the return, so nothing is summarized or graded
+    that was not stored
     (``signoff_store``, fail closed).
     """
     fixture = fixture or gds_path.stem
@@ -283,15 +305,17 @@ def run_drc(
     # field is reproducible regardless of invocation cwd.
     gds_rel = gds_path.relative_to(REPO_ROOT)
 
-    # exit 0 (clean) and exit 3 (violations found) are both successful runs
-    # per klt drc's documented exit-code contract; only exit 1/2 are errors.
     native = engine != CURATED
-    report = klt_report.run_klt_report(
-        REPO_ROOT,
-        drc_argv(klt, gds_rel, deck=deck, engine=engine, pdk=pdk,
-                 deck_vars=deck_vars, repeat=repeat),
-        ok_codes=NATIVE_OK_CODES if native else CURATED_OK_CODES,
+    argv = drc_argv(
+        klt, gds_rel, deck=deck, engine=engine, pdk=pdk,
+        deck_vars=deck_vars, repeat=repeat,
     )
+    if engine == "both":
+        report = _run_crosscheck(argv)
+    else:
+        report = klt_report.run_klt_report(
+            REPO_ROOT, argv, ok_codes=NATIVE_OK_CODES if native else CURATED_OK_CODES,
+        )
     payload = report.payload
 
     # `klt drc --engine both` still answers (status not_checked, exit 4) when
