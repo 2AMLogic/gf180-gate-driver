@@ -40,7 +40,7 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:9ae538225ce20f743da80330d0dd28d4181470c7bd20fd5e42b67913df1222d7` |
-| `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
+| `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
 | `design/gate-driver-characterization.md` | `sha256:d8496ad8dfaa0e4eb4f938da1bd0ec772d44944ad092d5b672c2dca4773e7ec6` |
 
@@ -2016,6 +2016,25 @@ in the reproduction table above moves from `13f5a2dd...` to
 envelope's member rows were re-attested with the CI-pinned klt
 (`33df0b12`). The other listed files are unchanged.
 
+## Re-audit for issue #1202 (2026-12-21)
+
+The UVLO limits section of `sim/harness/README.md` now names the shared
+`trip()` and `response()` request builders. I checked their definitions in
+`sim/harness/klt_uvlo.py` and their use in both the sign-off and reference
+study generators. The edit preserves the documented reproduction commands,
+link targets and graded limits. The reproduction table records the new README
+hash, and the item-10 attestation binds that hash to this audit.
+
+After merging `origin/main` at `95b20f4f` (which carries the #1208 and #1226
+re-audits above), the `sim/harness/README.md` hash is unchanged by the merge,
+and the envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
+combined inventory. The issue-#1202 decision record was renumbered to 0030
+because `main` already holds a 0027.
+
+The later merge of `origin/main` at `f581b47a` brought the #1189 re-audit above
+and its `layout/README.md` row. The table keeps that row and this branch's
+`sim/harness/README.md` row, and the envelope was re-attested over both.
+
 ## Re-audit for issue #1209 (2026-12-21)
 
 At the issue-#1209 branch head, merged with `main`, two listed documents
@@ -2041,3 +2060,8 @@ envelope's member rows were re-attested with the CI-pinned klt
 (`33df0b12`), and item 8's envelope and manifest pin were moved to the
 report's new hash. No `.github/workflows/ci.yml` edit is in this PR, so no
 canonical pin moved.
+
+The merge of `origin/main` at `36107bf1` brought the #1202 re-audit above.
+The table includes the UVLO harness README from that re-audit and the sim
+README and characterization report from #1209. The item-10 envelope was
+re-attested against the combined inventory.

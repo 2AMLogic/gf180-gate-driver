@@ -5,7 +5,7 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Eighteen requests: the twelve startup stimuli of the plan committed in
+Twenty requests: the twelve startup stimuli of the plan committed in
 ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
@@ -30,7 +30,13 @@ plus the four trip requests of the three earlier studies in this directory
 request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted by
 harness/klt_uvlo.py's trip() per candidate body rather than hand-copied,
 and the per-device trip budget and its cold-ss mirror diagnostic, built on
-the same trip() request.
+the same trip() request;
+
+plus the two lockout response-time requests of issue #1202
+(request-bandgap-response.json and request-bandgap-pdk-r-response.json):
+harness/klt_uvlo.py's response() over each Vbe/dVbe candidate's copy of the
+sign-off response body, with candidate_response() appending five reported or
+state-check rows after the unchanged graded one.
 
 Each of the twelve startup requests is written to the file its own deck
 names: body-startup-hold-3v0.spice to request-startup-hold-3v0.json.
@@ -68,10 +74,13 @@ from harness.klt_request import measurement  # noqa: E402
 from harness.klt_request import process_entries  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
+from harness.klt_uvlo import response  # noqa: E402
+from harness.klt_uvlo import response_delay  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
+from harness.uvlo_transient import RESPONSE_STOP_S  # noqa: E402
 
 # Ratified falling-trip window floor, DR-0001 Decision 4 (3.3-3.9 V): the
 # release decision -- lockout falling through the level -- must never happen
@@ -369,6 +378,76 @@ def trip_mc0(netlist):
     return req
 
 
+# The response step's own timing (issue #1202). The rail leaves 6 V at 500 ns
+# -- the source card of ../../uvlo-trip-verification/klt/body-response.spice,
+# which both candidate bodies copy -- so the released state is read up to
+# there; the locked-out state is read over the last 100 ns of the run, which
+# ends at the shared response stop.
+RESPONSE_STEP_START = "500n"
+RESPONSE_END_WINDOW_S = 100e-9
+
+
+def response_state():
+    """The two states the response stimulus assumes, read off the same run
+    as the graded delay: released at 6 V before the step, locked out at
+    1.8 V at its end. A corner that started locked out, or released again
+    after ``OUT`` first went low, would otherwise report a delay that means
+    nothing. Released is graded on ``lockout`` at the harness's fixed level,
+    as the 5 V hold grades it. Locked out is graded on ``OUT`` at the
+    response row's own low proxy, as the brown-out hold grades it: at a 1.8 V
+    rail the inverters' high level leaves 0.3 V over the 1.5 V level, so
+    ``lockout`` there is reported, not graded."""
+    stop_s = f"{RESPONSE_STOP_S * 1e9:g}n"
+    end_s = f"{(RESPONSE_STOP_S - RESPONSE_END_WINDOW_S) * 1e9:g}n"
+    start_window = f"FROM=0 TO={RESPONSE_STEP_START}"
+    end_window = f"FROM={end_s} TO={stop_s}"
+    return [
+        measurement(
+            "start_lockout_max",
+            f"MAX v(lockout) {start_window}",
+            "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
+        ),
+        measurement(
+            "start_out_min",
+            f"MIN v(OUT) {start_window}",
+            "V",
+        ),
+        measurement(
+            "end_out_max",
+            f"MAX v(OUT) {end_window}",
+            "V", {"max": OUT_LOW_V}, "uvlo",
+        ),
+        measurement(
+            "end_lockout_min",
+            f"MIN v(lockout) {end_window}",
+            "V",
+        ),
+    ]
+
+
+def _tap_cross():
+    # Reported, not graded: how long after the response trigger the divider
+    # tap falls to the reference, i.e. when the comparator's two inputs
+    # cross. The rest of the graded delay is the comparator, the buffer and
+    # the pulldown, so this row says which part a slow corner spends its
+    # time in. on_unreached "null" keeps this report-only probe from erroring
+    # a corner on its own.
+    return response_delay(
+        "tap_cross_s", "par('v(ndiv)-v(nvref)') VAL=0", on_unreached="null",
+    )
+
+
+def candidate_response(netlist):
+    """The sign-off response request over a ``Vbe``/``dVbe`` candidate's body
+    (issue #1202): ``harness/klt_uvlo.py``'s ``response()`` -- its stimulus,
+    analysis, grid and graded row unchanged -- with the study's own rows
+    appended after the graded one: the two assumed states and the divider-tap
+    time."""
+    req = response(netlist)
+    req["measurements"] += response_state() + [_tap_cross()]
+    return req
+
+
 BUDGET_CANDIDATE = HERE.parent / "uvlo_bandgap_ref_pdk_r.spice"
 BUDGET_HARNESS = HERE / "body-bandgap-pdk-r-trip.spice"
 BUDGET_BODY = "body-bandgap-pdk-r-budget.spice"
@@ -562,11 +641,22 @@ def main():
         "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
         "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
     }
+    # The lockout response-time request over each Vbe/dVbe candidate (issue
+    # #1202): the sign-off response request with the study's rows appended.
+    responses = {
+        "request-bandgap-response.json": candidate_response(
+            "body-bandgap-response.spice"
+        ),
+        "request-bandgap-pdk-r-response.json": candidate_response(
+            "body-bandgap-pdk-r-response.spice"
+        ),
+    }
     reqs = {
         _startup_request_name(req["netlist"]): req
         for req in startup
     }
     reqs.update(trips)
+    reqs.update(responses)
     for name, req in reqs.items():
         write_request(HERE / name, req)
 
