@@ -421,14 +421,16 @@ actually followed by every facet, not just described in the abstract.
 | `output-stage-taper-mismatch` | `PDK_ROOT=... PDK=gf180mcuD sim/output-stage-taper-mismatch/run_output_stage_mismatch.py` (dedicated script, same convention as `device-mv-fet`; a **Monte Carlo local-mismatch** campaign layered on the corner matrix, not a grid — it has no `tb.json` of its own and is not discoverable via `run_corners.py`, because it reuses `sim/output-stage-drive/`'s testbench verbatim) | `spec/gate-driver.md` §5 Exception 2; decision record 0013 |
 | `uvlo-reference-study` | `klt sim` on `sim/uvlo-reference-study/klt/request-trip.json` (issue #412 study) / `request-bandgap-trip.json` (issue #457 study), run from `sim/uvlo-reference-study/klt/` — full command lines in that directory's [README](uvlo-reference-study/README.md) Reproduce sections; **not** driven by `sim/run_corners.py` and so not discoverable via `--list` | none — evidence-only schematic reference studies recorded as decision records 0023 (issue #412) and 0024 (issue #457) against the record-0018 baseline; no claim in `spec/gate-driver.md` |
 | `gate-driver-core-uvlo-guaranteed-off` | `klt sim` on `sim/gate-driver-core-uvlo-guaranteed-off/klt/request-guaranteed-off-below-window.json` / `request-guaranteed-off-released-control.json`, run from the repository root — full command lines in that directory's [README](gate-driver-core-uvlo-guaranteed-off/klt/README.md); **not** driven by `sim/run_corners.py` and so not discoverable via `--list` | none — decision record 0001 Decision 4's guaranteed-off window probed in the assembled driver at one corner (record `20261221-202342-efc46870`, issue #1196); no claim in `spec/gate-driver.md` is changed |
+| `input-transfer-characteristic` | `klt sim` on `sim/input-transfer-characteristic/klt/request-hysteresis.json` and `request-levels.json`, run from `sim/input-transfer-characteristic/klt/` — full command lines in that directory's [README](input-transfer-characteristic/klt/README.md) Reproduce section; **not** driven by `sim/run_corners.py` and so not discoverable via `--list` | `spec/decision-records/0001-block-interface-and-uvlo-parameters.md` Decision 2 (typical input hysteresis band; guaranteed ratiometric input levels), two separate verdicts in `sim/input-transfer-characteristic/records/` |
 
-All seventeen entries (as of 2026-12-21) run against the same PDK variant, but
+All eighteen entries (as of 2026-12-21) run against the same PDK variant, but
 they resolve it through two paths: the `run_corners.py` and dedicated-runner
 facets through `sim/harness/README.md`'s `GF180_PDK_PATH` → `PDK_ROOT`/`PDK` →
 `sim/pdk.local.json` → `sim/pdk.json` → built-in search-root order (the
 dedicated scripts read the resolved `PDK_ROOT`/`PDK` from the environment per
-their own module docstrings), and the `klt sim`-driven `uvlo-reference-study`
-through `klt`'s own PDK search; `sim/pdk.json` commits this repo's default
+their own module docstrings), and the `klt sim`-driven `uvlo-reference-study`,
+`input-transfer-characteristic` and `gate-driver-core-uvlo-guaranteed-off`
+facets through `klt`'s own PDK search; `sim/pdk.json` commits this repo's default
 variant (`gf180mcuD`), and `sim/env.sh` exports the resolved path/variant to
 an interactive shell. That is the *prospective* pin (which variant a fresh
 clone should install); the *retrospective* pin — which exact `open_pdks`

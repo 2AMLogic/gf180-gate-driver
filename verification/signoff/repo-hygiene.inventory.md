@@ -39,7 +39,7 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:7e70130db64a99519cb6d9dac618a314597873b386f4ac2a2fbf8a0c190e7fad` |
+| `sim/README.md` | `sha256:a8b60c55f1083808a490a8083f0f4081cfabfa4e95e848312249a3d5072ca1bb` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
 | `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
@@ -2035,6 +2035,33 @@ The later merge of `origin/main` at `f581b47a` brought the #1189 re-audit above
 and its `layout/README.md` row. The table keeps that row and this branch's
 `sim/harness/README.md` row, and the envelope was re-attested over both.
 
+## Re-audit for issue #1210 (2026-12-21)
+
+At the issue-#1210 branch head (with `origin/main` at `95b20f4f` merged in),
+`sim/README.md` is the only listed file this change edits. The facet table
+gains the `input-transfer-characteristic` row, the entry count below it moves
+from sixteen (as of 2026-11-14) to seventeen (as of 2026-12-21), and the PDK
+resolution paragraph names the new facet beside `uvlo-reference-study` as
+`klt sim`-driven.
+
+I read the diff. The row's link to
+`sim/input-transfer-characteristic/klt/README.md` resolves and that file has
+the "Reproduce" command block the row points to, both request files the row names exist,
+and `python3 sim/run_corners.py --list` does not list the facet, as the row
+says. No spec-table row or existing reproduction command changed, and no claim
+about what the block is changed. No simulation, netlisting or layout flow was
+run for this re-audit. The `sim/README.md` row in the reproduction table above
+moves from `997d380b...` to `1fd3d972...`, matching `sha256sum sim/README.md`
+at this head; the envelope's member rows were re-attested with the CI-pinned
+klt (`33df0b12`). No `.github/workflows/ci.yml` edit is in this PR, so no
+canonical pin moved.
+
+After merging `origin/main` at `36107bf1` (which carries the #1189 and #1202
+re-audits above), the table keeps this change's `sim/README.md` row and
+`main`'s `sim/harness/README.md` and `layout/README.md` rows, and the envelope
+was re-attested with the CI-pinned klt (`33df0b12`) over the combined
+inventory.
+
 ## Re-audit for issue #1196 (2026-12-21)
 
 `sim/README.md` adds the full-driver UVLO guaranteed-off probe as the
@@ -2050,3 +2077,11 @@ above, the table keeps this branch's `sim/README.md` row and `main`'s
 `sim/harness/README.md` row. Both hashes match the merged files, and the
 envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
 combined inventory.
+
+After merging `origin/main` at `2a7117e1`, which carries the #1210 re-audit
+above, `sim/README.md` holds both the `input-transfer-characteristic` row and
+the `gate-driver-core-uvlo-guaranteed-off` row. The merge resolution moves the
+entry count from seventeen to eighteen and names the guaranteed-off facet in
+the PDK resolution paragraph as `klt sim`-driven. The reproduction table pins
+the merged file, and the envelope was re-attested with the CI-pinned klt
+(`33df0b12`) over the combined inventory.
