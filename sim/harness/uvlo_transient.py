@@ -22,10 +22,11 @@ ngspice runner, which composes its own decks and prepends ``tran`` to each
 name in its control block, and calls :func:`trip_tran_args` with the end of
 its triangle -- and the ``klt sim`` request side, which carries the command
 as each request's ``analysis`` (``kind`` ``tran``, ``args`` the step and
-stop): the shared trip builder ``harness/klt_uvlo.py`` for the item-5
+stop): ``harness/klt_uvlo.py``'s shared trip builder for the item-5
 ``request-trip.json`` and the reference study's four trip requests, which
-call :func:`trip_tran_args` for the default stop, and
-``uvlo-trip-verification/klt/gen_requests.py`` for its response row.
+call :func:`trip_tran_args` for the default stop, and its shared response
+builder for the item-5 ``request-response.json`` and the study's two
+candidate response requests (issue #1202).
 
 Until this module the runner typed both commands and the two builders typed
 each again, and nothing compared them -- so a one-sided edit gave local

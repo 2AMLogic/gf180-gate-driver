@@ -18,8 +18,8 @@ which writes them into the ``.meas`` ``WHEN`` / ``VAL`` thresholds and the
 graded ``limits`` of the item-5 trip and response requests and of the
 DR-0024 startup grid's below-window and settled checks: the shared trip
 builder ``harness/klt_uvlo.py`` crosses ``lockout`` at the first level for
-both UVLO generators, ``uvlo-trip-verification/klt/gen_requests.py`` reads
-the OUT-low proxy for its response row, and
+both UVLO generators, its shared response builder reads the OUT-low proxy for
+the response row both emit (issue #1202), and
 ``uvlo-reference-study/klt/gen_startup_requests.py`` reads both for its own
 checks (issues #624 and #750).
 
@@ -38,9 +38,10 @@ bare floats.
 
 Deliberately not here: the response-time *trigger*. The two paths time the
 response from different VDD_DRV crossings on purpose -- the runner from each
-corner's own measured falling trip, the generator from the fixed 3.6 V typical
-trip (its ``RESPONSE_TRIG_V``; over the 1 ns step edge the two differ by at
-most ~1 ns against the 500 ns bound) -- so it is not a shared level. Nor are
+corner's own measured falling trip, the requests from the fixed 3.6 V typical
+trip (``harness/klt_uvlo.py``'s ``RESPONSE_TRIG_V``; over the 1 ns step edge
+the two differ by at most ~1 ns against the 500 ns bound) -- so it is not a
+shared level. Nor are
 the DR-0001 bounds a result is *scored* against: those are ``uvlo_limits.py``.
 """
 

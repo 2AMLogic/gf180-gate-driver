@@ -13,9 +13,10 @@ module each carried its own literal copy:
   paragraph of the append-only record (``_dr0001_targets_prose()``);
 * ``uvlo-trip-verification/klt/gen_requests.py`` -- the ``klt sim`` request
   generator, which writes the scored bounds as the graded ``limits`` of the
-  item-5 trip and response requests (and, through ``harness/klt_uvlo.py``'s
-  ``trip()``, of the reference study's) and uses ``FALLING_TYP`` as the fixed
-  response trigger (``RESPONSE_TRIG_V``).
+  item-5 trip and response requests through ``harness/klt_uvlo.py``'s
+  ``trip()`` and ``response()`` (as the reference study's generator does for
+  its own, issues #624 and #1202); that module uses ``FALLING_TYP`` as the
+  fixed response trigger (``RESPONSE_TRIG_V``).
 
 They agreed only because ``sim/test_gen_requests.py`` compared the committed
 request bytes with the runner's constants, which finds a missed edit only
@@ -41,7 +42,7 @@ are *how* each path measures and *what rail* it asserts, not UVLO targets.
 
 #: DR-0001 Decision 4, falling (turn-off) trip voltage: typical value, volts.
 #: Rendered into ``run_uvlo_trip.py``'s target paragraph and used as the fixed
-#: KLT response trigger (``klt/gen_requests.py``'s ``RESPONSE_TRIG_V``); the
+#: KLT response trigger (``harness/klt_uvlo.py``'s ``RESPONSE_TRIG_V``); the
 #: standalone runner's ``extract_response()`` still times from each corner's
 #: own measured falling trip.
 FALLING_TYP: float = 3.6
