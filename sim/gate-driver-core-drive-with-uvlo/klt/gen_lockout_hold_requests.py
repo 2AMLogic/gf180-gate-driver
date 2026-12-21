@@ -15,7 +15,10 @@ point with IN low, the operating point with IN high, and the hold transient.
 The transient averages the drive-source current, its power, the load
 current, OUT and the clamp gate over successive windows while IN is high and
 again after it returns low. The two derived rows subtract each operating
-point from the last window of its IN state.
+point from the last window of its IN state: the windows sit in an ordered
+high group and an ordered low group, and each derived row reads its operand
+off the last entry of its group, so a window appended to a group carries the
+comparison with it.
 
 A step-scoped ``meas`` result is stored by ngspice to seven significant
 digits, so the window averages and the two derived rows resolve no finer.
@@ -29,6 +32,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.klt_request import (  # noqa: E402
+    measurement,
     process_entries,
     steps_envelope,
     write_request,
@@ -61,13 +65,16 @@ TRAN = f"0.1n {STOP_NS}n"
 UNIT_TIMEOUT_S = 900
 
 # Averaging windows in ns, by IN state: five while IN is high, starting once
-# the load has settled, and two after IN has returned low.
-WINDOWS = (
+# the load has settled, and two after IN has returned low. Each group is in
+# time order; a derived row reads the last entry of its group.
+HIGH_WINDOWS = (
     ("h1", 100, 1000),
     ("h2", 1000, 2000),
     ("h3", 2000, 3000),
     ("h4", 3000, 4000),
     ("h5", 4000, 5000),
+)
+LOW_WINDOWS = (
     ("l1", 5200, 5600),
     ("l2", 5600, 6000),
 )
@@ -87,6 +94,16 @@ LOCKOUT = "v(x3.lockout)"
 
 def expr(name, unit, expression):
     return {"name": name, "unit": unit, "expr": expression}
+
+
+def window_name(stem, window, suffix):
+    """One signal's average over one window: its JSON name and its SPICE label alike."""
+    return f"{stem}_{window}_{suffix}"
+
+
+def last_window_idrv(windows):
+    """``hold.<idrv over the group's last window>``, as a derived row reads it."""
+    return f"hold.{window_name('idrv', windows[-1][0], 'a')}"
 
 
 def hold_body(out):
@@ -146,15 +163,14 @@ def hold_transient():
             ("iload", "A", ILOAD),
         )
     ]
-    for window, start, stop in WINDOWS:
+    for window, start, stop in HIGH_WINDOWS + LOW_WINDOWS:
         for stem, suffix, unit, vector in signals:
-            name = f"{stem}_{window}_{suffix}"
             rows.append(
-                {
-                    "name": name,
-                    "unit": unit,
-                    "spice": f".meas tran {name} AVG {vector} FROM={start}n TO={stop}n",
-                }
+                measurement(
+                    window_name(stem, window, suffix),
+                    f"AVG {vector} FROM={start}n TO={stop}n",
+                    unit,
+                )
             )
     rows += [
         expr("idrv_peak_a", "A", f"vecmax({IDRV})"),
@@ -183,8 +199,16 @@ def request(process, temperature, logic, drive):
             hold_transient(),
         ],
         [
-            expr("idrv_high_hold_minus_op_a", "A", "hold.idrv_h5_a - op_high.idrv_a"),
-            expr("idrv_low_hold_minus_op_a", "A", "hold.idrv_l2_a - op_low.idrv_a"),
+            expr(
+                "idrv_high_hold_minus_op_a",
+                "A",
+                f"{last_window_idrv(HIGH_WINDOWS)} - op_high.idrv_a",
+            ),
+            expr(
+                "idrv_low_hold_minus_op_a",
+                "A",
+                f"{last_window_idrv(LOW_WINDOWS)} - op_low.idrv_a",
+            ),
         ],
     )
     # A corner takes about two minutes; the shared 3000 s allowance would put
