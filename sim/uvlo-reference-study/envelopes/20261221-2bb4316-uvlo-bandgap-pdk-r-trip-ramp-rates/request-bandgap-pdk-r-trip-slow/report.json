@@ -1,0 +1,1073 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/uvlo-reference-study/klt/body-bandgap-pdk-r-trip-slow.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 15,
+  "passed": 15,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 15,
+    "sim__corner__passed_count": 15,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "a2289790f9d5a6b9243ccc64c41af813cde527fd4a94bbdb917b9a4f5db87d84",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/uvlo-reference-study/klt/body-bandgap-pdk-r-trip-slow.spice",
+        "scope": "repo",
+        "sha256": "a2289790f9d5a6b9243ccc64c41af813cde527fd4a94bbdb917b9a4f5db87d84"
+      },
+      {
+        "path": "sim/uvlo-reference-study/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "path": "sim/uvlo-reference-study/uvlo_bandgap_ref_pdk_r.spice",
+        "scope": "repo",
+        "sha256": "3cefa1fc6a1447b71569a0f2a73f494a53e996c3b31fb3080d60ed333be4ae12"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:1586bbb60bf1b982cc4d3f79029d769f38765856543c30635833bf47fc0df437",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-6308abc46a6b",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "c6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 19,
+      "client_submitted_at": "2026-12-21T16:57:13.614140Z",
+      "client_launched_at": "2026-12-21T16:57:35.698416Z",
+      "client_status_terminal_at": "2026-12-21T16:58:08.662011Z",
+      "client_collected_at": "2026-12-21T16:58:09.481605Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0,
+        "attempts": 0
+      },
+      "runner_netlist_closure": [
+        {
+          "sha256": "b0d43ca8725512dace7a88b406fdebe0f7bfe6a2c8b377f8c8f00fbde2e04f77"
+        },
+        {
+          "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+        },
+        {
+          "sha256": "3cefa1fc6a1447b71569a0f2a73f494a53e996c3b31fb3080d60ed333be4ae12"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.10.dev239+gd9d962590e15",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "options.ngspice_init"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "gf180mcuD",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set measureprec=10",
+            "set numdgt=10"
+          ],
+          "sha256": "sha256:7ee7416614313d927389a6ebb6273b8b1d15c79f1720238dd674fe2894c27eae"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 15,
+        "job_unit_count": 15,
+        "per_unit_timeout_s": 3000,
+        "overhead_s": 120.0,
+        "job_bound_s": 45120.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": true,
+        "check": "warn",
+        "max_units_per_job": 1,
+        "recommended_hosts": 15,
+        "warning": "batch job bound 45120s (options.timeout_s 3000s x 15 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and every unit is reported batch_job_timeout. Set request.remote.hosts to at least 15 to run one job per shard of at most 1 units, each within the ceiling",
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 15,
+    "measurements_declared": 3,
+    "measurements_with_limits": 2,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"tt/novdd/-40C\",\"falling_trip_v\",\"max\"]",
+      "limit:[0,\"tt/novdd/-40C\",\"falling_trip_v\",\"min\"]",
+      "limit:[0,\"tt/novdd/-40C\",\"rising_trip_v\",\"max\"]",
+      "limit:[0,\"tt/novdd/-40C\",\"rising_trip_v\",\"min\"]",
+      "limit:[1,\"tt/novdd/27C\",\"falling_trip_v\",\"max\"]",
+      "limit:[1,\"tt/novdd/27C\",\"falling_trip_v\",\"min\"]",
+      "limit:[1,\"tt/novdd/27C\",\"rising_trip_v\",\"max\"]",
+      "limit:[1,\"tt/novdd/27C\",\"rising_trip_v\",\"min\"]",
+      "limit:[10,\"fs/novdd/27C\",\"falling_trip_v\",\"max\"]",
+      "limit:[10,\"fs/novdd/27C\",\"falling_trip_v\",\"min\"]",
+      "limit:[10,\"fs/novdd/27C\",\"rising_trip_v\",\"max\"]",
+      "limit:[10,\"fs/novdd/27C\",\"rising_trip_v\",\"min\"]",
+      "limit:[11,\"fs/novdd/125C\",\"falling_trip_v\",\"max\"]",
+      "limit:[11,\"fs/novdd/125C\",\"falling_trip_v\",\"min\"]",
+      "limit:[11,\"fs/novdd/125C\",\"rising_trip_v\",\"max\"]",
+      "limit:[11,\"fs/novdd/125C\",\"rising_trip_v\",\"min\"]",
+      "limit:[12,\"sf/novdd/-40C\",\"falling_trip_v\",\"max\"]",
+      "limit:[12,\"sf/novdd/-40C\",\"falling_trip_v\",\"min\"]",
+      "limit:[12,\"sf/novdd/-40C\",\"rising_trip_v\",\"max\"]",
+      "limit:[12,\"sf/novdd/-40C\",\"rising_trip_v\",\"min\"]",
+      "limit:[13,\"sf/novdd/27C\",\"falling_trip_v\",\"max\"]",
+      "limit:[13,\"sf/novdd/27C\",\"falling_trip_v\",\"min\"]",
+      "limit:[13,\"sf/novdd/27C\",\"rising_trip_v\",\"max\"]",
+      "limit:[13,\"sf/novdd/27C\",\"rising_trip_v\",\"min\"]",
+      "limit:[14,\"sf/novdd/125C\",\"falling_trip_v\",\"max\"]",
+      "limit:[14,\"sf/novdd/125C\",\"falling_trip_v\",\"min\"]",
+      "limit:[14,\"sf/novdd/125C\",\"rising_trip_v\",\"max\"]",
+      "limit:[14,\"sf/novdd/125C\",\"rising_trip_v\",\"min\"]",
+      "limit:[2,\"tt/novdd/125C\",\"falling_trip_v\",\"max\"]",
+      "limit:[2,\"tt/novdd/125C\",\"falling_trip_v\",\"min\"]",
+      "limit:[2,\"tt/novdd/125C\",\"rising_trip_v\",\"max\"]",
+      "limit:[2,\"tt/novdd/125C\",\"rising_trip_v\",\"min\"]",
+      "limit:[3,\"ff/novdd/-40C\",\"falling_trip_v\",\"max\"]",
+      "limit:[3,\"ff/novdd/-40C\",\"falling_trip_v\",\"min\"]",
+      "limit:[3,\"ff/novdd/-40C\",\"rising_trip_v\",\"max\"]",
+      "limit:[3,\"ff/novdd/-40C\",\"rising_trip_v\",\"min\"]",
+      "limit:[4,\"ff/novdd/27C\",\"falling_trip_v\",\"max\"]",
+      "limit:[4,\"ff/novdd/27C\",\"falling_trip_v\",\"min\"]",
+      "limit:[4,\"ff/novdd/27C\",\"rising_trip_v\",\"max\"]",
+      "limit:[4,\"ff/novdd/27C\",\"rising_trip_v\",\"min\"]",
+      "limit:[5,\"ff/novdd/125C\",\"falling_trip_v\",\"max\"]",
+      "limit:[5,\"ff/novdd/125C\",\"falling_trip_v\",\"min\"]",
+      "limit:[5,\"ff/novdd/125C\",\"rising_trip_v\",\"max\"]",
+      "limit:[5,\"ff/novdd/125C\",\"rising_trip_v\",\"min\"]",
+      "limit:[6,\"ss/novdd/-40C\",\"falling_trip_v\",\"max\"]",
+      "limit:[6,\"ss/novdd/-40C\",\"falling_trip_v\",\"min\"]",
+      "limit:[6,\"ss/novdd/-40C\",\"rising_trip_v\",\"max\"]",
+      "limit:[6,\"ss/novdd/-40C\",\"rising_trip_v\",\"min\"]",
+      "limit:[7,\"ss/novdd/27C\",\"falling_trip_v\",\"max\"]",
+      "limit:[7,\"ss/novdd/27C\",\"falling_trip_v\",\"min\"]",
+      "limit:[7,\"ss/novdd/27C\",\"rising_trip_v\",\"max\"]",
+      "limit:[7,\"ss/novdd/27C\",\"rising_trip_v\",\"min\"]",
+      "limit:[8,\"ss/novdd/125C\",\"falling_trip_v\",\"max\"]",
+      "limit:[8,\"ss/novdd/125C\",\"falling_trip_v\",\"min\"]",
+      "limit:[8,\"ss/novdd/125C\",\"rising_trip_v\",\"max\"]",
+      "limit:[8,\"ss/novdd/125C\",\"rising_trip_v\",\"min\"]",
+      "limit:[9,\"fs/novdd/-40C\",\"falling_trip_v\",\"max\"]",
+      "limit:[9,\"fs/novdd/-40C\",\"falling_trip_v\",\"min\"]",
+      "limit:[9,\"fs/novdd/-40C\",\"rising_trip_v\",\"max\"]",
+      "limit:[9,\"fs/novdd/-40C\",\"rising_trip_v\",\"min\"]",
+      "measurement:[0,\"tt/novdd/-40C\",\"hysteresis_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"hysteresis_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"hysteresis_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"hysteresis_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"hysteresis_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"hysteresis_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"hysteresis_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"hysteresis_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"hysteresis_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"hysteresis_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"hysteresis_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"hysteresis_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"hysteresis_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"hysteresis_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"hysteresis_v\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.10.dev239+gd9d962590e15",
+    "klt_git_commit": "d9d962590e15f8c94eab66ae7cf9793adcaa7a97",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@d9d962590e15f8c94eab66ae7cf9793adcaa7a97",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:51:12Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:a2289790f9d5a6b9243ccc64c41af813cde527fd4a94bbdb917b9a4f5db87d84",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "falling_trip_v",
+      "unit": "V",
+      "limits": {
+        "min": 3.3,
+        "max": 3.9
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/novdd/125C",
+        "value": 3.7083771575,
+        "margin": 0.19162284249999972
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C",
+        "value": 3.6514840374
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 3.7083771575
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "rising_trip_v",
+      "unit": "V",
+      "limits": {
+        "min": 3.6,
+        "max": 4.2
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/-40C",
+        "value": 3.7744346487,
+        "margin": 0.1744346486999997
+      },
+      "min": {
+        "corner_id": "ff/novdd/-40C",
+        "value": 3.7744346487
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 3.8808624384
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "hysteresis_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 0.1318909486,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/-40C",
+        "value": 0.1120043224
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C",
+        "value": 0.17248528095
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/novdd/-40C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 3.926,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6752733179,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22472668210000002
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8071642665,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20716426649999997
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.1318909486,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/27C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 3.975,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6796162085,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22038379149999976
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8171409423,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21714094229999992
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.13752473379,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/novdd/125C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 3.925,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6732241044,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2267758955999999
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8181486331,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21814863309999977
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.14492452865,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/-40C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 3.976,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6624303263,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.23756967369999993
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.7744346487,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.1744346486999997
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.1120043224,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/27C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 3.926,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6631254476,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.23687455239999977
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.780414654,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18041465399999979
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.11728920639,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/novdd/125C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 3.926,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6514840374,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.24851596259999997
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.7763208498,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.17632084979999973
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.12483681247,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/-40C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 3.975,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.694836691,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20516330900000002
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8525424913,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.25254249129999984
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.1577058002,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/27C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 3.975,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.7058025244,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.19419747559999978
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.869933409,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.26993340900000007
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.16413088461,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/novdd/125C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 3.925,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.7083771575,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.19162284249999972
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8808624384,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2808624383999998
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.17248528095,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "fs/novdd/-40C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 3.924,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6708270205,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22917297949999993
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8010653072,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20106530719999993
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.13023828677,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "fs/novdd/27C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 3.874,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6745714036,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22542859640000001
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8101789484,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21017894839999984
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.13560754472,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "fs/novdd/125C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 3.924,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6665522928,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.23344770719999985
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8099941621,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2099941621000001
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.14344186935,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "sf/novdd/-40C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 3.923,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6804339967,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21956600329999976
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8147302322,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21473023219999998
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.13429623554,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "sf/novdd/27C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 3.922,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.6858917683,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21410823170000004
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.826181554,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22618155400000006
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.1402897857,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "sf/novdd/125C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 3.921,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.681312366,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21868763400000013
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.8289085477,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22890854770000013
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.14759618165,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-6308abc46a6b",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ]
+}
