@@ -194,6 +194,26 @@
       },
       {
         "id": "uvlo"
+      },
+      {
+        "id": "input_levels",
+        "gap": "No committed evidence: no bench sweeps IN and no klt sim request measures a switching threshold. Bound: VIH >= 0.7 x VDD_LOGIC and VIL <= 0.3 x VDD_LOGIC at every VDD_LOGIC corner from 2.97 to 3.63 V (decision record 0001 Decision 2)."
+      },
+      {
+        "id": "input_hysteresis",
+        "gap": "No committed evidence: no bench sweeps IN and no klt sim request measures the switching-threshold band. Bound: typical hysteresis band >= 10 % of VDD_LOGIC, about 330 mV at 3.3 V (decision record 0001 Decision 2); a typical value with no ratified worst-case range."
+      },
+      {
+        "id": "input_pull_down",
+        "gap": "No committed evidence: no bench drives IN open-circuit, and design/netlist/level_shifter.spice connects in to three MOS gates and nothing else, so the committed design has no pull-down device to measure. Bound: with VDD_LOGIC present, an undriven IN reads low and OUT stays off (decision record 0001 Decision 2)."
+      },
+      {
+        "id": "thin_oxide_gate_ceiling",
+        "gap": "Harness record only (sim/level-shifter-oxide-safety/records/20260818-071216-5260603.md, schematic DUT, 60-point matrix). The schematic facet has no klt sim request; the post-layout sibling's requests carry no spec_row tag and grade the bare 3.63 V ceiling, not the exception bound. Bound: no thin-oxide gate above 3.63 V (spec/gate-driver.md 2.3), except inb <= 3.670 V at the vlogic3p63v corner (section 5 Exception 1, decision record 0015)."
+      },
+      {
+        "id": "thick_oxide_gate_ceiling",
+        "gap": "Harness records only, graded by the harness against 6.6 V: sim/gate-driver-core-drive/records/20260817-202640-d7bda87.md (taper nodes n1 to n5) and sim/gate-driver-core-drive/records/20260818-060517-673fcf0.md (IN_DRV). The item-5 drive requests do not measure these nodes and no klt sim request carries their bound. Bound: thick-oxide gates <= 6.0 V at the 4.5 to 5.5 V rails, except the taper nodes <= 6.175 V (Exception 2, decision record 0013) and IN_DRV <= 6.010 V (Exception 3, decision record 0007) at the 6 V stretch rail."
       }
     ],
     "6": [
