@@ -610,7 +610,9 @@ execution paths grade `design/uvlo.sch` against: the standalone runner
 `uvlo-trip-verification/run_uvlo_trip.py` (its per-corner verdicts, and the
 target paragraph it renders into each record) and the `klt sim` generator
 `uvlo-trip-verification/klt/gen_requests.py` (the graded `limits` of the item-5
-trip and response requests). Until issue #727 each carried its own literals and
+trip and response requests, built by `harness/klt_uvlo.py`'s `trip()` and
+`response()`, which the reference study's generator calls over its candidates'
+bodies too). Until issue #727 each carried its own literals and
 agreed only because `sim/test_gen_requests.py` compared them. Constants only,
 with no imports, so the generator stays importable on the PDK-free CI runner;
 each range is a `(low, high)` tuple the runner unpacks into

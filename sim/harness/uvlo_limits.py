@@ -17,7 +17,7 @@ and the drive-rail bounds (spec/gate-driver.md Sec.3), not UVLO targets.
 
 #: DR-0001 Decision 4, falling (turn-off) trip voltage: typical value, volts.
 #: Rendered into ``run_uvlo_trip.py``'s target paragraph and used as the fixed
-#: KLT response trigger (``klt/gen_requests.py``'s ``RESPONSE_TRIG_V``); the
+#: KLT response trigger (``harness/klt_uvlo.py``'s ``RESPONSE_TRIG_V``); the
 #: standalone runner's ``extract_response()`` still times from each corner's
 #: own measured falling trip.
 FALLING_TYP: float = 3.6
