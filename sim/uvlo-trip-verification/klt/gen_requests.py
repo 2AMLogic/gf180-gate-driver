@@ -27,37 +27,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.corners import DEFAULT_RAILS  # noqa: E402
 from harness.corners import supply_points  # noqa: E402
-from harness.klt_request import measurement  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
+from harness.klt_uvlo import response  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
-from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
-from harness.uvlo_limits import FALLING_TYP  # noqa: E402
-from harness.uvlo_limits import RESPONSE_MAX_S  # noqa: E402
-from harness.uvlo_transient import response_tran_args  # noqa: E402
-
-# Response time is timed from VDD_DRV crossing the ratified typical falling trip
-# (DR-0001 Decision 4, harness/uvlo_limits.py's FALLING_TYP, issue #809) to OUT
-# reaching the shared OUT-low proxy. The harness times from each corner's own
-# measured trip; over the 1 ns step edge the two differ by at most ~1 ns against
-# a 500 ns bound, so the trigger choice stays here rather than in
-# harness/uvlo_levels.py while its numeric value is shared with run_uvlo_trip.py
-# through uvlo_limits.py.
-RESPONSE_TRIG_V = FALLING_TYP
-
-
-def response():
-    meas = [
-        measurement(
-            "response_s",
-            f"TRIG v(VDD_DRV) VAL={RESPONSE_TRIG_V:g} FALL=1 "
-            f"TARG v(OUT) VAL={OUT_LOW_V:g} FALL=1",
-            "s", {"max": RESPONSE_MAX_S}, "uvlo",
-        )
-    ]
-    return base(
-        "body-response.spice", {"kind": "tran", "args": response_tran_args()}, meas
-    )
 
 
 def rail(vdrv, limits):
