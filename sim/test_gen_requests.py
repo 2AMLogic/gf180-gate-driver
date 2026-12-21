@@ -283,6 +283,30 @@ def _written_files(directory: pathlib.Path) -> list[str]:
     )
 
 
+def _json_number(token: str | int) -> tuple[Decimal]:
+    """One JSON number, tagged for comparison: a bare ``Decimal`` compares
+    equal to the ``bool`` beside it (``0 == False``), and this tuple does not.
+
+    JSON arrays parse as lists, so only a number can produce it.
+    ``_parse_request`` hands it to ``json.loads`` as both the int and the
+    float hook; the UVLO trip parity test calls it directly to type its own
+    Monte Carlo expectations.
+    """
+    return (Decimal(token),)
+
+
+def _parse_request(document: str | bytes) -> dict:
+    """Parse a request for comparison, keeping JSON numbers distinct from
+    booleans at every depth while accepting equivalent numeric spellings.
+
+    One rule for every parsed request comparison -- the post-layout drive
+    builder, the schematic, PEX and attribution builders, and the UVLO trip
+    parity -- so the rule has one implementation. ``document`` is text or the
+    committed file's bytes alike.
+    """
+    return json.loads(document, parse_int=_json_number, parse_float=_json_number)
+
+
 def _mirror_inputs(tmp: pathlib.Path, inputs: Iterable[str]) -> None:
     """Copy each of ``inputs``, paths relative to ``sim/``, into ``tmp`` once.
 
@@ -2220,37 +2244,30 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             (STARTUP_KLT / "request-trip.json").read_bytes(), signoff_bytes
         )
 
-        def json_number(value: str | int) -> tuple[Decimal]:
-            # JSON arrays decode to lists, so only numbers have this tuple tag.
-            return (Decimal(value),)
-
-        parse_request = partial(
-            json.loads, parse_int=json_number, parse_float=json_number
-        )
-        signoff = parse_request(signoff_bytes)
+        signoff = _parse_request(signoff_bytes)
         for name, netlist in (
             ("request-bandgap-trip.json", "body-bandgap-trip.spice"),
             ("request-bandgap-pdk-r-trip.json", "body-bandgap-pdk-r-trip.spice"),
         ):
             with self.subTest(request=name):
                 self.assertEqual(
-                    parse_request((STARTUP_KLT / name).read_text()),
+                    _parse_request((STARTUP_KLT / name).read_text()),
                     {**signoff, "netlist": netlist},
                 )
         control = STARTUP_KLT / "request-bandgap-pdk-r-trip-mc0.json"
         with self.subTest(request=control.name):
             self.assertEqual(
-                parse_request(control.read_text()),
+                _parse_request(control.read_text()),
                 {
                     **signoff,
                     "netlist": "body-bandgap-pdk-r-trip.spice",
-                    "batch": {**signoff["batch"], "capacity_wait_s": json_number(600)},
+                    "batch": {**signoff["batch"], "capacity_wait_s": _json_number(600)},
                     "monte_carlo": {
-                        "n": json_number(4),
-                        "seed": json_number(20261122),
+                        "n": _json_number(4),
+                        "seed": _json_number(20261122),
                         "vary": "mismatch",
                         "seed_scope": "point",
-                        "mismatch_scale": json_number(0),
+                        "mismatch_scale": _json_number(0),
                     },
                 },
             )
@@ -5998,16 +6015,6 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
                     self.assertEqual(
                         written, [], "a refused generator must write nothing"
                     )
-
-
-def _parse_request(document: str) -> dict:
-    """Parse a request for comparison, keeping JSON numbers distinct from booleans."""
-
-    def json_number(token: str) -> tuple[Decimal]:
-        # JSON arrays parse as lists, so only a number can produce a tuple.
-        return (Decimal(token),)
-
-    return json.loads(document, parse_int=json_number, parse_float=json_number)
 
 
 class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
