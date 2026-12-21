@@ -13,6 +13,18 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-21
 
+- **PR #1233**: docs(spec): propose DR-0016 sink floor for item 7 hot stretch rows
+- **PR #1222**: docs(sim): trim post-layout drive CLI and UVLO constant docstrings
+- **PR #1193**: fix: verify post-layout testbench inputs during signoff
+- **PR #1228**: docs(chipalooza): cite the manifest-selected DRC and LVS reports in the layout-signoff row
+- **PR #1195**: docs(sim): point the UVLO trip klt README at the generator self-test
+- **PR #1191**: test(lvs): check extracted DUTs against the reports in their headers
+- **Issue #1200** (closed): Prepare the item 7 grading decision for the two hot stretch sink-current rows
+- **Issue #1188** (closed): Trim the docstrings of the post-layout drive CLIs and the UVLO constant modules
+- **Issue #1185** (closed): Detect stale post-layout testbench inputs during signoff
+- **Issue #1199** (closed): Correct the Chipalooza layout-signoff row using the reports for the committed GDS
+- **Issue #1190** (closed): Point the UVLO trip klt README at the generator self-test instead of restating it
+- **Issue #1186** (closed): Check each extracted DUT netlist against the report its own header names
 - **PR #1192**: test(sim): prepare matched UVLO clamp probes for the December PEX deck
 - **PR #1180**: test(sim): drop issue history from generator self-test docstrings
 - **PR #1179**: test(sim): fold three post-layout drive bound cases into one run
