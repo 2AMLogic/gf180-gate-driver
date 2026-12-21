@@ -111,7 +111,10 @@ SCRIPT_INPUTS = {
         SCHEMATIC_BENCH_INPUTS
     ),
     "uvlo-trip-verification/klt/gen_requests.py": (),
-    "uvlo-reference-study/klt/gen_startup_requests.py": (),
+    "uvlo-reference-study/klt/gen_startup_requests.py": (
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-trip.spice",
+        "uvlo-reference-study/uvlo_bandgap_ref_pdk_r.spice",
+    ),
     "gate-driver-core-drive-postlayout/klt/gen_requests.py": (
         "gate-driver-core-drive-postlayout/testbench/tb.json",
     ),
@@ -136,6 +139,9 @@ SCRIPTS = tuple(SCRIPT_INPUTS)
 # generator's committed outputs the same way: the cited item-7 report records
 # the committed body's sha256 beside its request's.
 GENERATED_BODIES = {
+    "uvlo-reference-study/klt/gen_startup_requests.py": (
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-budget.spice",
+    ),
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
     ),
@@ -1285,6 +1291,8 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             "request-trip.json": trip,
             "request-bandgap-trip.json": trip,
             "request-bandgap-pdk-r-trip.json": trip,
+            "request-bandgap-pdk-r-budget.json": trip,
+            "request-bandgap-pdk-r-mirror.json": trip,
             "request-bandgap-pdk-r-trip-mc0.json": trip,
             "request-startup-ramp-slow.json": {"release_v": {"min": falling_min}},
             "request-startup-brownout.json": {"rerelease_v": {"min": falling_min}},
@@ -2037,6 +2045,8 @@ print(json.dumps(
                     with self.subTest(request=rel):
                         if rel == self.CONTROL:
                             names, temps = ["tt"], [27.0]
+                        elif rel == "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json":
+                            names, temps = ["ss"], [-40.0]
                         else:
                             names, temps = self.EDITED_MOS, self.EDITED_TEMPS
                         grid = json.loads((tmp / rel).read_text())["corners"]
@@ -2050,7 +2060,7 @@ print(json.dumps(
                                 for entry in grid["process"]
                                 if entry["name"] == "tt"
                             ],
-                            [self.EDITED_TT_SECTION],
+                            [self.EDITED_TT_SECTION] if "tt" in names else [],
                         )
 
 
@@ -2091,9 +2101,9 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     """
 
     # The two UVLO generators, relative to sim/, each run in a sandbox whose
-    # ``harness/klt_uvlo.py`` carries the markers; the five requests that
+    # ``harness/klt_uvlo.py`` carries the markers; the requests that
     # must carry ``trip``'s marker beside ``base``'s -- the sign-off trip
-    # request and the study's four, the mc0 determinism control included;
+    # request and the study's six, including the two mismatch diagnostics;
     # and where the sandbox wrappers stamp their markers in a request.
     GENERATORS = (
         "uvlo-trip-verification/klt/gen_requests.py",
@@ -2105,6 +2115,8 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             "uvlo-reference-study/klt/request-trip.json",
             "uvlo-reference-study/klt/request-bandgap-trip.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-budget.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
         }
     )
@@ -2157,7 +2169,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         import but builds a request elsewhere leaves the marker off, and one
         that reaches the builder through a forwarding function carries it.
         Every written request must carry ``base``'s marker -- ``trip()`` is
-        built on ``base()``, so the five trip requests carry both -- and no
+        built on ``base()``, so the trip requests carry both -- and no
         other request may carry ``trip``'s.
         """
         base_marker, trip_marker = uuid.uuid4().hex, uuid.uuid4().hex
@@ -2380,22 +2392,22 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
     ``run_uvlo_trip.py``'s two control blocks, ``harness/klt_uvlo.py``'s
     trip builder -- behind the sign-off trip request and the reference
-    study's four -- and ``klt/gen_requests.py``'s response row all read
+    study's six -- and ``klt/gen_requests.py``'s response row all read
     ``harness/uvlo_transient.py``. The byte comparison holds the requests
     against their committed bytes and never sees a standalone deck, so a
     one-sided edit would give local verification and sign-off different time
     resolutions or end times, and in the trip case split the standalone
-    sweep from five requests at once; this class holds the four places to
+    sweep from the trip requests at once; this class holds the four places to
     the shared module from what they render, not from how their source is
     written.
 
     The committed-output check is what stands today: each deck's one ``tran``
-    line and the six requests that restate the two decks carry the shared
+    line and the eight requests that restate the two decks carry the shared
     strings, and no other committed UVLO request does. The behavioural half
     is what the bytes cannot show -- that each path reads its name at the
     point of use -- so it moves the shared step sizes (10 ns -> 12 ns,
     0.05 ns -> 0.08 ns) and reads the command back off both standalone decks
-    and all twenty committed UVLO requests: the two decks and the six requests
+    and all twenty-two committed UVLO requests: the two decks and the eight requests
     that restate them move in that one line or field and nowhere else, and the
     twelve startup and two rail requests keep their bytes. A comment quoting
     the default command changes no deck or request, and a render site
@@ -2410,7 +2422,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     window and the ramp end a caller hands it -- read at the point of use, so
     both entry points follow an edit of either number without the module's
     source being re-run. The step edit moves the number and reads the command
-    back off both decks and all twenty requests as the formatter renders it;
+    back off both decks and all twenty-two requests as the formatter renders it;
     a stop edit at 2500 ns moves only the low hold endpoint and the two
     analysis stops of the response deck and request; the trip stop edit
     moves the hysteresis deck and the trip request together; the ramp ending
@@ -2419,7 +2431,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     ``_regenerate`` hands ``_regenerate_under_edit`` the two appended steps
     and the requests of that directory which restate a deck; what is read
     back off their documents -- ``analysis`` alone moved, every other field
-    as committed -- and the six-request count across the two generators,
+    as committed -- and the eight-request count across the two generators,
     each in a sandbox of its own, stay this class's.
     """
 
@@ -2455,6 +2467,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 "request-trip.json": "trip",
                 "request-bandgap-trip.json": "trip",
                 "request-bandgap-pdk-r-trip.json": "trip",
+                "request-bandgap-pdk-r-budget.json": "trip",
+                "request-bandgap-pdk-r-mirror.json": "trip",
                 "request-bandgap-pdk-r-trip-mc0.json": "trip",
             },
         ),
@@ -2522,7 +2536,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                     self.assertEqual(
                         request["analysis"], {"kind": "tran", "args": shared[files[name]]}
                     )
-        self.assertEqual(restating, 6)
+        self.assertEqual(restating, 8)
 
     def test_a_shared_step_size_edit_moves_both_standalone_decks(self) -> None:
         """Each deck changes only its ``tran`` step when rendered again."""
@@ -2636,15 +2650,15 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 self.assertEqual({**regenerated, "analysis": committed["analysis"]}, committed)
         return len(documents)
 
-    def test_a_shared_step_size_edit_moves_the_six_restatement_requests_only(self) -> None:
-        """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the five trip
+    def test_a_shared_step_size_edit_moves_the_eight_restatement_requests_only(self) -> None:
+        """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the seven trip
         and one response requests move in ``analysis.args`` alone, and the
         other fourteen -- the study's twelve startup analyses and the two
         drive-rail rows -- keep their committed bytes."""
         restating = 0
         for directory, (script, _) in self.SHARED.items():
             restating += self._regenerate(directory, script)
-        self.assertEqual(restating, 6)
+        self.assertEqual(restating, 8)
 
 
 class UvloBuildersReturnFreshContainers(unittest.TestCase):
@@ -2932,7 +2946,7 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
         the sandbox launcher's one run is the edited one and every request
         read back was written by it: appended below the guard with a second
         ``main()``, it would run after the normal entry point had already
-        written all sixteen requests, and a request the edited run dropped
+        written all the study requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
         run's file."""
         install_step = _install_above_entry_point(
@@ -3007,7 +3021,7 @@ class StartupRampsShareOneStop(unittest.TestCase):
         the sandbox launcher's one run is the edited one and every request
         read back was written by it: appended below the guard with a second
         ``main()``, it would run after the normal entry point had already
-        written all sixteen requests, and a request the edited run dropped
+        written all the study requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
         run's file."""
         stretch_stop = _install_above_entry_point(
@@ -3315,7 +3329,7 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
         the sandbox launcher's one run is the edited one and every request
         read back was written by it: appended below the guard with a second
         ``main()``, it would run after the normal entry point had already
-        written all sixteen requests, and a request the edited run dropped
+        written all the study requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
         run's file."""
         shorten_stop = _install_above_entry_point(
@@ -3610,7 +3624,7 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
     def test_every_row_is_labelled_by_its_own_name(self) -> None:
         """Off the committed files: the twelve startup requests each carry
         rows, and every one of them opens ``.meas tran`` with its own
-        ``name``. The four trip requests are ``harness/klt_uvlo.py``'s
+        ``name``. The trip requests are ``harness/klt_uvlo.py``'s
         ``trip()`` and are read by
         ``UvloTripAndResponseMeasurementsCarryOneName``, not here."""
         requests = _tracked_startup_requests()
@@ -3839,14 +3853,16 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     STUDY = "uvlo-reference-study/klt"
     TRIP_GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
     STARTUP_GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    # The five requests ``harness/klt_uvlo.py``'s ``trip()`` builds, the mc0
-    # control included: the sign-off generator's one, and the study's four
+    # The requests ``harness/klt_uvlo.py``'s ``trip()`` builds, the mc0
+    # control included: the sign-off generator's one, and the study's six
     # that the study generator writes beside its twelve startup requests.
     SIGNOFF_TRIP = "uvlo-trip-verification/klt/request-trip.json"
     STUDY_TRIPS = (
         "uvlo-reference-study/klt/request-trip.json",
         "uvlo-reference-study/klt/request-bandgap-trip.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-trip.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-budget.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
     )
     TRIP_REQUESTS = frozenset((SIGNOFF_TRIP, *STUDY_TRIPS))
@@ -3871,7 +3887,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     RESPONSE_PATCHED = "out_low_s"
 
     def test_every_row_is_labelled_by_its_own_name(self) -> None:
-        """Off the committed files: the five trip requests and the response
+        """Off the committed files: the trip requests and the response
         request each carry rows, and every one of them opens ``.meas tran``
         with its own ``name``; each trip request's hysteresis row reads the
         two other rows of its own request by name."""
@@ -3902,7 +3918,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         carry the ``t_alive`` row -- the 1 ns ramp and the three dead-init
         runs -- the JSON name and the ``.meas`` label move together, the
         row's unit and ``on_unreached`` and everything else in the request
-        stay as committed; in each of the study's four trip requests the
+        stay as committed; in each of the study's trip requests the
         JSON name, the ``.meas`` label and the hysteresis operand move
         together, the old name is gone from the request and nothing else in
         it changes; the other eight requests keep their committed bytes.
@@ -6758,11 +6774,12 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # same klt/ since #731, and the oxide-safety generator since #755 moved it
     # onto ``klt_drive``.
     NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
-    # The startup negative control pins its single deterministic point by name
-    # (tt/27 C) while the rest of the study takes the default.
-    STARTUP_CONTROL = (
-        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
-    )
+    # The startup negative control and nonlinear mirror diagnostic each pin a
+    # single process and temperature while the rest of the study takes the default.
+    FIXED_POINTS = {
+        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": ("tt", 27.0),
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json": ("ss", -40.0),
+    }
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
     # post-layout facets' nominal and stretch tiers, and the oxide-safety
@@ -6875,7 +6892,8 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         default carries the nine ``full`` processes, and a request of one of
         the four unsharded generators also the edited temperatures and the
         rail points of its tier; a schematic shard that names its corners
-        keeps its committed bytes; and the startup control keeps ``tt``.
+        keeps its committed bytes; and the startup control and mirror
+        diagnostic keep their named process and temperature.
         """
         tmp = self._regenerate_under_full()
         moved = [
@@ -6883,7 +6901,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             for files in _tracked_requests().values()
             for rel in files
             if pathlib.Path(rel).parent.as_posix() not in self.NAMES_ITS_CORNERS
-            and rel != self.STARTUP_CONTROL
+            and rel not in self.FIXED_POINTS
         ]
         self.assertTrue(moved)
         grid = set()
@@ -6920,8 +6938,38 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                     f"{rel} names its own corners and must not follow the harness "
                     "default, but changed under it",
                 )
-        with self.subTest(request=self.STARTUP_CONTROL):
-            self.assertEqual(self._process_names(tmp / self.STARTUP_CONTROL), ["tt"])
+        for rel, (process, temperature) in self.FIXED_POINTS.items():
+            with self.subTest(request=rel):
+                axes = json.loads((tmp / rel).read_text())["corners"]
+                self.assertEqual([entry["name"] for entry in axes["process"]], [process])
+                self.assertEqual(axes["temperature_c"], [temperature])
+
+    def test_the_mirror_diagnostic_keeps_ss_when_the_default_omits_it(self) -> None:
+        """The diagnostic names its process rather than filtering the default.
+
+        ``full`` contains ``ss``, so only a default without it can tell the
+        two apart. The ordinary budget request follows the same edit.
+        """
+
+        def default_to_tt(tmp: pathlib.Path) -> None:
+            corners = tmp / "harness" / "corners.py"
+            corners.write_text(corners.read_text() + '\nDEFAULT_CORNER_SET = "tt"\n')
+
+        tmp = _run_in_sandbox(
+            self, "uvlo-reference-study/klt/gen_startup_requests.py", default_to_tt
+        )
+        klt = tmp / "uvlo-reference-study" / "klt"
+        self.assertEqual(
+            self._process_names(klt / "request-bandgap-pdk-r-budget.json"), ["tt"]
+        )
+        mirror = json.loads((klt / "request-bandgap-pdk-r-mirror.json").read_text())
+        committed = json.loads(
+            (SIM / "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json")
+            .read_text()
+        )
+        # Process sections, temperature and all seven mirror points.
+        self.assertEqual(mirror["corners"], committed["corners"])
+        self.assertEqual(len(mirror["corners"]["params"]["mirror_delta"]), 7)
 
 
 class DriveGeneratorsShareTheHarnessResolver(EditedManifestSandbox):
