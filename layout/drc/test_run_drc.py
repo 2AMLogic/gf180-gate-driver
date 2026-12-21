@@ -71,7 +71,7 @@ def _crosscheck_payload(**overrides) -> dict:
     return payload
 
 
-def _cli(argv, *, payload, fail_text_only=False) -> SimpleNamespace:
+def _cli(argv, *, payload, text_report="text report\n", fail_text_only=False) -> SimpleNamespace:
     """Call ``run_drc.main()`` with ``argv`` after the script name.
 
     Returns ``rc`` (``None`` if a ``SystemExit`` escaped, then in ``exit``),
@@ -83,7 +83,12 @@ def _cli(argv, *, payload, fail_text_only=False) -> SimpleNamespace:
     def fake_klt(argv, *, cwd, capture_output, text, check):
         calls["drc"].append((cwd, list(argv)))
         report_format = argv[argv.index("--format") + 1]
-        returncode = {"clean": 0, "violations": 3, "not_checked": 4}[payload["status"]]
+        returncode = {
+            "clean": 0,
+            "violations": 3,
+            "coverage_unknown": 4,
+            "not_checked": 4,
+        }[payload["status"]]
         envelope = json.dumps(payload)
         if report_format == "json":
             return subprocess.CompletedProcess(argv, returncode, stdout=envelope)
@@ -93,7 +98,7 @@ def _cli(argv, *, payload, fail_text_only=False) -> SimpleNamespace:
             return subprocess.CompletedProcess(
                 argv, 4, stdout="status: not_checked\ncomparison: engine_failed\nnative: not run\n",
             )
-        return subprocess.CompletedProcess(argv, returncode, stdout="text report\n")
+        return subprocess.CompletedProcess(argv, returncode, stdout=text_report)
 
     def fake_store_report(report, **kwargs):
         calls["store"].append(kwargs)
@@ -248,38 +253,47 @@ class NativeEngineTest(unittest.TestCase):
         self.assertEqual(json.loads(report.json), payload)
         self.assertEqual(len(r.calls["drc"]), 1)
 
-    def test_klayout_not_checked_exit_captures_both_formats_once_and_is_stored(self):
-        payload = {
-            "status": "not_checked",
-            "violation_count": 0,
-            "rule_counts": {},
-            "coverage": {"known": False, "nothing_checked": True},
-        }
-        r = _cli(["x.gds", "--engine", "klayout", "--pdk", "gf180mcuD"], payload=payload)
-        self.assertEqual(r.rc, 0)
-        self.assertEqual(len(r.calls["drc"]), 1)
-        ((cwd, argv),) = r.calls["drc"]
-        self.assertEqual(cwd, run_drc.REPO_ROOT)
-        self.assertEqual(
-            argv[:-1],
-            [PINNED_KLT, "drc", "layout/x.gds", "--engine", "klayout",
-             "--pdk", "gf180mcuD", "--portable-paths", "--format", "text", "-o"],
-        )
-        self.assertEqual(Path(argv[-1]).suffix, ".json")
-        (report,) = r.calls["reports"]
-        self.assertEqual(json.loads(report.json), payload)
-        self.assertEqual(report.text, "text report\n")
-        (stored,) = r.calls["store"]
-        self.assertEqual(stored["suffix"], "drc-klayout")
-        self.assertEqual(r.out, (
-            f"record id      : {RID}\n"
-            "fixture        : x\n"
-            "engine         : klayout\n"
-            "status         : not_checked\n"
-            "native         : not_checked, 0 violations in 0 rule ids\n"
-            f"report (json)  : layout/drc/reports/x/{RID}.drc-klayout.json\n"
-            f"manifest       : manifests/artifacts/layout-drc-x-{RID}.manifest.json\n"
-        ))
+    def test_klayout_exit_four_captures_and_stores_both_formats_once(self):
+        for status, coverage in (
+            ("coverage_unknown", {"known": False, "nothing_checked": False}),
+            ("not_checked", {"known": True, "nothing_checked": True}),
+        ):
+            with self.subTest(status=status):
+                payload = {
+                    "status": status,
+                    "violation_count": 0,
+                    "rule_counts": {},
+                    "coverage": coverage,
+                }
+                text_report = f"status: {status}\nviolations: 0\n"
+                r = _cli(
+                    ["x.gds", "--engine", "klayout", "--pdk", "gf180mcuD"],
+                    payload=payload,
+                    text_report=text_report,
+                )
+                self.assertEqual(r.rc, 0)
+                ((cwd, argv),) = r.calls["drc"]
+                self.assertEqual(cwd, run_drc.REPO_ROOT)
+                self.assertEqual(
+                    argv[:-1],
+                    [PINNED_KLT, "drc", "layout/x.gds", "--engine", "klayout",
+                     "--pdk", "gf180mcuD", "--portable-paths", "--format", "text", "-o"],
+                )
+                self.assertEqual(Path(argv[-1]).suffix, ".json")
+                (report,) = r.calls["reports"]
+                self.assertEqual(json.loads(report.json), payload)
+                self.assertEqual(report.text, text_report)
+                (stored,) = r.calls["store"]
+                self.assertEqual(stored["suffix"], "drc-klayout")
+                self.assertEqual(r.out, (
+                    f"record id      : {RID}\n"
+                    "fixture        : x\n"
+                    "engine         : klayout\n"
+                    f"status         : {status}\n"
+                    f"native         : {status}, 0 violations in 0 rule ids\n"
+                    f"report (json)  : layout/drc/reports/x/{RID}.drc-klayout.json\n"
+                    f"manifest       : manifests/artifacts/layout-drc-x-{RID}.manifest.json\n"
+                ))
 
     def test_crosscheck_cannot_store_failed_text_from_a_second_invocation(self):
         payload = _crosscheck_payload()

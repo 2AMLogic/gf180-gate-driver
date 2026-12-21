@@ -94,9 +94,9 @@ ENGINES = ("curated", "klayout", "both")
 CURATED = "curated"
 
 #: ``klt drc``'s success contract per engine. 0 clean and 3 violations are
-#: successful runs everywhere. A native run adds 4: it is how ``klt`` reports
-#: a native deck that finished with nothing it can call a verdict (zero
-#: findings and no independent category assertion -- ``coverage_unknown``).
+#: successful runs everywhere. Native runs also accept 4 for diagnostics:
+#: ``coverage_unknown`` means rule execution could not be established, and
+#: ``not_checked`` records known zero checked work.
 CURATED_OK_CODES = (0, 3)
 NATIVE_OK_CODES = (0, 3, 4)
 
@@ -255,7 +255,9 @@ def _run_single_invocation(argv: Sequence[str]) -> klt_report.KltReport:
     envelope, so the committed JSON and the stored text twin are one
     measurement. :func:`klt_report.run_klt_report` would run the runset twice
     and check each leg on its own, which lets a JSON leg of ``3`` (violations)
-    pair with a text leg of ``4`` (``not_checked``) in one record.
+    pair with a text leg that exited with ``4``. That text could report
+    ``coverage_unknown`` (rule execution could not be established) or
+    ``not_checked`` (known zero checked work).
     """
     try:
         with tempfile.TemporaryDirectory(prefix="klt-drc-") as output_dir:
