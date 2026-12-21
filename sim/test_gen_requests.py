@@ -576,6 +576,15 @@ class EditedManifestSandbox(unittest.TestCase):
     keeps the nonzero exit, the diagnostic and the empty output directory
     in one place for ``GeneratorsRejectMalformedTransientCommands`` and
     ``DriveRequestsFollowTheManifestUvloProbes``.
+
+    ``_assert_refusal_writes_no_requests`` is a generator's own refusal
+    check on a sandbox staged for it alone: it keeps the nonzero exit with
+    the CLI's output in the failure message, the named stderr fragments
+    and an empty request directory in one place for
+    ``OxideSafetyRequestsFollowTheManifestMeasCards`` and
+    ``OxideSafetyRequestsUseTheSharedBoundResolver`` -- the directory
+    being the script's parent, where each of these generators writes its
+    requests.
     """
 
     SCRIPTS = SCRIPTS
@@ -659,6 +668,44 @@ class EditedManifestSandbox(unittest.TestCase):
             [],
             "a refused attribution generator must write nothing, "
             "its derived DUT included",
+        )
+
+    def _assert_refusal_writes_no_requests(
+        self, sim: pathlib.Path, script: str, edit: str, *fragments: str
+    ) -> None:
+        """Run ``script`` on the edited sandbox ``sim`` and check its refusal.
+
+        The one run and refusal check behind the oxide-safety generator's
+        edited-manifest cases, each staged alone in a fresh sandbox: a bad
+        card, a drifted ``measure`` map, a differing stretch bound or an
+        unknown or unbounded check must stop the CLI before a write. It
+        requires a nonzero exit -- with the CLI's output in the failure
+        message, so an accepted manifest reports what the CLI said, not a
+        bare return code -- every one of ``fragments`` in its stderr, and
+        no ``request-*.json`` under ``script``'s parent: each of these
+        generators writes its requests beside itself, so the script's own
+        directory is the one held empty. ``edit`` names the edit in the
+        failure message; ``fragments`` are what the refusal's stderr
+        carries. The caller stages the sandbox and names the case in its
+        ``subTest``, so each edit keeps a CLI run of its own. This lists
+        the requests alone, in a sandbox that held none:
+        ``_attribution_refuses`` lists every file, and
+        ``_assert_refusal_preserves_both_requests`` seeds the requests
+        and holds a refusal to their seeded bytes.
+        """
+        proc = _run_generator(sim, script)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            f"{edit} must fail {script}, but it exited 0:\n"
+            f"{proc.stdout}\n{proc.stderr}",
+        )
+        for fragment in fragments:
+            self.assertIn(fragment, proc.stderr)
+        self.assertEqual(
+            _written_requests(sim, pathlib.Path(script).parent.as_posix()),
+            [],
+            f"{edit} must leave no requests",
         )
 
 
@@ -8548,23 +8595,6 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     _, sim = self._sandbox((self.SLUG, edit))
                     self._assert_refusal_preserves_both_requests(sim, name, refused)
 
-    def _assert_refusal_writes_no_requests(
-        self, sim: pathlib.Path, edit: str, *fragments: str
-    ) -> None:
-        """Run the generator on the edited sandbox and check its refusal and output."""
-        proc = _run_generator(sim, self.GENERATOR)
-        self.assertNotEqual(
-            proc.returncode,
-            0,
-            f"{edit} must fail {self.GENERATOR}, but it exited 0:\n"
-            f"{proc.stdout}\n{proc.stderr}",
-        )
-        for fragment in fragments:
-            self.assertIn(fragment, proc.stderr)
-        self.assertEqual(
-            _written_requests(sim, self.KLT), [], f"{edit} must leave no requests"
-        )
-
     def test_generation_refuses_a_missing_ambiguous_or_wrong_kind_command(
         self,
     ) -> None:
@@ -8590,7 +8620,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     edit = partial(self._restated, command=command, lines=lines)
                     _, sim = self._sandbox((self.SLUG, edit))
                     self._assert_refusal_writes_no_requests(
-                        sim, f"`meas tran {label}` made {case}", "meas tran", label
+                        sim,
+                        self.GENERATOR,
+                        f"`meas tran {label}` made {case}",
+                        "meas tran",
+                        label,
                     )
 
     def test_generation_refuses_an_unsupported_peak_command(self) -> None:
@@ -8623,7 +8657,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     edit = partial(self._restated, command=command, lines=lines)
                     _, sim = self._sandbox((self.SLUG, edit))
                     self._assert_refusal_writes_no_requests(
-                        sim, f"`meas tran {label}` made {case}", "meas tran", label
+                        sim,
+                        self.GENERATOR,
+                        f"`meas tran {label}` made {case}",
+                        "meas tran",
+                        label,
                     )
 
     def test_generator_refuses_a_drifted_measure_expression(self) -> None:
@@ -8647,6 +8685,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         _, sim = self._sandbox((self.SLUG, drift))
         self._assert_refusal_writes_no_requests(
             sim,
+            self.GENERATOR,
             "a drifted tb.json `measure` expression",
             "tb.json `measure` map drifted from the generator's COLUMNS",
             "('t_plh_ns', 't_plh*1e6')",
@@ -8674,19 +8713,12 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
                         ),
                     )
                 )
-                proc = _run_generator(sim, self.GENERATOR)
-                self.assertNotEqual(
-                    proc.returncode,
-                    0,
-                    f"differing stretch bound ({case}) must fail "
-                    f"{self.GENERATOR}, but it exited 0:\n{proc.stdout}\n{proc.stderr}",
-                )
-                self.assertIn("vout_hi_ratio", proc.stderr)
-                self.assertIn("combined", proc.stderr.lower())
-                self.assertEqual(
-                    _written_requests(sim, self.KLT),
-                    [],
-                    "a refused generator must write nothing",
+                self._assert_refusal_writes_no_requests(
+                    sim,
+                    self.GENERATOR,
+                    f"a differing stretch bound ({case})",
+                    "vout_hi_ratio",
+                    "combined",
                 )
 
     def test_equivalent_stretch_override_reproduces_committed_requests(self) -> None:
@@ -8721,13 +8753,8 @@ class OxideSafetyRequestsUseTheSharedBoundResolver(EditedManifestSandbox):
         ):
             with self.subTest(case=case):
                 _, sim = self._sandbox((self.SLUG, edit))
-                proc = _run_generator(sim, self.GENERATOR)
-                self.assertNotEqual(proc.returncode, 0)
-                self.assertIn(expected, proc.stderr)
-                self.assertEqual(
-                    _written_requests(sim, self.KLT),
-                    [],
-                    "a refused generator must write nothing",
+                self._assert_refusal_writes_no_requests(
+                    sim, self.GENERATOR, f"the `{case}` edit", expected
                 )
 
 
