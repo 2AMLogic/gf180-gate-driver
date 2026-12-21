@@ -1,0 +1,190 @@
+"""Tabulate the signed probe envelope against the committed #555 trip and MC grids."""
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+import sys
+from collections import defaultdict
+
+from gen_startup_requests import HERE, mismatch_probes
+from harness.klt_uvlo import FALLING_TRIP_NAME, RISING_TRIP_NAME
+from harness.uvlo_limits import FALLING_RANGE, RISING_RANGE
+
+ENVELOPES = HERE.parent / "envelopes"
+REFERENCE = "20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-"
+MODEL_HASH = "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24"
+TRIPS = (FALLING_TRIP_NAME, RISING_TRIP_NAME)
+PAIRS = (
+    ("MP1", "MP2"),
+    ("MAMP1", "MAMP2"),
+    ("MALP1", "MALP2"),
+    ("MINP", "MINN"),
+    ("MLOADP", "MLOADN"),
+)
+CENTRED = 0.098  # DR-0025 equivalent trip sigma in V
+
+
+def read(path):
+    with open(path) as f:
+        report = json.load(f)
+    if report["environment"]["models_lib_sha256"] != MODEL_HASH:
+        raise ValueError(f"{path}: model differs from the fets_mm coefficient source")
+    return report
+
+
+def values(corner):
+    rows = {m["name"]: m["value"] for m in corner["measurements"]}
+    trips = tuple(rows[name] for name in TRIPS)
+    if not all(v is not None and math.isfinite(v) for v in trips):
+        raise ValueError(f"{corner['corner_id']}: missing trip")
+    return trips
+
+
+def reduction(pair, floor, limits):
+    """Smallest factor >=1 dividing the pair's sigmas that fits both windows."""
+    factors = [1.0]
+    for sigma, residual, limit in zip(pair, floor, limits):
+        if residual >= limit:
+            return "impossible"
+        factors.append(sigma / math.sqrt(limit**2 - residual**2))
+    return max(factors)
+
+
+def budget(path):
+    probes, deck = mismatch_probes()
+    grid = read(path)
+    if grid["errored"] or grid["inconclusive"]:
+        raise ValueError("incomplete probe measurements")
+    if (
+        grid["environment"]["netlist_sha256"]
+        != hashlib.sha256(deck.encode()).hexdigest()
+    ):
+        raise ValueError("probe envelope and generated deck differ")
+    nominal = read(ENVELOPES / (REFERENCE + "trip.json"))
+    campaign = read(ENVELOPES / (REFERENCE + "mc.json"))
+    mc = {
+        m["name"]: {
+            row["corner_id"]: row["stddev"] for row in m["monte_carlo"]["by_corner"]
+        }
+        for m in campaign["measurements"]
+        if m["name"] in TRIPS
+    }
+    points = defaultdict(dict)
+    for corner in grid["corners"]:
+        point = corner["corner_id"].split("/params:")[0]
+        index = corner["params"]["probe"]
+        if index in points[point]:
+            raise ValueError(f"{point}: duplicate probe {index}")
+        points[point][index] = values(corner)
+    expected = {c["corner_id"] for c in nominal["corners"]}
+    if len(expected) != 15 or set(points) != expected:
+        raise ValueError("expected the nominal 15-point grid")
+
+    devices, pairs, corners = [], [], []
+    for corner in nominal["corners"]:
+        point = corner["corner_id"]
+        cases = points[point]
+        if cases.keys() != set(range(-len(probes), len(probes) + 1)):
+            raise ValueError(f"{point}: incomplete probe axis")
+        control = cases[0]
+        if max(abs(a - b) for a, b in zip(control, values(corner))) > 1e-6:
+            raise ValueError(f"{point}: zero probe differs from nominal by >1 uV")
+        key = (corner["process"], corner["temperature_c"])
+        placed = [
+            min(v - lo, hi - v) / 3
+            for v, (lo, hi) in zip(control, (FALLING_RANGE, RISING_RANGE))
+        ]
+        terms = []
+        for index, probe in enumerate(probes, 1):
+            slopes = [
+                (hi - lo) / (2 * probe.step)
+                for hi, lo in zip(cases[index], cases[-index])
+            ]
+            plus = [hi - zero for hi, zero in zip(cases[index], control)]
+            sigmas = ("", "")
+            if probe.sigma is not None:
+                sigmas = tuple(abs(slope) * probe.sigma for slope in slopes)
+                terms.append((probe.device, sigmas))
+            devices.append(
+                (
+                    *key,
+                    index,
+                    probe.device,
+                    probe.parameter,
+                    probe.step,
+                    probe.sigma,
+                    *plus,
+                    *slopes,
+                    *sigmas,
+                )
+            )
+
+        total = [
+            math.sqrt(sum(sigmas[i] ** 2 for _, sigmas in terms)) for i in range(2)
+        ]
+        measured = [mc[name][point] for name in TRIPS]
+        errors = [(a / b - 1) * 100 for a, b in zip(total, measured)]
+        corners.append((*key, *control, *placed, *total, *measured, *errors))
+        for pair in PAIRS:
+            contribution = [
+                math.sqrt(sum(s[i] ** 2 for d, s in terms if d in pair))
+                for i in range(2)
+            ]
+            residual = [
+                math.sqrt(sum(s[i] ** 2 for d, s in terms if d not in pair))
+                for i in range(2)
+            ]
+            share = [100 * (s / t) ** 2 for s, t in zip(contribution, total)]
+            pairs.append(
+                (
+                    *key,
+                    "/".join(pair),
+                    *contribution,
+                    *share,
+                    *residual,
+                    reduction(contribution, (0, 0), (CENTRED, CENTRED)),
+                    reduction(contribution, (0, 0), placed),
+                    reduction(contribution, residual, (CENTRED, CENTRED)),
+                    reduction(contribution, residual, placed),
+                )
+            )
+    return {
+        "devices": (
+            (
+                "process temp_C probe device parameter step model_sigma "
+                "plus_F_V plus_R_V slope_F slope_R sigma_F_V sigma_R_V"
+            ),
+            devices,
+        ),
+        "pairs": (
+            (
+                "process temp_C pair sigma_F_V sigma_R_V share_F_pct share_R_pct "
+                "other_F_V other_R_V centred_pair_alone placed_pair_alone "
+                "centred_others_fixed placed_others_fixed"
+            ),
+            pairs,
+        ),
+        "corners": (
+            (
+                "process temp_C zero_F_V zero_R_V allowance_F_V allowance_R_V "
+                "budget_F_V budget_R_V mc_F_V mc_R_V error_F_pct error_R_pct"
+            ),
+            corners,
+        ),
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("envelope")
+    parser.add_argument(
+        "--table", choices=("corners", "devices", "pairs"), default="corners"
+    )
+    args = parser.parse_args()
+    header, rows = budget(args.envelope)[args.table]
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(header.split())
+    for row in rows:
+        writer.writerow(f"{v:.9g}" if isinstance(v, float) else v for v in row)

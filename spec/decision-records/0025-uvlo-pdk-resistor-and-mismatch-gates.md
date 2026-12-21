@@ -11,6 +11,14 @@
   item 5 met, and **changes no bound** in `spec/gate-driver.md` or decision
   record 0001. Gates 3 (startup signoff) and 4 (layout cost) belong to #556.
 
+**Pre-ratification finding (2026-12-21, #1214).** The per-device budget
+attributes 94.8–96.2% of the linear MOS trip variance to core mirror
+`MP1`/`MP2`. The 15 mV inferred below is an equivalent input offset.
+Before ratification, revise the attribution and amplifier-only sizing
+recommendation in Decision and Consequences. The installed 6 V PMOS also
+has current-factor mismatch (`par_k = 0.00517`). [Study evidence and
+per-corner budgets](../../sim/uvlo-reference-study/README.md#per-device-trip-mismatch-budget-1214).
+
 ## Context
 
 DR-0024's Consequences section says: "The next UVLO work is a

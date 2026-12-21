@@ -28,7 +28,7 @@ harness and evidence formats valid.
 
 | requirement | artifact | sha256 |
 |---|---|---|
-| README: what the block is, spec table, reproduction | `README.md` | `sha256:825c49b8d15676809e23e5c30c67adf31cd080b5b6ebbcc90e7cf5401feac068` |
+| README: what the block is, spec table, reproduction | `README.md` | `sha256:1d25403375a95a7753077058e24e0ea2b5f2f29a759298861ea26b6e96796435` |
 | License (Apache-2.0) | `LICENSE` | `sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
 | Authoritative spec (source of the README's table) | `spec/gate-driver.md` | `sha256:fdc793507cb5d283b2a17b5519570a450016ed65af6b687851ebfaa44e84410c` |
 | CI (lint + evidence-record checks, harness self-test, signoff freshness) | `.github/workflows/ci.yml` | canonical YAML of `jobs.signoff` only (`sha256-canonical-yaml-v1`, `select: "jobs.signoff"`; no raw byte pin since issue #511 — comments and edits outside the signoff job are not drift, see the #511 re-audit below) |
@@ -40,9 +40,9 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
-| `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
-| `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
-| `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
+| `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
+| `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
+| `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
 
 ## Findings
 
@@ -87,11 +87,17 @@ re-audit of the links):
   end here. CI was not run remotely as part of the audit; the workflow was
   read, not observed to pass. The README's command lines were taken from the
   linked project documents, not exercised.
-- **Known limitations the README repeats**: the layout generator's
-  byte-identical regeneration claim did not hold on the 2026-10-08 audit
-  (see `verification/signoff/README.md`); cited post-layout records
-  state they were taken on a dirty working tree; the audit host has
-  ngspice-42 while the primary record states ngspice-46.
+- **Known limitations the README repeats** (restated by the #1226 re-audit
+  below, which brought this bullet into line with the README): the layout
+  generator's byte-identical regeneration is tied to one `klt` build (the
+  committed GDS reproduced under klt `0.7.1.dev2599`; the previous GDS did
+  not under klt 0.6.0; see `verification/signoff/README.md`) and the
+  committed GDS's provenance records a dirty tree; the superseded
+  2026-08-26 with-UVLO post-layout records state they were taken on a dirty
+  working tree, while the primary record (`20261123-222300-23c67d0`) does
+  not. At the 2026-10-09 audit the host ran ngspice-42 against a
+  ngspice-46 primary record; that mismatch is gone: the primary record's
+  envelopes and the #1226 re-audit host are both ngspice-47.
 
 ## Re-audit for issue #333 (2026-10-23)
 
@@ -1894,3 +1900,137 @@ The merged README retains the two signoff links audited in #702. Both files
 exist, and the graded table still reports 9 of 11 T1 items met. The merge
 retains the layout and harness README updates audited on main through #983.
 Item 10 was re-attested against the combined inventory.
+
+## Re-audit for issue #1208 (2026-12-21)
+
+At the issue-#1208 branch head, `design/gate-driver-characterization.md`
+gained one section, "Drive-rail current while the UVLO clamp is asserted",
+one TL;DR bullet pointing to it and one Links entry. The section reports the
+drive-source current of the schematic block while the UVLO clamp is
+asserted, from two `klt sim` envelopes committed in the same PR
+(`20261221-be7c8258-klt-sim-lockout-hold-ss-cold-low.json` and
+`20261221-be7c8258-klt-sim-lockout-hold-tt-room.json`, both under
+`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/`). I read the diff and
+checked every table cell against those envelopes. No existing figure,
+verdict, `tb.json` bound or spec text changed, and no link target the README
+relies on moved. The section states that it has no spec section 3 row and
+that decision record 0020's bound is unchanged. Those two batch runs are the
+only simulations behind this re-audit; no netlisting or layout flow was run.
+The `design/gate-driver-characterization.md` row in the reproduction table
+above moves from `3d5ccb90...` to `5d81f381...`, matching `sha256sum` at
+this head; the envelope's member rows were re-attested with the CI-pinned
+klt (`33df0b12`). No `.github/workflows/ci.yml` edit is in this PR, so no
+canonical pin moved.
+
+## Re-audit for issue #1226 (2026-12-21)
+
+At the issue-#1226 branch head (merged with `origin/main` at `373530cf`),
+`README.md` changed in three places. Each sentence had drifted from
+committed evidence that replaced it, and each is restated from that
+evidence:
+
+- **Status line** (top of the page): the post-layout clause now says both
+  post-layout drive facets were re-run on the current #362 extraction
+  (#485) and that the four re-run records each report `Overall: FAIL`.
+  The four-record link leads to `layout/README.md#post-layout-simulation`,
+  which identifies the record IDs and facet directories. The earlier
+  status line had said the post-layout records were taken on earlier GDS
+  revisions and not re-run on the #362 layout. Checked against the
+  records: the `Netlist provenance` line of each of
+  `20261123-222000-23c67d0` … `20261123-222300-23c67d0` names
+  `layout/gate_driver_core.gds` sha256 `15fa5b64…bf4aa`, equal to
+  `sha256sum layout/gate_driver_core.gds` and the `layout.sha256` of
+  `layout/gate_driver_core.provenance.json` at this head, and each
+  record carries `Overall: FAIL`.
+- **Known limitation** (step 3 of "Generate new evidence"): the
+  2026-10-08 / klt 0.6.0 non-reproduction is now scoped to the previous
+  GDS, and the sentence states that the committed GDS reproduced exactly
+  with klt `0.7.1.dev2599` on 2026-10-24, as `verification/signoff/README.md`
+  records under item 2. The two limits that still hold are kept: the
+  claim is tied to that klt build, and the committed GDS's provenance
+  records a dirty tree (`layout/gate_driver_core.provenance.json`,
+  `git.describe` `de97a29-dirty`).
+- **Reproducibility limits**: the dirty-tree statement now names the
+  superseded 2026-08-26 with-UVLO records it is true of (`20260826-063405-a7dcce1`
+  and `20260826-072640-a7dcce1`; each one's own `Netlist provenance` and
+  `git` line says so, re-verified by grep) and says the primary
+  post-layout record, `20261123-222300-23c67d0`, was taken on a clean
+  tree (its "Clean-tree statement"). The ngspice clause was stale and is
+  corrected: the committed envelopes of that record
+  (`20261123-23c67d0d-klt-sim-nominal-rc.json` and
+  `20261123-23c67d0d-klt-sim-stretch-rc.json`) record
+  `environment.engine_version` 47 with `engine_host` `worker` for the
+  nominal and stretch fleet jobs (45 and 15 corners, respectively).
+  The submitting client's version probe reports a matching build.
+  The README links to both envelopes and the primary record, and
+  states the worker execution and client version probe separately.
+  This re-audit's host runs `ngspice`-47 too.
+
+I read the diff and checked the new evidence links. No spec-table row
+or reproduction command changed, and the README's description of the
+block is unchanged. The "Known limitations the README repeats" bullet in the
+original audit's "What was actually read and run" section above is
+brought into line with these three restatements. No simulation,
+netlisting or layout flow was run for this re-audit; what ran is the
+three declared attest checks at attest time and
+`check_tier_report.py` with the CI-pinned klt. The `README.md` row in
+the table above moves from `825c49b8...` to `1d254033...`, matching
+`sha256sum README.md` at this head; the envelope's member rows were
+re-attested with the CI-pinned klt (`33df0b12`). No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #1189 (2026-12-21)
+
+At the issue-#1189 branch head (on top of `origin/main` at `70a043a2`), one
+listed file changed and was re-read against the findings above; the
+refreshed row is in the table:
+
+- `layout/README.md` (**read** the diff): five additions, no removal. The
+  DRC row of the Status table and the paragraph under that table each gain
+  a sentence saying that the PDK's own DRC runset reports real violations
+  on the committed GDS. The runner block under "Signoff checks" gains the
+  opt-in `run_drc.py --engine both` command. The "Stored vs committed
+  signoff outputs" table gains two rows, for the `<id>.drc-both.json`
+  envelope (git) and the `<id>.drc-klayout.json` envelope (store). A new
+  subsection, "What the PDK's own runset reports (#1189)", sits at the end
+  of "What the DRC verdict covers" and summarises the recorded run and the
+  classification in `layout/drc/triage_native_runset.md`.
+
+I checked each added statement against its source. The counts (1,825
+markers, 17 rule ids, the 1,813 / 4 / 8 split) match the `rule_counts` of
+the committed envelope
+`layout/drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json`,
+whose curated half is `clean`. The added command is the one that produced
+that record. The three new link targets resolve: the envelope and the
+triage note exist on disk, and the in-page anchor matches the new heading.
+The existing curated-deck statements are unchanged: the row still names
+report `20261024-090822-de97a29` and still says the verdict is the curated
+deck's only. No reproduction command, spec limit or other link target
+moved. The layout itself, `spec/` and the manifest's item 3 citation are
+untouched.
+
+The DRC runs behind the new text were made for issue #1189, not for this
+re-audit; no simulation or netlisting was run. The `layout/README.md` row
+in the reproduction table above moves from `13f5a2dd...` to
+`20649677...`, matching `sha256sum layout/README.md` at this head. The
+envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
+
+## Re-audit for issue #1202 (2026-12-21)
+
+The UVLO limits section of `sim/harness/README.md` now names the shared
+`trip()` and `response()` request builders. I checked their definitions in
+`sim/harness/klt_uvlo.py` and their use in both the sign-off and reference
+study generators. The edit preserves the documented reproduction commands,
+link targets and graded limits. The reproduction table records the new README
+hash, and the item-10 attestation binds that hash to this audit.
+
+After merging `origin/main` at `95b20f4f` (which carries the #1208 and #1226
+re-audits above), the `sim/harness/README.md` hash is unchanged by the merge,
+and the envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
+combined inventory. The issue-#1202 decision record was renumbered to 0030
+because `main` already holds a 0027.
+
+The later merge of `origin/main` at `f581b47a` brought the #1189 re-audit above
+and its `layout/README.md` row. The table keeps that row and this branch's
+`sim/harness/README.md` row, and the envelope was re-attested over both.

@@ -5,19 +5,16 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Sixteen requests: the twelve startup stimuli of the plan committed in
+Twenty requests: the twelve startup stimuli of the plan committed in
 ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
   edge of ../../uvlo-trip-verification/klt/body-response.spice;
 * three power-ons to a stuck rail (2.0 / 3.0 / 5.0 V), the dynamic form of
-  record 0024's settled six-row table, all from _hold() over the one step,
-  settled-window start and stop since issue #1002;
+  record 0024's settled six-row table;
 * one brown-out: 6 V -> 1.5 V in 1 ns, hold, re-ramp (the partially
   discharged state -- 1.5 V is below the core's regulation headroom but not
-  0 V); since issue #990 it comes from _brownout(): its transient stop is
-  also the end of its post-ramp recovery window, as _ramp_or_hold() and
-  _deadinit() tie the ramps, holds and dead-init runs (#972, #987);
+  0 V);
 * two dead-initialised cores (.ic nfb = rail, uic zeroes the rest) at fixed
   2.0 / 5.0 V rails -- 0024's adverse initial condition, expressed natively
   through `options.initial_conditions` (klt issue #3881), never by editing
@@ -26,30 +23,24 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   (../../uvlo_bandgap_ref_nokick.spice), dead-initialised at 2.0 V, at the
   single deterministic point tt/27 C that 0024 measured by hand. It carries
   the SAME measurements and limits as the MKICK-present dead-init request so
-  the committed checks demonstrably detect the known-bad circuit, and since
-  issue #943 both come from deadinit_2v0() -- one definition of the
-  transient, the graded checks and the initial condition, so an edit and a
-  regeneration cannot move the case without the control matched to it. Since
-  issue #987 every dead-init run comes from _deadinit(): its transient stop
-  is also the end of its settled window, the 2 V pair sharing one stop and
-  the 5 V case keeping its own; and since issue #991 every settled row of
-  every dead-init run starts at the one DEADINIT_SETTLED_START;
+  the committed checks demonstrably detect the known-bad circuit;
 
 plus the four trip requests of the three earlier studies in this directory
 (request-trip.json, request-bandgap-trip.json,
 request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted by
-harness/klt_uvlo.py's trip() per candidate body rather than hand-copied
-(issue #624) -- the same builder ../../uvlo-trip-verification/klt/gen_requests.py
-emits its own request-trip.json with (issue #750).
+harness/klt_uvlo.py's trip() per candidate body rather than hand-copied,
+and the per-device trip budget and its cold-ss mirror diagnostic, built on
+the same trip() request;
+
+plus the two lockout response-time requests of issue #1202
+(request-bandgap-response.json and request-bandgap-pdk-r-response.json):
+harness/klt_uvlo.py's response() over each Vbe/dVbe candidate's copy of the
+sign-off response body, with candidate_response() appending five reported or
+state-check rows after the unchanged graded one.
 
 Each of the twelve startup requests is written to the file its own deck
-names (issue #1034): body-startup-hold-3v0.spice to
-request-startup-hold-3v0.json, the deck stated once per request, so a
-request cannot keep a name its deck does not give it -- the README's replay
-command names all twelve files, and a 3 V request that ran the 2 V deck
-would run the 2 V stimulus twice and omit the 3 V one with every check
-green. The four trip requests keep their explicit names: two of them share
-one deck, the mc0 control running the #555 candidate's.
+names: body-startup-hold-3v0.spice to request-startup-hold-3v0.json.
+The trip requests keep explicit names where two requests share a deck.
 
 Pass criterion (tied to the ratified windows of decision record 0001
 Decision 4, nothing relaxed): `lockout` must be asserted and OUT unreleased
@@ -66,32 +57,30 @@ threshold) is bounded per corner by the reported `assert_v` and is a
 property of every UVLO, the DR-0018 baseline included; it is stated in the
 plan, not graded.
 
-The process axis, the request envelope and the trip request come from
-sim/harness/klt_uvlo.py (issue #750), exactly as in
-../../uvlo-trip-verification/klt/gen_requests.py -- this is a thin script over
-the shared helpers, not a third copy of the scaffolding, and it loads no other
-generator -- every measurement row is sim/harness/klt_request.py's
-measurement(), its JSON name its own `.meas` label (issue #1007; the helper
-is the trip and response rows' too since #1016) -- and the UVLO thresholds
-it grades against (the lockout level, the falling-trip floor and the OUT-low
-proxy) are imported from sim/harness/uvlo_levels.py and
-sim/harness/uvlo_limits.py, not re-typed.
 Bounds stay literals (klt wants plain numbers), and
 sim/test_gen_requests.py pins these generators to their committed request
 bytes.
 """
+import re
 import sys
+from dataclasses import dataclass
+from math import sqrt
 from pathlib import Path
+from typing import Optional
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.klt_request import measurement  # noqa: E402
+from harness.klt_request import process_entries  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
+from harness.klt_uvlo import response  # noqa: E402
+from harness.klt_uvlo import response_delay  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
+from harness.uvlo_transient import RESPONSE_STOP_S  # noqa: E402
 
 # Ratified falling-trip window floor, DR-0001 Decision 4 (3.3-3.9 V): the
 # release decision -- lockout falling through the level -- must never happen
@@ -389,6 +378,185 @@ def trip_mc0(netlist):
     return req
 
 
+# The response step's own timing (issue #1202). The rail leaves 6 V at 500 ns
+# -- the source card of ../../uvlo-trip-verification/klt/body-response.spice,
+# which both candidate bodies copy -- so the released state is read up to
+# there; the locked-out state is read over the last 100 ns of the run, which
+# ends at the shared response stop.
+RESPONSE_STEP_START = "500n"
+RESPONSE_END_WINDOW_S = 100e-9
+
+
+def response_state():
+    """The two states the response stimulus assumes, read off the same run
+    as the graded delay: released at 6 V before the step, locked out at
+    1.8 V at its end. A corner that started locked out, or released again
+    after ``OUT`` first went low, would otherwise report a delay that means
+    nothing. Released is graded on ``lockout`` at the harness's fixed level,
+    as the 5 V hold grades it. Locked out is graded on ``OUT`` at the
+    response row's own low proxy, as the brown-out hold grades it: at a 1.8 V
+    rail the inverters' high level leaves 0.3 V over the 1.5 V level, so
+    ``lockout`` there is reported, not graded."""
+    stop_s = f"{RESPONSE_STOP_S * 1e9:g}n"
+    end_s = f"{(RESPONSE_STOP_S - RESPONSE_END_WINDOW_S) * 1e9:g}n"
+    start_window = f"FROM=0 TO={RESPONSE_STEP_START}"
+    end_window = f"FROM={end_s} TO={stop_s}"
+    return [
+        measurement(
+            "start_lockout_max",
+            f"MAX v(lockout) {start_window}",
+            "V", {"max": LOCKOUT_LEVEL_V}, "uvlo",
+        ),
+        measurement(
+            "start_out_min",
+            f"MIN v(OUT) {start_window}",
+            "V",
+        ),
+        measurement(
+            "end_out_max",
+            f"MAX v(OUT) {end_window}",
+            "V", {"max": OUT_LOW_V}, "uvlo",
+        ),
+        measurement(
+            "end_lockout_min",
+            f"MIN v(lockout) {end_window}",
+            "V",
+        ),
+    ]
+
+
+def _tap_cross():
+    # Reported, not graded: how long after the response trigger the divider
+    # tap falls to the reference, i.e. when the comparator's two inputs
+    # cross. The rest of the graded delay is the comparator, the buffer and
+    # the pulldown, so this row says which part a slow corner spends its
+    # time in. on_unreached "null" keeps this report-only probe from erroring
+    # a corner on its own.
+    return response_delay(
+        "tap_cross_s", "par('v(ndiv)-v(nvref)') VAL=0", on_unreached="null",
+    )
+
+
+def candidate_response(netlist):
+    """The sign-off response request over a ``Vbe``/``dVbe`` candidate's body
+    (issue #1202): ``harness/klt_uvlo.py``'s ``response()`` -- its stimulus,
+    analysis, grid and graded row unchanged -- with the study's own rows
+    appended after the graded one: the two assumed states and the divider-tap
+    time."""
+    req = response(netlist)
+    req["measurements"] += response_state() + [_tap_cross()]
+    return req
+
+
+BUDGET_CANDIDATE = HERE.parent / "uvlo_bandgap_ref_pdk_r.spice"
+BUDGET_HARNESS = HERE / "body-bandgap-pdk-r-trip.spice"
+BUDGET_BODY = "body-bandgap-pdk-r-budget.spice"
+
+# Installed sm141064.ngspice, .lib fets_mm: par_vth [V um], par_k [um],
+# par_l / par_w [um]. All candidate instances have par=1 and nf=1.
+PELGROM = {
+    "nfet_06v0": (0.01155, 0, 0.4, -0.5),
+    "pfet_06v0": (0.01051, 0.00517, 0.3, -0.4),
+}
+RATIOS = {"Rsb": "Rsa/Rsb", "Rp": "Rsa/Rp", "R2": "R1/R2"}
+
+
+@dataclass(frozen=True)
+class Probe:
+    device: str
+    parameter: str
+    step: float
+    sigma: Optional[float] = None
+
+
+def mismatch_probes():
+    """Keep the trip stimulus and instance cards. Select one signed probe by ID."""
+    probes = []
+
+    def select(probe):
+        probes.append(probe)
+        index = len(probes)
+        return f"{probe.step:g}*((probe=={index})-(probe=={-index}))"
+
+    # These are the fets_mm wrappers' primitive m0 cards, with their two
+    # random inputs replaced by deterministic delvto and mulu0 parameters.
+    body = [
+        "* Generated by gen_startup_requests.py from the PDK-R trip candidate.",
+        ".param probe=0 mirror_delta=0",
+    ]
+    for model in PELGROM:
+        body += [
+            f".subckt probe_{model} d g s b w=10u l=2u nf=1 m=1 as=0 ad=0 ps=0 pd=0",
+            "+ nrd=0 nrs=0 sa=0 sb=0 sd=0 dv=0 du=0",
+            f"m0 d g s b {model} ad=ad as=as delvto=dv l=l m=m mulu0='1+du' nf=nf",
+            "+ nrd=nrd nrs=nrs pd=pd ps=ps sa=sa sb=sb sd=sd w=w",
+            f".ends probe_{model}",
+        ]
+
+    for line in BUDGET_CANDIDATE.read_text().splitlines():
+        if not line or line.startswith("*"):
+            continue
+        if line.startswith("XM"):
+            device, _, _, _, _, model, geometry = line.split(maxsplit=6)
+            vth, beta, dl, dw = PELGROM[model]
+            size = re.match(r"L=([.\d]+)u W=([.\d]+)u nf=1\b", geometry)
+            if not size:
+                raise ValueError(f"{device}: expected single-finger L/W geometry in µm")
+            length, width = map(float, size.groups())
+            factor = 0.7071 / sqrt((length - dl) * (width - dw))
+            line = line.replace(f" {model} ", f" probe_{model} ")
+            threshold = select(Probe(device[1:], "delvto", 0.001, vth * factor))
+            if device == "XMP1":
+                threshold += "+mirror_delta/2"
+            elif device == "XMP2":
+                threshold += "-mirror_delta/2"
+            line += f" dv='{threshold}'"
+            if beta:
+                mobility = select(Probe(device[1:], "mulu0", 0.001, beta * factor))
+                line += f" du='{mobility}'"
+        elif line.startswith("XR"):
+            device = line.split()[0][1:]
+            if device in RATIOS:
+                delta = select(Probe(RATIOS[device], "ratio", 0.01))
+                # Divide body AND ends by (1+delta). The PDK uses s for the
+                # ends; keep r_l fixed for both substrate capacitances.
+                line += f" s='1/(1+{delta})' r_l='r_length-2*r_dl' r_n='s*r_l/r_w'"
+        body.append(line)
+
+    source = BUDGET_HARNESS.read_text()
+    include = f'.include "../{BUDGET_CANDIDATE.name}"'
+    if source.count(include) != 1:
+        raise ValueError(f"expected one {include} in {BUDGET_HARNESS.name}")
+    circuit = [line for line in source.splitlines() if not line.startswith("*")]
+    deck = "\n".join(circuit).replace(include, "\n".join(body)).lstrip()
+    return probes, deck + "\n"
+
+
+MIRROR_NODES = (sqrt(5 - sqrt(10)), sqrt(3), sqrt(5 + sqrt(10)))
+
+
+def budget_requests():
+    probes, deck = mismatch_probes()
+    (HERE / BUDGET_BODY).write_text(deck)
+    grid = trip(BUDGET_BODY)
+    grid["corners"]["params"] = {"probe": list(range(-len(probes), len(probes) + 1))}
+
+    # Nonlinear mirror check at the one outlier in the first-order grid.
+    # 3- and 5-point Gauss-Hermite abscissas for a standard normal variable.
+    diagnostic = trip(BUDGET_BODY)
+    corners = diagnostic["corners"]
+    corners["process"] = process_entries(["ss"])
+    corners["temperature_c"] = [-40.0]
+    mirror_sigmas = [p.sigma for p in probes
+                     if p.device in ("MP1", "MP2") and p.parameter == "delvto"]
+    if len(mirror_sigmas) != 2 or mirror_sigmas[0] != mirror_sigmas[1]:
+        raise ValueError("equal and opposite mirror steps require two matched devices")
+    sigma = sqrt(sum(s**2 for s in mirror_sigmas))
+    positive = [sigma * z for z in MIRROR_NODES]
+    corners["params"] = {"mirror_delta": [-d for d in reversed(positive)] + [0.0] + positive}
+    return grid, diagnostic
+
+
 def _startup_request_name(body):
     """The file the startup request over ``body`` is written to: the deck's
     own case name (issue #1034), ``body-startup-hold-3v0.spice`` being
@@ -403,7 +571,7 @@ def _startup_request_name(body):
     the two decks as separate rows. Each case names its deck once now, and
     ``main()`` passes the completed request's own ``netlist`` -- the field
     that tells klt which deck to run -- here, so a request cannot keep a
-    name its deck does not give it. The four trip requests are named in
+    name its deck does not give it. The trip requests are named in
     ``main()`` instead: two of them share one deck, the mc0 control running
     the #555 candidate's.
     """
@@ -464,17 +632,31 @@ def main():
     # shares that candidate's deck -- so these four are named here (issue
     # #1034), not after their decks.
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
+    budget, mirror = budget_requests()
     trips = {
+        "request-bandgap-pdk-r-budget.json": budget,
+        "request-bandgap-pdk-r-mirror.json": mirror,
         "request-trip.json": trip(),
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
         "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
         "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
+    }
+    # The lockout response-time request over each Vbe/dVbe candidate (issue
+    # #1202): the sign-off response request with the study's rows appended.
+    responses = {
+        "request-bandgap-response.json": candidate_response(
+            "body-bandgap-response.spice"
+        ),
+        "request-bandgap-pdk-r-response.json": candidate_response(
+            "body-bandgap-pdk-r-response.spice"
+        ),
     }
     reqs = {
         _startup_request_name(req["netlist"]): req
         for req in startup
     }
     reqs.update(trips)
+    reqs.update(responses)
     for name, req in reqs.items():
         write_request(HERE / name, req)
 
