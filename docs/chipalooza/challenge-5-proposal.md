@@ -185,8 +185,8 @@ row's only evidence is at the spec grid, that is stated explicitly.
 |---|---|---|---|---|
 | Peak source current, `OUT` | ≥ 0.5 A (target defined at the 5 V nominal rail, `spec/gate-driver.md` §3) | Full envelope: 0.187 A (`ss_125c`, `vdrv`=3.30 V) – 1.422 A (`ff_-40c`, `vdrv`=5.00 V). **At `vdrv`=5.00 V specifically: 0.715–1.422 A, all 15 process×temp points clear the target** (min 43 % margin, `ss_125c`). At `vdrv`=4.15 V: 3 of 15 points (all `ss`) fall short, worst 0.358 A. At `vdrv`=3.30 V: 13 of 15 points fall short, worst 0.187 A | **MET at 5.0 V** (the rail the target was derived for); **UNMET at 3.30–4.15 V** — expected, since §3's ≥ 0.5 A target was never derived for a rail below 4.5 V | `sim/gate-driver-core-drive-with-uvlo-postlayout/records/20260826-074240-a7dcce1.md` (post-layout, RC-extracted, issue #222); corroborated, no-RC, `20260826-074206-a7dcce1.md`; schematic context `sim/gate-driver-core-drive-with-uvlo/records/20260826-013219-6299c36.md` (issue #220) |
 | Peak sink current, `OUT` | ≥ 0.5 A (same basis as above) | Full envelope: 0.215 A (`ss_125c`, `vdrv`=3.30 V) – 1.273 A (`ff_-40c`, `vdrv`=5.00 V). **At `vdrv`=5.00 V: 0.668–1.273 A, all 15 points clear the target** (min 34 % margin, `ss_125c`) | **MET at 5.0 V**; **UNMET at 3.30–4.15 V**, same basis as source current | Same records as above |
-| Propagation delay, `tpdlh`/`tpdhl` | < 50 ns nominal | Full envelope: `tpdlh` 8.82–21.43 ns, `tpdhl` 6.26–14.88 ns — **every one of the 45 points clears the 50 ns target**, worst-case margin ≥ 57 % | **MET**, full 3.3–5.0 V envelope, no exceptions | `sim/gate-driver-core-drive-with-uvlo-postlayout/records/20260826-074240-a7dcce1.md` (RC, governing) |
-| Rise/fall into 1 nF reference load, 10–90 % | < 50 ns | Full envelope: `trise` 0.73–10.57 ns, `tfall` 0.54–8.00 ns — **every point clears the target**, worst-case margin ≥ 79 % | **MET**, full envelope | Same record |
+| Propagation delay, `tpdlh`/`tpdhl` | < 50 ns nominal | Re-measured 2026-12-21 on the current RC extraction, thresholds at 50 % of each point's applied rails (issue #1197). **31 of the 45 points produce a rail-relative crossing, and all 31 clear the 50 ns target**: `tpdlh` 9.92–23.60 ns, `tpdhl` 7.96–16.33 ns, worst-case margin 52.8 % (`fs_125c`, `vdrv`=3.30 V). **The other 14 points produce no crossing and so no timing value**: UVLO holds `OUT` low at each of them (pulldown enable at the drive rail, peak `OUT` ≤ 9.7 % of `vdrv`) — an inhibited output, not an edge that missed 50 ns. By rail pair, switching / inhibited: `vdrv`=5.00 V 15 / 0 (`tpdlh` 9.92–19.28 ns, `tpdhl` 7.96–14.39 ns); 4.15 V 11 / 4 (11.08–22.70 ns, 8.53–16.33 ns); 3.30 V 5 / 10 (15.04–23.60 ns, 10.86–15.52 ns) | **MET at `vdrv`=5.00 V** (15 of 15 points). **Not established across the 3.3–5.0 V envelope**: met at the 11 of 15 points that switch at 4.15 V and the 5 of 15 that switch at 3.30 V; **no timing credit at the 14 UVLO-inhibited points** (4 at 4.15 V, 10 at 3.30 V), where there is no edge to time | `sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261221-164829-38feaee.md` (RC, governing; per-point table, per-rail counts and a two-point crossing check). Historical, superseded by it: `sim/gate-driver-core-drive-with-uvlo-postlayout/records/20260826-074240-a7dcce1.md`, whose `tpdlh` 8.82–21.43 ns / `tpdhl` 6.26–14.88 ns over "all 45 points" included values timed inside the 0.13–0.35 V `OUT` pulse of those 14 points |
+| Rise/fall into 1 nF reference load, 10–90 % | < 50 ns | Same re-measurement, thresholds at 10 % and 90 % of the applied drive rail. **All 31 switching points clear the target**: `trise` 3.61–10.55 ns, `tfall` 3.60–8.06 ns, worst-case margin 78.9 % (`fs_125c`, `vdrv`=3.30 V). **No value at the 14 UVLO-inhibited points**: `OUT` never reaches the 10 % level there. By rail pair, `trise` / `tfall`: `vdrv`=5.00 V 3.61–7.64 ns / 3.60–7.22 ns (15 of 15 points); 4.15 V 4.05–9.07 ns / 3.91–8.06 ns (11 of 15); 3.30 V 5.88–10.55 ns / 5.23–7.75 ns (5 of 15) | **MET at `vdrv`=5.00 V** (15 of 15 points). **Not established across the envelope**, same disposition as the row above: met wherever `OUT` switches, no timing credit at the 14 inhibited points | Same record (governing). Historical, superseded: the same August record, whose `trise` 0.73–10.57 ns / `tfall` 0.54–8.00 ns took their lower ends from the inhibited points |
 | UVLO trip voltage & hysteresis | Design target (decision record 0001 Decision 4): falling typ 3.6 V (band 3.3–3.9 V), rising typ 3.9 V (band 3.6–4.2 V), hysteresis typ 0.3 V | Measured, full 15-corner grid: falling **2.231–4.737 V**, rising **2.503–5.115 V**, hysteresis **0.273–0.378 V** — roughly 3× wider than decision record 0001's originally-budgeted band, root-caused to the reference divider's ~5× amplification of the diode reference's own process *and temperature* spread (decision record 0018 Finding 1) | **UNMET** against decision record 0001's original design-target band — decision record 0001's numbers are **superseded** by these measured ranges, not narrowed to fit | `sim/uvlo-trip-verification/records/20260826-013053-6299c36.md` (schematic-only; no post-layout equivalent exists — decision record 0019 Finding 6, `uvlo` has no independently-extractable GDS sub-cell) |
 | UVLO lockout response time (`VDD_DRV` crossing falling threshold → `OUT` low) | < 500 ns | 95.0–238.0 ns across all 15 corners, worst case `ss_-40c` | **MET**, ≥ 52 % margin at the worst corner | Same record, decision record 0018 Finding 4 |
 | UVLO guaranteed-off (`VDD_DRV` < 3.3 V forces lockout) | Lockout at `VDD_DRV` < 3.3 V | Confirmed with margin down to `VDD_DRV` = 2.0 V, all 15 process×temp points, full block | **MET**, with margin | `sim/gate-driver-core-drive-with-uvlo/records/20260826-013206-6299c36.md` (issue #220) |
@@ -205,6 +205,15 @@ records 0016, 0018) or to a straightforward consequence of this rail range
 not reaching the 6 V stretch corner those bounded exceptions are scoped to.
 No spec row is relaxed, narrowed, or silently dropped to make it pass, per
 `CLAUDE.md`.
+
+The two timing rows were restated on 2026-12-21 (issue #1197). They
+previously credited all 45 points, 14 of which have no crossing of the
+applied rail's 10 / 50 / 90 % levels because UVLO holds `OUT` low there.
+Those lockouts are not a new finding — they are the partial-lockout pattern
+decision record 0018 Finding 5 describes on these rails, reproduced
+post-layout in decision record 0019 Finding 4 — and no target or bound is
+changed. What changed is that a point without a crossing no longer carries
+a timing value, a range end, or a pass.
 
 ---
 
@@ -327,7 +336,9 @@ submission date.
 - **Flow**: fully open-source. Schematic capture and netlisting via
   [xschem](https://xschem.sourceforge.io/); simulation via
   [ngspice](https://ngspice.sourceforge.io/) (ngspice-46 for the evidence
-  cited above); layout, DRC, LVS, and parasitic extraction via
+  cited above, except §4's 2026-12-21 timing record, which ran ngspice-47
+  through `klt sim` and gives its own commands under `## Reproduce`);
+  layout, DRC, LVS, and parasitic extraction via
   [KLayout](https://www.klayout.de/) driven by
   [klayout-tools](https://github.com/2AMLogic/klayout-tools) (`klt`, version
   0.3.0 for the current layout signoff); the gf180mcu PDK (`gf180mcuD`

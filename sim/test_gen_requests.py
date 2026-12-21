@@ -6759,6 +6759,13 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     STARTUP_CONTROL = (
         "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
     )
+    # The Challenge rail crossing check pins its two points by name (sf and
+    # tt at 27 C on one rail pair), a locked example and a switching control,
+    # while the 45-point request beside it takes the default.
+    CHALLENGE5_CHECK = (
+        "gate-driver-core-drive-with-uvlo-postlayout/klt/challenge5/"
+        "request-challenge5-rc-crossings.json"
+    )
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
     # post-layout facets' nominal and stretch tiers, and the oxide-safety
@@ -6871,7 +6878,9 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         default carries the nine ``full`` processes, and a request of one of
         the four unsharded generators also the edited temperatures and the
         rail points of its tier; a schematic shard that names its corners
-        keeps its committed bytes; and the startup control keeps ``tt``.
+        keeps its committed bytes; and the two requests that pin their points
+        by name keep them -- the startup control ``tt``, the Challenge rail
+        crossing check ``sf`` and ``tt``.
         """
         tmp = self._regenerate_under_full()
         moved = [
@@ -6879,7 +6888,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             for files in _tracked_requests().values()
             for rel in files
             if pathlib.Path(rel).parent.as_posix() not in self.NAMES_ITS_CORNERS
-            and rel != self.STARTUP_CONTROL
+            and rel not in (self.STARTUP_CONTROL, self.CHALLENGE5_CHECK)
         ]
         self.assertTrue(moved)
         grid = set()
@@ -6918,6 +6927,10 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                 )
         with self.subTest(request=self.STARTUP_CONTROL):
             self.assertEqual(self._process_names(tmp / self.STARTUP_CONTROL), ["tt"])
+        with self.subTest(request=self.CHALLENGE5_CHECK):
+            self.assertEqual(
+                self._process_names(tmp / self.CHALLENGE5_CHECK), ["sf", "tt"]
+            )
 
 
 class DriveGeneratorsShareTheHarnessResolver(EditedManifestSandbox):
