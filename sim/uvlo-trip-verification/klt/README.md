@@ -21,44 +21,13 @@ measurement. The rail is an ideal source, so this **asserts the condition the
 other envelopes ran under** (a corner whose applied rail left the band would
 fail); it does not measure the design.
 
-[`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs `gen_requests.py`
-in a temp mirror of `sim/` holding the harness package and this script alone
-(issue #750) and fails if it stops reproducing the four committed
-request files byte-for-byte, or if the bounds and `.meas` thresholds they carry
-stop matching what `../run_uvlo_trip.py` scores with (issue #441); since issue
-#727 it also pins that both bind the shared `harness/uvlo_limits.py` objects and
-that neither re-types a bound, since issue #744 (and by output across the
-startup rows since issue #812) that editing `harness/uvlo_levels.py`'s levels
-moves `../run_uvlo_trip.py`'s extraction, the trip and response requests and
-every startup row that depends on them while holding the response trigger fixed,
-and since issue #750 (by output since issue #855: read back off a sandbox
-whose `harness/klt_uvlo.py` builders were wrapped to mark what they return)
-that every request both UVLO generators write comes from the shared
-`harness/klt_uvlo.py` builders, and since issue #766 that the
-two rail requests take their stimulus from the harness's `vdrv` rail — read
-back off a sandbox whose rail was edited, with the §3 limits and both
-transient requests held — and that a rail without a stretch point fails
-generation, and since issue #768 that the trip and response requests run the
-`tran` arguments both UVLO generators take from `harness/uvlo_transient.py` —
-read back off a sandbox whose step sizes were edited, with every other field
-and the twelve startup and two rail requests held — the same arguments the
-test reads off `../run_uvlo_trip.py`'s two decks; since issue #993 that the
-response stop is one number there, `RESPONSE_STOP_S`, which
-`response_tran_args()` renders in nanoseconds and `../run_uvlo_trip.py`'s
-response deck ends its low hold at in seconds: with the stop moved to 2500 ns
-the deck's endpoint, its `tran` line and the response request move together
-and nothing else in any of them does; and since issue #809 that
-editing `harness/uvlo_limits.py`'s `FALLING_TYP` moves both `../run_uvlo_trip.py`'s
-target paragraph and `request-response.json`'s trigger clause while keeping
-the runner's per-corner response extraction and the other three requests
-unchanged; and since issue #1016 that every trip and response row is
-labelled in `.meas` by its own JSON name and each hysteresis row reads its
-request's two trip rows — read back off a sandbox whose falling-trip name
-was edited, with the JSON name, the label and the hysteresis operand moving
-together in the trip requests and every other request held. These requests
-are inputs of cited, append-only sign-off evidence, so a generator that
-silently stops reproducing them must fail in CI rather than be committed as if
-nothing moved.
+[`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs
+`gen_requests.py` in a temporary mirror of `sim/` and checks that it
+reproduces the four committed request files byte for byte. Each of the
+suite's other checks on this generator is described in the docstring of the
+test class that makes it. These requests are inputs of cited, append-only
+sign-off evidence, so a generator that silently stops reproducing them must
+fail in CI rather than be committed as if nothing moved.
 
 Reproduce (batch fleet; a Spot reclaim can interrupt a job, so shard it):
 
