@@ -749,6 +749,21 @@ responsibility for the two layout legs:
     to thick-oxide geometry: **this is not a medium-voltage DRC signoff.**
   - `rules_skipped`: 27 rules the deck carries that have no applicable
     geometry in this layout (`inapplicable`, reason `no_applicable_geometry`).
+  - **The PDK's own runset, which this item does not cite, reports real
+    violations on the same GDS (issue #1189).** Record
+    `layout/drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json`
+    (`layout/drc/run_drc.py --engine both`): the curated half is `clean`, the
+    runset half has 1,825 markers in 17 rule ids.
+    [`layout/drc/triage_native_runset.md`](../../layout/drc/triage_native_runset.md)
+    classes 8 ids as real layout violations, among them both medium-voltage
+    ids (`DV.1`: Dualgate does not enclose DNWELL; `DF.18`: the P+ guard ring
+    is 1.5 µm from DNWELL where 2.5 µm is required), 1 as an artifact of the
+    runset's MiM plate derivation, and 8 as die-level density rules that do
+    not apply to a bare block. Only `DV.1` of the real ones is in the curated
+    deck's `unmodeled_rules`; the others it neither checks nor lists. The
+    manifest's item 3 citation and its grade are unchanged, and the fixes are
+    tracked in #1204, #1205 and #1206. Read a `met` on item 3 as "clean under
+    the curated deck" and nothing more.
 - **Item 4 (LVS, `20261024-090826-de97a29.lvs.json`, same klt/klayout/deck
   as item 3)** — `status: match`, 2044/2044 devices, 295/295 nets, 25/25 pins,
   and:
