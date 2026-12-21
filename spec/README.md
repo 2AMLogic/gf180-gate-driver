@@ -70,3 +70,12 @@ Ratified specs and decision records for this block.
     single-lot shuttle sample can and cannot confirm against the ratified
     PVT grid. Plan only — schematic, layout, and DRC/LVS closure are a
     follow-on issue.
+  - [`decision-records/0028-hv-device-withstand-ledger.md`](decision-records/0028-hv-device-withstand-ledger.md)
+    — `proposed`, awaiting operator ratification (filed 2026-12-21): closes
+    `gate-driver.md` §7's open §2.3 question by re-verifying that the
+    installed PDK's model decks and techfiles state no gate-node ceiling
+    (the adopted 6.0 V is unchanged, a documentation-derived limit), and
+    records the HV-device withstand ledger: one row per limit class with
+    its documented number, the installed deck's counterpart, what this
+    repo's simulation shows, and what would establish withstand. No ratified
+    bound changes.
