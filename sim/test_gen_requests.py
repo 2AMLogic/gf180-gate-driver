@@ -6767,11 +6767,12 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # same klt/ since #731, and the oxide-safety generator since #755 moved it
     # onto ``klt_drive``.
     NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
-    # The startup negative control pins its single deterministic point by name
-    # (tt/27 C) while the rest of the study takes the default.
-    STARTUP_CONTROL = (
-        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
-    )
+    # The startup negative control and nonlinear mirror diagnostic each pin a
+    # single process and temperature while the rest of the study takes the default.
+    FIXED_POINTS = {
+        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": ("tt", 27.0),
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json": ("ss", -40.0),
+    }
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
     # post-layout facets' nominal and stretch tiers, and the oxide-safety
@@ -6884,7 +6885,8 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         default carries the nine ``full`` processes, and a request of one of
         the four unsharded generators also the edited temperatures and the
         rail points of its tier; a schematic shard that names its corners
-        keeps its committed bytes; and the startup control keeps ``tt``.
+        keeps its committed bytes; and the startup control and mirror
+        diagnostic keep their named process and temperature.
         """
         tmp = self._regenerate_under_full()
         moved = [
@@ -6892,7 +6894,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             for files in _tracked_requests().values()
             for rel in files
             if pathlib.Path(rel).parent.as_posix() not in self.NAMES_ITS_CORNERS
-            and rel != self.STARTUP_CONTROL
+            and rel not in self.FIXED_POINTS
         ]
         self.assertTrue(moved)
         grid = set()
@@ -6929,8 +6931,11 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                     f"{rel} names its own corners and must not follow the harness "
                     "default, but changed under it",
                 )
-        with self.subTest(request=self.STARTUP_CONTROL):
-            self.assertEqual(self._process_names(tmp / self.STARTUP_CONTROL), ["tt"])
+        for rel, (process, temperature) in self.FIXED_POINTS.items():
+            with self.subTest(request=rel):
+                axes = json.loads((tmp / rel).read_text())["corners"]
+                self.assertEqual([entry["name"] for entry in axes["process"]], [process])
+                self.assertEqual(axes["temperature_c"], [temperature])
 
 
 class DriveGeneratorsShareTheHarnessResolver(EditedManifestSandbox):
