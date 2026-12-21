@@ -11,6 +11,13 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #1163**: test: compare schematic shards and attribution controls as JSON
+- **PR #1161**: test(sim): share refusal checks for empty oxide-safety request output
+- **Issue #1162** (closed): Compare schematic shard and attribution builder outputs as parsed JSON
+- **Issue #1159** (closed): Share the no-output assertion for oxide-safety manifest refusals
+
 ### 2026-12-20
 
 - **PR #1158**: test(sim): fold the UVLO probe order check into the 200 ns probe test
