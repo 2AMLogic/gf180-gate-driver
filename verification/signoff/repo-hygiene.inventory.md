@@ -39,7 +39,7 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
+| `sim/README.md` | `sha256:1fd3d972c0639a52b683688204c418c4c1cc7d4b4464e9e3ed3c815627d54479` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
 | `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
@@ -2034,3 +2034,30 @@ because `main` already holds a 0027.
 The later merge of `origin/main` at `f581b47a` brought the #1189 re-audit above
 and its `layout/README.md` row. The table keeps that row and this branch's
 `sim/harness/README.md` row, and the envelope was re-attested over both.
+
+## Re-audit for issue #1210 (2026-12-21)
+
+At the issue-#1210 branch head (with `origin/main` at `95b20f4f` merged in),
+`sim/README.md` is the only listed file this change edits. The facet table
+gains the `input-transfer-characteristic` row, the entry count below it moves
+from sixteen (as of 2026-11-14) to seventeen (as of 2026-12-21), and the PDK
+resolution paragraph names the new facet beside `uvlo-reference-study` as
+`klt sim`-driven.
+
+I read the diff. The row's link to
+`sim/input-transfer-characteristic/klt/README.md` resolves and that file has
+the "Reproduce" command block the row points to, both request files the row names exist,
+and `python3 sim/run_corners.py --list` does not list the facet, as the row
+says. No spec-table row or existing reproduction command changed, and no claim
+about what the block is changed. No simulation, netlisting or layout flow was
+run for this re-audit. The `sim/README.md` row in the reproduction table above
+moves from `997d380b...` to `1fd3d972...`, matching `sha256sum sim/README.md`
+at this head; the envelope's member rows were re-attested with the CI-pinned
+klt (`33df0b12`). No `.github/workflows/ci.yml` edit is in this PR, so no
+canonical pin moved.
+
+After merging `origin/main` at `36107bf1` (which carries the #1189 and #1202
+re-audits above), the table keeps this change's `sim/README.md` row and
+`main`'s `sim/harness/README.md` and `layout/README.md` rows, and the envelope
+was re-attested with the CI-pinned klt (`33df0b12`) over the combined
+inventory.
