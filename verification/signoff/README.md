@@ -404,10 +404,69 @@ new PEX extraction delivers **`1.0083994603 A`** (`+8.399 mA` margin, delta
 `−8.572 mA` / `−0.843 %`), up **+8.817 mA** from the original 0.8.1 PEX report
 (`0.99958235583 A`, fail by `−0.418 mA`, delta `−17.389 mA` / `−1.71 %`).
 At `nominal ss`, 2.97 V / 4.5 V, 27 °C, the output at 200 ns is `0.2789 V`
-on the extracted leg and `4.5000 V` on the schematic. The low extracted output
-is consistent with UVLO lockout. The request samples only `v(OUT)` for this
-diagnostic. This corner accounts for two new current failures and four timing
-errors.
+on the extracted leg and `4.5000 V` on the schematic. This corner accounts
+for two current failures and four timing errors. The shared request samples
+only OUT at 200 ns, so the state of the UVLO clamp remains open.
+
+#### UVLO clamp probe at 27 °C (issue #1184)
+
+The values below are from the December batch report at slow/slow. Voltages
+are sampled 200 ns into the transient, while IN is high. Timing values are in
+ns. “Absent” means ngspice reported an out-of-interval crossing. The drive
+voltage in the first column is the supply setting.
+
+| Logic / drive (V) | DUT | Lockout (V) | OUT (V) | VDD_DRV (V) | Peak source / sink (A) | Rise | Fall | tPDLH | tPDHL |
+|---|---|---|---:|---|---:|---:|---:|---:|---:|
+| 2.97 / 4.50 | Schematic | Unmeasured | 4.5000 | Unmeasured | 0.6963 / 0.6622 | 6.755 | 6.182 | 5.763 | 5.434 |
+| 2.97 / 4.50 | Extracted | Unmeasured | 0.2789 | Unmeasured | 0.4138 / 0.4772 | Absent | Absent | Absent | Absent |
+| 3.30 / 5.00 | Schematic | Unmeasured | 5.0000 | Unmeasured | 0.8530 / 0.7751 | 6.180 | 5.826 | 5.277 | 5.072 |
+| 3.30 / 5.00 | Extracted | Unmeasured | 5.0000 | Unmeasured | 0.8469 / 0.7714 | 6.192 | 5.875 | 16.850 | 12.946 |
+
+The schematic probe reads `v(xdut.x3.lockout)`, the gate of XMPD between OUT
+and GND_DRV. The extracted probe reads `v(xdut.x3_lockout)`, the hub feeding
+all 800 clamp NFET gates through their star resistors. For example,
+`Rx3_lockout_t404` connects that hub to the gate of `X$303`. At the passing
+control point, check for low lockout and OUT near the sampled drive rail on
+both legs before interpreting low-line lockout.
+
+Regenerate the four one-corner requests from the repository root using the
+report's `klt` commit `08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71`,
+KLayout `0.30.13` and the gf180mcuD installation recorded above.
+
+```bash
+run_dir=sim/.work/lockout-replay
+mkdir -p "$run_dir/extracted"
+klt extract layout/gate_driver_core.gds --deck gf180mcu --top gate_driver_core \
+  --pdk gf180mcuD --pins GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC \
+  --tie-declared-pins --parasitics -o "$run_dir/extracted/dut.spice" \
+  --format json > "$run_dir/extraction.json" &&
+  python3 sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_lockout_replay.py "$run_dir"
+```
+
+The generator checks the extracted file against the report's SHA-256
+(`ef036a6646e657c6e1bfc379e1a65bea21e111a6a7f224d79162c8eef9476be8`).
+The match covers the three-terminal `ppolyf_u` models, body ties and
+`Rvsubs_dctie`. The schematic uses the recorded wrapper (`1f9dff9d…`) and
+included DUT (`1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c`).
+The report's schematic flatten step inlined zero instances. Both legs read
+byte-identical copies of the recorded stimulus body (`597d2996…`) and use
+the nominal request's model sections, transient options and seven measurements.
+
+On a batch submit host, run the four diagnostics after generation succeeds.
+
+```bash
+for id in schematic-low extracted-low schematic-control extracted-control; do
+  klt sim "$run_dir/request-$id.json" --backend batch --wait-for-capacity 600 \
+    --outdir "$run_dir/run-$id" --format json --report-out "$run_dir/envelope-$id.json"
+done
+```
+
+All four requests passed `klt sim --backend batch --dry-run` with one corner
+apiece. Live replay is pending on a host with the `batch-runner-submit`
+profile. Compare each envelope's sampled lockout, OUT and VDD_DRV, both peak
+currents and all four crossing results against the table. A missing crossing
+requires a measurement diagnostic from a completed transient. An upload or
+worker failure leaves the measurement unknown.
 
 #### Sink-current attribution (issue #557, 2026-12-04)
 
