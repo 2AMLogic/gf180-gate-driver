@@ -12,7 +12,7 @@ Two candidates have been measured, both against the DR-0018 baseline:
 | 3-diode stack | #412 (record 0023) | 3 diode-connected `nfet_06v0` in series: `N x Vgs` | **negative** — 2 of 15 corners, spread unchanged |
 | `Vbe`/`dVbe` core | #457 (this study) | substrate PNPs `pnp_05p00x05p00`: junction `Vbe` + PTAT `dVbe` | **positive** — 15 of 15 corners, falling-trip spread 91 mV |
 | same, adoption gates 3 + 4 | #556 (this study) | — | **gate 3 satisfied** (startup grid 165/165 units pass, `MKICK`-deleted control detected as failing); **gate 4 costed** (the 50 MOhm `Rfb` dominates; high-sheet flavour proposal below) |
-| same, loop-amplifier input-pair area | #1183 (study 4) | — | **negative** — input pair enlarged 25x in area: per-corner trip sigma falls about 2 %, all 15 corners still fail both 3-sigma windows; on the paired draws the pair was about 3 % of the trip variance |
+| same, loop-amplifier input-pair area | #1183 (study 4) | — | **negative** — input pair enlarged 25x in area: per-corner trip sigma falls about 2 %, all 15 corners still fail both 3-sigma windows; paired draws differ by 71.5-76.4 mV (falling trip, per corner) |
 
 Read the two sections below in that order; the second is the follow-up record
 0023's Consequences section asks for ("a reference with weaker
@@ -1082,9 +1082,12 @@ from 0.471-0.531 V; rising 0.497-0.556 V from 0.501-0.570 V). **All 15
 corners still fail both ratified 3-sigma windows**, the worst rising mean +
 3 sigma is 5.826 V, 1.33 V past the 4.50 V low-line floor, and 33 of 15,000
 draws never release inside the 6 V ramp (30 before). The two campaigns are
-the same draws on two circuits, so the pair's share can be read off them:
-the input pair was about 3 % of the trip variance and is now about 0.1 %.
-Which devices carry the rest is not measured here; issue #1214 measures it.
+the same draws on two circuits; draw by draw the falling trips differ by
+71.5-76.4 mV (standard deviation, per corner). That difference is measured,
+but it is not split by device here: attributing a share of the trip variance
+to the pair would need the trip sensitivity to stay unchanged across the
+geometry change, which these runs do not test. Which devices carry the
+spread is not measured here; issue #1214 measures it.
 
 ## Variant
 
@@ -1206,15 +1209,22 @@ each:
   deviate per device on a pair whose offset sigma fell by 2.293 mV (the two
   netlists declare the same devices in the same order), that is 31-33 mV of
   trip per millivolt of input-pair offset; study 3's hand figure is about
-  35 mV per mV. At that sensitivity the 10 um x 2 um pair's 2.818 mV was
-  worth 88-94 mV of falling-trip sigma, **2.9-3.7 % of the baseline's
-  variance**, and the enlarged pair's 0.525 mV is worth about 17 mV, 0.1 %.
-  Removing that much predicts a sigma ratio of 0.982-0.986 per corner
-  against the 0.972-0.986 measured. The rising trips, never-released draws
-  left out, give 28-38 mV per mV and 2.8-3.7 %. If the pair's deviates were
-  instead independent between the two campaigns, the same differences would
-  mean about 26 mV per mV and about 2 %. Either way the enlarged pair did
-  what its area says it should; what it removed was that small.
+  35 mV per mV. **The 71.5-76.4 mV is the measurement; what follows is a
+  first-order estimate, conditional on assumptions the shared seeds do not
+  test**: that the geometry change leaves the trip's sensitivity to the pair
+  and to every other mismatch source unchanged, and that the pair's deviates
+  are the same draws in both campaigns. The nominal sweeps show the circuit
+  response does change with mismatch off (at `ss/-40C` the rising trip moves
+  from 4.137474 V to 4.106996 V); a constant shift drops out of a variance,
+  but these runs do not show it stays constant as other devices vary. Under
+  those assumptions the 10 um x 2 um pair's 2.818 mV would be worth 88-94 mV
+  of falling-trip sigma, roughly 3 % of the baseline's variance, and the
+  enlarged pair's 0.525 mV about 17 mV, roughly 0.1 %. That predicts a sigma
+  ratio of 0.982-0.986 per corner against the 0.972-0.986 measured. The
+  rising trips, never-released draws left out, give 28-38 mV per mV under
+  the same assumptions. If the pair's deviates were instead independent
+  between the two campaigns, the same differences would mean about 26 mV per
+  mV. These figures are estimates, not a measured share of the variance.
 - **Worst rising margin to 4.50 V: -1.326 V.** The largest rising mean +
   3 sigma is 5.826 V at `ss/-40C` (4.223 + 3 x 0.534), 1.326 V past the
   low-line floor. The baseline's largest on the same statistic is 5.879 V at
@@ -1305,17 +1315,18 @@ exercised at 9 of the 15 points (study 2, unchanged).
 **The sizing question is answered: no.** Twenty-five times the input-pair
 area, sized to give the pair the whole 5.4x reduction record 0025's guide
 asks for, leaves both ratified windows failing at all 15 corners with the
-trip sigma 2 % lower. More input-pair area has nothing left to buy: on the
-paired draws the pair was about 3 % of the trip variance and is now about
-0.1 %.
+trip sigma 2 % lower. The sizing result stands on those runs alone. As a
+first-order estimate only, conditional on the sensitivity assumptions in
+the results above, the pair's share of the trip variance was small.
 
 **For the choice between further sizing and offset cancellation, this says
 where the spread is not.** Record 0025 read the trip sigma as about 15 mV of
 input-referred loop-amplifier offset, to be brought to about 2.8 mV. The
 input pair's own modelled offset sigma was 2.8 mV before this change and is
-0.5 mV after it, and the trip sigma moved 2 %. Cancelling the input pair's
-offset entirely could remove at most the 3 % this variant already removed
-most of. Chopping or auto-zeroing would also cancel the amplifier's mirror
+0.5 mV after it, and the trip sigma moved 2 %. This experiment does not
+bound what cancelling the input pair's offset could remove: that would need
+the trip sensitivity to be unchanged by the geometry change, which it does
+not test. Chopping or auto-zeroing would also cancel the amplifier's mirror
 load, and this experiment does not measure that pair's share or any other
 device's: it changed one pair. Issue #1214 measures the trip sigma per
 device, and that measurement, not this one, says where a design iteration
