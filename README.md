@@ -8,9 +8,9 @@ the open-source xschem + ngspice analog flow.
 **Status: spec ratified; schematic captured and PVT-simulated; layout
 LVS-match, DRC-clean under the current curated deck (#362; not a medium-voltage signoff); post-layout PVT records
 committed, including the re-run of both post-layout drive facets on the
-current #362 extraction (#485), whose four records each report
-`Overall: FAIL`. Not tapeout-ready, not tier T1.** Ratified targets are not all met
-(two bounded, documented exceptions; one open UVLO finding), and silicon has
+current #362 extraction (#485), whose [four records](layout/README.md#post-layout-simulation)
+each report `Overall: FAIL`. Not tapeout-ready, not tier T1.** Ratified
+targets are not all met (two bounded, documented exceptions; one open UVLO finding), and silicon has
 not been measured. See [Current status](#current-status) and [Target
 specification](#target-specification) below.
 
@@ -172,15 +172,19 @@ is a large job -- run it deliberately, not as a casual check.
 Records are pinned per record (PDK `open_pdks` revision, `ngspice` version,
 harness version, git commit), not machine-pinned at the repo level:
 `sim/pdk.json` pins only the PDK variant. The primary post-layout record the
-characterization report cites (`20261123-222300-23c67d0`) was taken on a
-clean tree and carries no dirty-tree caveat; the superseded 2026-08-26
-with-UVLO records it keeps for comparison were each taken on a dirty working
-tree, as their own provenance lines say. That primary record ran under
-`ngspice`-47 on the batch worker and the submitting client alike (the
-`engine_version` its committed envelopes record); simulator-version
-comparability is governed by the decision record in `sim/README.md`. The
-grading-only signoff check proves the attested bytes did not change; it does
-not re-run any simulation or regenerate any layout.
+characterization report cites
+([`20261123-222300-23c67d0`](sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261123-222300-23c67d0.md))
+was taken on a clean tree and carries no dirty-tree caveat; the superseded
+2026-08-26 with-UVLO records it keeps for comparison were each taken on a
+dirty working tree, as their own provenance lines say. The batch workers ran that primary
+record's simulations with `ngspice`-47. The submitting client reported a
+matching build, as the committed
+[nominal](sim/gate-driver-core-drive-with-uvlo-postlayout/klt/envelopes/20261123-23c67d0d-klt-sim-nominal-rc.json)
+and [stretch](sim/gate-driver-core-drive-with-uvlo-postlayout/klt/envelopes/20261123-23c67d0d-klt-sim-stretch-rc.json)
+envelopes record. Simulator-version comparability is governed by the
+decision record in `sim/README.md`. The grading-only signoff check proves
+the attested bytes did not change; it does not re-run any simulation or
+regenerate any layout.
 
 ## Two facets, one shared device base
 

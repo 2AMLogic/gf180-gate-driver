@@ -28,7 +28,7 @@ harness and evidence formats valid.
 
 | requirement | artifact | sha256 |
 |---|---|---|
-| README: what the block is, spec table, reproduction | `README.md` | `sha256:bbde3ffb8c48b97af5c720fd7b3a95c5c7bc932598245a0f29d14842f63abb0f` |
+| README: what the block is, spec table, reproduction | `README.md` | `sha256:1d25403375a95a7753077058e24e0ea2b5f2f29a759298861ea26b6e96796435` |
 | License (Apache-2.0) | `LICENSE` | `sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
 | Authoritative spec (source of the README's table) | `spec/gate-driver.md` | `sha256:fdc793507cb5d283b2a17b5519570a450016ed65af6b687851ebfaa44e84410c` |
 | CI (lint + evidence-record checks, harness self-test, signoff freshness) | `.github/workflows/ci.yml` | canonical YAML of `jobs.signoff` only (`sha256-canonical-yaml-v1`, `select: "jobs.signoff"`; no raw byte pin since issue #511 — comments and edits outside the signoff job are not drift, see the #511 re-audit below) |
@@ -42,7 +42,7 @@ re-audit of the links):
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
 | `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
-| `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
+| `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
 
 ## Findings
 
@@ -1901,17 +1901,40 @@ exist, and the graded table still reports 9 of 11 T1 items met. The merge
 retains the layout and harness README updates audited on main through #983.
 Item 10 was re-attested against the combined inventory.
 
+## Re-audit for issue #1208 (2026-12-21)
+
+At the issue-#1208 branch head, `design/gate-driver-characterization.md`
+gained one section, "Drive-rail current while the UVLO clamp is asserted",
+one TL;DR bullet pointing to it and one Links entry. The section reports the
+drive-source current of the schematic block while the UVLO clamp is
+asserted, from two `klt sim` envelopes committed in the same PR
+(`20261221-be7c8258-klt-sim-lockout-hold-ss-cold-low.json` and
+`20261221-be7c8258-klt-sim-lockout-hold-tt-room.json`, both under
+`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/`). I read the diff and
+checked every table cell against those envelopes. No existing figure,
+verdict, `tb.json` bound or spec text changed, and no link target the README
+relies on moved. The section states that it has no spec section 3 row and
+that decision record 0020's bound is unchanged. Those two batch runs are the
+only simulations behind this re-audit; no netlisting or layout flow was run.
+The `design/gate-driver-characterization.md` row in the reproduction table
+above moves from `3d5ccb90...` to `5d81f381...`, matching `sha256sum` at
+this head; the envelope's member rows were re-attested with the CI-pinned
+klt (`33df0b12`). No `.github/workflows/ci.yml` edit is in this PR, so no
+canonical pin moved.
+
 ## Re-audit for issue #1226 (2026-12-21)
 
-At the issue-#1226 branch head (on top of `origin/main` at `1e7a7762`),
+At the issue-#1226 branch head (merged with `origin/main` at `373530cf`),
 `README.md` changed in three places. Each sentence had drifted from
 committed evidence that replaced it, and each is restated from that
 evidence:
 
 - **Status line** (top of the page): the post-layout clause now says both
   post-layout drive facets were re-run on the current #362 extraction
-  (#485) and that the four re-run records each report `Overall: FAIL`,
-  instead of saying the post-layout records were taken on earlier GDS
+  (#485) and that the four re-run records each report `Overall: FAIL`.
+  The four-record link leads to `layout/README.md#post-layout-simulation`,
+  which identifies the record IDs and facet directories. The earlier
+  status line had said the post-layout records were taken on earlier GDS
   revisions and not re-run on the #362 layout. Checked against the
   records: the `Netlist provenance` line of each of
   `20261123-222000-23c67d0` … `20261123-222300-23c67d0` names
@@ -1936,19 +1959,22 @@ evidence:
   corrected: the committed envelopes of that record
   (`20261123-23c67d0d-klt-sim-nominal-rc.json` and
   `20261123-23c67d0d-klt-sim-stretch-rc.json`) record
-  `environment.engine_version` 47 with `engine_host` `worker` and a
-  matching client build, not the `ngspice`-46 the README attributed to
-  it; this re-audit's host runs `ngspice`-47 too.
+  `environment.engine_version` 47 with `engine_host` `worker` for the
+  nominal and stretch fleet jobs (45 and 15 corners, respectively).
+  The submitting client's version probe reports a matching build.
+  The README links to both envelopes and the primary record, and
+  states the worker execution and client version probe separately.
+  This re-audit's host runs `ngspice`-47 too.
 
-I read the diff. No spec-table row, reproduction command or other link
-target moved, and no claim the README makes about what the block is
-changed. The "Known limitations the README repeats" bullet in the
+I read the diff and checked the new evidence links. No spec-table row
+or reproduction command changed, and the README's description of the
+block is unchanged. The "Known limitations the README repeats" bullet in the
 original audit's "What was actually read and run" section above is
 brought into line with these three restatements. No simulation,
 netlisting or layout flow was run for this re-audit; what ran is the
 three declared attest checks at attest time and
 `check_tier_report.py` with the CI-pinned klt. The `README.md` row in
-the table above moves from `825c49b8...` to `bbde3ffb...`, matching
+the table above moves from `825c49b8...` to `1d254033...`, matching
 `sha256sum README.md` at this head; the envelope's member rows were
 re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
