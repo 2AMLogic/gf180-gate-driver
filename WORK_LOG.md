@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-21
 
+- **PR #1180**: test(sim): drop issue history from generator self-test docstrings
+- **PR #1179**: test(sim): fold three post-layout drive bound cases into one run
+- **Issue #1176** (closed): Trim issue-history narrative from test_gen_requests.py class and function docstrings
+- **Issue #1178** (closed): Exercise three post-layout drive bound cases in one generator run
 - **PR #1174**: test(sim): trim test_gen_requests module docstring to what it pins
 - **PR #1172**: test(sim): derive the generator registry from its input mapping
 - **Issue #1173** (closed): Trim test_gen_requests.py module docstring: 1,445-line issue changelog
