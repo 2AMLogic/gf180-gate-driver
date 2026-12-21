@@ -5,7 +5,9 @@ generator ``uvlo-trip-verification/klt/gen_requests.py`` (the item-5 trip,
 response and drive-rail rows, issue #377) and the reference-study generator
 ``uvlo-reference-study/klt/gen_startup_requests.py`` (the DR-0024 startup
 grid, plus the trip request over each earlier candidate's body, issues #556
-and #624). Three parts are the same request in both, so neither defines them:
+and #624, and the response request over the two ``Vbe``/``dVbe`` candidates'
+bodies, issue #1202). Four parts are the same request in both, so neither
+defines them:
 
 * :func:`base` -- the UVLO corner assembly around :func:`klt_request.envelope`
   (issue #441): the five MOS corners over the harness's default temperature
@@ -24,7 +26,16 @@ and #624). Three parts are the same request in both, so neither defines them:
   starts -- from ``uvlo_transient.TRIP_EDGE_S``; a caller's ``edge_s`` moves
   both with the one number (issue #1201).
   :func:`klt_request.measurement` uses each row's name for both JSON and SPICE
-  (issue #1016).
+  (issue #1016);
+* :func:`response` -- the lockout response-time request: the one graded
+  delay, timed from VDD_DRV falling through :data:`RESPONSE_TRIG_V` to OUT
+  reaching ``uvlo_levels.OUT_LOW_V``, against ``uvlo_limits.RESPONSE_MAX_S``
+  over ``uvlo_transient.response_tran_args`` (issues #744, #768, #809). The
+  sign-off generator emits it over its own body and the study over each
+  candidate's (issue #1202), so a candidate is graded on the sign-off row
+  itself and not on a copy of it. :func:`response_delay` is that row's card
+  with the target left to the caller: a delay a study reports beside the
+  graded one starts at the same trigger.
 
 Until issue #750 the study reached these by loading the sign-off script from
 its sibling testbench's ``klt/`` by file path (the ``gen_requests`` basename
@@ -49,9 +60,13 @@ from typing import Any
 from .corners import DEFAULT_TEMPERATURES_C
 from .klt_request import envelope, measurement, process_entries
 from .uvlo_levels import LOCKOUT_LEVEL_V
+from .uvlo_levels import OUT_LOW_V
 from .uvlo_limits import FALLING_RANGE
+from .uvlo_limits import FALLING_TYP
+from .uvlo_limits import RESPONSE_MAX_S
 from .uvlo_limits import RISING_RANGE
 from .uvlo_transient import TRIP_EDGE_S
+from .uvlo_transient import response_tran_args
 from .uvlo_transient import trip_tran_args
 
 # The harness's default temperature axis (issue #745), not a re-typed copy:
@@ -72,6 +87,20 @@ RISING_LIMITS = {"min": RISING_RANGE[0], "max": RISING_RANGE[1]}
 # row's expression, so the three cannot be edited apart.
 FALLING_TRIP_NAME = "falling_trip_v"
 RISING_TRIP_NAME = "rising_trip_v"
+
+# The response request's one graded measurement name: its row's JSON name and
+# ``.meas`` label alike (issue #1016), and the name a study row that reads the
+# graded delay refers to it by.
+RESPONSE_NAME = "response_s"
+
+# Response time is timed from VDD_DRV crossing the ratified typical falling
+# trip (DR-0001 Decision 4, uvlo_limits.py's FALLING_TYP, issue #809) to OUT
+# reaching the shared OUT-low proxy. The standalone runner times from each
+# corner's own measured trip; over the 1 ns step edge the two differ by at
+# most ~1 ns against a 500 ns bound, so the trigger choice is the request
+# side's own, stated here rather than in uvlo_levels.py, while its numeric
+# value is shared with run_uvlo_trip.py through uvlo_limits.py.
+RESPONSE_TRIG_V = FALLING_TYP
 
 
 def base(
@@ -165,3 +194,50 @@ def trip(
         ),
     ]
     return base(netlist, {"kind": "tran", "args": trip_tran_args(2 * edge_s)}, meas)
+
+
+def response_delay(
+    name: str,
+    target: str,
+    limits: Mapping[str, Any] | None = None,
+    spec_row: str | None = None,
+    on_unreached: str | None = None,
+) -> dict[str, Any]:
+    """One delay timed from the response trigger, in seconds.
+
+    The trigger is VDD_DRV falling through :data:`RESPONSE_TRIG_V`, and
+    ``target`` is the quantity and level whose first falling crossing ends
+    the delay -- ``v(OUT) VAL=0.5`` for the graded response row. The trigger
+    is stated here once (issue #1202), so a delay a study reports beside the
+    graded one -- how long a candidate's divider tap takes to fall to its
+    reference -- starts at the same instant and the two can be subtracted.
+    ``limits``, ``spec_row`` and ``on_unreached`` are
+    :func:`klt_request.measurement`'s.
+    """
+    return measurement(
+        name,
+        f"TRIG v(VDD_DRV) VAL={RESPONSE_TRIG_V:g} FALL=1 TARG {target} FALL=1",
+        "s", limits, spec_row, on_unreached,
+    )
+
+
+def response(netlist: str = "body-response.spice") -> dict[str, Any]:
+    """The lockout response-time request over ``netlist``.
+
+    VDD_DRV's 6.0 -> 1.8 V step with a 1 ns edge (the body's own source
+    card), with ``response_s`` -- :func:`response_delay` to OUT reaching the
+    shared OUT-low proxy -- graded against DR-0001 Decision 5's maximum. The
+    sign-off UVLO DUT by default; the reference-study generator passes each
+    ``Vbe``/``dVbe`` candidate's body (issue #1202), as it does for
+    :func:`trip`. ``uvlo_transient.response_tran_args`` renders the ``tran``
+    step and stop (issue #768), the same arguments the standalone response
+    deck runs.
+    """
+    meas = [
+        response_delay(
+            RESPONSE_NAME,
+            f"v(OUT) VAL={OUT_LOW_V:g}",
+            {"max": RESPONSE_MAX_S}, "uvlo",
+        )
+    ]
+    return base(netlist, {"kind": "tran", "args": response_tran_args()}, meas)
