@@ -39,7 +39,7 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
+| `sim/README.md` | `sha256:1fd3d972c0639a52b683688204c418c4c1cc7d4b4464e9e3ed3c815627d54479` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
 | `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
 | `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
@@ -1978,3 +1978,24 @@ the table above moves from `825c49b8...` to `1d254033...`, matching
 `sha256sum README.md` at this head; the envelope's member rows were
 re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #1210 (2026-12-21)
+
+At the issue-#1210 branch head (with `origin/main` at `95b20f4f` merged in),
+`sim/README.md` is the only listed file this change edits. The facet table
+gains the `input-transfer-characteristic` row, the entry count below it moves
+from sixteen (as of 2026-11-14) to seventeen (as of 2026-12-21), and the PDK
+resolution paragraph names the new facet beside `uvlo-reference-study` as
+`klt sim`-driven.
+
+I read the diff. The row's link to
+`sim/input-transfer-characteristic/klt/README.md` resolves and that file has
+the "Reproduce" command block the row points to, both request files the row names exist,
+and `python3 sim/run_corners.py --list` does not list the facet, as the row
+says. No spec-table row or existing reproduction command changed, and no claim
+about what the block is changed. No simulation, netlisting or layout flow was
+run for this re-audit. The `sim/README.md` row in the reproduction table above
+moves from `997d380b...` to `1fd3d972...`, matching `sha256sum sim/README.md`
+at this head; the envelope's member rows were re-attested with the CI-pinned
+klt (`33df0b12`). No `.github/workflows/ci.yml` edit is in this PR, so no
+canonical pin moved.
