@@ -1,42 +1,18 @@
 """The one definition of the UVLO's shared DR-0001 targets (issues #727, #809).
 
-Decision record 0001 Decisions 4-5 ratify three bounds a UVLO trip-point
-result is *scored* against -- the worst-case corner range of the falling
-(turn-off) trip voltage, that of the rising (turn-on) trip voltage, and the
-maximum response time -- plus the typical falling trip voltage (3.6 V). Two
-execution paths consume these figures for ``design/uvlo.sch``, and until this
-module each carried its own literal copy:
+The decision record 0001 (Decisions 4-5) figures that the standalone ngspice
+runner and the ``klt sim`` requests share for ``design/uvlo.sch``: the
+falling and rising trip-voltage corner ranges and the maximum response time a
+result is *scored* against, and the typical falling trip voltage.
 
-* ``uvlo-trip-verification/run_uvlo_trip.py`` -- the standalone ngspice
-  runner, whose ``build_record()`` verdicts every corner against the three
-  scored bounds and renders them alongside ``FALLING_TYP`` into the target
-  paragraph of the append-only record (``_dr0001_targets_prose()``);
-* ``uvlo-trip-verification/klt/gen_requests.py`` -- the ``klt sim`` request
-  generator, which writes the scored bounds as the graded ``limits`` of the
-  item-5 trip and response requests (and, through ``harness/klt_uvlo.py``'s
-  ``trip()``, of the reference study's) and uses ``FALLING_TYP`` as the fixed
-  response trigger (``RESPONSE_TRIG_V``).
+Constants only, with no imports at all: the generators run on the PDK-free CI
+runner, so this module must not pull in ``pdk.py``, ``klt``, ngspice or a
+located PDK. Each range is a ``(low, high)`` tuple in volts.
 
-They agreed only because ``sim/test_gen_requests.py`` compared the committed
-request bytes with the runner's constants, which finds a missed edit only
-after the two sources have diverged. A ratified change is now one edit here.
-
-Constants only, with no imports at all -- the same boundary ``klt_request.py``
-keeps: the generator runs on the PDK-free CI runner, so this module must not
-pull in ``pdk.py``, ``klt``, ngspice or a located PDK. Each range is a
-``(low, high)`` tuple in volts, the shape the runner unpacks into
-``script_helpers.range_verdict``; the generator derives klt's
-``{"min": ..., "max": ...}`` dicts from them, since klt wants plain numbers.
-
-Deliberately not here: the other typical figures DR-0001 Decision 4 states
-(rising typ, hysteresis typ). Nothing is graded against those and only the
-runner's record prose states them, so they stay in ``run_uvlo_trip.py``, beside
-``_dr0001_targets_prose()``.
-The measurement levels -- the lockout crossing and the OUT-low proxy both paths
-share are ``uvlo_levels.py``'s (issue #744); the standalone runner still times
-response from each corner's own measured falling trip while KLT uses the fixed
-``FALLING_TYP`` here -- and the drive-rail bounds (spec/gate-driver.md Sec.3)
-are *how* each path measures and *what rail* it asserts, not UVLO targets.
+Deliberately not here: DR-0001 Decision 4's rising and hysteresis typicals,
+which nothing is graded against and so stay beside the record prose in
+``run_uvlo_trip.py``; the measurement levels, which are ``uvlo_levels.py``'s;
+and the drive-rail bounds (spec/gate-driver.md Sec.3), not UVLO targets.
 """
 
 #: DR-0001 Decision 4, falling (turn-off) trip voltage: typical value, volts.
