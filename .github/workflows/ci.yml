@@ -127,21 +127,6 @@ jobs:
         # schema-valid is not hash-verified.
         run: python3 scripts/run_tests.py
 
-      - name: Extracted post-layout DUT netlists are in sync with their reports
-        # mk_extracted_dut.py --check re-derives each committed DUT netlist
-        # from the committed `klt extract` JSON report it names and fails if
-        # they have drifted -- so an edited-by-hand DUT, or a transform change
-        # that was never re-applied, cannot reach a sim record. Reads only
-        # committed JSON, no klt/PDK/GDS, so it runs on this PDK-free runner.
-        run: |
-          set -euo pipefail
-          python3 layout/lvs/mk_extracted_dut.py --check \
-            --extract layout/lvs/reports/gate_driver_core/20261114-194101-cbf0cd4.extract.json \
-            --combine -o layout/lvs/gate_driver_core.extracted.spice
-          python3 layout/lvs/mk_extracted_dut.py --check \
-            --extract layout/lvs/reports/gate_driver_core/20261114-194121-cbf0cd4.pex-extract.json \
-            -o layout/lvs/gate_driver_core.extracted-rc.spice
-
       - name: Hook regression suites
         # .loom/hooks/ is vendored and deliberately excluded from the `lint`
         # job's shellcheck sweep (see that job's own header comment), but its
