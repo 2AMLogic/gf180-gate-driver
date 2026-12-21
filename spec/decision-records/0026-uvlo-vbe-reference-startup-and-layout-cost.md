@@ -73,9 +73,8 @@ control as a regression; the fail-safe default 0024 suggests (hold `lockout`
 high until the core is confirmed alive) is recommended only if `MKICK`
 reliability cannot be argued at layout time.
 
-**Gate 4 (layout cost): the estimate exists and is recorded** — the gate as
-written in 0024 — with one finding that changes the implementation path:
-drawn as base `ppolyf_u` (350 ohm/sq, 0.42 um width), the candidate's
+**Gate 4, original estimate (superseded on 2026-12-21).**
+Drawn as base `ppolyf_u` (350 ohm/sq, 0.42 um width), the candidate's
 additions total ~75.4k um2, ~2.2x the present UVLO's ~34.0k um2 footprint
 (~5.2 % of the 1.443 mm2 block outline), and the 50 MOhm `Rfb` alone is 67 %
 of that (50.4k um2, larger than the whole present UVLO). The proposal that
@@ -97,6 +96,28 @@ satisfied (#555, record 0025), and 1 **not satisfied** — the mismatch gate,
 per record 0025. **Adoption remains
 blocked by gate 1**, and the fix it points to (offset cancellation or a
 lower `Rsa/Rp` in the loop amplifier) is unchanged by this record.
+
+### Gate 4 correction (2026-12-21)
+
+**Gate 4 is satisfied as a layout-cost estimate.** The original 75.4k
+and 17.2k µm² figures reproduce at 0.42 µm, below the gf180mcuD
+minimum widths for base poly (PRES.1, 0.8 µm) and high-sheet poly
+(HRES.2, 1.0 µm). The “about half the present UVLO” conclusion is withdrawn.
+
+At those minimum widths, summing drawn resistor-block bounding boxes and
+2.812k µm² of added PNP, MIM and MOS area gives **204.8k µm² all-base**
+or **59.5k µm² with high-sheet `Rfb` and `Rdet`**. The present UVLO is
+34.0k µm² as drawn and 66.9k µm² with its four base resistors at 0.8 µm.
+At the **1 µm width and lengths used for the gate-2 measurements**, the
+mixed candidate additions occupy **59.1k µm²**, or **0.66×** the present
+UVLO estimated at the same width (89.7k µm²).
+
+The 6 V probe extracted as `ppolyf_u_2k_6p0`. Its missing Pplus heads
+prevented the native runset from selecting the high-sheet bodies. The base
+probes also retain implant and SAB violations. The estimate therefore
+describes the generated geometry. Physical qualification of either fold
+remains open. Gate 1 (mismatch) remains the blocker to adoption. See the
+[area comparison and probe evidence](../../sim/uvlo-reference-study/README.md#gate-4-correction-at-runset-widths-2026-12-21).
 
 ## Alternatives considered
 
@@ -136,11 +157,10 @@ lower `Rsa/Rp` in the loop amplifier) is unchanged by this record.
   references remain safer (no degenerate state, no single-point kicker).
   A future design change may harden this (fail-safe default); this record
   does not require it.
-- The layout cost of adopting the reference is no longer unknown: with the
-  proposed `ppolyf_u_2k_6p0` flavour for the two rail-spanning resistors the
-  candidate adds ~17.2k um2 (half the present UVLO, 1.2 % of the block
-  outline), of which the nine PNPs are 617 um2. No area target in
-  `spec/gate-driver.md` is touched.
+- The corrected mixed-flavour estimate at the gate-2 geometry is 59.1k µm²
+  of additions (4.1 % of the committed block outline), including 617 µm²
+  for the nine PNPs. Width and flavour selection belong to a future layout
+  decision.
 - `sim/test_gen_requests.py` now pins a fourth generator; the three existing
   generators' pinned bytes are unchanged.
 - Nothing in `design/`, `layout/`, `verification/signoff/`,
