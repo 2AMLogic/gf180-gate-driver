@@ -1,0 +1,41 @@
+* gate-driver-package-inductance -- `klt sim` circuit BODY, one shared ground
+* pin (issue #1224: the comparison decision record 0001 Decision 1 asks for).
+*
+* body.spice with ONE difference: the die's two ground pads bond to a single
+* package pin. The package branch (RPKG, LPKG) lands on GND_DRV and GND_LOGIC
+* reaches it through a milliohm-scale die-side tie -- the convention every
+* ideal-rail bench in this repo uses for "two pins, one node" -- so OUT's
+* switching return shares the package pin with the IN reference. DUT, IN pulse
+* shape, load, monitors and the LPKG / RPKG parameter axis are body.spice's;
+* at LPKG = RPKG = 0 this body too is electrically the item-5 bench.
+*
+* No models/.lib/.temp/.control/.end -- klt owns those.
+.options reltol=1e-4
+
+.param lpkg=0 rpkg=0
+
+.include "design.ngspice"
+.include "../../../design/netlist/gate_driver_core.spice"
+
+vsup_logic brd_vlogic 0 dc 3.3
+vsup_drv   brd_vdrv   0 dc 5.0
+
+lpkg_vlogic brd_vlogic p_vlogic {lpkg}
+rpkg_vlogic p_vlogic   VDD_LOGIC {rpkg}
+lpkg_drv    brd_vdrv   p_vdrv   {lpkg}
+rpkg_drv    p_vdrv     VDD_DRV  {rpkg}
+rgndtie     GND_LOGIC  GND_DRV  1m
+lpkg_gnd    0          p_gnd    {lpkg}
+rpkg_gnd    p_gnd      GND_DRV  {rpkg}
+lpkg_out    OUT        p_out    {lpkg}
+rpkg_out    p_out      brd_out  {rpkg}
+
+vpls pls 0 pulse(0 1 20n 1n 1n 300n 700n)
+bin IN 0 V='v(brd_vlogic)*v(pls)'
+
+vimeas brd_out outcap
+cload outcap 0 1n
+
+bvin_n  vin_n  0 V='v(IN)/v(brd_vlogic)'
+bvout_n vout_n 0 V='v(brd_out)/v(brd_vdrv)'
+bthref thref  0 V='0.5*v(brd_vdrv)'

@@ -121,6 +121,10 @@ SCRIPT_INPUTS = {
     "level-shifter-oxide-safety-postlayout/klt/gen_requests.py": (
         "level-shifter-oxide-safety-postlayout/testbench/tb.json",
     ),
+    "gate-driver-package-inductance/klt/gen_requests.py": (
+        "gate-driver-core-drive-with-uvlo/testbench/tb.json",
+        "level-shifter-oxide-safety/testbench/tb.json",
+    ),
 }
 
 # Every registered generator, relative to sim/: SCRIPT_INPUTS' keys in the
@@ -6766,6 +6770,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         "gate-driver-core-drive-postlayout/klt",
         "gate-driver-core-drive-with-uvlo-postlayout/klt",
         "level-shifter-oxide-safety-postlayout/klt",
+        "gate-driver-package-inductance/klt",
     })
     # The one of those whose checks are tier-independent, so each of its
     # requests carries the whole grid -- the nominal and the stretch rail
