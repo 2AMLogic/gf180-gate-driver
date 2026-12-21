@@ -80,12 +80,20 @@ runset half is `violations`.
 
 - **Rule files.** The runset loads its checks with a directory glob
   (`Dir[rule_decks/*.rb]` then `load`), which klt's tree hash does not follow
-  (2AMLogic/klayout-tools#10169). The 41 rule files are therefore pinned only
-  through the PDK revision. For this note they were hashed by hand: the
-  sha256 of the output of `sha256sum rule_decks/*.rb`, run from the runset's
-  directory, is
-  `0902dea7b7298a1ccf3026da83ad8cffafdc94ca8f0d86028ea6f635893c0a7c`. The
-  seven files read for this triage:
+  (2AMLogic/klayout-tools#10169). To check the 41 rule files separately,
+  run these commands in Bash with the pinned PDK installed. The second
+  `sha256sum` hashes the listing, including the relative filenames in C
+  locale order.
+
+  ```bash
+  cd ~/.ciel/gf180mcuD/libs.tech/klayout/tech/drc
+  export LC_ALL=C
+  printf '%s\n' rule_decks/*.rb | wc -l  # 41
+  sha256sum rule_decks/*.rb | sha256sum
+  # 42a2d7e19ee41565ceb6a9afcea130d421442535a0a8e5660d69bf2dc7154573  -
+  ```
+
+  Individual hashes for the seven files used in this triage follow.
 
   | File | sha256 |
   |---|---|
