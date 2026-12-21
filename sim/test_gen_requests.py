@@ -2066,6 +2066,17 @@ class EditedManifestSandbox(unittest.TestCase):
     Each passes the tuple it launches now -- both facets' generators where
     the sibling is compared, the one facet's generator elsewhere -- and
     stages their ``SCRIPT_INPUTS`` alone.
+    Issue #1164. Three sandboxes of successful regressions still took the
+    default while launching a few of the seven:
+    ``DriveGeneratorsShareTheHarnessResolver`` (#733) the three drive CLIs
+    its ``REQUESTS`` keys, ``DriveRequestsFollowTheManifestUvloProbes``'s
+    (#784) combined run the four of ``GENERATORS`` flattened, and that
+    class's attribution run the attribution CLI alone -- 21 generator copies
+    for seven drive launches, and three setup errors under the same scratch
+    registry. Each passes what it launches now: ``REQUESTS`` itself, the
+    flattened tuple the launch loop reuses, and ``()`` beside
+    ``attribution``, whose ``_mirror_attribution`` stages the schematic
+    bench's three before the edits apply.
     """
 
     SCRIPTS = SCRIPTS
@@ -2085,7 +2096,9 @@ class EditedManifestSandbox(unittest.TestCase):
         (``_mirror_attribution``). ``scripts`` names the generators the
         mirror stages, each with its ``SCRIPT_INPUTS``: the class's
         ``SCRIPTS`` when omitted, or the tuple the caller launches when it
-        varies per sandbox (issue #1126).
+        varies per sandbox (issue #1126) -- empty for a sandbox that
+        launches the attribution CLI alone, whose inputs
+        ``_mirror_attribution`` stages (issue #1164).
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
@@ -8737,6 +8750,11 @@ class DriveGeneratorsShareTheHarnessResolver(EditedManifestSandbox):
     leaves its floor at 0.5 A or its verdict empty and fails here; how a
     path imports the resolver is no longer its concern. The resolver's own
     contract stays with ``test_harness_checks.py``'s ``EffectiveLimitsTests``.
+
+    Issue #1164. The sandbox stages those three generators alone -- the
+    keys of ``REQUESTS``, the tuple the test launches -- rather than all
+    seven registered: an unavailable UVLO startup script, which no drive
+    CLI reads, failed this test at setup before any of the three ran.
     """
 
     SCHEMATIC = "gate-driver-core-drive-with-uvlo"
@@ -8825,7 +8843,7 @@ print(json.dumps(report.evaluate_checks(
     def test_the_resolved_floor_reaches_each_drive_request_and_the_local_verdict(
         self,
     ) -> None:
-        _, sim = self._sandbox()
+        _, sim = self._sandbox(scripts=self.REQUESTS)
         self._wrap_resolver(sim)
         for script in self.REQUESTS:
             self._generate_ok(sim, script)
@@ -9219,7 +9237,15 @@ class DriveRequestsFollowTheManifestUvloProbes(
         that field: one assembled off the manifest without the parser
         leaves the field off, its bytes matching or not, and one that let
         a grading line in shows it here.
+
+        Issue #1164. The sandbox stages those four generators alone --
+        ``GENERATORS`` flattened into the one tuple the launch loop runs --
+        not all seven registered, so an unavailable UVLO startup script,
+        which none of the four reads, no longer fails the run at setup.
         """
+        scripts = tuple(
+            script for facet in self.GENERATORS.values() for script in facet
+        )
         _, sim = self._sandbox(
             (self.SCHEMATIC, self._lengthen),
             (self.SCHEMATIC, self._schematic_sample),
@@ -9230,11 +9256,11 @@ class DriveRequestsFollowTheManifestUvloProbes(
             (self.UVLO, self._lengthen),
             (self.UVLO, self._extracted_sample),
             (self.UVLO, self._grade),
+            scripts=scripts,
         )
         self._wrap_parser(sim)
-        for scripts in self.GENERATORS.values():
-            for script in scripts:
-                self._generate_ok(sim, script)
+        for script in scripts:
+            self._generate_ok(sim, script)
 
         shards = f"{self.SCHEMATIC}/klt"
         expected = {
@@ -9275,8 +9301,19 @@ class DriveRequestsFollowTheManifestUvloProbes(
     def _generate_attribution(
         self, *edits
     ) -> tuple[pathlib.Path, subprocess.CompletedProcess]:
+        """The attribution CLI's output directory and its run on the edited
+        schematic manifest.
+
+        Issue #1164. No registered generator is staged (``scripts=()``): the
+        CLI is the sandbox's one launch, and ``_mirror_attribution`` stages
+        the schematic bench's manifest, circuit body and switch deck before
+        the edits rewrite the manifest, so an unavailable sibling generator,
+        which it never runs, cannot fail the setup.
+        """
         root, _ = self._sandbox(
-            *((self.SCHEMATIC, edit) for edit in edits), attribution=True
+            *((self.SCHEMATIC, edit) for edit in edits),
+            attribution=True,
+            scripts=(),
         )
         out = root / "attribution-out"
         return out, _run_attribution(root, out)
