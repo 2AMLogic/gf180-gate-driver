@@ -5,7 +5,7 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Twenty requests: the twelve startup stimuli of the plan committed in
+Twenty-one requests: the twelve startup stimuli of the plan committed in
 ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
@@ -25,12 +25,13 @@ Twenty requests: the twelve startup stimuli of the plan committed in
   the SAME measurements and limits as the MKICK-present dead-init request so
   the committed checks demonstrably detect the known-bad circuit;
 
-plus the four trip requests of the three earlier studies in this directory
+plus the five trip requests of the studies in this directory
 (request-trip.json, request-bandgap-trip.json,
-request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted by
-harness/klt_uvlo.py's trip() per candidate body rather than hand-copied,
-and the per-device trip budget and its cold-ss mirror diagnostic, built on
-the same trip() request;
+request-bandgap-pdk-r-trip.json, the mc0 determinism control and the
+slow-ramp grid), emitted by harness/klt_uvlo.py's trip() per candidate body
+rather than hand-copied. The slow grid passes its deck's 200 us edge to
+trip() (issue #1201). The device-budget and cold-ss mirror diagnostic
+requests also use trip() and share an instrumented deck (issue #1214);
 
 plus the two lockout response-time requests of issue #1202
 (request-bandgap-response.json and request-bandgap-pdk-r-response.json):
@@ -378,6 +379,17 @@ def trip_mc0(netlist):
     return req
 
 
+# The slow trip grid's edge (issue #1201): the #555 candidate's trip triangle
+# at 200 us per edge, the rate body-startup-ramp-slow.spice climbs at. The
+# committed gate-2 trips were measured on the 20 us harness ramp, which the
+# study shows is not slow enough for the lockout transition it probes; this
+# is the same triangle, DUT and graded windows at a rate ten times slower,
+# so the two envelopes differ in the ramp rate alone. One number: the deck's
+# vsup card states the stimulus, and the request takes its falling search's
+# start and its window from this, through trip()'s ``edge_s``.
+SLOW_TRIP_EDGE_S = 200e-6
+
+
 # The response step's own timing (issue #1202). The rail leaves 6 V at 500 ns
 # -- the source card of ../../uvlo-trip-verification/klt/body-response.spice,
 # which both candidate bodies copy -- so the released state is read up to
@@ -572,8 +584,8 @@ def _startup_request_name(body):
     ``main()`` passes the completed request's own ``netlist`` -- the field
     that tells klt which deck to run -- here, so a request cannot keep a
     name its deck does not give it. The trip requests are named in
-    ``main()`` instead: two of them share one deck, the mc0 control running
-    the #555 candidate's.
+    ``main()`` instead because the mc0 control shares the #555 candidate's
+    deck, and the device-budget and mirror requests share another.
     """
     case = body.removeprefix("body-").removesuffix(".spice")
     return f"request-{case}.json"
@@ -626,11 +638,12 @@ def main():
             process=["tt"], temps=[27.0],
         ),
     ]
-    # The three earlier studies' trip requests (issues #412 / #457 / #555):
-    # the sign-off trip request over each candidate's body, byte-identical
-    # but for the netlist; the mc0 determinism control on the #555 one, which
-    # shares that candidate's deck -- so these four are named here (issue
-    # #1034), not after their decks.
+    # The studies' trip requests (issues #412 / #457 / #555 / #1201): the
+    # sign-off trip request over each candidate's body, byte-identical but
+    # for the netlist; the mc0 determinism control on the #555 one, which
+    # shares that candidate's deck -- so these are named here (issue #1034),
+    # not after their decks -- and the slow-ramp grid on the #555 candidate's
+    # own slow deck, the same request at the 200 us edge.
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
     budget, mirror = budget_requests()
     trips = {
@@ -640,6 +653,9 @@ def main():
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
         "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
         "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
+        "request-bandgap-pdk-r-trip-slow.json": trip(
+            "body-bandgap-pdk-r-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
+        ),
     }
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.

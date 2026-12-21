@@ -5,6 +5,11 @@ response step (``RESPONSE_*``) on ``design/uvlo.sch``. The standalone ngspice
 runner and the ``klt sim`` requests both read them here, so a request restates
 a standalone sweep at the same resolution over the same window.
 
+``TRIP_EDGE_S`` is the ramp's edge: the triangle's peak, where a trip
+request's falling-crossing search starts (``TD``), and half its return to
+zero (issue #1201: the reference study's slow trip grid hands the shared trip
+builder a longer edge).
+
 Constants and formatters, importing nothing but the ``__future__`` annotations
 directive: the generators run on the PDK-free CI runner, so this module must
 not pull in ``pdk.py``, ``klt``, ngspice or a located PDK.
@@ -22,6 +27,14 @@ from __future__ import annotations
 #: in seconds: the 0 -> 6 -> 0 V VDD_DRV triangle (20 us per edge) is run at
 #: 10 ns.
 TRIP_STEP_S: float = 10e-9
+#: The hysteresis ramp's edge, in seconds: the committed trip decks' 0 -> 6
+#: -> 0 V VDD_DRV triangle takes 20 us to reach its peak and as long again
+#: to return to zero. The peak is where the trip request's falling-crossing
+#: search starts (its ``TD``, issue #1201) and twice the edge is the ramp end
+#: the shared trip builder hands :func:`trip_tran_args`, so a trip request
+#: over a slower deck moves both with the one number. The stimulus itself is
+#: each deck's own ``vsup`` card, as below.
+TRIP_EDGE_S: float = 20e-6
 #: The ``tran`` stop of the hysteresis-ramp deck and of every trip request,
 #: in seconds: the default window, which ends at the triangle's return to
 #: zero at 40 us. :func:`trip_tran_args` moves it later for a ramp that
