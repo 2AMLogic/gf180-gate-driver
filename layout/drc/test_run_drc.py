@@ -15,8 +15,9 @@ makes such a record usable as evidence:
   picks up a cross-check envelope;
 * an option the curated engine would silently ignore is refused rather than
   recorded as if it had taken effect;
-* a cross-check whose native half did not run is not stored at all.
-* both cross-check artifacts come from the same invocation.
+* a cross-check whose native half did not run is not stored at all;
+* both artifacts of a native run -- ``klayout`` and ``both`` alike -- come
+  from the same ``klt drc`` invocation.
 
 Stdlib only: no ``klt``, no PDK, no broker -- ``klt`` and the store are
 replaced by recording stubs, as in the sibling CLI tests.
@@ -218,10 +219,10 @@ class NativeEngineTest(unittest.TestCase):
         argv = [PINNED_KLT, "drc", "layout/x.gds",
                 "--engine", "klayout", "--pdk", "gf180mcuD",
                 "--deck-var", "threads=2", "--repeat", "3", "--portable-paths"]
-        self.assertEqual(r.calls["drc"], [
-            (run_drc.REPO_ROOT, [*argv, "--format", report_format])
-            for report_format in ("json", "text")
-        ])
+        ((cwd, call),) = r.calls["drc"]
+        self.assertEqual(cwd, run_drc.REPO_ROOT)
+        self.assertEqual(call[:-1], [*argv, "--format", "text", "-o"])
+        self.assertEqual(Path(call[-1]).suffix, ".json")
         self.assertEqual(r.calls["store"][0]["suffix"], "drc-klayout")
         self.assertEqual(r.out, (
             f"record id      : {RID}\n"
@@ -229,6 +230,53 @@ class NativeEngineTest(unittest.TestCase):
             "engine         : klayout\n"
             "status         : violations\n"
             "native         : violations, 5 violations in 3 rule ids\n"
+            f"report (json)  : layout/drc/reports/x/{RID}.drc-klayout.json\n"
+            f"manifest       : manifests/artifacts/layout-drc-x-{RID}.manifest.json\n"
+        ))
+
+    def test_klayout_cannot_store_failed_text_from_a_second_invocation(self):
+        payload = {"status": "violations", "violation_count": 5,
+                   "rule_counts": {"DV.1": 1, "DF.18": 3, "DBU": 1}}
+        r = _cli(
+            ["x.gds", "--engine", "klayout", "--pdk", "gf180mcuD"],
+            payload=payload,
+            fail_text_only=True,
+        )
+        self.assertEqual(r.rc, 0)
+        (report,) = r.calls["reports"]
+        self.assertEqual(report.text, "text report\n")
+        self.assertEqual(json.loads(report.json), payload)
+        self.assertEqual(len(r.calls["drc"]), 1)
+
+    def test_klayout_not_checked_exit_captures_both_formats_once_and_is_stored(self):
+        payload = {
+            "status": "not_checked",
+            "violation_count": 0,
+            "rule_counts": {},
+            "coverage": {"known": False, "nothing_checked": True},
+        }
+        r = _cli(["x.gds", "--engine", "klayout", "--pdk", "gf180mcuD"], payload=payload)
+        self.assertEqual(r.rc, 0)
+        self.assertEqual(len(r.calls["drc"]), 1)
+        ((cwd, argv),) = r.calls["drc"]
+        self.assertEqual(cwd, run_drc.REPO_ROOT)
+        self.assertEqual(
+            argv[:-1],
+            [PINNED_KLT, "drc", "layout/x.gds", "--engine", "klayout",
+             "--pdk", "gf180mcuD", "--portable-paths", "--format", "text", "-o"],
+        )
+        self.assertEqual(Path(argv[-1]).suffix, ".json")
+        (report,) = r.calls["reports"]
+        self.assertEqual(json.loads(report.json), payload)
+        self.assertEqual(report.text, "text report\n")
+        (stored,) = r.calls["store"]
+        self.assertEqual(stored["suffix"], "drc-klayout")
+        self.assertEqual(r.out, (
+            f"record id      : {RID}\n"
+            "fixture        : x\n"
+            "engine         : klayout\n"
+            "status         : not_checked\n"
+            "native         : not_checked, 0 violations in 0 rule ids\n"
             f"report (json)  : layout/drc/reports/x/{RID}.drc-klayout.json\n"
             f"manifest       : manifests/artifacts/layout-drc-x-{RID}.manifest.json\n"
         ))
