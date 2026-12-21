@@ -5806,21 +5806,15 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         """
         removed = ("trise_s", "tfall_s", "tpdhl_s")
 
-        def add_ceiling(tb):
-            tb["checks"]["ipeak_source_a"]["max"] = 2.0
-
-        def remove_checks(tb):
+        def edit_checks(tb):
+            checks = tb["checks"]
+            checks["ipeak_source_a"]["max"] = 2.0
             for name in removed:
-                del tb["checks"][name]
-
-        def stretch_only(tb):
-            tb["checks"]["n3_max_v"] = {"stretch": {"max": 6.5}}
+                del checks[name]
+            checks["n3_max_v"] = {"stretch": {"max": 6.5}}
 
         _, sim = self._sandbox(
-            (self.DRIVE, add_ceiling),
-            (self.DRIVE, remove_checks),
-            (self.DRIVE, stretch_only),
-            scripts=(self.GENERATORS[self.DRIVE],),
+            (self.DRIVE, edit_checks), scripts=(self.GENERATORS[self.DRIVE],)
         )
         self._generate_ok(sim, self.GENERATORS[self.DRIVE])
         for suffix in self.SUFFIXES:
