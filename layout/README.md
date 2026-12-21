@@ -399,7 +399,7 @@ Per [`../spec/gate-driver.md` §2.4](../spec/gate-driver.md) (DRM 7.2) and the
 device table in
 [`../design/level-shifter-partition.md`](../design/level-shifter-partition.md):
 
-- the twenty `*_06v0` thick-oxide devices sit inside one `DNWELL` (12/0)
+- the thirty-one `*_06v0` thick-oxide devices sit inside one `DNWELL` (12/0)
   region — `DNWELL_DRV` — with `Dualgate` (55/0) over the same group and an
   `LVPWELL` (204/0) patch under each thick-oxide nfet;
 - the four `*_03v3` thin-oxide devices sit **entirely outside any DNWELL**,

@@ -30,7 +30,7 @@ harness and evidence formats valid.
 |---|---|---|
 | README: what the block is, spec table, reproduction | `README.md` | `sha256:1d25403375a95a7753077058e24e0ea2b5f2f29a759298861ea26b6e96796435` |
 | License (Apache-2.0) | `LICENSE` | `sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
-| Authoritative spec (source of the README's table) | `spec/gate-driver.md` | `sha256:fdc793507cb5d283b2a17b5519570a450016ed65af6b687851ebfaa44e84410c` |
+| Authoritative spec (source of the README's table) | `spec/gate-driver.md` | `sha256:03d00d0640a642726be215248a5e95c43893c8d7fd8160d5e2706d6cb8a4a756` |
 | CI (lint + evidence-record checks, harness self-test, signoff freshness) | `.github/workflows/ci.yml` | canonical YAML of `jobs.signoff` only (`sha256-canonical-yaml-v1`, `select: "jobs.signoff"`; no raw byte pin since issue #511 — comments and edits outside the signoff job are not drift, see the #511 re-audit below) |
 
 Reproduction documents the README links to (read, hashed so a change forces a
@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
-| `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
+| `layout/README.md` | `sha256:d989b56b66366a850e35d42798e55aca9b9c39331534c8de6f63b6f992b24c65` |
 | `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
 
 ## Findings
@@ -1978,3 +1978,20 @@ the table above moves from `825c49b8...` to `1d254033...`, matching
 `sha256sum README.md` at this head; the envelope's member rows were
 re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #1194 (2026-12-21)
+
+The edit to `spec/gate-driver.md` adds the §7 link to proposed decision
+record 0028. I followed the link from both the spec and its index and
+compared the spec to main. The change is confined to the first §7 bullet.
+The README's §3 target table and the §2.3 and §5 limits it relies on still
+refer to the same requirements.
+
+The DNWELL partition paragraph in `layout/README.md` now counts 31
+thick-oxide instances, consistent with its floorplan. I counted 31
+`*_06v0` and four `*_03v3` MOS instance lines in
+`design/netlist/gate_driver_core.spice`. The committed layout check
+counts their gate regions separately (1,765 inside the DNWELL, four
+outside). This correction changes no layout reproduction command.
+The raw hashes for the spec and layout guide above cover the reviewed
+files. The same item 10 inventory and signoff job apply.
