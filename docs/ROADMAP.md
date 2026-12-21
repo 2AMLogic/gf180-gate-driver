@@ -7,11 +7,11 @@ ngspice. It is driving toward tier T1 (sim-validated) as graded mechanically by
 `klt signoff`: 11 of 11 items `met` in
 [`verification/signoff/tier-report.json`](../verification/signoff/tier-report.json),
 against the ratified spec and without relaxing any ratified bound. Today that
-report reads 9 of 11. Item 5 is held by one circuit, the UVLO. Item 7 is held
-by the UVLO and, separately, by the output stage's peak sink current at 6 V
-and 125 C, which a UVLO redesign does not change.
+report reads 9 of 11. Item 5 has failing UVLO checks and six gaps in corner
+coverage. Item 7 is held by the UVLO and, separately, by the output stage's
+peak sink current at 6 V and 125 C, which a UVLO redesign does not change.
 
-Status as of 2026-12-21, `main` @ `bfb1a488`. This file orders the work. It is
+Status as of 2026-12-21, `main` @ `f581b47a`. This file orders the work. It is
 not evidence: the verdict of record is `tier-report.json`, which wins over this
 file, and what each grade claims is in
 [`verification/signoff/README.md`](../verification/signoff/README.md). Live
@@ -36,7 +36,7 @@ Facet (a), the gate driver (`spec/gate-driver.md`, ratified 2026-08-05):
 | 8 Characterization, 9 Testbenches, 10 Hygiene, 11 Power delivery | met | |
 
 - Two ratified, bounded exceptions stay in force (decision records 0016 and
-  0020). Five decision records are `proposed` and not ratified: 0022 to 0026.
+  0020). Six decision records have status `proposed` (0022 through 0027).
 - The open design finding is the UVLO: falling trip 2.23 to 4.74 V against a
   3.3 to 3.9 V band, and `sf` / `ss` at -40 C stay locked out at the
   legitimate 4.5 V low-line rail (decision record 0018 Finding 2). A replay on
@@ -48,7 +48,8 @@ Facet (a), the gate driver (`spec/gate-driver.md`, ratified 2026-08-05):
   schematic leg) against the 1 A stretch target. Decision record 0016
   reproduces it in the isolated output stage and ratifies a 0.85 A bound at
   those two corners. Item 5's shards apply that bound and pass there. Item 7
-  grades every corner at the plain §3 bound and fails there.
+  grades every corner at the plain §3 bound and fails there. Proposed decision
+  record 0027 would apply the 0.85 A floor to both legs at those two corners.
 - The UVLO reference study (`sim/uvlo-reference-study/`) has measured two
   replacements. The 3-diode stack passes 2 of 15 corners and is recommended
   against (0023). The `Vbe`/`dVbe` reference passes 15 of 15 corners (0024),
@@ -88,9 +89,11 @@ The committed T1 grade remains 9 of 11.
   smaller margins (0.171 V falling at `fs`, 125 C; 0.063 V rising at `ss`,
   -40 C), so the budget depends on trip placement and 2.8 mV could still miss
   a window ([#1201](https://github.com/2AMLogic/gf180-gate-driver/issues/1201)).
-  The result will inform the choice between further
-  sizing and active offset cancellation. See the
-  [sizing study in #1183](https://github.com/2AMLogic/gf180-gate-driver/issues/1183).
+  The per-device analysis attributes 94.8–96.2% of the linearized MOS trip
+  variance to the core mirror (`MP1`/`MP2`). The sizing experiment tests
+  whether changing the input pair alone improves the trip windows.
+  [Decision record 0025](../spec/decision-records/0025-uvlo-pdk-resistor-and-mismatch-gates.md)
+  and [sizing study #1183](https://github.com/2AMLogic/gf180-gate-driver/issues/1183).
 - **Item 7. Measure the clamp state at 27 C.** The December PEX report shows
   low extracted OUT at nominal `ss`, 2.97 V / 4.5 V. The replay pairs the
   schematic with the same extraction at low line and at a passing control.
@@ -103,12 +106,14 @@ The committed T1 grade remains 9 of 11.
 
 - **Adopt a UVLO reference that clears all four gates of decision record
   0024**: a decision record proposing the topology change, then schematic,
-  layout (drawing `Rfb` / `Rdet` in the high-sheet flavour per 0026), DRC/LVS
-  and post-layout re-verification, carrying the startup grid and its `MKICK`
-  negative control as a regression (0026). This is the only route that closes
-  decision record 0018 Finding 2 rather than bounding it. It is what would
+  layout, DRC/LVS and post-layout re-verification, carrying the startup grid
+  and its `MKICK` negative control as a regression (0026). This is the only
+  route that closes decision record 0018 Finding 2 rather than bounding it. It would
   move item 5 and the UVLO rows of item 7. It does not by itself make item 7
-  `met`.
+  `met`. The layout decision must select the width and flavour of `Rfb` and
+  `Rdet`. The 1 kΩ/sq high-sheet resistor is one candidate in the area
+  estimate. Physical qualification and a trip-grid run with that device
+  are still open. [Decision record 0026](../spec/decision-records/0026-uvlo-vbe-reference-startup-and-layout-cost.md)
 - **Re-grade after any UVLO change**: regenerate the item-5 envelopes and the
   item-7 `klt pex` report per the signoff README's refresh procedure.
 - **Resolve item 7's two stretch sink-current rows** (`ss` and `sf`,
@@ -127,27 +132,26 @@ The committed T1 grade remains 9 of 11.
   one-PR issues, and which of the open items in
   `spec/low-side-power-switch.md` §6 comes first.
 - **Medium-voltage DRC coverage.** The curated deck has no `_MV` rules. Which
-  ones klayout-tools can express remains an upstream question. Triage of the
-  PDK-native runset's findings on the committed layout is tracked separately
-  in [#1189](https://github.com/2AMLogic/gf180-gate-driver/issues/1189).
+  ones klayout-tools can express remains an upstream question. The native
+  runset found violations of two medium-voltage rules on the committed layout,
+  `DV.1` and `DF.18`. Issue #1204 tracks those repairs, and #1205 and #1206
+  cover the other layout violations. [Native DRC triage](../layout/drc/triage_native_runset.md)
 - **Measured silicon** (`measurements/`, empty today). First question: which
   structures a shared-shuttle slot would carry.
 
 ## Blocked and waiting
 
-- **Decision records 0022 to 0026** await operator ratification (0022 since
+- **Decision records 0022 through 0027** await an operator decision (0022 since
   2026-10-28). Ratifying and encoding 0022 clears the no-value timing rows of
   item 5. It does **not** by itself make item 5 `met`: the UVLO trip envelope
   still fails 11 of 15 corners. 0023 to 0026 adopt no change.
-- **Whether item 7 adopts the item-5 exception shards** (decision records 0016
-  and 0020 applied to the extracted leg) is recorded as an open
-  spec/verification question in
-  `sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py`. Item 7's
-  two stretch sink-current rows wait on it: at the plain §3 bound they fail
-  whatever happens to the UVLO. Both extracted values are above the 0.85 A
-  bound that decision record 0016 ratified for those corners.
-  [#1200](https://github.com/2AMLogic/gf180-gate-driver/issues/1200) prepares
-  the proposed grading decision; the decision itself remains the operator's.
+- **Item 7's hot stretch sink-current floor.** PR #1233 closed #1200 with
+  [proposed decision record 0027](../spec/decision-records/0027-item-7-hot-stretch-sink-current-floor.md).
+  The operator can ratify, amend or reject applying 0016's 0.85 A floor to
+  both the schematic and extracted legs at `ss` and `sf`, 3.3 V logic,
+  6.0 V drive, 125 C. Record 0020's cold source-current exception is outside
+  the proposal. Ratification would call for updated requests and a new PEX
+  run. The December report still records 403 pass, 5 fail and 12 error.
 - **Resistor and MIM local mismatch cannot be exercised on this PDK**
   (klayout-tools#355, klayout-tools#2898), so the reference study's mismatch
   gate is measured on MOS and BJT only (decision record 0025).
@@ -155,6 +159,9 @@ The committed T1 grade remains 9 of 11.
   ([`docs/chipalooza/challenge-5-proposal.md`](chipalooza/challenge-5-proposal.md))
   is written; submitting it is an operator action.
 - **Live-verifying the hook launcher wiring** (#627) is held for the operator.
+- **Item 5 corner coverage.** Even after the failing UVLO checks pass, item 5
+  needs graded coverage for input levels, hysteresis and pull-down, the thin-
+  and thick-oxide gate ceilings, and full-block lockout.
 - Neither unmet T1 item can reach `met` by evidence, tooling or documentation
   work alone: each needs the UVLO design to change or a decision record to be
   ratified. Item 7 needs one thing more: its two stretch sink-current rows
@@ -176,13 +183,12 @@ The committed T1 grade remains 9 of 11.
    0024 after the sizing study (#1183) or further offset reduction, should
    facet (a) adopt it or retain the present UVLO and consider decision record
    0022 for the missing timing crossings?
-2. Will decision records 0022 to 0026 be ratified as drafted, amended, or
-   rejected? No open issue carries that decision.
-3. Should item 7 be graded with the item-5 exception shards (decision records
-   0016 and 0020) applied to the extracted leg, or stay at the plain §3 bounds?
-   At the plain bounds, the two stretch sink-current rows at 3.3 V / 6.0 V,
-   125 C keep item 7 unmet whatever the UVLO does, unless the output stage
-   changes.
+2. Which of the six proposed decision records (0022 through 0027) should the
+   operator ratify as drafted, amend or reject?
+3. Should the operator adopt 0027 and grade item 7's hot stretch sink current
+   at 0016's 0.85 A floor on both legs at `ss` and `sf`, 3.3 V / 6.0 V,
+   125 C? Both rows fail today's 1 A check even if the UVLO is fixed.
+   Applying 0020's cold source-current exception would be a separate decision.
 4. At nominal `ss`, 2.97 V / 4.5 V, 27 C, the December PEX report measured
    0.2789 V on extracted OUT at 200 ns against 4.5000 V on the schematic.
    It did not sample the clamp. If the live replay in #1184 reproduces the
