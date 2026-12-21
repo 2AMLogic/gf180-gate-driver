@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-21
 
+- **PR #1169**: refactor(sim): read mismatch runners' PVT axes from harness corners
+- **PR #1167**: test(sim): stage only the CLIs three edited-manifest sandboxes launch
+- **Issue #1168** (closed): Reuse the harness PVT axes in the three transient mismatch runners
+- **Issue #1164** (closed): Stage only the CLIs used by successful drive manifest regressions
 - **PR #1163**: test: compare schematic shards and attribution controls as JSON
 - **PR #1161**: test(sim): share refusal checks for empty oxide-safety request output
 - **Issue #1162** (closed): Compare schematic shard and attribution builder outputs as parsed JSON
