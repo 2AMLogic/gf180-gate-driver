@@ -118,6 +118,9 @@ SCRIPT_INPUTS = {
     "gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py": (
         "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
     ),
+    "gate-driver-core-drive-with-uvlo-postlayout/klt/challenge5/gen_challenge5_requests.py": (
+        "gate-driver-core-drive-with-uvlo-postlayout/testbench/tb.json",
+    ),
     "level-shifter-oxide-safety-postlayout/klt/gen_requests.py": (
         "level-shifter-oxide-safety-postlayout/testbench/tb.json",
     ),
