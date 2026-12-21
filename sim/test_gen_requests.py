@@ -170,9 +170,9 @@ def _tracked_paths() -> list[str]:
     """Every path git tracks under ``sim/``, relative to ``sim/``.
 
     The one enumeration behind each tracked-fixture selector: the committed
-    requests (``_tracked_requests``, issue #718) file these by directory, and
-    the standalone UVLO sweep's records and corner logs (``_tracked_files``,
-    issue #1097) are read straight off it.
+    requests (``_tracked_requests``) file these by directory, and the
+    standalone UVLO sweep's records and corner logs (``_tracked_files``) are
+    read straight off it.
     """
     listing = subprocess.run(
         ["git", "ls-files", "-z"], cwd=SIM, capture_output=True, check=True
@@ -198,15 +198,14 @@ def _tracked_requests() -> dict[str, list[str]]:
 def _tracked_startup_requests() -> list[pathlib.Path]:
     """The tracked startup requests, as working-tree paths in sorted order.
 
-    Issue #1089: the startup parity checks each globbed ``STARTUP_KLT`` for
-    ``request-startup-*.json``, so an untracked scratch request beside the
-    committed twelve was counted as a thirteenth input and failed them. The
-    byte comparison takes its expected set from the index
-    (``_tracked_requests``); this takes the same listing, keeps the study
-    directory's entries with the ``request-startup-`` prefix, and returns
-    each as the path of the working-tree file the checks read. Only which
-    files are read: what a check holds them to, the twelve-count included,
-    stays the check's own.
+    Taken from a glob of ``STARTUP_KLT``, an untracked scratch request beside
+    the committed twelve would count as a thirteenth input and fail the
+    startup parity checks. The byte comparison takes its expected set from
+    the index (``_tracked_requests``); this takes the same listing, keeps the
+    study directory's entries with the ``request-startup-`` prefix, and
+    returns each as the path of the working-tree file the checks read. Only
+    which files are read: what a check holds them to, the twelve-count
+    included, stays the check's own.
     """
     directory = STARTUP_KLT.relative_to(SIM).as_posix()
     return [
@@ -219,15 +218,15 @@ def _tracked_startup_requests() -> list[pathlib.Path]:
 def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
     """The ``*<suffix>`` files git tracks directly under ``directory``, sorted.
 
-    Issue #1097: the newest standalone UVLO record and its corner logs were
-    globbed off the working directory, so an untracked draft record, or one
-    stray log beside the committed run, took over the record-pinning checks
-    before anyone had reviewed it. ``directory`` is under ``sim/``; which
-    files are fixtures is the index's (``_tracked_paths``), and each comes
-    back as its working-tree path, so a caller reads a staged addition or an
-    edit as it stands there. The order is the glob's -- a record is named
-    ``<UTC stamp>-<sha>.md``, so sorted is chronological -- and which files
-    a caller reads, and what it holds them to, stay the caller's.
+    Globbed off the working directory, an untracked draft record, or one
+    stray log beside the committed run, would take over the record-pinning
+    checks before anyone had reviewed it. ``directory`` is under ``sim/``;
+    which files are fixtures is the index's (``_tracked_paths``), and each
+    comes back as its working-tree path, so a caller reads a staged
+    addition or an edit as it stands there. The order is the glob's -- a
+    record is named ``<UTC stamp>-<sha>.md``, so sorted is chronological --
+    and which files a caller reads, and what it holds them to, stay the
+    caller's.
     """
     prefix = directory.relative_to(SIM).as_posix() + "/"
     return [
@@ -242,19 +241,19 @@ def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
 def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
     """The ``request-*.json`` files staged under ``root``, in sorted order.
 
-    Issue #1036: the glob, the relative path and the ordering were typed out
-    by every listing, so which files count as generated requests had a
-    place to change per test. ``root`` is a staged ``sim/`` tree and
-    ``directory``, relative to it, scopes the search -- the key
-    ``_tracked_requests`` files a generator's committed requests under, so
-    the same string names what is tracked and scopes what was written. Given,
-    only that directory is searched; omitted, the whole tree is. Each path
-    comes back relative to ``root`` in posix form, so it reads the staged
-    copy and the committed file alike. The listing only -- which files a
-    caller holds them to, what it says when they differ, and how wide it
-    searches stay the caller's: the byte comparison scans the whole tree to
-    catch a stray request, an edited-input test its generator's directory,
-    and a refusal test the facet whose generator it refuses.
+    The glob, the relative path and the ordering are defined here alone, so
+    which files count as generated requests has one place to change.
+    ``root`` is a staged ``sim/`` tree and ``directory``, relative to it,
+    scopes the search -- the key ``_tracked_requests`` files a generator's
+    committed requests under, so the same string names what is tracked and
+    scopes what was written. Given, only that directory is searched; omitted,
+    the whole tree is. Each path comes back relative to ``root`` in posix
+    form, so it reads the staged copy and the committed file alike. The
+    listing only -- which files a caller holds them to, what it says when
+    they differ, and how wide it searches stay the caller's: the byte
+    comparison scans the whole tree to catch a stray request, an edited-input
+    test its generator's directory, and a refusal test the facet whose
+    generator it refuses.
     """
     return sorted(
         path.relative_to(root).as_posix()
@@ -266,12 +265,12 @@ def _written_files(directory: pathlib.Path) -> list[str]:
     """Every file under ``directory``, relative to it and sorted; none when
     nothing created it.
 
-    Issue #1092. ``_written_requests`` lists the requests a generator wrote;
-    this lists everything, a refused generator's stray outputs included --
-    the attribution CLI's derived poly DUT above all, which is no request
-    and which a manifest fault left behind until #1092. The listing was
-    ``Item7GeneratorsShareTheSourceIncludeLookup``'s own for the deck
-    refusals (#1078); the #784 class's manifest refusals read the same one.
+    ``_written_requests`` lists the requests a generator wrote; this lists
+    everything, a refused generator's stray outputs included -- the
+    attribution CLI's derived poly DUT above all, which is no request.
+    ``Item7GeneratorsShareTheSourceIncludeLookup``'s deck refusals and
+    ``DriveRequestsFollowTheManifestUvloProbes``'s manifest refusals read
+    the same one.
     """
     if not directory.exists():
         return []
@@ -285,10 +284,10 @@ def _written_files(directory: pathlib.Path) -> list[str]:
 def _mirror_inputs(tmp: pathlib.Path, inputs: Iterable[str]) -> None:
     """Copy each of ``inputs``, paths relative to ``sim/``, into ``tmp`` once.
 
-    Issue #1105. ``_mirror_generators`` stages the inputs of the generators
-    it names and ``_mirror_attribution`` the schematic bench's files the
-    attribution generator shares with the PEX one. Both reuse input files
-    already staged in the same sandbox.
+    ``_mirror_generators`` stages the inputs of the generators it names and
+    ``_mirror_attribution`` the schematic bench's files the attribution
+    generator shares with the PEX one. Both reuse input files already staged
+    in the same sandbox.
     """
     for rel in inputs:
         dest = tmp / rel
@@ -304,10 +303,10 @@ def _mirror_generators(tmp: pathlib.Path, scripts: Iterable[str] = SCRIPTS) -> N
     The whole harness package, so a generator that starts importing another
     harness module fails on its own merits rather than on a short copy list;
     each named generator script at its real relative path; and the non-script
-    inputs ``SCRIPT_INPUTS`` names for each of them -- theirs alone (issue
-    #1105), so a file no named generator reads is not copied for one that
-    would fail on it. The byte comparison names one generator at a time, so
-    a dependency on a sibling script fails in isolation.
+    inputs ``SCRIPT_INPUTS`` names for each of them -- theirs alone, so a
+    file no named generator reads is not copied for one that would fail on
+    it. The byte comparison names one generator at a time, so a dependency
+    on a sibling script fails in isolation.
     """
     shutil.copytree(
         SIM / "harness",
@@ -342,11 +341,10 @@ def _mirror_attribution(root: pathlib.Path) -> pathlib.Path:
     it is copied here into the ``klt/`` this creates rather than the one a
     mirrored generator script would have left. The schematic bench's three
     -- the manifest and the circuit body it reads, and the PDK switch deck
-    its control bodies include in place -- are staged here as well (issue
-    #1105): since the mirror stopped staging every input for every
-    generator, the files it shares with the PEX generator (#1057) are its
-    own to bring, whether the caller mirrored a generator that reads them
-    or none.
+    its control bodies include in place -- are staged here as well: the
+    mirror stages each generator's own inputs alone, so the files the
+    attribution generator shares with the PEX generator are its own to bring,
+    whether the caller mirrored a generator that reads them or none.
     """
     tmp = root / "sim"
     repo = SIM.parent
@@ -366,25 +364,18 @@ def _run_attribution(
 ) -> subprocess.CompletedProcess[str]:
     """Run the attribution CLI from a sandbox's repository root into ``out``.
 
-    Issue #1109. The CLI takes its output directory as its argument and runs
-    from the repository root, as the documented regeneration command does,
-    because it reaches the layout module, the schematic and the extracts
-    from its own location -- what ``_mirror_attribution`` stages under
-    ``root``. Neither is ``_run_generator``'s, which runs a script from the
-    staged ``sim/`` with no argument.
+    The CLI takes its output directory as its argument and runs from the
+    repository root, as the documented regeneration command does, because
+    it reaches the layout module, the schematic and the extracts from its
+    own location -- what ``_mirror_attribution`` stages under ``root``.
+    Neither is ``_run_generator``'s, which runs a script from the staged
+    ``sim/`` with no argument.
 
-    Issue #1123. The helper was the controls' positive check's and the
-    manifest refusals' alone (``EditedManifestSandbox._attribution_refuses``)
-    while the isolation check's two runs, the include edits and the
-    fixed-grid check typed this command out -- the first two with ``-B`` --
-    and the script's path was spelled here and in ``_mirror_attribution``
-    alike, so a change to the path, the working directory, the output
-    argument or the capture settings had four places to move.
     ``ATTRIBUTION_SCRIPT`` is the one name and this the one launch, of
     every attribution run, with ``-B``: without bytecode, a run leaves
-    nothing beside the inputs the next run in the same tree imports
-    (#1027). The process comes back unchecked; each test keeps its own
-    runs, output directories and assertions.
+    nothing beside the inputs the next run in the same tree imports. The
+    process comes back unchecked; each test keeps its own runs, output
+    directories and assertions.
     """
     return subprocess.run(
         [
@@ -417,19 +408,14 @@ def _run_generator(
 def _stage_generator(case: unittest.TestCase, script_rel: str) -> pathlib.Path:
     """A fresh temp mirror of ``sim/`` holding ``script_rel`` alone; return it.
 
-    Issue #1086. The one-script staging was ``_run_in_sandbox``'s first step,
-    and ``PexBodyFollowsTheSchematicDeck``'s two include-refusal matrices had
-    no way to ask for it: each of their ten cases took the edited-manifest
-    ``_sandbox`` for its tree, which mirrors every script in ``SCRIPTS``, though
-    each launches the PEX generator alone. A scratch registry without the UVLO
-    startup script then failed all ten at setup -- ``FileNotFoundError`` from
-    the mirror, before the include validator ran -- so the cases proved a
-    missing sibling, not a refused include, while the class's two passing
-    cases, on ``_run_in_sandbox``, were unaffected. The harness, the one
-    script and that script's own ``SCRIPT_INPUTS`` are mirrored here and the
-    test case owns cleanup. A refusal test edits what it needs into the tree
-    and launches the generator itself, for an exit ``_run_in_sandbox`` would
-    not accept.
+    ``_run_in_sandbox``'s one-script staging, on its own: a refusal test
+    such as ``PexBodyFollowsTheSchematicDeck``'s include-refusal matrices,
+    which launch the PEX generator alone, takes this tree rather than the
+    edited-manifest ``_sandbox``, which mirrors every script in ``SCRIPTS``.
+    The harness, the one script and that script's own ``SCRIPT_INPUTS`` are
+    mirrored here and the test case owns cleanup. A refusal test edits what
+    it needs into the tree and launches the generator itself, for an exit
+    ``_run_in_sandbox`` would not accept.
     """
     # (not TestCase.enterContext -- that is 3.11+, and the harness targets
     # python3 >= 3.9, sim/harness/README.md)
@@ -447,15 +433,12 @@ def _run_in_sandbox(
 ) -> pathlib.Path:
     """Run one generator in a temp mirror of ``sim/``; return that tree.
 
-    Issue #864. ``GeneratorsReproduceCommittedRequests``'s byte comparison
-    (#441), ``UvloTypicalFallingTripHasOneDefinition`` (#809) and
-    ``UvloTransientArgumentsHaveOneDefinition`` (#836) each carried this
-    setup -- the temporary tree, the one-generator mirror, the generator
-    subprocess and its failure message -- so a change to how an isolated CLI
-    is staged, run or reported had three places to move. The mirror holds the
-    harness and ``script_rel`` alone, staged by ``_stage_generator`` (#1086).
-    The test case owns cleanup and can use ``edit`` to change the mirrored
-    inputs before the generator runs.
+    The one setup behind every isolated-generator run -- the temporary
+    tree, the one-generator mirror, the generator subprocess and its failure
+    message -- so how an isolated CLI is staged, run or reported has one
+    place to change. The mirror holds the harness and ``script_rel`` alone,
+    staged by ``_stage_generator``. The test case owns cleanup and can use
+    ``edit`` to change the mirrored inputs before the generator runs.
     """
     tmp = _stage_generator(case, script_rel)
     if edit is not None:
@@ -475,27 +458,23 @@ def _install_above_entry_point(
 ) -> Callable[[pathlib.Path], None]:
     """An ``_run_in_sandbox`` ``edit``: ``source`` above a script's guard.
 
-    Issue #1052. The startup edits ``_run_in_sandbox`` applies before its
-    one launch -- the dead-init pair's step (#943), the slow ramp's stop
-    (#972), the brown-out's stop (#990) and the dead-init window (#1003)
-    and stuck-rail (#1002) fixtures -- each took that ``edit`` as a closure
-    of its own: find the mirrored generator's entry-point guard and rewrite
-    the script with the scenario's source spliced in above it. A change to
-    how the entry point is located and kept had five places to move. The
-    splice is this once: given ``script_rel``, a path into the sandbox's
-    mirrored ``sim/``, and the Python ``source`` to insert, it returns the
-    edit that rewrites that script with ``source`` where the guard began
-    and the guard, with what followed it, moved to two blank lines below.
-    The source, what is read back off the requests and the one launch stay
-    each test's own.
+    The one splice behind the startup edits ``_run_in_sandbox`` applies
+    before its one launch -- the dead-init pair's step, the slow ramp's
+    stop, the brown-out's stop and the dead-init window and stuck-rail
+    fixtures -- so how the entry point is located and kept has one place to
+    change. Given ``script_rel``, a path into the sandbox's mirrored
+    ``sim/``, and the Python ``source`` to insert, it returns the edit that
+    rewrites that script with ``source`` where the guard began and the
+    guard, with what followed it, moved to two blank lines below. The
+    source, what is read back off the requests and the one launch stay each
+    test's own.
 
-    Above the guard is where an override has to go (issue #976, and #980
-    for the slow ramp): the launcher's one run is then the edited one, and
-    every request read back was written by it. Appended below the guard
-    with a second ``main()``, the override ran after the normal entry point
-    had already written every request, and a request the edited run dropped
-    passed the file-set check and the byte comparison on the first run's
-    file.
+    Above the guard is where an override has to go: the launcher's one run
+    is then the edited one, and every request read back was written by it.
+    Appended below the guard with a second ``main()``, the override runs
+    after the normal entry point has already written every request, and a
+    request the edited run dropped passes the file-set check and the byte
+    comparison on the first run's file.
     """
     entry_point = '\nif __name__ == "__main__":\n'
 
@@ -516,55 +495,16 @@ def _regenerate_under_edit(
 ) -> dict[str, tuple[dict, dict]]:
     """A generator run once in a sandbox under ``edit``, and compared.
 
-    Issue #1067. The startup timing regressions -- the dead-init pair's
-    step (#943), the slow ramp's stop (#972), the brown-out fixture
-    (#1024's ``StartupBrownoutSandbox``), the dead-init window (#1003's
-    ``EditedDeadInitWindow``) and the stuck-rail timing (#1002) -- each
-    ran ``_run_in_sandbox`` under an edit of its own, held the written set
-    to the tracked one and compared the same sixteen request files: every
-    request the edit does not name byte for byte, and each one it names
-    document by document. A change to the file-set check or to the
-    comparison of an unnamed request had five places to move.
-
-    Issue #1115. The release-crossing edit (#1013's
-    ``StartupReleaseCrossingsShareOneDefinition``) ran the same sequence
-    as a sixth copy -- the sandbox, the tracked set and the byte
-    comparison of the requests the edit does not name -- and is this
-    helper's now too. What that test reads back off its three documents,
-    and its check that the edit found the one typed edge, stay its own.
-
-    Issue #1134. The two UVLO regressions that edit a shared input of
-    their generator -- #809's ``UvloTypicalFallingTripHasOneDefinition``
-    and the step-size edit of #836's
-    ``UvloTransientArgumentsHaveOneDefinition`` -- ran the same sequence
-    for the sign-off and the reference-study directories as two more
-    copies, and are this helper's now too. What those tests read back off
-    their documents -- a ``.meas`` trigger clause, an ``analysis`` -- and
-    the step-size test's six-request count stay their own.
-
-    Issue #1137. The drive-rail edit (#766's
-    ``UvloRailRequestsTakeTheHarnessRailStimulus``) ran the same sequence
-    for the sign-off directory -- the staged tree, the launch, the tracked
-    set and the byte comparison of the two supply-free requests -- as one
-    more copy, and is this helper's now too, under the by-name ``vdrv``
-    override of its mirrored ``corners.py``. What the test reads back off
-    the two rail documents -- the stimulus axis and the limits, then the
-    whole document with its committed axis restored -- stays its own, and
-    the missing-stretch refusal keeps its own launch, for an exit this
-    helper would not accept.
-
-    Issue #1043, on the operator's ruling. The measurement renames --
-    #1007's ``t_alive`` row and #1016's falling-trip and response rows --
-    each took a sandbox of their own and held the written set to the
-    tracked one and compared the unmoved requests in a loop of their own,
-    hand-kept copies of this sequence beside the committed-file comparison
-    and the deck substitution (#1034). The helper takes the two
-    edits of each generator's one sandbox and the requests they move now:
-    the study's ``t_alive`` rename beside the trip rename, the sign-off's
-    response-row rename beside it. What the tests read back off the
-    documents -- a row's name and label moved together, the trip label and
-    the hysteresis operand, every other field as committed -- stays their
-    own.
+    The one sequence behind every edit-a-shared-input regression: the
+    startup timing edits (the dead-init pair's step, the slow ramp's stop,
+    the brown-out fixture, the dead-init window and the stuck-rail timing),
+    the release-crossing edit, the two UVLO regressions that edit a shared
+    input of their generator (``UvloTypicalFallingTripHasOneDefinition`` and
+    the step-size edit of ``UvloTransientArgumentsHaveOneDefinition``), the
+    drive-rail edit (``UvloRailRequestsTakeTheHarnessRailStimulus``) and the
+    measurement renames. What each test reads back off its documents stays
+    its own, and a refusal keeps its own launch, for an exit this helper
+    would not accept.
 
     Given ``edit``, a ``_run_in_sandbox`` input, and ``moved``, the names
     of the requests the edit is expected to move, this launches the
@@ -575,7 +515,8 @@ def _regenerate_under_edit(
     (before, after)}``, in the listing's order -- for the caller's field
     assertions, which stay the caller's own. Every call is a sandbox of
     its own, so no two calls share a run; an ``edit`` that applies two
-    changes together, as #1043's paired renames do, gets the one launch.
+    changes together, as the paired measurement renames do, gets the one
+    launch.
     """
     tmp = _run_in_sandbox(case, script_rel, edit)
     written = _written_requests(tmp, directory)
@@ -607,76 +548,34 @@ def _regenerate_under_edit(
 class EditedManifestSandbox(unittest.TestCase):
     """The shared setup of the classes that edit a manifest and regenerate.
 
-    Issue #798. ``DriveRequestsFollowTheManifestTransientCommand`` (#761) and
-    ``DriveRequestsFollowTheManifestUvloProbes`` (#784) on the drive side,
-    ``OxideSafetyRequestsFollowTheManifestTransientCommand`` (#781) and
-    ``OxideSafetyRequestsFollowTheManifestMeasCards`` (#789) on the
-    oxide-safety side, each carried its own copy of this setup -- the
-    temporary tree, the ``tb.json`` rewrite, the generator subprocess and its
-    success message -- so a change to how an edited manifest is isolated, run
-    or reported had four places to move.
-    ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686) carried a fifth
-    copy -- one manifest per sandbox -- until #800, and the manifest edit of
-    ``GeneratorsReproduceCommittedRequests`` (#721) a sixth -- two
-    ``check=True`` launches -- until #897, which stood it here; #932 moved
-    that edit into ``DriveRequestsFollowTheManifestUvloProbes``'s combined
-    run and the class back off this fixture, its one limit test left
-    reading the committed tree. ``_sandbox`` gives each call a fresh mirror
-    with the named manifests edited, and ``_generate_ok`` checks that the
-    script succeeds. Which manifests a class edits, and what it reads back
-    off the requests, stay the class's own.
-    Issue #1095. The mirror carries the class's ``SCRIPTS``: the whole
-    registry by default, for the classes that launch several generators,
-    and the one CLI a class launches alone where the class names it --
+    The one copy of that setup -- the temporary tree, the ``tb.json``
+    rewrite, the generator subprocess and its success message -- so how an
+    edited manifest is isolated, run or reported has one place to change.
+    ``_sandbox`` gives each call a fresh mirror with the named manifests
+    edited, and ``_generate_ok`` checks that the script succeeds. Which
+    manifests a class edits, and what it reads back off the requests, stay
+    the class's own.
+
+    The mirror stages the class's ``SCRIPTS``, each generator with its
+    ``SCRIPT_INPUTS``: the whole registry by default, for the classes that
+    launch several generators, and the one CLI a class launches alone where
+    the class names it -- the oxide-safety CLI for
     ``OxideSafetyRequestsFollowTheManifestMeasCards`` and
-    ``OxideSafetyRequestsUseTheSharedBoundResolver``, the oxide-safety CLI,
-    and ``Item7GeneratorsShareTheSourceIncludeLookup``, the PEX generator
-    (#1107), whose attribution CLI ``_mirror_attribution`` adds.
-    Until then every sandbox carried all seven generators, so an
-    unavailable sibling -- a UVLO startup generator missing from a scratch
-    registry -- failed all 122 oxide-safety sandboxes at setup, before
-    their CLI ran, and since #1105 the inputs beside the scripts are those
-    of the class's ``SCRIPTS`` alone: the 122 oxide-safety sandboxes stage
-    one manifest where they staged six inputs, and an unavailable input
-    their CLI never reads no longer fails them at setup either. A fixture,
-    not a test: no ``test_*`` method is defined here.
-    Issue #1109. ``_attribution_refuses`` is the attribution CLI's refusal
-    check on a tree the drive CLIs have already refused in: it stages the
-    attribution inputs beside the edited manifest rather than a second
-    sandbox, and keeps the nonzero exit, the diagnostic and the empty
-    output directory in one place for the #938 and #784 classes.
-    Issue #1126. The class's ``SCRIPTS`` is one tuple for all of a class's
-    sandboxes, but the two refusal matrices launch a different tuple per
-    facet: ``GeneratorsRejectMalformedTransientCommands`` (#938) the item-5
-    and PEX CLIs, one post-layout drive CLI or the oxide-safety CLI, and
-    ``DriveRequestsFollowTheManifestUvloProbes`` (#784) the item-5 and PEX
-    CLIs or the with-uvlo post-layout drive CLI. Each ``_sandbox`` there
-    took the default and staged all seven generators for the one or two the
-    case launched -- 154 generator copies for 30 launches across their 22
-    sandboxes -- so an unavailable UVLO startup script failed all 22 at
-    setup, before a drive or oxide-safety CLI was asked to refuse. Both
-    pass the facet's tuple as ``_sandbox``'s ``scripts`` now, the same one
-    they launch, and the class default stands for every other caller.
-    Issue #1155. ``PostlayoutDriveGeneratorsReadTheirManifests`` (#686)
-    launches both post-layout drive CLIs in three of its sandboxes, where
-    each facet's four requests are held to their committed bytes beside
-    the other's edited manifest, and one facet's CLI in the other 27, but
-    each of the 30 took the default as well: 210 generator copies for the
-    33 launches, and 29 setup errors under the same scratch registry.
-    Each passes the tuple it launches now -- both facets' generators where
-    the sibling is compared, the one facet's generator elsewhere -- and
-    stages their ``SCRIPT_INPUTS`` alone.
-    Issue #1164. Three sandboxes of successful regressions still took the
-    default while launching a few of the seven:
-    ``DriveGeneratorsShareTheHarnessResolver`` (#733) the three drive CLIs
-    its ``REQUESTS`` keys, ``DriveRequestsFollowTheManifestUvloProbes``'s
-    (#784) combined run the four of ``GENERATORS`` flattened, and that
-    class's attribution run the attribution CLI alone -- 21 generator copies
-    for seven drive launches, and three setup errors under the same scratch
-    registry. Each passes what it launches now: ``REQUESTS`` itself, the
-    flattened tuple the launch loop reuses, and ``()`` beside
-    ``attribution``, whose ``_mirror_attribution`` stages the schematic
-    bench's three before the edits apply.
+    ``OxideSafetyRequestsUseTheSharedBoundResolver``, and the PEX generator
+    for ``Item7GeneratorsShareTheSourceIncludeLookup``, whose attribution
+    CLI ``_mirror_attribution`` adds. A class whose sandboxes launch a
+    different tuple per facet passes what each launches as ``_sandbox``'s
+    ``scripts``, so an unavailable sibling -- a UVLO startup generator
+    missing from a scratch registry -- fails no sandbox at setup, before
+    its CLI ran. A fixture, not a test: no ``test_*`` method is defined
+    here.
+
+    ``_attribution_refuses`` is the attribution CLI's refusal check on a
+    tree the drive CLIs have already refused in: it stages the attribution
+    inputs beside the edited manifest rather than a second sandbox, and
+    keeps the nonzero exit, the diagnostic and the empty output directory
+    in one place for ``GeneratorsRejectMalformedTransientCommands`` and
+    ``DriveRequestsFollowTheManifestUvloProbes``.
     """
 
     SCRIPTS = SCRIPTS
@@ -696,9 +595,8 @@ class EditedManifestSandbox(unittest.TestCase):
         (``_mirror_attribution``). ``scripts`` names the generators the
         mirror stages, each with its ``SCRIPT_INPUTS``: the class's
         ``SCRIPTS`` when omitted, or the tuple the caller launches when it
-        varies per sandbox (issue #1126) -- empty for a sandbox that
-        launches the attribution CLI alone, whose inputs
-        ``_mirror_attribution`` stages (issue #1164).
+        varies per sandbox -- empty for a sandbox that launches the
+        attribution CLI alone, whose inputs ``_mirror_attribution`` stages.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
@@ -736,17 +634,15 @@ class EditedManifestSandbox(unittest.TestCase):
         """The attribution CLI refuses the schematic manifest staged under
         ``root`` and writes nothing.
 
-        Issue #1109. ``root`` is a ``_sandbox`` tree whose manifests are
-        edited and whose drive CLIs have already refused there: the
-        attribution inputs are added to that tree here rather than the
-        fault staged a second time for the CLI alone, and the CLI runs into
-        a fresh output directory. The two manifest faults it checks this
-        way -- a bare ``tran`` command, a lockout probe without exactly one
-        FIND command -- are the ones that until #1092 refused after it had
-        created its output directory and written its derived poly DUT, so
-        the listing is ``_written_files``: no file at all. ``fault`` names
-        the edit in the failure message; ``named`` is what the refusal's
-        stderr carries.
+        ``root`` is a ``_sandbox`` tree whose manifests are edited and whose
+        drive CLIs have already refused there: the attribution inputs are
+        added to that tree here rather than the fault staged a second time
+        for the CLI alone, and the CLI runs into a fresh output directory.
+        The two manifest faults it checks this way -- a bare ``tran``
+        command, a lockout probe without exactly one FIND command -- must
+        leave no derived poly DUT behind either, so the listing is
+        ``_written_files``: no file at all. ``fault`` names the edit in the
+        failure message; ``named`` is what the refusal's stderr carries.
         """
         _mirror_attribution(root)
         out = root / "attribution-out"
@@ -805,8 +701,8 @@ def _load_run_uvlo_trip():
 
 
 def _committed_uvlo_dut() -> str:
-    """``design/netlist/uvlo.spice`` as the standalone runner read it on
-    every render before #983: ``Path.read_text`` of the live file."""
+    """``design/netlist/uvlo.spice`` as ``Path.read_text`` of the live file:
+    the DUT text handed to the standalone runner's deck renderers."""
     netlist = SIM.parent / "design" / "netlist" / "uvlo.spice"
     return netlist.read_text(encoding="utf-8")
 
@@ -922,22 +818,17 @@ def _rewindowed(row: dict, start: str | None, stop: str | None) -> dict:
 class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
     """A sandbox carries the inputs of the generators it stages, and no others.
 
-    Issue #1105. ``SCRIPT_INPUTS`` was one flat list, and ``_mirror_generators``
-    copied all of it beside whichever generators it was asked for, however
-    few. The oxide-safety CLI reads its own manifest alone, yet each of the
-    122 sandboxes of its 16 manifest-edit methods also copied the schematic
-    deck, its PDK switch deck and three other benches' manifests -- 610
-    copies of files that CLI never opens -- and a tree without the switch
-    deck failed all 122 at setup on the mirror's ``FileNotFoundError``,
-    before the CLI ran: #1095 took the sibling scripts out of those
-    sandboxes and left their inputs in. ``SCRIPT_INPUTS`` now names each
-    registered generator under its own entry, with the inputs it reads --
-    ``SCRIPTS`` is those entries' keys (#1171) -- and the mirror stages
-    those of the generators it names, a path two of them share once. That
-    a generator does run on its declared inputs alone is the byte
-    comparison's, which launches each one in such a sandbox; the
-    attribution generator, which no registry lists, has the three it
-    shares with the PEX generator staged by ``_mirror_attribution``.
+    ``SCRIPT_INPUTS`` names each registered generator under its own entry,
+    with the inputs it reads -- ``SCRIPTS`` is those entries' keys -- and
+    ``_mirror_generators`` stages those of the generators it names, a path
+    two of them share once. So a sandbox holds only files its generators
+    open: the oxide-safety CLI reads its own manifest alone, and a file a
+    sibling reads, missing from the tree, fails no case at setup on the
+    mirror's ``FileNotFoundError``, before the CLI ran. That a generator
+    does run on its declared inputs alone is the byte comparison's, which
+    launches each one in such a sandbox; the attribution generator, which no
+    registry lists, has the three it shares with the PEX generator staged by
+    ``_mirror_attribution``.
     """
 
     #: The oxide-safety CLI, and the one file outside the harness it reads.
@@ -1009,16 +900,14 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     The byte comparison the module docstring exists for: each generator in
     ``SCRIPTS`` runs alone in a sandbox and must write exactly the
     ``request-*.json`` files ``git ls-files`` tracks in its own directory,
-    each byte for byte (issue #441 widened it from the item-5 generator to
-    all of them). The owned set is read off the index rather than typed out
-    beside ``SCRIPTS`` (issue #718): a request a generator writes but
-    nobody commits fails, so does a committed request its generator no
-    longer writes, and so does a ``request-*.json`` tracked under ``sim/``
-    beside no registered generator. ``GENERATED_BODIES`` names the circuit
-    bodies a generator renders, pinned the same way (issue #1057). The PEX
-    generator's sandbox holds no item-5 CLI (issue #783): the schematic
-    request builder and PEX probe filter it once imported by path are
-    ``harness/klt_drive.py``'s (issue #778).
+    each byte for byte. The owned set is read off the index rather than
+    typed out beside ``SCRIPTS``: a request a generator writes but nobody
+    commits fails, so does a committed request its generator no longer
+    writes, and so does a ``request-*.json`` tracked under ``sim/`` beside
+    no registered generator. ``GENERATED_BODIES`` names the circuit bodies
+    a generator renders, pinned the same way. The PEX generator's sandbox
+    holds no item-5 CLI: the schematic request builder and PEX probe filter
+    it needs are ``harness/klt_drive.py``'s.
 
     The other two tests read the committed tree alone, against typed-out
     axes and the schematic manifest's bounds.
@@ -1131,17 +1020,16 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         """The nine committed requests carry their manifest's bounds, the
         two ratified exceptions aside.
 
-        Which nine is the index's (``_tracked_requests``, issue #1116) -- the
-        selection the byte-for-byte test holds their generator to -- so an
-        untracked scratch copy beside a committed one is no request here.
-        Each is still read as it stands in the working tree.
+        Which nine is the index's (``_tracked_requests``) -- the selection
+        the byte-for-byte test holds their generator to -- so an untracked
+        scratch copy beside a committed one is no request here. Each is
+        still read as it stands in the working tree.
 
-        Read off the committed tree alone. The edit that once ran here --
-        the source-current floor tightened at both tiers under an added
-        ceiling -- runs through
-        ``DriveRequestsFollowTheManifestUvloProbes``'s combined sandbox since
-        #932, which holds the nine regenerated requests to these committed
-        documents under it.
+        Read off the committed tree alone. The manifest edit -- the
+        source-current floor tightened at both tiers under an added ceiling
+        -- runs through ``DriveRequestsFollowTheManifestUvloProbes``'s
+        combined sandbox, which holds the nine regenerated requests to
+        these committed documents under it.
         """
         manifest = CORE_KLT.parent / "testbench" / "tb.json"
         checks = json.loads(manifest.read_text())["checks"]
@@ -1184,22 +1072,21 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
     """The UVLO requests still score what ``run_uvlo_trip.py`` scores.
 
     ``uvlo-trip-verification/klt/gen_requests.py``'s bounds are the ones
-    ``../run_uvlo_trip.py`` grades against. Since issue #727 both import the
-    three scored bounds from ``harness/uvlo_limits.py`` instead of each
-    re-typing them (``klt`` wants plain numbers in ``limits`` and in the
-    ``.meas`` strings, which is why the generator derives its ``{"min",
-    "max"}`` dicts from the shared tuples rather than serializing them).
-    Before that they were two sets of literals that agreed only because this
-    class compared them. It stays as the byte-side half of the check -- read
-    off the committed requests, which are what the sign-off grader actually
-    sees -- while ``UvloGradingLimitsHaveOneDefinition`` follows an edit to the
-    shared module through the runner's verdicts and both generators' limits.
+    ``../run_uvlo_trip.py`` grades against. Both import the three scored
+    bounds from ``harness/uvlo_limits.py`` rather than each re-typing them
+    (``klt`` wants plain numbers in ``limits`` and in the ``.meas`` strings,
+    which is why the generator derives its ``{"min", "max"}`` dicts from the
+    shared tuples rather than serializing them). This class is the byte-side
+    half of the check -- read off the committed requests, which are what the
+    sign-off grader actually sees -- while
+    ``UvloGradingLimitsHaveOneDefinition`` follows an edit to the shared
+    module through the runner's verdicts and both generators' limits.
 
-    ``uvlo-reference-study/klt/gen_startup_requests.py`` (issue #556) grades the
-    DR-0024 startup grid against the same ratified falling-trip floor, lockout
-    level and OUT-low proxy; since issues #624 and #750 it imports them from
-    the harness modules the trip request is built from rather than re-typing
-    them, and its ramp and hold requests are read here the same way.
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` grades the DR-0024
+    startup grid against the same ratified falling-trip floor, lockout level
+    and OUT-low proxy; it imports them from the harness modules the trip
+    request is built from rather than re-typing them, and its ramp and hold
+    requests are read here the same way.
     """
 
     @classmethod
@@ -1295,38 +1182,27 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
 class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
     """The runner's verdicts and both generators' limits read one definition.
 
-    Issue #727: ``run_uvlo_trip.py`` and ``klt/gen_requests.py`` each carried
-    a literal copy of DR-0001's scored bounds and agreed only because
-    ``UvloRequestsRestateTheHarnessScript`` compared the committed request
-    bytes with the runner's constants -- a check that fires after the two
-    sources have already diverged. Both now import ``harness/uvlo_limits.py``.
-    That class stays as the byte-side half; this one holds every use site to
+    ``run_uvlo_trip.py`` and ``klt/gen_requests.py`` both import
+    ``harness/uvlo_limits.py``. A literal copy of DR-0001's scored bounds in
+    each would agree only because ``UvloRequestsRestateTheHarnessScript``
+    compared the committed request bytes with the runner's constants -- a
+    check that fires after the two sources have already diverged. That class
+    stays as the byte-side half; this one holds every use site to
     the shared module from what it grades: the standalone runner's three
     per-corner verdicts, the trip limits both generators' requests carry
-    (``harness/klt_uvlo.py``'s, the shared trip builder both bind since issue
-    #750), the sign-off response maximum and the reference study's release
-    floor.
+    (``harness/klt_uvlo.py``'s, the shared trip builder both bind), the
+    sign-off response maximum and the reference study's release floor.
 
-    Issue #835 retired the two structural checks the class opened with, on
-    the operator's ruling: that the runner's names *are* the shared module's
-    objects, and that no entry point's source re-types a bound -- a scan over
-    how ``klt_uvlo.py``'s ``FALLING_LIMITS`` / ``RISING_LIMITS`` and the
-    study's ``RELEASE_FLOOR_V`` are spelled. Annotating the derived mapping
-    failed the scan while emitting identical requests, and a bound copied into
-    a ``dict()`` call written across several lines passed it. As #796 and #812
-    did for the transient arguments and the measurement levels, the one
-    behavioural test that replaces them edits the shared limits and reads the
-    verdicts and the requests back -- the committed limits read off the same
-    use sites first, so the ratified figures stay held -- and is the one check
+    The one behavioural test edits the shared limits and reads the verdicts
+    and the requests back -- the committed limits read off the same use
+    sites first, so the ratified figures stay held -- and is the one check
     that can tell a limit *read* off the harness from a stale copy that agrees
     with it today.
 
-    Issue #1055: the deck ``_response_deck`` stages said ``<500ns`` from a
-    literal of its own while the runner graded the corner against
-    ``RESPONSE_MAX_S``, so a ratified change moved the record's target
-    paragraph and left the deck stating the old limit. The comment reads the
-    shared limit now; ``test_the_response_deck_target_follows_the_shared_limit``
-    makes the same edit and reads the rendered deck back.
+    ``test_the_response_deck_target_follows_the_shared_limit`` makes the same
+    edit and reads the rendered deck's ``<500ns`` target back: the deck
+    comment reads the shared limit, so a ratified change moves the record's
+    target paragraph and the deck statement together.
     """
 
     # The generated JSON must reflect a change to both ends of each trip window
@@ -1492,25 +1368,18 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
 class SyntheticUvloRecord(unittest.TestCase):
     """The shared fixture of the classes that render the standalone UVLO record.
 
-    Issue #896. ``UvloRecordStatesThisRunsVerdict`` (#662) and
-    ``UvloDecksAndRecordReuseTheHarnessReltol`` (#736) each built the same
-    fifteen nominal results and the same record metadata -- ID, stamp, PDK
-    and simulator -- and the target classes read the DR-0001 paragraph off
-    the runner's private renderer rather than the record, so dropping the
-    line that inserts the paragraph into ``build_record``'s results section
-    left every test green. ``_render`` is ``build_record`` over ``script``'s
-    whole grid of passing synthetic corners (3.6 V falling / 3.9 V rising /
-    0.3 V hysteresis / 150 ns), ``rising_v_by_corner`` replacing the rising
-    voltage at the corners it names; ``_targets_paragraph`` reads the DR-0001
-    Decision 4/5 targets back off the rendered body, the copy a reader sees,
-    and requires them exactly once. A fixture, not a test: no ``test_*``
-    method is defined here.
-
-    Issue #1026: ``_sites`` moved up here from
-    ``UvloStimulusWaveformsHaveOneDefinition`` (#975), the OUT load having
-    joined the stimulus waveforms as a setting both decks and the record
-    state. It renders the hysteresis deck, the response deck and the record
-    over the committed DUT.
+    ``_render`` is ``build_record`` over ``script``'s whole grid of passing
+    synthetic corners (3.6 V falling / 3.9 V rising / 0.3 V hysteresis /
+    150 ns), ``rising_v_by_corner`` replacing the rising voltage at the
+    corners it names; ``_targets_paragraph`` reads the DR-0001 Decision 4/5
+    targets back off the rendered body, the copy a reader sees, and
+    requires them exactly once. The record tests read the paragraph off the
+    record ``build_record`` renders, never the runner's private renderer: a
+    dropped line that inserts the paragraph into ``build_record``'s results
+    section must fail them. ``_sites`` renders the hysteresis deck, the
+    response deck and the record over the committed DUT -- the three places
+    that state a setting both decks and the record share. A fixture, not a
+    test: no ``test_*`` method is defined here.
     """
 
     RECORD_ID = "20260102-030405-abcdef0"
@@ -1577,30 +1446,25 @@ class SyntheticUvloRecord(unittest.TestCase):
 class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
     """The runner prose and KLT response trigger read one ``FALLING_TYP``.
 
-    Issue #809: ``run_uvlo_trip.py`` defined ``FALLING_TYP = 3.6`` for
-    ``DR0001_TARGETS_PROSE`` and ``uvlo-trip-verification/klt/gen_requests.py``
-    repeated ``RESPONSE_TRIG_V = 3.6`` for ``request-response.json``'s
-    ``.meas`` trigger. Moving ``FALLING_TYP`` into ``harness/uvlo_limits.py``
-    gives the ratified DR-0001 Decision 4 typical falling trip one definition
-    while keeping the documented response-extraction distinction: the
-    standalone runner times from each corner's own measured falling trip, and
-    KLT times from the fixed typical value.
+    ``run_uvlo_trip.py``'s ``DR0001_TARGETS_PROSE`` and
+    ``uvlo-trip-verification/klt/gen_requests.py``'s ``RESPONSE_TRIG_V`` for
+    ``request-response.json``'s ``.meas`` trigger both read ``FALLING_TYP``
+    from ``harness/uvlo_limits.py``: the ratified DR-0001 Decision 4 typical
+    falling trip has one definition, while the documented
+    response-extraction distinction stays -- the standalone runner times
+    from each corner's own measured falling trip, and KLT times from the
+    fixed typical value.
 
-    Verified by output rather than source shape (following #796): editing
-    ``harness/uvlo_limits.py``'s ``FALLING_TYP`` from 3.6 V to 3.7 V moves the
-    runner's target paragraph and ``request-response.json``'s trigger clause
-    alone, while the runner's ``extract_response`` and the other three UVLO
-    requests keep their committed results.
-
-    Issue #896: the runner's paragraph is read off the record
-    ``SyntheticUvloRecord`` renders under the edit, and the presence check
-    the class opened with is gone -- this mutation already requires the
-    committed phrase exactly once, the KLT one the committed trigger exactly
-    once.
-    Issue #1134: the sandbox run and its comparison are
-    ``_regenerate_under_edit``'s (#1067); what the test reads back off the
-    response document -- its one ``.meas`` trigger clause alone moved --
-    stays its own.
+    Verified by output rather than source shape: editing
+    ``harness/uvlo_limits.py``'s ``FALLING_TYP`` from 3.6 V to 3.7 V moves
+    the runner's target paragraph -- read off the record
+    ``SyntheticUvloRecord`` renders under the edit -- and
+    ``request-response.json``'s one ``.meas`` trigger clause alone, the
+    committed phrase and the committed trigger each required exactly once,
+    while the runner's ``extract_response`` and the other three UVLO
+    requests keep their committed results. The sandbox run and its
+    comparison are ``_regenerate_under_edit``'s; what the test reads back
+    off the response document stays its own.
     """
 
     PATCHED = 3.7
@@ -1672,38 +1536,24 @@ class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
 class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
     """The runner, the KLT generator and the study measure at the same levels.
 
-    Issue #744: ``run_uvlo_trip.py`` crossed ``lockout`` at its own
-    ``LOCKOUT_ABS_THRESHOLD_V = 1.5`` and read OUT against its own
-    ``OUT_LOW_PROXY_V = 0.5``; ``klt/gen_requests.py`` wrote its own
-    ``LOCKOUT_LEVEL_V = 1.5`` and ``OUT_LOW_V = 0.5`` into every ``.meas``
-    threshold and graded limit; and nothing compared the two pairs, so a
-    one-sided edit moved the crossing in one path and left the other on the
-    old definition -- and, through the generator's names (issue #624), split
-    the standalone sweep from both sets of requests. All now import
-    ``harness/uvlo_levels.py``, and this class holds them to it from what
-    they extract and emit, not from how their source is written.
+    ``run_uvlo_trip.py``'s lockout crossing and OUT-low proxy,
+    ``klt/gen_requests.py``'s ``.meas`` thresholds and graded limits, and the
+    study's startup measurement rows all read ``harness/uvlo_levels.py``.
+    This class holds them to it from what they extract and emit, not from
+    how their source is written: a one-sided edit would move the crossing in
+    one path and leave the other on the old definition -- and, through the
+    generator's names, split the standalone sweep from both sets of requests.
 
     The behavioural checks replace the shared module's levels (1.5 V -> 1.2 V,
     0.5 V -> 0.4 V), load the shared builder and the entry points on top of
     that, and check that the standalone extractors, the trip and response
-    requests and every startup measurement row that depends on the levels move
-    while the generator's own response trigger stays where it was.
-
-    Issue #750 moved the trip builder into ``harness/klt_uvlo.py``, which now
-    binds the lockout level for both KLT trip requests, so the KLT test
-    re-loads the shared builder on top of the patched module before the
-    generators that import it.
-
-    Issue #812 retired the two source-shape checks the class opened with, on
-    the operator's ruling: that the four modules expose ``LOCKOUT_LEVEL_V`` /
-    ``OUT_LOW_V`` as the shared module's own objects, and that no entry
-    point's source assigns those names. Assigning a level from the shared
-    module failed the scan while emitting identical requests, and reading the
-    levels through the module directly failed the attribute-identity check.
-    Extending the KLT behavioural test to the remaining startup rows
-    (slow-ramp assert and release, settled lockout, 5 V hold lockout, brownout
-    OUT and re-release, and graded dead-init) holds every threshold use site
-    to the one definition without constraining import style.
+    requests and every startup measurement row that depends on the levels --
+    slow-ramp assert and release, settled lockout, 5 V hold lockout, brownout
+    OUT and re-release, and graded dead-init -- move while the generator's
+    own response trigger stays where it was. The trip builder is
+    ``harness/klt_uvlo.py``'s and binds the lockout level for both KLT trip
+    requests, so the KLT test re-loads the shared builder on top of the
+    patched module before the generators that import it.
     """
 
     PATCHED = {"LOCKOUT_LEVEL_V": 1.2, "OUT_LOW_V": 0.4}
@@ -1935,44 +1785,17 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
 class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     """The runner and the KLT generators sweep the harness's own two axes.
 
-    Issue #745: ``run_uvlo_trip.py`` re-typed the five MOS ``.lib`` section
-    names and the three temperatures, and ``klt/gen_requests.py`` re-typed the
-    temperatures again -- with ``uvlo-reference-study/klt/gen_startup_requests.py``'s
-    default grid following the generator's ``TEMPS``. All of them agreed with
-    ``harness/corners.py`` only because nobody had yet edited one copy, and an
-    edit to either would have silently changed which corners the standalone
-    or the sign-off path exercised. Both entry points now read the axes off
-    the harness: the process axis as the MOS section of each corner in the
-    ordered ``mos`` set, the temperature axis as ``DEFAULT_TEMPERATURES_C``.
+    A re-typed axis agrees with ``harness/corners.py`` only until one copy
+    is edited, and an edit to one would silently change which corners the
+    standalone or the sign-off path exercised. Both entry points read
+    the axes off the harness: the process axis as the MOS section of each
+    corner in the ordered ``mos`` set, the temperature axis as
+    ``DEFAULT_TEMPERATURES_C``; the KLT side's one ``TEMPS`` is
+    ``harness/klt_uvlo.py``'s, the UVLO envelope both generators build on.
     This class pins the structure -- both entry points' axes equal the
     harness's, the runner hands exactly those to its campaign, and a harness
     axis edit reaches that campaign and every request both generators write
     -- while the committed-byte comparison still pins the rendered requests.
-    Since issue #750 the KLT side's one ``TEMPS`` is ``harness/klt_uvlo.py``'s,
-    the UVLO envelope both generators build on; the generators leave the axis
-    to it. Until #831 the last of those pins was a scan of the entry points'
-    source for an axis assignment that does not read the harness, which a
-    type annotation on the runner's ``TEMPS`` failed without moving a deck
-    or a request; it is now the behavioural check that edits the harness,
-    since #840 by appending both axis edits to the sandbox ``corners.py``
-    rather than matching the literal text of the definitions there, which a
-    change of quote style failed without moving a request.
-
-    Issue #842 retired the identity check the class opened with, on the
-    operator's ruling: that the runner's ``CORNERS`` / ``CORNER_SETS`` /
-    ``DEFAULT_TEMPERATURES_C`` and ``harness/klt_uvlo.py``'s
-    ``DEFAULT_TEMPERATURES_C`` be the shared module's own objects. Reaching
-    the same tables through the ``corners`` module reads the same axes and
-    emits identical requests yet failed the attribute-identity check. The
-    behavioural test now replaces the first MOS section of the sandbox's
-    ``tt`` bundle as well, and reads it back off the runner's campaign
-    arguments and the ``tt`` entry of every written request, which holds
-    every consumer to the one definition without constraining import style.
-
-    Issue #855 moved the startup ``base`` identity check the class kept to
-    ``UvloGeneratorsShareTheTripRequest``'s output check, on the operator's
-    ruling: the startup generator's ``base`` is held there by the marker
-    every request it writes carries, not by the object it binds.
     """
 
     # What every committed record and request was measured over: the order is
@@ -2021,9 +1844,9 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
         The driver puts the sandbox first on ``sys.path``, replaces
         ``campaign.run_device_main`` and calls the runner's ``main()``. It
         also points the runner's ``DUT`` at a scratch netlist inside the
-        sandbox: ``main()`` reads the DUT once before it hands the axes over
-        (#983), and the sandbox is ``sim/`` itself, so the path the runner
-        resolves from its own place lies outside it.
+        sandbox: ``main()`` reads the DUT once before it hands the axes over,
+        and the sandbox is ``sim/`` itself, so the path the runner resolves
+        from its own place lies outside it.
         """
         driver = """
 import importlib.util
@@ -2132,8 +1955,7 @@ print(json.dumps(
         At run time ``["typical", "ff", "ss", "fs", "sf"]`` and
         ``[-40.0, 27.0, 125.0]`` compare equal to the derived lists, so the
         checks above cannot tell a derived axis from a re-typed one that
-        happens to agree today -- the second source of truth issue #745
-        exists to remove. The sandbox harness gets both axes edited, its
+        happens to agree today. The sandbox harness gets both axes edited, its
         default temperatures replaced and its ordered ``mos`` set reversed,
         and its ``tt`` bundle's first MOS section replaced; the three
         consumers run out of that tree: the standalone runner with its
@@ -2141,13 +1963,13 @@ print(json.dumps(
         request is read back. The runner's process axis is the first section
         of each reversed bundle, so a runner handing over the whole bundle,
         another of its sections or the corner's *name* (``tt``, not
-        ``typical``) fails here -- and, since #842, so does one that takes
-        the order off the harness but the sections out of a private table of
-        the committed values: ``tt`` comes last in the reversed order, and
-        its section is the edited one only if read off the bundle. The study's
-        negative control names its ``tt`` / 27 C point explicitly, 27 C being
-        outside the edited axis, and keeps it; its ``tt`` entry carries the
-        edited section like every other request's.
+        ``typical``) fails here -- and so does one that takes the order off
+        the harness but the sections out of a private table of the committed
+        values: ``tt`` comes last in the reversed order, and its section is
+        the edited one only if read off the bundle. The study's negative
+        control names its ``tt`` / 27 C point explicitly, 27 C being outside
+        the edited axis, and keeps it; its ``tt`` entry carries the edited
+        section like every other request's.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
@@ -2211,15 +2033,12 @@ print(json.dumps(
 class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     """The two UVLO generators build on one trip builder and one grid.
 
-    Issue #750: ``uvlo-reference-study/klt/gen_startup_requests.py`` reached
-    the sign-off trip request by loading
-    ``uvlo-trip-verification/klt/gen_requests.py`` from its sibling
-    testbench's ``klt/`` by file path (issue #624), and re-implemented the
-    generator's default grid to add its own overrides to it -- so moving the
-    sign-off script, or changing what it imports at import time, broke study
-    regeneration, and this test's sandbox mirrored every script into every
-    tree to let it. Both builders now live in ``harness/klt_uvlo.py`` and
-    each generator imports it directly.
+    Both builders live in ``harness/klt_uvlo.py`` and each generator imports
+    it directly: a study generator that reached the sign-off trip request by
+    loading its sibling testbench's ``klt/gen_requests.py`` by file path, and
+    re-implemented the grid to add its own overrides to it, broke study
+    regeneration whenever the sign-off script moved or changed what it
+    imported at import time.
 
     The committed-byte comparison runs each generator from a sandbox holding
     the harness and its own script alone, which is what refuses a by-path
@@ -2230,46 +2049,21 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     sign-off requests. The study's own optional axes -- its process /
     temperature overrides and its initial conditions -- are read off the
     committed startup requests by
-    ``StartupDeadInitPairSharesOneRequestDefinition`` (issue #958), not off
-    a ``base()`` call built here to agree with one of them.
+    ``StartupDeadInitPairSharesOneRequestDefinition``, not off a ``base()``
+    call built here to agree with one of them.
 
-    Issue #855 retired the two structural tests the class opened with, on
-    the operator's ruling: that the builders the generators bind *are* the
-    shared module's own objects, and that neither generator's source define
-    a ``base`` or call ``process_entries``. A generator that imported the
-    harness by name and delegated through a forwarding function reproduced
-    every request byte yet failed the identity check, while a separately
-    named trip builder wrote the trip requests beside an unused ``trip``
-    import and passed both. The behavioural test now wraps ``base`` and
-    ``trip`` in each sandbox's copy of ``harness/klt_uvlo.py`` and reads the
-    markers off every request the two CLIs write, which holds each request
-    to the shared builders without constraining import style.
-
-    Issue #981, on the operator's ruling, took the supply-axis check off an
-    in-process comparison. It built the response and the two rail rows here
-    through the sign-off generator, loaded by path for it, and compared
-    ``_rendered`` to their committed bytes -- a second two-space formatter
-    beside ``harness/klt_request.py``'s writer, which the isolated CLI test
-    already holds to every committed request byte for byte -- and compared
-    the response request whole, so a supply axis added to it and to its
-    generator together passed. The check now reads the axis order, the
-    nominal and stretch points and Sec.3's limits off the two committed rail
-    requests and the absence of a supply axis off the committed trip and
-    response requests, and the class no longer loads the sign-off generator.
-
-    Issue #955, on the operator's ruling, took the study's trip comparison
-    off the in-process rendering too. It built the study's four trip requests
-    here -- three through ``harness.klt_uvlo.trip()``, the mc0 control through
-    the study generator's own ``trip_mc0()`` -- and compared ``_rendered`` to
-    their committed bytes: a second two-space formatter beside
+    The shared-builder check wraps ``base`` and ``trip`` in each sandbox's
+    copy of ``harness/klt_uvlo.py`` and reads the markers off every request
+    the two CLIs write, which holds each request to the shared builders
+    without constraining import style: an identity check on the bound
+    objects fails a generator that delegates through a forwarding function
+    and passes one that writes the trip requests beside an unused ``trip``
+    import. Every comparison reads the committed documents rather than an
+    in-process rendering -- a second two-space formatter beside
     ``harness/klt_request.py``'s writer, which the isolated CLI test already
-    holds to every committed request byte for byte, and for the control an
-    expectation read off the same wrapper that writes its fixture, so the
-    control's Monte Carlo settings moved in the wrapper and regenerated
-    passed. The comparison now reads the committed documents: the two
-    ``request-trip.json`` files byte for byte, and the bandgap, PDK-resistor
-    and control requests, parsed, against the sign-off request with the
-    differences each is allowed. The class loads no builder or generator.
+    holds to every committed request byte for byte -- so a generator and an
+    expectation built from the same wrapper cannot agree with each other.
+    The class loads no builder or generator.
     """
 
     # The two UVLO generators, relative to sim/, each run in a sandbox whose
@@ -2379,27 +2173,18 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         self,
     ) -> None:
         """The four ``request-*trip*.json`` beside the startup grid are the
-        sign-off trip request (issue #624), read off the committed documents:
-        the study's ``request-trip.json`` is the sign-off ``request-trip.json``
-        byte for byte; the bandgap and PDK-resistor requests, parsed, are that
-        request with their own ``netlist``; and the mc0 determinism control is
-        the PDK-resistor one under its 600 s capacity wait, the README's
+        sign-off trip request, read off the committed documents: the study's
+        ``request-trip.json`` is the sign-off ``request-trip.json`` byte for
+        byte; the bandgap and PDK-resistor requests, parsed, are that request
+        with their own ``netlist``; and the mc0 determinism control is the
+        PDK-resistor one under its 600 s capacity wait, the README's
         reproduce command's ``--wait-for-capacity 600``, with the Monte Carlo
         settings recorded for it -- the README's "Controls" and the committed
-        envelope's ``environment.monte_carlo`` (issue #555) -- typed here
-        rather than read off the generator's wrapper, so an edit to the
-        control and a regeneration cannot agree with each other. The parsed
-        comparisons distinguish JSON booleans from numbers at every depth
-        and accept equivalent numeric spellings such as 0 and 0.0.
-
-        Until #955 the study's four trip requests were built in this process
-        -- three through ``harness.klt_uvlo.trip()``, the control through the
-        study generator's ``trip_mc0()`` -- and compared through
-        ``_rendered`` to their committed bytes: a second two-space formatter
-        beside ``harness/klt_request.py``'s writer, which the isolated CLI
-        test already holds to every committed request byte for byte, and for
-        the control an expectation from the same wrapper that writes its
-        fixture.
+        envelope's ``environment.monte_carlo`` -- typed here rather than read
+        off the generator's wrapper, so an edit to the control and a
+        regeneration cannot agree with each other. The parsed comparisons
+        distinguish JSON booleans from numbers at every depth and accept
+        equivalent numeric spellings such as 0 and 0.0.
         """
         signoff_bytes = (UVLO_KLT / "request-trip.json").read_bytes()
         self.assertEqual(
@@ -2448,13 +2233,9 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         trip and response rows carry no supply axis.
 
         Read off the four committed sign-off requests, each as it stands in
-        the working tree. Until #981 the response and the two rail rows were
-        built in this process through the sign-off generator and compared
-        through ``_rendered`` to their committed bytes: a second two-space
-        formatter beside ``harness/klt_request.py``'s writer, which the
-        isolated CLI test already holds to every committed request byte for
-        byte, and a whole-document comparison that passed a supply axis added
-        to the response request and its generator together.
+        the working tree -- a whole-document comparison against an in-process
+        rendering would pass a supply axis added to the response request and
+        its generator together.
         """
         for name, points, limits in (
             ("request-rail-nominal.json", [4.5, 5.0, 5.5], {"min": 4.5, "max": 5.5}),
@@ -2474,30 +2255,26 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
 
 
 class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
-    """The drive-rail requests sweep the harness's own ``vdrv`` rail (issue #766).
+    """The drive-rail requests sweep the harness's own ``vdrv`` rail.
 
     ``test_the_supply_axis_still_rides_the_shared_envelope`` reads the supply
     axis off the two committed rail requests, and the byte comparison re-runs
     the generator -- neither can tell a generator that *reads* the rail
-    stimulus off ``harness/corners.py`` from one that restates it. Before
-    #766 the generator typed ``[4.5, 5.0, 5.5]`` and ``[6.0]`` out beside the
-    Sec.3 limits they are graded against, so a change to the harness's ``vdrv``
-    rail moved every #731 request that sweeps the drive rail and left the
-    item-5 assertion exercising its old voltages. The generator now takes the
-    named rail's nominal points through ``corners.supply_points`` and its
-    stretch values from ``extra_v``, so this edits the sandbox rail, regenerates,
-    and reads the stimulus back off the two rail requests -- with the limits
-    and the supply-free trip and response requests held where the committed
-    bytes have them -- and removes the stretch point to see generation refuse.
+    stimulus off ``harness/corners.py`` from one that restates it. The
+    generator takes the named rail's nominal points through
+    ``corners.supply_points`` and its stretch values from ``extra_v``, so
+    this edits the sandbox rail, regenerates, and reads the stimulus back off
+    the two rail requests -- with the limits and the supply-free trip and
+    response requests held where the committed bytes have them -- and
+    removes the stretch point to see generation refuse.
 
-    Issue #1137: the passing case's tree, launch, tracked-set check and byte
-    comparison of the supply-free requests are ``_regenerate_under_edit``'s
-    (#1067), with the by-name ``vdrv`` override (#856) as its edit; the
-    refusal case stages the generator alone through ``_stage_generator``
-    (#1086) and launches it for the unchecked exit. What each test reads
-    back -- the stimulus and the limits off the two rail documents, the
-    diagnostic, the empty listing -- stays the test's own, and the two runs
-    stay in sandboxes of their own.
+    The passing case's tree, launch, tracked-set check and byte comparison
+    of the supply-free requests are ``_regenerate_under_edit``'s, with
+    ``_override_vdrv`` as its edit; the refusal case stages the generator
+    alone through ``_stage_generator`` and launches it for the unchecked
+    exit. What each test reads back -- the stimulus and the limits off the
+    two rail documents, the diagnostic, the empty listing -- stays the
+    test's own, and the two runs stay in sandboxes of their own.
     """
 
     GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
@@ -2514,9 +2291,9 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         ``harness/corners.py`` carrying ``vdrv_fields``.
 
         The override is appended to the mirrored module, as
-        ``UvloTransientArgumentsHaveOneDefinition`` appends its step sizes
-        (#836): it rebuilds ``DEFAULT_RAILS`` with ``dataclasses.replace`` for
-        the rail named ``vdrv`` and every other rail as it stands, so the
+        ``UvloTransientArgumentsHaveOneDefinition`` appends its step sizes:
+        it rebuilds ``DEFAULT_RAILS`` with ``dataclasses.replace`` for the
+        rail named ``vdrv`` and every other rail as it stands, so the
         sandbox copy is edited without regard to how the module spells,
         formats or annotates the rail, and keeps the fields not named here.
         """
@@ -2584,67 +2361,49 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
 class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     """The standalone decks and the KLT requests run one ``tran`` command each.
 
-    Issue #768: ``run_uvlo_trip.py`` typed ``tran 10n 40u`` and ``tran 0.05n
-    2000n`` into the two control blocks it composes itself;
-    ``harness/klt_uvlo.py``'s trip builder typed the first again as the
-    ``analysis.args`` of the sign-off trip request and of the reference
-    study's four; and ``klt/gen_requests.py`` typed the second for its
-    response row. Nothing compared them -- the byte comparison below holds
-    the requests against their committed bytes and never sees a standalone
-    deck -- so a one-sided edit gave local verification and sign-off different
-    time resolutions or end times, and in the trip case split the standalone
-    sweep from five requests at once.
+    ``run_uvlo_trip.py``'s two control blocks, ``harness/klt_uvlo.py``'s
+    trip builder -- behind the sign-off trip request and the reference
+    study's four -- and ``klt/gen_requests.py``'s response row all read
+    ``harness/uvlo_transient.py``. The byte comparison holds the requests
+    against their committed bytes and never sees a standalone deck, so a
+    one-sided edit would give local verification and sign-off different time
+    resolutions or end times, and in the trip case split the standalone
+    sweep from five requests at once; this class holds the four places to
+    the shared module from what they render, not from how their source is
+    written.
 
-    All four places now read ``harness/uvlo_transient.py``, and this class
-    holds them to it from what they render, not from how their source is
-    written. The committed-output check is what stands today: each deck's one
-    ``tran`` line and the six requests that restate the two decks carry the
-    shared strings, and no other committed UVLO request does. The behavioural
-    half is what the bytes cannot show -- that each path reads its name at the
+    The committed-output check is what stands today: each deck's one ``tran``
+    line and the six requests that restate the two decks carry the shared
+    strings, and no other committed UVLO request does. The behavioural half
+    is what the bytes cannot show -- that each path reads its name at the
     point of use -- so it moves the shared step sizes (10 ns -> 12 ns,
     0.05 ns -> 0.08 ns) and reads the command back off both standalone decks
     and all twenty committed UVLO requests: the two decks and the six requests
     that restate them move in that one line or field and nowhere else, and the
-    twelve startup and two rail requests keep their bytes.
+    twelve startup and two rail requests keep their bytes. A comment quoting
+    the default command changes no deck or request, and a render site
+    hardcoded to today's value fails one of the two behavioural tests, which
+    do not care how a module imports or documents the command; the overrides
+    are appended to the sandbox copy rather than matched against the literal
+    text of the assignments, so a change of quote style moves nothing.
 
-    Issue #796 retired the source-shape checks the class opened with, on the
-    operator's ruling: that the entry points' names are the shared module's
-    own objects, and that no entry point's source types a ``tran`` argument.
-    A comment quoting the default command failed the second while changing no
-    deck or request, and a render site hardcoded to today's value already
-    fails one of the two behavioural tests, which do not care how a module
-    imports or documents the command.
+    The trip step and stop are the module's ``TRIP_STEP_S`` and
+    ``TRIP_STOP_S``, in seconds, and ``trip_tran_args`` is their one
+    rendering -- the step in nanoseconds, the stop the later of the shared
+    window and the ramp end a caller hands it -- read at the point of use, so
+    both entry points follow an edit of either number without the module's
+    source being re-run. The step edit moves the number and reads the command
+    back off both decks and all twenty requests as the formatter renders it;
+    a stop edit at 2500 ns moves only the low hold endpoint and the two
+    analysis stops of the response deck and request; the trip stop edit
+    moves the hysteresis deck and the trip request together; the ramp ending
+    before, at and after the stop is ``UvloStimulusWaveformsHaveOneDefinition``'s.
 
-    Issue #836 held the generator half's own edit of the shared module to
-    that ruling. It located each constant's literal assignment in the sandbox
-    copy and required it exactly once, so changing the trip constant's quotes
-    failed the generator regression before either generator ran, while no
-    deck or request moved. It now appends the two overrides to that copy and
-    reads the same twenty requests back.
-
-    Issue #993: the standalone low hold and both response analyses end at
-    ``RESPONSE_STOP_S``. Patching that number to 2500 ns after loading both
-    entry points checks that each reads the shared stop when rendering.
-
-    Issue #1006: the trip step and stop are numbers. ``TRIP_TRAN_ARGS`` was
-    one string, ``"10n 40u"``, which the runner split and decoded through its
-    own table of SPICE suffixes to tell whether its triangle outlasted the
-    shared stop. They are the module's ``TRIP_STEP_S`` and ``TRIP_STOP_S``
-    now, in seconds, and ``trip_tran_args`` is their one rendering -- the
-    step in nanoseconds, the stop the later of the shared window and the
-    ramp end a caller hands it -- read at the point of use, so both entry
-    points follow an edit of either number without the module's source being
-    re-run. The step edit moves the number and reads the command back off
-    both decks and all twenty requests as the formatter renders it; the stop
-    edit moves the hysteresis deck and the trip request together; the ramp
-    ending before, at and after the stop is
-    ``UvloStimulusWaveformsHaveOneDefinition``'s.
-    Issue #1134: the sandbox run and its comparison are
-    ``_regenerate_under_edit``'s (#1067). ``_regenerate`` hands it the two
-    appended steps and the requests of that directory which restate a deck;
-    what is read back off their documents -- ``analysis`` alone moved,
-    every other field as committed -- and the six-request count across the
-    two generators, each in a sandbox of its own, stay this class's.
+    ``_regenerate`` hands ``_regenerate_under_edit`` the two appended steps
+    and the requests of that directory which restate a deck; what is read
+    back off their documents -- ``analysis`` alone moved, every other field
+    as committed -- and the six-request count across the two generators,
+    each in a sandbox of its own, stay this class's.
     """
 
     # Move both step sizes in seconds and keep the default analysis stops.
@@ -2708,10 +2467,10 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         """What stands today: each deck's one ``tran`` line and the six
         requests that restate the two decks carry the shared commands -- the
         trip one ``10n 40u``, the formatter's rendering of the committed step
-        and stop -- no other committed UVLO request does, and (#993) the
-        response source card holds its low level to the stop that deck's
-        ``tran`` line names -- the shared stop in nanoseconds there, in
-        seconds on the card."""
+        and stop -- no other committed UVLO request does, and the response
+        source card holds its low level to the stop that deck's ``tran`` line
+        names -- the shared stop in nanoseconds there, in seconds on the
+        card."""
         shared = self._tran_args()
         self.assertEqual(shared, {"trip": "10n 40u", "response": "0.05n 2000n"})
         decks = self._decks()
@@ -2763,7 +2522,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 self.assertEqual(moved[tag], committed[tag].replace(line, f"tran {edited[key]}\n"))
 
     def test_a_shared_stop_edit_moves_the_response_deck_and_request_together(self) -> None:
-        """Issue #993: ``RESPONSE_STOP_S`` ends the source card and the ``tran``.
+        """``RESPONSE_STOP_S`` ends the source card and the ``tran``.
 
         At 2500 ns, only the low hold endpoint and the two analysis stops
         change. Compare both decks and the entire response request.
@@ -2794,8 +2553,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         self.assertEqual({**request, "analysis": committed_request["analysis"]}, committed_request)
 
     def test_a_shared_trip_stop_edit_moves_the_hysteresis_deck_and_trip_request(self) -> None:
-        """Issue #1006: ``TRIP_STOP_S`` ends the window of the hysteresis deck
-        and of every trip request.
+        """``TRIP_STOP_S`` ends the window of the hysteresis deck and of
+        every trip request.
 
         With the shared stop at 50 us, the standalone hysteresis deck is its
         committed rendering with the ``tran`` stop (``40u`` -> ``50u``) moved
@@ -2827,16 +2586,16 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         restate a deck.
 
         The two overrides are appended to the mirrored module, as
-        ``UvloTypicalFallingTripHasOneDefinition`` appends its ``FALLING_TYP``
-        (#809), so the sandbox copy is edited without regard to how the
-        module spells, annotates or quotes either assignment. The run and
-        its comparison are ``_regenerate_under_edit``'s (#1067) since
-        #1134: the launcher's one run is the edited one, it must write
-        exactly the requests tracked beside it, and every request that
-        restates no deck keeps its committed bytes -- an edit that reaches
-        one fails there, naming it. Each restating request is its committed
-        document but for ``analysis``, which says ``EDITED``; that check,
-        and the count this returns, stay here.
+        ``UvloTypicalFallingTripHasOneDefinition`` appends its ``FALLING_TYP``,
+        so the sandbox copy is edited without regard to how the module
+        spells, annotates or quotes either assignment. The run and its
+        comparison are ``_regenerate_under_edit``'s: the launcher's one run
+        is the edited one, it must write exactly the requests tracked beside
+        it, and every request that restates no deck keeps its committed
+        bytes -- an edit that reaches one fails there, naming it. Each
+        restating request is its committed document but for ``analysis``,
+        which says ``EDITED``; that check, and the count this returns, stay
+        here.
         """
         generator = f"{directory}/{script}"
 
@@ -2874,24 +2633,21 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 class UvloBuildersReturnFreshContainers(unittest.TestCase):
     """``harness/klt_uvlo.py``'s builders hand out containers of their own.
 
-    Issue #754: the module's docstring promises that every builder returns
-    freshly-built containers, "as ``envelope`` does", but ``base()`` put the
-    module-level ``TEMPS`` straight into ``corners`` -- a caller's ``temps``
-    and ``supply_v`` likewise -- while ``klt_request._request`` only
-    shallow-copies the mapping (``dict(corners)``). So every request built in
-    one process shared the one temperature-axis list, and an in-place edit to
-    one request's axis would have silently moved every other request's, and
+    The module's docstring promises that every builder returns
+    freshly-built containers, "as ``envelope`` does", but ``klt_request._request``
+    only shallow-copies the mapping (``dict(corners)``), so a builder that
+    put the module-level ``TEMPS`` straight into ``corners`` -- a caller's
+    ``temps`` and ``supply_v`` likewise -- would have every request built in
+    one process share the one temperature-axis list, and an in-place edit to
+    one request's axis would silently move every other request's, and
     ``klt_uvlo.TEMPS`` with it: both generators build their whole emitted set
-    in one ``main()``. ``trip()`` was careful by contrast
-    (``dict(FALLING_LIMITS)``), which is what made the sentence read as
-    intended behaviour rather than a known exception.
+    in one ``main()``.
 
-    Nothing mutated a request's ``corners``, and both generators reproduced
-    their committed bytes -- so the byte comparison could not see the alias,
-    and still cannot: the copy is behaviour-preserving for every current
-    caller (JSON renders a copied list identically). This class pins what
-    those bytes cannot show: no request's axis *is* the module's or the
-    caller's object, an in-place edit to one request reaches neither the
+    Nothing mutated a request's ``corners``, so the byte comparison could
+    not see the alias, and still cannot: the copy is behaviour-preserving for
+    every current caller (JSON renders a copied list identically). This class
+    pins what those bytes cannot show: no request's axis *is* the module's or
+    the caller's object, an in-place edit to one request reaches neither the
     module, the caller nor another request, and ``trip()``'s graded
     ``limits`` dicts stay per-request.
 
@@ -2980,14 +2736,14 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
 
     ``uvlo-reference-study/klt/gen_startup_requests.py`` builds the settled
     core-alive row (``nvref_settled``) and the below-window output checks
-    (``lockout_min``, ``out_max``) from one helper each (issue #737), and the
-    settled lockout average (``lockout_settled``) from one card that takes
-    the caller's grade (issue #999), so an edit to a shared expression or
-    its metadata reaches every stimulus that carries the row -- the graded
-    dead-init case and its MKICK-deleted negative control included, not just
-    the stuck-rail holds. The byte-for-byte pin above holds that only while
-    the committed bytes stand still; this reads the parity off the committed
-    requests, so it survives a deliberate re-pin.
+    (``lockout_min``, ``out_max``) from one helper each, and the settled
+    lockout average (``lockout_settled``) from one card that takes the
+    caller's grade, so an edit to a shared expression or its metadata
+    reaches every stimulus that carries the row -- the graded dead-init case
+    and its MKICK-deleted negative control included, not just the stuck-rail
+    holds. The byte-for-byte pin above holds that only while the committed
+    bytes stand still; this reads the parity off the committed requests, so
+    it survives a deliberate re-pin.
     """
 
     @classmethod
@@ -3034,10 +2790,10 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
     def test_the_settled_lockout_average_is_one_definition(self) -> None:
         """The five ramps and the 5 V dead-init case carry exactly one row
         each, the same card but for the window, and no other stimulus
-        carries it. The grade is asserted apart from the card (issue #999):
-        the ramps' reading is the released-state check -- one maximum limit
-        at the lockout level, on the ``uvlo`` row -- and the 5 V dead-init
-        reading carries neither, reported alone."""
+        carries it. The grade is asserted apart from the card: the ramps'
+        reading is the released-state check -- one maximum limit at the
+        lockout level, on the ``uvlo`` row -- and the 5 V dead-init reading
+        carries neither, reported alone."""
         rows = self._rows_named("lockout_settled")
         carrying = {request for request, found in rows.items() if found}
         self.assertEqual(carrying, STARTUP_LOCKOUT_SETTLED_REQUESTS)
@@ -3064,30 +2820,26 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
 class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
     """The 2 V dead-init case and its no-kick control are one request.
 
-    Issue #943: ``uvlo-reference-study/klt/gen_startup_requests.py`` built
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` builds
     ``request-startup-deadinit-2v0.json`` and its MKICK-deleted negative
-    control as two ``base()`` calls that each typed the same transient
-    (``tran 10n 200u``), the same graded measurements and the same initial
-    condition. The byte comparison above pins each request to its own
-    committed file, so an edit and a regeneration moved the case and left
-    the control on the old stimulus with every test green -- while the
-    README holds the control to the case's stimulus and checks. The pair is
-    ``deadinit_2v0()`` now: the three are stated once there, and each body
-    (and the control's single point) is passed in.
+    control as the pair ``deadinit_2v0()``: the transient, the graded
+    measurements and the initial condition are stated once there, and each
+    body -- the control's single point -- is passed in. The byte comparison
+    above pins each request to its own committed file, so a pair built from
+    two ``base()`` calls could be edited and regenerated to move the case
+    and leave the control on the old stimulus with every test green, while
+    the README holds the control to the case's stimulus and checks.
 
-    Two checks, on the pattern of #737's and #768's classes: the parity off
-    the committed pair, which survives a deliberate re-pin, and an edit of
-    the pair's shared step in a sandbox, which the bytes cannot show.
+    Two checks: the parity off the committed pair, which survives a
+    deliberate re-pin, and an edit of the pair's shared step in a sandbox,
+    which the bytes cannot show.
 
-    Issue #958 put the study's startup grid and initial-condition checks
-    here too, off the committed requests. #750's trip class had held them
-    against two synthetic ``base()`` calls, one of them compared with the
-    no-kick fixture -- parity and a single point this class already reads --
-    and the 5 V dead-init case was in neither: a generator that dropped its
-    ``initial_conditions`` and was regenerated moved the committed request
-    with every test green, because the byte comparison holds each request to
-    what its generator writes today. The slow ramp is read for the bare
-    default grid and each dead-init run for its exact payload.
+    The study's startup grid and initial-condition checks are read here too,
+    off the committed requests: a generator that dropped its
+    ``initial_conditions`` and was regenerated would move the committed
+    request with every test green, because the byte comparison holds each
+    request to what its generator writes today. The slow ramp is read for
+    the bare default grid and each dead-init run for its exact payload.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -3154,18 +2906,18 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
         and the control move in ``analysis`` alone, and the other fourteen
         requests keep their committed bytes.
 
-        Issue #987: the step is overridden alone. The pair's stop, which
-        ends its settled window as well as its transient, is the separate
+        The step is overridden alone. The pair's stop, which ends its
+        settled window as well as its transient, is the separate
         ``DEADINIT_2V0_TRAN_STOP`` and stays at 200 us, so the windows stay
         put while the step moves.
 
-        Issue #976: the override is installed above the script's entry-point
-        guard, so the sandbox launcher's one run is the edited one and every
-        request read back was written by it. Appended below the guard with a
-        second ``main()``, it ran after the normal entry point had already
+        The override is installed above the script's entry-point guard, so
+        the sandbox launcher's one run is the edited one and every request
+        read back was written by it: appended below the guard with a second
+        ``main()``, it would run after the normal entry point had already
         written all sixteen requests, and a request the edited run dropped
-        passed the file-set check and the byte comparison on the first run's
-        file."""
+        would pass the file-set check and the byte comparison on the first
+        run's file."""
         install_step = _install_above_entry_point(
             self.GENERATOR, f"{self.STEP} = {self.PATCHED!r}"
         )
@@ -3184,30 +2936,27 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
 class StartupRampsShareOneStop(unittest.TestCase):
     """The five power-on ramps state one stop.
 
-    Issue #972: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    each of the eight requests' stop time twice -- the five ramps' and the
-    three stuck-rail holds' -- as the transient's own stop (``tran 100n
-    240u``) and again as the end of the settled window its measurements
-    are taken over (``ramp_slow("220u", "240u")``) -- and the byte
-    comparison above holds each request to what its generator writes
-    today, so an edit and a regeneration moved the transient and left the
-    settled window on the old stop with every test green, while the plan
-    grades the settled state after the ramp or during the hold. The eight
-    are ``_ramp_or_hold()`` now: one ``to_s`` reaches both the transient
-    and the measurement builder.
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` builds the five
+    ramps and the three stuck-rail holds as ``_ramp_or_hold()``, where one
+    ``to_s`` reaches both the transient's stop and the end of the settled
+    window its measurements are taken over. The byte comparison above holds
+    each request to what its generator writes today, so a stop typed twice
+    -- ``tran 100n 240u`` and ``ramp_slow("220u", "240u")`` -- could be
+    edited and regenerated to move the transient and leave the settled
+    window on the old stop with every test green, while the plan grades the
+    settled state after the ramp or during the hold.
 
-    Two checks, on the pattern of #737's and #943's classes: the parity off
-    the committed requests, which survives a deliberate re-pin, and an edit
-    of the one stop in a sandbox, which the bytes cannot show. The committed
-    parity is read off the five ramps here, over ``STARTUP_RAMP_REQUESTS``;
-    the three holds' is ``StartupStuckRailHoldsShareOneTiming``'s (issue
-    #1002), which reads each hold's windowed rows ending where its
-    transient stops beside the step and start the three share (issue
-    #1108). The brownout (several observation windows) and the dead-init
-    runs (the 2 V pair's matched case and control, issue #943) keep their
+    Two checks: the parity off the committed requests, which survives a
+    deliberate re-pin, and an edit of the one stop in a sandbox, which the
+    bytes cannot show. The committed parity is read off the five ramps
+    here, over ``STARTUP_RAMP_REQUESTS``; the three holds' is
+    ``StartupStuckRailHoldsShareOneTiming``'s, which reads each hold's
+    windowed rows ending where its transient stops beside the step and
+    start the three share. The brownout (several observation windows) and
+    the dead-init runs (the 2 V pair's matched case and control) keep their
     own transients; their stops are tied to their windows by
-    ``StartupBrownoutSharesOneStop`` (issue #990) and
-    ``StartupDeadInitWindowEndpointsHaveOneDefinition`` (issue #987).
+    ``StartupBrownoutSharesOneStop`` and
+    ``StartupDeadInitWindowEndpointsHaveOneDefinition``.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -3237,13 +2986,13 @@ class StartupRampsShareOneStop(unittest.TestCase):
         nothing else in it does; the other fifteen requests keep their
         committed bytes.
 
-        Issue #980: the override is installed above the script's entry-point
-        guard, so the sandbox launcher's one run is the edited one and every
-        request read back was written by it. Appended below the guard with a
-        second ``main()``, it ran after the normal entry point had already
+        The override is installed above the script's entry-point guard, so
+        the sandbox launcher's one run is the edited one and every request
+        read back was written by it: appended below the guard with a second
+        ``main()``, it would run after the normal entry point had already
         written all sixteen requests, and a request the edited run dropped
-        passed the file-set check and the byte comparison on the first run's
-        file."""
+        would pass the file-set check and the byte comparison on the first
+        run's file."""
         stretch_stop = _install_above_entry_point(
             self.GENERATOR,
             f"_unstretched = {self.HELPER}"
@@ -3282,14 +3031,14 @@ class StartupRampsShareOneStop(unittest.TestCase):
 
 
 class StartupBrownoutSandbox(unittest.TestCase):
-    """The brown-out regressions' sandbox run (#986, #990), one definition
-    for the two classes that edit it.
+    """The brown-out regressions' sandbox run, one definition for the two
+    classes that edit it.
 
     ``GENERATOR`` and ``DIRECTORY`` name the startup generator and the
     directory whose tracked requests it must write; ``BROWNOUT`` is the one
     request of them the edits move. ``_regenerate_brownout`` takes a class's
-    edit and hands it to ``_regenerate_under_edit`` (#1067), which launches
-    the generator once under it and compares; it returns the generated and
+    edit and hands it to ``_regenerate_under_edit``, which launches the
+    generator once under it and compares; it returns the generated and
     the committed brown-out documents. Which edit a class applies, and what
     it reads back off the brown-out document, stay the class's own -- each
     edit in a sandbox of its own, so neither class's can stand in for the
@@ -3306,8 +3055,8 @@ class StartupBrownoutSandbox(unittest.TestCase):
         """The generator run once in a sandbox under ``edit``: the brown-out
         document it wrote and the committed one, as JSON.
 
-        The comparison is ``_regenerate_under_edit``'s (#1067): the launcher's
-        one run is the edited one, it must write exactly the requests tracked
+        The comparison is ``_regenerate_under_edit``'s: the launcher's one
+        run is the edited one, it must write exactly the requests tracked
         beside it, and every request but the brown-out keeps its committed
         bytes -- an edit that reaches another request fails there, naming it,
         whichever class's edit it was.
@@ -3321,25 +3070,23 @@ class StartupBrownoutSandbox(unittest.TestCase):
 class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
     """The brown-out's two hold readings look through one window.
 
-    Issue #986: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    the 1.5 V hold's observation window (``FROM=70u TO=105u``) into each of
-    ``brownout()``'s two hold cards -- the graded ``hold_out_max`` and the
-    report-only ``hold_lockout_min`` -- and the byte comparison above holds
-    the request to what its generator writes today, so an edit and a
-    regeneration moved one reading and left the other on the old window
-    with every test green, while the README presents the two together: the
-    lockout minimum sitting at the rail is why OUT is the graded
-    discriminator there. The window is one local of ``brownout()`` now, and
-    both cards read it.
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` types the 1.5 V
+    hold's observation window (``FROM=70u TO=105u``) once, as a local of
+    ``brownout()``, and both hold cards read it -- the graded ``hold_out_max``
+    and the report-only ``hold_lockout_min``, which the README presents
+    together: the lockout minimum sitting at the rail is why OUT is the
+    graded discriminator there. The byte comparison above holds the request
+    to what its generator writes today, so a window typed into each card
+    could be edited and regenerated to move one reading and leave the other
+    on the old window with every test green.
 
-    Two checks, on the pattern of #943's and #972's classes: the parity off
-    the committed request, which survives a deliberate re-pin, and the
-    issue's own edit in a sandbox, which the bytes cannot show. The
-    re-release crossing (``TD=110u``) and the post-ramp settled window are
-    the request's other two checks, with times of their own: #972 leaves
-    the brownout its own transient, and this class leaves them theirs.
-    The sandbox run is ``StartupBrownoutSandbox``'s since #1024; the edit
-    and what is read back off the document stay its own.
+    Two checks: the parity off the committed request, which survives a
+    deliberate re-pin, and the edit in a sandbox, which the bytes cannot
+    show. The re-release crossing (``TD=110u``) and the post-ramp settled
+    window are the request's other two checks, with times of their own, and
+    this class leaves them theirs. The sandbox run is
+    ``StartupBrownoutSandbox``'s; the edit and what is read back off the
+    document stay its own.
     """
 
     GRADED = "hold_out_max"
@@ -3369,13 +3116,12 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
         rows keep their committed bytes, nothing else in the request does;
         the other fifteen requests keep their committed bytes.
 
-        The window is a local of ``brownout()``, as the issue keeps it, so
-        there is no module name to rebind the way #943's and #972's edits
-        do: the edit is the issue's own, applied by value -- the first
-        ``TO=105u`` in the sandbox script, the shared definition's and the
-        only one, wherever the script states it and however it is quoted.
-        On the two typed cards that first one is the OUT card's, and the
-        lockout card stays at 105 us."""
+        The window is a local of ``brownout()``, so there is no module name
+        to rebind the way the step and stop edits do: the edit is applied by
+        value -- the first ``TO=105u`` in the sandbox script, the shared
+        definition's and the only one, wherever the script states it and
+        however it is quoted. On two typed cards that first one would be the
+        OUT card's, and the lockout card would stay at 105 us."""
         def shorten_hold(tmp: pathlib.Path) -> None:
             script = tmp / self.GENERATOR
             script.write_text(
@@ -3408,16 +3154,9 @@ class EditedDeadInitWindow(unittest.TestCase):
     """The shared setup of the class that edits a dead-init window endpoint
     and regenerates.
 
-    Issue #1003. ``StartupDeadInitRunsShareOneStop`` (#987) and
-    ``StartupDeadInitRunsShareOneSettledStart`` (#991) each staged the same
-    generator -- the mirror, the edit installed above the entry-point guard
-    (#976), the one launch and the written-file check against the tracked
-    set -- and compared the same sixteen request files: every request the
-    edit does not name byte for byte, and each one it names row by row. A
-    change to the staging or to the comparison had two places to move.
     ``_assert_window_edit`` stages and launches through
-    ``_regenerate_under_edit`` (#1067) and compares, naming the scenario and
-    the request in every assertion. Which runs an edit moves, and which
+    ``_regenerate_under_edit`` and compares, naming the scenario and the
+    request in every assertion. Which runs an edit moves, and which
     endpoint it moves them to, stay the class's own. A fixture, not a test:
     no ``test_*`` method is defined here.
     """
@@ -3434,16 +3173,16 @@ class EditedDeadInitWindow(unittest.TestCase):
         stop: str | None,
     ) -> None:
         """The generator run once in a sandbox with ``above_guard`` written
-        into the mirrored script above its entry-point guard (issue #976: the
-        sandbox launcher's one run is the edited one, and every request read
-        back was written by it). In each request of ``moved`` every windowed
-        row now starts at ``start`` and ends at ``stop`` where each is given
-        -- and, where ``stop`` is, the transient stops there too -- while
-        each endpoint the edit leaves alone and everything else in the
-        request keep their committed content. The run writes exactly the
-        requests git tracks beside the generator, and every other request
-        keeps its committed bytes, both by ``_regenerate_under_edit``
-        (#1067). ``scenario`` and the request are named in every assertion.
+        into the mirrored script above its entry-point guard, so the sandbox
+        launcher's one run is the edited one and every request read back was
+        written by it. In each request of ``moved`` every windowed row now
+        starts at ``start`` and ends at ``stop`` where each is given -- and,
+        where ``stop`` is, the transient stops there too -- while each
+        endpoint the edit leaves alone and everything else in the request
+        keep their committed content. The run writes exactly the requests git
+        tracks beside the generator, and every other request keeps its
+        committed bytes, both by ``_regenerate_under_edit``. ``scenario`` and
+        the request are named in every assertion.
         """
         install = _install_above_entry_point(self.GENERATOR, above_guard)
         documents = _regenerate_under_edit(
@@ -3502,29 +3241,26 @@ class EditedDeadInitWindow(unittest.TestCase):
 class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
     """The brown-out transient's stop is the end of its recovery window.
 
-    Issue #990: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    the brown-out request's stop time twice -- as the transient's own stop
-    (``tran 5n 180u``) and again inside ``brownout()``, which hard-coded
-    ``180u`` as the end of the post-ramp ``nvref_settled`` window -- and the
-    byte comparison above holds the request to what its generator writes
-    today, so a transient shortened and regenerated left the recovery check
+    ``uvlo-reference-study/klt/gen_startup_requests.py``'s ``brownout()``
+    takes the stop, and ``_brownout()`` hands the request's one ``to_s`` to
+    both the transient (``tran 5n 180u``) and the end of the post-ramp
+    ``nvref_settled`` window, as ``_ramp_or_hold()`` does the ramps and
+    holds and ``_deadinit()`` the dead-init runs. The byte comparison above
+    holds the request to what its generator writes today, so a stop typed
+    twice could be shortened and regenerated to leave the recovery check
     asking for samples past the end of the run with every test green, while
-    the plan grades the core alive again after the re-ramp. ``brownout()``
-    takes the stop now and ``_brownout()`` hands the request's one ``to_s``
-    to both, as ``_ramp_or_hold()`` does the ramps and holds (#972) and
-    ``_deadinit()`` the dead-init runs (#987).
+    the plan grades the core alive again after the re-ramp.
 
     The request's other windows are not the stop and must not follow it: the
-    two hold probes over the 1.5 V park (#986) and the re-release crossing
-    keep their fixed times, so this class reads the parity off the recovery
-    row alone rather than off every windowed row as #972's and #987's
+    two hold probes over the 1.5 V park and the re-release crossing keep
+    their fixed times, so this class reads the parity off the recovery row
+    alone rather than off every windowed row as the ramp and dead-init
     classes do.
 
-    On the pattern of those classes: the parity off the committed request,
-    which survives a deliberate re-pin, and an edit of the one stop in a
-    sandbox, which the bytes cannot show. The sandbox run is
-    ``StartupBrownoutSandbox``'s since #1024; the edit and what is read
-    back off the document stay its own.
+    The parity off the committed request, which survives a deliberate
+    re-pin, and an edit of the one stop in a sandbox, which the bytes cannot
+    show. The sandbox run is ``StartupBrownoutSandbox``'s; the edit and what
+    is read back off the document stay its own.
     """
 
     HELPER = "_brownout"
@@ -3558,13 +3294,13 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
         probes and the re-release crossing keep their rows, and the other
         fifteen requests keep their bytes.
 
-        Issue #976: the override is installed above the script's entry-point
-        guard, so the sandbox launcher's one run is the edited one and every
-        request read back was written by it. Appended below the guard with a
-        second ``main()``, it ran after the normal entry point had already
+        The override is installed above the script's entry-point guard, so
+        the sandbox launcher's one run is the edited one and every request
+        read back was written by it: appended below the guard with a second
+        ``main()``, it would run after the normal entry point had already
         written all sixteen requests, and a request the edited run dropped
-        passed the file-set check and the byte comparison on the first run's
-        file."""
+        would pass the file-set check and the byte comparison on the first
+        run's file."""
         shorten_stop = _install_above_entry_point(
             self.GENERATOR,
             f"_unshortened = {self.HELPER}"
@@ -3605,35 +3341,24 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
     """Every settled row of every dead-init run is the one start to its own
     transient's stop.
 
-    Issue #987: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    each dead-init run's stop time twice -- as the transient's own stop (the
-    2 V pair's ``DEADINIT_2V0_TRAN_STOP``, issue #943, and the 5 V case's
-    ``tran 10n 200u``) and again inside ``deadinit()``, which hard-coded
-    ``200u`` as the end of the core-alive window, the pair's below-window
-    checks and the 5 V case's report-only lockout row -- and the byte
-    comparison above holds each request to what its generator writes today,
-    so a transient shortened and regenerated left the settled windows asking
-    for samples past the end of the run with every test green. ``deadinit()``
-    takes the stop now and ``_deadinit()`` hands each run's one ``to_s`` to
-    both, as ``_ramp_or_hold()`` does the ramps and holds (#972): the pair
-    shares its stop, the 5 V case keeps its own.
+    ``uvlo-reference-study/klt/gen_startup_requests.py``'s ``deadinit()``
+    takes the run's stop, and ``_deadinit()`` hands each run's one ``to_s``
+    to both -- the pair shares its stop (``DEADINIT_2V0_TRAN_STOP``), the
+    5 V case keeps its own (``tran 10n 200u``). The 150 us start of the
+    settled window is the one ``DEADINIT_SETTLED_START``, read by every
+    windowed row ``deadinit()`` builds: the core-alive average, the pair's
+    below-window checks and the 5 V case's report-only lockout row. The
+    byte comparison above holds each request to what its generator writes
+    today, so a stop or a start typed twice could be edited and regenerated
+    to leave the settled windows asking for samples past the end of the run,
+    or reading different portions of the settling trace, with every test
+    green.
 
-    Issue #991: the same generator typed the 150 us start of the dead-init
-    settled window three times inside ``deadinit()`` -- as the core-alive
-    average's ``FROM=``, as the 2 V pair's below-window checks' and as the 5
-    V case's report-only lockout row's -- and the same byte comparison let
-    an edit to one copy and a regeneration leave the rows of a request
-    reading different portions of the settling trace with every test green.
-    The start is the one ``DEADINIT_SETTLED_START`` now, read by every
-    windowed row ``deadinit()`` builds.
-
-    On the pattern of #972's class, and on the ``EditedDeadInitWindow``
-    fixture since #1003: the parity off the committed requests, which
-    survives a deliberate re-pin, and an edit of each of the three
-    endpoints -- the shared start, the pair's shared stop and the 5 V
-    case's own -- each in a sandbox of its own, which the bytes cannot
-    show. The brownout's windows (#986, #990) are another stimulus's and
-    are not read here.
+    The parity off the committed requests, which survives a deliberate
+    re-pin, and an edit of each of the three endpoints -- the shared start,
+    the pair's shared stop and the 5 V case's own -- each in a sandbox of
+    its own, which the bytes cannot show. The brownout's windows are another
+    stimulus's and are not read here.
     """
 
     CASE = "request-startup-deadinit-2v0.json"
@@ -3732,12 +3457,12 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
         its stop being its own. In each run that moves nothing else changes,
         and every other request keeps its committed bytes.
 
-        Issue #976: each edit is installed above the script's entry-point
-        guard, so the sandbox launcher's one run is the edited one and every
-        request read back was written by it. The scenario and the request
-        are named in every assertion, so a regression that pins one
-        endpoint of one request to its original value fails naming the
-        scenario that sought it and the request that kept it."""
+        Each edit is installed above the script's entry-point guard, so the
+        sandbox launcher's one run is the edited one and every request read
+        back was written by it. The scenario and the request are named in
+        every assertion, so a regression that pins one endpoint of one
+        request to its original value fails naming the scenario that sought
+        it and the request that kept it."""
         for scenario, above_guard, moved, start, stop in self.SCENARIOS:
             with self.subTest(scenario=scenario):
                 self._assert_window_edit(scenario, above_guard, moved, start, stop)
@@ -3746,25 +3471,23 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
 class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
     """The three stuck-rail holds state one timing.
 
-    Issue #1002: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    the 10 ns step, the 120 us settled-window start and the 220 us stop into
-    each of the three stuck-rail call sites -- the 2 V and 3 V holds, which
-    grade the below-window checks, and the 5 V hold, which grades the
-    released state -- and the byte comparison above holds each request to
-    what its generator writes today, so a timing edit to one and a
-    regeneration left the other two reporting a different slice of the same
-    hold protocol with every test green. All three DUT bodies park at 20 us
-    and carry the rail to 220 us: one timing. The three are ``_hold()`` now,
-    ``_ramp_or_hold()`` (#972) over the one ``HOLD_TRAN_STEP``,
-    ``HOLD_SETTLED_START`` and ``HOLD_TRAN_STOP``.
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` builds the three
+    stuck-rail holds -- the 2 V and 3 V holds, which grade the below-window
+    checks, and the 5 V hold, which grades the released state -- as
+    ``_hold()``, ``_ramp_or_hold()`` over the one ``HOLD_TRAN_STEP``,
+    ``HOLD_SETTLED_START`` and ``HOLD_TRAN_STOP``: all three DUT bodies park
+    at 20 us and carry the rail to 220 us. The byte comparison above holds
+    each request to what its generator writes today, so a timing typed into
+    each call site could be edited and regenerated to leave the other two
+    reporting a different slice of the same hold protocol with every test
+    green.
 
-    On the pattern of #987's and #991's classes: the parity off the committed
-    requests, which survives a deliberate re-pin, and an edit of each shared
-    value in a sandbox, which the bytes cannot show. The five ramps reach
-    ``_ramp_or_hold()`` with timings of their own (#972), as the brownout
-    (#986) and the dead-init runs (#987, #991) keep theirs. Since #1108 this
-    is the one class reading the holds' committed window endpoints;
-    ``StartupRampsShareOneStop`` reads the five ramps'.
+    The parity off the committed requests, which survives a deliberate
+    re-pin, and an edit of each shared value in a sandbox, which the bytes
+    cannot show. This is the one class reading the holds' committed window
+    endpoints; ``StartupRampsShareOneStop`` reads the five ramps', which
+    reach ``_ramp_or_hold()`` with timings of their own, as the brownout and
+    the dead-init runs keep theirs.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -3803,8 +3526,8 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         """The committed request as the generator writes it once the shared
         ``edited`` value reads ``patched``: the step moves the transient
         alone, the stop moves the transient and every windowed row's ``TO=``
-        with it (#972), the start moves every windowed row's ``FROM=``
-        alone. Each row keeps its name, unit and limits."""
+        with it, the start moves every windowed row's ``FROM=`` alone. Each
+        row keeps its name, unit and limits."""
         step, stop = before["analysis"]["args"].split()
         start = end = None
         if edited == self.STEP:
@@ -3849,29 +3572,22 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
 class StartupMeasurementsCarryOneName(unittest.TestCase):
     """Each startup measurement's row name is its own SPICE label.
 
-    Issue #1007: ``uvlo-reference-study/klt/gen_startup_requests.py``'s
-    ``_meas()`` took a row's name twice -- as the JSON ``name`` and again,
-    typed by each of its twelve call sites, at the head of the SPICE string
-    (``.meas tran t_alive WHEN ...``) -- and the byte comparison above holds
-    each request to what its generator writes today, so a name edited at
-    the one argument and a regeneration left the row's ``name`` disagreeing
-    with its ``.meas`` label with every test green. The helper writes the
-    ``.meas tran <name>`` prefix from the row's own name now, and each call
-    site passes the rest of the line. Since #1016 it is
-    ``harness/klt_request.measurement``, which the trip and response rows
-    build on too (``UvloTripAndResponseMeasurementsCarryOneName``).
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` builds every row
+    on ``harness/klt_request.measurement``, which the trip and response
+    rows build on too (``UvloTripAndResponseMeasurementsCarryOneName``):
+    the helper writes the ``.meas tran <name>`` prefix from the row's own
+    name, and each call site passes the rest of the line. The byte
+    comparison above holds each request to what its generator writes today,
+    so a row's name typed twice -- as the JSON ``name`` and again at the
+    head of the SPICE string -- could be edited at the one argument and
+    regenerated to leave the row's ``name`` disagreeing with its ``.meas``
+    label with every test green.
 
-    On the pattern of #943's and #972's classes: the parity off the
-    committed requests, which survives a deliberate re-pin, and the issue's
-    own edit in a sandbox, which the bytes cannot show.
-
-    Issue #1043. The sandbox run was this class's own -- the generator once
-    with the ``t_alive`` row's name edited, the four requests carrying it
-    read back and the other twelve compared in a loop -- and is
-    ``UvloTripAndResponseMeasurementsCarryOneName``'s now, which applies
-    that edit beside the falling-trip rename in the study generator's one
-    sandbox: the two name disjoint requests. The committed-file check stays
-    here.
+    The parity off the committed requests, which survives a deliberate
+    re-pin, and the edit in a sandbox, which the bytes cannot show -- run by
+    ``UvloTripAndResponseMeasurementsCarryOneName``, which applies the
+    ``t_alive`` rename beside the falling-trip rename in the study
+    generator's one sandbox: the two name disjoint requests.
     """
 
     def test_every_row_is_labelled_by_its_own_name(self) -> None:
@@ -3897,28 +3613,25 @@ class StartupMeasurementsCarryOneName(unittest.TestCase):
 class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
     """The slow ramps' release and the brown-out's re-release are one card.
 
-    Issue #1013: ``uvlo-reference-study/klt/gen_startup_requests.py`` typed
-    the graded release crossing twice -- ``ramp_slow()``'s ``release_v`` for
-    the two slow ramps and ``brownout()``'s ``rerelease_v`` for the re-ramp,
-    the same ``FIND v(VDD_DRV) WHEN v(lockout)=<level>`` card with the same
-    unit, ``uvlo`` spec row and release floor, the re-release alone gated to
-    start after the 1.5 V hold -- and the byte comparison above holds each
-    request to what its generator writes today, so an edit to one copy and a
-    regeneration left the other grading a different crossing with every test
-    green, while the plan (README "Gate 3", item 1) grades the one release
-    level on every power-on ramp and re-ramp alike. Both rows are
-    ``_release_crossing()`` now: the card and its grade are stated once, each
-    caller passing its own row name and the brown-out its time gate.
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` states the graded
+    release crossing once, in ``_release_crossing()``: the same ``FIND
+    v(VDD_DRV) WHEN v(lockout)=<level>`` card with the same unit, ``uvlo``
+    spec row and release floor for ``ramp_slow()``'s two slow ramps and
+    ``brownout()``'s re-ramp, each caller passing its own row name and the
+    brown-out its time gate, the re-release alone starting after the 1.5 V
+    hold. The byte comparison above holds each request to what its
+    generator writes today, so a crossing typed twice could be edited in
+    one copy and regenerated to leave the other grading a different crossing
+    with every test green, while the plan (README "Gate 3", item 1) grades
+    the one release level on every power-on ramp and re-ramp alike.
 
-    On the pattern of #986's and #1007's classes: the parity off the
-    committed requests, which survives a deliberate re-pin, and the issue's
-    own edit in a sandbox, which the bytes cannot show. The slow ramps'
-    report-only ``assert_v`` crossing bounds the pre-assert interval and
-    stays ``ramp_slow()``'s own row; the fast ramps grade the settled end
-    state instead and carry no release row. The sandbox run and its
-    comparison are ``_regenerate_under_edit``'s (#1067) since #1115; what
-    the test reads back off the three documents the edit moves stays its
-    own.
+    The parity off the committed requests, which survives a deliberate
+    re-pin, and the edit in a sandbox, which the bytes cannot show. The slow
+    ramps' report-only ``assert_v`` crossing bounds the pre-assert interval
+    and stays ``ramp_slow()``'s own row; the fast ramps grade the settled
+    end state instead and carry no release row. The sandbox run and its
+    comparison are ``_regenerate_under_edit``'s; what the test reads back
+    off the three documents the edit moves stays its own.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -4029,11 +3742,11 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
         the other thirteen requests keep their committed bytes.
 
         The edge is typed inside the shared builder, so there is no module
-        name to rebind the way #943's and #972's edits do: the edit is the
-        issue's own, applied by value -- the first ``FALL=1`` in the sandbox
-        script, the shared definition's and the only one. On the two typed
-        cards that first one is the slow ramp's, and the brown-out's
-        re-release stays on the first crossing."""
+        name to rebind the way the step and stop edits do: the edit is
+        applied by value -- the first ``FALL=1`` in the sandbox script, the
+        shared definition's and the only one. On two typed cards that first
+        one would be the slow ramp's, and the brown-out's re-release would
+        stay on the first crossing."""
 
         occurrences = []
 
@@ -4078,42 +3791,31 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
 class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     """Each UVLO trip and response measurement's row name is its own SPICE label.
 
-    Issue #1016: ``harness/klt_uvlo.py``'s trip builder typed each of its
-    rows' names twice -- as the JSON ``name`` and again at the head of the
-    SPICE string -- and typed both trip names a third time as the operands
-    of the hysteresis row, ``PARAM='rising_trip_v-falling_trip_v'``; the
-    sign-off generator's response row did the same. The byte comparison
-    above holds each request to what its generator writes today, and the
-    classes that read a trip or response row read it by its JSON name, so
-    a ``.meas`` label or a hysteresis operand edited apart from that name,
-    regenerated and committed, left a request whose rows no longer answered
-    to their own names with every test green; the issue's own edit -- the
-    falling-trip name changed at the one argument -- let both CLIs exit and
-    kept the label and the operand on the old name, and #1007's class read
-    the twelve startup requests alone. The startup helper is
-    ``harness/klt_request.measurement`` now, the trip and response rows are
-    built on it, and the trip builder's two names are module constants the
-    hysteresis expression reads too.
+    ``harness/klt_uvlo.py``'s trip builder and the sign-off generator's
+    response row are built on ``harness/klt_request.measurement``, so each
+    row's ``.meas`` label is written from its JSON name, and the trip
+    builder's two names are module constants the hysteresis expression
+    reads too. The byte comparison above holds each request to what its
+    generator writes today, and the classes that read a trip or response
+    row read it by its JSON name, so a ``.meas`` label or a hysteresis
+    operand typed apart from that name could be edited, regenerated and
+    committed to leave a request whose rows no longer answer to their own
+    names with every test green: the falling-trip name changed at the one
+    argument would let both CLIs exit and keep the label and the operand on
+    the old name.
 
-    On the pattern of #1007's class: the parity off the committed requests,
-    which survives a deliberate re-pin, and the issue's own edit in a
-    sandbox, which the bytes cannot show.
+    The parity off the committed requests, which survives a deliberate
+    re-pin, and the edit in a sandbox, which the bytes cannot show.
 
-    Issue #1043, on the operator's ruling: the measurement renames run once
-    per generator. The trip rename took a sandbox of its own under each
-    generator, and the ``t_alive`` row's rename -- #1007's class's own --
-    and the response row's one more each: four launches, each staging the
-    harness and traversing its generated files apart from the others, though
-    within a generator the two edits name disjoint requests. The study
-    generator takes the ``t_alive`` rename beside the trip rename now, and
-    the sign-off generator the response row's beside it: two launches, each
-    ``_regenerate_under_edit``'s (#1067) -- the one traversal, every request
-    the two edits do not name held to its committed bytes and each one they
-    name returned as documents for the assertions here. Given up is the
-    proof, per edit, that it leaves the other edit's requests
-    byte-identical. The committed-file check is as it was, and so is
-    ``StartupMeasurementsCarryOneName``'s, whose sandbox run is this
-    class's now.
+    The measurement renames run once per generator: the study generator
+    takes the ``t_alive`` rename beside the trip rename, and the sign-off
+    generator the response row's beside it -- two launches, each
+    ``_regenerate_under_edit``'s, every request the two edits do not name
+    held to its committed bytes and each one they name returned as
+    documents for the assertions here. Within a generator the two edits name
+    disjoint requests; the proof, per edit, that it leaves the other edit's
+    requests byte-identical is given up. ``StartupMeasurementsCarryOneName``'s
+    committed-file check stays its own; its sandbox run is this class's.
     """
 
     SIGNOFF = "uvlo-trip-verification/klt"
@@ -4189,12 +3891,11 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         it changes; the other eight requests keep their committed bytes.
 
         The ``t_alive`` name is an argument of ``_t_alive()``, so there is
-        no module name to rebind the way #943's and #972's edits do: that
-        edit is #1007's own, applied by value -- the name's one quoted
-        literal in the sandbox script. On the two typed copies it moves the
-        JSON name alone, and the SPICE label stays ``t_alive``. The two
-        edits name disjoint requests, so every request shows one rename
-        alone."""
+        no module name to rebind the way the step and stop edits do: that
+        edit is applied by value -- the name's one quoted literal in the
+        sandbox script. On two typed copies it would move the JSON name
+        alone, and the SPICE label would stay ``t_alive``. The two edits
+        name disjoint requests, so every request shows one rename alone."""
 
         def rename_both(tmp: pathlib.Path) -> None:
             self._rename_startup_row(tmp)
@@ -4311,9 +4012,9 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         self.assertEqual({**after, "measurements": before["measurements"]}, before)
 
     def _rename_falling_trip(self, tmp: pathlib.Path) -> None:
-        """The edit, appended to the sandbox's ``harness/klt_uvlo.py`` as
-        #836's and #840's edits are to their copies: the builder reads the
-        name off its module when it runs."""
+        """The edit, appended to the sandbox's ``harness/klt_uvlo.py`` the
+        way the transient-argument and sweep-axis edits are to their copies:
+        the builder reads the name off its module when it runs."""
         module = tmp / "harness" / "klt_uvlo.py"
         module.write_text(module.read_text() + f"\nFALLING_TRIP_NAME = {self.PATCHED!r}\n")
 
@@ -4329,10 +4030,9 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         )
 
     def _rename_startup_row(self, tmp: pathlib.Path) -> None:
-        """#1007's edit, as ``StartupMeasurementsCarryOneName`` applied it:
-        the name is an argument of ``_t_alive()``, so there is no module
-        name to rebind -- by value, the name's one quoted literal in the
-        sandbox's study script."""
+        """The ``t_alive`` rename: the name is an argument of ``_t_alive()``,
+        so there is no module name to rebind -- by value, the name's one
+        quoted literal in the sandbox's study script."""
         script = tmp / self.STARTUP_GENERATOR
         script.write_text(
             script.read_text().replace(
@@ -4344,24 +4044,22 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
 class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
     """Each startup request is filed under the name its own deck gives it.
 
-    Issue #1034: ``uvlo-reference-study/klt/gen_startup_requests.py``'s
-    ``main()`` typed each case's identifier twice per startup request -- as
-    the key of its ``reqs`` dict (``"request-startup-hold-3v0.json"``) and
-    again as the deck the request runs (``"body-startup-hold-3v0.spice"``)
-    -- and the byte comparison above holds each request to what its
-    generator writes today, so the 3 V hold pointed at the 2 V deck and
-    regenerated left ``request-startup-hold-3v0.json`` on the 2 V stimulus
-    with every test green, while the README's replay command names all
-    twelve files and the study reports the two decks as separate rows: the
-    batch would have run the 2 V stimulus twice and omitted the 3 V one.
-    Each of the twelve names its deck once now, and the file is the case
-    name of the request's own ``netlist``, so a request cannot keep a name
-    its deck does not give it. The four trip requests keep their explicit
-    names: the mc0 control shares the #555 candidate's deck by design.
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` names each of the
+    twelve startup decks once, and the file is the case name of the
+    request's own ``netlist``, so a request cannot keep a name its deck does
+    not give it. The byte comparison above holds each request to what its
+    generator writes today, so a case's identifier typed twice per request
+    -- as the key of its ``reqs`` dict and again as the deck the request
+    runs -- could have the 3 V hold point at the 2 V deck and, regenerated,
+    leave ``request-startup-hold-3v0.json`` on the 2 V stimulus with every
+    test green, while the README's replay command names all twelve files and
+    the study reports the two decks as separate rows: the batch would have
+    run the 2 V stimulus twice and omitted the 3 V one. The four trip
+    requests keep their explicit names: the mc0 control shares the
+    PDK-resistor candidate's deck by design.
 
-    On the pattern of #1002's and #1007's classes: the parity off the
-    committed requests, which survives a deliberate re-pin, and the issue's
-    own substitution in a sandbox, which the bytes cannot show.
+    The parity off the committed requests, which survives a deliberate
+    re-pin, and the substitution in a sandbox, which the bytes cannot show.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -4446,33 +4144,27 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
     """The DR-0001 figures in a UVLO record come from the script's own block.
 
-    Issue #454: ``run_uvlo_trip.py``'s ``# decision record 0001 Decision 4/5
-    targets.`` block is the named home for DR-0001's ratified numbers, but the
-    paragraph that opens each record's results section carried its own
-    hand-typed copy of ``3.6V`` / ``3.9V`` / ``300mV`` / ``500ns``. The verdict
-    logic reads the constants and the evidence record quoted the literals, so an
-    amendment to DR-0001 could move the grading without moving the prose that
-    *states* what was graded -- and the prose is the copy that becomes
-    append-only evidence.
+    ``run_uvlo_trip.py``'s ``# decision record 0001 Decision 4/5 targets.``
+    block is the named home for DR-0001's ratified numbers, but the
+    paragraph that opens each record's results section is the copy that
+    becomes append-only evidence: a hand-typed copy of ``3.6V`` / ``3.9V`` /
+    ``300mV`` / ``500ns`` in it would let an amendment to DR-0001 move the
+    grading without moving the prose that *states* what was graded.
 
-    The paragraph is now rendered from those constants
-    (``_dr0001_targets_prose()``, the function ``build_record`` calls), and the
-    byte comparison is the check that the rendering equals, byte for byte, what
-    the committed record already says. That equality is the whole test the
+    The paragraph is rendered from those constants (``_dr0001_targets_prose()``,
+    the function ``build_record`` calls), and the byte comparison is the
+    check that the rendering equals, byte for byte, what the committed
+    record already says. That equality is the whole test the
     issue asks for: wiring the constants up must not reword cited evidence by
     so much as a character.
 
-    Issue #829: the class's other check used to read the paragraph's *source*
-    for a re-typed figure, locating the assignment by its literal text -- so an
-    ordinary type annotation failed CI while the rendered paragraph, pinned
-    below, was unchanged. It now edits each target on the runner and renders
-    again, the way #796 and #812 replaced their source scans.
-
-    Issue #896: both checks read the paragraph off the record
-    ``SyntheticUvloRecord`` renders -- through ``_targets_paragraph``, which
-    requires it exactly once -- rather than off the private renderer, so a
-    ``build_record`` that stops inserting the paragraph into its results
-    section fails here; every test had stayed green with that line deleted.
+    The class's other check edits each target on the runner and renders
+    again -- read off the record ``SyntheticUvloRecord`` renders, through
+    ``_targets_paragraph``, which requires it exactly once -- rather than
+    reading the paragraph's source for a re-typed figure, which an ordinary
+    type annotation would fail while the rendered paragraph is unchanged;
+    and rather than off the private renderer, which a ``build_record`` that
+    stops inserting the paragraph into its results section would satisfy.
 
     Pinned against the **newest** committed record rather than all of them: if
     DR-0001 is ever amended, the constants change, a fresh run supersedes, and
@@ -4484,10 +4176,10 @@ class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
     def _newest_record() -> pathlib.Path:
         """The newest record git tracks under ``records/``, as a working-tree path.
 
-        Issue #1097: taken off the index (``_tracked_files``) rather than
-        globbed off the working directory, so a draft record a fresh local
-        sweep drops untracked beside the committed one is not a fixture; one
-        staged is, and is what this returns. Record filenames are
+        Taken off the index (``_tracked_files``) rather than globbed off the
+        working directory, so a draft record a fresh local sweep drops
+        untracked beside the committed one is not a fixture; one staged is,
+        and is what this returns. Record filenames are
         ``<UTC stamp>-<sha>.md``, so lexicographic order is chronological
         order (sim/README.md's record-ID convention).
         """
@@ -4517,14 +4209,12 @@ class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
 
         Guards the direction the byte comparison cannot: an edit that re-typed
         ``3.9V`` back into the paragraph would still equal the committed record
-        today, and would still be the second source of truth issue #454 exists
-        to remove. So each target is changed on the runner and the paragraph
-        rendered again: the change must move every phrase stating that figure
-        -- the response limit is stated twice -- and nothing else. Checked by
-        output, as #796 and #812 did for the transient arguments and the
-        measurement levels: the paragraph's source is never read, so the
-        renderer may carry an annotation or any other spelling that renders the
-        same text.
+        today, and would still be a second source of truth. So each target is
+        changed on the runner and the paragraph rendered again: the change
+        must move every phrase stating that figure -- the response limit is
+        stated twice -- and nothing else. Checked by output: the paragraph's
+        source is never read, so the renderer may carry an annotation or any
+        other spelling that renders the same text.
 
         Each phrase is derived from the runner's value, so the test follows a
         later ratified amendment without an edit. The typical falling trip is
@@ -4589,23 +4279,21 @@ class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
 class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
     """The UVLO trip record's closing verdict is computed from this run's rows.
 
-    Issue #662: ``run_uvlo_trip.py``'s ``build_record`` ended every record with
-    the original campaign's interpretation -- a "Finding" paragraph naming a
-    slow/cold false-trip risk, and an ``Overall`` line deferring to decision
-    record 0018 for "the honest disposition of the failing corners" -- whether
-    the run had measured 4/15 or 15/15 passing corners. A record whose fifteen
-    corners all passed still announced a finding its own table did not contain.
+    A ``build_record`` that ended every record with the original campaign's
+    interpretation -- a "Finding" paragraph naming a slow/cold false-trip
+    risk, and an ``Overall`` line deferring to decision record 0018 for "the
+    honest disposition of the failing corners" -- whether the run had
+    measured 4/15 or 15/15 passing corners would let a record whose fifteen
+    corners all passed still announce a finding its own table did not
+    contain.
 
     That interpretation is decision record 0018's, about record
-    ``20260826-013053-6299c36``; the generator now only cites it as history and
-    states the status and count it computed. The two renders are the ones the
-    issue names: every corner at 3.6 V falling / 3.9 V rising / 0.3 V
-    hysteresis / 150 ns, then the same with only the slow/cold (``ss_-40c``)
-    rising voltage raised to the original campaign's 5.115 V.
-
-    Issue #896: both renders come off ``SyntheticUvloRecord``, whose
-    ``rising_v_by_corner`` is that slow/cold override; the passing grid and
-    record metadata are the ones the tolerance and target classes render too.
+    ``20260826-013053-6299c36``; the generator only cites it as history and
+    states the status and count it computed. The two renders are every corner
+    at 3.6 V falling / 3.9 V rising / 0.3 V hysteresis / 150 ns, then the same
+    with only the slow/cold (``ss_-40c``) rising voltage raised to the
+    original campaign's 5.115 V -- both off ``SyntheticUvloRecord``, whose
+    ``rising_v_by_corner`` is that slow/cold override.
     """
 
     ANALYSIS = "spec/decision-records/0018-uvlo-comparator-pvt-measurement.md"
@@ -4688,32 +4376,26 @@ class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
 class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
     """The UVLO trip decks and their record run and disclose one ``reltol``.
 
-    Issue #736: ``run_uvlo_trip.py`` stages two transient decks per corner
-    (hysteresis, response) through ``_run_corner``, which applied the
-    harness-wide transient tolerance convention (issue #156) as a re-typed
-    ``.options reltol=1e-4``, while ``build_record`` disclosed the same value
-    and the ``harness default`` wording as their own literals. The script
-    bypasses ``runner.compose_deck`` -- and has no ``tb.json`` deck for
-    ``effective_reltol`` to consult -- so a change to
-    ``runner.DEFAULT_TRAN_RELTOL`` would have left these measurements on the
-    old setting, and updating only the deck would have left the record
-    describing a setting that did not run.
+    ``run_uvlo_trip.py`` stages two transient decks per corner (hysteresis,
+    response) through ``_run_corner``, and ``build_record`` discloses the
+    tolerance. Both read ``runner.DEFAULT_TRAN_RELTOL`` and
+    ``runner.RELTOL_SOURCE_DEFAULT`` at call time: the script bypasses
+    ``runner.compose_deck`` and has no ``tb.json`` deck for ``effective_reltol``
+    to consult, so a re-typed ``.options reltol=1e-4`` would leave these
+    measurements on the old setting after a change to
+    ``runner.DEFAULT_TRAN_RELTOL``, and updating only the deck would leave the
+    record describing a setting that did not run.
 
-    Both places now read ``runner.DEFAULT_TRAN_RELTOL`` and
-    ``runner.RELTOL_SOURCE_DEFAULT`` at call time. The equality check is
-    against the **newest committed record**, as
+    The equality check is against the **newest committed record**, as
     ``UvloRecordProseRendersTheRatifiedTargets`` does: wiring the constants
     up must not reword cited, append-only evidence by so much as a character.
+    The record is ``SyntheticUvloRecord``'s, rendered over the passing grid
+    the verdict and target classes use.
 
-    Issue #896: the record is ``SyntheticUvloRecord``'s, rendered over the
-    passing grid the verdict and target classes use; the class had kept its
-    own copy of the results and record metadata.
-
-    Issue #907: the decks' option cards are collected as whole lines and
-    compared against the one literal the script writes (issue #936) -- no
-    card parsing. The first matcher had accepted every line mentioning
-    ``reltol``, so a comment documenting the default failed both decks over
-    prose; a comment line can never equal the card.
+    The decks' option cards are collected as whole lines and compared against
+    the one literal the script writes -- no card parsing: a comment
+    documenting the default, or a line merely mentioning ``reltol``, can never
+    equal the card.
     """
 
     LINE_PREFIX = "  - Transient tolerance: reltol="
@@ -4820,7 +4502,7 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
             )
 
     def test_the_card_is_counted_as_a_whole_stripped_line(self) -> None:
-        """Issue #907/#936: only a line equal to the card counts.
+        """Only a line equal to the card counts.
 
         Prose mentioning ``reltol`` and unrelated option cards neither count
         nor hide a missing or duplicated tolerance card.
@@ -4848,44 +4530,32 @@ class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
 class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
     """The standalone UVLO decks and their record state one set of waveforms.
 
-    Issue #975: ``_hysteresis_deck`` typed ``6`` / ``20u`` / ``40u`` into its
-    PWL card and ``0V -> 6V over 20us`` into the comment above it, and
-    ``build_record`` re-typed the same ramp twice more -- the triangle in its
-    extraction-method line and ``0V -> 6V`` in its corner-matrix supply line
-    -- so changing the stimulus took a separate prose edit per copy to keep
-    the record true. The response edge was already derived from
-    ``STEP_EDGE_END_S`` minus ``STEP_EDGE_START_S`` in the deck comment, but
-    the record said ``a fast (1ns)`` outright: moving the step endpoint from
-    501 ns to 502 ns gave a 2 ns edge in the deck and a record that still said
+    The triangle's peak and per-edge duration are ``RAMP_PEAK_V`` and
+    ``RAMP_EDGE_S``, read by the ``_hysteresis_deck`` PWL card, the comment
+    above it and every line of ``build_record`` that states them, and the
+    record's response edge is derived from the same two timestamps as the
+    deck comment -- a figure typed per copy would take a separate prose edit
+    per copy to keep the record true, and a step endpoint moved from 501 ns
+    to 502 ns would give a 2 ns edge in the deck and a record that still said
     1 ns.
 
-    The triangle's peak and per-edge duration are now ``RAMP_PEAK_V`` and
-    ``RAMP_EDGE_S``, read by every line that states them, and the record's
-    response edge is derived from the same two timestamps as the deck comment.
     What stands today: the default decks are pinned as literals (no committed
     artifact holds a standalone deck), and the record's extraction-method and
-    supply lines render byte for byte as the newest committed record -- today
-    ``20260826-013053-6299c36.md``, its lines 5 and 10 -- states them. The
-    behavioural half is what those bytes cannot show: each of the four
-    stimulus settings is changed on the runner and both decks and the record
-    are rendered again. Every phrase stating that setting's figure moves, and
-    nothing else in the three renderings does.
-
-    Issue #993: the response hold's end is not a setting of the runner's.
-    ``_response_deck`` typed ``2000e-9`` a second time beside the shared
-    ``tran`` stop, so the two ``2000 ns`` agreed only because nobody had yet
-    edited one. The endpoint is ``harness/uvlo_transient.py``'s
-    ``RESPONSE_STOP_S`` now -- the number that module also formats into
-    ``tran`` arguments -- and ``_phrases`` reads it from there. The edit
-    of that stop, with the ``tran`` line and the response request that move
-    with it, is ``UvloTransientArgumentsHaveOneDefinition``'s; the four
-    settings here stay the runner's own.
-
-    Issue #1006: the hysteresis deck's ``tran`` line is the shared
+    supply lines render byte for byte as the newest committed record states
+    them. The behavioural half is what those bytes cannot show: each of the
+    four stimulus settings is changed on the runner and both decks and the
+    record are rendered again. Every phrase stating that setting's figure
+    moves, and nothing else in the three renderings does. The response
+    hold's end is not a setting of the runner's: it is
+    ``harness/uvlo_transient.py``'s ``RESPONSE_STOP_S``, the number that
+    module also formats into ``tran`` arguments, and ``_phrases`` reads it
+    from there; the edit of that stop is
+    ``UvloTransientArgumentsHaveOneDefinition``'s, and the four settings here
+    stay the runner's own. The hysteresis deck's ``tran`` line is the shared
     formatter's -- ``uvlo_transient.trip_tran_args`` given the triangle's
     end -- so its stop is the shared stop (``TRIP_STOP_S``) or the ramp's
     end, whichever is later, and ``_phrases`` reads the shared step and stop
-    for that line. A ramp ending before, at and after the stop is read off
+    for that line; a ramp ending before, at and after the stop is read off
     the deck at the committed step and stop and at an edited pair.
     """
 
@@ -5016,11 +4686,11 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
                     )
 
     def test_ramp_extends_only_the_shared_stop_it_outlasts(self) -> None:
-        """Issue #1006: the runner hands the shared formatter its triangle's
-        end, and the formatter keeps the shared stop for a ramp ending before
-        it or at it and moves the stop alone for one that outlasts it -- at
-        the committed 10 ns / 40 us, and with the shared step and stop edited
-        to 12 ns / 50 us."""
+        """The runner hands the shared formatter its triangle's end, and the
+        formatter keeps the shared stop for a ramp ending before it or at it
+        and moves the stop alone for one that outlasts it -- at the committed
+        10 ns / 40 us, and with the shared step and stop edited to 12 ns /
+        50 us."""
         for step_s, stop_s, cases in (
             (10e-9, 40e-6, ((10e-6, "10n 40u"), (20e-6, "10n 40u"), (30e-6, "10n 60u"))),
             (
@@ -5040,21 +4710,17 @@ class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
 class UvloOutLoadHasOneDefinition(SyntheticUvloRecord):
     """The standalone UVLO decks and their record state one OUT load.
 
-    Issue #1026: ``_deck`` typed ``100k`` / ``6f`` into its ``rpu`` and
-    ``cload`` cards while ``build_record`` typed both again into the
-    extraction-method line -- ``a weak (100k) pull-up plus a small (6fF)
-    load capacitance`` -- so editing the deck moved the load the run used and
-    left the append-only record describing the old one: the reporting
-    problem #975 fixed for the supply waveform, at the OUT boundary
-    condition.
+    ``OUT_PULLUP`` / ``OUT_LOAD_CAP``, spelled as their ``rpu`` and ``cload``
+    cards state them, are read by the deck and by ``build_record``'s
+    extraction-method line alike: a value typed into each would let editing
+    the deck move the load the run used and leave the append-only record
+    describing the old one.
 
-    Both values are now ``OUT_PULLUP`` / ``OUT_LOAD_CAP``, spelled as their
-    cards state them and read by the deck and the record alike. What stands:
-    the boundary-condition block each deck stages -- its comment and the two
-    cards in order -- is pinned as a literal, once and directly before the
-    DUT, in both decks (no committed artifact holds a standalone deck), and
-    the record's extraction-method line renders byte for byte as the newest
-    committed record states it -- the comparison
+    What stands: the boundary-condition block each deck stages -- its comment
+    and the two cards in order -- is pinned as a literal, once and directly
+    before the DUT, in both decks (no committed artifact holds a standalone
+    deck), and the record's extraction-method line renders byte for byte as
+    the newest committed record states it -- the comparison
     ``UvloStimulusWaveformsHaveOneDefinition`` already makes for that line.
     The behavioural half is what those bytes cannot show: each value is
     changed on the runner and both decks and the record are rendered again.
@@ -5062,12 +4728,9 @@ class UvloOutLoadHasOneDefinition(SyntheticUvloRecord):
     record -- the other value's card and phrase stay -- and nothing else in
     the three renderings does.
 
-    Issue #1080: each default deck's layout -- the load block, the DUT once
-    and the ``.control`` block, contiguous in that order -- is read off one
-    rendering of that deck, against the whole load-block literal. The
-    placement half used to be ``UvloDecksAreRenderedFromOneDutRead``'s own
-    test, which re-typed the ``cload`` card, so a changed capacitance was
-    two expectation edits.
+    Each default deck's layout -- the load block, the DUT once and the
+    ``.control`` block, contiguous in that order -- is read off one rendering
+    of that deck, against the whole load-block literal.
     """
 
     LOAD_BLOCK = (
@@ -5135,11 +4798,11 @@ class UvloOutLoadHasOneDefinition(SyntheticUvloRecord):
 class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):
     """The standalone UVLO decks are rendered from a DUT text handed to them.
 
-    Issue #983: ``_deck`` read ``design/netlist/uvlo.spice`` itself, so every
-    render was a fresh read of the live file -- once per leg, 30 times a
-    sweep -- and the campaign copied the same live file into the record's
-    snapshot after the grid. ``_deck`` now splices the ``dut`` text it is
-    given, and ``main`` captures that text once, before the first corner.
+    ``_deck`` splices the ``dut`` text it is given, and ``main`` captures
+    that text once, before the first corner, rather than each render reading
+    ``design/netlist/uvlo.spice`` itself -- once per leg, 30 times a sweep --
+    and the campaign copying the live file into the record's snapshot after
+    the grid.
 
     What stands: ``_dut_text`` of the committed netlist's bytes is exactly
     what ``Path.read_text`` made of them, so the body each deck renders for
@@ -5148,9 +4811,9 @@ class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):
     DUT is that splice, so rendering from another DUT moves exactly it and
     nothing else. The DUT's place in the deck -- once, between the OUT
     boundary condition and the ``.control`` block -- is
-    ``UvloOutLoadHasOneDefinition``'s layout check (issue #1080). The
-    sweep-level consequence -- an edit after the first leg reaching neither
-    a deck nor the snapshot -- is ``UvloRunnerFreezesOneDutTests`` in
+    ``UvloOutLoadHasOneDefinition``'s layout check. The sweep-level
+    consequence -- an edit after the first leg reaching neither a deck nor
+    the snapshot -- is ``UvloRunnerFreezesOneDutTests`` in
     ``test_harness_campaign.py``.
     """
 
@@ -5193,30 +4856,26 @@ class UvloPrintOrderIsSharedWithTheLogParser(unittest.TestCase):
     """The standalone UVLO decks' ``print`` blocks and their parser share one
     definition of each block's vectors.
 
-    Issue #1015: ``_hysteresis_deck`` and ``_response_deck`` typed their three
-    ``print`` commands by hand while ``extract_hysteresis`` and
-    ``extract_response`` repeated the same three orders as whole
-    ``_merged_series`` lookup keys and then took the voltages they needed out
-    of each row by position (``r[1]``, ``r[3]``). Reordering a block for
-    diagnostics therefore took a matching lookup-key and index edit, and a
-    missed one reached the standalone campaign as a ``KeyError`` when it
-    extracted the live corner output.
-
-    Each block's vectors are now one tuple -- ``HYSTERESIS_RAMP_VECTORS``,
+    Each block's vectors are one tuple -- ``HYSTERESIS_RAMP_VECTORS``,
     ``HYSTERESIS_STATE_VECTORS``, ``RESPONSE_VECTORS`` -- and the deck renders
     its command from it while the parser derives the lookup header from the
     same tuple (ngspice's leading ``time`` column, then the vectors lowercased)
-    and reads the columns it needs by name through ``script_helpers.column``.
+    and reads the columns it needs by name through ``script_helpers.column``:
+    with ``print`` commands and ``_merged_series`` lookup keys typed by hand
+    and the voltages taken out of each row by position (``r[1]``, ``r[3]``),
+    reordering a block for diagnostics would take a matching lookup-key and
+    index edit, and a missed one would reach the standalone campaign as a
+    ``KeyError`` when it extracted the live corner output.
 
     What stands: the default decks still stage the print bytes they always
     did, and the committed evidence still parses -- across the fifteen
     committed corner logs the ``Index`` headers are exactly the three the
     tuples derive, and re-extracting each paginated log reproduces its row of
-    the newest committed record's table (today ``20260826-013053-6299c36.md``).
-    The behavioural half is what those bytes cannot show: with each tuple
-    reversed, each deck's print commands move and nothing else in the deck
-    does, and a log printed in the new order -- refused with a ``KeyError``
-    at the committed order -- measures exactly what the committed log does.
+    the newest committed record's table. The behavioural half is what those
+    bytes cannot show: with each tuple reversed, each deck's print commands
+    move and nothing else in the deck does, and a log printed in the new order
+    -- refused with a ``KeyError`` at the committed order -- measures exactly
+    what the committed log does.
     """
 
     PRINTS = {
@@ -5384,7 +5043,7 @@ class UvloPrintOrderIsSharedWithTheLogParser(unittest.TestCase):
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
-    """The post-layout drive requests carry their tb.json checks (issue #560).
+    """The post-layout drive requests carry their tb.json checks.
 
     Every applicable min and max of each facet's ``testbench/tb.json`` must
     appear as a request limit at the tier-appropriate bound, the 45 nominal
@@ -5396,10 +5055,10 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     the PEX test above pins the schematic policy.
 
     The with-UVLO facet's three 200 ns probes are checked here too, off the
-    committed requests alone (#1157): each of its four requests carries the
-    plain drive request's rows, for the same tier and DUT variant, then the
-    probes in request order, each graded by the with-UVLO manifest and
-    carrying its limits.
+    committed requests alone: each of its four requests carries the plain
+    drive request's rows, for the same tier and DUT variant, then the probes
+    in request order, each graded by the with-UVLO manifest and carrying its
+    limits.
     """
 
     def _request(self, facet, tier, suffix=""):
@@ -5515,7 +5174,7 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
 
     def test_uvlo_facet_keeps_the_three_200ns_probes_flat_named(self) -> None:
         """Each with-UVLO request is the plain drive request's rows, in its
-        order, then the three probes in request order (#1157).
+        order, then the three probes in request order.
 
         Each probe is the with-UVLO manifest's own 200 ns FIND command,
         graded by that manifest and carrying its limits; the plain drive's
@@ -5579,8 +5238,8 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
 
 
 class DriveTransientEdit:
-    """The drive manifests' transient edit (#761), one definition for the
-    classes that apply it.
+    """The drive manifests' transient edit, one definition for the classes
+    that apply it.
 
     ``COMMITTED`` is the one ``tran`` line the three drive manifests carry
     and ``MOVED`` the ``analysis`` their requests hold once ``_lengthen``
@@ -5591,20 +5250,13 @@ class DriveTransientEdit:
     name the three drive facets and, for each, the generators that read its
     manifest into a request, so the classes that launch or restate them
     cannot disagree about which CLI reads which manifest.
-    ``GeneratorsRejectMalformedTransientCommands`` (#938) reads ``COMMITTED``
-    and ``GENERATORS`` off here for the drive manifests it restates. Since
-    #942 ``PostlayoutDriveGeneratorsReadTheirManifests`` applies the same
-    lengthening in its single-facet run, beside the #686 taper-bound edit;
-    that class preceded the #761 class in this file, so it could not borrow
-    the edit by aliasing the later class's attributes, which
-    ``DriveRequestsFollowTheManifestUvloProbes`` did until #946 stood it
-    here as well. The facet names were that #761 class's,
-    ``DriveRequestsFollowTheManifestTransientCommand``, until #956 retired
-    the class: its one test called the two builders in process under a
-    patched ``transient_analysis`` and read their call list, where the #784
-    class's combined run now wraps the parser in its sandbox and reads its
-    mark off all 17 emitted requests. A fixture, not a test: no ``test_*``
-    method is defined here.
+    ``GeneratorsRejectMalformedTransientCommands`` reads ``COMMITTED`` and
+    ``GENERATORS`` off here for the drive manifests it restates;
+    ``PostlayoutDriveGeneratorsReadTheirManifests`` applies the same
+    lengthening in its single-facet run, beside the taper-bound edit, and
+    ``DriveRequestsFollowTheManifestUvloProbes``'s combined run reads the
+    parser's mark off all 17 emitted requests under it. A fixture, not a
+    test: no ``test_*`` method is defined here.
     """
 
     COMMITTED = "tran 0.1n 700n"
@@ -5631,33 +5283,28 @@ class DriveTransientEdit:
 class PostlayoutDriveGeneratorsReadTheirManifests(
     DriveTransientEdit, EditedManifestSandbox
 ):
-    """A manifest edit alone moves the post-layout drive requests (issue #686).
+    """A manifest edit alone moves the post-layout drive requests.
 
     ``PostlayoutDriveRequestsMatchTheirManifests`` compares the committed
     requests with the committed manifests -- an equality check on two
-    finished artefacts. Before #686 both generators re-typed every bound in
-    Python (the shared builder's delay and peak-current arguments, the
-    taper-node and probe ``limits`` literals), so tightening a bound in
-    ``tb.json`` and regenerating reproduced all eight files byte-for-byte
-    with the old bound, and that comparison was the only thing that could
-    see the discrepancy -- regenerating alone could not reconcile it. The
-    bounds are now read from each bench's own ``testbench/tb.json`` at
-    generate time, so these tests edit a sandbox manifest, regenerate, and
-    read the bound back off the regenerated request.
+    finished artefacts. The generators read their bounds from each bench's
+    own ``testbench/tb.json`` at generate time, so a bound re-typed in
+    Python would let tightening it in ``tb.json`` and regenerating
+    reproduce all eight files byte-for-byte with the old bound, and that
+    comparison would be the only thing that could see the discrepancy.
+    These tests edit a sandbox manifest, regenerate, and read the bound
+    back off the regenerated request.
 
-    Since #942 the single-facet test also applies the #761 class's
-    lengthening to the same sandbox manifest -- the class stands on
-    ``DriveTransientEdit`` -- and reads each with-uvlo request's
+    The single-facet test also applies ``DriveTransientEdit``'s lengthening
+    to the same sandbox manifest, and reads each with-uvlo request's
     ``analysis`` back beside its bounds, so one sandbox and two generator
-    runs carry both edits' isolation checks: the #925 run edits all three
-    manifests alike and cannot tell a facet's own command from a writer's.
+    runs carry both edits' isolation checks: the all-three-manifests run
+    edits them alike and cannot tell a facet's own command from a writer's.
 
-    Since #1020 the class reads the requests' voltage extrema back to the
-    same manifests' ``measure`` map. The builder had typed all 16 nodes out
-    in Python while each facet's manifest carried the same waveforms as the
-    ``measure`` definitions the local harness evaluates, so a manifest that
-    corrected a probe left the fleet tier measuring the old node under the
-    same measurement name and bound. Three of one facet's operands are
+    The class also reads the requests' voltage extrema back to the same
+    manifests' ``measure`` map: a manifest that corrected a probe would
+    otherwise leave the fleet tier measuring the old node under the same
+    measurement name and bound. Three of one facet's operands are
     re-pointed in the sandbox, the three expressions read back off that
     facet's four requests with everything else held to the committed
     document and the sibling facet's four held to their committed bytes; a
@@ -5665,15 +5312,13 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
     missing, wrong-reduction or unsupported expression must stop either
     CLI before it writes.
 
-    Issue #1155. Each sandbox stages the generators its case launches,
-    through ``_sandbox``'s ``scripts``: both facets' in the taper-bound and
+    Each sandbox stages the generators its case launches, through
+    ``_sandbox``'s ``scripts``: both facets' in the taper-bound and
     transient edit and in the two re-pointed-measure runs, which regenerate
     each facet once and hold the sibling's four requests to their committed
     bytes, and the edited facet's alone in the single-facet bound and
-    expression cases, the 18 untranslatable-expression refusals included.
-    Until then each of the 30 mirrored all seven generators -- 210 copies
-    for the 33 launches -- and an unavailable UVLO startup script failed 29
-    of them at setup, before any post-layout CLI ran.
+    expression cases, the 18 untranslatable-expression refusals included --
+    so an unavailable sibling fails no case at setup.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -5710,7 +5355,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         return {name: row.get("limits") for name, row in rows.items()}
 
     def _repoint(self, tb) -> None:
-        """The #1020 edit: three ``measure`` operands moved, each behind the
+        """The ``measure`` edit: three operands moved, each behind the
         reduction its row's name requires."""
         for name, (expr, _) in self.REPOINTED.items():
             self.assertIn(name, tb["measure"], name)
@@ -5718,9 +5363,9 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
 
     @classmethod
     def _repointed(cls, committed: dict) -> dict:
-        """A committed request under the #1020 edit: the three rows carrying
-        their re-pointed expressions, so a regenerated request that moved
-        anything else -- a bound, the report-only IN maximum gaining a
+        """A committed request under the ``measure`` edit: the three rows
+        carrying their re-pointed expressions, so a regenerated request that
+        moved anything else -- a bound, the report-only IN maximum gaining a
         limit, a row order -- compares unequal."""
         return {
             **committed,
@@ -5735,21 +5380,20 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
     def test_a_tightened_taper_bound_and_a_longer_command_move_their_own_facets_four_requests(
         self,
     ) -> None:
-        """The issue's reproduction: one with-uvlo manifest, two edits, both
-        benches.
+        """One with-uvlo manifest, two edits, both benches.
 
         Tighten ``n3_max_v`` and lengthen the ``tran`` command in the
         with-uvlo manifest only -- a bound and a command, on disjoint parts
         of the one ``tb.json`` -- and regenerate both benches, each
         generator once. Both post-layout CLIs write through the harness's
-        one builder (since #760), so each must take the bound and the
-        command from the manifest of the facet being written, never from a
-        writer's own: the four with-uvlo requests must carry the 800 ns
-        stop time in ``analysis`` and 6.5 V on that one check, each read
-        back on its own -- the adjacent taper nodes, the other side of the
-        same check and the three UVLO probes keeping their own manifest
-        bounds -- while the drive facet's four requests, whose manifest
-        did not move, reproduce their committed bytes.
+        one builder, so each must take the bound and the command from the
+        manifest of the facet being written, never from a writer's own: the
+        four with-uvlo requests must carry the 800 ns stop time in
+        ``analysis`` and 6.5 V on that one check, each read back on its own
+        -- the adjacent taper nodes, the other side of the same check and the
+        three UVLO probes keeping their own manifest bounds -- while the
+        drive facet's four requests, whose manifest did not move, reproduce
+        their committed bytes.
         """
         def tighten(tb):
             tb["checks"]["n3_max_v"]["max"] = 6.5
@@ -5867,7 +5511,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
                 self.assertEqual(stretch["n3_max_v"]["limits"], {"max": 6.5})
 
     def test_generator_refuses_a_check_no_measurement_carries(self) -> None:
-        """A check the request cannot grade fails generation (#686).
+        """A check the request cannot grade fails generation.
 
         Reading bounds by measurement name only guarantees that every check
         is carried if a check *without* a row cannot slip through: a
@@ -5890,15 +5534,15 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         self.assertIn("n6_max_v", proc.stderr)
 
     def test_extra_measurements_carry_no_limits_of_their_own(self) -> None:
-        """The shared builder refuses a caller-supplied bound (#686).
+        """The shared builder refuses a caller-supplied bound.
 
         The with-uvlo facet's three probes are graded by its manifest through
         the shared builder. A probe handed in with ``limits`` already set puts
         that bound's second home back -- refused for a checked name (where
         the manifest would silently win and the literal go dead) and an
         unchecked one (where the literal would silently win) alike. Called on
-        ``harness.klt_drive`` itself since #760: the assembly the plain CLI
-        used to own is the harness module's, and the CLI no longer binds it.
+        ``harness.klt_drive`` itself: the assembly is the harness module's,
+        and the CLI does not bind it.
         """
         klt_drive = _load_harness_klt_drive()
         tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
@@ -5916,7 +5560,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
     def test_repointed_measure_operands_move_their_own_facets_four_requests(
         self,
     ) -> None:
-        """The issue's reproduction (#1020), each facet's edit in turn.
+        """The ``measure`` edit's reproduction, each facet's edit in turn.
 
         Re-point three of one facet's ``measure`` expressions -- the first
         taper node's maximum and minimum at the second taper node, the
@@ -5928,8 +5572,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         its tier and the IN maximum's report-only status all stay put. The
         sibling facet's manifest did not move, so its four requests
         reproduce their committed bytes -- the builder reads the ``measure``
-        map of the facet being written, never a writer's own. Until #1020
-        all four requests of the edited facet came back byte-identical.
+        map of the facet being written, never a writer's own.
         """
         for edited, sibling in ((self.UVLO, self.DRIVE), (self.DRIVE, self.UVLO)):
             _, sim = self._sandbox(
@@ -6001,7 +5644,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         self,
     ) -> None:
         """No expression, the wrong reduction, or not one node's voltage
-        under a reduction stops either CLI before it writes (#1020).
+        under a reduction stops either CLI before it writes.
 
         Each of the 16 rows is found by its measurement name in the
         manifest's ``measure`` map, so the name alone no longer guarantees
@@ -6080,15 +5723,13 @@ def _parse_request(document: str) -> dict:
 
 
 class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
-    """The two post-layout drive CLIs write through one harness builder (#760).
+    """The two post-layout drive CLIs write through one harness builder.
 
-    ``gate-driver-core-drive-with-uvlo-postlayout/klt/gen_requests.py`` reached
-    the four-file writer by loading the plain drive generator
-    ``gate-driver-core-drive-postlayout/klt/gen_requests.py`` from its
-    sibling testbench's ``klt/`` by file path (issue #584), so moving the
-    plain script, or changing what it imports at import time, broke with-UVLO
-    regeneration, and this test's sandbox copied the plain script beside it
-    as a special case. The measurement assembly, request builder and writer
+    A with-UVLO CLI that reached the four-file writer by loading the plain
+    drive generator ``gate-driver-core-drive-postlayout/klt/gen_requests.py``
+    from its sibling testbench's ``klt/`` by file path would break with-UVLO
+    regeneration whenever the plain script moved, or changed what it imports
+    at import time. The measurement assembly, request builder and writer
     now live in ``harness/klt_drive.py``; each CLI imports the writer and
     passes its own directory, the with-UVLO CLI adding ``uvlo_probes``.
 
@@ -6099,32 +5740,21 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     committed request to the shared builder over its body -- the plain
     facet's four over the base rows alone, the with-UVLO facet's four with the
     three 200 ns probes appended after them, at the bounds of its own
-    manifest.
-
-    Issue #824 retired the two structural checks the class opened with, on
-    the operator's ruling: that the ``write_requests`` both CLIs bind *is*
-    the shared module's own object, as is the with-UVLO CLI's
-    ``uvlo_probes``, and that neither CLI's source defines a
-    ``measurements`` / ``request`` / ``write_requests`` function or mentions
-    ``importlib``. A CLI that imported the harness by name and delegated
-    through a forwarding function reproduced every request byte yet failed
-    both. The isolated regeneration and the builder comparison stay, and
-    hold the two CLIs to the one builder from what they write; the probe
-    order and bounds check that stayed with them until #1157 now reads the
-    committed requests alone, in
+    manifest -- by output: an identity check on the bound objects fails a
+    CLI that imports the harness by name and delegates through a forwarding
+    function while reproducing every request byte. The probe order and
+    bounds are read off the committed requests alone in
     ``PostlayoutDriveRequestsMatchTheirManifests``'s 200 ns probe test.
 
-    Issue #959, on the operator's ruling, took the builder comparison off
-    the committed bytes. Until then it serialized the builder's dictionary
-    with a second two-space formatter -- the production writer's formatting,
-    specified independently -- so a formatting edit of
-    ``klt_request.write_request`` failed all eight builder subtests even
-    once the isolated CLI regeneration reproduced the regenerated bytes. The
-    comparison is now the builder's output, through a JSON round trip,
-    against the parsed committed request: every field, nested rows and list
-    order, so a request edited after the builder returns still fails here.
-    What it gives up, the file's indentation and key order, the isolated CLI
-    regeneration keeps pinning in bytes.
+    The builder comparison is the builder's output, through a JSON round
+    trip, against the parsed committed request: every field, nested rows and
+    list order, so a request edited after the builder returns still fails
+    here. Serializing the builder's dictionary with a second two-space
+    formatter would fail all eight builder subtests on a formatting edit of
+    ``klt_request.write_request`` even once the isolated CLI regeneration
+    reproduced the regenerated bytes; what it gives up, the file's
+    indentation and key order, the isolated CLI regeneration keeps pinning in
+    bytes.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -6168,7 +5798,7 @@ class PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce(
     unittest.TestCase
 ):
     """Each post-layout drive CLI reads its manifest once and builds one
-    request per voltage tier (#793, #1031).
+    request per voltage tier.
 
     ``PostlayoutDriveGeneratorsShareTheHarnessBuilder`` holds both CLIs'
     committed requests to the harness's one builder, and the manifest-edit
@@ -6178,22 +5808,19 @@ class PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce(
     the one, how many requests it builds from it, and which files it writes
     in what order.
 
-    Until #793 the with-UVLO CLI read its ``testbench/tb.json`` once
-    itself, for its three probe rows (#784), and ``write_requests`` reopened
-    the same file for the transient command (#761) and the bounds (#686). A
-    manifest saved between the two reads produced four valid-looking
-    requests that each mixed two revisions of the testbench: the probes of
-    the first read, the sweep duration of the second. The writer now takes
-    the manifest its caller parsed; each CLI loads its own once and passes
-    that one object on. Until #1031 ``write_requests`` called the builder
-    once per file, so within a tier the RC and no-RC requests, identical
-    but for the top-level ``netlist`` path, were each assembled from the
-    same manifest, corner grid, transient command and bounds: aligned only
-    because nothing changed between the two calls. The writer now builds
-    the two no-RC requests, nominal then stretch, and derives each RC
-    request from its tier's request by replacing that path in a shallow
-    copy, which the shared JSON writer may serialize because it only reads
-    what it is handed.
+    The writer takes the manifest its caller parsed; each CLI loads its own
+    once and passes that one object on -- a CLI that read its
+    ``testbench/tb.json`` once for its probe rows while the writer reopened
+    it for the transient command and the bounds would, on a manifest saved
+    between the two reads, produce four valid-looking requests that each
+    mix two revisions of the testbench: the probes of the first read, the
+    sweep duration of the second. And the writer builds the two no-RC
+    requests, nominal then stretch, and derives each RC request from its
+    tier's request by replacing that path in a shallow copy, which the
+    shared JSON writer may serialize because it only reads what it is
+    handed -- rather than calling the builder once per file, within a tier
+    the RC and no-RC requests, identical but for the top-level ``netlist``
+    path, aligned only because nothing changed between the two calls.
 
     Each CLI is loaded in a fresh sandbox with three instruments on the
     harness module, all installed before the load: a manifest loader that
@@ -6203,12 +5830,7 @@ class PostlayoutDriveClisReadTheirManifestOnceAndBuildEachTierOnce(
     check on its own: the manifest read exactly once, the CLI's own; two
     builds, the no-RC body at each tier; the four files written in their
     order, each over the body its name says; and each request the committed
-    bytes, the first revision throughout. Since #1072 the read count and
-    the byte comparison of ``PostlayoutDriveClisReadTheirManifestOnce``
-    (#793) and the build and write records of
-    ``PostlayoutDriveClisBuildEachTierOnce`` (#1031) come off that one
-    run; until then each class had its own sandbox, its own run and its
-    own comparison of the same four files.
+    bytes, the first revision throughout.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -6502,39 +6124,37 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     def test_the_attribution_entry_point_regenerates_without_the_item5_cli(
         self,
     ) -> None:
-        """The issue's reproduction: no ``gen_requests.py`` anywhere in the tree.
+        """No ``gen_requests.py`` anywhere in the tree.
 
         The attribution CLI runs with its normal inputs -- the harness, the
         schematic bench's manifest, circuit body and switch deck (staged by
-        ``_mirror_attribution`` itself since #1105, no mirrored generator
-        bringing them), the layout modules, the schematic and the extracts --
-        in a sandbox where no generator in ``SCRIPTS`` was mirrored. The
-        item-5 CLI is then copied in and the same command runs again from a
-        fresh interpreter, so the two runs share one staged tree and differ
-        in that one file alone: until #1027 the inputs were staged twice,
-        once per run. Neither run writes bytecode into the tree, which would
-        leave the first run's imports beside the second run's inputs, and
-        their output directories are siblings, so each body's relative
+        ``_mirror_attribution`` itself, no mirrored generator bringing them),
+        the layout modules, the schematic and the extracts -- in a sandbox
+        where no generator in ``SCRIPTS`` was mirrored. The item-5 CLI is
+        then copied in and the same command runs again from a fresh
+        interpreter, so the two runs share one staged tree and differ in that
+        one file alone. Neither run writes bytecode into the tree, which
+        would leave the first run's imports beside the second run's inputs,
+        and their output directories are siblings, so each body's relative
         includes resolve the same way from both. Both runs must write the
         same nine names -- four requests, four bodies and the derived poly
-        schematic -- and the same bytes under each; until #1027 only the
-        bare run's names were enumerated, so an extra output written only
-        with the CLI present escaped the byte comparison. The PEX entry
-        point's own run from such a tree is the byte comparison's, from a
-        sandbox holding the harness, the PEX script and the schematic
-        bench's three files alone.
+        schematic -- and the same bytes under each; enumerating only the
+        bare run's names would let an extra output written only with the CLI
+        present escape the byte comparison. The PEX entry point's own run
+        from such a tree is the byte comparison's, from a sandbox holding the
+        harness, the PEX script and the schematic bench's three files alone.
 
         The first run's nine outputs then feed every check on what the CLI
-        wrote. Until #875 those checks read a third run of the CLI, from the
-        ordinary checkout, so a generator failure failed both tests. The four
-        controls are the committed stretch PEX request at its one ss / 27 C / 3.3 V
-        logic / 6 V drive corner with only the DUT changed: a control's
-        stimulus and limits are the PEX request's, its body resolves to the
-        PDK switch include and the leg's own DUT -- both staged in that tree
-        -- declares the logic ground and keeps the stimulus, and the derived
-        DUT models the four UVLO resistors as poly arrays. A control is also
-        compared as a full JSON document with the shared builder through the
-        PEX probe filter at that point, covering the remaining fields.
+        wrote -- a third run of the CLI, from the ordinary checkout, would
+        fail both tests on one generator failure. The four controls are the
+        committed stretch PEX request at its one ss / 27 C / 3.3 V logic /
+        6 V drive corner with only the DUT changed: a control's stimulus and
+        limits are the PEX request's, its body resolves to the PDK switch
+        include and the leg's own DUT -- both staged in that tree -- declares
+        the logic ground and keeps the stimulus, and the derived DUT models
+        the four UVLO resistors as poly arrays. A control is also compared as
+        a full JSON document with the shared builder through the PEX probe
+        filter at that point, covering the remaining fields.
         """
         klt = CORE_KLT.relative_to(SIM)
         tmpdir = tempfile.TemporaryDirectory()
@@ -6681,31 +6301,27 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
 
 class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
-    """The `klt pex` circuit body is the schematic deck's, rendered (#1057).
+    """The `klt pex` circuit body is the schematic deck's, rendered.
 
-    Until #1057 ``pex/body.spice`` was a second hand-kept copy of the item-5
-    body's stimulus -- the transient tolerance, the rail sources, the input
-    pulse, the reference load and the monitors -- with its two includes
-    swapped for the inlined PDK switches, the DUT wrapper and the ``xdut``
-    instance. An edit to the schematic deck's pulse moved item 5 and left the
-    item-7 comparison on the old stimulus, and the byte comparison held the
-    requests alone, so nothing could see it. ``pex/gen_pex_requests.py``
-    renders the body from ``../body.spice`` and the ``../design.ngspice`` it
-    names now, both staged beside the PEX generator under its
-    ``SCRIPT_INPUTS`` entry, and the byte comparison holds the committed body
-    to what it writes. What stays here is what the committed bytes cannot
-    show: that a scratch edit of either
-    source reaches the body with the single DUT include intact and the two
-    requests at their committed bytes, and that the generator refuses, before
-    it writes, a source that would leave the PEX body with more than the one
-    ``.include`` ``klt pex`` re-points. A source include lost, commented out
-    or doubled is refused by the lookup both item-7 generators share, and is
-    ``Item7GeneratorsShareTheSourceIncludeLookup``'s to check, each deck
-    once through this generator and once through the attribution CLI
-    (#1107). Every case here stages the PEX generator alone (#1086): each
-    refusal case takes a fresh ``_stage_generator`` tree, so a sibling
-    script missing from the registry cannot fail it before the include
-    validator runs.
+    ``pex/gen_pex_requests.py`` renders ``pex/body.spice`` from
+    ``../body.spice`` and the ``../design.ngspice`` it names -- both staged
+    beside the PEX generator under its ``SCRIPT_INPUTS`` entry -- and the
+    byte comparison holds the committed body to what it writes: a
+    hand-kept second copy of the item-5 body's stimulus, with its two
+    includes swapped, would let an edit to the schematic deck's pulse move
+    item 5 and leave the item-7 comparison on the old stimulus. What stays
+    here is what the committed bytes cannot show: that a scratch edit of
+    either source reaches the body with the single DUT include intact and
+    the two requests at their committed bytes, and that the generator
+    refuses, before it writes, a source that would leave the PEX body with
+    more than the one ``.include`` ``klt pex`` re-points. A source include
+    lost, commented out or doubled is refused by the lookup both item-7
+    generators share, and is ``Item7GeneratorsShareTheSourceIncludeLookup``'s
+    to check, each deck once through this generator and once through the
+    attribution CLI. Every case here stages the PEX generator alone: each
+    refusal case takes a fresh ``_stage_generator`` tree, so a sibling script
+    missing from the registry cannot fail it before the include validator
+    runs.
     """
 
     #: The PEX generator and its directory, relative to ``sim/``.
@@ -6843,38 +6459,33 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
 class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
     """The PEX and attribution generators find the deck's two includes alike.
 
-    Until #1078 ``pex/gen_pex_requests.py`` read ``klt/body.spice`` for its
-    active cards -- the #1057 class's cases -- while
-    ``gen_attribution_requests.py``, which renders its four control bodies
-    from the same deck, counted and replaced the two literal cards. One edit
-    to the deck then split the two outcomes: a comment repeating the switch
-    include failed attribution, after it had written its derived poly DUT,
-    while the PEX body rendered; the DUT include commented out let
+    Both CLIs find the deck's two includes through the one lookup in
+    ``harness/schematic_deck.py`` and put their own cards at the lines it
+    returns, and the attribution generator reads the deck before it writes.
+    Counting and replacing the two literal cards apart would let one edit to
+    the deck split the two outcomes: a comment repeating the switch include
+    would fail attribution, after it had written its derived poly DUT,
+    while the PEX body rendered; the DUT include commented out would let
     attribution write four controls with no active DUT include while the PEX
-    generator refused; and a switch directive spelled ``.inc`` rendered the
-    PEX body and failed attribution. Both CLIs now find the two cards
-    through the one lookup in ``harness/schematic_deck.py`` and put their
-    own cards at the lines it returns, and the attribution generator reads
-    the deck before it writes.
+    generator refused; and a switch directive spelled ``.inc`` would render
+    the PEX body and fail attribution.
 
-    The deck, its two includes and the PEX generator's paths are the #1057
-    class's, so the two classes cannot disagree about which cards are looked
-    for; each edit is made to the one staged deck and read back off both
-    generators' outputs. The lost, commented-out and doubled cards are this
-    class's alone (#1107): until then the #1057 class ran the same six decks
-    through the PEX generator a second time, so each new rejection case had
-    two matrices to move. What stays each generator's own is not here: the
-    PEX body's final one-include check
+    The deck, its two includes and the PEX generator's paths are
+    ``PexBodyFollowsTheSchematicDeck``'s, so the two classes cannot disagree
+    about which cards are looked for; each edit is made to the one staged
+    deck and read back off both generators' outputs. The lost,
+    commented-out and doubled cards are this class's alone. What stays each
+    generator's own is not here: the PEX body's final one-include check
     (``PexBodyFollowsTheSchematicDeck``), and the attribution generator's
     logic-ground declaration, per-leg DUT paths and derived DUT, which
     ``SchematicDriveGeneratorsShareTheHarnessBuilder`` reads off the outputs
     of the committed deck.
 
-    Every sandbox stages the PEX generator alone from the registry, #1086's
-    isolation: a sibling script missing from the registry cannot fail a case
-    before the include lookup runs. Each refusal case runs the PEX generator
-    before ``_mirror_attribution`` adds the attribution CLI and its inputs
-    to the tree, and the attribution CLI then reads the same edited deck.
+    Every sandbox stages the PEX generator alone from the registry: a
+    sibling script missing from the registry cannot fail a case before the
+    include lookup runs. Each refusal case runs the PEX generator before
+    ``_mirror_attribution`` adds the attribution CLI and its inputs to the
+    tree, and the attribution CLI then reads the same edited deck.
     """
 
     #: The PEX generator's paths, the deck and its two includes: the #1057
@@ -6998,11 +6609,11 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
         it alone from the registry and holds no attribution input, and
         writes neither a request nor its body. The attribution inputs are
         then added beside that same edited deck, and the attribution CLI,
-        run against it, writes nothing at all -- until #1078 it read the
-        deck after it had written its derived poly DUT, which a refusal then
-        left behind, and on a commented-out card it wrote all nine files
-        with the replacement made inside the comment, leaving the controls
-        without that active card.
+        run against it, writes nothing at all: reading the deck after it had
+        written its derived poly DUT would leave that behind on a refusal,
+        and on a commented-out card it would write all nine files with the
+        replacement made inside the comment, leaving the controls without
+        that active card.
         """
         for include in self.SOURCE_INCLUDES:
             for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
@@ -7045,25 +6656,20 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
-    """The fixed-grid callers do not compute the unsharded grid (issue #731).
+    """The fixed-grid callers do not compute the unsharded grid.
 
     ``test_pex_requests_carry_the_unsharded_matrix`` and
     ``test_corner_axes_partition_the_60_point_grid_exactly_once`` compare the
     committed requests with typed-out axes, and the byte comparison compares
     them with their generators -- neither can tell a generator that *reads*
-    the harness grid from one that restates it. Before #731 the PEX and
-    post-layout generators each carried their own copy of the process list,
-    the temperatures and the tied rail points, so a grid change in
-    ``harness/corners.py`` moved neither request path. They now read the grid
-    through ``harness/klt_drive.py``, and until #963 this class checked that
-    by editing the sandbox harness grid on every axis, running the four
-    unsharded generators in a mirror of their own and reading the axes back
-    off their requests. ``DefaultProcessSetHasOneDefinition`` now makes that
-    edit beside its default-key one, in the one sandbox that runs all seven
-    generators, and reads the unsharded requests' three axes back off that
-    run. What stays here is the other side of that import: the item-5 shards
-    and the attribution controls take the schematic request builder from the
-    same module, and must not compute a grid they do not use.
+    the harness grid from one that restates it. The PEX and post-layout
+    generators read the grid through ``harness/klt_drive.py``, and
+    ``DefaultProcessSetHasOneDefinition`` edits the sandbox harness grid on
+    every axis, in the one sandbox that runs all seven generators, and reads
+    the unsharded requests' three axes back off that run. What stays here is
+    the other side of that import: the item-5 shards and the attribution
+    controls take the schematic request builder from the same module, and
+    must not compute a grid they do not use.
     """
 
     def test_the_fixed_grid_callers_do_not_compute_the_unsharded_grid(self) -> None:
@@ -7073,8 +6679,7 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
         not evaluate the opt-in stretch points: with no ``extra_v`` the list is
         empty, and a grid computed at import would fail both fixed-grid
         generators before they wrote anything. Only the item-5 generator is
-        staged from ``SCRIPTS`` (#1094): the two CLIs need no sibling
-        script, and an absent one failed this setup before either ran.
+        staged from ``SCRIPTS``: the two CLIs need no sibling script.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
@@ -7117,24 +6722,22 @@ class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
 
 
 class DefaultProcessSetHasOneDefinition(unittest.TestCase):
-    """The `klt sim` requests' default process set is the harness's own (#757).
+    """The `klt sim` requests' default process set is the harness's own.
 
-    Until #757 ``harness/klt_request.py`` carried a ``"mos"`` literal
-    (``DEFAULT_PROCESS_SET``) beside the harness's ``DEFAULT_CORNER_SET``, so
-    flipping the harness default to ``full`` moved ``resolve_corners`` and
-    left every default-following `klt sim` request on the five MOS corners.
     Editing the sandbox *contents* of ``CORNER_SETS["mos"]`` cannot tell a
     generator that reads ``corners.DEFAULT_CORNER_SET`` from one indexing a
-    ``"mos"`` literal of its own: both land on the same entry. This edits the
-    *key* instead -- the one change that tells the two apart, with ``mos``
-    itself left exactly as committed -- and, since #963, appends the
-    temperature and rail edits ``UnshardedDriveRequestsFollowTheHarnessGrid``
-    had made in a mirror of its own, so that one regeneration classifies
-    every tracked request: one that takes the default follows it, one that
-    names its corners does not move, and the unsharded drive requests -- the
-    PEX pair, both post-layout facets and the oxide-safety facet, which read
-    the whole grid through ``harness/klt_drive.py`` (#731, #755) -- carry the
-    edited temperature and supply axes as well.
+    ``"mos"`` literal of its own: both land on the same entry, and a
+    ``klt_request.py`` carrying such a literal beside the harness's
+    ``DEFAULT_CORNER_SET`` would stay on the five MOS corners after the
+    harness default flipped to ``full``. This edits the *key* instead -- the
+    one change that tells the two apart, with ``mos`` itself left exactly as
+    committed -- and appends the temperature and rail edits, so that one
+    regeneration classifies every tracked request: one that takes the
+    default follows it, one that names its corners does not move, and the
+    unsharded drive requests -- the PEX pair, both post-layout facets and the
+    oxide-safety facet, which read the whole grid through
+    ``harness/klt_drive.py`` -- carry the edited temperature and supply axes
+    as well.
     """
 
     # ``corners.CORNER_SETS["full"]``, typed out on purpose: the expected axis
@@ -7269,10 +6872,6 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         the four unsharded generators also the edited temperatures and the
         rail points of its tier; a schematic shard that names its corners
         keeps its committed bytes; and the startup control keeps ``tt``.
-        Until #814 the last two groups were a second test that staged the same
-        sandbox and ran all seven generators again; until #963 the grid axes
-        were ``UnshardedDriveRequestsFollowTheHarnessGrid``'s own test, which
-        staged a second mirror and ran those four generators again.
         """
         tmp = self._regenerate_under_full()
         moved = [
@@ -7322,30 +6921,28 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
 
 
 class DriveGeneratorsShareTheHarnessResolver(EditedManifestSandbox):
-    """Both drive paths resolve bounds with the harness's one function (#733).
+    """Both drive paths resolve bounds with the harness's one function.
 
     ``PostlayoutDriveRequestsMatchTheirManifests`` restates the inheritance
     rule on purpose, as an oracle for the committed bytes. This pins the
     structure behind it: the schematic and the post-layout drive builders --
-    both ``harness/klt_drive.py``'s, since #760 for the post-layout CLIs and
-    #778 for the schematic ones -- and ``report.evaluate_checks``, which
+    both ``harness/klt_drive.py``'s -- and ``report.evaluate_checks``, which
     judges the local evidence, each take a check's bound from
     ``harness.testbench.effective_limits``, so one edit to the rule moves a
     request and its record together.
 
-    Verified by output, not by import identity (issue #858, the operator's
-    ruling of 2026-12-16). Until then the one test here held
-    ``report.effective_limits`` and ``klt_drive.effective_limits`` to the
-    resolver's own object, so a consumer that reached the same function
-    through the ``testbench`` module -- grading the same numbers -- failed on
-    an attribute error, while no call site was ever run. The sandbox copy of
-    ``harness/testbench.py`` now gets its resolver wrapped, as #836 and #840
-    append their edits to a mirrored module: ``WRAPPER`` resolves the
-    manifests' nominal ``COMMITTED_FLOOR_A`` source-current floor to
-    ``MOVED_FLOOR_A``. The three drive CLIs run in that sandbox -- the
-    schematic one, and each post-layout bench's -- and the ``ipeak_source_a``
-    floor is read back off the three nominal requests in ``REQUESTS``, the
-    ones no decision record overrides (DR-0020 lowers
+    Verified by output, not by import identity: a check that the bound
+    objects *are* the resolver's own fails a consumer reaching the same
+    function through the ``testbench`` module -- grading the same numbers --
+    on an attribute error, and never runs a call site. The sandbox copy of
+    ``harness/testbench.py``
+    gets its resolver wrapped, its edit appended to a mirrored module the
+    way the transient-argument and sweep-axis edits are: ``WRAPPER``
+    resolves the manifests' nominal ``COMMITTED_FLOOR_A`` source-current
+    floor to ``MOVED_FLOOR_A``. The three drive CLIs run in that sandbox --
+    the schematic one, and each post-layout bench's -- and the
+    ``ipeak_source_a`` floor is read back off the three nominal requests in
+    ``REQUESTS``, the ones no decision record overrides (DR-0020 lowers
     ``request-nominal-ss-cold-low.json``'s). Then ``EVALUATOR`` runs
     ``report.evaluate_checks`` from the same sandbox in a fresh process on
     one nominal result measured at ``MEASURED_A`` -- between the two floors,
@@ -7353,13 +6950,14 @@ class DriveGeneratorsShareTheHarnessResolver(EditedManifestSandbox):
     the plain drive bench's manifest, and its failures are read back. A
     path that re-types the rule, or reads it from a module of its own,
     leaves its floor at 0.5 A or its verdict empty and fails here; how a
-    path imports the resolver is no longer its concern. The resolver's own
+    path imports the resolver is no concern of this test. The resolver's own
     contract stays with ``test_harness_checks.py``'s ``EffectiveLimitsTests``.
 
-    Issue #1164. The sandbox stages those three generators alone -- the
-    keys of ``REQUESTS``, the tuple the test launches -- rather than all
-    seven registered: an unavailable UVLO startup script, which no drive
-    CLI reads, failed this test at setup before any of the three ran.
+    The sandbox stages those three generators alone -- the keys of
+    ``REQUESTS``, the tuple the test launches -- rather than all seven
+    registered: an unavailable UVLO startup script, which no drive CLI
+    reads, would otherwise fail this test at setup before any of the three
+    ran.
     """
 
     SCHEMATIC = "gate-driver-core-drive-with-uvlo"
@@ -7474,19 +7072,17 @@ print(json.dumps(report.evaluate_checks(
 
 
 class OxideTransientEdit:
-    """The oxide-safety manifest's transient edit (#781), one definition for
+    """The oxide-safety manifest's transient edit, one definition for
     the classes that apply it.
 
     ``_lengthen`` uses ``_restated`` to find the manifest's ``COMMITTED``
     command exactly once and extend its stop time from 200 ns to 250 ns.
     ``_wave`` reads the step the edit moves back off a request; ``SLUG``,
     ``GENERATOR`` and ``KLT`` name the generator whose manifest carries the
-    line. ``GeneratorsRejectMalformedTransientCommands`` (#938) restates the
+    line. ``GeneratorsRejectMalformedTransientCommands`` restates the
     manifest from here, and ``OxideSafetyRequestsFollowTheManifestMeasCards``
-    (#789) applies the edit in its combined run, reading the shared parser's
-    reach off the same run since #871: the #781 class's in-process identity
-    check, which held the generator to one import style, went with its
-    loader and left this. A fixture, not a test: no ``test_*`` method is
+    applies the edit in its combined run, reading the shared parser's
+    reach off the same run. A fixture, not a test: no ``test_*`` method is
     defined here.
     """
 
@@ -7515,9 +7111,8 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
         too, so the bare ``tran`` command refused there is offered to it as
         well: in the tree the item-5 and PEX CLIs have just refused in, the
         attribution inputs added and the CLI run into a fresh output
-        directory (``_attribution_refuses``, issue #1109). Each sandbox
-        stages the facet's generators alone, the tuple the case launches
-        (issue #1126).
+        directory (``_attribution_refuses``). Each sandbox stages the
+        facet's generators alone, the tuple the case launches.
         """
         drive = DriveTransientEdit
         oxide = OxideTransientEdit
@@ -7558,46 +7153,41 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
 class DriveRequestsFollowTheManifestUvloProbes(
     DriveTransientEdit, EditedManifestSandbox
 ):
-    """The drive requests sample UVLO where their manifest samples (#784).
+    """The drive requests sample UVLO where their manifest samples.
 
     The classes above read every bound, sweep axis and transient command of
-    a drive request back to its manifest, but the UVLO probes -- the rows
-    every with-uvlo request reports under the fixed names
-    ``uvlo_lockout_at_in_high`` and friends -- had their ``FIND`` commands
-    typed out in ``harness/klt_drive.py`` at 200 ns until #784, while both
-    with-uvlo manifests carried the same commands as the ``meas tran`` lines
-    ``measure`` aliases the probes to: the lines the harness renders into
-    every local deck. A manifest's sample time could therefore move and
-    leave the requests reporting the same names for a different instant of
-    the input pulse, and no comparison could see it. ``uvlo_probes`` now
-    reads each probe's command through its manifest alias, so these tests
-    edit a sandbox sample time, regenerate, and read the probes back off
-    the requests. The four attribution controls take that edit and the #761
-    class's transient edit through the one CLI run (#913); since #925 the
-    seventeen drive requests take both through the one sandbox and the four
-    generator runs as well, each read back for its ``analysis`` and its
-    probes on its own, and since #932 the schematic manifest's
-    source-current bounds are tightened in that sandbox too, each read back
-    for its graded rows as well. Since #946 the class stands on
-    ``DriveTransientEdit`` for that edit, as the #686 class does, and since
-    #956 for the facets' names too, which were the #761 class's.
+    a drive request back to its manifest. The UVLO probes -- the rows every
+    with-uvlo request reports under the fixed names ``uvlo_lockout_at_in_high``
+    and friends -- take their ``FIND`` commands through the ``meas tran``
+    lines ``measure`` aliases the probes to in each with-uvlo manifest, the
+    lines the harness renders into every local deck: ``uvlo_probes`` reads
+    each probe's command through its manifest alias, so a manifest's sample
+    time cannot move and leave the requests reporting the same names for a
+    different instant of the input pulse. These tests edit a sandbox sample
+    time, regenerate, and read the probes back off the requests. The four
+    attribution controls take that edit and ``DriveTransientEdit``'s
+    transient edit through the one CLI run; the seventeen drive requests
+    take both through the one sandbox and the four generator runs as well,
+    each read back for its ``analysis`` and its probes on its own, and the
+    schematic manifest's source-current bounds are tightened in that
+    sandbox too, each read back for its graded rows as well. The class
+    stands on ``DriveTransientEdit`` for that edit and for the facets'
+    names.
 
-    Since #956 the same run reads the shared transient parser's reach off
-    each of the 17 requests, as the oxide-safety pair's does (#871, in
-    ``OxideSafetyRequestsFollowTheManifestMeasCards``). The #761 class,
-    ``DriveRequestsFollowTheManifestTransientCommand``, called the two
-    builders in process under a patched ``transient_analysis``, held them
-    to an exact call list and read the patch back off what they returned;
-    the writer that serializes a builder's result and every emitted
-    request stayed outside it, so a writer that assembled the same
-    ``analysis`` off the manifest without the parser passed every test. The
-    sandbox's ``harness/klt_drive.py`` now wraps the real parser to add
-    ``PARSER_MARK`` to the ``analysis`` it returns, and each request's
-    ``analysis`` must be ``WRAPPED``: the moved command under that field. A
-    harmless ``let`` grading command stands first in each edited manifest,
-    where the committed ones carry the ``tran`` command first, so the
-    output still shows the local grading lines staying out of the
-    ``analysis``, the #761 class's grading-line assertion.
+    The same run reads the shared transient parser's reach off each of the
+    17 requests, as ``OxideSafetyRequestsFollowTheManifestMeasCards`` does
+    for the oxide-safety pair. Calling the two builders in process under a
+    patched ``transient_analysis``, holding them to an exact call list and
+    reading the patch back off what they returned, left the writer that
+    serializes a builder's result and every emitted request outside it, so
+    a writer that assembled the same ``analysis`` off the manifest without
+    the parser passed every test. The sandbox's ``harness/klt_drive.py``
+    instead wraps the real parser to add ``PARSER_MARK`` to the
+    ``analysis`` it returns, and each request's ``analysis`` must be
+    ``WRAPPED``: the moved command under that field. A harmless ``let``
+    grading command stands first in each edited manifest, where the
+    committed ones carry the ``tran`` command first, so the output still
+    shows the local grading lines staying out of the ``analysis``.
     """
 
     #: The test-only field the sandbox's parser wrapper adds to the
@@ -7654,12 +7244,12 @@ class DriveRequestsFollowTheManifestUvloProbes(
         Only the ``meas tran`` FIND lines move; the ``tran`` command, the
         timing rows and the ``measure`` aliases stay as committed. A probe
         card is found and rewritten by its tokens, the way ``meas_card``
-        reads them (issue #895): the ``FIND`` kind without regard to case,
-        the ``AT=`` argument whatever its value, and whatever whitespace
-        separates the tokens. Matching the committed spelling instead let a
+        reads them: the ``FIND`` kind without regard to case, the ``AT=``
+        argument whatever its value, and whatever whitespace separates the
+        tokens. Matching the committed spelling instead would let a
         respelled manifest -- ``fInD``, a tab before ``At=`` -- leave every
-        generated request byte-identical while both probe tests failed
-        here, at the card count.
+        generated request byte-identical while both probe tests fail here,
+        at the card count.
         """
 
         def is_probe(command):
@@ -7707,11 +7297,11 @@ class DriveRequestsFollowTheManifestUvloProbes(
     def _grade(self, tb) -> None:
         """The edit: a harmless ``let`` grading command first in ``analyses``.
 
-        No request may show it (#956): a request carries the simulation
-        alone, and the ``let`` / ``meas`` lines that grade the local sweep
-        stay with the local harness. Standing ahead of the ``tran``
-        command, it is what a request assembling its ``analysis`` off the
-        manifest's first line would run.
+        No request may show it: a request carries the simulation alone, and
+        the ``let`` / ``meas`` lines that grade the local sweep stay with the
+        local harness. Standing ahead of the ``tran`` command, it is what a
+        request assembling its ``analysis`` off the manifest's first line
+        would run.
         """
         tb["analyses"].insert(0, self.GRADING)
 
@@ -7720,13 +7310,13 @@ class DriveRequestsFollowTheManifestUvloProbes(
         """Wrap ``transient_analysis`` in the sandbox's ``harness/klt_drive.py``.
 
         The wrapper calls the real parser and adds ``PARSER_MARK`` to the
-        ``analysis`` it returns (#956), so a request whose ``analysis``
-        carries the field took its command through that module's parser --
-        bound by ``from harness.klt_drive import transient_analysis`` or
-        read off the module at the call, the wrapper being the name both
-        resolve to once the module has run -- and one whose ``analysis``
-        was assembled off the manifest, or anywhere but that function, did
-        not, its bytes matching or not.
+        ``analysis`` it returns, so a request whose ``analysis`` carries the
+        field took its command through that module's parser -- bound by
+        ``from harness.klt_drive import transient_analysis`` or read off the
+        module at the call, the wrapper being the name both resolve to once
+        the module has run -- and one whose ``analysis`` was assembled off
+        the manifest, or anywhere but that function, did not, its bytes
+        matching or not.
         """
         klt_drive = sim / "harness" / "klt_drive.py"
         klt_drive.write_text(
@@ -7816,37 +7406,37 @@ class DriveRequestsFollowTheManifestUvloProbes(
         One sandbox carries ``DriveTransientEdit``'s lengthening on all three
         manifests -- the stop time, 700 ns -> 800 ns -- this class's
         resampling on the two with-uvlo ones -- the schematic bench's probes
-        to 225 ns, the extracted bench's to 250 ns -- and, since #932, the
-        schematic manifest's source-current bounds tightened: the floor
-        0.5 A -> 0.6 A nominal and 1.0 A -> 1.1 A stretch, a 2.0 A ceiling
-        at both tiers. The four generators run once. Each of the seven
-        shards, the two PEX requests and the eight post-layout requests is
-        read back for its ``analysis``, its probes and its graded rows on
-        their own, three output fields, and then held whole to its committed
-        document under those three edits, so a corner, another bound, an
-        option or the PEX pair's host count that moved besides them fails
-        here. The nine schematic requests take the tightened
-        ``ipeak_source_a`` row at their tier: DR-0020's shard keeps its
-        ratified 0.45 A floor under the ceiling, and DR-0016's hot slow
-        stretch shard its 0.85 A sink floor, the sink row being no part of
-        the edit. The post-layout benches' manifests are not edited, so
-        their graded rows stay the committed ones. The PEX pair keeps the
-        flat OUT probe alone, and the plain drive facet's manifest carries
-        no probe: there the analysis is the only change.
+        to 225 ns, the extracted bench's to 250 ns -- and the schematic
+        manifest's source-current bounds tightened: the floor 0.5 A -> 0.6 A
+        nominal and 1.0 A -> 1.1 A stretch, a 2.0 A ceiling at both tiers.
+        The four generators run once. Each of the seven shards, the two PEX
+        requests and the eight post-layout requests is read back for its
+        ``analysis``, its probes and its graded rows on their own, three
+        output fields, and then held whole to its committed document under
+        those three edits, so a corner, another bound, an option or the PEX
+        pair's host count that moved besides them fails here. The nine
+        schematic requests take the tightened ``ipeak_source_a`` row at their
+        tier: DR-0020's shard keeps its ratified 0.45 A floor under the
+        ceiling, and DR-0016's hot slow stretch shard its 0.85 A sink floor,
+        the sink row being no part of the edit. The post-layout benches'
+        manifests are not edited, so their graded rows stay the committed
+        ones. The PEX pair keeps the flat OUT probe alone, and the plain
+        drive facet's manifest carries no probe: there the analysis is the
+        only change.
 
-        Since #956 the sandbox's ``harness/klt_drive.py`` wraps
-        ``transient_analysis`` -- the real parser, its result given a
-        test-only field -- and a harmless ``let`` grading command stands
-        first in each edited manifest, ahead of the ``tran`` command. Every
-        request's ``analysis`` must be ``WRAPPED``, the moved command under
-        that field: one assembled off the manifest without the parser
-        leaves the field off, its bytes matching or not, and one that let
-        a grading line in shows it here.
+        The sandbox's ``harness/klt_drive.py`` wraps ``transient_analysis``
+        -- the real parser, its result given a test-only field -- and a
+        harmless ``let`` grading command stands first in each edited
+        manifest, ahead of the ``tran`` command. Every request's
+        ``analysis`` must be ``WRAPPED``, the moved command under that
+        field: one assembled off the manifest without the parser leaves the
+        field off, its bytes matching or not, and one that let a grading
+        line in shows it here.
 
-        Issue #1164. The sandbox stages those four generators alone --
-        ``GENERATORS`` flattened into the one tuple the launch loop runs --
-        not all seven registered, so an unavailable UVLO startup script,
-        which none of the four reads, no longer fails the run at setup.
+        The sandbox stages those four generators alone -- ``GENERATORS``
+        flattened into the one tuple the launch loop runs -- not all seven
+        registered, so an unavailable UVLO startup script, which none of the
+        four reads, cannot fail the run at setup.
         """
         scripts = tuple(
             script for facet in self.GENERATORS.values() for script in facet
@@ -7909,10 +7499,10 @@ class DriveRequestsFollowTheManifestUvloProbes(
         """The attribution CLI's output directory and its run on the edited
         schematic manifest.
 
-        Issue #1164. No registered generator is staged (``scripts=()``): the
-        CLI is the sandbox's one launch, and ``_mirror_attribution`` stages
-        the schematic bench's manifest, circuit body and switch deck before
-        the edits rewrite the manifest, so an unavailable sibling generator,
+        No registered generator is staged (``scripts=()``): the CLI is the
+        sandbox's one launch, and ``_mirror_attribution`` stages the
+        schematic bench's manifest, circuit body and switch deck before the
+        edits rewrite the manifest, so an unavailable sibling generator,
         which it never runs, cannot fail the setup.
         """
         root, _ = self._sandbox(
@@ -7926,14 +7516,14 @@ class DriveRequestsFollowTheManifestUvloProbes(
     def test_the_attribution_controls_follow_the_schematic_manifest(self) -> None:
         """The four controls stand on the schematic bench's request builder.
 
-        Both manifest edits reach them through the one CLI run (#913): the
-        sweep lengthened to 800 ns (#761) and the probes resampled to 225 ns,
-        on disjoint ``analyses`` lines. Through the shared filter they keep
-        one probe -- OUT, never the hierarchical lockout node -- and it must
-        follow the schematic manifest the way the PEX pair's does. The stop
-        time and the probe command are output fields of their own, so each
-        is read back on its own for every leg, beside the comparisons the
-        two edits share with the committed PEX control.
+        Both manifest edits reach them through the one CLI run: the sweep
+        lengthened to 800 ns and the probes resampled to 225 ns, on disjoint
+        ``analyses`` lines. Through the shared filter they keep one probe --
+        OUT, never the hierarchical lockout node -- and it must follow the
+        schematic manifest the way the PEX pair's does. The stop time and
+        the probe command are output fields of their own, so each is read
+        back on its own for every leg, beside the comparisons the two edits
+        share with the committed PEX control.
         """
         out, proc = self._generate_attribution(self._lengthen, self._schematic_sample)
         self.assertEqual(
@@ -7979,24 +7569,20 @@ class DriveRequestsFollowTheManifestUvloProbes(
         The PEX and attribution generators validate the lockout probe even
         though they filter it out of their requests. The lockout card is
         found, removed and replaced by its tokens the way ``meas_card``
-        reads them (issue #906): the first three whitespace-separated tokens
-        without regard to case, label included. Matching the committed
-        spelling instead let a respelled manifest -- ``MeAs tRaN`` -- keep
-        its card through the missing edit, which the generator then
-        accepted, and hid it from the duplicated, crossing and mixed-kind
-        edits, which failed at their own card count.
+        reads them: the first three whitespace-separated tokens without
+        regard to case, label included. Matching the committed spelling
+        instead would let a respelled manifest -- ``MeAs tRaN`` -- keep its
+        card through the missing edit, which the generator then accepted,
+        and hide it from the duplicated, crossing and mixed-kind edits,
+        which failed at their own card count.
 
         The attribution CLI runs on the mixed-kind edit too, from the tree
-        the schematic CLIs have just refused in (``_attribution_refuses``,
-        issue #1109): one of the two manifest faults that until #1092
-        refused after it had created its output directory and written its
-        derived poly DUT, leaving that one file and no request -- the
-        other, the bare ``tran`` command, is
-        ``GeneratorsRejectMalformedTransientCommands``'s. It must refuse,
-        and its output directory must hold no file at all, the derived DUT
-        included -- read off ``_written_files``, the listing the #1078
-        class's deck refusals read. Each sandbox stages the facet's
-        generators alone, the tuple the case launches (issue #1126).
+        the schematic CLIs have just refused in (``_attribution_refuses``).
+        It must refuse, and its output directory must hold no file at all,
+        the derived DUT included -- read off ``_written_files``, the listing
+        ``Item7GeneratorsShareTheSourceIncludeLookup``'s deck refusals read
+        too. Each sandbox stages the facet's generators alone, the tuple the
+        case launches.
         """
         lockout = ["meas", "tran", "lockout_at_in_high"]
 
@@ -8073,16 +7659,16 @@ class DriveRequestsFollowTheManifestUvloProbes(
 
 
 class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
-    """The oxide-safety postlayout requests restate the harness bench (#559).
+    """The oxide-safety postlayout requests restate the harness bench.
 
     Both requests must carry the harness grid's full 60 points (one request
     per DUT -- every tb.json check of this facet is tier-independent, so the
-    #560 nominal/stretch split does not apply), the effective limits must
-    equal the manifest's four ``checks`` exactly, the nine top-level columns
-    must be the manifest's ``measure`` names, and the step/derived structure
-    must preserve the harness's sampled-ratio and delay definitions (the
-    19 ns / 59 ns instants, the 1.65 V / 2.5 V literal levels, the
-    ``wave.hi / wave.drv`` ratio form).
+    post-layout drive facets' nominal/stretch split does not apply), the
+    effective limits must equal the manifest's four ``checks`` exactly, the
+    nine top-level columns must be the manifest's ``measure`` names, and the
+    step/derived structure must preserve the harness's sampled-ratio and delay
+    definitions (the 19 ns / 59 ns instants, the 1.65 V / 2.5 V literal
+    levels, the ``wave.hi / wave.drv`` ratio form).
     """
 
     SLUG = "level-shifter-oxide-safety-postlayout"
@@ -8202,19 +7788,19 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
                 )
 
 class OxideSafetyCliBuildsOnce(unittest.TestCase):
-    """The oxide-safety postlayout CLI builds one request for both DUTs (#1063).
+    """The oxide-safety postlayout CLI builds one request for both DUTs.
 
     ``GeneratorsReproduceCommittedRequests`` holds both committed requests
     byte for byte and ``OxideSafetyRequestsMatchManifestAndGrid`` each
     DUT's path and grid -- but none of them says how many times one run
-    builds a request. Until #1063 ``main`` called the builder once per file,
-    so the RC and no-RC requests, identical but for the top-level
-    ``netlist`` path, were each assembled from the same manifest, corner
-    grid, transient command and bounds: aligned only because nothing changed
-    between the two calls. The CLI now builds the no-RC request and derives
-    the RC request from it by replacing that path in a shallow copy, which
-    the shared JSON writer may serialize because it only reads what it is
-    handed.
+    builds a request. The CLI builds the no-RC request and derives the RC
+    request from it by replacing that path in a shallow copy, which the
+    shared JSON writer may serialize because it only reads what it is
+    handed -- rather than calling the builder once per file, which would
+    assemble the RC and no-RC requests, identical but for the top-level
+    ``netlist`` path, from the same manifest, corner grid, transient
+    command and bounds, aligned only because nothing changed between the
+    two calls.
 
     The CLI is loaded with the builder and the JSON writer of the harness
     module replaced by recorders that call the real ones, and the builds
@@ -8311,60 +7897,53 @@ class OxideSafetyCliBuildsOnce(unittest.TestCase):
 class OxideSafetyRequestsFollowTheManifestMeasCards(
     OxideTransientEdit, EditedManifestSandbox
 ):
-    """The oxide-safety `wave` step times and samples where its manifest does (#789).
+    """The oxide-safety `wave` step times and samples where its manifest does.
 
-    ``OxideTransientEdit`` is #781's half of this check: the step's ``tran``
-    command, whose shared parser this class's combined run reads the reach
-    of since #871 -- the sandbox's ``harness/klt_drive.py`` wraps
-    ``transient_analysis``, and both requests' `wave` ``analysis`` must carry
-    the wrapper's mark, where the #781 class's in-process identity check
-    held the generator to one import style. The five cards that step
-    carries beside it -- the two TRIG/TARG delays and the three ``FIND ...
-    AT=`` samples -- stayed typed out in the generator, while the facet's own
-    tb.json carried the same commands as the ``meas tran`` lines the harness
-    renders into every local deck, behind ``t_plh``, ``t_phl``,
-    ``vout_hi_abs``, ``vout_lo_abs`` and ``vdrv_now``. A sample time or a
-    trigger level edited in the manifest therefore moved the local sweep and
-    left both requests on the old one, and neither the byte comparison nor
-    ``OxideSafetyRequestsMatchManifestAndGrid`` -- both over the committed
-    requests -- could see it. The generator now reads each card off its
-    manifest command and renders it under the step's name, so these tests
-    edit sandbox commands, regenerate, and read the cards back off both
-    requests' `wave` steps -- since #934 through one sandbox and the one
-    generator run beside the #781 stop-time edit -- and fail generation on a
-    card with no, two, or not a transient command of its kind behind its
-    name. The combined run also edits each of the eleven named waveforms and
-    checks its reduction in both requests (#1001), and -- since #1014 --
-    swaps the two peak probes and checks each emitted peak in both requests:
-    the two unbounded peak columns (``vna_peak``, ``vnb_peak``) typed their
-    ``vecmax(v(...))`` operands out in the generator while the facet's own
-    tb.json carried them as the ``meas tran`` MAX lines behind ``na_peak``
-    and ``nb_peak`` that ``measure`` aliases the columns to, so an
-    extracted-node rename moved the local sweep and left both requests on
-    the old waveform with every test green. The generator now reads each
-    peak through its alias off its manifest command. Each alias must name
-    exactly one unwindowed transient MAX with a direct voltage probe.
-    Since #1046 the combined run also edits the two checked maxima's
-    ``let`` definitions -- ``thinox_worst`` and ``vccomp_dev``, the
-    manifest's nested ``max`` over the transient MAX results of those
-    waveforms -- and reads each translated reduction back off both requests:
-    the generator spelled both nested ``max`` expressions out, so a label
-    dropped from a local aggregate left both requests grading the old set.
-    An aggregate naming a result no ``wave`` intermediate stands for, or
-    written as anything but two-argument ``max`` calls nested over such
-    results, fails generation before either write.
-    The combined run also edits both sampled ratios' ``let`` quotients
-    (#1041) and checks the resulting expressions. A quotient edited alone
-    moves its own column alone. A ratio must define exactly one quotient of
-    two sampled values. Case-only edits to those sample names preserve both
-    requests byte for byte.
-    Since #1077 the #606 refusal runs through the same sandbox: the whole
-    ``measure`` map is compared against the generator's ``COLUMNS`` before
-    a card is read or either request written, so a ``measure`` expression
+    ``OxideTransientEdit`` is the ``tran`` command's half of this check, and
+    this class's combined run reads the shared parser's reach off it: the
+    sandbox's ``harness/klt_drive.py`` wraps ``transient_analysis``, and both
+    requests' `wave` ``analysis`` must carry the wrapper's mark. The five
+    cards that step carries beside it -- the two TRIG/TARG delays and the
+    three ``FIND ... AT=`` samples -- are read by the generator off its
+    manifest's ``meas tran`` lines behind ``t_plh``, ``t_phl``,
+    ``vout_hi_abs``, ``vout_lo_abs`` and ``vdrv_now``, the lines the harness
+    renders into every local deck, and rendered under the step's name: a
+    sample time or a trigger level typed out in the generator would move the
+    local sweep and leave both requests on the old one, where neither the
+    byte comparison nor ``OxideSafetyRequestsMatchManifestAndGrid`` -- both
+    over the committed requests -- could see it. So these tests edit sandbox
+    commands, regenerate, and read the cards back off both requests' `wave`
+    steps through one sandbox and the one generator run beside the
+    stop-time edit, and fail generation on a card with no, two, or not a
+    transient command of its kind behind its name.
+
+    The combined run also edits each of the eleven named waveforms and
+    checks its reduction in both requests, and swaps the two peak probes
+    and checks each emitted peak in both requests: each peak is read
+    through its alias (``na_peak``, ``nb_peak``) off its manifest command,
+    and each alias must name exactly one unwindowed transient MAX with a
+    direct voltage probe -- the two unbounded peak columns typed their
+    ``vecmax(v(...))`` operands out in the generator, so an extracted-node
+    rename moved the local sweep and left both requests on the old waveform
+    with every test green. It edits the two checked maxima's ``let``
+    definitions -- ``thinox_worst`` and ``vccomp_dev``, the manifest's
+    nested ``max`` over the transient MAX results of those waveforms -- and
+    reads each translated reduction back off both requests: an aggregate
+    naming a result no `wave` intermediate stands for, or written as
+    anything but two-argument ``max`` calls nested over such results, fails
+    generation before either write. And it edits both sampled ratios' ``let``
+    quotients and checks the resulting expressions: a quotient edited alone
+    moves its own column alone, a ratio must define exactly one quotient of
+    two sampled values, and case-only edits to those sample names preserve
+    both requests byte for byte.
+
+    The ``measure`` drift refusal runs through the same sandbox: the whole
+    ``measure`` map is compared against the generator's ``COLUMNS`` before a
+    card is read or either request written, so a ``measure`` expression
     edited in the manifest -- the rising delay's ``t_plh*1e9`` made
     ``t_plh*1e6`` -- is held to the guard's own drift diagnostic and an
-    empty request listing, where the case used to accept any nonzero exit
-    and passed on an unrelated startup failure.
+    empty request listing, not merely to a nonzero exit, which an unrelated
+    startup failure would also produce.
     """
 
     DUTS = ("norcx", "rc")
@@ -8510,13 +8089,13 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         """Wrap ``transient_analysis`` in the sandbox's ``harness/klt_drive.py``.
 
         The wrapper calls the real parser and appends a zero start time to
-        the arguments it returns (#871), so a request whose `wave`
-        ``analysis`` carries it took its command through that module's
-        parser -- bound by ``from harness.klt_drive import
-        transient_analysis`` or read off the module at the call, the
-        wrapper being the name both resolve to once the module has run --
-        and one whose command stops at the step and stop times did not: a
-        generator carrying a copy of the parser never reaches the sandbox's.
+        the arguments it returns, so a request whose `wave` ``analysis``
+        carries it took its command through that module's parser -- bound by
+        ``from harness.klt_drive import transient_analysis`` or read off the
+        module at the call, the wrapper being the name both resolve to once
+        the module has run -- and one whose command stops at the step and
+        stop times did not: a generator carrying a copy of the parser never
+        reaches the sandbox's.
         """
         klt_drive = sim / "harness" / "klt_drive.py"
         klt_drive.write_text(
@@ -8617,7 +8196,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         self,
     ) -> None:
         """One aggregate's ``let`` edited alone moves its own step result in
-        both requests and nothing else (#1046)."""
+        both requests and nothing else."""
         for _, result, command, moved, expr in self.AGGREGATES:
             with self.subTest(aggregate=result):
                 edit = partial(self._restated, command=command, lines=[moved])
@@ -8637,9 +8216,9 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
 
     def test_a_result_label_follows_its_own_meas_max(self) -> None:
         """A label translates to the intermediate its own ``meas tran`` MAX
-        names (#1046): with the waveforms behind ``mq1`` and ``mq2``
-        exchanged, both requests' thin-oxide maximum alone exchanges its
-        first two intermediates."""
+        names: with the waveforms behind ``mq1`` and ``mq2`` exchanged, both
+        requests' thin-oxide maximum alone exchanges its first two
+        intermediates."""
         _, sim = self._sandbox(
             *(
                 (self.SLUG, partial(self._restated, command=was, lines=[now]))
@@ -8805,19 +8384,17 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         """Stage ``edit``, run the generator, and hold both requests to their
         committed bytes.
 
-        Issue #1081. The aggregate operand-order check and the six aggregate
-        spellings (#1046) and the two ratio operand casings (#1041) each
-        staged their edit in a sandbox, ran the generator and compared the
-        two emitted requests with their committed files, so a change to the
-        expected-output path or to the byte comparison had three places to
-        reach, and the operand-order check named neither request on failure.
-        Given ``edit``, a rewrite of the facet's ``tb.json`` as ``_sandbox``
-        takes it, this stages it, requires the generator to succeed, and
-        holds each of ``DUTS``' requests to its committed file byte for byte
-        under a ``subTest`` naming the request. Every call is a sandbox and
-        a generator run of its own, so each edit is still staged and
-        generated alone; an edit that moves an expression compares decoded
-        documents instead and keeps its own.
+        The one staging, run and comparison behind the aggregate
+        operand-order check, the six aggregate spellings and the two ratio
+        operand casings, so a change to the expected-output path or to the
+        byte comparison has one place to reach, and each request is named on
+        failure. Given ``edit``, a rewrite of the facet's ``tb.json`` as
+        ``_sandbox`` takes it, this stages it, requires the generator to
+        succeed, and holds each of ``DUTS``' requests to its committed file
+        byte for byte under a ``subTest`` naming the request. Every call is
+        a sandbox and a generator run of its own, so each edit is still
+        staged and generated alone; an edit that moves an expression compares
+        decoded documents instead and keeps its own.
         """
         _, sim = self._sandbox((self.SLUG, edit))
         self._generate_ok(sim, self.GENERATOR)
@@ -8834,18 +8411,15 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         """Seed both requests, run the oxide-safety CLI on ``sim``, and hold
         it to a refusal that leaves the seeds alone.
 
-        Issue #1121. The malformed waveform, aggregate and ratio cases each
-        seeded both request paths, ran the CLI, required a nonzero exit and
-        their case's diagnostic, and compared both files with their seeded
-        bytes, so a change to either output path, to the seed or to the
-        overwrite assertion had three places to reach. Given ``sim``, a
-        sandbox whose manifest carries one malformed edit, this writes
-        ``previous request`` to each of ``DUTS``' request paths, requires the
-        CLI to exit nonzero with every one of ``fragments`` in its stderr --
-        a nonzero exit alone is also an unrelated startup failure's (#1077)
-        -- and holds each path to its seeded bytes: the refusal must come
-        before either write. The caller stages the sandbox and names the case
-        in its ``subTest``, so each malformed edit keeps a CLI run of its own.
+        The one staging, run and refusal check behind the malformed
+        waveform, aggregate and ratio cases. Given ``sim``, a sandbox whose
+        manifest carries one malformed edit, this writes ``previous
+        request`` to each of ``DUTS``' request paths, requires the CLI to
+        exit nonzero with every one of ``fragments`` in its stderr -- a
+        nonzero exit alone is also an unrelated startup failure's -- and
+        holds each path to its seeded bytes: the refusal must come before
+        either write. The caller stages the sandbox and names the case in
+        its ``subTest``, so each malformed edit keeps a CLI run of its own.
         """
         paths = [sim / self.KLT / f"request-{dut}.json" for dut in self.DUTS]
         for path in paths:
@@ -9056,21 +8630,17 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                     )
 
     def test_generator_refuses_a_drifted_measure_expression(self) -> None:
-        """A mutated tb.json ``measure`` expression must fail generation (#606).
+        """A mutated tb.json ``measure`` expression must fail generation.
 
         The committed requests restate the harness bench's nine ``measure``
-        expressions, but ``manifest()`` used to compare only the column
-        *names* (``list(tb["measure"])``), so mutating an expression (issue
-        #606's ``t_plh*1e9`` -> ``t_plh*1e6`` scratch check) left the
-        generator exiting 0 with byte-identical requests -- silent drift.
-        ``manifest()`` now compares the full ``measure`` map, and this pins
-        that the check actually fires. The map is the first thing the CLI
-        reads, so the refusal is held to the guard's own drift diagnostic
-        for the edited column and an empty request listing -- not to a
-        nonzero exit alone, which an unrelated startup failure earns as
-        well. Until #1077 this case staged its own tree and accepted any
-        failure, so it stayed green with the sandboxed generator dying on
-        an import before it reached the guard.
+        expressions; comparing only the column *names* (``list(tb["measure"])``)
+        would let a mutated expression (``t_plh*1e9`` -> ``t_plh*1e6``) leave
+        the generator exiting 0 with byte-identical requests -- silent drift.
+        ``manifest()`` compares the full ``measure`` map, and this pins that
+        the check actually fires. The map is the first thing the CLI reads,
+        so the refusal is held to the guard's own drift diagnostic for the
+        edited column and an empty request listing -- not to a nonzero exit
+        alone, which an unrelated startup failure earns as well.
         """
 
         def drift(tb) -> None:
@@ -9173,9 +8743,9 @@ class OxideBatchEnvelopesCoverTheGrid(unittest.TestCase):
     ``environment.netlist_closure``. The sha256-vs-live-file match is the
     citing record's to state (bytes drift on a re-extraction; the envelope
     keeps the hash it ran) -- this pins only what cannot drift. More than
-    one envelope per stem accumulates by design: #559 qualified the batch
-    route on the pre-#510 DUTs, #510 re-ran it over the header-fixed DUTs,
-    and every append-only envelope keeps pinning the bytes it ran.
+    one envelope per stem accumulates by design: the batch route is
+    re-qualified over new DUTs, and every append-only envelope keeps pinning
+    the bytes it ran.
     """
 
     SLUG = "level-shifter-oxide-safety-postlayout"
