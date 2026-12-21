@@ -12,6 +12,7 @@ Two candidates have been measured, both against the DR-0018 baseline:
 | 3-diode stack | #412 (record 0023) | 3 diode-connected `nfet_06v0` in series: `N x Vgs` | **negative** — 2 of 15 corners, spread unchanged |
 | `Vbe`/`dVbe` core | #457 (this study) | substrate PNPs `pnp_05p00x05p00`: junction `Vbe` + PTAT `dVbe` | **positive** — 15 of 15 corners, falling-trip spread 91 mV |
 | same, adoption gates 3 + 4 | #556 (this study) | — | **gate 3 satisfied** (startup grid 165/165 units pass, `MKICK`-deleted control detected as failing); **gate 4 costed** (the 50 MOhm `Rfb` dominates; high-sheet flavour proposal below) |
+| same, loop-amplifier input-pair area | #1183 (study 4) | — | **negative** — input pair enlarged 25x in area: per-corner trip sigma falls about 2 %, all 15 corners still fail both 3-sigma windows; on the paired draws the pair was about 3 % of the trip variance |
 
 Read the two sections below in that order; the second is the follow-up record
 0023's Consequences section asks for ("a reference with weaker
@@ -22,13 +23,16 @@ process/temperature dependence").
 | `uvlo_stacked_ref.spice` | #412 candidate. Flat fragment like `design/netlist/uvlo.spice`. |
 | `uvlo_bandgap_ref.spice` | #457 candidate. Same shape; `Vbe`/`dVbe` reference. |
 | `uvlo_bandgap_ref_pdk_r.spice` | #555 variant of the #457 candidate: every ideal `R` replaced by a PDK poly-resistor device (DR-0024 gate 2). |
+| `uvlo_bandgap_ref_pdk_r_bigpair.spice` | #1183 variant of the #555 PDK-resistor candidate: the loop amplifier's input pair enlarged from 10u x 2u to 50u x 10u per device, nothing else changed. |
 | `uvlo_bandgap_ref_nokick.spice` | #556 gate-3 negative control: the #457 candidate with exactly `XMKICK` deleted. |
 | `klt/request-trip.json`, `klt/body-trip.spice` | #412 trip request/body. |
 | `klt/request-bandgap-trip.json`, `klt/body-bandgap-trip.spice` | #457 trip request/body. Copies of the #412 pair; only the `netlist` key and the DUT `.include` differ. |
 | `klt/request-bandgap-pdk-r-trip.json`, `klt/body-bandgap-pdk-r-trip.spice` | #555 gate-2 trip request/body. Copies of the #457 pair; only the `netlist` key and the DUT `.include` differ. |
 | `klt/campaign-bandgap-pdk-r.json` | #555 gate-1 `klt yield-campaign` spec (seeded mismatch campaign + negative control). |
 | `klt/request-bandgap-pdk-r-trip-mc0.json` | #555 determinism-control request (`mismatch_scale: 0`). |
-| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_uvlo.py` (the issue #441 pattern — no third copy of the scaffolding; since #750 the UVLO corner envelope both generators build on, imported directly), and since #624 the four trip requests above too — each one that module's `trip()` over the candidate's body, the same builder `uvlo-trip-verification/klt/gen_requests.py` emits its own `request-trip.json` with, imported rather than re-typed or loaded by path; all sixteen pinned byte-for-byte by `sim/test_gen_requests.py`. |
+| `klt/request-bandgap-pdk-r-bigpair-trip.json`, `klt/request-bandgap-pdk-r-bigpair-trip-mc0.json`, `klt/body-bandgap-pdk-r-bigpair-trip.spice` | #1183 trip request, determinism control and body. The #555 requests and body; only the `netlist` key and the DUT `.include` differ. |
+| `klt/campaign-bandgap-pdk-r-bigpair.json` | #1183 `klt yield-campaign` spec. The #555 campaign spec; only the `netlist` key differs (same draws, seeds, limits and negative control). |
+| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_uvlo.py` (the issue #441 pattern — no third copy of the scaffolding; since #750 the UVLO corner envelope both generators build on, imported directly), and since #624 the four #412/#457/#555 trip requests above too — each one that module's `trip()` over the candidate's body, the same builder `uvlo-trip-verification/klt/gen_requests.py` emits its own `request-trip.json` with, imported rather than re-typed or loaded by path — and since #1183 the two enlarged-pair trip requests; all eighteen pinned byte-for-byte by `sim/test_gen_requests.py`. |
 | `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). |
 | `klt/design.ngspice` | DR-0018 PDK globals, shared unchanged by all four studies. |
 | `envelopes/20261106-453297f-klt-sim-uvlo-stacked-ref-trip.json` | #412 committed `klt sim` report (batch backend, 3 shards). |
@@ -39,6 +43,11 @@ process/temperature dependence").
 | `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc-control.json` | #555 known-bad control campaign `klt sim` report (`mismatch_scale: 2.5`). |
 | `envelopes/20261120-e1cfcba-klt-yield-uvlo-bandgap-pdk-r-mc.json` | #555 `klt yield` report over the nominal + control campaigns. |
 | `envelopes/20261121-0160c0d-klt-sim-uvlo-bandgap-startup.json` (+ `20261121-0160c0d-uvlo-bandgap-startup/`) | #556 gate-3 committed `klt sim --batch-set` evidence: one aggregate envelope over twelve member reports (batch backend, 12 jobs, all done exit 0 — the negative-control member's job exit 3 is its graded FAIL, by design). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip.json` | #1183 nominal trip sweep of the enlarged-pair variant (batch backend, 3 shards). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip-mc0.json` | #1183 determinism-control `klt sim` MC report (`mismatch_scale: 0`). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc.json` | #1183 seeded mismatch campaign `klt sim` report (batch backend, 4 shards; 15,000 samples on study 3's seeds). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc-control.json` | #1183 known-bad control campaign `klt sim` report (`mismatch_scale: 2.5`). |
+| `envelopes/20261221-bbe0897-klt-yield-uvlo-bandgap-pdk-r-bigpair-mc.json` | #1183 `klt yield` report over the nominal + control campaigns. |
 
 Both requests carry the same ramp (`tran 10n 40u`, a 0 -> 6 V -> 0 V triangle at
 20 us per edge), the same 5 process x 3 temperature points, and the same
@@ -1029,7 +1038,7 @@ a layout risk.
 
 ```bash
 cd sim/uvlo-reference-study/klt
-python3 gen_startup_requests.py        # regenerates the twelve requests, plus the four trip requests
+python3 gen_startup_requests.py        # regenerates the twelve requests, plus the six trip requests
 klt sim --backend batch --wait-for-capacity 600 --max-in-flight 4 \
   --batch-set request-startup-ramp-slow.json request-startup-ramp-harness.json \
   request-startup-ramp-fast.json request-startup-ramp-vfast.json \
@@ -1050,3 +1059,342 @@ envelope's `status: fail` is the negative-control member's graded FAIL — the
 designed outcome; every `MKICK`-present member reports `pass`. The gate-4
 tables re-derive from the PDK GDS, `klt gen mos_array`, and the committed
 layout provenance as cited inline.
+
+---
+
+# Study 4: loop-amplifier input-pair area (issue #1183)
+
+Study 3 measured a per-corner trip sigma of 0.47-0.57 V on the PDK-resistor
+candidate and decision record 0025 read it as about 15 mV of input-referred
+loop-amplifier offset, to be brought to about 2.8 mV by a "larger input pair,
+or chopping/auto-zero". This study tests the first of those directly: one
+larger, matched input pair, nothing else changed, on the same ramp, model
+sections, limits, draws and seeds as study 3. Evidence only — `design/`,
+`layout/`, `verification/signoff/` and `spec/` are untouched, no ratified
+bound moved, and adoption or a change to the signoff grade would need its own
+decision.
+
+**Result: negative — input-pair area is not the lever.** With the pair's
+drawn area up 25x and its modelled offset sigma down 5.4x, the mismatch-off
+circuit still passes 15 of 15 corners, and under the same 15,000 draws as
+study 3 the per-corner trip sigma falls by about 2 % (falling 0.464-0.519 V
+from 0.471-0.531 V; rising 0.497-0.556 V from 0.501-0.570 V). **All 15
+corners still fail both ratified 3-sigma windows**, the worst rising mean +
+3 sigma is 5.826 V, 1.33 V past the 4.50 V low-line floor, and 33 of 15,000
+draws never release inside the 6 V ramp (30 before). The two campaigns are
+the same draws on two circuits, so the pair's share can be read off them:
+the input pair was about 3 % of the trip variance and is now about 0.1 %.
+Which devices carry the rest is not measured here; issue #1214 measures it.
+
+## Variant
+
+`uvlo_bandgap_ref_pdk_r_bigpair.spice` is `uvlo_bandgap_ref_pdk_r.spice` with
+exactly two device lines changed — `XMAMP1` and `XMAMP2` — which
+`sim/test_gen_requests.py` holds it to
+(`test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone`):
+
+| | Study 3 (baseline) | This variant |
+|---|---|---|
+| `MAMP1`, `MAMP2` (`nfet_06v0`), W x L per device | 10 um x 2 um | **50 um x 10 um** |
+| W/L | 5 | 5 (kept) |
+| Drawn gate area per device | 20 um2 | 500 um2 (25x) |
+| Drawn gate area, pair | 40 um2 | 1000 um2 — **960 um2 added** |
+| Modelled `sigma(vth)` per device | 1.992 mV | 0.371 mV |
+| Modelled sigma of the pair's `vth` difference | 2.818 mV | 0.525 mV (5.37x lower) |
+| `Rsa`/`Rp`, `R1`/`R2`, every other device | — | unchanged |
+
+The sigma rows are the deck's own formula, not a measurement: `fets_mm` draws
+each `nfet_06v0` threshold from `agauss(0, 0.7071 * par_vth / sqrt((l - par_l)
+* (w - par_w)), 1)` with `par_vth` = 11.55 mV um, `par_l` = 0.4 um, `par_w` =
+-0.5 um, and no current-factor term (`par_k` = 0, DR-0017). The size was
+chosen so the pair's own modelled sigma falls by the ratio record 0025's
+guide asks of the whole input-referred offset (15 mV -> 2.8 mV is 5.36x):
+the most the guide could ask of this pair alone. 50 um x 10 um is inside the
+`nfet_06v0.0` model bin (l 0.7-50 um, w 0.3-100 um), so no bin boundary is
+crossed. The 960 um2 is drawn gate only; diffusion, spacing and any guard
+ring are not estimated. For scale, gate 4 above costs everything in the
+candidate except the two megaohm resistors at about 4.9k um2.
+
+## Nominal trip sweep (15 corners, mismatch off)
+
+`envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip.json`,
+batch backend, 3 shards, all `done`/`exit 0`; `status: pass`, 15 passed, 0
+failed, 0 errored. Study 3's gate-2 values sit beside it:
+
+| Corner | Falling (V) | Rising (V) | Hysteresis (V) | 10u x 2u falling / rising (V) | Status |
+|---|---|---|---|---|---|
+| `tt/-40C` | 3.494 | 3.999 | 0.505 | 3.487 / 4.006 | pass |
+| `tt/27C` | 3.495 | 4.009 | 0.514 | 3.489 / 4.012 | pass |
+| `tt/125C` | 3.485 | 4.012 | 0.527 | 3.478 / 4.014 | pass |
+| `ff/-40C` | 3.508 | 3.933 | 0.425 | 3.506 / 3.933 | pass |
+| `ff/27C` | 3.508 | 3.939 | 0.431 | 3.506 / 3.939 | pass |
+| `ff/125C` | 3.497 | 3.937 | 0.440 | 3.495 / 3.936 | pass |
+| `ss/-40C` | 3.493 | **4.107** | 0.614 | 3.477 / 4.137 | pass |
+| `ss/27C` | 3.499 | 4.099 | 0.600 | 3.484 / 4.111 | pass |
+| `ss/125C` | 3.495 | 4.106 | 0.611 | 3.480 / 4.102 | pass |
+| `fs/-40C` | 3.487 | 3.980 | 0.493 | 3.481 / 3.988 | pass |
+| `fs/27C` | 3.487 | 3.989 | 0.502 | 3.481 / 3.995 | pass |
+| `fs/125C` | 3.476 | 3.991 | 0.515 | 3.471 / 3.996 | pass |
+| `sf/-40C` | 3.502 | 4.021 | 0.519 | 3.494 / 4.028 | pass |
+| `sf/27C` | 3.504 | 4.031 | 0.527 | 3.497 / 4.032 | pass |
+| `sf/125C` | 3.495 | 4.036 | 0.540 | 3.488 / 4.035 | pass |
+
+- Falling in 3.3-3.9 V: **15 of 15**; rising in 3.6-4.2 V: **15 of 15**.
+- Falling-trip spread 3.476-3.508 V (31 mV; baseline 3.471-3.506 V, 35 mV).
+- Worst-case rising trip **4.107 V (`ss/-40C`)**: 0.393 V under the 4.50 V
+  low-line floor and 0.093 V under the ratified 4.2 V ceiling (baseline
+  4.137 V: 0.363 V and 0.063 V).
+- Hysteresis 0.425-0.614 V (baseline 0.428-0.661 V).
+- The largest move from the baseline is 30.5 mV (`ss/-40C` rising); falling
+  trips move up by 2-16 mV. The variant has a different channel length and
+  25x the gate capacitance on `nvref` and `nvb`; the shift is reported, not
+  decomposed.
+
+With mismatch off, enlarging the pair is harmless: the variant is a
+15-of-15 circuit, as the baseline is.
+
+## Seeded mismatch campaign (`klt yield-campaign`, batch backend)
+
+Campaign spec `klt/campaign-bandgap-pdk-r-bigpair.json` is study 3's spec with
+the `netlist` key changed and nothing else: `monte_carlo: {n: 1000, seed:
+20261120, vary: "mismatch", seed_scope: "point", mismatch_scale: 1, k_sigma:
+3, window_scope: "per_corner"}` over the same 15 corners, the same limits, and
+`negative_control: {monte_carlo: {mismatch_scale: 2.5, seed: 20261121}}`.
+Seeds are derived per point, so **all 15,000 samples carry the `mismatch_seed`
+study 3's sample carried at the same corner and index**, and all 15,000
+control samples carry the study-3 control's: the two studies are the same
+draws on two circuits, and the comparison below is paired. Envelopes
+`20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc.json` (nominal),
+`...-bigpair-mc-control.json` (control) and
+`20261221-bbe0897-klt-yield-uvlo-bandgap-pdk-r-bigpair-mc.json` (yield).
+
+**Result: both windows still fail at every corner.** Per-corner statistics
+from `measurements[].monte_carlo.by_corner[]`, with study 3's sigma beside
+each:
+
+| Corner | falling mean ± sigma (V) | falling 3-sigma interval | 10u x 2u falling sigma (V) | rising mean ± sigma (V) | rising 3-sigma interval | 10u x 2u rising sigma (V) |
+|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.578 ± 0.503 | [2.068, 5.088] fail | 0.513 | 4.097 ± 0.546 | [2.460, 5.734] fail | 0.542 |
+| `tt/27C` | 3.537 ± 0.496 | [2.049, 5.026] fail | 0.505 | 4.056 ± 0.532 | [2.461, 5.651] fail | 0.540 |
+| `tt/125C` | 3.545 ± 0.502 | [2.038, 5.052] fail | 0.512 | 4.076 ± 0.532 | [2.479, 5.673] fail | 0.547 |
+| `ff/-40C` | 3.565 ± 0.495 | [2.080, 5.049] fail | 0.503 | 3.988 ± 0.534 | [2.385, 5.592] fail | 0.537 |
+| `ff/27C` | 3.547 ± 0.464 | [2.155, 4.938] fail | 0.471 | 3.976 ± 0.497 | [2.483, 5.468] fail | 0.501 |
+| `ff/125C` | 3.546 ± 0.478 | [2.113, 4.978] fail | 0.489 | 3.982 ± 0.513 | [2.442, 5.521] fail | 0.518 |
+| `ss/-40C` | 3.566 ± 0.503 | [2.055, 5.076] fail | 0.515 | 4.223 ± 0.534 | [2.620, **5.826**] fail | 0.534 |
+| `ss/27C` | 3.548 ± 0.503 | [2.039, 5.057] fail | 0.511 | 4.186 ± 0.516 | [2.639, 5.733] fail | 0.521 |
+| `ss/125C` | 3.555 ± 0.515 | [2.010, 5.100] fail | 0.524 | 4.183 ± 0.544 | [2.551, 5.816] fail | 0.570 |
+| `fs/-40C` | 3.557 ± 0.486 | [2.097, 5.016] fail | 0.501 | 4.045 ± 0.556 | [2.379, 5.712] fail | 0.552 |
+| `fs/27C` | 3.556 ± 0.498 | [2.061, 5.051] fail | 0.510 | 4.062 ± 0.538 | [2.447, 5.676] fail | 0.543 |
+| `fs/125C` | 3.502 ± 0.469 | [2.095, 4.910] fail | 0.476 | 4.019 ± 0.497 | [2.527, 5.510] fail | 0.507 |
+| `sf/-40C` | 3.574 ± 0.506 | [2.055, 5.093] fail | 0.520 | 4.111 ± 0.547 | [2.470, 5.752] fail | 0.547 |
+| `sf/27C` | 3.556 ± 0.519 | [1.998, 5.113] fail | 0.531 | 4.091 ± 0.556 | [2.425, 5.758] fail | 0.553 |
+| `sf/125C` | 3.511 ± 0.497 | [2.019, 5.004] fail | 0.509 | 4.049 ± 0.537 | [2.436, 5.661] fail | 0.557 |
+
+- **All 15 corners fail both 3-sigma intervals** against 3.3-3.9 V falling
+  and 3.6-4.2 V rising (`failing_corners` lists all 15 for both trip
+  measurements). The narrowest falling interval is 2.78 V wide (`ff/27C`)
+  against a 0.6 V window.
+- **Sigma moved by about 2 %.** Falling 0.464-0.519 V against the baseline's
+  0.471-0.531 V: 0.972-0.986 of it per corner, mean 0.980. Rising
+  0.497-0.556 V against 0.501-0.570 V: 0.954-1.007, mean 0.989. Record 0025's
+  guide needed about 5.4x.
+- **That 2 % is resolved, because the draws are paired.** One corner's sigma
+  from 1,000 independent draws is only good to about 2 %, but these are the
+  same draws. Draw by draw, the falling trip of the variant differs from the
+  baseline's by a per-corner standard deviation of 71.5-76.4 mV, with the
+  paired falling trips correlated at 0.989 over all corners. Read as one
+  deviate per device on a pair whose offset sigma fell by 2.293 mV (the two
+  netlists declare the same devices in the same order), that is 31-33 mV of
+  trip per millivolt of input-pair offset; study 3's hand figure is about
+  35 mV per mV. At that sensitivity the 10 um x 2 um pair's 2.818 mV was
+  worth 88-94 mV of falling-trip sigma, **2.9-3.7 % of the baseline's
+  variance**, and the enlarged pair's 0.525 mV is worth about 17 mV, 0.1 %.
+  Removing that much predicts a sigma ratio of 0.982-0.986 per corner
+  against the 0.972-0.986 measured. The rising trips, never-released draws
+  left out, give 28-38 mV per mV and 2.8-3.7 %. If the pair's deviates were
+  instead independent between the two campaigns, the same differences would
+  mean about 26 mV per mV and about 2 %. Either way the enlarged pair did
+  what its area says it should; what it removed was that small.
+- **Worst rising margin to 4.50 V: -1.326 V.** The largest rising mean +
+  3 sigma is 5.826 V at `ss/-40C` (4.223 + 3 x 0.534), 1.326 V past the
+  low-line floor. The baseline's largest on the same statistic is 5.879 V at
+  `ss/125C` (study 3's text quotes 5.848 V at `ss/-40C`, the corner with the
+  highest mean; its table has both). Counting draws instead of assuming a
+  Gaussian tail: 2,983 of 15,000 (19.9 %) release above 4.50 V or not at all
+  (baseline 3,061, 20.4 %); the worst corner is `ss/125C` at 267 of 1,000.
+- **Draws without a crossing: 33 of 15,000** (baseline 30). Each has no
+  `falling_trip_v` and is graded `error` with a `measurement` diagnostic
+  ("the target was never reached inside the analysis window"), counted, not
+  dropped. Per corner: `ss/-40C` 8, `fs/-40C` 6, `sf/-40C` 3; two each at
+  `tt/-40C`, `ff/125C`, `ss/27C`, `ss/125C`, `sf/27C`, `sf/125C`; one each at
+  `tt/27C`, `ff/-40C`, `ff/27C`, `fs/27C`; none at `tt/125C`, `fs/125C`. All
+  33 are the same event: the lockout never releases inside the 6 V ramp. No
+  draw lacks a `rising_trip_v`, but for these 33 the value reported
+  (1.477-1.493 V) is the still-asserted lockout node following the supply
+  back down through the 1.5 V measurement level, not a release. The rising
+  statistics above are the envelope's and include those values, as study 3's
+  include its 30; leaving them out moves the largest rising mean + 3 sigma to
+  5.782 V (`ss/125C`). Two further draws release above 5.99 V.
+- **Pooled yield against the ratified windows:** falling **44.2 %**
+  (Clopper-Pearson 95 % CI 43.4-45.0 %; baseline 43.1 %), rising **45.9 %**
+  (CI 45.1-46.7 %; baseline 45.4 %). Falling is 6,617 of the 14,967 draws
+  with a value (44.1 % of all 15,000); rising is 6,883 of 15,000. Both
+  windows at once: 4,448 of 15,000 (29.7 %; baseline 4,222, 28.1 %), the
+  envelope's `passed` count. `sigma_to_spec` is 0.50 falling / 0.23 rising
+  (baseline 0.48 / 0.22). `sample_size.verdict` is `sufficient` on both
+  (required n 9,475 and 9,539 at a 0.01 half-width). The yield report rejects
+  normality on both (Anderson-Darling) and says to prefer the empirical
+  figures, as study 3's did.
+- The distribution is still off-centre: pooled means sit 55 mV (falling) and
+  64 mV (rising) above the mismatch-off values.
+- `hysteresis_v` is measured and skipped by `klt yield` for the reason given
+  in study 3: no ratified limits.
+
+### Controls (both recorded)
+
+- **Determinism control** (`mismatch_scale: 0`, n=4 per corner, seed
+  20261122 — `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip-mc0.json`):
+  `status: pass`, 60 of 60. Per-corner sigma is **exactly 0.0** on every
+  measurement at all 15 corners, and each per-corner mean reproduces the
+  nominal sweep to all ten printed digits (`tt/27C` falling 3.4946278711,
+  `ss/-40C` rising 4.1069964135 in both envelopes).
+  `environment.monte_carlo.mismatch_scale` echoes `0.0` with `mismatch_param:
+  sw_stat_mismatch`; the envelope's `mc_no_spread` warning is this control
+  reporting itself.
+- **Known-bad negative control** (`mismatch_scale: 2.5`, independently
+  seeded 20261121; no control sample shares a seed with the nominal sample at
+  its corner and index): **detected** on both windows
+  (`negative_control.verdict: detected`). Control yield 21.5 % (CI
+  20.8-22.2 %) falling and 22.1 % (CI 21.4-22.8 %) rising against the
+  nominal's 44.2 % and 45.9 %; the intervals do not overlap. Its falling
+  figure is over the 12,993 control draws with a value (18.6 % of all
+  15,000); of the 2,007 without one (13.4 %), 1,997 never release and 10
+  release but do not relock before the ramp ends. Pooled sigma goes 0.496 ->
+  0.867 V falling and 0.537 -> 1.168 V rising: less than 2.5x because the
+  extreme draws leave the ramp instead of producing values.
+
+### What the campaign did and did not perturb
+
+`environment.monte_carlo.family_mismatch` in the nominal envelope, built from
+the netlist's whole include closure (`family_mismatch_scan.not_scanned` is
+empty):
+
+- `mosfet` — `active: true`. Every `*_06v0` MOS is perturbed per instance.
+  `nfet_06v0` carries threshold mismatch only (`par_k` = 0). `pfet_06v0`
+  carries threshold mismatch **and a current-factor term** (`par_k` =
+  0.00517, DR-0017's table), so the leg mirror, the amp load and the
+  comparator load vary in both. Study 3's sentence that both flavours are
+  threshold-only is right for the n-channel devices alone.
+- `bipolar` — `active: true`. The `pnp_05p00x05p00` pair is perturbed per
+  instance.
+- `resistor` — **`active: false`**. `mis_r` is hardcoded to 0 and the Pelgrom
+  sigma ships commented out (klayout-tools #355). No resistor mismatch was
+  sampled.
+- `capacitor` — **`active: false`**. The MIM models reference only global
+  terms (klayout-tools #2898). `XCC` saw only its `mimcap_*` corner.
+
+So the campaign covers MOS and BJT mismatch and **does not cover resistor or
+MIM mismatch**. `Rsa`/`Rsb`, `Rsa`/`Rp` (the PTAT gain) and `R1`/`R2` (the
+divider gain) are matched ratios with no mismatch term in the deck. None of
+that is in any number above, and adding it can only widen the spread.
+`fs`/`sf` also still select `bjt_typical`, so BJT process spread is
+exercised at 9 of the 15 points (study 2, unchanged).
+
+## Reading
+
+**The sizing question is answered: no.** Twenty-five times the input-pair
+area, sized to give the pair the whole 5.4x reduction record 0025's guide
+asks for, leaves both ratified windows failing at all 15 corners with the
+trip sigma 2 % lower. More input-pair area has nothing left to buy: on the
+paired draws the pair was about 3 % of the trip variance and is now about
+0.1 %.
+
+**For the choice between further sizing and offset cancellation, this says
+where the spread is not.** Record 0025 read the trip sigma as about 15 mV of
+input-referred loop-amplifier offset, to be brought to about 2.8 mV. The
+input pair's own modelled offset sigma was 2.8 mV before this change and is
+0.5 mV after it, and the trip sigma moved 2 %. Cancelling the input pair's
+offset entirely could remove at most the 3 % this variant already removed
+most of. Chopping or auto-zeroing would also cancel the amplifier's mirror
+load, and this experiment does not measure that pair's share or any other
+device's: it changed one pair. Issue #1214 measures the trip sigma per
+device, and that measurement, not this one, says where a design iteration
+has to act. No chopped or auto-zeroed amplifier is simulated here.
+
+What this study does not do:
+
+- It moves no ratified window and proposes no adoption. The candidate still
+  fails DR-0024's gate 1, essentially as it did before.
+- It changes no signoff grade and no file under `spec/`. Record 0025's
+  measured result stands and is reproduced; whether its pointer at the loop
+  amplifier should be amended is a separate decision.
+- It does not attribute the remaining spread to devices, and it does not
+  measure resistor or MIM mismatch (not modelled) or layout effects.
+
+## Reproduce
+
+```bash
+cd sim/uvlo-reference-study/klt
+python3 gen_startup_requests.py   # regenerates the two #1183 requests with the other sixteen
+# nominal 15-corner sweep of the enlarged-pair variant
+klt sim --backend batch --hosts 3 --wait-for-capacity 600 \
+  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip.json \
+  --format json request-bandgap-pdk-r-bigpair-trip.json
+# determinism control (mismatch_scale 0)
+klt sim --backend batch --hosts 1 --wait-for-capacity 600 \
+  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip-mc0.json \
+  --format json request-bandgap-pdk-r-bigpair-trip-mc0.json
+# seeded mismatch campaign + 2.5x control + yield analysis; the capacity
+# wait is `batch.capacity_wait_s` in the spec. Needs the klt_yield_native
+# extension, hence the throwaway uvx environment.
+uvx --from "klayout-tools[yield]" klt yield-campaign -o .klt/yield-campaign-bigpair \
+  --backend batch --hosts 4 --format json campaign-bandgap-pdk-r-bigpair.json \
+  > ../envelopes/<date>-<sha>-klt-yield-uvlo-bandgap-pdk-r-bigpair-mc.json
+# then copy .klt/yield-campaign-bigpair/sample-set.json and control/sample-set.json
+# to ../envelopes/ as ...-bigpair-mc.json and ...-bigpair-mc-control.json
+```
+
+The nominal sweep and the determinism control were produced with
+klt `0.10.10.dev239+gd9d962590e15` against runner `0.10.0`
+(`runner_compatibility: match`), ngspice `47`, PDK `gf180mcuD` / `open_pdks
+f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (`models_lib_sha256 f6f4a96e…`):
+three `m6i.4xlarge` batch-fleet shards for the sweep and one job for the
+control, all `done`/`exit 0`. The campaign and its control were dispatched
+by `klt yield-campaign` from released klt `0.10.9` against the same runner,
+four shards each (`m7i.4xlarge` and `c6i.4xlarge`; `c7i.4xlarge`), each
+campaign's 15,000 units done in under five minutes. Those shards report
+`failed`/`exit 4`: the units-failed exit
+code of a campaign whose windows fail and whose never-released draws are
+graded `error`, not an infrastructure fault. Every unit is in the committed
+sample sets.
+
+Three things about those envelopes a reader should know:
+
+- **The campaign client ran under a launcher that memoizes one lookup.**
+  `klt sim` resolves the PDK once per Monte Carlo sample per model section
+  while it prepares a request (klayout-tools #10187). Unmodified, the client
+  spent 28 CPU-minutes (58 minutes of wall time on a shared host) preparing
+  the 15,000-sample request and had not submitted it when it was stopped.
+  The committed campaign was therefore started with `uvx --from
+  "klayout-tools[yield]" python <launcher> yield-campaign ...`, where the
+  launcher replaces `klayout_tools.pdk.find_pdk` with a per-process cache
+  keyed on its arguments and `$PDK`/`$PDK_ROOT` and then calls the unmodified
+  `klt` entry point; nothing on disk was changed. Two checks that it changes
+  nothing else: a 60-sample dry run of this request (`n: 4`) prints
+  byte-identical output (including every sample's seeds) with and without
+  it, and all 30,000 committed seeds equal study 3's, which an unpatched klt
+  `0.9.2` dispatched. The plain command above gives the same sample set, after a
+  client preparation that was not seen to finish in 58 minutes here.
+- **The yield report's `campaign` block holds absolute paths** of the
+  worktree it was run in, because the command was given absolute paths. The
+  spec is `klt/campaign-bandgap-pdk-r-bigpair.json`; the two sample sets it
+  names are the two committed `-mc` envelopes, byte for byte.
+- **Every envelope carries `batch_ngspice_init_unverified`**: the runner does
+  not confirm that `options.ngspice_init` (`set measureprec=10`, `set
+  numdgt=10`) was applied. The ten-digit values in every envelope, and the
+  determinism control's ten-digit agreement with the nominal sweep, show
+  that it was.
+
+`seed_scope: "point"` makes the draws split-stable, so re-running the
+committed spec reproduces the same sample set under klt's SHA-256 seed
+contract.
