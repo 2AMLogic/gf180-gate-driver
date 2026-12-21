@@ -108,9 +108,9 @@ bound). The requests and the generator that emits them are in
 `sim/gate-driver-core-drive-with-uvlo/klt/` (`gen_requests.py`, `body.spice`).
 The rows are `peak_source_current`, `peak_sink_current`, `propagation_delay`
 and `rise_fall_time` (each measurement carries its `spec_row` tag). Issue #377
-adds the last two rows, `uvlo` and `drive_rail`, from four more envelopes under
-`sim/uvlo-trip-verification/klt/envelopes/` (requests and generator in that
-directory; no `gap` is declared any more):
+adds the last two envelope-backed rows, `uvlo` and `drive_rail`, from four
+more envelopes under `sim/uvlo-trip-verification/klt/envelopes/` (requests and
+generator in that directory; that closed the `gap` those two rows had carried):
 
 - `uvlo`, trip (`…-uvlo-trip.json`, 15 process × temperature points,
   `design/netlist/uvlo.spice`): falling trip 3.3–3.9 V and rising trip
@@ -181,13 +181,69 @@ DC sources only), `reltol=1e-4` is a body-level `.options` card (the fleet
 runner drops `options.ngspice_options`), and the inherited sanity bands
 (`n*_min_v ≥ −50 mV` etc.) are not re-asserted — they are not §3 rows and the
 harness records still carry them. With `drive_rail`/`uvlo` expressed
-(#377) item 5 no longer grades `partial_coverage`; it is `check_failed` on the
+(#377) no envelope-backed row is uncovered; item 5 is `check_failed` on the
 failures above.
 
 The grader pin moved to `879d39ba` for this: `3a75c3ae` grades the
 multi-envelope list + `spec_rows` form `invalid_evidence`. Re-rendered with the
 new pin, no other item's `status`/`reason` changed (only report metadata and
 descriptive text).
+
+#### Declared row set against the spec (issue #1232)
+
+Item 5 grades the rows `spec_rows."5"` declares and nothing else: the grader
+does not read the spec, so a spec row missing from that list is never graded
+and never holds the item `unmet`. #367 took the four drive rows from §3 and
+#377 added `uvlo` and `drive_rail`; the input-interface rows of decision record
+0001 Decision 2, the full-block lockout behavior of Decision 5, and the
+gate-oxide ceilings of `spec/gate-driver.md` §2.3 / §5 were left out of the
+required row set. A UVLO redesign could have turned item 5 `met` with them
+ungraded. They are declared now. Six rows lack graded envelope coverage and
+are declared as `{id, gap}` rows: the grader lists each under
+`detail.declared_gaps`, never counts it as covered, and keeps the item `unmet`
+until an envelope covers it. A failing member is reported before
+coverage is assessed, so the item's reason stays `check_failed` today; it
+becomes `partial_coverage` once every cited envelope passes and a gap remains.
+The six envelope-backed rows, their envelopes and their bounds are unchanged.
+The table maps every row of §3 and every bounded row of §5 and of decision
+record 0001 Decisions 2–5 to its row id and its envelope or gap, so the
+declared set can be checked against those two documents.
+
+| Spec row | Source | Row id | Envelope or gap |
+|---|---|---|---|
+| Drive rail 5 V nominal (+10 %), 6 V stretch | §3 | `drive_rail` | `…-uvlo-rail-nominal.json`, `…-uvlo-rail-stretch.json` |
+| Peak source current ≥ 0.5 A, ≥ 1 A stretch | §3 | `peak_source_current` | the seven drive shards; DR-0020's `ss` low-line corner at ≥ 0.45 A |
+| Peak sink current ≥ 0.5 A, ≥ 1 A stretch | §3 | `peak_sink_current` | the seven drive shards; DR-0016's `ss`/`sf` hot corners at ≥ 0.85 A |
+| Propagation delay < 50 ns, < 25 ns stretch | §3 | `propagation_delay` | the seven drive shards |
+| Rise/fall into 1 nF < 50 ns (10–90 %) | §3 | `rise_fall_time` | the seven drive shards |
+| Logic input 3.3 V (2.97–3.63 V, decision record 0001 Decision 1) | §3 | — | Not a graded row. It is the sweep axis of every drive shard (`vsup_logic` 2.97/3.30/3.63 V nominal, 3.30 V stretch) and the range the `input_*` rows are declared over; no spec sentence bounds the DUT against the rail's own value, and unlike `drive_rail` no `op` measurement asserts it. |
+| Reference load 1 nF | §3 | — | Not a graded row: the testbench condition every drive shard runs under. |
+| Signoff DRC + LVS clean | §3 | — | Items 3 and 4, not item 5. |
+| UVLO falling trip 3.3–3.9 V, rising trip 3.6–4.2 V | DR 0001 Decision 4 | `uvlo` | `…-uvlo-trip.json` (`falling_trip_v`, `rising_trip_v`) |
+| UVLO guaranteed-off below 3.3 V, guaranteed-on above 4.2 V | DR 0001 Decision 4 | `uvlo` | The same trip bounds: their 3.3 V and 4.2 V edges are the two windows' edges. |
+| UVLO hysteresis, typ 300 mV | DR 0001 Decision 4 | `uvlo` | `…-uvlo-trip.json` (`hysteresis_v`), reported ungraded: a typical value with no ratified worst-case range. |
+| UVLO response < 500 ns | DR 0001 Decision 5 | `uvlo` | `…-uvlo-response.json` (`response_s`, standalone `uvlo` with a 100 kΩ pull-up and 6 fF load). |
+| Full-block `OUT` actively held low by a low-impedance pull-down dominant over the normal output stage throughout UVLO lockout, independent of `IN` | DR 0001 Decision 5 | `uvlo_full_block_lockout` | **Gap**. The seven drive requests sample `uvlo_lockout_at_in_high` and `uvlo_vout_at_in_high_v` without limits or row tags. The cold-lockout replay below also provides evidence, but graded full-block coverage across the PVT corners is missing. |
+| `VIH` ≥ 0.7 × `VDD_LOGIC`, `VIL` ≤ 0.3 × `VDD_LOGIC`, over 2.97–3.63 V | DR 0001 Decision 2 | `input_levels` | **Gap**: no committed evidence. No bench sweeps `IN`. |
+| Input hysteresis, typical band ≥ 10 % of `VDD_LOGIC` (≈ 330 mV) | DR 0001 Decision 2 | `input_hysteresis` | **Gap**: no committed evidence. No bench sweeps `IN`. |
+| Undriven `IN` reads low with `VDD_LOGIC` present, `OUT` off | DR 0001 Decision 2 | `input_pull_down` | **Gap**: no committed evidence. No bench drives `IN` open, and `design/netlist/level_shifter.spice` ties `in` to three MOS gates and nothing else, so there is no pull-down device to measure. |
+| Non-inverting, `IN` high → `OUT` on; no `EN` pin | DR 0001 Decision 3 | — | Not a separate row. `propagation_delay`'s `tpdlh_s` / `tpdhl_s` time `IN` rising to `OUT` rising and `IN` falling to `OUT` falling, so an inverting block cannot pass it; the absent `EN` pin is a port-list fact (item 1), not an electrical bound. |
+| Absolute voltage between each thin-oxide gate and any other terminal of its FET ≤ 3.63 V at all rails. Exception 1 only: transient `inb` (gate of `XMNPDB`) ≤ 3.670 V at `vlogic3p63v` | §2.3, §5 | `thin_oxide_gate_ceiling` | **Gap**: harness record only, `sim/level-shifter-oxide-safety/records/20260818-071216-5260603.md`. The schematic facet has no `klt sim` request; the post-layout sibling's two requests grade the bare 3.63 V ceiling (`vgate_thinox_max`) on the extracted netlist with no `spec_row` tag, so the 15 `vlogic3p63v` corners report as failures rather than against decision record 0015's bound. |
+| Absolute voltage between every thick-oxide gate and any other terminal of its FET ≤ 6.0 V at all rails, including 6 V stretch. Exceptions only at 6 V stretch: transient taper nodes `n1…n5` ≤ 6.175 V (Exception 2) and `IN_DRV` ≤ 6.010 V (Exception 3). | §2.3, §5 | `thick_oxide_gate_ceiling` | **Gap**: schematic harness records graded against 6.6 V (`indrv_max_v`, `n1…n5_max_v`): `sim/gate-driver-core-drive/records/20260817-202640-d7bda87.md` (taper nodes) and `sim/gate-driver-core-drive/records/20260818-060517-673fcf0.md` (`IN_DRV`). The item-5 drive requests do not measure these nodes. Post-layout envelopes, e.g. `sim/gate-driver-core-drive-with-uvlo-postlayout/klt/envelopes/20261123-23c67d0d-klt-sim-stretch-rc.json`, grade node maxima against 6.6 V without row tags, leaving the schematic gap open. |
+
+The three oxide exceptions are also declared under item 6
+(`exception1_inb`, `exception2_taper`, `exception3_indrv`), which grades their
+Monte Carlo half against the same limits. The corner half is what the two oxide
+gap rows hold: on the corner matrix those bounds are compared by hand in the
+decision records, because every bench and fleet request that measures the nodes
+grades them against the bare 3.63 V ceiling or the 6.6 V sanity band.
+
+Each gap is one work item. The oxide rows can be expressed from the two
+existing benches, with the exception bound encoded per corner set as #376 did
+for DR-0016 and DR-0020. The full-block lockout row needs graded evidence
+that the clamp dominates the output stage throughout lockout. The three input
+rows wait on benches that do not exist yet: #1210 measures the switching
+thresholds and #1209 the undriven input, and neither declares a row.
 
 #### Cold-lockout three-point replay (issue #807, 2026-12-13)
 

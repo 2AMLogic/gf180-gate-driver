@@ -11,13 +11,10 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
   edge of ../../uvlo-trip-verification/klt/body-response.spice;
 * three power-ons to a stuck rail (2.0 / 3.0 / 5.0 V), the dynamic form of
-  record 0024's settled six-row table, all from _hold() over the one step,
-  settled-window start and stop since issue #1002;
+  record 0024's settled six-row table;
 * one brown-out: 6 V -> 1.5 V in 1 ns, hold, re-ramp (the partially
   discharged state -- 1.5 V is below the core's regulation headroom but not
-  0 V); since issue #990 it comes from _brownout(): its transient stop is
-  also the end of its post-ramp recovery window, as _ramp_or_hold() and
-  _deadinit() tie the ramps, holds and dead-init runs (#972, #987);
+  0 V);
 * two dead-initialised cores (.ic nfb = rail, uic zeroes the rest) at fixed
   2.0 / 5.0 V rails -- 0024's adverse initial condition, expressed natively
   through `options.initial_conditions` (klt issue #3881), never by editing
@@ -26,30 +23,15 @@ Sixteen requests: the twelve startup stimuli of the plan committed in
   (../../uvlo_bandgap_ref_nokick.spice), dead-initialised at 2.0 V, at the
   single deterministic point tt/27 C that 0024 measured by hand. It carries
   the SAME measurements and limits as the MKICK-present dead-init request so
-  the committed checks demonstrably detect the known-bad circuit, and since
-  issue #943 both come from deadinit_2v0() -- one definition of the
-  transient, the graded checks and the initial condition, so an edit and a
-  regeneration cannot move the case without the control matched to it. Since
-  issue #987 every dead-init run comes from _deadinit(): its transient stop
-  is also the end of its settled window, the 2 V pair sharing one stop and
-  the 5 V case keeping its own; and since issue #991 every settled row of
-  every dead-init run starts at the one DEADINIT_SETTLED_START;
+  the committed checks demonstrably detect the known-bad circuit;
 
 plus the four trip requests of the three earlier studies in this directory
 (request-trip.json, request-bandgap-trip.json,
 request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted by
-harness/klt_uvlo.py's trip() per candidate body rather than hand-copied
-(issue #624) -- the same builder ../../uvlo-trip-verification/klt/gen_requests.py
-emits its own request-trip.json with (issue #750).
+harness/klt_uvlo.py's trip() per candidate body rather than hand-copied.
 
 Each of the twelve startup requests is written to the file its own deck
-names (issue #1034): body-startup-hold-3v0.spice to
-request-startup-hold-3v0.json, the deck stated once per request, so a
-request cannot keep a name its deck does not give it -- the README's replay
-command names all twelve files, and a 3 V request that ran the 2 V deck
-would run the 2 V stimulus twice and omit the 3 V one with every check
-green. The four trip requests keep their explicit names: two of them share
-one deck, the mc0 control running the #555 candidate's.
+names: body-startup-hold-3v0.spice to request-startup-hold-3v0.json.
 
 Pass criterion (tied to the ratified windows of decision record 0001
 Decision 4, nothing relaxed): `lockout` must be asserted and OUT unreleased
@@ -66,16 +48,6 @@ threshold) is bounded per corner by the reported `assert_v` and is a
 property of every UVLO, the DR-0018 baseline included; it is stated in the
 plan, not graded.
 
-The process axis, the request envelope and the trip request come from
-sim/harness/klt_uvlo.py (issue #750), exactly as in
-../../uvlo-trip-verification/klt/gen_requests.py -- this is a thin script over
-the shared helpers, not a third copy of the scaffolding, and it loads no other
-generator -- every measurement row is sim/harness/klt_request.py's
-measurement(), its JSON name its own `.meas` label (issue #1007; the helper
-is the trip and response rows' too since #1016) -- and the UVLO thresholds
-it grades against (the lockout level, the falling-trip floor and the OUT-low
-proxy) are imported from sim/harness/uvlo_levels.py and
-sim/harness/uvlo_limits.py, not re-typed.
 Bounds stay literals (klt wants plain numbers), and
 sim/test_gen_requests.py pins these generators to their committed request
 bytes.
