@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "status": "error",
+  "request_count": 3,
+  "max_in_flight": 3,
+  "submitted": 1,
+  "refused": 2,
+  "refused_codes": [
+    "batch_launch_credentials"
+  ],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-hi-disc-unmodified.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: AWS credential resolution failed during batch-fleet-provision.sh launch (exit 1): EC2 instance metadata (IMDS) request failed or timed out. Check host IMDS availability and consider raising AWS_METADATA_SERVICE_TIMEOUT or AWS_METADATA_SERVICE_NUM_ATTEMPTS.",
+        "code": "batch_launch_credentials"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-140d0f925967",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-driven-unmodified.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: AWS credential resolution failed during batch-fleet-provision.sh launch (exit 1): EC2 instance metadata (IMDS) request failed or timed out. Check host IMDS availability and consider raising AWS_METADATA_SERVICE_TIMEOUT or AWS_METADATA_SERVICE_NUM_ATTEMPTS.",
+        "code": "batch_launch_credentials"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-195efac74093",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "request": "request-driven-candidate.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-5479511a0ddf",
+      "job_ids": [
+        "klt-sim-5479511a0ddf"
+      ],
+      "report": "../envelopes/20261221-d7e475e-input-pulldown-r4/request-driven-candidate/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-5479511a0ddf",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}

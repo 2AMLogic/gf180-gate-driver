@@ -21,7 +21,7 @@
         "hash_algorithm": "sha256-canonical-yaml-v1",
         "passed": true,
         "content_hash": "sha256:ced34a1e0abe7a55f7c1da37119174bf095a305dd129f229a57b166b6561619c",
-        "raw_content_hash": "sha256:2cba501cdcf48b54a51fbc743857641ecb40cdb4957c9cf7c5f72d2f4e6fd99e"
+        "raw_content_hash": "sha256:befc51bd782ecb0de9a0ec590d82fe78a8583e2bc0a2648cbca4d5a37808cbc1"
       },
       {
         "check": "present",
@@ -49,7 +49,7 @@
         "role": "hygiene",
         "path": "design/gate-driver-characterization.md",
         "passed": true,
-        "content_hash": "sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee"
+        "content_hash": "sha256:44c77905de75bf01b49fa2315abc544a725daac7936f4a51b5db38206a87f1c5"
       },
       {
         "check": "present",
@@ -63,7 +63,7 @@
         "role": "hygiene",
         "path": "sim/README.md",
         "passed": true,
-        "content_hash": "sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2"
+        "content_hash": "sha256:e05d3d989f8a00132e4639457eb3acd92c43f55967dea8c52bf997bb91e29967"
       },
       {
         "check": "present",
@@ -84,7 +84,7 @@
         "role": "hygiene",
         "path": "verification/signoff/repo-hygiene.inventory.md",
         "passed": true,
-        "content_hash": "sha256:0a8b15612fc7e9338d533c72580604d6e2f657c33126fd02142203d7f77ca96b"
+        "content_hash": "sha256:22786843a695613274f0a64914b70686c208f73ac8156b5dac08255e8134e77e"
       },
       {
         "check": "command",

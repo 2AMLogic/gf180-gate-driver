@@ -39,10 +39,10 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
+| `sim/README.md` | `sha256:e05d3d989f8a00132e4639457eb3acd92c43f55967dea8c52bf997bb91e29967` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
 | `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
-| `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
+| `design/gate-driver-characterization.md` | `sha256:44c77905de75bf01b49fa2315abc544a725daac7936f4a51b5db38206a87f1c5` |
 
 ## Findings
 
@@ -1894,3 +1894,28 @@ The merged README retains the two signoff links audited in #702. Both files
 exist, and the graded table still reports 9 of 11 T1 items met. The merge
 retains the layout and harness README updates audited on main through #983.
 Item 10 was re-attested against the combined inventory.
+
+## Re-audit for issue #1209 (2026-12-21)
+
+At the issue-#1209 branch head, two listed documents changed.
+`design/gate-driver-characterization.md` gained, at the end of its
+"Coverage" section, an "Input fail-safe" subsection and one Links entry for
+the schematic study `sim/input-pulldown-study/` (issue #1209: decision
+record 0001 Decision 2's floating-pin default, measured on the batch fleet
+against the unmodified block, recorded as proposed decision record 0029).
+`sim/README.md`'s "Facets in this repo" table gained that study as a
+seventeenth row and its count sentence moved from sixteen to seventeen.
+
+I read both diffs. Every link the new text carries resolves to a file on
+disk at this head (`sim/input-pulldown-study/README.md`,
+`spec/decision-records/0029-input-weak-pulldown-measured-candidate.md`); no
+spec-table row, reproduction command or other link target moved; the
+decision record is cited as proposed, not ratified; and no claim either
+document makes about what the block is changed. No simulation, netlisting
+or layout flow was run for this re-audit. The `sim/README.md` row in the
+table above moves from `997d380b...` to `e05d3d98...` and the
+`design/gate-driver-characterization.md` row from `3d5ccb90...` to
+`44c77905...`, matching `sha256sum` at this head; the envelope's
+member rows were re-attested with the CI-pinned klt (`33df0b12`), and item
+8's envelope and manifest pin were moved to the report's new hash. No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.

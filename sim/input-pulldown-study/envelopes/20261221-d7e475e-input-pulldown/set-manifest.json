@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-hi-disc-unmodified.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown/request-hi-disc-unmodified",
+      "status": "error",
+      "job_id": "klt-sim-bc6dcd948a00",
+      "job_ids": [
+        "klt-sim-bc6dcd948a00"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 1,
+      "request": "request-hi-disc-candidate.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown/request-hi-disc-candidate",
+      "status": "pass",
+      "job_id": "klt-sim-ce21aa989267",
+      "job_ids": [
+        "klt-sim-ce21aa989267"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 2,
+      "request": "request-hi-disc-nmos.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown/request-hi-disc-nmos",
+      "status": "error",
+      "job_id": "klt-sim-3ecf64a27c8a",
+      "job_ids": [
+        "klt-sim-3ecf64a27c8a"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 3,
+      "request": "request-hi-disc-tradeoff.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown/request-hi-disc-tradeoff",
+      "status": "pass",
+      "job_id": "klt-sim-14314708305e",
+      "job_ids": [
+        "klt-sim-14314708305e"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 4,
+      "request": "request-lo-disc-unmodified.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown/request-lo-disc-unmodified",
+      "status": "pass",
+      "job_id": "klt-sim-6e4b24119d98",
+      "job_ids": [
+        "klt-sim-6e4b24119d98"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 5,
+      "request": "request-lo-disc-candidate.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown/request-lo-disc-candidate",
+      "status": "error",
+      "job_id": "klt-sim-a09b51677136",
+      "job_ids": [
+        "klt-sim-a09b51677136"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 6,
+      "request": "request-driven-unmodified.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown/request-driven-unmodified",
+      "status": "error",
+      "job_id": "klt-sim-b5643f72dd42",
+      "job_ids": [
+        "klt-sim-b5643f72dd42"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 7,
+      "request": "request-driven-candidate.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown/request-driven-candidate",
+      "status": "error",
+      "job_id": "klt-sim-a701c9b9414e",
+      "job_ids": [
+        "klt-sim-a701c9b9414e"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 8,
+      "request": "request-cin-sensitivity.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown/request-cin-sensitivity",
+      "status": "error",
+      "job_id": "klt-sim-48a7118af6a2",
+      "job_ids": [
+        "klt-sim-48a7118af6a2"
+      ],
+      "attempts": 1
+    }
+  ]
+}

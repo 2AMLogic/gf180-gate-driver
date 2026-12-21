@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "status": "fail",
+  "request_count": 1,
+  "max_in_flight": 1,
+  "submitted": 1,
+  "refused": 0,
+  "refused_codes": [],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-driven-unmodified.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-41f62fff01b7",
+      "job_ids": [
+        "klt-sim-41f62fff01b7"
+      ],
+      "report": "../envelopes/20261221-d7e475e-input-pulldown-r6/request-driven-unmodified/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-41f62fff01b7",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}
