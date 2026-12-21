@@ -1110,7 +1110,7 @@ by 0.159-0.285 V at every corner; the hysteresis falls from 0.428-0.661 V to
 | `sf/27C` | 3.497 | 3.686 | +0.189 | 4.032 | 3.826 | -0.206 | 0.535 | 0.140 | 3.764 | 3.756 |
 | `sf/125C` | 3.488 | 3.681 | +0.193 | 4.035 | 3.829 | -0.206 | 0.547 | 0.148 | 3.761 | 3.755 |
 
-- **The ramp rate acts on the width, not the centre.** The midpoint of the
+- **The width narrows by 0.316-0.503 V across the 15 corners.** The midpoint of the
   two trips moves by at most 34 mV between the rates (`ss/-40C`; every other
   corner by 14 mV or less), 3.716-3.807 V at 20 us against 3.714-3.795 V at
   200 us, while the width falls from 0.428-0.661 V to 0.112-0.172 V.
@@ -1127,62 +1127,66 @@ by 0.159-0.285 V at every corner; the hysteresis falls from 0.428-0.661 V to
   of the 0.16 V by which the slow-rate hysteresis (mean 0.140 V) is narrower
   than the 0.30 V that centres both trips. The ideal-resistor candidate's
   release level moves 0.09-0.11 V between the same two rates (the gate-3
-  table); this variant's rising trip moves 0.159-0.285 V, the difference
-  being the parasitic capacitance on the 20 MOhm and 50 MOhm devices that the
-  gate-2 reading credited with the wider hysteresis.
-- **The width at 200 us is not yet static.** The nominal resistor values
-  imply a static hysteresis of 0.071 V at the measured threshold (below);
-  0.112-0.172 V is measured, so 0.04-0.10 V of width at 200 us is still the
-  ramp's, against 0.36-0.59 V at 20 us. The graded ramp rate therefore has
-  to be settled before any width retuned for one rate means anything.
+  table). This variant's rising trip moves 0.159-0.285 V. Parasitic
+  capacitance on the 20 MOhm and 50 MOhm resistors is one possible
+  contributor. Both PDK-resistor runs used the same devices, so the rate
+  comparison does not isolate their capacitance.
+- **Both grids exceed the nominal static width.** The divider model below
+  gives 0.071 V of hysteresis at an assumed tap threshold of 1.20 V. The
+  measured width exceeds that estimate by 0.04-0.10 V at 200 us and
+  0.36-0.59 V at 20 us. Each difference includes any departure of the
+  corner's static width from the nominal model as well as any ramp effect.
+  Neither run measures the corner's static width.
 
 ### Margins, and the trip sigma each allows
 
-`sigma allowed` is the smaller of the trip's two edge margins divided by
-three — the trip sigma a 3-sigma window could just absorb at that corner.
-`Measured sigma` is the committed gate-1 campaign's per-corner value
-(`envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json`), measured
-on the 20 us ramp only; the 200 us grid has mismatch off.
+Each edge column gives **margin (V) / allowed trip sigma (mV)**. A trip at
+three sigma reaches that edge when sigma equals one third of the margin.
+The allowances use the full-precision trips from the reports. Bold marks
+the limiting allowance for each trip at that corner. The 20 us table also
+gives the measured trip sigma from the gate-1 mismatch campaign
+(`envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json`).
+Both trip-placement grids ran with mismatch off.
 
-20 us (the committed gate-2 grid, re-run):
+**20 us (gate-2 replay)**
 
-| Corner | Falling (V) | to 3.3 V | to 3.9 V | sigma allowed | Rising (V) | to 3.6 V | to 4.2 V | sigma allowed | to 4.50 V | Measured sigma, fall / rise (V) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `tt/-40C` | 3.487 | 0.187 | 0.413 | 62 mV | 4.006 | 0.406 | 0.194 | 65 mV | 0.494 | 0.513 / 0.542 |
-| `tt/27C` | 3.489 | 0.189 | 0.411 | 63 mV | 4.012 | 0.412 | 0.188 | 63 mV | 0.488 | 0.505 / 0.540 |
-| `tt/125C` | 3.478 | 0.178 | 0.422 | 59 mV | 4.014 | 0.414 | 0.186 | 62 mV | 0.486 | 0.512 / 0.547 |
-| `ff/-40C` | 3.506 | 0.206 | 0.394 | 69 mV | 3.933 | 0.333 | 0.267 | 89 mV | 0.567 | 0.503 / 0.537 |
-| `ff/27C` | 3.506 | 0.206 | 0.394 | 69 mV | 3.939 | 0.339 | 0.261 | 87 mV | 0.561 | 0.471 / 0.501 |
-| `ff/125C` | 3.495 | 0.195 | 0.405 | 65 mV | 3.936 | 0.336 | 0.264 | 88 mV | 0.564 | 0.489 / 0.518 |
-| `ss/-40C` | 3.477 | 0.177 | 0.423 | 59 mV | 4.137 | 0.537 | 0.063 | 21 mV | 0.363 | 0.515 / 0.534 |
-| `ss/27C` | 3.484 | 0.184 | 0.416 | 61 mV | 4.111 | 0.511 | 0.089 | 30 mV | 0.389 | 0.511 / 0.521 |
-| `ss/125C` | 3.480 | 0.180 | 0.420 | 60 mV | 4.102 | 0.502 | 0.098 | 33 mV | 0.398 | 0.524 / 0.570 |
-| `fs/-40C` | 3.481 | 0.181 | 0.419 | 60 mV | 3.988 | 0.388 | 0.212 | 71 mV | 0.512 | 0.501 / 0.552 |
-| `fs/27C` | 3.481 | 0.181 | 0.419 | 60 mV | 3.995 | 0.395 | 0.205 | 68 mV | 0.505 | 0.510 / 0.543 |
-| `fs/125C` | 3.471 | 0.171 | 0.429 | 57 mV | 3.996 | 0.396 | 0.204 | 68 mV | 0.504 | 0.476 / 0.507 |
-| `sf/-40C` | 3.494 | 0.194 | 0.406 | 65 mV | 4.028 | 0.428 | 0.172 | 57 mV | 0.472 | 0.520 / 0.547 |
-| `sf/27C` | 3.497 | 0.197 | 0.403 | 66 mV | 4.032 | 0.432 | 0.168 | 56 mV | 0.468 | 0.531 / 0.553 |
-| `sf/125C` | 3.488 | 0.188 | 0.412 | 63 mV | 4.035 | 0.435 | 0.165 | 55 mV | 0.465 | 0.509 / 0.557 |
+| Corner | Falling (V) | To 3.3 V | To 3.9 V | Rising (V) | To 3.6 V | To 4.2 V | To 4.50 V rail | Measured sigma, fall / rise (V) |
+|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.487 | 0.187 / **62.47** | 0.413 / 137.53 | 4.006 | 0.406 / 135.35 | 0.194 / **64.65** | 0.494 / 164.65 | 0.513 / 0.542 |
+| `tt/27C` | 3.489 | 0.189 / **62.88** | 0.411 / 137.12 | 4.012 | 0.412 / 137.36 | 0.188 / **62.64** | 0.488 / 162.64 | 0.505 / 0.540 |
+| `tt/125C` | 3.478 | 0.178 / **59.49** | 0.422 / 140.51 | 4.014 | 0.414 / 137.85 | 0.186 / **62.15** | 0.486 / 162.15 | 0.512 / 0.547 |
+| `ff/-40C` | 3.506 | 0.206 / **68.60** | 0.394 / 131.40 | 3.933 | 0.333 / 111.11 | 0.267 / **88.89** | 0.567 / 188.89 | 0.503 / 0.537 |
+| `ff/27C` | 3.506 | 0.206 / **68.55** | 0.394 / 131.45 | 3.939 | 0.339 / 113.05 | 0.261 / **86.95** | 0.561 / 186.95 | 0.471 / 0.501 |
+| `ff/125C` | 3.495 | 0.195 / **64.91** | 0.405 / 135.09 | 3.936 | 0.336 / 112.15 | 0.264 / **87.85** | 0.564 / 187.85 | 0.489 / 0.518 |
+| `ss/-40C` | 3.477 | 0.177 / **58.95** | 0.423 / 141.05 | 4.137 | 0.537 / 179.16 | 0.063 / **20.84** | 0.363 / 120.84 | 0.515 / 0.534 |
+| `ss/27C` | 3.484 | 0.184 / **61.25** | 0.416 / 138.75 | 4.111 | 0.511 / 170.19 | 0.089 / **29.81** | 0.389 / 129.81 | 0.511 / 0.521 |
+| `ss/125C` | 3.480 | 0.180 / **59.99** | 0.420 / 140.01 | 4.102 | 0.502 / 167.43 | 0.098 / **32.57** | 0.398 / 132.57 | 0.524 / 0.570 |
+| `fs/-40C` | 3.481 | 0.181 / **60.37** | 0.419 / 139.63 | 3.988 | 0.388 / 129.43 | 0.212 / **70.57** | 0.512 / 170.57 | 0.501 / 0.552 |
+| `fs/27C` | 3.481 | 0.181 / **60.47** | 0.419 / 139.53 | 3.995 | 0.395 / 131.79 | 0.205 / **68.21** | 0.505 / 168.21 | 0.510 / 0.543 |
+| `fs/125C` | 3.471 | 0.171 / **56.99** | 0.429 / 143.01 | 3.996 | 0.396 / 131.99 | 0.204 / **68.01** | 0.504 / 168.01 | 0.476 / 0.507 |
+| `sf/-40C` | 3.494 | 0.194 / **64.72** | 0.406 / 135.28 | 4.028 | 0.428 / 142.54 | 0.172 / **57.46** | 0.472 / 157.46 | 0.520 / 0.547 |
+| `sf/27C` | 3.497 | 0.197 / **65.59** | 0.403 / 134.41 | 4.032 | 0.432 / 143.95 | 0.168 / **56.05** | 0.468 / 156.05 | 0.531 / 0.553 |
+| `sf/125C` | 3.488 | 0.188 / **62.60** | 0.412 / 137.40 | 4.035 | 0.435 / 144.85 | 0.165 / **55.15** | 0.465 / 155.15 | 0.509 / 0.557 |
 
-200 us (this issue's grid):
+**200 us**
 
-| Corner | Falling (V) | to 3.3 V | to 3.9 V | sigma allowed | Rising (V) | to 3.6 V | to 4.2 V | sigma allowed | to 4.50 V |
-|---|---|---|---|---|---|---|---|---|---|
-| `tt/-40C` | 3.675 | 0.375 | 0.225 | 75 mV | 3.807 | 0.207 | 0.393 | 69 mV | 0.693 |
-| `tt/27C` | 3.680 | 0.380 | 0.220 | 73 mV | 3.817 | 0.217 | 0.383 | 72 mV | 0.683 |
-| `tt/125C` | 3.673 | 0.373 | 0.227 | 76 mV | 3.818 | 0.218 | 0.382 | 73 mV | 0.682 |
-| `ff/-40C` | 3.662 | 0.362 | 0.238 | 79 mV | 3.774 | 0.174 | 0.426 | 58 mV | 0.726 |
-| `ff/27C` | 3.663 | 0.363 | 0.237 | 79 mV | 3.780 | 0.180 | 0.420 | 60 mV | 0.720 |
-| `ff/125C` | 3.651 | 0.351 | 0.249 | 83 mV | 3.776 | 0.176 | 0.424 | 59 mV | 0.724 |
-| `ss/-40C` | 3.695 | 0.395 | 0.205 | 68 mV | 3.853 | 0.253 | 0.347 | 84 mV | 0.647 |
-| `ss/27C` | 3.706 | 0.406 | 0.194 | 65 mV | 3.870 | 0.270 | 0.330 | 90 mV | 0.630 |
-| `ss/125C` | 3.708 | 0.408 | 0.192 | 64 mV | 3.881 | 0.281 | 0.319 | 94 mV | 0.619 |
-| `fs/-40C` | 3.671 | 0.371 | 0.229 | 76 mV | 3.801 | 0.201 | 0.399 | 67 mV | 0.699 |
-| `fs/27C` | 3.675 | 0.375 | 0.225 | 75 mV | 3.810 | 0.210 | 0.390 | 70 mV | 0.690 |
-| `fs/125C` | 3.667 | 0.367 | 0.233 | 78 mV | 3.810 | 0.210 | 0.390 | 70 mV | 0.690 |
-| `sf/-40C` | 3.680 | 0.380 | 0.220 | 73 mV | 3.815 | 0.215 | 0.385 | 72 mV | 0.685 |
-| `sf/27C` | 3.686 | 0.386 | 0.214 | 71 mV | 3.826 | 0.226 | 0.374 | 75 mV | 0.674 |
-| `sf/125C` | 3.681 | 0.381 | 0.219 | 73 mV | 3.829 | 0.229 | 0.371 | 76 mV | 0.671 |
+| Corner | Falling (V) | To 3.3 V | To 3.9 V | Rising (V) | To 3.6 V | To 4.2 V | To 4.50 V rail |
+|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.675 | 0.375 / 125.09 | 0.225 / **74.91** | 3.807 | 0.207 / **69.05** | 0.393 / 130.95 | 0.693 / 230.95 |
+| `tt/27C` | 3.680 | 0.380 / 126.54 | 0.220 / **73.46** | 3.817 | 0.217 / **72.38** | 0.383 / 127.62 | 0.683 / 227.62 |
+| `tt/125C` | 3.673 | 0.373 / 124.41 | 0.227 / **75.59** | 3.818 | 0.218 / **72.72** | 0.382 / 127.28 | 0.682 / 227.28 |
+| `ff/-40C` | 3.662 | 0.362 / 120.81 | 0.238 / **79.19** | 3.774 | 0.174 / **58.14** | 0.426 / 141.86 | 0.726 / 241.86 |
+| `ff/27C` | 3.663 | 0.363 / 121.04 | 0.237 / **78.96** | 3.780 | 0.180 / **60.14** | 0.420 / 139.86 | 0.720 / 239.86 |
+| `ff/125C` | 3.651 | 0.351 / 117.16 | 0.249 / **82.84** | 3.776 | 0.176 / **58.77** | 0.424 / 141.23 | 0.724 / 241.23 |
+| `ss/-40C` | 3.695 | 0.395 / 131.61 | 0.205 / **68.39** | 3.853 | 0.253 / **84.18** | 0.347 / 115.82 | 0.647 / 215.82 |
+| `ss/27C` | 3.706 | 0.406 / 135.27 | 0.194 / **64.73** | 3.870 | 0.270 / **89.98** | 0.330 / 110.02 | 0.630 / 210.02 |
+| `ss/125C` | 3.708 | 0.408 / 136.13 | 0.192 / **63.87** | 3.881 | 0.281 / **93.62** | 0.319 / 106.38 | 0.619 / 206.38 |
+| `fs/-40C` | 3.671 | 0.371 / 123.61 | 0.229 / **76.39** | 3.801 | 0.201 / **67.02** | 0.399 / 132.98 | 0.699 / 232.98 |
+| `fs/27C` | 3.675 | 0.375 / 124.86 | 0.225 / **75.14** | 3.810 | 0.210 / **70.06** | 0.390 / 129.94 | 0.690 / 229.94 |
+| `fs/125C` | 3.667 | 0.367 / 122.18 | 0.233 / **77.82** | 3.810 | 0.210 / **70.00** | 0.390 / 130.00 | 0.690 / 230.00 |
+| `sf/-40C` | 3.680 | 0.380 / 126.81 | 0.220 / **73.19** | 3.815 | 0.215 / **71.58** | 0.385 / 128.42 | 0.685 / 228.42 |
+| `sf/27C` | 3.686 | 0.386 / 128.63 | 0.214 / **71.37** | 3.826 | 0.226 / **75.39** | 0.374 / 124.61 | 0.674 / 224.61 |
+| `sf/125C` | 3.681 | 0.381 / 127.10 | 0.219 / **72.90** | 3.829 | 0.229 / **76.30** | 0.371 / 123.70 | 0.671 / 223.70 |
 
 - **The binding edge flips on both trips.** At 20 us the falling trip is
   limited by the 3.3 V floor (0.171 V at `fs/125C`) and the rising trip by
@@ -1246,31 +1250,38 @@ and the ratio that sets **how far apart** the two trips sit is `Rfb` against
 values and `Vth` = 1.20 V: 1 % on `R1` moves the midpoint +25 mV and 1 % on
 `R2` -25 mV, the width by about 1 mV either way; `Rfb` 10 % lower moves the
 width +7.8 mV and the midpoint -1.3 mV; and +10 mV on `Vth` moves both trips
-+31 mV together. The measured slow trips, read back through the nominal
-gains, put `Vth` at 1.189-1.215 V — 11-37 mV below the 1.2264 V reference,
-the comparator's own systematic offset, smallest at `ss` and largest at
-`ff` — and the midpoint at 3.714-3.795 V against the 3.75 V centre of the
-two windows.
++31 mV together.
 
-For a retuned variant, from these numbers: at 200 us the trips are off their
-window centres because the **width** is too narrow (0.112-0.172 V against
-0.30 V), not because the divider is off — the midpoint is within 45 mV of
-3.75 V at every corner. Widening is `Rfb`'s to do (the width scales as
-roughly `1/Rfb`; a static 0.30 V at `Vth` = 1.20 V needs about 11.5 MOhm),
-with `R1:R2` holding the midpoint; but the width at 200 us still carries
-0.04-0.10 V of ramp, so that figure is the static model's and would have to
-be re-measured at whichever rate is graded. Retuning the candidate, choosing
-the graded ramp rate and adopting the reference are separate decisions.
+Multiplying each 200 us supply trip by its nominal divider gain gives two
+**model estimates** of the tap threshold. At `tt/27C` they are 1.1896 V
+(falling) and 1.2108 V (rising), with a mean of 1.2002 V. Across all
+corners these per-corner means span 1.189-1.215 V. For comparison, the
+ideal-resistor candidate's 5 V operating point at `tt/27C` gave
+`Vref = 1.2264 V`. The 11-37 mV difference compares reconstructed means
+at the trips with a reference from a different circuit and supply point.
+The reports record supply trips and hysteresis. Assigning any part of that
+difference to comparator offset would require an independent offset measurement.
+
+At 200 us the measured width is 0.112-0.172 V against the 0.30 V between
+window centres, while the midpoint stays within 45 mV of 3.75 V at every
+corner. With `R1:R2` fixed, the nominal static model widens hysteresis
+roughly in proportion to `1/Rfb`. At `Vth` = 1.20 V it predicts about
+11.5 MOhm for a 0.30 V width. A retuned variant would need a trip
+measurement at the chosen grading rate to test that prediction.
 
 ## Reproduce
 
+Run from the repository root with `KLT_BATCH_PROVISION_SCRIPT` set to the
+path of `infra/aws/batch-fleet-provision.sh` in your `2am` checkout. The
+aggregate report and both member reports will be under `$replay_dir`.
+
 ```bash
 cd sim/uvlo-reference-study/klt
-python3 gen_startup_requests.py        # regenerates the twelve startup and the five trip requests
-klt sim --backend batch --batch-set --wait-for-capacity 600 --max-in-flight 2 \
-  request-bandgap-pdk-r-trip.json request-bandgap-pdk-r-trip-slow.json \
-  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-trip-ramp-rates.json \
-  -o ../envelopes/<date>-<sha>-uvlo-bandgap-pdk-r-trip-ramp-rates/ --format json
+python3 gen_startup_requests.py
+replay_dir=$(mktemp -d)
+klt sim --backend batch --wait-for-capacity 600 --max-in-flight 2 \
+  --batch-set request-bandgap-pdk-r-trip.json request-bandgap-pdk-r-trip-slow.json \
+  -o "$replay_dir/members" --format json > "$replay_dir/trip-ramp-rates.json"
 ```
 
 The committed envelopes were produced with klt `0.10.10.dev239+gd9d962590e15`
