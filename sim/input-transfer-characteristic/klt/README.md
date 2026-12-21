@@ -119,13 +119,15 @@ Recorded 2026-12-21 from `363345bd` on ngspice-47, gf180mcuD at open_pdks
   still reads correctly -- the already-open low-line lockout of decision
   records 0018 and 0022, not an input property.
 
-The receiver's switching threshold sits at 1.4275 V to 1.7252 V over the
-fifteen corners at nominal supplies, 0.433 to 0.523 of `VDD_LOGIC`: centred
-near half the rail, with at least 0.18 x `VDD_LOGIC` to either guaranteed
-level. That is why the levels pass with the margin they do, and it is the
-property a Schmitt receiver must keep when the band is added.
+Across both 1 ms ramp directions and all fifteen nominal-supply corners, the
+input threshold measured at the `IN_DRV` transition ranges from 1.4275 V to
+1.7252 V (0.433 to 0.523 of `VDD_LOGIC`). The smallest margin to either
+guaranteed level occurs on the rising ramp at `fs` / -40 C, about
+0.133 x `VDD_LOGIC` above `VIL`. On the high side, the falling ramp at
+`sf` / 125 C comes closest to `VIH`, about 0.177 x `VDD_LOGIC` below it.
 
-What a future receiver change needs to fix is therefore the band alone: the
-netlist has no Schmitt stage on `IN`, and the latch's cross-coupled pull-downs
-(`XMNPDA` / `XMNPDB`) regenerate after the inverter has already decided, so
-they add delay, not hysteresis. The levels need no change.
+The input and its inverse drive the differential pull-downs (`XMNPDA` /
+`XMNPDB`). The cross-coupled PMOS pair (`XMPLATA` / `XMPLATB`) regenerates
+after the input inverter switches, adding propagation delay. A future Schmitt
+receiver needs to provide the target band while preserving the guaranteed
+input levels.
