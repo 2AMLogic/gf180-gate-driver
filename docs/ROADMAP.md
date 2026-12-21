@@ -71,18 +71,24 @@ test-suite and generator simplification under `sim/`.
 
 ## Now
 
-No direction item is in progress and none is filed: tracker #370
-(`loom:important`) has no open child issue, and its linked issues #367, #368
-and #369 are closed. The one piece of agent work the committed records name as
-next is:
+[Tracker #370](https://github.com/2AMLogic/gf180-gate-driver/issues/370) has two open investigations.
+The committed T1 grade remains 9 of 11.
 
-- **UVLO reference design iteration** (decision record 0025, Consequences; no
-  issue yet). Cancel or shrink the loop amplifier's input-referred offset in
-  the `Vbe`/`dVbe` candidate (0025 puts the target near 2.8 mV sigma, about a
-  5x reduction: a larger input pair, or chopping / auto-zero), then re-run the
-  same seeded campaign with its controls
-  (`sim/uvlo-reference-study/klt/campaign-bandgap-pdk-r.json`). Schematic-only
-  study work; it changes nothing in `design/` and declares nothing met.
+- **Item 5. Measure the effect of a larger UVLO input pair.** The schematic
+  study increases the loop amplifier's matched input-pair area at fixed W/L
+  and resistor ratios. It repeats the nominal sweep and seeded mismatch
+  campaign to see whether both three-sigma trip windows fit their bands.
+  Decision record 0025 estimates that the falling window needs about 2.8 mV
+  input-referred sigma. The result will inform the choice between further
+  sizing and active offset cancellation. See the
+  [sizing study in #1183](https://github.com/2AMLogic/gf180-gate-driver/issues/1183).
+- **Item 7. Measure the clamp state at 27 C.** The December PEX report shows
+  low extracted OUT at nominal `ss`, 2.97 V / 4.5 V. The replay pairs the
+  schematic with the same extraction at low line and at a passing control.
+  Four diagnostic requests passed dry runs with mapped clamp probes. The live
+  replay awaits a host with batch submit access, so the clamp state remains
+  unknown. [Clamp investigation #1184](https://github.com/2AMLogic/gf180-gate-driver/issues/1184)
+  and [probe preparation PR #1192](https://github.com/2AMLogic/gf180-gate-driver/pull/1192).
 
 ## Next
 
@@ -111,9 +117,10 @@ next is:
   thermal sense and flyback variants. First question: how to split it into
   one-PR issues, and which of the open items in
   `spec/low-side-power-switch.md` §6 comes first.
-- **Medium-voltage DRC coverage.** The curated deck has no `_MV` rules. First
-  question: which `_MV` rules the upstream deck can express, to be filed
-  against klayout-tools as a generic tool gap.
+- **Medium-voltage DRC coverage.** The curated deck has no `_MV` rules. Which
+  ones klayout-tools can express remains an upstream question. Triage of the
+  PDK-native runset's findings on the committed layout is tracked separately
+  in [#1189](https://github.com/2AMLogic/gf180-gate-driver/issues/1189).
 - **Measured silicon** (`measurements/`, empty today). First question: which
   structures a shared-shuttle slot would carry.
 
@@ -154,10 +161,10 @@ next is:
 
 ## Open direction questions
 
-1. Should agents continue the UVLO redesign on the `Vbe`/`dVbe` reference with
-   offset cancellation (the iteration decision record 0025 points to), or
-   should facet (a) keep the present UVLO and close item 5 only as far as
-   bounded exceptions (decision record 0022) allow?
+1. If the `Vbe`/`dVbe` reference clears all four gates of decision record
+   0024 after the sizing study (#1183) or further offset reduction, should
+   facet (a) adopt it or retain the present UVLO and consider decision record
+   0022 for the missing timing crossings?
 2. Will decision records 0022 to 0026 be ratified as drafted, amended, or
    rejected? No open issue carries that decision.
 3. Should item 7 be graded with the item-5 exception shards (decision records
@@ -165,10 +172,11 @@ next is:
    At the plain bounds, the two stretch sink-current rows at 3.3 V / 6.0 V,
    125 C keep item 7 unmet whatever the UVLO does, unless the output stage
    changes.
-4. In the December `klt pex` report the extracted output stays low at nominal
-   `ss`, 2.97 V / 4.5 V, 27 C (0.2789 V at 200 ns, against 4.5000 V on the
-   schematic). That is consistent with UVLO lockout but not confirmed: the PEX
-   request carries no probe of the internal lockout node. Is that to be
-   investigated as its own layout finding, or left to the UVLO redesign?
-5. Does facet (b) test-structure work wait until facet (a) reaches T1, or may
-   it start in parallel now that facet (a) is waiting on decisions?
+4. At nominal `ss`, 2.97 V / 4.5 V, 27 C, the December PEX report measured
+   0.2789 V on extracted OUT at 200 ns against 4.5000 V on the schematic.
+   It did not sample the clamp. If the live replay in #1184 reproduces the
+   discrepancy, does the measured clamp state call for a UVLO change or a
+   separate investigation of the extracted circuit?
+5. Should facet (b) test-structure work start while the item-5 sizing study
+   (#1183) and item-7 clamp investigation (#1184) are open, or wait until
+   facet (a) reaches T1?
