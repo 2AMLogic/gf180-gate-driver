@@ -33,6 +33,12 @@ requires roughly ±12 V bus common-mode range and fault tolerance beyond what
 can actually withstand, record it in `spec/` — that answer is what a future
 CAN or LIN block would be built on.
 
+## Direction
+
+Where this project is going, and what is next, is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Read it before proposing or planning work. `WORK_PLAN.md` is a generated
+snapshot of the tracker, not direction.
+
 <!-- BEGIN LOOM ORCHESTRATION -->
 This repository uses [Loom](https://github.com/rjwalters/loom) for AI-powered development orchestration — see the Loom repository for the full guide (roles, labels, worktrees, configuration). When installed, Loom also writes a locally-substituted copy of that guide to `.loom/CLAUDE.md`.
 <!-- END LOOM ORCHESTRATION -->
