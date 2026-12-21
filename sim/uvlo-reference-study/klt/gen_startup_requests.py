@@ -464,11 +464,18 @@ def main():
     # shares that candidate's deck -- so these four are named here (issue
     # #1034), not after their decks.
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
+    # The input-pair sizing experiment (issue #1183) repeats the #555 pair --
+    # the trip grid and its mc0 determinism control -- over the
+    # enlarged-pair variant's deck, so the two candidates are measured by
+    # one request and differ in their DUT alone.
+    bigpair_trip_deck = "body-bandgap-pdk-r-bigpair-trip.spice"
     trips = {
         "request-trip.json": trip(),
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
         "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
         "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
+        "request-bandgap-pdk-r-bigpair-trip.json": trip(bigpair_trip_deck),
+        "request-bandgap-pdk-r-bigpair-trip-mc0.json": trip_mc0(bigpair_trip_deck),
     }
     reqs = {
         _startup_request_name(req["netlist"]): req
