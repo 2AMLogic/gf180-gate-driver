@@ -7,7 +7,9 @@ ngspice. It is driving toward tier T1 (sim-validated) as graded mechanically by
 `klt signoff`: 11 of 11 items `met` in
 [`verification/signoff/tier-report.json`](../verification/signoff/tier-report.json),
 against the ratified spec and without relaxing any ratified bound. Today that
-report reads 9 of 11, and both open items trace to one circuit, the UVLO.
+report reads 9 of 11. Item 5 is held by one circuit, the UVLO. Item 7 is held
+by the UVLO and, separately, by the output stage's peak sink current at 6 V
+and 125 C, which a UVLO redesign does not change.
 
 Status as of 2026-12-21, `main` @ `bfb1a488`. This file orders the work. It is
 not evidence: the verdict of record is `tier-report.json`, which wins over this
@@ -30,7 +32,7 @@ Facet (a), the gate driver (`spec/gate-driver.md`, ratified 2026-08-05):
 | 1 Design sources, 2 Layout, 3 DRC, 4 LVS | met | |
 | 5 Full corner verification | unmet, `check_failed` | 8 of 11 `klt sim` envelopes pass. The UVLO trip envelope passes 4 of 15 corners (decision record 0018), and two envelopes each carry one UVLO-locked corner (`sf` and `ss` at -40 C, 2.97 V / 4.5 V) whose four timing rows produce no value. |
 | 6 Monte Carlo | met | four `klt yield` reports (decision record 0021 ratified) |
-| 7 Post-layout verification | unmet, `check_failed` | `klt pex` on the current GDS (the December report, `klt 0.10.1.dev157`): 403 of 420 delta rows pass, 5 fail, 12 error. Three of the failures already fail on the schematic leg. The other two, and four of the errors, are one corner (nominal `ss`, 2.97 V / 4.5 V, 27 C) where the extracted output stays low, consistent with UVLO lockout, while the schematic switches. |
+| 7 Post-layout verification | unmet, `check_failed` | `klt pex` on the current GDS (the December report, `klt 0.10.1.dev157`): 403 of 420 delta rows pass, 5 fail, 12 error. Three of the failures already fail on the schematic leg: `ipeak_source_a` at the UVLO-locked `ss`, -40 C, 2.97 V / 4.5 V corner, and stretch `ipeak_sink_a` at `ss` and `sf`, 3.3 V / 6.0 V, 125 C, an output-stage shortfall that does not involve the UVLO (decision record 0016). The other two, and four of the errors, are one corner (nominal `ss`, 2.97 V / 4.5 V, 27 C) where the extracted output stays low, consistent with UVLO lockout, while the schematic switches. |
 | 8 Characterization, 9 Testbenches, 10 Hygiene, 11 Power delivery | met | |
 
 - Two ratified, bounded exceptions stay in force (decision records 0016 and
@@ -40,6 +42,13 @@ Facet (a), the gate driver (`spec/gate-driver.md`, ratified 2026-08-05):
   legitimate 4.5 V low-line rail (decision record 0018 Finding 2). A replay on
   2026-12-13 (#807) reproduced both lockouts to ten digits and diagnosed them
   as physical lockouts, not a measurement mismatch.
+- Item 7 also carries a second shortfall, in the output stage and independent
+  of the UVLO. Stretch `ipeak_sink_a` at `ss` and `sf`, 3.3 V / 6.0 V, 125 C
+  is 0.8668 A and 0.9200 A on the extracted leg (0.8776 A and 0.9221 A on the
+  schematic leg) against the 1 A stretch target. Decision record 0016
+  reproduces it in the isolated output stage and ratifies a 0.85 A bound at
+  those two corners. Item 5's shards apply that bound and pass there. Item 7
+  grades every corner at the plain §3 bound and fails there.
 - The UVLO reference study (`sim/uvlo-reference-study/`) has measured two
   replacements. The 3-diode stack passes 2 of 15 corners and is recommended
   against (0023). The `Vbe`/`dVbe` reference passes 15 of 15 corners (0024),
@@ -53,7 +62,9 @@ spec and test-structure plan ratified (decision records 0010, 0011, 0012);
 `Ron·W` characterized across PVT with Monte Carlo evidence. No schematic,
 layout or testbench exists for the OCP, thermal-sense or flyback structures.
 
-Since the 2026-11-17 refresh the tier report has not moved. Merged work has
+Since the 2026-11-17 refresh the grade has stayed at 9 of 11. The tier report
+itself was regenerated: its grader moved from `klt 0.8.1.dev55` to
+`klt 0.9.3.dev1281` and its citation hashes changed. Merged work has
 been the reference-study gates, the December PEX re-run and sink-current
 attribution (#557), the cold-lockout replay (#807), and a long run of
 test-suite and generator simplification under `sim/`.
@@ -80,10 +91,18 @@ next is:
   layout (drawing `Rfb` / `Rdet` in the high-sheet flavour per 0026), DRC/LVS
   and post-layout re-verification, carrying the startup grid and its `MKICK`
   negative control as a regression (0026). This is the only route that closes
-  decision record 0018 Finding 2 rather than bounding it, and it is what would
-  move items 5 and 7.
+  decision record 0018 Finding 2 rather than bounding it. It is what would
+  move item 5 and the UVLO rows of item 7. It does not by itself make item 7
+  `met`.
 - **Re-grade after any UVLO change**: regenerate the item-5 envelopes and the
   item-7 `klt pex` report per the signoff README's refresh procedure.
+- **Resolve item 7's two stretch sink-current rows** (`ss` and `sf`,
+  3.3 V / 6.0 V, 125 C). They fail on both legs for an output-stage reason, so
+  they stay failed after any UVLO change. Two routes exist. One is the item-7
+  grading decision under "Blocked and waiting". The other is an output-stage
+  change, which decision record 0016 considered and set aside as
+  disproportionate: widening the final pull-down NMOS, with a layout redraw
+  and full re-verification under its own decision record.
 
 ## Later
 
@@ -107,7 +126,10 @@ next is:
 - **Whether item 7 adopts the item-5 exception shards** (decision records 0016
   and 0020 applied to the extracted leg) is recorded as an open
   spec/verification question in
-  `sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py`.
+  `sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py`. Item 7's
+  two stretch sink-current rows wait on it: at the plain §3 bound they fail
+  whatever happens to the UVLO. Both extracted values are above the 0.85 A
+  bound that decision record 0016 ratified for those corners.
 - **Resistor and MIM local mismatch cannot be exercised on this PDK**
   (klayout-tools#355, klayout-tools#2898), so the reference study's mismatch
   gate is measured on MOS and BJT only (decision record 0025).
@@ -117,7 +139,8 @@ next is:
 - **Live-verifying the hook launcher wiring** (#627) is held for the operator.
 - Neither unmet T1 item can reach `met` by evidence, tooling or documentation
   work alone: each needs the UVLO design to change or a decision record to be
-  ratified.
+  ratified. Item 7 needs one thing more: its two stretch sink-current rows
+  resolved, by the item-7 grading decision above or by an output-stage change.
 
 ## Not planned
 
@@ -139,8 +162,13 @@ next is:
    rejected? No open issue carries that decision.
 3. Should item 7 be graded with the item-5 exception shards (decision records
    0016 and 0020) applied to the extracted leg, or stay at the plain §3 bounds?
-4. The December `klt pex` report shows the extracted block locked out at
-   nominal `ss`, 2.97 V / 4.5 V, 27 C where the schematic switches. Is that to
-   be investigated as its own layout finding, or left to the UVLO redesign?
+   At the plain bounds, the two stretch sink-current rows at 3.3 V / 6.0 V,
+   125 C keep item 7 unmet whatever the UVLO does, unless the output stage
+   changes.
+4. In the December `klt pex` report the extracted output stays low at nominal
+   `ss`, 2.97 V / 4.5 V, 27 C (0.2789 V at 200 ns, against 4.5000 V on the
+   schematic). That is consistent with UVLO lockout but not confirmed: the PEX
+   request carries no probe of the internal lockout node. Is that to be
+   investigated as its own layout finding, or left to the UVLO redesign?
 5. Does facet (b) test-structure work wait until facet (a) reaches T1, or may
    it start in parallel now that facet (a) is waiting on decisions?
