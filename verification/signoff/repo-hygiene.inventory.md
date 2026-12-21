@@ -42,7 +42,7 @@ re-audit of the links):
 | `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
 | `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
-| `design/gate-driver-characterization.md` | `sha256:3d5ccb90bde34c342eab94e6c068c5a583f0b533404cfb4af863a55eabd4a5ee` |
+| `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
 
 ## Findings
 
@@ -1894,6 +1894,27 @@ The merged README retains the two signoff links audited in #702. Both files
 exist, and the graded table still reports 9 of 11 T1 items met. The merge
 retains the layout and harness README updates audited on main through #983.
 Item 10 was re-attested against the combined inventory.
+
+## Re-audit for issue #1208 (2026-12-21)
+
+At the issue-#1208 branch head, `design/gate-driver-characterization.md`
+gained one section, "Drive-rail current while the UVLO clamp is asserted",
+one TL;DR bullet pointing to it and one Links entry. The section reports the
+drive-source current of the schematic block while the UVLO clamp is
+asserted, from two `klt sim` envelopes committed in the same PR
+(`20261221-be7c8258-klt-sim-lockout-hold-ss-cold-low.json` and
+`20261221-be7c8258-klt-sim-lockout-hold-tt-room.json`, both under
+`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/`). I read the diff and
+checked every table cell against those envelopes. No existing figure,
+verdict, `tb.json` bound or spec text changed, and no link target the README
+relies on moved. The section states that it has no spec section 3 row and
+that decision record 0020's bound is unchanged. Those two batch runs are the
+only simulations behind this re-audit; no netlisting or layout flow was run.
+The `design/gate-driver-characterization.md` row in the reproduction table
+above moves from `3d5ccb90...` to `5d81f381...`, matching `sha256sum` at
+this head; the envelope's member rows were re-attested with the CI-pinned
+klt (`33df0b12`). No `.github/workflows/ci.yml` edit is in this PR, so no
+canonical pin moved.
 
 ## Re-audit for issue #1189 (2026-12-21)
 

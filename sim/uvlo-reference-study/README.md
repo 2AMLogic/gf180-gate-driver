@@ -929,6 +929,11 @@ that hardening is not required by the measured grid and is not proposed here.
 
 # Gate 4: layout cost (issue #556)
 
+The [2026-12-21 correction](#gate-4-correction-at-runset-widths-2026-12-21)
+supersedes the original 0.42 µm area estimates below, and prices the
+high-sheet flavour at the 1 kΩ/sq the installed node builds rather than the
+2 kΩ/sq the proposal assumed.
+
 Drawn-area estimate for the candidate's additions over the present UVLO, per
 device class. Sources: PDK GDS `libs.ref/gf180mcu_fd_pr/gds/
 pnp_05p00x05p00.gds` (bbox 8.28 x 8.28 um, measured at dbu 1 nm); the
@@ -1024,6 +1029,76 @@ The PNPs are a non-issue: nine 8.28 um cells (617 um2) is 0.8 % of the
 candidate's cost — "medium-voltage devices are the point" of this block, and
 the first `pnp_05p00x05p00` fleet evidence on the 5 V rail is study 2's, not
 a layout risk.
+
+## Gate 4 correction at runset widths (2026-12-21)
+
+**At the 1 µm width used for the trip measurements, with the two megaohm
+resistors in the high-sheet flavour the installed node builds, the candidate
+additions occupy an estimated 108.3k µm².** The present UVLO with its four
+base resistors redrawn at 1 µm is 89.7k µm² by the same block-area
+accounting. The additions are **1.21×** that width-matched baseline and
+**3.2×** its 34.0k µm² as-drawn footprint. The original “about half”
+comparison priced `Rfb` and `Rdet` at 2 kΩ/sq on 0.42 µm strips. The node
+has no 2k device, and 0.42 µm is below both runset limits.
+
+**Historical control.** At 0.42 µm the record used strip area
+`R × W² / Rs` and twice that area for each folded block. The five base
+resistors total 1,001.448 µm² of strip. The 50 MΩ and 20 MΩ strips add
+25,200 + 10,080 µm² in base poly or 4,410 + 1,764 µm² at 2 kΩ/sq.
+Adding the same 2,812 µm² for nine PNPs, the MIM and eleven MOS gives
+`2 × 36,281.448 + 2,812 = 75,374.896` µm² all-base and
+`2 × 7,175.448 + 2,812 = 17,162.896` µm² mixed. These reproduce the
+75.4k and 17.2k figures.
+
+**New estimates.** The installed gf180mcuD runset specifies 0.8 µm for
+base P+ poly (PRES.1) and 1.0 µm for high-sheet poly (HRES.2). Its node
+description, LVS runner, magic techfile and netgen setup offer the
+high-sheet p+ poly resistor at 1 kΩ/sq only, `ppolyf_u_1k_6p0` in the 6 V
+area (#1234). The sheet rows repeat the record's length calculation at
+350 or 1,000 Ω/sq. In mixed rows only `Rfb` and `Rdet` use high-sheet
+poly. The last row instead uses the lengths the gate-2 netlist's own model
+arithmetic gives `ppolyf_u_1k_6p0`, which include the PDK model's width,
+length, end and temperature terms; the five base resistors keep their
+[gate-2 trip netlist](uvlo_bandgap_ref_pdk_r.spice) lengths.
+Areas are in **thousands of µm²**. Each resistor-block sum uses its own
+drawn GDS bounding boxes, including unused space in partial rows.
+
+| Candidate sizing | Base W, µm (PRES.1 ≥ 0.8) | High-sheet W, µm (HRES.2 ≥ 1.0) | Strip area | Resistor blocks | Additions incl. 2.812 | Present UVLO at same base W | Additions / present |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| All base, sheet | 0.8 | — | 131.63 | 202.03 | 204.84 | 66.91 | 3.06× |
+| Mixed 1k, sheet | 0.8 | 1.0 | 73.63 | 107.09 | 109.90 | 66.91 | 1.64× |
+| All base, sheet | 1.0 | — | 205.68 | 294.75 | 297.57 | 89.73 | 3.32× |
+| Mixed 1k, sheet | 1.0 | 1.0 | 75.68 | 109.63 | 112.44 | 89.73 | 1.25× |
+| Mixed 1k, model lengths | 1.0 | 1.0 | 73.44 | 105.53 | **108.34** | **89.73** | **1.21×** |
+
+For the model-length row, `Rfb` and `Rdet` contribute 48,610.635 and
+19,444.153 µm² of strip, and the other five total 5,386.854 µm². Their
+68,054.788 µm² of poly alone is twice the entire as-drawn UVLO. Its
+committed boxes sum to 33,993 µm² (17,999 resistors + 15,994 MOS). At base
+widths of 0.8 and 1.0 µm the four resistor boxes alone occupy 50,916 and
+73,740 µm². Both baseline estimates retain the present circuit's resistance
+values and 350 Ω/sq layout sizing. As in the historical control,
+“additions” counts all seven candidate resistors and added devices before
+crediting removed parts. It excludes space between blocks, routing lanes
+and shared well or domain enclosures. The 2 kΩ/sq pricing the gate-2
+netlist assumed would give 56.3k µm² of blocks, 0.66× the width-matched
+baseline; the [probe file](gate4-width-probes.md) records it for
+reference, and it is not a buildable option.
+
+In sixteen-unit test blocks, measured bbox/strip ratios were 1.553 for
+base at 0.8 µm and 1.446 for both flavours at 1 µm. All three passed
+curated DRC. The native runset still flagged PRES.5, PRES.6 and PP.9 on
+both base probes. The 1k probe inside Dualgate extracted as sixteen
+`ppolyf_u_1k_6p0` devices at the extraction deck's default. Its missing
+Pplus heads left the native HRES body selection empty, so its clear native
+report is not a result. Adding Pplus at the contacts exposed five HRES
+rules. The [scratch measurements](gate4-width-probes.md) give the pinned
+tools and runset, commands, marker counts and per-resistor areas.
+
+Gate 4 supplies a cost estimate. A DRC-clean folded implementation and
+its electrical behaviour after segmentation remain unverified. The trip
+grid has not been re-run with `Rfb` and `Rdet` drawn as the 1k device
+(#1234). Gate 1 (mismatch) remains the adoption blocker.
 
 ## Reproduce (gates 3 and 4)
 
