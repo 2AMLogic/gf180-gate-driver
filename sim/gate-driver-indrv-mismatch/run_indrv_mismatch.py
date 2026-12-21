@@ -103,8 +103,8 @@ TAPER_MEASUREMENTS = script_helpers.TAPER_MEASUREMENTS
 #: justification; the process and temperature axes are run in full.
 STRETCH_SUPPLIES = {"vlogic": 3.30, "vdrv": 6.00}
 
-PROCESS_CORNERS = ("tt", "ff", "ss", "fs", "sf")
-TEMPERATURES_C = (-40.0, 27.0, 125.0)
+PROCESS_CORNERS = harness_corners.CORNER_SETS["mos"]
+TEMPERATURES_C = harness_corners.DEFAULT_TEMPERATURES_C
 
 #: Recorded so the whole campaign is reproducible from two integers (this and
 #: the sample count) plus the point ordering below -- see

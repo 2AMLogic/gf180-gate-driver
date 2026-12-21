@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import csv
 import datetime as _dt
 import importlib.util
 import io
@@ -947,6 +948,128 @@ class RecordBodyGoldenTests(unittest.TestCase):
             "indrv", "indrv_max_v"
         )
         self.assertNotIn("absorbs", text)
+
+
+class MismatchRunnerAxesHaveOneDefinition(unittest.TestCase):
+    """The three transient mismatch runners sweep the harness's own two axes.
+
+    Issue #1168: ``indrv``, ``inb`` and ``taper`` each re-typed the five MOS
+    corner names and the three temperatures, and used the same two module
+    constants to build the grid and to report it -- so an edit to
+    ``harness/corners.py`` would have left a runner on a private grid that
+    its record still called the harness axes. Worse, ``sample_seed`` indexes
+    a point's position in the full grid, so a reorder would have silently
+    reassigned every Monte Carlo seed the committed sample CSVs carry. All
+    three now read the ordered ``mos`` set and ``DEFAULT_TEMPERATURES_C``
+    through their existing harness import, naming the set explicitly so a
+    change to the harness's default corner-set selector cannot move them;
+    supply points, base seeds and smoke corner ids stay each runner's own.
+
+    The structure is pinned the way issue #745 pinned the UVLO sweep's: the
+    axes equal the harness's; every archived seed is the seed plan at its
+    CSV's position in the runner's own grid; an edit to the harness's axes
+    reaches each grid; and an edit to its default selector does not. A
+    runner reads the axes at import, so each edited case loads it afresh
+    under the patch rather than re-reading a module loaded before it.
+    """
+
+    # What every committed record and sample CSV was measured over, typed
+    # out on purpose: the expected axes must not be read off the harness.
+    MOS = ("tt", "ff", "ss", "fs", "sf")
+    TEMPS = (-40.0, 27.0, 125.0)
+    # The edited harness axes: the ``mos`` set reversed, and default
+    # temperatures that leave 27 C out, so a runner still on a literal
+    # cannot match either by agreeing with the committed values.
+    EDITED_MOS = ("sf", "fs", "ss", "ff", "tt")
+    EDITED_TEMPS = (-40.0, 0.0, 150.0)
+    #: A corner set the harness's default selector is pointed at instead.
+    OTHER_DEFAULT_SET = "tt"
+
+    @staticmethod
+    def _grid(module):
+        """The runner's grid as ``[(corner name, temperature, supplies)]``."""
+        return [[p.corner.name, p.temp_c, p.supplies] for p in module.build_points()]
+
+    def _expected(self, key, mos, temps):
+        """``mos x temps`` in that order, over the runner's own supply point."""
+        supplies = fixture.load_runner(key).build_points()[0].supplies
+        return [[name, temp, supplies] for name in mos for temp in temps]
+
+    def test_each_runners_axes_are_the_harness_definitions(self):
+        for key in fixture.RUNNERS:
+            with self.subTest(runner=key):
+                module = fixture.load_runner(key)
+                self.assertEqual(module.PROCESS_CORNERS, corners_mod.CORNER_SETS["mos"])
+                self.assertEqual(
+                    module.TEMPERATURES_C, corners_mod.DEFAULT_TEMPERATURES_C
+                )
+                self.assertEqual(module.PROCESS_CORNERS, self.MOS)
+                self.assertEqual(module.TEMPERATURES_C, self.TEMPS)
+                self.assertEqual(
+                    self._grid(module), self._expected(key, self.MOS, self.TEMPS)
+                )
+
+    def test_every_archived_seed_is_the_plan_at_its_grids_position(self):
+        """Each tracked sample CSV's seed column is what ``sample_seed``
+        derives at that corner id's position in the runner's own grid, so
+        the committed evidence stays reproducible from the grid."""
+        for key in fixture.RUNNERS:
+            directory = fixture.RUNNERS[key][0]
+            module = fixture.load_runner(key)
+            grid = [point.corner_id for point in module.build_points()]
+            csvs = sorted((SIM_DIR / directory / "corners").glob("*/samples-*.csv"))
+            self.assertTrue(csvs, directory)
+            for path in csvs:
+                corner_id = path.name[len("samples-"):-len(".csv")]
+                with self.subTest(csv=f"{path.parent.name}/{path.name}"):
+                    self.assertIn(corner_id, grid)
+                    index = grid.index(corner_id)
+                    control_seed = sample_seed(module.BASE_SEED, index, CONTROL_SAMPLE)
+                    control_seeds = (
+                        control_seed, control_seed + campaign.CONTROL_SEED_OFFSET,
+                    )
+                    with path.open(newline="") as handle:
+                        rows = [
+                            row
+                            for row in csv.DictReader(handle)
+                            if row["sample"] != "baseline"
+                        ]
+                    self.assertEqual(len(rows), module.DEFAULT_SAMPLES + 2)
+                    for row in rows:
+                        sample, seed = int(row["sample"]), int(row["seed"])
+                        if int(row["sw_stat_mismatch"]) == 0:
+                            self.assertEqual(sample, CONTROL_SAMPLE)
+                            self.assertIn(seed, control_seeds)
+                        else:
+                            self.assertEqual(
+                                seed, sample_seed(module.BASE_SEED, index, sample)
+                            )
+
+    def test_a_harness_axis_edit_reaches_every_grid(self):
+        """The one check that tells an axis read off the harness from a
+        re-typed copy that happens to agree with it today."""
+        edited_sets = {**corners_mod.CORNER_SETS, "mos": self.EDITED_MOS}
+        for key in fixture.RUNNERS:
+            expected = self._expected(key, self.EDITED_MOS, self.EDITED_TEMPS)
+            with self.subTest(runner=key):
+                with mock.patch.object(corners_mod, "CORNER_SETS", edited_sets):
+                    with mock.patch.object(
+                        corners_mod, "DEFAULT_TEMPERATURES_C", self.EDITED_TEMPS
+                    ):
+                        module = fixture.load_runner(key)
+                self.assertEqual(self._grid(module), expected)
+
+    def test_the_default_corner_set_selector_does_not_reach_the_grid(self):
+        """``CORNER_SETS["mos"]`` is named, not ``DEFAULT_CORNER_SET``
+        followed: pointing the default at another set moves no grid."""
+        for key in fixture.RUNNERS:
+            expected = self._expected(key, self.MOS, self.TEMPS)
+            with self.subTest(runner=key):
+                with mock.patch.object(
+                    corners_mod, "DEFAULT_CORNER_SET", self.OTHER_DEFAULT_SET
+                ):
+                    module = fixture.load_runner(key)
+                self.assertEqual(self._grid(module), expected)
 
 
 class ExceptionBoundRenderTests(unittest.TestCase):
