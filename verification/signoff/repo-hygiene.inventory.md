@@ -39,7 +39,7 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
+| `sim/README.md` | `sha256:7e70130db64a99519cb6d9dac618a314597873b386f4ac2a2fbf8a0c190e7fad` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
 | `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
 | `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
@@ -1978,3 +1978,13 @@ the table above moves from `825c49b8...` to `1d254033...`, matching
 `sha256sum README.md` at this head; the envelope's member rows were
 re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #1196 (2026-12-21)
+
+`sim/README.md` adds the full-driver UVLO guaranteed-off probe as the
+seventeenth facet. I followed its link to the facet README and checked
+both repository-root `klt sim` commands against the committed below-window
+and released-control requests. The linked record (`20261221-202342-efc46870`)
+names both result envelopes and reports the released output at 3.20 V
+from both supply directions at fast/fast, 125 °C. This audit used the
+committed evidence. The reproduction table above pins the updated index.
