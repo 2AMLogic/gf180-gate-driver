@@ -1,0 +1,5318 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass_partial",
+  "corner_count": 15,
+  "passed": 15,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "measurement_not_reached": 39
+    },
+    "by_severity": {
+      "info": 39
+    },
+    "corners_with_diagnostics": 13
+  },
+  "metrics": {
+    "sim__corner__count": 15,
+    "sim__corner__passed_count": 15,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "c8687c954fe9000e82cea486518069379f4e422d35f2f5acb2fe779aa9003479",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "c8687c954fe9000e82cea486518069379f4e422d35f2f5acb2fe779aa9003479"
+      },
+      {
+        "path": "sim/gate-driver-core-drive-with-uvlo/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "path": "design/netlist/gate_driver_core.spice",
+        "scope": "repo",
+        "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+      }
+    ],
+    "netlist_identity": "sha256:12a22d8f3f988531d2985fa1bde16bff53b4fdacf20f832bf4ade22288b21b60",
+    "remote": {
+      "fleet": [
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-4f729ce0164d",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_type": "m6i.4xlarge",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 47,
+          "client_submitted_at": "2026-12-21T22:13:46.235566Z",
+          "client_launched_at": "2026-12-21T22:17:14.353304Z",
+          "client_status_terminal_at": "2026-12-21T22:18:18.520719Z",
+          "client_collected_at": "2026-12-21T22:18:19.470320Z",
+          "capacity_wait": {
+            "requested_s": 600.0,
+            "source": "flag",
+            "waited_s": 25.236,
+            "attempts": 1
+          },
+          "runner_netlist_closure": [
+            {
+              "sha256": "9fc1a96e7bb37972298870f01f5ace413003761c7cc8a10b7c14f4b3c419b356"
+            },
+            {
+              "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+            },
+            {
+              "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.11.dev33+gcaa7195755de",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "analysis_steps",
+              "step_on_unreached",
+              "options.ngspice_init"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "gf180mcuD",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "model_inputs_closure": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": {
+              "source": "request",
+              "lines": [
+                "set num_threads=1",
+                "set measureprec=10",
+                "set numdgt=10"
+              ],
+              "sha256": "sha256:7ee7416614313d927389a6ebb6273b8b1d15c79f1720238dd674fe2894c27eae"
+            },
+            "threads_per_worker": 1,
+            "engine_build_comparison": {
+              "status": "mismatch",
+              "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-3a86cbf63f6e",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_type": "c6i.4xlarge",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 43,
+          "client_submitted_at": "2026-12-21T22:13:46.236464Z",
+          "client_launched_at": "2026-12-21T22:17:03.736354Z",
+          "client_status_terminal_at": "2026-12-21T22:18:07.768349Z",
+          "client_collected_at": "2026-12-21T22:18:08.803400Z",
+          "capacity_wait": {
+            "requested_s": 600.0,
+            "source": "flag",
+            "waited_s": 29.197,
+            "attempts": 1
+          },
+          "runner_netlist_closure": [
+            {
+              "sha256": "9fc1a96e7bb37972298870f01f5ace413003761c7cc8a10b7c14f4b3c419b356"
+            },
+            {
+              "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+            },
+            {
+              "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.11.dev33+gcaa7195755de",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "analysis_steps",
+              "step_on_unreached",
+              "options.ngspice_init"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "gf180mcuD",
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": null,
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "model_inputs_closure": null,
+            "diagnostics": [],
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "ngspice_init": {
+              "source": "request",
+              "lines": [
+                "set num_threads=1",
+                "set measureprec=10",
+                "set numdgt=10"
+              ],
+              "sha256": "sha256:7ee7416614313d927389a6ebb6273b8b1d15c79f1720238dd674fe2894c27eae"
+            },
+            "threads_per_worker": 1,
+            "engine_build_comparison": {
+              "status": "mismatch",
+              "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+          "runner_corner_section_libs": null,
+          "runner_osdi_preload": null,
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        }
+      ],
+      "image_profile": "sim",
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 15,
+        "job_unit_count": 8,
+        "per_unit_timeout_s": 300,
+        "overhead_s": 120.0,
+        "job_bound_s": 2520.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 11,
+        "recommended_hosts": 2,
+        "image_profile": "sim",
+        "split": true,
+        "effective_hosts": 2
+      },
+      "run": {
+        "declared_hosts": 1,
+        "rounds": 1,
+        "observed_rounds": 1,
+        "history_coverage": "from_start",
+        "observed_launched_jobs": 2,
+        "first_launch": "2026-12-21T22:17:03.736089+00:00",
+        "last_terminal": "2026-12-21T22:18:18.520719+00:00",
+        "completed_units": 15,
+        "total_units": 15,
+        "complete": true
+      },
+      "job_ids": [
+        "klt-sim-4f729ce0164d",
+        "klt-sim-3a86cbf63f6e"
+      ],
+      "runner_compatibility": "match"
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 15,
+    "measurements_declared": 20,
+    "measurements_with_limits": 2,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"tt/novdd/-40C\",\"deep.response_s\",\"max\"]",
+      "limit:[1,\"tt/novdd/27C\",\"deep.response_s\",\"max\"]",
+      "limit:[10,\"fs/novdd/27C\",\"deep.response_s\",\"max\"]",
+      "limit:[11,\"fs/novdd/125C\",\"deep.response_s\",\"max\"]",
+      "limit:[12,\"sf/novdd/-40C\",\"deep.response_s\",\"max\"]",
+      "limit:[12,\"sf/novdd/-40C\",\"lowline.response_s\",\"max\"]",
+      "limit:[13,\"sf/novdd/27C\",\"deep.response_s\",\"max\"]",
+      "limit:[14,\"sf/novdd/125C\",\"deep.response_s\",\"max\"]",
+      "limit:[2,\"tt/novdd/125C\",\"deep.response_s\",\"max\"]",
+      "limit:[3,\"ff/novdd/-40C\",\"deep.response_s\",\"max\"]",
+      "limit:[4,\"ff/novdd/27C\",\"deep.response_s\",\"max\"]",
+      "limit:[5,\"ff/novdd/125C\",\"deep.response_s\",\"max\"]",
+      "limit:[6,\"ss/novdd/-40C\",\"deep.response_s\",\"max\"]",
+      "limit:[6,\"ss/novdd/-40C\",\"lowline.response_s\",\"max\"]",
+      "limit:[7,\"ss/novdd/27C\",\"deep.response_s\",\"max\"]",
+      "limit:[8,\"ss/novdd/125C\",\"deep.response_s\",\"max\"]",
+      "limit:[9,\"fs/novdd/-40C\",\"deep.response_s\",\"max\"]",
+      "measurement:[0,\"tt/novdd/-40C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[0,\"tt/novdd/-40C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[1,\"tt/novdd/27C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[10,\"fs/novdd/27C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[11,\"fs/novdd/125C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[12,\"sf/novdd/-40C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[13,\"sf/novdd/27C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[14,\"sf/novdd/125C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[2,\"tt/novdd/125C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[3,\"ff/novdd/-40C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[4,\"ff/novdd/27C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[5,\"ff/novdd/125C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[6,\"ss/novdd/-40C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[7,\"ss/novdd/27C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[8,\"ss/novdd/125C\",\"lowline.vout_start_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"deep.idrv_end_a\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"deep.idrv_max_a\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"deep.lockout_end_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"deep.lockout_start_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"deep.t_vout_fall_s\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"deep.vout_end_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"deep.vout_start_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"lowline.idrv_end_a\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"lowline.idrv_max_a\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"lowline.lockout_end_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"lowline.lockout_start_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"lowline.t_vout_fall_s\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"lowline.vout_end_v\"]/observation",
+      "measurement:[9,\"fs/novdd/-40C\",\"lowline.vout_start_v\"]/observation"
+    ],
+    "skipped": [
+      {
+        "id": "limit:[0,\"tt/novdd/-40C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[1,\"tt/novdd/27C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[10,\"fs/novdd/27C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[11,\"fs/novdd/125C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[13,\"sf/novdd/27C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[14,\"sf/novdd/125C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[2,\"tt/novdd/125C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[3,\"ff/novdd/-40C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[4,\"ff/novdd/27C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[5,\"ff/novdd/125C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[7,\"ss/novdd/27C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[8,\"ss/novdd/125C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      },
+      {
+        "id": "limit:[9,\"fs/novdd/-40C\",\"lowline.response_s\",\"max\"]",
+        "reason": "not_reached"
+      }
+    ],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/27C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"fs/novdd/27C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"fs/novdd/125C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"sf/novdd/-40C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"sf/novdd/27C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"sf/novdd/125C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/125C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/novdd/-40C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/novdd/27C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/novdd/125C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/novdd/-40C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/novdd/27C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/novdd/125C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"deep.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"deep.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"deep.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"deep.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"deep.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"deep.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"deep.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"deep.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"deep.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"lowline.idrv_end_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"lowline.idrv_max_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"lowline.lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"lowline.lockout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"lowline.t_uvlo_ok_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"lowline.t_vout_fall_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"lowline.uvlo_ok_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"lowline.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"fs/novdd/-40C\",\"lowline.vout_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev33+gcaa7195755de",
+    "klt_git_commit": "caa7195755dec79ae1f237e8f565d805f382482b",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@caa7195755dec79ae1f237e8f565d805f382482b",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:49:35Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:c8687c954fe9000e82cea486518069379f4e422d35f2f5acb2fe779aa9003479",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "deep.response_s",
+      "unit": "s",
+      "limits": {
+        "max": 5e-07
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 2.40834e-07,
+        "margin": 2.5916599999999995e-07
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.22533e-07
+      },
+      "max": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 2.40834e-07
+      },
+      "step": "deep",
+      "plausible_range": {
+        "min": 0.0
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "deep.vout_start_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 6.0,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C",
+        "value": 5.999997
+      },
+      "max": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 6.0
+      },
+      "step": "deep"
+    },
+    {
+      "name": "deep.vout_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 0.06890669,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "fs/novdd/-40C",
+        "value": 0.04138581
+      },
+      "max": {
+        "corner_id": "sf/novdd/125C",
+        "value": 0.1545859
+      },
+      "step": "deep"
+    },
+    {
+      "name": "deep.lockout_start_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 2.44413e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 2.386739e-08
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 6.485022e-08
+      },
+      "step": "deep"
+    },
+    {
+      "name": "deep.lockout_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 1.8,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C",
+        "value": 1.799999
+      },
+      "max": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 1.8
+      },
+      "step": "deep"
+    },
+    {
+      "name": "deep.uvlo_ok_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 0.0001229856,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/27C",
+        "value": 7.945889e-05
+      },
+      "max": {
+        "corner_id": "ff/novdd/-40C",
+        "value": 0.000178854
+      },
+      "step": "deep"
+    },
+    {
+      "name": "deep.idrv_max_a",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 1.066885,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "fs/novdd/125C",
+        "value": 0.3110871
+      },
+      "max": {
+        "corner_id": "sf/novdd/-40C",
+        "value": 1.422266
+      },
+      "step": "deep"
+    },
+    {
+      "name": "deep.idrv_end_a",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 0.1137281,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/125C",
+        "value": 0.06104141
+      },
+      "max": {
+        "corner_id": "ff/novdd/-40C",
+        "value": 0.1714083
+      },
+      "step": "deep"
+    },
+    {
+      "name": "deep.t_uvlo_ok_fall_s",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 2.130893e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C",
+        "value": 2.093883e-06
+      },
+      "max": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 2.17393e-06
+      },
+      "step": "deep"
+    },
+    {
+      "name": "deep.t_vout_fall_s",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 2.172117e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C",
+        "value": 2.123104e-06
+      },
+      "max": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 2.241405e-06
+      },
+      "step": "deep"
+    },
+    {
+      "name": "lowline.response_s",
+      "unit": "s",
+      "limits": {
+        "max": 5e-07
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": null,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 9.111829e-08
+      },
+      "max": {
+        "corner_id": "sf/novdd/-40C",
+        "value": 1.554379e-07
+      },
+      "step": "lowline",
+      "plausible_range": {
+        "min": 0.0
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "lowline.vout_start_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 5.5,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C",
+        "value": 5.499997
+      },
+      "max": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 5.5
+      },
+      "step": "lowline"
+    },
+    {
+      "name": "lowline.vout_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 4.5,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 0.2404254
+      },
+      "max": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 4.5
+      },
+      "step": "lowline"
+    },
+    {
+      "name": "lowline.lockout_start_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 2.161759e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 2.110633e-08
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C",
+        "value": 5.810682e-08
+      },
+      "step": "lowline"
+    },
+    {
+      "name": "lowline.lockout_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 1.64217e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 1.64217e-08
+      },
+      "max": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 4.5
+      },
+      "step": "lowline"
+    },
+    {
+      "name": "lowline.uvlo_ok_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 4.499934,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 0.0008386407
+      },
+      "max": {
+        "corner_id": "ff/novdd/-40C",
+        "value": 4.499943
+      },
+      "step": "lowline"
+    },
+    {
+      "name": "lowline.idrv_max_a",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 1.058792,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "fs/novdd/125C",
+        "value": 0.3063492
+      },
+      "max": {
+        "corner_id": "sf/novdd/-40C",
+        "value": 1.413692
+      },
+      "step": "lowline"
+    },
+    {
+      "name": "lowline.idrv_end_a",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 1.441995e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/novdd/-40C",
+        "value": 1.441995e-05
+      },
+      "max": {
+        "corner_id": "sf/novdd/-40C",
+        "value": 1.147113
+      },
+      "step": "lowline"
+    },
+    {
+      "name": "lowline.t_uvlo_ok_fall_s",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": null,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 2.075387e-06
+      },
+      "max": {
+        "corner_id": "sf/novdd/-40C",
+        "value": 2.130078e-06
+      },
+      "step": "lowline"
+    },
+    {
+      "name": "lowline.t_vout_fall_s",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C",
+        "value": null,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/novdd/-40C",
+        "value": 2.091618e-06
+      },
+      "max": {
+        "corner_id": "sf/novdd/-40C",
+        "value": 2.155938e-06
+      },
+      "step": "lowline"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/novdd/-40C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 19.954,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.715458e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.284542e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.06890669,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.44413e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 0.0001229856,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 1.066885,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.1137281,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.130893e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.172117e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.161759e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 1.64217e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499934,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 1.058792,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.441995e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "tt/novdd/27C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 17.803,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.644746e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.355254e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.07821912,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.629119e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 0.0001145956,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.7929726,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.1029709,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.120854e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.165046e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.339544e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 1.810993e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499914,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.7853172,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.549251e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "tt/novdd/125C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 35.329,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.577165e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.4228349999999996e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.09384501,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 3.192859e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 0.000109948,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.5171922,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.09480352,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.112886e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.158288e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.871978e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 2.322615e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499887,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.5103947,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.689847e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ff/novdd/-40C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 20.707,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.294438e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.705562e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.08400635,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.579733e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 0.000178854,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.9174746,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.1714083,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.104295e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.130015e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.281241e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 1.742965e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499943,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.9095595,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.561847e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ff/novdd/27C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 28.62,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.23391e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.7660899999999995e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.09339984,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.765514e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 0.0001621813,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.6536062,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.1528848,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.096611e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.123962e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.458424e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 1.905786e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499927,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.6462771,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.669315e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ff/novdd/125C",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 30.42,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.22533e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.77467e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 5.999997,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.1094416,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 6.485022e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.799999,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 0.0001498873,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.3900992,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.1377769,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.093883e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.123104e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.499997,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.499998,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 5.810682e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 4.830002e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499904,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.3841741,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.951812e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ss/novdd/-40C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 15.698,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 2.40834e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 2.5916599999999995e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.05412097,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.386739e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 8.129177e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 1.161598,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.06925854,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.17393e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.241405e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": 9.111829e-08,
+          "unit": "s",
+          "status": "pass",
+          "margin": 4.0888170999999995e-07,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 0.2404254,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.110633e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 0.0008386407,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 1.153276,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 0.8281833,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": 2.075387e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": 2.091618e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ss/novdd/27C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 23.259,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 2.339319e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 2.660681e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.06327374,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.573141e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 7.945889e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.8867786,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.06427922,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.159983e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.234503e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.292902e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 0.04540515,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499895,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.8788591,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 7.251755e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "ss/novdd/125C",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 33.607,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 2.256925e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 2.7430749999999996e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.0783484,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.903334e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 8.082078e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.6104573,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.06104141,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.149738e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.226264e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.616148e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 2.095183e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499863,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.603215,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.581961e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs/novdd/-40C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 20.191,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.709483e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.2905169999999997e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.04138581,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.526737e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 9.074635e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.7455978,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.08284902,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.126773e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.17152e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.240663e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 1.713858e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499926,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.7382598,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.531797e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs/novdd/27C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 18.804,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.645502e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.3544979999999997e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.04763076,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.706027e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 8.607212e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.5246606,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.0761923,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.118474e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.165122e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.412825e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 1.874107e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499903,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.5181017,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.637335e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "fs/novdd/125C",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 32.465,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.602598e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.397402e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 5.999998,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.0583064,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 3.14484e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.799999,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 8.441926e-05,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.3110871,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.07155795,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.114266e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.160831e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.499998,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.499998,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.820961e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 2.242079e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499872,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.3063492,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.843367e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf/novdd/-40C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 19.541,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.776593e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.223407e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.1173229,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.411461e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 0.0001612395,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 1.422266,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.1500764,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.135256e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.178231e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": 1.554379e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.445621e-07,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 0.3336897,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.127121e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 0.001157134,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 1.413692,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.147113,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": 2.130078e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": 2.155938e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf/novdd/27C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 21.029,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.710917e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.2890829999999997e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.1314084,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 2.601976e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 0.0001484142,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 1.101578,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.1343486,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.124432e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.171663e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 2.311738e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 1.775311e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499923,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 1.093143,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.472318e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf/novdd/125C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 32.682,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "deep.response_s",
+          "value": 1.6495e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": 3.3504999999999997e-07,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_start_v",
+          "value": 6.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.vout_end_v",
+          "value": 0.1545859,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_start_v",
+          "value": 4.52803e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.lockout_end_v",
+          "value": 1.8,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.uvlo_ok_end_v",
+          "value": 0.0001401013,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_max_a",
+          "value": 0.7674127,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.idrv_end_a",
+          "value": 0.1217578,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_uvlo_ok_fall_s",
+          "value": 2.114907e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "deep.t_vout_fall_s",
+          "value": 2.165521e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "step": "deep"
+        },
+        {
+          "name": "lowline.response_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_start_v",
+          "value": 5.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.vout_end_v",
+          "value": 4.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_start_v",
+          "value": 4.117043e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.lockout_end_v",
+          "value": 3.963518e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.uvlo_ok_end_v",
+          "value": 4.499899,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_max_a",
+          "value": 0.7594021,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.idrv_end_a",
+          "value": 1.611796e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_uvlo_ok_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        },
+        {
+          "name": "lowline.t_vout_fall_s",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null,
+          "step": "lowline"
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.response_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran response_s TRIG v(VDD_DRV) VAL=5 FALL=1 TD=2000n TARG v(OUT) VAL=0.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_uvlo_ok_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_uvlo_ok_fall_s WHEN v(x3.uvlo_ok)=1.5 FALL=1 TD=2000n)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'lowline.t_vout_fall_s' target not reached: step 'lowline' completed but ngspice's .meas never satisfied its condition (.meas tran t_vout_fall_s WHEN v(OUT)=0.5 FALL=1 TD=2000n)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "deep",
+          "kind": "tran",
+          "status": "ok"
+        },
+        {
+          "name": "lowline",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-4f729ce0164d",
+          "fleet_index": 0,
+          "request_identity": "digest_reported"
+        },
+        {
+          "job_id": "klt-sim-3a86cbf63f6e",
+          "fleet_index": 1,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ],
+  "not_reached": 39
+}
