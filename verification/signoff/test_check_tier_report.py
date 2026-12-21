@@ -368,6 +368,91 @@ class YieldReportSamplesInput(unittest.TestCase):
         self.assertTrue(any("does not exist" in f for f in self.r.anchor(self.manifest)))
 
 
+class PexTestbenchInputs(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.r = Repo(tmp.name)
+        self.r.write("layout/chip.gds", b"GDS")
+        self.r.write("sim/body.spice", "* bench\n")
+        self.r.write("sim/dut.spice", "* schematic DUT\n")
+        benches = []
+        for name, limit in [("nominal", 0.5), ("stretch", 1.0)]:
+            request = f"sim/{name}.json"
+            self.r.write(request, json.dumps({"min": limit}))
+            bench = {}
+            for field, path in [
+                ("request", request),
+                ("netlist", "sim/body.spice"),
+                ("schematic_netlist", "sim/dut.spice"),
+            ]:
+                bench[field] = {"path": path, "scope": "repo"}
+                bench[f"{field}_sha256"] = sha((self.r.root / path).read_bytes())
+            benches.append(bench)
+        self.report = {
+            "layout": {"path": "layout/chip.gds", "scope": "repo"},
+            "netlist": {"path": "generated/extracted.spice", "scope": "repo"},
+            "body_bias": {},
+            "delta": {},
+            "testbenches": benches,
+        }
+        self.manifest = self.r.manifest(
+            **{"7": {"file": "sig/selected.json", "content_hash": sha(b"GDS")}}
+        )
+        self.r.write("sig/selected.json", json.dumps(self.report))
+
+    def test_each_request_limit_is_anchored(self):
+        for name in ("nominal", "stretch"):
+            path = f"sim/{name}.json"
+            with self.subTest(path=path):
+                original = (self.r.root / path).read_bytes()
+                self.r.write(path, '{"min": 0.55}')
+                failures = self.r.anchor(self.manifest)
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn("item 7:", failures[0])
+                self.assertIn("stale", failures[0])
+                self.assertIn(path, failures[0])
+                self.r.write(path, original)
+                self.assertEqual(self.r.anchor(self.manifest), [])
+
+    def assert_shared_input_fails(self, path, problem):
+        failures = self.r.anchor(self.manifest)
+        self.assertEqual(len(failures), 2, failures)
+        for index, failure in enumerate(failures):
+            self.assertIn(f"item 7: PEX testbenches[{index}]", failure)
+            self.assertIn(path, failure)
+            self.assertIn(problem, failure)
+
+    def test_shared_spice_inputs_are_checked_for_each_bench(self):
+        for path in ("sim/body.spice", "sim/dut.spice"):
+            with self.subTest(path=path):
+                original = (self.r.root / path).read_bytes()
+                self.r.write(path, "* edited\n")
+                self.assert_shared_input_fails(path, "stale")
+                (self.r.root / path).unlink()
+                self.assert_shared_input_fails(path, "does not exist")
+                self.r.write(path, original)
+                self.assertEqual(self.r.anchor(self.manifest), [])
+
+    def test_stretch_must_have_its_own_digest_even_for_a_shared_input(self):
+        del self.report["testbenches"][1]["netlist_sha256"]
+        self.r.write("sig/selected.json", json.dumps(self.report))
+        failures = self.r.anchor(self.manifest)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("item 7: PEX testbenches[1]", failures[0])
+        self.assertIn("sim/body.spice", failures[0])
+        self.assertIn("netlist_sha256", failures[0])
+
+    def test_unusable_testbench_records_fail_with_the_item_label(self):
+        for benches in ([], [None], [{"request": {"scope": "repo", "path": ""}}]):
+            with self.subTest(benches=benches):
+                self.report["testbenches"] = benches
+                self.r.write("sig/selected.json", json.dumps(self.report))
+                failures = self.r.anchor(self.manifest)
+                self.assertTrue(failures)
+                self.assertTrue(all(f.startswith("item 7:") for f in failures), failures)
+
+
 class InventoryListedHashes(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
