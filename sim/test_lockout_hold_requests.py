@@ -7,6 +7,7 @@ directory it is handed, so nothing under ``sim/`` is written here.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import pathlib
 import re
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
 KLT = pathlib.Path("gate-driver-core-drive-with-uvlo") / "klt"
@@ -35,6 +37,20 @@ def generate(sim: pathlib.Path, out: pathlib.Path) -> subprocess.CompletedProces
         capture_output=True,
         text=True,
     )
+
+
+def load_generator():
+    """The generator as a module, for the test that patches its window groups."""
+    spec = importlib.util.spec_from_file_location(
+        "lockout_hold_requests_for_test", SIM / SCRIPT
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def derived_exprs(request: dict) -> list[str]:
+    return [row["expr"] for row in request["measurements"]]
 
 
 class LockoutHoldRequests(unittest.TestCase):
@@ -137,6 +153,38 @@ class LockoutHoldRequests(unittest.TestCase):
                     else:
                         self.assertGreater(start, low_from)
                         self.assertLessEqual(end, stop)
+
+    def test_a_split_terminal_window_moves_each_derived_operand(self) -> None:
+        mod = load_generator()
+        split = {
+            "HIGH_WINDOWS": mod.HIGH_WINDOWS[:-1]
+            + (("h5", 4000, 4500), ("h6", 4500, 5000)),
+            "LOW_WINDOWS": mod.LOW_WINDOWS[:-1]
+            + (("l2", 5600, 5800), ("l3", 5800, 6000)),
+        }
+        out = (pathlib.Path(self._tmp.name) / "split").resolve()
+        with mock.patch.multiple(mod, **split):
+            mod.generate(out)
+        for name, request in self.requests.items():
+            with self.subTest(request=name):
+                self.assertEqual(
+                    derived_exprs(request),
+                    [
+                        "hold.idrv_h5_a - op_high.idrv_a",
+                        "hold.idrv_l2_a - op_low.idrv_a",
+                    ],
+                )
+                after = json.loads((out / name).read_text())
+                self.assertEqual(
+                    derived_exprs(after),
+                    [
+                        "hold.idrv_h6_a - op_high.idrv_a",
+                        "hold.idrv_l3_a - op_low.idrv_a",
+                    ],
+                )
+                _, _, hold = after["analysis_steps"]
+                emitted = {row["name"] for row in hold["measurements"]}
+                self.assertLessEqual({"idrv_h6_a", "idrv_l3_a"}, emitted)
 
     def test_requests_do_not_depend_on_the_output_directory(self) -> None:
         other = pathlib.Path(self._tmp.name) / "nested" / "elsewhere"

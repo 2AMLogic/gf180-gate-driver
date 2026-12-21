@@ -1,0 +1,179 @@
+{
+  "netlist": "body-levels.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "res_ff",
+          "bjt_ff",
+          "diode_ff",
+          "moscap_ff",
+          "mimcap_ff"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "res_ss",
+          "bjt_ss",
+          "diode_ss",
+          "moscap_ss",
+          "mimcap_ss"
+        ]
+      },
+      {
+        "name": "fs",
+        "sections": [
+          "fs",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      -40.0,
+      27.0,
+      125.0
+    ],
+    "supply_v": {
+      "vsup_logic": [
+        2.97,
+        3.3,
+        3.63
+      ],
+      "vsup_drv": [
+        4.5,
+        5.0,
+        5.5
+      ]
+    }
+  },
+  "batch": {
+    "runner_version_check": "warn",
+    "capacity_wait_s": 1800
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "1n 40u"
+  },
+  "measurements": [
+    {
+      "name": "indrv_hi_up",
+      "unit": "V/V",
+      "spice": ".meas tran indrv_hi_up FIND v(indrv_n) AT=9.95u",
+      "limits": {
+        "min": 0.9
+      }
+    },
+    {
+      "name": "indrv_hi_dn",
+      "unit": "V/V",
+      "spice": ".meas tran indrv_hi_dn FIND v(indrv_n) AT=19.95u",
+      "limits": {
+        "min": 0.9
+      }
+    },
+    {
+      "name": "indrv_lo_up",
+      "unit": "V/V",
+      "spice": ".meas tran indrv_lo_up FIND v(indrv_n) AT=29.95u",
+      "limits": {
+        "max": 0.1
+      }
+    },
+    {
+      "name": "indrv_lo_dn",
+      "unit": "V/V",
+      "spice": ".meas tran indrv_lo_dn FIND v(indrv_n) AT=39.95u",
+      "limits": {
+        "max": 0.1
+      }
+    },
+    {
+      "name": "out_hi_up",
+      "unit": "V/V",
+      "spice": ".meas tran out_hi_up FIND v(out_n) AT=9.95u"
+    },
+    {
+      "name": "out_hi_dn",
+      "unit": "V/V",
+      "spice": ".meas tran out_hi_dn FIND v(out_n) AT=19.95u"
+    },
+    {
+      "name": "out_lo_up",
+      "unit": "V/V",
+      "spice": ".meas tran out_lo_up FIND v(out_n) AT=29.95u"
+    },
+    {
+      "name": "out_lo_dn",
+      "unit": "V/V",
+      "spice": ".meas tran out_lo_dn FIND v(out_n) AT=39.95u"
+    },
+    {
+      "name": "indrv_ref_hi",
+      "unit": "V/V",
+      "spice": ".meas tran indrv_ref_hi FIND v(indrv_n) AT=14.95u"
+    },
+    {
+      "name": "out_ref_hi",
+      "unit": "V/V",
+      "spice": ".meas tran out_ref_hi FIND v(out_n) AT=14.95u"
+    },
+    {
+      "name": "indrv_ref_lo",
+      "unit": "V/V",
+      "spice": ".meas tran indrv_ref_lo FIND v(indrv_n) AT=24.95u"
+    },
+    {
+      "name": "out_ref_lo",
+      "unit": "V/V",
+      "spice": ".meas tran out_ref_lo FIND v(out_n) AT=24.95u"
+    },
+    {
+      "name": "lockout",
+      "unit": "V",
+      "spice": ".meas tran lockout FIND v(x3.lockout) AT=24.95u"
+    }
+  ],
+  "options": {
+    "timeout_s": 3000,
+    "keep_artifacts": false,
+    "ngspice_init": [
+      "set measureprec=10",
+      "set numdgt=10"
+    ]
+  }
+}
