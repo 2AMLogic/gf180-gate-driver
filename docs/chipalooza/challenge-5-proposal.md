@@ -194,7 +194,7 @@ row's only evidence is at the spec grid, that is stated explicitly.
 | Rise/fall into 1 nF reference load, 10–90 % | < 50 ns | Full envelope: `trise` 0.73–10.57 ns, `tfall` 0.54–8.00 ns — **every point clears the target**, worst-case margin ≥ 79 % | **MET**, full envelope | Same record |
 | UVLO trip voltage & hysteresis | Design target (decision record 0001 Decision 4): falling typ 3.6 V (band 3.3–3.9 V), rising typ 3.9 V (band 3.6–4.2 V), hysteresis typ 0.3 V | Measured, full 15-corner grid: falling **2.231–4.737 V**, rising **2.503–5.115 V**, hysteresis **0.273–0.378 V** — roughly 3× wider than decision record 0001's originally-budgeted band, root-caused to the reference divider's ~5× amplification of the diode reference's own process *and temperature* spread (decision record 0018 Finding 1) | **UNMET** against decision record 0001's original design-target band — decision record 0001's numbers are **superseded** by these measured ranges, not narrowed to fit | `sim/uvlo-trip-verification/records/20260826-013053-6299c36.md` (schematic-only; no post-layout equivalent exists — decision record 0019 Finding 6, `uvlo` has no independently-extractable GDS sub-cell) |
 | UVLO lockout response time (`VDD_DRV` crossing falling threshold → `OUT` low) | < 500 ns | 95.0–238.0 ns across all 15 corners, worst case `ss_-40c` | **MET**, ≥ 52 % margin at the worst corner | Same record, decision record 0018 Finding 4 |
-| UVLO guaranteed-off (`VDD_DRV` < 3.3 V forces lockout) | Lockout at `VDD_DRV` < 3.3 V | Confirmed with margin down to `VDD_DRV` = 2.0 V, all 15 process×temp points, full block | **MET**, with margin | `sim/gate-driver-core-drive-with-uvlo/records/20260826-013206-6299c36.md` (issue #220) |
+| UVLO guaranteed-off (`VDD_DRV` < 3.3 V forces lockout) | Lockout at `VDD_DRV` < 3.3 V | **Met at the one voltage measured below the bound; refuted just under it at one corner.** Locked at `VDD_DRV` = 2.00 V, all 15 process×temp points, full block. Not locked at `VDD_DRV` = 3.20 V at fast/fast, 125 °C with 3.30 V logic and `IN` high: the clamp is released and `OUT` sits at the rail (3.19999757 V) whether 3.20 V is approached from 2.00 V or from 5.00 V, and on a rising ramp the clamp releases at 2.506 V. At 3.30 V itself — the bound, not below it — the Challenge #5 grid already reads `OUT` following `IN` at five of fifteen corners (`tt_125c`, `ff_27c`, `ff_125c`, `fs_27c`, `fs_125c`; `20260826-013219-6299c36`). No voltage between 2.00 V and 3.20 V and no other corner has been measured below the bound in the assembled block | **UNMET as a universal window** — guaranteed at 2.00 V at every corner measured, not guaranteed at 3.20 V at `ff_125c`, unmeasured between. The 3.3 V bound itself is unchanged pending a spec decision (§6) | 2.00 V: `sim/gate-driver-core-drive-with-uvlo/records/20260826-013206-6299c36.md` (issue #220); 3.20 V: `sim/gate-driver-core-uvlo-guaranteed-off/records/20261221-202342-efc46870.md` (issue #1196) |
 | **UVLO false-trip risk** — release above `spec/gate-driver.md` §3's −10 % low-line floor (4.50 V) | Guaranteed-on above 4.2 V (decision record 0001 Decision 4's literal claim) | `ss_-40c` remains locked out up to a measured 5.115 V rising threshold — **above the drive rail's own −10 % low-line floor** — corroborated directly in the full-block context (both spec-rail and Challenge #5-rail grids) at the schematic level and, independently, post-layout | **UNMET — open, unresolved safety finding**, not a bounded exception. Carried forward unchanged, not narrowed or waved through | Decision record 0018 Finding 2 (schematic); decision record 0019 Finding 2 (post-layout corroboration, same two corners `ss_-40c`/`sf_-40c` at `vdrv`4.50 V), Finding 4 (Challenge #5-rail grid shows the same pattern reproduced, `26/45` and `29/45` overall PASS points respectively, `sim/gate-driver-core-drive-with-uvlo-postlayout/records/20260826-074206-a7dcce1.md` / `-074240-a7dcce1.md`) |
 | Oxide safety — domain-crossing cascode clamp (thin-oxide nodes protected from the drive rail) | No thin-oxide node designed to exceed 3.63 V DC | `vna_peak`/`vnb_peak` (cascode-protected thin-oxide drains) stay 1.88–2.78 V across the full sweep this evidence covers | **MET** at the corners measured — **caveat: this evidence's own `vdrv` sweep is 4.50–6.00 V** (`sim/level-shifter-oxide-safety/`), not re-run at the Challenge #5 envelope's low end (3.30/4.15 V); not re-verified at those two points (§6 open item) | `sim/level-shifter-oxide-safety/records/20260818-071216-5260603.md`; decision record 0002 |
 | Oxide safety — Exception 1 (pre-driver inverter output `inb` overshoots its own `VDD_LOGIC` rail) | Bounded ≤ 40 mV above `VDD_LOGIC`, only at the `vlogic`=3.63 V (+10 %) corner | Measured 20.34–35.33 mV at harness default tolerance, worst case 3.66533 V; re-solved to convergence, 20.17–35.67 mV | **MET** (bounded exception, not a design defect) — **applies at the Challenge #5 rails**, since `vlogic`=3.63 V is present in that grid's high tied-supply point (`vdrv`=5.00 V) and the overshoot mechanism is internal to the logic domain, independent of `vdrv` | `sim/level-shifter-oxide-safety/records/20260818-071216-5260603.md`; decision records 0003, 0015 |
@@ -208,8 +208,13 @@ own decision records before this proposal was written — every UNMET or
 N/A verdict traces to an existing, previously-ratified finding (decision
 records 0016, 0018) or to a straightforward consequence of this rail range
 not reaching the 6 V stretch corner those bounded exceptions are scoped to.
-No spec row is relaxed, narrowed, or silently dropped to make it pass, per
-`CLAUDE.md`.
+The guaranteed-off row is the one exception: its UNMET verdict is new to
+this revision and traces to the dated record it cites, not to a ratified
+decision record — decision record 0018 Finding 3 reads the window as
+confirmed on the 2.00 V point alone. The ratified 3.3 V bound is unchanged
+both here and in that record; whether it is narrowed, or restated per
+corner, is a spec decision this proposal does not take (§6). No spec row is
+relaxed, narrowed, or silently dropped to make it pass, per `CLAUDE.md`.
 
 ---
 
@@ -314,6 +319,19 @@ block does not use.
    shutdown remain deferred** (`spec/gate-driver.md` §1, §5) — this
    proposal is for the single-channel, low-side configuration only, exactly
    as ratified.
+6. **The UVLO guaranteed-off window below 3.3 V is not met at one corner
+   (§4's guaranteed-off row).** At fast/fast, 125 °C the assembled driver
+   holds `OUT` at the rail at `VDD_DRV` = 3.20 V with `IN` high, whether
+   that level is approached from 2.00 V or from 5.00 V; on a rising supply
+   the clamp releases at 2.506 V there, and at 3.30 V itself the Challenge #5
+   grid already reads `OUT` following `IN` at five of fifteen corners. The
+   2.00 V evidence stands — every corner measured is locked at 2.00 V — but
+   no voltage between 2.00 V and 3.20 V and no other corner has been
+   measured below the bound in the assembled block. A board designer can
+   assume `OUT` is forced low only below 2.00 V on today's evidence.
+   Restating the 3.3 V requirement is a separate spec decision with its own
+   record; the measurement is
+   [#1196](https://github.com/2AMLogic/gf180-gate-driver/issues/1196).
 
 None of the above items block *submitting* this proposal — consistent with
 this program's stated goal for Chipalooza proposals, the aim is to state the
