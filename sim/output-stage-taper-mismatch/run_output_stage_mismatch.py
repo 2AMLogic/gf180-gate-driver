@@ -84,8 +84,8 @@ EXCEPTION2_BOUND_V = script_helpers.EXCEPTION2_BOUND_V
 #: axis is a single point here, not a two-rail pair.
 STRETCH_SUPPLIES = {"vdrv": 6.0}
 
-PROCESS_CORNERS = ("tt", "ff", "ss", "fs", "sf")
-TEMPERATURES_C = (-40.0, 27.0, 125.0)
+PROCESS_CORNERS = harness_corners.CORNER_SETS["mos"]
+TEMPERATURES_C = harness_corners.DEFAULT_TEMPERATURES_C
 
 #: Recorded so the whole campaign is reproducible from two integers (this and
 #: the sample count) plus the point ordering below.

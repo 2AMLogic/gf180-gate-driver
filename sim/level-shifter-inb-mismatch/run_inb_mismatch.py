@@ -89,8 +89,8 @@ EXCEPTION1_BOUND_V = script_helpers.EXCEPTION1_BOUND_V
 #: 6 V vdrv stretch point (that is a different, untied, opt-in extra point).
 CLAIM_SUPPLIES = {"vlogic": 3.63, "vdrv": 5.50}
 
-PROCESS_CORNERS = ("tt", "ff", "ss", "fs", "sf")
-TEMPERATURES_C = (-40.0, 27.0, 125.0)
+PROCESS_CORNERS = harness_corners.CORNER_SETS["mos"]
+TEMPERATURES_C = harness_corners.DEFAULT_TEMPERATURES_C
 
 BASE_SEED = 20260304
 
