@@ -71,7 +71,11 @@ test-suite and generator simplification under `sim/`.
 
 ## Now
 
-[Tracker #370](https://github.com/2AMLogic/gf180-gate-driver/issues/370) has two open investigations.
+[Tracker #370](https://github.com/2AMLogic/gf180-gate-driver/issues/370) lists the
+current investigations; the two below are examples, and others (for example
+[trip placement #1201](https://github.com/2AMLogic/gf180-gate-driver/issues/1201)
+and [lockout response #1202](https://github.com/2AMLogic/gf180-gate-driver/issues/1202))
+are also part of it.
 The committed T1 grade remains 9 of 11.
 
 - **Item 5. Measure the effect of a larger UVLO input pair.** The schematic
@@ -79,7 +83,12 @@ The committed T1 grade remains 9 of 11.
   and resistor ratios. It repeats the nominal sweep and seeded mismatch
   campaign to see whether both three-sigma trip windows fit their bands.
   Decision record 0025 estimates that the falling window needs about 2.8 mV
-  input-referred sigma. The result will inform the choice between further
+  input-referred sigma, a centered-window figure: it assumes the falling trip
+  sits mid-window. The committed 20 us PDK-resistor trip envelope leaves
+  smaller margins (0.171 V falling at `fs`, 125 C; 0.063 V rising at `ss`,
+  -40 C), so the budget depends on trip placement and 2.8 mV could still miss
+  a window ([#1201](https://github.com/2AMLogic/gf180-gate-driver/issues/1201)).
+  The result will inform the choice between further
   sizing and active offset cancellation. See the
   [sizing study in #1183](https://github.com/2AMLogic/gf180-gate-driver/issues/1183).
 - **Item 7. Measure the clamp state at 27 C.** The December PEX report shows
@@ -137,6 +146,8 @@ The committed T1 grade remains 9 of 11.
   two stretch sink-current rows wait on it: at the plain §3 bound they fail
   whatever happens to the UVLO. Both extracted values are above the 0.85 A
   bound that decision record 0016 ratified for those corners.
+  [#1200](https://github.com/2AMLogic/gf180-gate-driver/issues/1200) prepares
+  the proposed grading decision; the decision itself remains the operator's.
 - **Resistor and MIM local mismatch cannot be exercised on this PDK**
   (klayout-tools#355, klayout-tools#2898), so the reference study's mismatch
   gate is measured on MOS and BJT only (decision record 0025).
