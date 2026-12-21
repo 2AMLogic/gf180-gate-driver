@@ -65,6 +65,7 @@ from typing import Optional
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.klt_request import measurement  # noqa: E402
+from harness.klt_request import process_entries  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
 from harness.klt_uvlo import trip  # noqa: E402
@@ -465,7 +466,7 @@ def budget_requests():
     # 3- and 5-point Gauss-Hermite abscissas for a standard normal variable.
     diagnostic = trip(BUDGET_BODY)
     corners = diagnostic["corners"]
-    corners["process"] = [p for p in corners["process"] if p["name"] == "ss"]
+    corners["process"] = process_entries(["ss"])
     corners["temperature_c"] = [-40.0]
     mirror_sigmas = [p.sigma for p in probes
                      if p.device in ("MP1", "MP2") and p.parameter == "delvto"]

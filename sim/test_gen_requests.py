@@ -6937,6 +6937,33 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                 self.assertEqual([entry["name"] for entry in axes["process"]], [process])
                 self.assertEqual(axes["temperature_c"], [temperature])
 
+    def test_the_mirror_diagnostic_keeps_ss_when_the_default_omits_it(self) -> None:
+        """The diagnostic names its process rather than filtering the default.
+
+        ``full`` contains ``ss``, so only a default without it can tell the
+        two apart. The ordinary budget request follows the same edit.
+        """
+
+        def default_to_tt(tmp: pathlib.Path) -> None:
+            corners = tmp / "harness" / "corners.py"
+            corners.write_text(corners.read_text() + '\nDEFAULT_CORNER_SET = "tt"\n')
+
+        tmp = _run_in_sandbox(
+            self, "uvlo-reference-study/klt/gen_startup_requests.py", default_to_tt
+        )
+        klt = tmp / "uvlo-reference-study" / "klt"
+        self.assertEqual(
+            self._process_names(klt / "request-bandgap-pdk-r-budget.json"), ["tt"]
+        )
+        mirror = json.loads((klt / "request-bandgap-pdk-r-mirror.json").read_text())
+        committed = json.loads(
+            (SIM / "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json")
+            .read_text()
+        )
+        # Process sections, temperature and all seven mirror points.
+        self.assertEqual(mirror["corners"], committed["corners"])
+        self.assertEqual(len(mirror["corners"]["params"]["mirror_delta"]), 7)
+
 
 class DriveGeneratorsShareTheHarnessResolver(EditedManifestSandbox):
     """Both drive paths resolve bounds with the harness's one function.
