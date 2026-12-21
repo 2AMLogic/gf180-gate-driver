@@ -1,4 +1,4 @@
-# 0027: Package inductance on the supply, ground and output pins exceeds the thick-oxide ceiling and `inb`'s bound at nominal rail points — measured, responses laid out, none adopted
+# 0034: Package inductance on the supply, ground and output pins exceeds the thick-oxide ceiling and `inb`'s bound at nominal rail points — measured, responses laid out, none adopted
 
 - **Status**: proposed
 - **Date**: 2026-12-21

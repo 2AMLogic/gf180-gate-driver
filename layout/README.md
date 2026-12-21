@@ -52,7 +52,7 @@ reference, including its bias-resistor network) — not just the first two.
 | Compensation capacitor drawn | **yes (#166)** — four `cap_mim_2f0_m4m5_noshield` plates in series, 5.0 × 5.0 µm each, on the process-fixed Metal4-FuseTop-Metal5 pair; extracted, LVS-matched, and its three interior nodes asserted floating ([below](#the-xccomp-mim-compensation-stack-166)) |
 | `uvlo` bias-resistor network drawn | **yes (#221)** — `Rref`/`R1`/`R2`/`Rfb`, each a `klt gen res_array` block of series `ppolyf_u` unit resistors sized to the schematic's own ohms value ([`resistor_array_params`](gen_gate_driver_core.py)); extracted and LVS-matched |
 | 3.3 V and 5 V/6 V devices in separate DNWELL regions | yes — verified geometrically (DRM 7.2) |
-| DRC | **clean under the current deck (#362).** `status: clean`, 0 violations, klt `0.7.1.dev2599+geaf26f00df36`, deck hash `sha256:0eb6df1b…` (34 layers), report [`20261024-090822-de97a29`](drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json). This is the curated deck's verdict only: the `_MV` rule columns (`DF.6_MV`, `DV.*`, `NW.*_MV`, …) are `unmodeled_rules`, so it is **not** a medium-voltage signoff ([triage](drc/triage_sab_implant.md), [DRC](#drc-klt-drc)) |
+| DRC | **clean under the current deck (#362).** `status: clean`, 0 violations, klt `0.7.1.dev2599+geaf26f00df36`, deck hash `sha256:0eb6df1b…` (34 layers), report [`20261024-090822-de97a29`](drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json). This is the curated deck's verdict only: the `_MV` rule columns (`DF.6_MV`, `DV.*`, `NW.*_MV`, …) are `unmodeled_rules`, so it is **not** a medium-voltage signoff ([triage](drc/triage_sab_implant.md), [DRC](#drc-klt-drc)). **The PDK's own runset, run on the same GDS, reports real violations (#1189):** 1,825 markers in 17 rule ids, 8 of them real layout violations, including both medium-voltage ids `DV.1` and `DF.18` ([triage](drc/triage_native_runset.md); follow-ups #1204, #1205, #1206) |
 | LVS-clean | yes — `status: match`, 2044/2044 devices, 295/295 nets, 25/25 pins, **1 warning-only finding below (unrelated to body ties)** |
 | Bulk/body terminals tied | **yes, both flavors (#132)** — every one of the 1769 drawn transistors has a real, drawn, contacted body tie to the schematic's own net (`VDD_LOGIC`/`VDD_DRV` for the 664 PMOS, the deck's global substrate identity for the 1105 NMOS). `klt lvs`'s `device.body_unverified` finding is **gone entirely**, not just reduced (see [Known gaps](#known-gaps) for how the two grounds now compare — revised by issue #221) |
 | Post-layout simulation | committed complete-block PVT-grid evidence against the **current extraction**: the committed [`lvs/gate_driver_core.extracted.spice`](lvs/gate_driver_core.extracted.spice) (no-RC) and [`.extracted-rc.spice`](lvs/gate_driver_core.extracted-rc.spice) (RC) extractions were regenerated from the current `gate_driver_core.gds` (#456, #510), and both drive facets were re-run against them on a clean tree by #485 — records `20261123-222000-23c67d0`…`20261123-222300-23c67d0` under [`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/) and [`sim/gate-driver-core-drive-postlayout/`](../sim/gate-driver-core-drive-postlayout/), no-RC and RC DUT for each facet. Those re-runs are **FAIL on the current extraction**: every one of the four #485 records carries `Overall: FAIL` — 48 PASS / 10 FAIL / 2 ERROR of 60 corners on each no-RC DUT, 56 PASS / 2 FAIL / 2 ERROR of 60 on each RC DUT; their diagnosis and the characterization-table re-derivation are tracked in #590. The earlier records remain committed as history: four under [`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/) ran against the previous extraction bytes (the RC hash they state, `sha256:6f0c9b8e…db97e`, no longer matches the live file) and pre-date the current `gate_driver_core.gds` (`sha256:15fa5b64…bf4a`) that #362 regenerated under the current klt, whose `klt gen` cells differ in size and carry their own implants and body taps; all four of them were taken against a **dirty working tree** (each record's own `Netlist provenance` line says so) and none is citable as a clean-tree result. (The older [`sim/gate-driver-core-drive-postlayout/`](../sim/gate-driver-core-drive-postlayout/) grid was extracted from the pre-#221, pre-uvlo GDS.) [Below](#post-layout-simulation) describes the evidence the committed records cover as what it is |
@@ -64,6 +64,10 @@ well/marker layers, and the DRC deck cannot check the guard ring's own
 geometry (only its *presence*, drawn to satisfy DN.3 by inspection). Read
 "[What the DRC verdict covers](#what-the-drc-verdict-covers)" and "[What the
 LVS verdict covers](#what-the-lvs-verdict-covers)" before quoting either.
+
+The PDK's own DRC runset, which the curated verdict never ran, does report
+violations on this GDS, two of them medium-voltage well rules. See
+"[What the PDK's own runset reports](#what-the-pdks-own-runset-reports-1189)".
 
 ## Regenerating
 
@@ -535,6 +539,9 @@ Both runners live next to the layout, mint an append-only
 
 ```bash
 python3 layout/drc/run_drc.py layout/gate_driver_core.gds        # -> layout/drc/reports/
+# opt-in: also run the PDK's own runset and record one cross-check envelope (#1189)
+python3 layout/drc/run_drc.py layout/gate_driver_core.gds --engine both --pdk gf180mcuD \
+    --deck-var threads=2 --deck-var workers=1 --deck-var run_mode=deep   # -> <id>.drc-both.json
 python3 layout/lvs/run_lvs.py layout/gate_driver_core.gds        # -> layout/lvs/reports/
 python3 layout/lvs/run_pex_extract.py layout/gate_driver_core.gds  # parasitic extraction
 
@@ -558,6 +565,8 @@ succeeded). `KLT_ARTIFACT_BROKER` must be set, as for `sim/`.
 | output | where | why |
 |---|---|---|
 | `<id>.drc.json`, `<id>.lvs.json`, `<id>.erc.json` of a block run | **git** | `verification/signoff/check_tier_report.py` opens cited envelopes from the tree |
+| `<id>.drc-both.json` of a block run (`run_drc.py --engine both`, #1189) | **git** | [`drc/triage_native_runset.md`](drc/triage_native_runset.md) cites it; the signoff manifest does not |
+| `<id>.drc-klayout.json` (`run_drc.py --engine klayout --store-envelope`) | store | a repeat-stability record, cited by record id and manifest only |
 | `layout/lvs/gate_driver_core.{extracted,extracted-rc,ref}.spice` | **git** | `.include`d by sim DUTs; not writer outputs |
 | the extraction JSONs a DUT header or CI step names (`ci.yml` re-derives DUT netlists from two) | **git** | inputs, committed deliberately (below) |
 | `*.drc.txt`, `*.lvs.txt`, `*.erc.txt`, `*.lvs-request.json`, `*.erc-request.json` | store | nothing reads them from git |
@@ -791,6 +800,43 @@ So, for the historical report: **clean against the rules that deck shipped, with
 thresholds and the well/marker-layer rules outside it.** That is the honest
 scope, and it is exactly the friction CLAUDE.md predicts for the first block
 to use the 5 V/6 V flavors.
+
+#### What the PDK's own runset reports (#1189)
+
+Everything above is the curated deck's verdict. The PDK ships its own KLayout
+runset, and `run_drc.py --engine both` runs it beside the curated deck on the
+same file. The record is
+[`20261221-162417-1dd5bc6.drc-both.json`](drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json)
+(klt `0.10.10.dev239+gd9d962590e15`, open_pdks `f6eeac7d`, runset
+`gf180mcu.drc` `sha256:e7c7d259…`, standalone KLayout 0.30.12, options
+`variant=gf180mcuD threads=2 workers=1 run_mode=deep`, all 177 runset decks).
+
+| Engine | Status | Violations |
+|---|---|---|
+| curated deck (`sha256:7c0dac60…`, 88 rules checked) | `clean` | 0 |
+| PDK runset | `violations` | 1,825 markers in 17 rule ids |
+
+[`drc/triage_native_runset.md`](drc/triage_native_runset.md) classifies all
+17 ids:
+
+| Class | Rule ids | Markers |
+|---|---|---|
+| real layout violation | `DV.1`, `DF.18`, `PRES.1`, `PRES.5`, `PRES.6`, `PP.9`, `DF.9`, `DBU` | 1,813 |
+| artifact of the runset's MiM plate derivation | `MIMTM.1` | 4 |
+| die-level density, not applicable to a bare block | `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` | 8 |
+
+Both medium-voltage ids are real: Dualgate sits 2.0 µm inside DNWELL where
+`DV.1` needs it 0.5 µm outside, and the P+ guard ring is 1.5 µm from DNWELL
+where `DF.18` needs 2.5 µm. The layout is not changed here; the fixes are
+tracked in #1204 (`DV.1`, `DF.18`), #1205 (the resistor rules) and #1206
+(`DF.9`, `DBU`).
+
+Of those 17 ids the curated deck transcribes one (`MIMTM.1`, as
+`mim.space.1`) and lists two as unmodeled (`DV.1`, `MT.3`). It neither checks
+nor lists the other 14, so the curated `clean` did not disclose them.
+
+This result is a second reading of the same GDS, not a signoff. Signoff
+item 3 still cites the curated report, and its grade is unchanged.
 
 #### Is `clean` a real verdict?
 

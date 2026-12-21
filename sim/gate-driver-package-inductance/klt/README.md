@@ -8,7 +8,7 @@ die sees against its **own** rails. Evidence only: `design/`, `layout/`,
 and record, and the graded item-5 requests are untouched. No ratified bound is
 graded as a pass/fail of the design here — the rows carry the ratified figures
 so the envelope reports each corner's margin; what the margins mean is the
-record's and decision record 0027's to say.
+record's and decision record 0034's to say.
 
 | File | What |
 |---|---|
@@ -69,7 +69,7 @@ done
 
 Each job's `state=failed` / exit 3–4 is the verdict of its graded rows (limits
 over, and the four drive rows producing no value at UVLO-locked corners), not a
-crash. Result and caveats: `../records/`, summarized in decision record 0027.
+crash. Result and caveats: `../records/`, summarized in decision record 0034.
 
 [`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs the generator
 in a temporary mirror of `sim/` and checks that it reproduces the three

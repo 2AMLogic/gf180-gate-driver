@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""The lockout-hold generator's body and requests, read from what it writes.
+
+Stdlib-only, no ``klt``, no PDK, no ngspice. The generator writes into the
+directory it is handed, so nothing under ``sim/`` is written here.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+SIM = pathlib.Path(__file__).resolve().parent
+KLT = pathlib.Path("gate-driver-core-drive-with-uvlo") / "klt"
+SCRIPT = KLT / "gen_lockout_hold_requests.py"
+BODY = "body-lockout-hold.spice"
+PULSE = re.compile(
+    r"^vpls pls 0 pulse\(0 1 (\d+)n (\d+)n (\d+)n (\d+)n (\d+)n\)$", re.MULTILINE
+)
+WINDOW = re.compile(r"\.meas tran (\w+)_([hl])\d_\w AVG \S+ FROM=(\d+)n TO=(\d+)n")
+
+sys.path.insert(0, str(SIM))
+from harness.schematic_deck import cards, include_target  # noqa: E402
+
+
+def generate(sim: pathlib.Path, out: pathlib.Path) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, "--", str(sim / SCRIPT), str(out)],
+        capture_output=True,
+        text=True,
+    )
+
+
+def load_generator():
+    """The generator as a module, for the test that patches its window groups."""
+    spec = importlib.util.spec_from_file_location(
+        "lockout_hold_requests_for_test", SIM / SCRIPT
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def derived_exprs(request: dict) -> list[str]:
+    return [row["expr"] for row in request["measurements"]]
+
+
+class LockoutHoldRequests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._tmp.cleanup)
+        cls.out = pathlib.Path(cls._tmp.name) / "out"
+        run = generate(SIM, cls.out)
+        assert run.returncode == 0, run.stderr
+        cls.body = (cls.out / BODY).read_text()
+        cls.requests = {
+            path.name: json.loads(path.read_text())
+            for path in sorted(cls.out.glob("request-*.json"))
+        }
+
+    def test_body_is_the_schematic_deck_with_only_its_stimulus_swapped(self) -> None:
+        def circuit(deck: str) -> list[str]:
+            return [
+                card
+                for card in cards(deck)
+                if include_target(card) is None
+                and not card.startswith(("vpls ", "vhold ", "bin IN "))
+            ]
+
+        schematic = (SIM / KLT / "body.spice").read_text()
+        self.assertEqual(circuit(self.body), circuit(schematic))
+        self.assertEqual(
+            [
+                card
+                for card in cards(self.body)
+                if card.startswith(("vhold ", "bin IN "))
+            ],
+            [
+                "vhold hold 0 dc 0",
+                "bin IN GND_LOGIC V='v(VDD_LOGIC)*(v(pls)+v(hold))'",
+            ],
+        )
+
+    def test_body_includes_resolve_to_the_committed_switch_deck_and_dut(self) -> None:
+        included = [
+            (self.out / target.strip('"')).resolve()
+            for target in map(include_target, cards(self.body))
+            if target is not None
+        ]
+        self.assertEqual(
+            included,
+            [
+                (SIM / KLT / "design.ngspice").resolve(),
+                (SIM.parent / "design/netlist/gate_driver_core.spice").resolve(),
+            ],
+        )
+
+    def test_requests_are_the_two_locked_cases_and_the_released_control(self) -> None:
+        corners = set()
+        for request in self.requests.values():
+            self.assertEqual(request["netlist"], BODY)
+            axes = request["corners"]
+            supply = axes["supply_v"]
+            for process in axes["process"]:
+                for temperature in axes["temperature_c"]:
+                    for rails in zip(supply["vsup_logic"], supply["vsup_drv"]):
+                        corners.add((process["name"], temperature, *rails))
+        self.assertEqual(
+            corners,
+            {
+                ("ss", -40.0, 2.97, 4.5),
+                ("tt", 27.0, 3.3, 2.0),
+                ("tt", 27.0, 3.3, 5.0),
+            },
+        )
+
+    def test_each_window_lies_inside_its_input_state(self) -> None:
+        delay, rise, fall, high, _period = map(int, PULSE.search(self.body).groups())
+        high_from, high_to = delay + rise, delay + rise + high
+        low_from = high_to + fall
+        for name, request in self.requests.items():
+            low, high_op, hold = request["analysis_steps"]
+            self.assertEqual(
+                [(step["name"], step["alter"]) for step in (low, high_op)],
+                [("op_low", {"vhold": 0}), ("op_high", {"vhold": 1})],
+            )
+            self.assertNotIn("alter", hold)
+            self.assertTrue(all(step["reset"] for step in (low, high_op, hold)))
+            step_ns, stop_ns = hold["analysis"]["args"].split()
+            self.assertEqual(step_ns, "0.1n")
+            stop = int(stop_ns.removesuffix("n"))
+            windows = {
+                (state, int(start), int(end))
+                for row in hold["measurements"]
+                for _signal, state, start, end in WINDOW.findall(row.get("spice", ""))
+            }
+            self.assertEqual(len(windows), 7, name)
+            for state, start, end in windows:
+                with self.subTest(request=name, state=state, start=start, end=end):
+                    self.assertLess(start, end)
+                    if state == "h":
+                        self.assertGreater(start, high_from)
+                        self.assertLessEqual(end, high_to)
+                    else:
+                        self.assertGreater(start, low_from)
+                        self.assertLessEqual(end, stop)
+
+    def test_a_split_terminal_window_moves_each_derived_operand(self) -> None:
+        mod = load_generator()
+        split = {
+            "HIGH_WINDOWS": mod.HIGH_WINDOWS[:-1]
+            + (("h5", 4000, 4500), ("h6", 4500, 5000)),
+            "LOW_WINDOWS": mod.LOW_WINDOWS[:-1]
+            + (("l2", 5600, 5800), ("l3", 5800, 6000)),
+        }
+        out = (pathlib.Path(self._tmp.name) / "split").resolve()
+        with mock.patch.multiple(mod, **split):
+            mod.generate(out)
+        for name, request in self.requests.items():
+            with self.subTest(request=name):
+                self.assertEqual(
+                    derived_exprs(request),
+                    [
+                        "hold.idrv_h5_a - op_high.idrv_a",
+                        "hold.idrv_l2_a - op_low.idrv_a",
+                    ],
+                )
+                after = json.loads((out / name).read_text())
+                self.assertEqual(
+                    derived_exprs(after),
+                    [
+                        "hold.idrv_h6_a - op_high.idrv_a",
+                        "hold.idrv_l3_a - op_low.idrv_a",
+                    ],
+                )
+                _, _, hold = after["analysis_steps"]
+                emitted = {row["name"] for row in hold["measurements"]}
+                self.assertLessEqual({"idrv_h6_a", "idrv_l3_a"}, emitted)
+
+    def test_requests_do_not_depend_on_the_output_directory(self) -> None:
+        other = pathlib.Path(self._tmp.name) / "nested" / "elsewhere"
+        self.assertEqual(generate(SIM, other).returncode, 0)
+        for name in self.requests:
+            self.assertEqual(
+                (other / name).read_bytes(), (self.out / name).read_bytes(), name
+            )
+
+    def test_a_moved_stimulus_card_refuses_before_anything_is_written(self) -> None:
+        sim = pathlib.Path(self._tmp.name) / "edited" / "sim"
+        shutil.copytree(SIM / "harness", sim / "harness")
+        (sim / KLT).mkdir(parents=True)
+        shutil.copy(SIM / SCRIPT, sim / SCRIPT)
+        deck = (SIM / KLT / "body.spice").read_text()
+        (sim / KLT / "body.spice").write_text(deck.replace("300n 700n", "200n 700n"))
+        out = sim.parent / "out"
+        run = generate(sim, out)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("IN pulse", run.stderr)
+        self.assertFalse(out.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
