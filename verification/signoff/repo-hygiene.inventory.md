@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:7e70130db64a99519cb6d9dac618a314597873b386f4ac2a2fbf8a0c190e7fad` |
 | `sim/harness/README.md` | `sha256:783c5e03aad3f8133b3073e37fead1261cff55c39756dcf28e2c363e172cc367` |
-| `layout/README.md` | `sha256:13f5a2dd212cdd2a4b12831c788cd3ccaa2140f1278051f92d75f42475f5d8e8` |
+| `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
 | `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
 
 ## Findings
@@ -1978,6 +1978,43 @@ the table above moves from `825c49b8...` to `1d254033...`, matching
 `sha256sum README.md` at this head; the envelope's member rows were
 re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #1189 (2026-12-21)
+
+At the issue-#1189 branch head (on top of `origin/main` at `70a043a2`), one
+listed file changed and was re-read against the findings above; the
+refreshed row is in the table:
+
+- `layout/README.md` (**read** the diff): five additions, no removal. The
+  DRC row of the Status table and the paragraph under that table each gain
+  a sentence saying that the PDK's own DRC runset reports real violations
+  on the committed GDS. The runner block under "Signoff checks" gains the
+  opt-in `run_drc.py --engine both` command. The "Stored vs committed
+  signoff outputs" table gains two rows, for the `<id>.drc-both.json`
+  envelope (git) and the `<id>.drc-klayout.json` envelope (store). A new
+  subsection, "What the PDK's own runset reports (#1189)", sits at the end
+  of "What the DRC verdict covers" and summarises the recorded run and the
+  classification in `layout/drc/triage_native_runset.md`.
+
+I checked each added statement against its source. The counts (1,825
+markers, 17 rule ids, the 1,813 / 4 / 8 split) match the `rule_counts` of
+the committed envelope
+`layout/drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json`,
+whose curated half is `clean`. The added command is the one that produced
+that record. The three new link targets resolve: the envelope and the
+triage note exist on disk, and the in-page anchor matches the new heading.
+The existing curated-deck statements are unchanged: the row still names
+report `20261024-090822-de97a29` and still says the verdict is the curated
+deck's only. No reproduction command, spec limit or other link target
+moved. The layout itself, `spec/` and the manifest's item 3 citation are
+untouched.
+
+The DRC runs behind the new text were made for issue #1189, not for this
+re-audit; no simulation or netlisting was run. The `layout/README.md` row
+in the reproduction table above moves from `13f5a2dd...` to
+`20649677...`, matching `sha256sum layout/README.md` at this head. The
+envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
 
 ## Re-audit for issue #1196 (2026-12-21)
 
