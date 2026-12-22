@@ -85,3 +85,21 @@ hooks/tests/test-guard-installed-file-writes.sh
 # (both #260's assignment-literal masking and #279's LOOM_GUARD_LOG_SUPPRESS
 # documented upstream), then let resync overwrite this file.
 docs/guard-hooks.md
+#
+# WHY hooks/tests/test-guard-git-clean-scope.sh is pinned (issue #1366)
+# ---------------------------------------------------------------------
+# This suite is this repo's own. It was written here (issue #15, PR #19) to
+# cover the repo-local `git clean -fd` sim-artifact allowlist in the pinned
+# guard-destructive-generic.sh above, and Loom ships no file at this path:
+# `defaults/hooks/tests/` has none at the installed `loom_commit` c69784f4 or
+# at 2AMLogic/loom caf9dfe82 (2026-12-22).
+#
+# The installed-file write guard (upstream #7995, installed here by #617)
+# refuses an agent's edit to any unpinned path under `.loom/hooks/`, whoever
+# owns the file. The pin is the declaration that this one is the repo's, so
+# it can be maintained here.
+#
+# No upstream fix retires this pin, because there is no upstream copy to
+# converge on. Drop it only if the suite moves out of `.loom/hooks/tests/`,
+# or if Loom starts shipping a suite at this path.
+hooks/tests/test-guard-git-clean-scope.sh
