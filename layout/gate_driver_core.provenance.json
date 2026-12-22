@@ -2,12 +2,17 @@
   "top_cell": "gate_driver_core",
   "layout": {
     "path": "layout/gate_driver_core.gds",
-    "sha256": "03ec0da6f1754ff039710a48d098036801ce2991042bd59a663b75df0c0ea717",
+    "sha256": "716bee57629d9b9fe9acc5d03d970127b3664cf7cb0ce62d17f43a285927c81d",
     "bbox_um": {
       "x0": -44.800000000000004,
       "y0": -2.0,
       "x1": 1729.6600000000003,
       "y1": 811.1800000000001
+    },
+    "stream": {
+      "dbu_um": 0.001,
+      "klt_composed_dbu_um": 0.0005,
+      "rescale_factor": 2
     }
   },
   "source_netlist": {
@@ -269,7 +274,7 @@
   },
   "generator": {
     "path": "layout/gen_gate_driver_core.py",
-    "sha256": "23935ff4c801e93e757df885e870c2340aab38d3c8984af60f9a1dcb1a58ff23"
+    "sha256": "c7167aec5c1037aa8f53a68236d2a688f27e7e9bccf62751793831fe7640da06"
   },
   "generator_deps": [
     {
@@ -298,8 +303,8 @@
     "note": "the klayout build and the extraction deck's content hash are recorded in gate_driver_core.checks.json (klt extract's own provenance block)"
   },
   "git": {
-    "commit": "c2e51b62a6e7c43c50b376d6c9a5af4b1bdcb25f",
-    "describe": "c2e51b62-dirty"
+    "commit": "0bbf3853539030ac74300eccf84c1172d1410d7e",
+    "describe": "0bbf3853-dirty"
   },
   "placement": [
     {
@@ -833,7 +838,7 @@
     "block 'interconnect' is placed 0.00um from block 'x3_R1' (strategy: explicit), closer than x3_R1's own declared drc_hints.foreign_clearance_um of 0.40um",
     "block 'interconnect' is placed 0.00um from block 'x3_R2' (strategy: explicit), closer than x3_R2's own declared drc_hints.foreign_clearance_um of 0.40um",
     "block 'interconnect' is placed 0.00um from block 'x3_Rfb' (strategy: explicit), closer than x3_Rfb's own declared drc_hints.foreign_clearance_um of 0.40um",
-    "block 'interconnect' gds '/home/ubuntu/GitHub/gf180-gate-driver/.loom/worktrees/issue-1204/layout/build/interconnect.gds' was rescaled from its own dbu=0.001 onto the composed cell's dbu=0.0005 (exact integer ratio 2)"
+    "block 'interconnect' gds '/home/ubuntu/GitHub/gf180-gate-driver/.loom/worktrees/issue-1206/layout/build/interconnect.gds' was rescaled from its own dbu=0.001 onto the composed cell's dbu=0.0005 (exact integer ratio 2)"
   ],
   "devices": [
     {
