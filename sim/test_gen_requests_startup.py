@@ -1597,15 +1597,17 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             "uvlo_bandgap_ref_pdk_r_bigmirror_nokick.spice",
         ),
     )
-    # The grid rename (issue #1326): a derived grid's infix, renamed once in
-    # the sandbox's script to one no committed file carries.
+    # The grid rename (issue #1326): a derived grid's infix, rebound in the
+    # sandbox's script to one no committed file carries.
     RENAMED_GRID = "renamed-grid"
-    # Each derived grid with the cases it carries: the committed twelve over
-    # a candidate, or the mirror-length sweep's graded eleven.
+    # Each derived grid: the name the generator gives its infix, which the
+    # rename rebinds; the infix its committed files carry; and its cases --
+    # the committed twelve over a candidate, or the mirror-length sweep's
+    # graded eleven.
     DERIVED_GRIDS = (
-        (STARTUP_1K_INFIX, 12),
-        (STARTUP_BIGMIRROR_INFIX, 12),
-        (STARTUP_LMOS_INFIX, 11),
+        ("STARTUP_1K_INFIX", STARTUP_1K_INFIX, 12),
+        ("STARTUP_BIGMIRROR_INFIX", STARTUP_BIGMIRROR_INFIX, 12),
+        ("STARTUP_LMOS_INFIX", STARTUP_LMOS_INFIX, 11),
     )
 
     def test_each_request_is_named_for_the_deck_it_runs(self) -> None:
@@ -1806,7 +1808,7 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         self,
     ) -> None:
         """The generator, run once per derived grid with that grid's infix
-        renamed to an unused one -- in the one place the script states it --
+        renamed to an unused one -- its constant rebound above the guard --
         so the rename reaches the grid's decks and its requests alike (issue
         #1326). Each case of the grid -- twelve, or the sweep's graded
         eleven -- is written under the new infix: its request filed under
@@ -1817,36 +1819,65 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         are not written, every other file keeps its committed bytes, and
         every startup request of the run runs a deck that run wrote.
 
-        The infix is typed once, and that is all a rename of it can show: a
+        The infix has one name, and that is all rebinding it can show: a
         grid whose decks and requests came from two calls handed the same
         constant passes this as the one derivation does. On those two calls
         it was the infix changed at the deck call alone that left every
         request of the grid on a deck never written, the generator exiting
         0; one call per grid leaves no second place to change, and this
-        holds what that call writes."""
-        for infix, cases in self.DERIVED_GRIDS:
+        holds what that call writes. A second typed copy of the infix does
+        not follow the name, so what it feeds fails here: a request left on
+        a deck the run did not write, or a file not written under the new
+        infix. The script's text is not read for it (issue #1330)."""
+        for constant, infix, cases in self.DERIVED_GRIDS:
             with self.subTest(grid=infix):
-                self._assert_grid_renamed_once(infix, cases)
+                self._assert_grid_renamed_once(constant, infix, cases)
 
-    def _assert_grid_renamed_once(self, infix: str, cases: int) -> None:
-        """One sandbox run with the grid ``infix`` names renamed, held to
-        what ``test_a_grid_renamed_once_moves_its_decks_and_requests_together``
-        states for a grid of ``cases`` members."""
-        occurrences = []
+    def test_a_comment_quoting_a_grid_leaves_its_rename_unchanged(
+        self,
+    ) -> None:
+        """The same run per derived grid, on a script whose comments quote
+        every derived grid's infix -- one comment ahead of the script's
+        first statement and one after its last (issue #1330). A comment is
+        not a place a grid is named: the generator writes the same files
+        with it or without it, so the rename moves the grid as it does on
+        the committed script. Read off the script's text, the rename
+        counted each quote as a typed copy of the infix and failed, and
+        replacing the first of them renamed a comment and no grid."""
+        quoted = ", ".join(f'"{infix}"' for _, infix, _ in self.DERIVED_GRIDS)
 
-        def rename(tmp: pathlib.Path) -> None:
+        def comment(tmp: pathlib.Path) -> None:
             script = tmp / self.GENERATOR
-            source = script.read_text()
-            occurrences.append(source.count(f'"{infix}"'))
-            script.write_text(
-                source.replace(f'"{infix}"', f'"{self.RENAMED_GRID}"', 1)
-            )
+            mention = f"# The derived startup grids: {quoted}.\n"
+            script.write_text(mention + script.read_text() + mention)
 
-        tmp = _run_in_sandbox(self, self.GENERATOR, rename)
+        for constant, infix, cases in self.DERIVED_GRIDS:
+            with self.subTest(grid=infix):
+                self._assert_grid_renamed_once(constant, infix, cases, comment)
+
+    def _assert_grid_renamed_once(
+        self,
+        constant: str,
+        infix: str,
+        cases: int,
+        before: Callable[[pathlib.Path], None] | None = None,
+    ) -> None:
+        """One sandbox run with the grid ``infix`` names renamed -- the
+        generator's ``constant`` rebound above its entry point -- held to
+        what ``test_a_grid_renamed_once_moves_its_decks_and_requests_together``
+        states for a grid of ``cases`` members. ``before`` is a sandbox edit
+        applied ahead of the rename."""
+        rename = _install_above_entry_point(
+            self.GENERATOR, f"{constant} = {self.RENAMED_GRID!r}"
+        )
+
+        def edit(tmp: pathlib.Path) -> None:
+            if before is not None:
+                before(tmp)
+            rename(tmp)
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         klt = tmp / self.DIRECTORY
-        # The infix is stated once, so the rename replaced the grid's own
-        # and no second typed copy of it stayed behind.
-        self.assertEqual(occurrences, [1])
 
         committed = _tracked_startup_requests(infix)
         self.assertEqual(len(committed), cases)
