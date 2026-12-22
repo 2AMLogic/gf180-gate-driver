@@ -5,8 +5,18 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Thirty-seven requests: the twelve startup stimuli of the plan committed in
-../README.md ("Gate 3: startup path"), one request each:
+The run writes three families of files beside this script: requests
+(``request-*.json``), campaign specs (``campaign-*.json``) and circuit bodies
+(``body-*.spice``). No totals are kept here. sim/test_gen_requests.py's byte
+comparison (GeneratorsReproduceCommittedRequests) runs this script in a clean
+sandbox and compares what it writes with what git tracks in this directory:
+exactly the tracked requests and campaign specs, and every tracked body but
+the two hand-written source decks named below, each byte for byte. The index
+is the inventory, so a new experiment adds its files without a tally to
+reconcile here.
+
+Requests. The startup requests are the twelve stimuli of the plan committed
+in ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
   edge of ../../uvlo-trip-verification/klt/body-response.spice;
@@ -23,71 +33,51 @@ Thirty-seven requests: the twelve startup stimuli of the plan committed in
   (../../uvlo_bandgap_ref_nokick.spice), dead-initialised at 2.0 V, at the
   single deterministic point tt/27 C that 0024 measured by hand. It carries
   the SAME measurements and limits as the MKICK-present dead-init request so
-  the committed checks demonstrably detect the known-bad circuit;
+  the committed checks demonstrably detect the known-bad circuit.
 
-plus nine requests built with harness/klt_uvlo.py's trip(): four candidate
-trip grids (including the enlarged input pair), an mc0 determinism control
-for each PDK-resistor candidate, the #1201 grid at a 200 us ramp edge,
-and the #1214 device-budget and mirror diagnostics on their instrumented
-deck;
+Each of the twelve is written to the file its own deck names:
+body-startup-hold-3v0.spice to request-startup-hold-3v0.json. startup_grid()
+re-runs the cases over a later candidate's decks, each request the committed
+one with the deck swapped -- and, where the candidate is swept, one
+``corners.params`` axis added -- and a grid that carries the negative control
+runs it on its own candidate's MKICK-deleted copy.
 
-plus the 1k-flavour candidate's grids (issue #1234): the PDK-resistor
-candidate with its two megaohm resistors in the high-sheet flavour the
-installed gf180mcuD build has -- its trip request at the 20 us and the
-200 us edge, and the twelve startup stimuli above over its decks, each
-the committed request with the deck swapped (startup_grid());
+The trip requests are harness/klt_uvlo.py's trip() over a candidate's trip
+body, at the harness's 20 us ramp edge or the slow 200 us one, and
+trip_mc0() makes the mc0 determinism control of the same deck; they keep
+explicit names because two requests can share a deck. The device-budget and
+mirror diagnostics (budget_requests()) and the mirror-length headroom
+request (headroom_request()) are trip() over an instrumented or
+parameterised deck with a ``corners.params`` axis. The lockout
+response-time requests are harness/klt_uvlo.py's response() over a Vbe/dVbe
+candidate's copy of the sign-off response body, with candidate_response()
+appending the study's reported and state-check rows after the unchanged
+graded one.
 
-plus the resized-mirror variant's grids (issue #1219): the PDK-resistor
-candidate with the #1183 input pair and with its core mirror and amplifier
-load lengthened to 20 um -- its trip request, the mc0 determinism control
-and the twelve startup stimuli, each the committed request with the deck
-swapped, and its seeded mismatch campaign; then the mirror-length sweep over
-the variant's five resized devices: the slow trip request at ten lengths
-with the regulation rails reported, and the grid's eleven graded members at
-each length;
+Campaign specs. Each seeded mismatch campaign is campaign(): trip() over a
+candidate's trip body under the campaign's scheduling, Monte Carlo,
+negative-control and yield-criteria fields, so a campaign grades the grid
+its candidate's trip request does and two campaigns differ in ``netlist``
+alone.
 
-plus the two intermediate mirror lengths' mismatch campaigns (issue
-#1317): the two lengths the #1219 evidence brackets -- 6 um, the longest the
-startup grid passes at, and 8 um, the first it fails -- each on its own trip
-body, the variant's trip body over the length-parameterised DUT with the
-length fixed by one .param card, so the campaign spec is the committed one
-with ``netlist`` changed and nothing else; each length's trip request and
-mc0 determinism control run that body, and the control's ss/-40C rising trip
-must reproduce the mirror-length sweep's, which shows the card took effect;
+Bodies, written first. Two are hand-written sources, read here and never
+written: body-bandgap-trip.spice and body-bandgap-response.spice, the #457
+candidate's pair. Every other body is generated:
 
-plus the two lockout response-time requests of issue #1202
-(request-bandgap-response.json and request-bandgap-pdk-r-response.json):
-harness/klt_uvlo.py's response() over each Vbe/dVbe candidate's copy of the
-sign-off response body, with candidate_response() appending five reported or
-state-check rows after the unchanged graded one;
-
-plus the two seeded mismatch campaign specs (campaign-bandgap-pdk-r.json
-and campaign-bandgap-pdk-r-bigpair.json, README gate 1 and study 4):
-harness/klt_uvlo.py's trip() over each PDK-resistor candidate's trip body
-under the campaign's scheduling, Monte Carlo, negative-control and
-yield-criteria fields (campaign()), so each campaign grades the grid its
-candidate's trip request does and the two differ in the DUT alone;
-
-and, written first, the bodies that are another deck's cards under their
-own header. The five trip and response bodies that differ from the #457
-pair by the cards the README documents (issue #1273): body-trip.spice, the
-three PDK-resistor trip decks and body-bandgap-pdk-r-response.spice, each
-rendered by VARIANT_DECKS from body-bandgap-trip.spice or
-body-bandgap-response.spice under the header it has always carried. The
-twelve startup bodies (issue #1279): each is the #457 trip body's boundary
-cards, from its .options card on, rendered by STARTUP_CASES under the
-deck's own header with its supply card in place of the triangle and, for
-the negative control, the MKICK-deleted DUT's include in place of the #457
-candidate's -- so the load and the simulator option the twelve stimuli
-share are the trip envelope's own, stated once. The fourteen 1k bodies
-add a provenance header and replace the DUT include in the rendered
-PDK-resistor trip or gate-3 startup body. The mismatch-budget body
-is the PDK-resistor trip body instrumented, so it is rendered from the
-same text.
-
-Each of the twelve startup requests is written to the file its own deck
-names: body-startup-hold-3v0.spice to request-startup-hold-3v0.json.
-The trip requests keep explicit names where two requests share a deck.
+* the trip and response variants (VARIANT_DECKS, issue #1273): a source
+  deck's text from the original header on, under the variant's own header
+  with the cards the README documents substituted;
+* the startup bodies (STARTUP_CASES, issue #1279): the source trip deck's
+  boundary cards, from its .options card on, under the case's own header
+  with its supply card in place of the triangle and, for the negative
+  control, the MKICK-deleted DUT's include in place of the #457
+  candidate's -- so the load and the simulator option the stimuli share are
+  the trip envelope's own, stated once;
+* a later candidate's copies (candidate_1k_trip_decks(), startup_grid()): a
+  body rendered in this run under a provenance header with the DUT include
+  swapped;
+* the mismatch-budget body (budget_requests()): the rendered PDK-resistor
+  trip body with its DUT inlined and instrumented.
 
 Pass criterion (tied to the ratified windows of decision record 0001
 Decision 4, nothing relaxed): `lockout` must be asserted and OUT unreleased
