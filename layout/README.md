@@ -985,7 +985,7 @@ is the issue #221-extended GDS (`level_shifter` + `output_stage` + `uvlo`, plus
 Device count is 1769 transistors + the four `XCCOMP*` MiM capacitors (#166)
 + 542 `ppolyf_u` resistor primitives (issue #221 — `uvlo`'s `Rref`/`R1`/`R2`/
 `Rfb`, each folded into a `klt gen res_array` block of series unit
-resistors; 271 of them until #1205 halved each unit's width and so doubled
+resistors; 271 of them until #1205 doubled each unit's width and so doubled
 the count). Net count is 25 named nets + the MiM stack's three interior
 nodes + each resistor's own `num - 1` interior series nodes, matched
 **topologically**: the layout labels none of them, so `klt extract` leaves
@@ -1181,28 +1181,30 @@ stay as append-only evidence.
 | Campaign | Layout used | Recorded result |
 |---|---|---|
 | #1205 item-7 PEX | The #1205 GDS. `klt pex` performs its own extraction. | 409 pass, 3 fail, 8 error across 420 rows; the non-passing rows are a subset of the #1204 report's. [Signoff report](../verification/signoff/README.md#item-7-klt-pex-post-layout-report-issues-369-557) |
-| #1205 drive-with-UVLO PVT grids, both DUTs | The #1205 DUTs. Records `20261222-042000-814ebc08` (no-RC) and `20261222-042100-814ebc08` (RC). | 48 pass / 10 fail / 2 error on the no-RC DUT (no verdict changes against November) and 55 / 2 / 3 with RC (one corner, `ss_27c_vlogic2p97v-vdrv4p50v`, moves PASS to ERROR: the UVLO now locks it). [Drive-with-UVLO records](../sim/gate-driver-core-drive-with-uvlo-postlayout/records/) |
-| #1205 Challenge #5 rail pairs (issue #1197), RC DUT | The #1205 RC DUT. Record `20261222-042500-814ebc08`. | 26 pass / 4 fail / 15 error of 45 points; `tt_-40c_vlogic3p30v-vdrv4p15v` newly locks. Same records directory. |
+| #1205 drive-with-UVLO PVT grids, both DUTs | The #1205 DUTs. Records `20261222-045355-0af433d9` (no-RC) and `20261222-045356-0af433d9` (RC). | 48 pass / 10 fail / 2 error on the no-RC DUT (no verdict changes against November) and 55 / 2 / 3 with RC (one corner, `ss_27c_vlogic2p97v-vdrv4p50v`, moves PASS to ERROR: the UVLO now locks it). [Drive-with-UVLO records](../sim/gate-driver-core-drive-with-uvlo-postlayout/records/) |
+| #1205 Challenge #5 rail pairs (issue #1197), RC DUT | The #1205 RC DUT. Record `20261222-045357-0af433d9`. | 26 pass / 4 fail / 15 error of 45 points; `tt_-40c_vlogic3p30v-vdrv4p15v` newly locks. Same records directory. |
 | #1204 item-7 PEX | The #1204 GDS. `klt pex` performs its own extraction. | 403 pass, 5 fail, 12 error across 420 rows, matching the December row statuses. Kept as append-only evidence. |
-| #485 complete-block drive and drive-with-UVLO PVT grids | #510 DUTs from the #362 GDS (`sha256:15fa5b64…`). The four clean-tree records span `20261123-222000-23c67d0` through `20261123-222300-23c67d0`. | For each facet, 48 pass / 10 fail / 2 error on the no-RC DUT and 56 pass / 2 fail / 2 error with RC. The drive grids were not re-run for #1205 (the device column is unchanged); the drive-with-UVLO grids were, and supersede these. [Drive records](../sim/gate-driver-core-drive-postlayout/records/) and [drive-with-UVLO records](../sim/gate-driver-core-drive-with-uvlo-postlayout/records/) |
+| #485 complete-block drive and drive-with-UVLO PVT grids | #510 DUTs from the #362 GDS (`sha256:15fa5b64…`). The four clean-tree records span `20261123-222000-23c67d0` through `20261123-222300-23c67d0`. | For each facet, 48 pass / 10 fail / 2 error on the no-RC DUT and 56 pass / 2 fail / 2 error with RC. The #1205 drive-with-UVLO envelopes also cover every shared drive measurement (see below). Both sets of #485 records remain historical evidence. [Drive records](../sim/gate-driver-core-drive-postlayout/records/) and [drive-with-UVLO records](../sim/gate-driver-core-drive-with-uvlo-postlayout/records/) |
 | August drive-with-UVLO grids | #221 complete block, before the #362 regeneration | All four records flag a dirty working tree. |
 | August drive grids and characterization tables below | Post-#166, pre-#221 block with level shifter and output stage only | The two `af13899` records below cover 60 corners per DUT. |
 
-#1205 changed only the resistor units (same drawn ohms, 0.84 um wide, 542 of
-them), so the drive PVT grid without UVLO was not re-run: its DUT's device
-column is unchanged and its record stands on the #362 GDS. The drive-with-UVLO
-grid was re-run because uvlo's bias network is the resistor chain: on the
-no-RC DUT nothing moves beyond numerical noise (every drive, timing and node
-row within 0.005 %, and the lockout probe, tens of millivolts where released,
-within 1 %), and
-on the RC DUT the parasitics of the new units move the UVLO's marginal
-low-rail corners by one point in each direction, depending on the parasitic
-model -- the per-net-star RC DUT locks `ss_27c_vlogic2p97v-vdrv4p50v` and
-`tt_-40c_vlogic3p30v-vdrv4p15v` where November switched them, and `klt pex`'s
-own coupled extraction releases `ss/vsup_drv=4.500_vsup_logic=2.970V/27C`
-where the #1204 report locked it. #590 tracks the failing and locked corners
-and the characterization table refresh; a PASS is not an acceptance
-condition of #1205.
+Both post-layout drive facets now instantiate the same complete extracted DUT,
+including the UVLO. Their active SPICE body statements match for each DUT,
+and the four drive-with-UVLO requests contain all 22 measurements of the
+corresponding drive requests, with the same corners and bounds, plus three
+UVLO probes. The fresh #1205 drive-with-UVLO envelopes therefore cover the
+shared drive rows as well as the UVLO probes.
+
+For the no-RC DUT every shared drive, timing and node row moves by less than
+0.005 % from the November drive-with-UVLO run. At nominal `ss`, 2.97 / 4.50 V,
+27 °C, the no-RC clamp is 46.49 mV and OUT is 4.5000 V at 200 ns. The per-net-star
+RC DUT locks that corner (clamp 4.49756 V, OUT 0.276737 V) and the Challenge #5
+`tt_-40c_vlogic3p30v-vdrv4p15v` corner where the previous runs switched. The
+coupled extraction in the item-7 `klt pex` report measures OUT at 4.5000 V
+for nominal `ss`, 2.97 / 4.50 V, 27 °C, where the #1204 report measured 0.2789 V.
+Its request has no clamp probe. #590 tracks the failing and locked corners
+and the characterization table refresh. A passing PVT grid is not an
+acceptance condition of #1205.
 
 The LVS-extracted netlist is turned into a simulatable DUT by
 [`lvs/mk_extracted_dut.py`](lvs/mk_extracted_dut.py). Each DUT header lists

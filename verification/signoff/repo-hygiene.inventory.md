@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:21f03cbe7b7b7da712ec08ab999f7d1a81c0395e12ee049b6a3ab63edf16c5e6` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
-| `layout/README.md` | `sha256:a24b3868f21fe2f331fb40ada70c330196528740336d3c35faffb16902bcde2f` |
+| `layout/README.md` | `sha256:b03184a52d8e596216b460ca38fdac26410eeccda1c9423bd0ad97a759538752` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2301,3 +2301,16 @@ above and moves the `sim/README.md` row), the table keeps this branch's
 itself being unchanged by the merge, and the envelope was re-attested with
 the CI-pinned klt (`33df0b12`) over the combined inventory.
 
+
+## Re-audit for PR #1297 review (2026-12-22)
+
+The layout reproduction text now cites the three superseding fleet records.
+All six existing envelopes pin repository netlist inputs that match the Git
+blobs at `0af433d9`, including the regenerated resistor DUTs. The records
+correct the submission provenance and the Challenge #5 timing margins. The
+layout text also records the shared drive measurement coverage, the doubled
+resistor width and the separate measured clamp and OUT values on each DUT.
+The item-7 discussion identifies the December and original PEX baselines.
+No simulation was run for this correction. The reproduction table pins the
+updated `layout/README.md`, and the envelope is re-attested with the CI-pinned
+klt (`33df0b12`).

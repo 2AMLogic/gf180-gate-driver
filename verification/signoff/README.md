@@ -460,10 +460,11 @@ is the evidence of record; `klt pex` also writes the 1 MB extracted netlist
   #1204 GDSs, whose resistor units were half as wide).
 
 Result: item 7 still renders `unmet / check_failed`. **409 of 420 delta rows
-pass; 3 fail and 8 error** -- a strict subset of the #1204 report's non-passing
-rows (403 / 5 / 12) and of December's (408 / 4 / 8 in the original 0.8.1
-report): `nominal ss`, 2.97 / 4.5 V, 27 °C, which carried two current failures
-and four timing errors in both, passes all six of its rows on the #1205 GDS.
+pass; 3 fail and 8 error**. Both December's `0.10.1` batch report and the
+#1204 report recorded 403 pass / 5 fail / 12 error. Six formerly non-passing
+rows at `nominal ss`, 2.97 / 4.5 V, 27 °C (two current failures and four timing
+errors), now pass, along with its OUT row. The original `0.8.1` report recorded
+408 pass / 4 fail / 8 error and already passed all seven rows at that corner.
 The schematic leg is identical to the #1204 report on all 412 valued rows; the
 extracted leg, measured on the #1205 extraction, differs from it by at most
 1.54 % on any row outside that corner. No bound is relaxed.
@@ -484,13 +485,16 @@ margin, delta `−10.266 mA` / `−1.009 %`; #1204: `1.0083682050 A`; December:
 At `nominal ss`, 2.97 V / 4.5 V, 27 °C, the #1204 and December reports read the
 output at 200 ns as `0.2789 V` on the extracted leg against `4.5000 V` on the
 schematic; on the #1205 GDS this corner reads `4.5000 V` and passes every row.
-The opposite movement appears in the per-net-star RC DUT the item-5 route
-simulates
-(`sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261222-042100-814ebc08.md`),
-which locks `ss_27c_vlogic2p97v-vdrv4p50v` where November switched it: the
-corner is marginal (its lockout probe reads tens of millivolts), and which way
-it falls depends on the parasitic model. The shared request samples only OUT at
-200 ns, so the state of the UVLO clamp remains open.
+The #1205 drive-with-UVLO records measure the same corner at 200 ns on two
+DUTs:
+
+- [Per-net-star RC DUT](../../sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261222-045356-0af433d9.md): `uvlo_lockout_at_in_high` is 4.49756 V and OUT is 0.276737 V; the clamp is asserted.
+- [No-RC DUT](../../sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261222-045355-0af433d9.md): `uvlo_lockout_at_in_high` is 46.49 mV and OUT is 4.5000 V; the clamp is released.
+
+The coupled item-7 extraction measures OUT at 4.5000 V at the same instant.
+The item-7 request samples only OUT, so the clamp state on that extraction
+remains unmeasured. The different extraction models give different measured
+OUT states at this corner.
 
 #### UVLO clamp probe at 27 °C (issue #1184)
 
