@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "status": "fail",
+  "request_count": 2,
+  "max_in_flight": 2,
+  "submitted": 2,
+  "refused": 0,
+  "refused_codes": [],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-bandgap-pdk-r-1k-trip.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-39c3b448bf79",
+      "job_ids": [
+        "klt-sim-39c3b448bf79"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-trip-ramp-rates/request-bandgap-pdk-r-1k-trip/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-39c3b448bf79",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-bandgap-pdk-r-1k-trip-slow.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-22febd1a375e",
+      "job_ids": [
+        "klt-sim-22febd1a375e"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-trip-ramp-rates/request-bandgap-pdk-r-1k-trip-slow/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-22febd1a375e",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}

@@ -19,6 +19,32 @@ recommendation in Decision and Consequences. The installed 6 V PMOS also
 has current-factor mismatch (`par_k = 0.00517`). [Study evidence and
 per-corner budgets](../../sim/uvlo-reference-study/README.md#per-device-trip-mismatch-budget-1214).
 
+**Pre-ratification finding (2026-12-22, #1234) — gate 2 restated on the
+buildable flavour.** The gate-2 table below draws `Rdet` and `Rfb` in
+`ppolyf_u_2k_6p0`, which the installed gf180mcuD build cannot make: its
+LVS runner binds every named variant to `poly_res=1k`, as 0014 quotes for
+this variant's MiM option. Re-measured with both resistors in
+`ppolyf_u_1k_6p0` at the same 20 MOhm and 50 MOhm (`r_length` 19444.153u
+and 48610.635u at 1u), same requests, same ratified windows:
+
+- **On the graded 20 us ramp gate 2 is not satisfied: 9 of 15.** The
+  falling trip passes 15 of 15 (3.358–3.429 V). The rising trip fails at
+  six corners: `ss/-40C` releases at **4.623 V**, 0.423 V above the 4.2 V
+  ceiling and 0.123 V above the 4.50 V low-line rail; `sf/-40C` at 4.265 V;
+  and at `tt/125C`, `ss/27C`, `ss/125C` and `sf/125C` `lockout` never
+  asserts on the ramp at all (record 0026's gate-3 note).
+- **On the 200 us ramp it is satisfied: 15 of 15**, within 14 mV of the 2k
+  rows on every trip (falling 3.647–3.700 V, rising 3.783–3.891 V), so the
+  static placement the "15 of 15" above describes survives the flavour and
+  the 20 us failure is lag.
+- Gate 1 is unchanged: the mismatch campaign ran on the 2k device and was
+  not re-run.
+
+Before ratification, "Gate 2 (PDK resistors): satisfied" below must be read
+as a statement about a device this build does not have; the 1k rows are the
+ones a design iteration starts from. [Study evidence and per-corner
+tables](../../sim/uvlo-reference-study/README.md#the-buildable-1k-high-sheet-flavour-issue-1234).
+
 ## Context
 
 DR-0024's Consequences section says: "The next UVLO work is a
