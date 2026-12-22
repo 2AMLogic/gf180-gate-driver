@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T04:13:40Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T05:29:11Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -18,7 +18,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-_None._
+- **#1219**: Measure the UVLO reference's mismatch with its core current mirror resized
 
 ## Important
 
@@ -26,9 +26,7 @@ _None._
 
 - **#370**: Track the gap to T1 sim-validated / bronze (graded: 9 of 11, items 5 and 7 open)
 - **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(held)*
-- **#1205**: layout: the 271 P+ poly resistor units violate PRES.1, PRES.5, PRES.6 and PP.9 in gate_driver_core
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#1219**: Measure the UVLO reference's mismatch with its core current mirror resized
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
 - **#1260**: Grade input transfer evidence and scope the measured receiver hysteresis shortfall
@@ -37,7 +35,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#1219**: Measure the UVLO reference's mismatch with its core current mirror resized
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -50,21 +48,17 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1194**: Record the HV-device withstand ledger and close spec §7's open ceiling question in a decision record
-- **#1205**: layout: the 271 P+ poly resistor units violate PRES.1, PRES.5, PRES.6 and PP.9 in gate_driver_core
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#1219**: Measure the UVLO reference's mismatch with its core current mirror resized
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
 - **#1260**: Grade input transfer evidence and scope the measured receiver hysteresis shortfall
-- **#1278**: Generate UVLO mismatch campaigns from the shared trip request
-- **#1293**: Generate the 1k UVLO reference decks from their rendered source bodies
+- **#1299**: Exercise the harness Python 3.9 floor in CI
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#1267**: feat(signoff): bind the input rows of item 5 to graded evidence
-- **#1281**: refactor(sim): derive UVLO mismatch campaigns from the shared trip request
 
 ## Approved (Awaiting Merge)
 
@@ -78,10 +72,10 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 Issues carrying `loom:curated`.
 
-- **#1205**: layout: the 271 P+ poly resistor units violate PRES.1, PRES.5, PRES.6 and PP.9 in gate_driver_core *(curated)*
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core *(curated)*
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample *(curated)*
 - **#1260**: Grade input transfer evidence and scope the measured receiver hysteresis shortfall *(curated)*
+- **#1299**: Exercise the harness Python 3.9 floor in CI *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -100,12 +94,12 @@ _None._
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 3 |
-| Very important | 0 |
-| Important | 8 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 9 |
+| Very important | 1 |
+| Important | 6 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| In Progress (`loom:building`) | 6 |
 | Held, no other bucket | 3 |
-| PRs awaiting review | 2 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 3 |
 | Curated | 4 |
 | Architect / Hermit proposals | 5 |
