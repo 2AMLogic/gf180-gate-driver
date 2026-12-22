@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1329**: test: discover all request-generator tests on Python 3.9
+- **PR #1328**: refactor(sim): derive each startup grid's decks and requests together
+- **Issue #1308** (closed): Extend the Python 3.9 floor CI step to the per-area request-generator modules
+- **Issue #1326** (closed): Generate each derived UVLO startup deck and request together
 - **PR #1325**: chore(loom): resync installed Loom to v0.20.165
 - **PR #1324**: test: merge the UVLO load-edit deck regressions into one run
 - **PR #1321**: refactor: share the GF180 mismatch model across UVLO budget tools
