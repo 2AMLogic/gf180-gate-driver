@@ -5,7 +5,7 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Twenty-one requests: the twelve startup stimuli of the plan committed in
+Twenty-three requests: the twelve startup stimuli of the plan committed in
 ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
@@ -25,19 +25,31 @@ Twenty-one requests: the twelve startup stimuli of the plan committed in
   the SAME measurements and limits as the MKICK-present dead-init request so
   the committed checks demonstrably detect the known-bad circuit;
 
-plus the five trip requests of the studies in this directory
-(request-trip.json, request-bandgap-trip.json,
-request-bandgap-pdk-r-trip.json, the mc0 determinism control and the
-slow-ramp grid), emitted by harness/klt_uvlo.py's trip() per candidate body
-rather than hand-copied. The slow grid passes its deck's 200 us edge to
-trip() (issue #1201). The device-budget and cold-ss mirror diagnostic
-requests also use trip() and share an instrumented deck (issue #1214);
+plus nine requests built with harness/klt_uvlo.py's trip(): four candidate
+trip grids (including the enlarged input pair), an mc0 determinism control
+for each PDK-resistor candidate, the #1201 grid at a 200 us ramp edge,
+and the #1214 device-budget and mirror diagnostics on their instrumented
+deck;
+
+plus the 1k-flavour candidate's grids (issue #1234): the PDK-resistor
+candidate with its two megaohm resistors in the high-sheet flavour the
+installed gf180mcuD build has -- its trip request at the 20 us and the
+200 us edge, and the twelve startup stimuli above over its decks, each
+the committed request with the deck swapped (over_1k_candidate());
 
 plus the two lockout response-time requests of issue #1202
 (request-bandgap-response.json and request-bandgap-pdk-r-response.json):
 harness/klt_uvlo.py's response() over each Vbe/dVbe candidate's copy of the
 sign-off response body, with candidate_response() appending five reported or
-state-check rows after the unchanged graded one.
+state-check rows after the unchanged graded one;
+
+and, written first, the five trip and response bodies that differ from the
+#457 pair by the cards the README documents (issue #1273): body-trip.spice,
+the three PDK-resistor trip decks and body-bandgap-pdk-r-response.spice,
+each rendered by VARIANT_DECKS from body-bandgap-trip.spice or
+body-bandgap-response.spice under the header it has always carried. The
+mismatch-budget body is the PDK-resistor trip body instrumented, so it is
+rendered from the same text.
 
 Each of the twelve startup requests is written to the file its own deck
 names: body-startup-hold-3v0.spice to request-startup-hold-3v0.json.
@@ -360,12 +372,14 @@ def deadinit_2v0(netlist, **overrides):
     )
 
 
-# The #555 determinism control (README "Controls"): the gate-2 trip grid at
+# The determinism control (README "Controls"): a candidate's trip grid at
 # mismatch_scale 0, four seeds per point that must agree to every printed
-# digit. Its committed envelope was measured on a request that waited 600 s
-# for batch capacity (the reproduce command's `--wait-for-capacity 600`),
-# not the shared default the other three trip requests carry; the request
-# keeps that wait so the committed bytes stay the ones the evidence cites.
+# digit -- the #555 candidate's, and the same control over its
+# enlarged-input-pair variant. The #555 envelope was measured on a request
+# that waited 600 s for batch capacity (the reproduce command's
+# `--wait-for-capacity 600`), not the shared default the plain trip requests
+# carry; the request keeps that wait so the committed bytes stay the ones
+# the evidence cites, and the variant's control is the same request.
 MC0_CAPACITY_WAIT_S = 600
 MC0 = {
     "n": 4, "seed": 20261122, "vary": "mismatch", "seed_scope": "point", "mismatch_scale": 0,
@@ -460,9 +474,70 @@ def candidate_response(netlist):
     return req
 
 
+# The PDK-resistor candidate (issue #555, DR-0024 gate 2): the DUT the
+# mismatch budget below instruments, and the one three of the variant decks
+# include by the card PDK_R_INCLUDE names.
 BUDGET_CANDIDATE = HERE.parent / "uvlo_bandgap_ref_pdk_r.spice"
-BUDGET_HARNESS = HERE / "body-bandgap-pdk-r-trip.spice"
 BUDGET_BODY = "body-bandgap-pdk-r-budget.spice"
+PDK_R_TRIP_DECK = "body-bandgap-pdk-r-trip.spice"
+PDK_R_INCLUDE = f'.include "../{BUDGET_CANDIDATE.name}"'
+
+# The study's two source decks (issue #1273): the #457 candidate's trip and
+# response bodies, hand-kept. Every other trip and response body of the
+# study is the text of one of these from the original header on -- the
+# options, the load and the stimulus cards -- under the header the deck has
+# always carried, with the cards the README documents substituted
+# (VARIANT_DECKS), so a change to a shared card reaches every variant and
+# two variants differ in the documented cards alone. The #457 DUT every
+# variant swaps, and the harness triangle the slow deck re-times.
+BANDGAP_TRIP_DECK = HERE / "body-bandgap-trip.spice"
+BANDGAP_RESPONSE_DECK = HERE / "body-bandgap-response.spice"
+IDEAL_DUT_INCLUDE = '.include "../uvlo_bandgap_ref.spice"'
+STACKED_INCLUDE = '.include "../uvlo_stacked_ref.spice"'
+BIGPAIR_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"'
+HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
+SLOW_RAMP = "vsup VDD_DRV 0 pwl(0 0 200u 6 400u 0)"
+
+# Each variant deck's own header, as committed: the study's preamble, the
+# cards it documents, and the bare ``*`` the original header follows.
+_STACKED_HEADER = """\
+* uvlo-reference-study (issue #412): copy of ../../uvlo-trip-verification/klt/body-trip.spice;
+* ONLY the DUT .include differs (candidate ../uvlo_stacked_ref.spice). Original header follows.
+*
+"""
+_PDK_R_HEADER = """\
+* uvlo-reference-study (issue #555, DR-0024 gate 2): copy of
+* body-bandgap-trip.spice; ONLY the DUT .include differs (the PDK-resistor
+* candidate ../uvlo_bandgap_ref_pdk_r.spice). Original header follows.
+*
+"""
+_BIGPAIR_HEADER = """\
+* uvlo-reference-study (issue #1183, input-pair sizing experiment): copy of
+* body-bandgap-pdk-r-trip.spice; ONLY the DUT .include differs (the
+* enlarged-input-pair variant ../uvlo_bandgap_ref_pdk_r_bigpair.spice).
+* Original header follows.
+*
+"""
+# The slow deck's header is its #1201 preamble over the #555 deck's own: it
+# is a copy of that deck, as that is of the #457 one.
+_SLOW_HEADER = """\
+* uvlo-reference-study (issue #1201): copy of body-bandgap-pdk-r-trip.spice;
+* ONLY the vsup triangle's rate differs -- 200 us per edge in place of 20 us,
+* the startup grid's slow-ramp rate (body-startup-ramp-slow.spice) -- so the
+* PDK-resistor candidate's falling and rising trips are read on the same
+* 0 -> 6 V -> 0 V triangle, DUT and boundary condition at both rates. The
+* request over this deck (request-bandgap-pdk-r-trip-slow.json) is the gate-2
+* trip request at this edge: its falling-crossing search starts at the 200 us
+* peak and its transient runs to the 400 us return to zero. Original header
+* follows, its 20 us being this deck's 200 us.
+*
+""" + _PDK_R_HEADER
+_PDK_R_RESPONSE_HEADER = """\
+* uvlo-reference-study (issue #1202): copy of body-bandgap-response.spice;
+* ONLY the DUT .include differs (the PDK-resistor candidate
+* ../uvlo_bandgap_ref_pdk_r.spice). Original header follows.
+*
+"""
 
 # Installed sm141064.ngspice, .lib fets_mm: par_vth [V um], par_k [um],
 # par_l / par_w [um]. All candidate instances have par=1 and nf=1.
@@ -479,6 +554,74 @@ class Probe:
     parameter: str
     step: float
     sigma: Optional[float] = None
+
+
+@dataclass(frozen=True)
+class VariantDeck:
+    """One trip or response body rendered from a source deck: the ``source``
+    deck it shares its text with, the ``header`` it keeps, and the
+    ``(committed, variant)`` pairs of cards ``replaced`` in that shared text
+    -- each committed card exactly once, or the deck is not the
+    single-change comparison the study documents."""
+
+    source: Path
+    header: str
+    replaced: tuple
+
+
+VARIANT_DECKS = {
+    "body-trip.spice": VariantDeck(
+        BANDGAP_TRIP_DECK, _STACKED_HEADER, ((IDEAL_DUT_INCLUDE, STACKED_INCLUDE),)
+    ),
+    PDK_R_TRIP_DECK: VariantDeck(
+        BANDGAP_TRIP_DECK, _PDK_R_HEADER, ((IDEAL_DUT_INCLUDE, PDK_R_INCLUDE),)
+    ),
+    "body-bandgap-pdk-r-bigpair-trip.spice": VariantDeck(
+        BANDGAP_TRIP_DECK, _BIGPAIR_HEADER, ((IDEAL_DUT_INCLUDE, BIGPAIR_INCLUDE),)
+    ),
+    "body-bandgap-pdk-r-trip-slow.spice": VariantDeck(
+        BANDGAP_TRIP_DECK,
+        _SLOW_HEADER,
+        ((IDEAL_DUT_INCLUDE, PDK_R_INCLUDE), (HARNESS_RAMP, SLOW_RAMP)),
+    ),
+    "body-bandgap-pdk-r-response.spice": VariantDeck(
+        BANDGAP_RESPONSE_DECK,
+        _PDK_R_RESPONSE_HEADER,
+        ((IDEAL_DUT_INCLUDE, PDK_R_INCLUDE),),
+    ),
+}
+
+
+def _shared_deck(source):
+    """``source``'s text from the original header on: the study's own header
+    ends at the deck's first bare ``*`` line, and what follows it -- the
+    sign-off deck the study copied, its comments, the options, the load and
+    the stimulus -- is what every variant of the deck shares."""
+    lines = source.read_text().split("\n")
+    if "*" not in lines:
+        raise ValueError(f"{source.name}: no bare * after the study's header")
+    return "\n".join(lines[lines.index("*") + 1 :])
+
+
+def render_deck(name):
+    """The variant body ``name``, a key of ``VARIANT_DECKS``: its source
+    deck's shared text under its own header, each documented card replaced
+    where it occurred -- exactly once in the source, or the source no longer
+    carries the card the comparison is defined against and generation
+    stops."""
+    deck = VARIANT_DECKS[name]
+    text = _shared_deck(deck.source)
+    for committed, variant in deck.replaced:
+        if text.count(committed) != 1:
+            raise ValueError(f"expected one {committed} in {deck.source.name}")
+        text = text.replace(committed, variant)
+    return deck.header + text
+
+
+def variant_decks():
+    """Every variant body, by file name -- all rendered before any is
+    written, so a source deck short of a documented card writes nothing."""
+    return {name: render_deck(name) for name in VARIANT_DECKS}
 
 
 def mismatch_probes():
@@ -535,10 +678,13 @@ def mismatch_probes():
                 line += f" s='1/(1+{delta})' r_l='r_length-2*r_dl' r_n='s*r_l/r_w'"
         body.append(line)
 
-    source = BUDGET_HARNESS.read_text()
-    include = f'.include "../{BUDGET_CANDIDATE.name}"'
+    # The instrumented deck is the PDK-resistor trip body with its DUT
+    # inlined: the same text the generator writes to PDK_R_TRIP_DECK, so the
+    # standalone trip_budget.py replay needs only the source deck.
+    source = render_deck(PDK_R_TRIP_DECK)
+    include = PDK_R_INCLUDE
     if source.count(include) != 1:
-        raise ValueError(f"expected one {include} in {BUDGET_HARNESS.name}")
+        raise ValueError(f"expected one {include} in {PDK_R_TRIP_DECK}")
     circuit = [line for line in source.splitlines() if not line.startswith("*")]
     deck = "\n".join(circuit).replace(include, "\n".join(body)).lstrip()
     return probes, deck + "\n"
@@ -584,14 +730,49 @@ def _startup_request_name(body):
     ``main()`` passes the completed request's own ``netlist`` -- the field
     that tells klt which deck to run -- here, so a request cannot keep a
     name its deck does not give it. The trip requests are named in
-    ``main()`` instead because the mc0 control shares the #555 candidate's
-    deck, and the device-budget and mirror requests share another.
+    ``main()`` instead because each mc0 control shares its candidate's deck
+    and the device-budget and mirror requests share an instrumented deck.
     """
     case = body.removeprefix("body-").removesuffix(".spice")
     return f"request-{case}.json"
 
 
+# The 1k-flavour candidate's startup grid (issue #1234): the committed
+# twelve stimuli over the PDK-resistor candidate drawn in the high-sheet
+# flavour the installed gf180mcuD build has (the committed grid's DUT is the
+# ideal-resistor candidate). The infix sits between ``startup-`` and the
+# stimulus in each deck's case name, and the DUT the deck includes -- the
+# candidate, or its MKICK-deleted copy for the control -- is the deck's own.
+STARTUP_1K_INFIX = "pdk-r-1k"
+
+
+def over_1k_candidate(reqs):
+    """The 1k-flavour twin of every startup request in ``reqs``: the same
+    request over the deck whose case name carries ``STARTUP_1K_INFIX``.
+
+    One transformation of the committed grid, so each 1k member is its
+    ideal-resistor twin with the deck swapped -- the stimulus, grid, rows,
+    limits and initial condition are the twin's and cannot drift from them
+    (issue #1234: what changes is the two resistors, nothing else). The
+    requests that are not startup requests are skipped; the result is keyed
+    by ``_startup_request_name`` like the committed grid.
+    """
+    twins = {}
+    for req in reqs.values():
+        case = req["netlist"].removeprefix("body-startup-")
+        if case == req["netlist"]:
+            continue
+        twin = {**req, "netlist": f"body-startup-{STARTUP_1K_INFIX}-{case}"}
+        twins[_startup_request_name(twin["netlist"])] = twin
+    return twins
+
+
 def main():
+    # The variant trip and response bodies (issue #1273), rendered whole
+    # before the first write: a source deck without a documented card stops
+    # the run with nothing written.
+    for name, text in variant_decks().items():
+        (HERE / name).write_text(text)
     # One startup request per deck (issue #1034), each case naming its deck
     # once and written to the file _startup_request_name() makes of the
     # request's own ``netlist`` -- the field that tells klt which deck to
@@ -638,13 +819,14 @@ def main():
             process=["tt"], temps=[27.0],
         ),
     ]
-    # The studies' trip requests (issues #412 / #457 / #555 / #1201): the
-    # sign-off trip request over each candidate's body, byte-identical but
-    # for the netlist; the mc0 determinism control on the #555 one, which
-    # shares that candidate's deck -- so these are named here (issue #1034),
-    # not after their decks -- and the slow-ramp grid on the #555 candidate's
-    # own slow deck, the same request at the 200 us edge.
+    # Apply the sign-off trip request to each candidate body (#412, #457,
+    # #555, #1183). Each mc0 control uses its candidate's deck, so the
+    # requests have explicit names. The #1201 deck has a 200 us ramp edge.
+    # The 1k-flavour candidate (#1234) has the PDK-resistor candidate's two
+    # decks -- the graded 20 us ramp and the 200 us one -- with its own DUT.
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
+    bigpair_trip_deck = "body-bandgap-pdk-r-bigpair-trip.spice"
+    pdk_r_1k_trip_deck = "body-bandgap-pdk-r-1k-trip.spice"
     budget, mirror = budget_requests()
     trips = {
         "request-bandgap-pdk-r-budget.json": budget,
@@ -653,8 +835,14 @@ def main():
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
         "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
         "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
+        "request-bandgap-pdk-r-bigpair-trip.json": trip(bigpair_trip_deck),
+        "request-bandgap-pdk-r-bigpair-trip-mc0.json": trip_mc0(bigpair_trip_deck),
         "request-bandgap-pdk-r-trip-slow.json": trip(
             "body-bandgap-pdk-r-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
+        ),
+        "request-bandgap-pdk-r-1k-trip.json": trip(pdk_r_1k_trip_deck),
+        "request-bandgap-pdk-r-1k-trip-slow.json": trip(
+            "body-bandgap-pdk-r-1k-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
         ),
     }
     # The lockout response-time request over each Vbe/dVbe candidate (issue
@@ -671,6 +859,9 @@ def main():
         _startup_request_name(req["netlist"]): req
         for req in startup
     }
+    # The same twelve over the 1k-flavour candidate (#1234), each its
+    # twin's with the deck swapped.
+    reqs.update(over_1k_candidate(reqs))
     reqs.update(trips)
     reqs.update(responses)
     for name, req in reqs.items():

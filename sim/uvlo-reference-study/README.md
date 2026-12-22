@@ -13,6 +13,7 @@ Two candidates have been measured, both against the DR-0018 baseline:
 | `Vbe`/`dVbe` core | #457 (this study) | substrate PNPs `pnp_05p00x05p00`: junction `Vbe` + PTAT `dVbe` | **positive** — 15 of 15 corners, falling-trip spread 91 mV |
 | same, adoption gates 3 + 4 | #556 (this study) | — | **gate 3 satisfied** (startup grid 165/165 units pass, `MKICK`-deleted control detected as failing); **gate 4 costed** (the 50 MOhm `Rfb` dominates; high-sheet flavour proposal below) |
 | same, lockout response time | #1202 (this study, record 0030) | — | ideal-resistor candidate **passes 15 of 15** (58-161 ns against the ratified 500 ns); PDK-resistor variant **fails the three `ss` corners** (547-560 ns) — the divider tap sets the delay; recorded as a condition on adoption |
+| same, loop-amplifier input-pair area | #1183 (study 4) | — | **negative** — input pair enlarged 25x in area: per-corner trip sigma falls about 2 %, all 15 corners still fail both 3-sigma windows; paired draws differ by 71.5-76.4 mV (falling trip, per corner) |
 
 Read the two sections below in that order; the second is the follow-up record
 0023's Consequences section asks for ("a reference with weaker
@@ -23,6 +24,7 @@ process/temperature dependence").
 | `uvlo_stacked_ref.spice` | #412 candidate. Flat fragment like `design/netlist/uvlo.spice`. |
 | `uvlo_bandgap_ref.spice` | #457 candidate. Same shape; `Vbe`/`dVbe` reference. |
 | `uvlo_bandgap_ref_pdk_r.spice` | #555 variant of the #457 candidate: every ideal `R` replaced by a PDK poly-resistor device (DR-0024 gate 2). |
+| `uvlo_bandgap_ref_pdk_r_bigpair.spice` | #1183 variant of the #555 PDK-resistor candidate: the loop amplifier's input pair enlarged from 10u x 2u to 50u x 10u per device, nothing else changed. |
 | `uvlo_bandgap_ref_nokick.spice` | #556 gate-3 negative control: the #457 candidate with exactly `XMKICK` deleted. |
 | `klt/request-trip.json`, `klt/body-trip.spice` | #412 trip request/body. |
 | `klt/request-bandgap-trip.json`, `klt/body-bandgap-trip.spice` | #457 trip request/body. Copies of the #412 pair; only the `netlist` key and the DUT `.include` differ. |
@@ -32,7 +34,9 @@ process/temperature dependence").
 | `klt/request-bandgap-pdk-r-response.json`, `klt/body-bandgap-pdk-r-response.spice` | #1202 response request/body for the #555 PDK-resistor variant. Same as the pair above; only the `netlist` key and the DUT `.include` differ. |
 | `klt/campaign-bandgap-pdk-r.json` | #555 gate-1 `klt yield-campaign` spec (seeded mismatch campaign + negative control). |
 | `klt/request-bandgap-pdk-r-trip-mc0.json` | #555 determinism-control request (`mismatch_scale: 0`). |
-| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_uvlo.py` (the issue #441 pattern — no third copy of the scaffolding; since #750 the UVLO corner envelope both generators build on, imported directly), and since #624 the four trip requests above too (plus, since #1201, the slow-ramp grid at a 200 µs edge) — each one that module's `trip()` over the candidate's body, the same builder `uvlo-trip-verification/klt/gen_requests.py` emits its own `request-trip.json` with, imported rather than re-typed or loaded by path; the #1214 device-budget and mirror requests share an instrumented trip body; and since #1202 the two response requests, each that module's `response()` (the builder the sign-off `request-response.json` is emitted with) plus the appended rows. The self-test in `sim/test_gen_requests.py` pins all twenty-one requests byte-for-byte. |
+| `klt/request-bandgap-pdk-r-bigpair-trip.json`, `klt/request-bandgap-pdk-r-bigpair-trip-mc0.json`, `klt/body-bandgap-pdk-r-bigpair-trip.spice` | #1183 trip request, determinism control and body. The #555 requests and body; only the `netlist` key and the DUT `.include` differ. |
+| `klt/campaign-bandgap-pdk-r-bigpair.json` | #1183 `klt yield-campaign` spec. The #555 campaign spec; only the `netlist` key differs (same draws, seeds, limits and negative control). |
+| `klt/gen_startup_requests.py` | Generates 23 requests using `sim/harness/klt_uvlo.py`: twelve #556 startup cases, four earlier trip requests, the #1201 slow-ramp grid, two #1183 enlarged-pair trip requests, the #1214 device-budget and mirror diagnostics, and two #1202 response requests. The trip and response cases use the same builders as sign-off. The response cases append the study measurements. It also renders five of the bodies above — `body-trip.spice`, `body-bandgap-pdk-r-trip.spice`, `body-bandgap-pdk-r-trip-slow.spice`, `body-bandgap-pdk-r-bigpair-trip.spice` and `body-bandgap-pdk-r-response.spice` — from the #457 pair's shared text, each under its own header with the one documented card substituted; the #457 pair's two decks are the hand-kept sources. `sim/test_gen_requests.py` checks all 23 requests and those bodies byte-for-byte. |
 | `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). |
 | `klt/design.ngspice` | DR-0018 PDK globals, shared unchanged by all four studies. |
 | `envelopes/20261106-453297f-klt-sim-uvlo-stacked-ref-trip.json` | #412 committed `klt sim` report (batch backend, 3 shards). |
@@ -47,6 +51,11 @@ process/temperature dependence").
 | `envelopes/20261221-59d082a-klt-sim-uvlo-baseline-response-control.json` | #1202 control: the sign-off `request-response.json` re-run on the present UVLO (batch backend, 3 shards). |
 | `envelopes/20261221-59d082a-klt-sim-uvlo-bandgap-response.json` | #1202 committed `klt sim` report, #457 candidate (batch backend, 3 shards). |
 | `envelopes/20261221-59d082a-klt-sim-uvlo-bandgap-pdk-r-response.json` | #1202 committed `klt sim` report, #555 PDK-resistor variant (batch backend, 3 shards; one shard's exit 3 is the graded FAIL of the `ss` corners). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip.json` | #1183 nominal trip sweep of the enlarged-pair variant (batch backend, 3 shards). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip-mc0.json` | #1183 determinism-control `klt sim` MC report (`mismatch_scale: 0`). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc.json` | #1183 seeded mismatch campaign `klt sim` report (batch backend, 4 shards; 15,000 samples on study 3's seeds). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc-control.json` | #1183 known-bad control campaign `klt sim` report (`mismatch_scale: 2.5`). |
+| `envelopes/20261221-bbe0897-klt-yield-uvlo-bandgap-pdk-r-bigpair-mc.json` | #1183 `klt yield` report over the nominal + control campaigns. |
 
 Both requests carry the same ramp (`tran 10n 40u`, a 0 -> 6 V -> 0 V triangle at
 20 us per edge), the same 5 process x 3 temperature points, and the same
@@ -573,6 +582,13 @@ resistor value shifts `Vbe` only logarithmically, the load-bearing ratios
 track in one device flavor, and the trip windows keep 15/15 with the `res_*`
 spread live. Gate 2 is satisfied.
 
+**Flavour caveat (2026-12-22, issue #1234).** This table's `Rdet` and `Rfb`
+are `ppolyf_u_2k_6p0`, a model the installed gf180mcuD build cannot make.
+Drawn in the build's 1 kOhm/sq flavour at the same ohms, the same candidate
+passes **9 of 15** on this 20 us ramp and 15 of 15 at 200 us; see [The
+buildable 1k high-sheet flavour](#the-buildable-1k-high-sheet-flavour-issue-1234)
+below. The rows above stand as recorded.
+
 ## Gate 1: local-mismatch Monte Carlo (`klt yield-campaign`, batch backend)
 
 Campaign spec `klt/campaign-bandgap-pdk-r.json`: a `klt sim` request over the
@@ -1065,6 +1081,14 @@ the fail-safe default 0024 suggests (hold `lockout` high until the core is
 confirmed alive) if `MKICK` reliability cannot be argued at layout time;
 that hardening is not required by the measured grid and is not proposed here.
 
+**DUT caveat (2026-12-22, issue #1234).** Every member of this grid includes
+the ideal-resistor candidate `uvlo_bandgap_ref.spice`; no PDK-resistor
+flavour is in it. Run on the PDK-resistor candidate drawn in the high-sheet
+flavour gf180mcuD builds, the same twelve requests give 161 pass, 0 fail and
+**4 error** of 165 — the 20 us ramp member, where `lockout` never asserts —
+with the control still failing; see [The buildable 1k high-sheet
+flavour](#the-buildable-1k-high-sheet-flavour-issue-1234) below.
+
 ---
 
 # Gate 4: layout cost (issue #556)
@@ -1244,7 +1268,7 @@ grid has not been re-run with `Rfb` and `Rdet` drawn as the 1k device
 
 ```bash
 cd sim/uvlo-reference-study/klt
-python3 gen_startup_requests.py        # regenerates the twelve startup, seven trip and two response requests
+python3 gen_startup_requests.py        # regenerates the twelve startup, nine trip and two response requests
 klt sim --backend batch --wait-for-capacity 600 --max-in-flight 4 \
   --batch-set request-startup-ramp-slow.json request-startup-ramp-harness.json \
   request-startup-ramp-fast.json request-startup-ramp-vfast.json \
@@ -1507,6 +1531,306 @@ records), on two `c6i.4xlarge` spot shards: `klt-sim-2e80886c47dc` for the
 `netlist_sha256 a2289790…`; the 20 us member ran the gate-2 deck
 (`7825c440…`, the committed envelope's own hash) unchanged.
 
+# The buildable 1k high-sheet flavour (issue #1234)
+
+Every PDK-resistor measurement above draws `Rdet` and `Rfb` in
+`ppolyf_u_2k_6p0`. The installed gf180mcuD build has only the 1 kOhm/sq
+high-sheet option: its LVS runner binds every named variant to
+`poly_res=1k`, and its magic tech and netgen setup define `ppolyf_u_1k(_6p0)`
+and no 2k device. The ngspice library ships the 2k model regardless, so the
+candidate simulates but cannot be fabricated or pass LVS here — the trap
+decision record 0014 recorded for the MiM capacitor. This section
+re-measures the candidate with the flavour the build has, at the same
+nominal resistance, on the same grids, requests and ratified windows.
+Nothing is resized: a failing row is recorded as failing, and what to do
+about it is a design decision this section does not make.
+
+## Variant
+
+`uvlo_bandgap_ref_pdk_r_1k.spice`: `uvlo_bandgap_ref_pdk_r.spice` with TWO
+element lines changed — `XRdet` and `XRfb`, `ppolyf_u_2k_6p0` to
+`ppolyf_u_1k_6p0` at re-solved `r_length` — and nothing below the header.
+Lengths are solved at 27 C / `res_typical` for the same 20 MOhm and 50 MOhm
+(`r_length` 19444.153u and 48610.635u at `r_width` 1u; a local `.op` probe
+reads 20.0000003 and 50.0000004 MOhm, and reproduces the 2k file's own
+20 / 50 MOhm beside them). The decks are the 2k candidate's with the DUT
+include swapped: `klt/body-bandgap-pdk-r-1k-trip.spice` (20 us),
+`klt/body-bandgap-pdk-r-1k-trip-slow.spice` (200 us) and the twelve
+`klt/body-startup-pdk-r-1k-*.spice`. The requests are generator output:
+`trip()` at the two edges, and `over_1k_candidate()` — each committed
+startup request with its deck swapped, so the 1k startup grid is the
+committed gate-3 grid to the letter. `uvlo_bandgap_ref_pdk_r_1k_nokick.spice`
+is the variant with `XMKICK` deleted, the negative control's DUT.
+
+**One `klt` capability gap, filed.** `klt sim --dry-run` reports the 2k
+candidate's request `valid`, and every committed 2k envelope carries an
+empty `diagnostics`: nothing says the netlist instantiates a model the
+resolved variant's process options exclude. Filed generically as
+klayout-tools #10314.
+
+What the flavour change carries, at the same ohms: twice the squares (19.4k
+and 48.6k um2 of 1u poly against 9.6k / 24.0k), twice the modelled `fox_sub`
+parasitic on the divider tap and the startup node (about 4.2 pF on `Rfb`,
+1.7 pF on `Rdet`, against 2.1 / 0.81 pF), and a smaller temperature
+coefficient (`r_temp` 1.0716 / 0.9981 / 0.9312 at -40 / 27 / 125 C against
+1.1244 / 0.9967 / 0.8705). These runs include all three and separate none.
+
+**One correction to the issue's premise.** The committed gate-3 grid's DUT
+is the ideal-resistor candidate `uvlo_bandgap_ref.spice`, not the 2k device:
+every `klt/body-startup-*.spice` includes it. So no PDK-resistor flavour had
+a startup grid before this section, and the 1k startup numbers below are
+compared with the committed ideal-R grid, which is the only committed one.
+A 2k startup grid would separate the PDK-device effect from the flavour's
+doubling of the capacitance; it was not run.
+
+## Result: trips on the graded 20 us ramp (15 corners)
+
+`envelopes/20261222-923cfe7-klt-sim-uvlo-bandgap-pdk-r-1k-trip-ramp-rates.json`
+(batch backend, 2 jobs: the 20 us member `state=failed exit 3` — its graded
+FAIL — and the 200 us member `done`/exit 0). **The 1k flavour fails 6 of 15
+corners on the graded ramp, all on the rising trip; the falling trip passes
+15 of 15.** The 2k rows are the committed gate-2 envelope's
+(`20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-trip.json`).
+
+| Corner | 2k falling (V) | 1k falling (V) | To 3.3 V | To 3.9 V | 2k rising (V) | 1k rising (V) | To 4.2 V | To 4.50 V rail | 1k hysteresis (V) | 1k status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.487 | 3.3887 | 0.089 | 0.511 | 4.006 | **4.1842** | +0.016 | +0.316 | 0.795 | pass |
+| `tt/27C` | 3.489 | 3.3929 | 0.093 | 0.507 | 4.012 | **4.0530** | +0.147 | +0.447 | 0.660 | pass |
+| `tt/125C` | 3.478 | 3.3860 | 0.086 | 0.514 | 4.014 | **1.485** (a) | — | — | — (a) | **fail** |
+| `ff/-40C` | 3.506 | 3.4266 | 0.127 | 0.473 | 3.933 | **4.0131** | +0.187 | +0.487 | 0.587 | pass |
+| `ff/27C` | 3.506 | 3.4291 | 0.129 | 0.471 | 3.939 | **4.0145** | +0.186 | +0.486 | 0.585 | pass |
+| `ff/125C` | 3.495 | 3.4215 | 0.122 | 0.478 | 3.936 | **4.0093** | +0.191 | +0.491 | 0.588 | pass |
+| `ss/-40C` | 3.477 | 3.3582 | 0.058 | 0.542 | 4.137 | **4.6234** | -0.423 | -0.123 | 1.265 | **fail** |
+| `ss/27C` | 3.484 | 3.3682 | 0.068 | 0.532 | 4.111 | **1.480** (a) | — | — | — (a) | **fail** |
+| `ss/125C` | 3.480 | 3.3679 | 0.068 | 0.532 | 4.102 | **1.477** (a) | — | — | — (a) | **fail** |
+| `fs/-40C` | 3.481 | 3.3824 | 0.082 | 0.518 | 3.988 | **4.1234** | +0.077 | +0.377 | 0.741 | pass |
+| `fs/27C` | 3.481 | 3.3856 | 0.086 | 0.514 | 3.995 | **4.0695** | +0.130 | +0.430 | 0.684 | pass |
+| `fs/125C` | 3.471 | 3.3782 | 0.078 | 0.522 | 3.996 | **3.9847** | +0.215 | +0.515 | 0.606 | pass |
+| `sf/-40C` | 3.494 | 3.3955 | 0.095 | 0.505 | 4.028 | **4.2648** | -0.065 | +0.235 | 0.869 | **fail** |
+| `sf/27C` | 3.497 | 3.4011 | 0.101 | 0.499 | 4.032 | **4.0013** | +0.199 | +0.499 | 0.600 | pass |
+| `sf/125C` | 3.488 | 3.3954 | 0.095 | 0.505 | 4.035 | **1.487** (a) | — | — | — (a) | **fail** |
+
+(a) Not a release level. `rising_trip_v` is the first falling crossing of
+`lockout` through 1.5 V anywhere on the 0 -> 6 -> 0 V triangle. At these four
+corners `lockout` never rises through 1.5 V while the rail comes up (the
+20 us startup member below runs the same rising edge and reports no crossing
+at all), so the crossing the row finds is on the power-down, after the 20 us
+peak. A local single-corner replay of this deck at `tt/125C` (one ngspice
+run, not fleet evidence) puts it at 35.05 us with the rail at 1.4848 V, and
+`lockout` no higher than 0.20 V on the rising edge. The rows still fail the
+rising-trip check. The startup grid grades the condition.
+
+Counts against the ratified windows (3.3-3.9 V falling, 3.6-4.2 V rising,
+unchanged):
+
+- Falling in window: **15 of 15**, 3.358-3.429 V. The 1k falling trip sits
+  0.073-0.119 V below the 2k one at every corner and its spread widens from
+  35 to 71 mV; the smallest margin is 0.058 V to the 3.3 V floor (`ss/-40C`).
+- Rising in window: **9 of 15**. Two corners release late: `ss/-40C` at
+  **4.623 V**, 0.423 V above the 4.2 V ceiling and **0.123 V above the
+  4.50 V low-line rail**, and `sf/-40C` at 4.265 V, 0.065 V above the
+  ceiling. These are crossings on a ramp to 6 V: the -0.123 V margin does not
+  show that a rail held at 4.50 V stays locked out. A local single-corner
+  probe (one ngspice run, not fleet evidence; the 20 us startup deck at
+  `ss/-40C` with the supply changed to `pwl(0 0 15u 4.5 60u 4.5)`, the same
+  0.3 V/us slew) has `lockout` assert at 14.794 us and release at 15.428 us,
+  during the hold, with `OUT` at 4.4996 V at 59 us. Four corners do not
+  assert on the rising edge (a). 0 error.
+- Where both trips are valid, hysteresis is 0.585-1.265 V (2k:
+  0.428-0.661 V).
+
+The three scratch points in the issue reproduce to the printed digit:
+`tt/27C` 3.3929 / 4.0530 V, `ss/-40C` 3.3582 / 4.6234 V on the 20 us ramp,
+and `ss/-40C` 3.6811 / 3.8652 V on the 200 us one.
+
+## Result: trips on the 200 us ramp (15 corners)
+
+Same envelope, second member. **15 of 15 corners pass both windows** on
+the 200 us ramp, and the two flavours agree within 14 mV on every trip.
+
+| Corner | 2k falling (V) | 1k falling (V) | Difference (V) | To 3.3 V | To 3.9 V | 2k rising (V) | 1k rising (V) | Difference (V) | To 3.6 V | To 4.2 V | To 4.50 V rail | 2k width (V) | 1k width (V) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.675 | 3.6635 | -0.0118 | 0.363 | 0.237 | 3.807 | 3.8179 | +0.0108 | 0.218 | 0.382 | 0.682 | 0.132 | 0.154 |
+| `tt/27C` | 3.680 | 3.6700 | -0.0096 | 0.370 | 0.230 | 3.817 | 3.8269 | +0.0097 | 0.227 | 0.373 | 0.673 | 0.138 | 0.157 |
+| `tt/125C` | 3.673 | 3.6669 | -0.0063 | 0.367 | 0.233 | 3.818 | 3.8264 | +0.0082 | 0.226 | 0.374 | 0.674 | 0.145 | 0.159 |
+| `ff/-40C` | 3.662 | 3.6526 | -0.0099 | 0.353 | 0.247 | 3.774 | 3.7834 | +0.0089 | 0.183 | 0.417 | 0.717 | 0.112 | 0.131 |
+| `ff/27C` | 3.663 | 3.6553 | -0.0078 | 0.355 | 0.245 | 3.780 | 3.7884 | +0.0080 | 0.188 | 0.412 | 0.712 | 0.117 | 0.133 |
+| `ff/125C` | 3.651 | 3.6468 | -0.0047 | 0.347 | 0.253 | 3.776 | 3.7829 | +0.0066 | 0.183 | 0.417 | 0.717 | 0.125 | 0.136 |
+| `ss/-40C` | 3.695 | 3.6811 | -0.0138 | 0.381 | 0.219 | 3.853 | 3.8653 | +0.0127 | 0.265 | 0.335 | 0.635 | 0.158 | 0.184 |
+| `ss/27C` | 3.706 | 3.6943 | -0.0115 | 0.394 | 0.206 | 3.870 | 3.8815 | +0.0116 | 0.282 | 0.318 | 0.618 | 0.164 | 0.187 |
+| `ss/125C` | 3.708 | 3.7002 | -0.0081 | 0.400 | 0.200 | 3.881 | 3.8908 | +0.0100 | 0.291 | 0.309 | 0.609 | 0.172 | 0.191 |
+| `fs/-40C` | 3.671 | 3.6590 | -0.0118 | 0.359 | 0.241 | 3.801 | 3.8118 | +0.0107 | 0.212 | 0.388 | 0.688 | 0.130 | 0.153 |
+| `fs/27C` | 3.675 | 3.6649 | -0.0097 | 0.365 | 0.235 | 3.810 | 3.8198 | +0.0096 | 0.220 | 0.380 | 0.680 | 0.136 | 0.155 |
+| `fs/125C` | 3.667 | 3.6601 | -0.0065 | 0.360 | 0.240 | 3.810 | 3.8181 | +0.0081 | 0.218 | 0.382 | 0.682 | 0.143 | 0.158 |
+| `sf/-40C` | 3.680 | 3.6687 | -0.0118 | 0.369 | 0.231 | 3.815 | 3.8256 | +0.0109 | 0.226 | 0.374 | 0.674 | 0.134 | 0.157 |
+| `sf/27C` | 3.686 | 3.6763 | -0.0096 | 0.376 | 0.224 | 3.826 | 3.8360 | +0.0098 | 0.236 | 0.364 | 0.664 | 0.140 | 0.160 |
+| `sf/125C` | 3.681 | 3.6750 | -0.0063 | 0.375 | 0.225 | 3.829 | 3.8373 | +0.0084 | 0.237 | 0.363 | 0.663 | 0.148 | 0.162 |
+
+- Falling 3.647-3.700 V, rising 3.783-3.891 V, 0 fail, 0 error. The 1k
+  flavour sits 5-14 mV lower on the falling trip and 7-13 mV higher on the
+  rising one, so its width is 11-26 mV wider (0.131-0.191 V against
+  0.112-0.172 V) at a midpoint within 1 mV of the 2k one.
+- Smallest margin to a window edge: 0.200 V (`ss/125C`, to the 3.9 V
+  ceiling) falling and 0.183 V (`ff/-40C`, to the 3.6 V floor) rising, against
+  the 2k grid's 0.192 and 0.174 V. Margin to the 4.50 V rail 0.609-0.717 V.
+
+So the static placement is, as the issue put it, barely moved by the
+flavour: on the 200 us ramp every corner releases below 4.50 V. What the 1k
+flavour loses is on the 20 us ramp, and the startup grid says what that is.
+
+## Result: the startup grid on the 1k flavour
+
+`envelopes/20261222-923cfe7-klt-sim-uvlo-bandgap-pdk-r-1k-startup.json` over
+the twelve member reports in
+`envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/` (batch backend,
+12 jobs, each submitted once). **Of the 165 `MKICK`-present units, 161 pass,
+0 fail and 4 error; the negative control fails its three graded checks as
+designed.** The 4 errors are the 20 us ramp member's, and they are a
+release below the floor, not a tool fault.
+
+**The 20 us power-on ramp (`ramp-harness`)** — the trip grids' own rate:
+
+| Corner | 200 us release: ideal-R | 200 us release: 1k | 200 us assert: ideal-R | 200 us assert: 1k | 20 us release: ideal-R | 20 us release: 1k | 20 us assert: ideal-R | 20 us assert: 1k | 1 ns `t_alive`: ideal-R | 1 ns `t_alive`: 1k |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.799 | 3.818 | 1.501 | 1.501 | 3.897 | 4.1842 | 1.511 | 3.799 | 0.62 us | 4.22 us |
+| `tt/27C` | 3.805 | 3.827 | 1.501 | 1.501 | 3.905 | 4.0530 | 1.513 | 3.589 | 0.68 us | 3.85 us |
+| `tt/125C` | 3.801 | 3.826 | 1.502 | 1.502 | 3.903 | **error** | 1.516 | **error** | 0.71 us | 4.04 us |
+| `ff/-40C` | 3.758 | 3.783 | 1.501 | 1.501 | 3.848 | 4.0131 | 1.507 | 3.141 | 13.34 us | 3.08 us |
+| `ff/27C` | 3.756 | 3.788 | 1.501 | 1.501 | 3.848 | 4.0145 | 1.509 | 2.935 | 2.24 us | 2.86 us |
+| `ff/125C` | 3.741 | 3.783 | 1.501 | 1.501 | 3.834 | 4.0093 | 1.511 | 2.930 | 1.23 us | 3.59 us |
+| `ss/-40C` | 3.849 | 3.865 | 1.502 | 1.669 | 3.956 | 4.6234 | 1.548 | 4.438 | 0.64 us | 5.56 us |
+| `ss/27C` | 3.866 | 3.882 | 1.502 | 1.561 | 3.975 | **error** | 1.534 | **error** | 0.65 us | 5.07 us |
+| `ss/125C` | 3.877 | 3.891 | 1.502 | 1.502 | 3.988 | **error** | 1.526 | **error** | 0.70 us | 4.60 us |
+| `fs/-40C` | 3.793 | 3.812 | 1.501 | 1.501 | 3.882 | 4.1234 | 1.514 | 3.594 | 0.66 us | 3.88 us |
+| `fs/27C` | 3.799 | 3.820 | 1.502 | 1.502 | 3.890 | 4.0695 | 1.517 | 3.381 | 1.16 us | 3.56 us |
+| `fs/125C` | 3.794 | 3.818 | 1.613 | 1.502 | 3.887 | 3.9847 | 1.520 | 3.607 | 0.81 us | 4.21 us |
+| `sf/-40C` | 3.806 | 3.826 | 1.501 | 1.527 | 3.914 | 4.2648 | 1.509 | 3.981 | 0.62 us | 4.54 us |
+| `sf/27C` | 3.814 | 3.836 | 1.501 | 1.501 | 3.924 | 4.0013 | 1.511 | 3.778 | 0.64 us | 4.13 us |
+| `sf/125C` | 3.811 | 3.837 | 1.501 | 1.501 | 3.923 | **error** | 1.513 | **error** | 0.69 us | 4.04 us |
+
+The ideal-R columns are the committed gate-3 envelope
+(`20261121-0160c0d-klt-sim-uvlo-bandgap-startup.json`); both grids carry
+the same requests but for the deck.
+
+- **At 200 us the 1k flavour behaves like the committed grid.** 15 of 15
+  pass; release 3.783-3.891 V, the 200 us rising trips to the digit;
+  assert 1.501-1.669 V (committed: 1.501-1.613 V), so the pre-assert
+  interval ends far below the window as before.
+- **At 20 us `lockout` asserts late.** At the 11 corners that produce a
+  crossing, `assert_v` is **2.930-4.438 V** against the committed grid's
+  1.507-1.548 V, and the output reads released from the pre-assert level up
+  to that point. At **eight** of them the assertion is above 3.3 V, so that
+  interval spans the floor. At the other **three**, all `ff`, it ends below
+  the floor: 3.141 V (-40 C), 2.935 V (27 C) and 2.930 V (125 C). A local
+  single-corner replay at `ff/27C` (one ngspice run, not fleet evidence)
+  reads `lockout` 3.296 V and `OUT` -10.4 uV as the rising rail passes 3.3 V.
+  The release that follows is the 20 us rising trip above (3.985-4.623 V),
+  so all 11 pass this member's release grade (>= 3.3 V); two of them, `ss/-40C` and `sf/-40C`, are above the 4.2 V ceiling of the
+  trip window.
+- **At 4 corners `lockout` never rises through 1.5 V at all** — `tt/125C`,
+  `ss/27C`, `ss/125C`, `sf/125C`: both `release_v` and `assert_v` report no
+  value (`out of interval`), which klt records as **error**, not fail. The
+  settled state is correct (core alive, released at 6 V), so the error is
+  the crossing's absence. A single-corner local probe at `tt/125C` (one
+  ngspice run, not fleet evidence) shows the shape: `lockout` reaches only
+  0.20 V at a 1.2 V rail, reads 0 V from a 1.8 V rail to the 6 V park and
+  has `OUT` on the rail, while `nvref` stays below 0.2 V until 12.0 us (a
+  3.6 V rail) and `ndet` climbs through the 20 MOhm at the RC the 1.7 pF
+  parasitic gives it. The other three corners share the signature and were
+  not probed.
+- **The 1 ns cold start is slower and flatter:** `t_alive` 2.86-5.56 us at
+  every corner, against the committed grid's 0.62-13.34 us (its slowest,
+  `ff/-40C` at 13.34 us, starts in 3.08 us here — a difference between the
+  ideal-R DUT and a PDK-device DUT that these runs do not isolate).
+
+**The other ten members pass 150 of 150 units**, with the same readings as
+the committed grid wherever the core is settled:
+
+- Fast ramps (2 us, 200 ns, 1 ns): settled `V(nvref)` 1.2189-1.2344 V and
+  `lockout` low at all 45 units, as committed.
+- Stuck rails 2.0 V and 3.0 V: `lockout` at the rail (min 2.0000 /
+  2.9997 V), `OUT` <= 20.7 uV, core alive — unchanged. 5.0 V: released
+  (`lockout` max 3.1e-8 V), core alive.
+- Brown-out: `OUT` <= 24.1 uV through the 1.5 V hold, re-ramp release
+  3.954-4.145 V (graded >= 3.3 V; committed 3.815-3.967 V), core alive after.
+- Dead-initialised core: **restarts take 7.1-17.5 us at 2.0 V and
+  2.8-6.2 us at 5.0 V, against the committed grid's 0.35-1.01 and
+  0.14-0.55 us** — an order of magnitude, the same `ndet` RC — and then meet
+  the same settled grades at all 15 corners.
+
+**Negative control:** the 1k variant with `XMKICK` deleted, dead-initialised
+at 2.0 V, tt/27 C, through the same checks — **fails all three**:
+`nvref_settled` 0.1157 V (< 1.1), `lockout_min` 2.5e-6 V (< 1.5), `out_max`
+1.9998 V (> 0.5), `t_alive` not reached. The committed checks detect the
+known-bad circuit on this DUT too.
+
+## Reading
+
+- **Gate 2 does not hold for the buildable flavour on the graded ramp.**
+  The committed "15 of 15" was measured on a device this PDK build cannot
+  make; the circuit it can make passes 9 of 15, with the `ss/-40C` release
+  crossing above the 4.50 V low-line rail on that ramp (not evidence of a
+  persistent lockout on a held rail; see the trip results). On the 200 us ramp it passes 15 of 15
+  within 14 mV of the 2k rows, which is the issue's "lag, not placement"
+  finding confirmed on the full grid.
+- **Gate 3 does not hold for the buildable flavour at 20 us either.** On
+  the trip grids' own ramp rate the output is released while the rail is
+  below the 3.3 V floor. Of the 15 corners, eight assert only above 3.3 V,
+  three (`ff`) assert late but below it (2.930-3.141 V), and four never
+  assert on the rising edge.
+  The committed gate-3 criterion's release grade does not see this when a
+  later assert-release pair exists: it finds the first *falling* crossing
+  and passes all 11 of those corners; the reported `assert_v` is what shows
+  it.
+  Whether a release that lasts a few microseconds of a 20 us power-up is the
+  "persisting wrongful release" the plan grades is a question for whoever
+  ratifies, not for this section; the readings are recorded either way.
+- **The mechanism is consistent with the `ndet` RC and is not isolated.**
+  `Rdet`'s modelled capacitance doubles with the flavour, the kicker acts
+  when `ndet` rises, and the delay appears exactly where a ramp outruns that
+  RC (20 us ramps, dead-init restarts) and vanishes where it does not
+  (200 us, settled states). But the committed startup grid's DUT is the
+  ideal-R candidate, so the PDK-device effect and the flavour's doubling
+  are not separated, and no 2k startup grid exists to separate them.
+- **What this does not change.** No ratified text, no trip window, no
+  resistor value. Gate 1 (mismatch) remains the blocker to adoption as
+  record 0025 records it. A later variant should start from the 1k netlist,
+  and its startup must be judged on a ramp rate and with a release grade
+  that see this.
+
+## Reproduce
+
+```bash
+cd sim/uvlo-reference-study/klt
+python3 gen_startup_requests.py   # regenerates the #1234 requests with the rest
+replay_dir=$(mktemp -d)
+klt sim --backend batch --wait-for-capacity 600 --max-in-flight 2 \
+  --batch-set request-bandgap-pdk-r-1k-trip.json request-bandgap-pdk-r-1k-trip-slow.json \
+  -o "$replay_dir/members" --format json > "$replay_dir/trip-ramp-rates.json"
+klt sim --backend batch --wait-for-capacity 600 --max-in-flight 4 \
+  --batch-set request-startup-pdk-r-1k-ramp-slow.json request-startup-pdk-r-1k-ramp-harness.json \
+  request-startup-pdk-r-1k-ramp-fast.json request-startup-pdk-r-1k-ramp-vfast.json \
+  request-startup-pdk-r-1k-ramp-1ns.json request-startup-pdk-r-1k-hold-2v0.json \
+  request-startup-pdk-r-1k-hold-3v0.json request-startup-pdk-r-1k-hold-5v0.json \
+  request-startup-pdk-r-1k-brownout.json request-startup-pdk-r-1k-deadinit-2v0.json \
+  request-startup-pdk-r-1k-deadinit-5v0.json request-startup-pdk-r-1k-deadinit-2v0-nokick.json \
+  -o "$replay_dir/startup" --format json > "$replay_dir/startup.json"
+```
+
+The committed envelopes were produced with klt `0.10.11.dev66+g31b075bdb681`
+against runner `0.10.0` (`runner_compatibility: match`), ngspice `47`, PDK
+`gf180mcuD` / `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`
+(`models_lib_sha256 f6f4a96e…` — the same install the gate-2 and #1201
+envelopes record), on `c7i.4xlarge` spot shards for 13 of the 14 jobs and a
+`c6i.4xlarge` for the 1 ns member (12-88 s each). The 20 us trip deck is
+`netlist_sha256 3e61f002…`, the 200 us one `3d00947b…`, the 20 us startup
+deck `903589be…` and the 200 us startup deck `ee1a4096…`. No local ngspice
+grid was run for the committed evidence: the one local run this section
+cites is the `tt/125C` probe, and the two `.op` checks of the solved
+lengths.
+
+---
+
 # Lockout response time (issue #1202)
 
 Decision record 0001 Decision 5 ratifies a lockout response under 500 ns, from
@@ -1691,7 +2015,7 @@ edit to `sim/harness/README.md`. All sign-off items keep their previous grades.
 
 ```bash
 cd sim/uvlo-reference-study/klt
-python3 gen_startup_requests.py        # regenerates the two response requests with the other sixteen
+python3 gen_startup_requests.py        # regenerates the two response requests with the other twenty-one
 klt sim --backend batch --hosts 3 --portable-paths \
   --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-response.json \
   --format json request-bandgap-response.json
@@ -1725,3 +2049,353 @@ report the requested `ngspice_init` contents but not that ngspice applied
 them); the two candidates' envelopes also carry `dc_homotopy_recovery` info
 diagnostics on 6 and 8 corners (the operating point was found by stepping),
 and the control carries none.
+
+---
+
+# Study 4: loop-amplifier input-pair area (issue #1183)
+
+Study 3 measured a per-corner trip sigma of 0.47-0.57 V on the PDK-resistor
+candidate and decision record 0025 read it as about 15 mV of input-referred
+loop-amplifier offset, to be brought to about 2.8 mV by a "larger input pair,
+or chopping/auto-zero". This study tests the first of those directly: one
+larger, matched input pair, nothing else changed, on the same ramp, model
+sections, limits, draws and seeds as study 3. Evidence only — `design/`,
+`layout/`, `verification/signoff/` and `spec/` are untouched, no ratified
+bound moved, and adoption or a change to the signoff grade would need its own
+decision.
+
+**Result: negative — input-pair area is not the lever.** With the pair's
+drawn area up 25x and its modelled offset sigma down 5.4x, the mismatch-off
+circuit still passes 15 of 15 corners, and under the same 15,000 draws as
+study 3 the per-corner trip sigma falls by about 2 % (falling 0.464-0.519 V
+from 0.471-0.531 V; rising 0.497-0.556 V from 0.501-0.570 V). **All 15
+corners still fail both ratified 3-sigma windows**, the worst rising mean +
+3 sigma is 5.826 V, 1.33 V past the 4.50 V low-line floor, and 33 of 15,000
+draws never release inside the 6 V ramp (30 before). The two campaigns are
+the same draws on two circuits; draw by draw the falling trips differ by
+71.5-76.4 mV (standard deviation, per corner). That difference is measured,
+but it is not split by device here: attributing a share of the trip variance
+to the pair would need the trip sensitivity to stay unchanged across the
+geometry change, which these runs do not test. Which devices carry the
+spread is not measured here; issue #1214 measures it.
+
+## Variant
+
+`uvlo_bandgap_ref_pdk_r_bigpair.spice` is `uvlo_bandgap_ref_pdk_r.spice` with
+exactly two device lines changed — `XMAMP1` and `XMAMP2` — which
+`sim/test_gen_requests.py` holds it to
+(`test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone`):
+
+| | Study 3 (baseline) | This variant |
+|---|---|---|
+| `MAMP1`, `MAMP2` (`nfet_06v0`), W x L per device | 10 um x 2 um | **50 um x 10 um** |
+| W/L | 5 | 5 (kept) |
+| Drawn gate area per device | 20 um2 | 500 um2 (25x) |
+| Drawn gate area, pair | 40 um2 | 1000 um2 — **960 um2 added** |
+| Modelled `sigma(vth)` per device | 1.992 mV | 0.371 mV |
+| Modelled sigma of the pair's `vth` difference | 2.818 mV | 0.525 mV (5.37x lower) |
+| `Rsa`/`Rp`, `R1`/`R2`, every other device | — | unchanged |
+
+The sigma rows are the deck's own formula, not a measurement: `fets_mm` draws
+each `nfet_06v0` threshold from `agauss(0, 0.7071 * par_vth / sqrt((l - par_l)
+* (w - par_w)), 1)` with `par_vth` = 11.55 mV um, `par_l` = 0.4 um, `par_w` =
+-0.5 um, and no current-factor term (`par_k` = 0, DR-0017). The size was
+chosen so the pair's own modelled sigma falls by the ratio record 0025's
+guide asks of the whole input-referred offset (15 mV -> 2.8 mV is 5.36x):
+the most the guide could ask of this pair alone. 50 um x 10 um is inside the
+`nfet_06v0.0` model bin (l 0.7-50 um, w 0.3-100 um), so no bin boundary is
+crossed. The 960 um2 is drawn gate only; diffusion, spacing and any guard
+ring are not estimated. For scale, gate 4 above costs everything in the
+candidate except the two megaohm resistors at about 4.9k um2.
+
+## Nominal trip sweep (15 corners, mismatch off)
+
+`envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip.json`,
+batch backend, 3 shards, all `done`/`exit 0`; `status: pass`, 15 passed, 0
+failed, 0 errored. Study 3's gate-2 values sit beside it:
+
+| Corner | Falling (V) | Rising (V) | Hysteresis (V) | 10u x 2u falling / rising (V) | Status |
+|---|---|---|---|---|---|
+| `tt/-40C` | 3.494 | 3.999 | 0.505 | 3.487 / 4.006 | pass |
+| `tt/27C` | 3.495 | 4.009 | 0.514 | 3.489 / 4.012 | pass |
+| `tt/125C` | 3.485 | 4.012 | 0.527 | 3.478 / 4.014 | pass |
+| `ff/-40C` | 3.508 | 3.933 | 0.425 | 3.506 / 3.933 | pass |
+| `ff/27C` | 3.508 | 3.939 | 0.431 | 3.506 / 3.939 | pass |
+| `ff/125C` | 3.497 | 3.937 | 0.440 | 3.495 / 3.936 | pass |
+| `ss/-40C` | 3.493 | **4.107** | 0.614 | 3.477 / 4.137 | pass |
+| `ss/27C` | 3.499 | 4.099 | 0.600 | 3.484 / 4.111 | pass |
+| `ss/125C` | 3.495 | 4.106 | 0.611 | 3.480 / 4.102 | pass |
+| `fs/-40C` | 3.487 | 3.980 | 0.493 | 3.481 / 3.988 | pass |
+| `fs/27C` | 3.487 | 3.989 | 0.502 | 3.481 / 3.995 | pass |
+| `fs/125C` | 3.476 | 3.991 | 0.515 | 3.471 / 3.996 | pass |
+| `sf/-40C` | 3.502 | 4.021 | 0.519 | 3.494 / 4.028 | pass |
+| `sf/27C` | 3.504 | 4.031 | 0.527 | 3.497 / 4.032 | pass |
+| `sf/125C` | 3.495 | 4.036 | 0.540 | 3.488 / 4.035 | pass |
+
+- Falling in 3.3-3.9 V: **15 of 15**; rising in 3.6-4.2 V: **15 of 15**.
+- Falling-trip spread 3.476-3.508 V (31 mV; baseline 3.471-3.506 V, 35 mV).
+- Worst-case rising trip **4.107 V (`ss/-40C`)**: 0.393 V under the 4.50 V
+  low-line floor and 0.093 V under the ratified 4.2 V ceiling (baseline
+  4.137 V: 0.363 V and 0.063 V).
+- Hysteresis 0.425-0.614 V (baseline 0.428-0.661 V).
+- The largest move from the baseline is 30.5 mV (`ss/-40C` rising); falling
+  trips move up by 2-16 mV. The variant has a different channel length and
+  25x the gate capacitance on `nvref` and `nvb`; the shift is reported, not
+  decomposed.
+
+With mismatch off, enlarging the pair is harmless: the variant is a
+15-of-15 circuit, as the baseline is.
+
+## Seeded mismatch campaign (`klt yield-campaign`, batch backend)
+
+Campaign spec `klt/campaign-bandgap-pdk-r-bigpair.json` is study 3's spec with
+the `netlist` key changed and nothing else: `monte_carlo: {n: 1000, seed:
+20261120, vary: "mismatch", seed_scope: "point", mismatch_scale: 1, k_sigma:
+3, window_scope: "per_corner"}` over the same 15 corners, the same limits, and
+`negative_control: {monte_carlo: {mismatch_scale: 2.5, seed: 20261121}}`.
+Seeds are derived per point, so **all 15,000 samples carry the `mismatch_seed`
+study 3's sample carried at the same corner and index**, and all 15,000
+control samples carry the study-3 control's: the two studies are the same
+draws on two circuits, and the comparison below is paired. Envelopes
+`20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc.json` (nominal),
+`...-bigpair-mc-control.json` (control) and
+`20261221-bbe0897-klt-yield-uvlo-bandgap-pdk-r-bigpair-mc.json` (yield).
+
+**Result: both windows still fail at every corner.** Per-corner statistics
+from `measurements[].monte_carlo.by_corner[]`, with study 3's sigma beside
+each:
+
+| Corner | falling mean ± sigma (V) | falling 3-sigma interval | 10u x 2u falling sigma (V) | rising mean ± sigma (V) | rising 3-sigma interval | 10u x 2u rising sigma (V) |
+|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.578 ± 0.503 | [2.068, 5.088] fail | 0.513 | 4.097 ± 0.546 | [2.460, 5.734] fail | 0.542 |
+| `tt/27C` | 3.537 ± 0.496 | [2.049, 5.026] fail | 0.505 | 4.056 ± 0.532 | [2.461, 5.651] fail | 0.540 |
+| `tt/125C` | 3.545 ± 0.502 | [2.038, 5.052] fail | 0.512 | 4.076 ± 0.532 | [2.479, 5.673] fail | 0.547 |
+| `ff/-40C` | 3.565 ± 0.495 | [2.080, 5.049] fail | 0.503 | 3.988 ± 0.534 | [2.385, 5.592] fail | 0.537 |
+| `ff/27C` | 3.547 ± 0.464 | [2.155, 4.938] fail | 0.471 | 3.976 ± 0.497 | [2.483, 5.468] fail | 0.501 |
+| `ff/125C` | 3.546 ± 0.478 | [2.113, 4.978] fail | 0.489 | 3.982 ± 0.513 | [2.442, 5.521] fail | 0.518 |
+| `ss/-40C` | 3.566 ± 0.503 | [2.055, 5.076] fail | 0.515 | 4.223 ± 0.534 | [2.620, **5.826**] fail | 0.534 |
+| `ss/27C` | 3.548 ± 0.503 | [2.039, 5.057] fail | 0.511 | 4.186 ± 0.516 | [2.639, 5.733] fail | 0.521 |
+| `ss/125C` | 3.555 ± 0.515 | [2.010, 5.100] fail | 0.524 | 4.183 ± 0.544 | [2.551, 5.816] fail | 0.570 |
+| `fs/-40C` | 3.557 ± 0.486 | [2.097, 5.016] fail | 0.501 | 4.045 ± 0.556 | [2.379, 5.712] fail | 0.552 |
+| `fs/27C` | 3.556 ± 0.498 | [2.061, 5.051] fail | 0.510 | 4.062 ± 0.538 | [2.447, 5.676] fail | 0.543 |
+| `fs/125C` | 3.502 ± 0.469 | [2.095, 4.910] fail | 0.476 | 4.019 ± 0.497 | [2.527, 5.510] fail | 0.507 |
+| `sf/-40C` | 3.574 ± 0.506 | [2.055, 5.093] fail | 0.520 | 4.111 ± 0.547 | [2.470, 5.752] fail | 0.547 |
+| `sf/27C` | 3.556 ± 0.519 | [1.998, 5.113] fail | 0.531 | 4.091 ± 0.556 | [2.425, 5.758] fail | 0.553 |
+| `sf/125C` | 3.511 ± 0.497 | [2.019, 5.004] fail | 0.509 | 4.049 ± 0.537 | [2.436, 5.661] fail | 0.557 |
+
+- **All 15 corners fail both 3-sigma intervals** against 3.3-3.9 V falling
+  and 3.6-4.2 V rising (`failing_corners` lists all 15 for both trip
+  measurements). The narrowest falling interval is 2.78 V wide (`ff/27C`)
+  against a 0.6 V window.
+- **Sigma moved by about 2 %.** Falling 0.464-0.519 V against the baseline's
+  0.471-0.531 V: 0.972-0.986 of it per corner, mean 0.980. Rising
+  0.497-0.556 V against 0.501-0.570 V: 0.954-1.007, mean 0.989. Record 0025's
+  guide needed about 5.4x.
+- **That 2 % is resolved, because the draws are paired.** One corner's sigma
+  from 1,000 independent draws is only good to about 2 %, but these are the
+  same draws. Draw by draw, the falling trip of the variant differs from the
+  baseline's by a per-corner standard deviation of 71.5-76.4 mV, with the
+  paired falling trips correlated at 0.989 over all corners. Read as one
+  deviate per device on a pair whose offset sigma fell by 2.293 mV (the two
+  netlists declare the same devices in the same order), that is 31-33 mV of
+  trip per millivolt of input-pair offset; study 3's hand figure is about
+  35 mV per mV. **The 71.5-76.4 mV is the measurement; what follows is a
+  first-order estimate, conditional on assumptions the shared seeds do not
+  test**: that the geometry change leaves the trip's sensitivity to the pair
+  and to every other mismatch source unchanged, and that the pair's deviates
+  are the same draws in both campaigns. The nominal sweeps show the circuit
+  response does change with mismatch off (at `ss/-40C` the rising trip moves
+  from 4.137474 V to 4.106996 V); a constant shift drops out of a variance,
+  but these runs do not show it stays constant as other devices vary. Under
+  those assumptions the 10 um x 2 um pair's 2.818 mV would be worth 88-94 mV
+  of falling-trip sigma, roughly 3 % of the baseline's variance, and the
+  enlarged pair's 0.525 mV about 17 mV, roughly 0.1 %. That predicts a sigma
+  ratio of 0.982-0.986 per corner against the 0.972-0.986 measured. The
+  rising trips, never-released draws left out, give 28-38 mV per mV under
+  the same assumptions. If the pair's deviates were instead independent
+  between the two campaigns, the same differences would mean about 26 mV per
+  mV. These figures are estimates, not a measured share of the variance.
+- **Worst rising margin to 4.50 V: -1.326 V.** The largest rising mean +
+  3 sigma is 5.826 V at `ss/-40C` (4.223 + 3 x 0.534), 1.326 V past the
+  low-line floor. The baseline's largest on the same statistic is 5.879 V at
+  `ss/125C` (study 3's text quotes 5.848 V at `ss/-40C`, the corner with the
+  highest mean; its table has both). Counting draws instead of assuming a
+  Gaussian tail: 2,983 of 15,000 (19.9 %) release above 4.50 V or not at all
+  (baseline 3,061, 20.4 %); the worst corner is `ss/125C` at 267 of 1,000.
+- **Draws without a crossing: 33 of 15,000** (baseline 30). Each has no
+  `falling_trip_v` and is graded `error` with a `measurement` diagnostic
+  ("the target was never reached inside the analysis window"), counted, not
+  dropped. Per corner: `ss/-40C` 8, `fs/-40C` 6, `sf/-40C` 3; two each at
+  `tt/-40C`, `ff/125C`, `ss/27C`, `ss/125C`, `sf/27C`, `sf/125C`; one each at
+  `tt/27C`, `ff/-40C`, `ff/27C`, `fs/27C`; none at `tt/125C`, `fs/125C`. All
+  33 are the same event: the lockout never releases inside the 6 V ramp. No
+  draw lacks a `rising_trip_v`, but for these 33 the value reported
+  (1.477-1.493 V) is the still-asserted lockout node following the supply
+  back down through the 1.5 V measurement level, not a release. The rising
+  statistics above are the envelope's and include those values, as study 3's
+  include its 30; leaving them out moves the largest rising mean + 3 sigma to
+  5.782 V (`ss/125C`). Two further draws release above 5.99 V.
+- **Pooled yield against the ratified windows:** falling **44.2 %**
+  (Clopper-Pearson 95 % CI 43.4-45.0 %; baseline 43.1 %), rising **45.9 %**
+  (CI 45.1-46.7 %; baseline 45.4 %). Falling is 6,617 of the 14,967 draws
+  with a value (44.1 % of all 15,000); rising is 6,883 of 15,000. Both
+  windows at once: 4,448 of 15,000 (29.7 %; baseline 4,222, 28.1 %), the
+  envelope's `passed` count. `sigma_to_spec` is 0.50 falling / 0.23 rising
+  (baseline 0.48 / 0.22). `sample_size.verdict` is `sufficient` on both
+  (required n 9,475 and 9,539 at a 0.01 half-width). The yield report rejects
+  normality on both (Anderson-Darling) and says to prefer the empirical
+  figures, as study 3's did.
+- The distribution is still off-centre: pooled means sit 55 mV (falling) and
+  64 mV (rising) above the mismatch-off values.
+- `hysteresis_v` is measured and skipped by `klt yield` for the reason given
+  in study 3: no ratified limits.
+
+### Controls (both recorded)
+
+- **Determinism control** (`mismatch_scale: 0`, n=4 per corner, seed
+  20261122 — `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip-mc0.json`):
+  `status: pass`, 60 of 60. Per-corner sigma is **exactly 0.0** on every
+  measurement at all 15 corners, and each per-corner mean reproduces the
+  nominal sweep to all ten printed digits (`tt/27C` falling 3.4946278711,
+  `ss/-40C` rising 4.1069964135 in both envelopes).
+  `environment.monte_carlo.mismatch_scale` echoes `0.0` with `mismatch_param:
+  sw_stat_mismatch`; the envelope's `mc_no_spread` warning is this control
+  reporting itself.
+- **Known-bad negative control** (`mismatch_scale: 2.5`, independently
+  seeded 20261121; no control sample shares a seed with the nominal sample at
+  its corner and index): **detected** on both windows
+  (`negative_control.verdict: detected`). Control yield 21.5 % (CI
+  20.8-22.2 %) falling and 22.1 % (CI 21.4-22.8 %) rising against the
+  nominal's 44.2 % and 45.9 %; the intervals do not overlap. Its falling
+  figure is over the 12,993 control draws with a value (18.6 % of all
+  15,000); of the 2,007 without one (13.4 %), 1,997 never release and 10
+  release but do not relock before the ramp ends. Pooled sigma goes 0.496 ->
+  0.867 V falling and 0.537 -> 1.168 V rising: less than 2.5x because the
+  extreme draws leave the ramp instead of producing values.
+
+### What the campaign did and did not perturb
+
+`environment.monte_carlo.family_mismatch` in the nominal envelope, built from
+the netlist's whole include closure (`family_mismatch_scan.not_scanned` is
+empty):
+
+- `mosfet` — `active: true`. Every `*_06v0` MOS is perturbed per instance.
+  `nfet_06v0` carries threshold mismatch only (`par_k` = 0). `pfet_06v0`
+  carries threshold mismatch **and a current-factor term** (`par_k` =
+  0.00517, DR-0017's table), so the leg mirror, the amp load and the
+  comparator load vary in both. Study 3's sentence that both flavours are
+  threshold-only is right for the n-channel devices alone.
+- `bipolar` — `active: true`. The `pnp_05p00x05p00` pair is perturbed per
+  instance.
+- `resistor` — **`active: false`**. `mis_r` is hardcoded to 0 and the Pelgrom
+  sigma ships commented out (klayout-tools #355). No resistor mismatch was
+  sampled.
+- `capacitor` — **`active: false`**. The MIM models reference only global
+  terms (klayout-tools #2898). `XCC` saw only its `mimcap_*` corner.
+
+So the campaign covers MOS and BJT mismatch and **does not cover resistor or
+MIM mismatch**. `Rsa`/`Rsb`, `Rsa`/`Rp` (the PTAT gain) and `R1`/`R2` (the
+divider gain) are matched ratios with no mismatch term in the deck. None of
+that is in any number above, and adding it can only widen the spread.
+`fs`/`sf` also still select `bjt_typical`, so BJT process spread is
+exercised at 9 of the 15 points (study 2, unchanged).
+
+## Reading
+
+**The sizing question is answered: no.** Twenty-five times the input-pair
+area, sized to give the pair the whole 5.4x reduction record 0025's guide
+asks for, leaves both ratified windows failing at all 15 corners with the
+trip sigma 2 % lower. The sizing result stands on those runs alone. As a
+first-order estimate only, conditional on the sensitivity assumptions in
+the results above, the pair's share of the trip variance was small.
+
+**For the choice between further sizing and offset cancellation, this says
+where the spread is not.** Record 0025 read the trip sigma as about 15 mV of
+input-referred loop-amplifier offset, to be brought to about 2.8 mV. The
+input pair's own modelled offset sigma was 2.8 mV before this change and is
+0.5 mV after it, and the trip sigma moved 2 %. This experiment does not
+bound what cancelling the input pair's offset could remove: that would need
+the trip sensitivity to be unchanged by the geometry change, which it does
+not test. Chopping or auto-zeroing would also cancel the amplifier's mirror
+load, and this experiment does not measure that pair's share or any other
+device's: it changed one pair. Issue #1214 measures the trip sigma per
+device, and that measurement, not this one, says where a design iteration
+has to act. No chopped or auto-zeroed amplifier is simulated here.
+
+What this study does not do:
+
+- It moves no ratified window and proposes no adoption. The candidate still
+  fails DR-0024's gate 1, essentially as it did before.
+- It changes no signoff grade and no file under `spec/`. Record 0025's
+  measured result stands and is reproduced; whether its pointer at the loop
+  amplifier should be amended is a separate decision.
+- It does not attribute the remaining spread to devices, and it does not
+  measure resistor or MIM mismatch (not modelled) or layout effects.
+
+## Reproduce
+
+```bash
+cd sim/uvlo-reference-study/klt
+python3 gen_startup_requests.py   # regenerates the two #1183 requests with the other twenty
+# nominal 15-corner sweep of the enlarged-pair variant
+klt sim --backend batch --hosts 3 --wait-for-capacity 600 \
+  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip.json \
+  --format json request-bandgap-pdk-r-bigpair-trip.json
+# determinism control (mismatch_scale 0)
+klt sim --backend batch --hosts 1 --wait-for-capacity 600 \
+  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip-mc0.json \
+  --format json request-bandgap-pdk-r-bigpair-trip-mc0.json
+# seeded mismatch campaign + 2.5x control + yield analysis; the capacity
+# wait is `batch.capacity_wait_s` in the spec. Needs the klt_yield_native
+# extension, hence the throwaway uvx environment.
+uvx --from "klayout-tools[yield]" klt yield-campaign -o .klt/yield-campaign-bigpair \
+  --backend batch --hosts 4 --format json campaign-bandgap-pdk-r-bigpair.json \
+  > ../envelopes/<date>-<sha>-klt-yield-uvlo-bandgap-pdk-r-bigpair-mc.json
+# then copy .klt/yield-campaign-bigpair/sample-set.json and control/sample-set.json
+# to ../envelopes/ as ...-bigpair-mc.json and ...-bigpair-mc-control.json
+```
+
+The nominal sweep and the determinism control were produced with
+klt `0.10.10.dev239+gd9d962590e15` against runner `0.10.0`
+(`runner_compatibility: match`), ngspice `47`, PDK `gf180mcuD` / `open_pdks
+f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (`models_lib_sha256 f6f4a96e…`):
+three `m6i.4xlarge` batch-fleet shards for the sweep and one job for the
+control, all `done`/`exit 0`. The campaign and its control were dispatched
+by `klt yield-campaign` from released klt `0.10.9` against the same runner,
+four shards each (`m7i.4xlarge` and `c6i.4xlarge`; `c7i.4xlarge`), each
+campaign's 15,000 units done in under five minutes. Those shards report
+`failed`/`exit 4`: the units-failed exit
+code of a campaign whose windows fail and whose never-released draws are
+graded `error`, not an infrastructure fault. Every unit is in the committed
+sample sets.
+
+Three things about those envelopes a reader should know:
+
+- **The campaign client ran under a launcher that memoizes one lookup.**
+  `klt sim` resolves the PDK once per Monte Carlo sample per model section
+  while it prepares a request (klayout-tools #10187). Unmodified, the client
+  spent 28 CPU-minutes (58 minutes of wall time on a shared host) preparing
+  the 15,000-sample request and had not submitted it when it was stopped.
+  The committed campaign was therefore started with `uvx --from
+  "klayout-tools[yield]" python <launcher> yield-campaign ...`, where the
+  launcher replaces `klayout_tools.pdk.find_pdk` with a per-process cache
+  keyed on its arguments and `$PDK`/`$PDK_ROOT` and then calls the unmodified
+  `klt` entry point; nothing on disk was changed. Two checks that it changes
+  nothing else: a 60-sample dry run of this request (`n: 4`) prints
+  byte-identical output (including every sample's seeds) with and without
+  it, and all 30,000 committed seeds equal study 3's, which an unpatched klt
+  `0.9.2` dispatched. The plain command above gives the same sample set, after a
+  client preparation that was not seen to finish in 58 minutes here.
+- **The yield report's `campaign` block holds absolute paths** of the
+  worktree it was run in, because the command was given absolute paths. The
+  spec is `klt/campaign-bandgap-pdk-r-bigpair.json`; the two sample sets it
+  names are the two committed `-mc` envelopes, byte for byte.
+- **Every envelope carries `batch_ngspice_init_unverified`**: the runner does
+  not confirm that `options.ngspice_init` (`set measureprec=10`, `set
+  numdgt=10`) was applied. The ten-digit values in every envelope, and the
+  determinism control's ten-digit agreement with the nominal sweep, show
+  that it was.
+
+`seed_scope: "point"` makes the draws split-stable, so re-running the
+committed spec reproduces the same sample set under klt's SHA-256 seed
+contract.

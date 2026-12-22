@@ -27,18 +27,18 @@ real ``subprocess.run`` path, the ``klt_report`` exit checks and the real
 artifact put`` is emulated, by the same ``fake_klt`` the sim writer's tests
 and ``layout/common/test_signoff_store.py`` use. Each entry point's
 ``REPO_ROOT`` and path constants are redirected into a temp dir, so nothing
-is written into the tree and this runs on the PDK-free CI runner.
+is written into the tree and this runs on the PDK-free CI runner. The temp
+tree, the stub's preamble and the stand-ins around ``main()`` are
+``layout/common/entry_point_sandbox.py``'s, shared with the ERC and PEX
+runner suites.
 """
 
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import json
-import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -47,16 +47,14 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
 sys.path.insert(0, str(REPO_ROOT / "layout" / "lvs"))
-sys.path.insert(0, str(REPO_ROOT / "sim"))
 
+import entry_point_sandbox as sandbox  # noqa: E402  (path set above)
 import klt_env  # noqa: E402  (path set above)
 import klt_report  # noqa: E402  (path set above)
 import run_lvs  # noqa: E402  (path set above)
 import signoff_store  # noqa: E402  (path set above)
-from test_evidence_store import fake_klt  # noqa: E402  (path set above)
+from entry_point_sandbox import RID  # noqa: E402  (path set above)
 
-#: A fixed record id, so the staged names and the summary lines are literals.
-RID = "20260101-000000-abc1234"
 DROPPED_DEVICE = "Mx2_XMN6_0"
 RUNNER_BENCH = "layout-lvs-gate_driver_core"
 CONTROL_BENCH = "layout-lvs-negative-control"
@@ -116,15 +114,7 @@ INVALIDATES_LINE = (
 
 #: Stands in for ``klt``: logs every invocation, then answers ``extract`` and
 #: the two ``lvs`` format legs from ``behavior.json`` beside it.
-KLT_STUB = f"""\
-#!{sys.executable}
-import json, os, sys
-
-argv = sys.argv[1:]
-here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, "calls.log"), "a") as log:
-    log.write(json.dumps([sys.argv, os.getcwd()]) + "\\n")
-behavior = json.load(open(os.path.join(here, "behavior.json")))
+KLT_STUB = sandbox.STUB_PREAMBLE + """\
 if argv[0] == "extract" and "--format" in argv:
     with open(argv[argv.index("-o") + 1], "w") as out:
         out.write("extracted netlist\\n")
@@ -144,20 +134,6 @@ MAKE_REFERENCE_STUB = """\
 import shutil, sys
 shutil.copyfile({source!r}, sys.argv[sys.argv.index("-o") + 1])
 """
-
-#: The real writer behind ``signoff_store.es.put_files``, captured once so the
-#: fake ``put`` can run it with ``klt artifact put`` emulated.
-REAL_PUT_FILES = signoff_store.es.put_files
-
-
-def _load(relpath: str):
-    """Import a ``layout/`` entry point by path (it is a script, not a module)."""
-    path = REPO_ROOT / relpath
-    spec = importlib.util.spec_from_file_location(path.stem, path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _match() -> dict:
@@ -188,17 +164,16 @@ def _mismatch(**overrides) -> dict:
     return payload
 
 
-class EntryPoints(unittest.TestCase):
+class EntryPoints(sandbox.EntryPointSandbox):
     """Both entry points on a temp repo tree: a stub ``klt`` and a fake put."""
 
+    STUB = KLT_STUB
+    REPORTS_REL = "layout/lvs/reports"
+
     def setUp(self):
-        td = tempfile.TemporaryDirectory()
-        self.addCleanup(td.cleanup)
-        self.root = Path(td.name).resolve()
+        super().setUp()
         lvs = self.root / "layout" / "lvs"
-        lvs.mkdir(parents=True)
-        self.gds = self.root / "layout" / "gate_driver_core.gds"
-        self.gds.write_bytes(b"")
+        lvs.mkdir()
         self.reference = lvs / "gate_driver_core.ref.spice"
         make_reference = lvs / "make_reference.py"
         make_reference.write_text(
@@ -206,25 +181,7 @@ class EntryPoints(unittest.TestCase):
         (lvs / "ref-src.spice").write_text(REFERENCE_TEXT)
         self.perturbed = (
             self.root / "layout" / "build" / "gate_driver_core.ref.one-device-short.spice")
-        self.klt = self.root / "bin" / "klt"
-        self.klt.parent.mkdir()
-        self.klt.write_text(KLT_STUB)
-        self.klt.chmod(0o755)
-        self.calls_log = self.klt.parent / "calls.log"
-        self.control = _load("layout/lvs/lvs_negative_control.py")
-
-    def stage(self, bench: str) -> Path:
-        return self.root / signoff_store.STAGE_ROOT / bench / RID
-
-    def reports_dir(self, block: str) -> Path:
-        return self.root / "layout" / "lvs" / "reports" / block
-
-    def manifest(self, bench: str) -> Path:
-        return self.root / "manifests" / "artifacts" / f"{bench}-{RID}.manifest.json"
-
-    def stored_names(self, bench: str) -> list[str]:
-        manifest = json.loads(self.manifest(bench).read_text())
-        return [entry["name"] for entry in manifest["entries"]]
+        self.control = sandbox.load("layout/lvs/lvs_negative_control.py")
 
     def request_target(self, bench: str, request: dict, side: str, key: str) -> Path:
         """Where a staged request's ``side.key`` path resolves to."""
@@ -234,7 +191,7 @@ class EntryPoints(unittest.TestCase):
         """``run_lvs``'s module constants, redirected into the temp tree."""
         return {
             "REPO_ROOT": self.root,
-            "REPORTS_ROOT": self.root / "layout" / "lvs" / "reports",
+            "REPORTS_ROOT": self.root / self.REPORTS_REL,
             "REFERENCE": self.reference,
             "MAKE_REFERENCE": self.root / "layout" / "lvs" / "make_reference.py",
         }
@@ -250,67 +207,28 @@ class EntryPoints(unittest.TestCase):
             "GDS": self.gds,
         }
 
-    def redirect(self, stack: contextlib.ExitStack, module, paths: dict) -> None:
-        for name, value in paths.items():
-            stack.enter_context(mock.patch.object(module, name, value))
-
     def _exercise(self, entry, argv, *, lvs, json_rc=0, text_rc=0,
-                  store_fail=None, preflight_fail=False) -> SimpleNamespace:
+                  **kwargs) -> SimpleNamespace:
         """Call ``entry.main()`` with ``argv`` after the script name.
 
         ``lvs`` is the payload the stub's ``--format json`` leg prints and
-        ``json_rc`` / ``text_rc`` the legs' exit codes. ``store_fail`` makes
-        every ``klt artifact put`` fail; ``preflight_fail`` makes the store
-        preflight refuse. Returns ``rc`` (``None`` when a ``SystemExit``
-        escaped, whose code is in ``exit``), the captured ``out`` / ``err``,
-        the stub's logged ``calls``, the fake store's ``store`` and, read
-        back from the stage once the run is over, ``stage``, ``stage_files``
-        and the parsed ``request``.
+        ``json_rc`` / ``text_rc`` the legs' exit codes. The other keywords are
+        the sandbox's ``exercise``'s: ``store_fail`` and ``preflight_fail``.
+        To what that returns this adds, read back from the stage once the run
+        is over, ``stage``, ``stage_files`` and the parsed ``request``.
         """
-        self.klt.parent.joinpath("behavior.json").write_text(json.dumps({
+        control = entry is self.control
+        redirects = [(run_lvs, self.runner_paths())]
+        if control:
+            redirects.append((self.control, self.control_paths()))
+        result = self.exercise(entry, argv, redirects=redirects, behavior={
             "extract": EXTRACT, "lvs": lvs, "json_rc": json_rc, "text_rc": text_rc,
             "json_err": "" if json_rc in (0, 3) else "klt: comparison crashed\n",
             "text_err": "" if text_rc in (0, 3) else "klt: comparison crashed\n",
-        }))
-        for leftover in (self.root / "manifests", self.root / "layout" / "build",
-                         self.root / "layout" / "lvs" / "reports"):
-            shutil.rmtree(leftover, ignore_errors=True)
-        self.calls_log.unlink(missing_ok=True)
-        result = SimpleNamespace(rc=None, exit=None, calls=[], store={})
-
-        def fake_put(files, repo_root):
-            return REAL_PUT_FILES(
-                files, repo_root, run=fake_klt(result.store, fail=store_fail))
-
-        def fake_preflight(repo_root):
-            if preflight_fail:
-                raise SystemExit(signoff_store.EXIT_NOT_STORED)
-
-        control = entry is self.control
-        with contextlib.ExitStack() as stack:
-            stack.enter_context(mock.patch.object(sys, "argv", ["entry", *argv]))
-            stack.enter_context(mock.patch.object(
-                klt_env, "require_klt", lambda override=None: override or str(self.klt)))
-            stack.enter_context(mock.patch.object(
-                signoff_store, "preflight_or_exit", fake_preflight))
-            stack.enter_context(mock.patch.object(
-                signoff_store, "new_record_id", lambda root, bench, reports_dir: RID))
-            stack.enter_context(mock.patch.object(signoff_store.es, "put_files", fake_put))
-            self.redirect(stack, run_lvs, self.runner_paths())
-            if control:
-                self.redirect(stack, self.control, self.control_paths())
-            out, err = io.StringIO(), io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                try:
-                    result.rc = entry.main()
-                except SystemExit as exc:
-                    result.exit = exc.code
-        result.out, result.err = out.getvalue(), err.getvalue()
-        if self.calls_log.exists():
-            result.calls = [json.loads(line) for line in self.calls_log.read_text().splitlines()]
-        result.stage = self.stage(CONTROL_BENCH if control else RUNNER_BENCH)
-        result.stage_files = (
-            sorted(p.name for p in result.stage.iterdir()) if result.stage.exists() else [])
+        }, **kwargs)
+        bench = CONTROL_BENCH if control else RUNNER_BENCH
+        result.stage = self.stage(bench)
+        result.stage_files = self.staged_names(bench)
         request_path = result.stage / f"{RID}.lvs-request.json"
         result.request = (
             json.loads(request_path.read_text()) if request_path.exists() else None)

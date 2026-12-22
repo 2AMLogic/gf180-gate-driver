@@ -52,10 +52,10 @@ reference, including its bias-resistor network) — not just the first two.
 | Compensation capacitor drawn | **yes (#166)** — four `cap_mim_2f0_m4m5_noshield` plates in series, 5.0 × 5.0 µm each, on the process-fixed Metal4-FuseTop-Metal5 pair; extracted, LVS-matched, and its three interior nodes asserted floating ([below](#the-xccomp-mim-compensation-stack-166)) |
 | `uvlo` bias-resistor network drawn | **yes (#221)** — `Rref`/`R1`/`R2`/`Rfb`, each a `klt gen res_array` block of series `ppolyf_u` unit resistors sized to the schematic's own ohms value ([`resistor_array_params`](gen_gate_driver_core.py)); extracted and LVS-matched |
 | 3.3 V and 5 V/6 V devices in separate DNWELL regions | yes — verified geometrically (DRM 7.2) |
-| DRC | **clean under the current deck (#362).** `status: clean`, 0 violations, klt `0.7.1.dev2599+geaf26f00df36`, deck hash `sha256:0eb6df1b…` (34 layers), report [`20261024-090822-de97a29`](drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json). This is the curated deck's verdict only: the `_MV` rule columns (`DF.6_MV`, `DV.*`, `NW.*_MV`, …) are `unmodeled_rules`, so it is **not** a medium-voltage signoff ([triage](drc/triage_sab_implant.md), [DRC](#drc-klt-drc)). **The PDK's own runset, run on the same GDS, reports real violations (#1189):** 1,825 markers in 17 rule ids, 8 of them real layout violations, including both medium-voltage ids `DV.1` and `DF.18` ([triage](drc/triage_native_runset.md); follow-ups #1204, #1205, #1206) |
+| DRC | **clean under the current deck (#362, re-run on the #1204 GDS).** `status: clean`, 0 violations, klt `0.7.1.dev2599+geaf26f00df36`, deck hash `sha256:0eb6df1b…` (34 layers), report [`20261222-000218-03bf5bb`](drc/reports/gate_driver_core/20261222-000218-03bf5bb.drc.json) (the #362 report [`20261024-090822-de97a29`](drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json) is kept as append-only evidence). This is the curated deck's verdict only: the `_MV` rule columns (`DF.6_MV`, `DV.*`, `NW.*_MV`, …) are `unmodeled_rules`, so it is **not** a medium-voltage signoff ([triage](drc/triage_sab_implant.md), [DRC](#drc-klt-drc)). **The PDK's own runset, run on the same GDS, still reports real violations (#1189):** 1,821 markers in 15 rule ids, 6 of them real layout violations ([triage](drc/triage_native_runset.md); follow-ups #1205, #1206). Its two medium-voltage ids, `DV.1` and `DF.18`, were real on the previous GDS and are fixed by #1204 ([record](drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json)) |
 | LVS-clean | yes — `status: match`, 2044/2044 devices, 295/295 nets, 25/25 pins, **1 warning-only finding below (unrelated to body ties)** |
 | Bulk/body terminals tied | **yes, both flavors (#132)** — every one of the 1769 drawn transistors has a real, drawn, contacted body tie to the schematic's own net (`VDD_LOGIC`/`VDD_DRV` for the 664 PMOS, the deck's global substrate identity for the 1105 NMOS). `klt lvs`'s `device.body_unverified` finding is **gone entirely**, not just reduced (see [Known gaps](#known-gaps) for how the two grounds now compare — revised by issue #221) |
-| Post-layout simulation | committed complete-block PVT-grid evidence against the **current extraction**: the committed [`lvs/gate_driver_core.extracted.spice`](lvs/gate_driver_core.extracted.spice) (no-RC) and [`.extracted-rc.spice`](lvs/gate_driver_core.extracted-rc.spice) (RC) extractions were regenerated from the current `gate_driver_core.gds` (#456, #510), and both drive facets were re-run against them on a clean tree by #485 — records `20261123-222000-23c67d0`…`20261123-222300-23c67d0` under [`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/) and [`sim/gate-driver-core-drive-postlayout/`](../sim/gate-driver-core-drive-postlayout/), no-RC and RC DUT for each facet. Those re-runs are **FAIL on the current extraction**: every one of the four #485 records carries `Overall: FAIL` — 48 PASS / 10 FAIL / 2 ERROR of 60 corners on each no-RC DUT, 56 PASS / 2 FAIL / 2 ERROR of 60 on each RC DUT; their diagnosis and the characterization-table re-derivation are tracked in #590. The earlier records remain committed as history: four under [`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/) ran against the previous extraction bytes (the RC hash they state, `sha256:6f0c9b8e…db97e`, no longer matches the live file) and pre-date the current `gate_driver_core.gds` (`sha256:15fa5b64…bf4a`) that #362 regenerated under the current klt, whose `klt gen` cells differ in size and carry their own implants and body taps; all four of them were taken against a **dirty working tree** (each record's own `Netlist provenance` line says so) and none is citable as a clean-tree result. (The older [`sim/gate-driver-core-drive-postlayout/`](../sim/gate-driver-core-drive-postlayout/) grid was extracted from the pre-#221, pre-uvlo GDS.) [Below](#post-layout-simulation) describes the evidence the committed records cover as what it is |
+| Post-layout simulation | The committed no-RC and RC DUTs come from the #1204 GDS (`sha256:03ec0da6…`). On that GDS the item-7 PEX campaign reports 403 passing rows, 5 failures and 12 errors. The four November drive PVT grids (#485) used the #362 GDS (`sha256:15fa5b64…`). Each reported FAIL. [Post-layout simulation](#post-layout-simulation) identifies the inputs and results for each campaign. |
 
 The LVS verdict is real (it has a committed negative control, below), and the
 old DRC verdict was real *for the rules that deck shipped*, but neither is a
@@ -66,7 +66,9 @@ geometry (only its *presence*, drawn to satisfy DN.3 by inspection). Read
 LVS verdict covers](#what-the-lvs-verdict-covers)" before quoting either.
 
 The PDK's own DRC runset, which the curated verdict never ran, does report
-violations on this GDS, two of them medium-voltage well rules. See
+violations on this GDS. Its two medium-voltage well rules (`DV.1`, `DF.18`)
+were real until #1204 moved the Dualgate marker and the P+ guard ring; the
+resistor, tap-pad and database-unit ids remain (#1205, #1206). See
 "[What the PDK's own runset reports](#what-the-pdks-own-runset-reports-1189)".
 
 ## Regenerating
@@ -85,6 +87,22 @@ decoration. That cuts both ways: a change to the generator source must leave
 `provenance.generator.sha256` matching `sha256sum layout/gen_gate_driver_core.py`,
 even when the stream itself is unchanged — otherwise the record names a
 generator that is no longer in the tree.
+
+**Regenerate under the committed GDS's own klt, `0.7.1.dev2599+geaf26f00df36`**
+(klayout-tools at git rev `eaf26f00df36`; `uvx --from
+"git+https://github.com/2AMLogic/klayout-tools@eaf26f00df36ab81eab14bea7d456903e8d27b37" klt …`
+or a scratch `uv venv` from it, first on `PATH`). A no-change run under that
+build reproduced the committed bytes exactly on 2026-12-21, and #1204 used it
+so the regenerated stream differed from the committed one only in the Dualgate
+marker and the guard ring. Under the host klt `0.10.11.dev49` the same
+generator code produces a stream whose device layers are identical but whose
+`klt gen` cells carry different Metal1/Via1/Metal2 (area -27 % / -30 % / 0.02 %),
+which is DRC-neutral on the curated deck and the PDK runset, yet which
+`klt extract` then reads with `GND_DRV` merged into `x2_n4`/`x3_lockout` and
+`VDD_DRV` into `x2_n3` (25 pins become 22), and `klt lvs` under that build
+returns `mismatch` (2205 errors, layout class `nfet` against reference `NFET`)
+even on the committed, previously matching GDS. Regenerating under it would
+therefore break LVS independently of any generator edit.
 
 To look at it:
 
@@ -568,18 +586,51 @@ succeeded). `KLT_ARTIFACT_BROKER` must be set, as for `sim/`.
 | `<id>.drc-both.json` of a block run (`run_drc.py --engine both`, #1189) | **git** | [`drc/triage_native_runset.md`](drc/triage_native_runset.md) cites it; the signoff manifest does not |
 | `<id>.drc-klayout.json` (`run_drc.py --engine klayout --store-envelope`) | store | a repeat-stability record, cited by record id and manifest only |
 | `layout/lvs/gate_driver_core.{extracted,extracted-rc,ref}.spice` | **git** | `.include`d by sim DUTs; not writer outputs |
-| the extraction JSONs a DUT header or CI step names (`ci.yml` re-derives DUT netlists from two) | **git** | inputs, committed deliberately (below) |
+| the extraction JSONs a DUT header or CI step names (`ci.yml` re-derives DUT netlists from two) | **git** | inputs, committed deliberately; the promotion also removes the file's manifest entry (below) |
 | `*.drc.txt`, `*.lvs.txt`, `*.erc.txt`, `*.lvs-request.json`, `*.erc-request.json` | store | nothing reads them from git |
-| per-run `<id>.extracted.spice`, `<id>.extract.json`, `<id>.pex-extract.json` | store | uncited unless promoted |
+| per-run `<id>.extracted.spice` | store | nothing reads it from git |
+| per-run `<id>.extract.json`, `<id>.pex-extract.json` until promoted | store | uncited; a promotion moves the file to git and removes its manifest entry (below) |
 | all negative-control output (`deck-negative-control`, `negative-control/`) | store | evidence for the control's verdict only |
 
 Staged bytes remain under `layout/build/evidence/<bench>/<record-id>/`
-(git-ignored). Fetch a stored file with `klt artifact get <manifest>#<name>`.
+(git-ignored). Fetch a stored file with
+`klt artifact get <manifest>#<name> -o <path>`.
 
 **Promoting an extraction.** When a DUT header or CI step starts to consume an
-extraction, copy the staged (or fetched) file to
-`layout/lvs/reports/<block>/<same name>`, commit it, and cite it from the
-consumer in the same PR. That commit is the decision; the runners never do it.
+extraction, the copy and the run's manifest change together, in one PR
+(#1270; the precedent is `1b588c86`):
+
+1. Put the file at `layout/lvs/reports/<block>/<same name>`, which is the
+   entry's `name` in the run's manifest: copy the staged file there, or, if the
+   staged copy is gone, fetch it there from the repository root (with
+   `KLT_ARTIFACT_BROKER` set). Fetch before step 2, which removes the entry
+   the fetch reads.
+
+   ```bash
+   manifest=manifests/artifacts/layout-<lvs|pex>-<block>-<record-id>.manifest.json
+   name=layout/lvs/reports/<block>/<record-id>.<extract|pex-extract>.json
+   mkdir -p "$(dirname "$name")"
+   klt artifact get "${manifest}#${name}" -o "$name"
+   ```
+2. Remove that entry (its `name` is the copied path) from the run's manifest,
+   `manifests/artifacts/layout-<lvs|pex>-<block>-<record-id>.manifest.json`.
+   If no entries remain, delete the manifest: the #333 gate fails an empty
+   one. Do this before the manifest reaches `main`. Manifests are append-only
+   evidence (#437), so a run whose manifest `main` already carries cannot be
+   promoted this way: store a fresh run and promote that one.
+3. Commit the copy, the manifest and the consumer that cites the file (the
+   regenerated DUT, or the CI step) together. That commit is the decision;
+   the runners never do it.
+
+Step 2 is what keeps CI green. Both runners list the extraction JSON in every
+run's manifest, and `scripts/check_artifact_manifests.py check --tree HEAD`
+(CI's `test_head_manifests_pass`) fails a manifest that names a tracked path,
+so the copy alone turns `test` red. A local `run_pex_extract.py` run is
+report-only, so its manifest names only the JSON and promoting it deletes the
+manifest. A batch-routed run (`KLT_EXTRACT_BACKEND=batch`) also stores
+`<id>.pex-extract.spice`: remove only the JSON entry and keep the manifest,
+which is the repository's reference to that deck.
+
 Request records are written next to the staged files, so their relative paths
 point at the staging directory, not at `reports/`.
 
@@ -732,12 +783,15 @@ which cover *report* reproducibility via the deck content hash.
 
 ### DRC (`klt drc`)
 
-**Current status (#362): clean.** `python3 layout/drc/run_drc.py layout/gate_driver_core.gds`
+**Current status (#362; re-run on the #1204 GDS): clean.** `python3 layout/drc/run_drc.py layout/gate_driver_core.gds`
 with klt `0.7.1.dev2599+geaf26f00df36`, `PDK=gf180mcuD`, deck `gf180mcu` hash
 `sha256:0eb6df1bafc5106ec50bd58479dbd7cda36bb685f1ef18cd3a2244a6e7e48666`
 reports `status: clean`, 0 violations
-(`drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json`; 23 layers
-checked, 27 rules skipped as inapplicable to this layout). The deck was not
+(`drc/reports/gate_driver_core/20261222-000218-03bf5bb.drc.json`, on the
+#1204-regenerated GDS; 23 layers checked, 27 rules skipped as inapplicable to
+this layout). The same deck on the #362 GDS gave the same verdict
+(`drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json`, kept as
+append-only evidence). The deck was not
 relaxed. It supersedes the #358 report
 (`drc/reports/gate_driver_core/20261024-075045-f4914d9.drc.json`, 1513
 violations on the previous GDS, kept as append-only evidence;
@@ -805,31 +859,38 @@ to use the 5 V/6 V flavors.
 
 Everything above is the curated deck's verdict. The PDK ships its own KLayout
 runset, and `run_drc.py --engine both` runs it beside the curated deck on the
-same file. The record is
-[`20261221-162417-1dd5bc6.drc-both.json`](drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json)
-(klt `0.10.10.dev239+gd9d962590e15`, open_pdks `f6eeac7d`, runset
+same file. The record on the current (#1204) GDS is
+[`20261222-000141-03bf5bb.drc-both.json`](drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json)
+(klt `0.10.11.dev49+g1eeaac579d13`, open_pdks `f6eeac7d`, runset
 `gf180mcu.drc` `sha256:e7c7d259…`, standalone KLayout 0.30.12, options
 `variant=gf180mcuD threads=2 workers=1 run_mode=deep`, all 177 runset decks).
+The #1189 record on the previous GDS,
+[`20261221-162417-1dd5bc6.drc-both.json`](drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json),
+is kept as append-only evidence.
 
 | Engine | Status | Violations |
 |---|---|---|
 | curated deck (`sha256:7c0dac60…`, 88 rules checked) | `clean` | 0 |
-| PDK runset | `violations` | 1,825 markers in 17 rule ids |
+| PDK runset | `violations` | 1,821 markers in 15 rule ids |
 
 [`drc/triage_native_runset.md`](drc/triage_native_runset.md) classifies all
-17 ids:
+17 ids the #1189 record raised:
 
-| Class | Rule ids | Markers |
-|---|---|---|
-| real layout violation | `DV.1`, `DF.18`, `PRES.1`, `PRES.5`, `PRES.6`, `PP.9`, `DF.9`, `DBU` | 1,813 |
-| artifact of the runset's MiM plate derivation | `MIMTM.1` | 4 |
-| die-level density, not applicable to a bare block | `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` | 8 |
+| Class | Rule ids | Markers on `15fa5b64…` | Markers on `03ec0da6…` |
+|---|---|---|---|
+| real layout violation, fixed by #1204 | `DV.1`, `DF.18` | 4 | 0 |
+| real layout violation, open | `PRES.1`, `PRES.5`, `PRES.6`, `PP.9`, `DF.9`, `DBU` | 1,809 | 1,809 |
+| artifact of the runset's MiM plate derivation | `MIMTM.1` | 4 | 4 |
+| die-level density, not applicable to a bare block | `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` | 8 | 8 |
 
-Both medium-voltage ids are real: Dualgate sits 2.0 µm inside DNWELL where
-`DV.1` needs it 0.5 µm outside, and the P+ guard ring is 1.5 µm from DNWELL
-where `DF.18` needs 2.5 µm. The layout is not changed here; the fixes are
-tracked in #1204 (`DV.1`, `DF.18`), #1205 (the resistor rules) and #1206
-(`DF.9`, `DBU`).
+Both medium-voltage ids were real: Dualgate sat 2.0 µm inside DNWELL where
+`DV.1` needs it 0.5 µm outside, and the P+ guard ring sat 1.5 µm from DNWELL
+where `DF.18` needs 2.5 µm. #1204 fixes both in the generator
+(`DUALGATE_MARGIN_UM` 2.0 → 4.5, `GUARD_RING_MARGIN_UM` 5.5 → 6.5; the
+[triage](drc/triage_native_runset.md) records the measured geometry before
+and after, and the neighbouring Dualgate clearances). No other id changed
+count and none is new. The remaining fixes are tracked in #1205 (the
+resistor rules) and #1206 (`DF.9`, `DBU`).
 
 Of those 17 ids the curated deck transcribes one (`MIMTM.1`, as
 `mim.space.1`) and lists two as unmodeled (`DV.1`, `MT.3`). It neither checks
@@ -849,9 +910,10 @@ A deck that returns `clean` for everything would fail that control.
 
 ### LVS (`klt extract` + `klt lvs`)
 
-Latest report: [`layout/lvs/reports/gate_driver_core/20261024-090826-de97a29.lvs.json`](lvs/reports/gate_driver_core/20261024-090826-de97a29.lvs.json)
+Latest report: [`layout/lvs/reports/gate_driver_core/20261222-000223-03bf5bb.lvs.json`](lvs/reports/gate_driver_core/20261222-000223-03bf5bb.lvs.json)
 — engine **`klayout`**, `status: match` (same 3 warning-only findings as
-`20261024-075048-f4914d9`) against the #362-regenerated GDS; the table below
+`20261024-090826-de97a29`), klt `0.7.1.dev2599+geaf26f00df36`, against the
+#1204-regenerated GDS; the table below
 is the issue #221-extended GDS (`level_shifter` + `output_stage` + `uvlo`, plus
 `uvlo`'s bias-resistor network):
 
@@ -954,13 +1016,14 @@ one electrical island per supply? For an analog block it rests on a
 supply nets in its compare.
 
 Latest report:
-[`layout/erc/reports/gate_driver_core/20261114-193042-cbf0cd4.erc.json`](erc/reports/gate_driver_core/20261114-193042-cbf0cd4.erc.json)
+[`layout/erc/reports/gate_driver_core/20261222-000443-03bf5bb.erc.json`](erc/reports/gate_driver_core/20261222-000443-03bf5bb.erc.json)
 — `erc_status: clean`, `erc_finding_count: 0`, every one of the four
 declared supplies (`VDD_LOGIC`/`GND_LOGIC`/`VDD_DRV`/`GND_DRV`,
 [`erc-supply-spec.json`](erc-supply-spec.json)) resolving to exactly one
 electrical island: zero `erc.unconnected_net`, zero `erc.supply_short`. The
 report's `provenance.input.content_hash` is the committed GDS's own sha256
-(`15fa5b64…`, matching `gate_driver_core.provenance.json`). The item-4 LVS
+(`03ec0da6…`, matching `gate_driver_core.provenance.json`); the same verdict
+on the previous GDS is `20261114-193042-cbf0cd4.erc.json`. The item-4 LVS
 half is already on the record: all four supply nets appear in
 `20260826-062806-a7dcce1.lvs.json`'s `net_correspondence`, each paired
 layout↔reference.
@@ -1044,31 +1107,29 @@ is actually installed, per the pinning section above — a PATH-installed
 
 ### Post-layout simulation
 
-**The campaign narrative and tables in this section were recorded against
-the pre-#221 GDS** (`level_shifter` + `output_stage` only, no `uvlo`),
-re-run against the post-#166 extraction; the complete-block records under
-[`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/)
-later extended the same facet to the #221-extended extraction. The
-committed extractions have since been regenerated from the current
-`gate_driver_core.gds` by [issue #456](https://github.com/2AMLogic/gf180-gate-driver/issues/456)
-(superseding the bytes the older records state), and both drive facets have
-been re-run against the regenerated extraction on a clean tree by
-[issue #485](https://github.com/2AMLogic/gf180-gate-driver/issues/485)
-(records `20261123-222000-23c67d0`…`20261123-222300-23c67d0`, no-RC and RC
-DUT for each facet, under
-[`sim/gate-driver-core-drive-postlayout/`](../sim/gate-driver-core-drive-postlayout/)
-and
-[`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/)).
-Those re-runs report open FAIL/ERROR corners; their diagnosis and the
-re-derivation of the characterization tables below — which still reflect
-the pre-regeneration evidence — are tracked in
-[issue #590](https://github.com/2AMLogic/gf180-gate-driver/issues/590).
+The committed [no-RC DUT](lvs/gate_driver_core.extracted.spice) comes from
+[the LVS extraction](lvs/reports/gate_driver_core/20261222-000415-03bf5bb.extract.json)
+and the [RC DUT](lvs/gate_driver_core.extracted-rc.spice) from
+[the parasitic extraction](lvs/reports/gate_driver_core/20261222-000433-03bf5bb.pex-extract.json).
+Both reports name the #1204 GDS (`sha256:03ec0da6…`) and contain 2,044 devices.
+
+| Campaign | Layout used | Recorded result |
+|---|---|---|
+| #1204 item-7 PEX | The #1204 GDS. `klt pex` performs its own extraction. | 403 pass, 5 fail, 12 error across 420 rows, matching the December row statuses. [Signoff report](../verification/signoff/README.md#item-7-klt-pex-post-layout-report-issues-369-557) |
+| #485 complete-block drive and drive-with-UVLO PVT grids | #510 DUTs from the #362 GDS (`sha256:15fa5b64…`). The four clean-tree records span `20261123-222000-23c67d0` through `20261123-222300-23c67d0`. | For each facet, 48 pass / 10 fail / 2 error on the no-RC DUT and 56 pass / 2 fail / 2 error with RC. [Drive records](../sim/gate-driver-core-drive-postlayout/records/) and [drive-with-UVLO records](../sim/gate-driver-core-drive-with-uvlo-postlayout/records/) |
+| August drive-with-UVLO grids | #221 complete block, before the #362 regeneration | All four records flag a dirty working tree. |
+| August drive grids and characterization tables below | Post-#166, pre-#221 block with level shifter and output stage only | The two `af13899` records below cover 60 corners per DUT. |
+
+The #1204 changes moved the Dualgate marker and the guard ring. Device
+geometry stayed fixed, so the independent drive PVT grids still report the
+November results. #590 tracks their failing corners and the characterization
+table refresh.
 
 The LVS-extracted netlist is turned into a simulatable DUT by
-[`lvs/mk_extracted_dut.py`](lvs/mk_extracted_dut.py), whose module docstring
-and generated file header list every transform (T1…T8) and every
-back-annotation (BA1…BA3) applied to the extractor's own output. Two DUTs are
-built from the same layout, and both now carry the XCCOMP MiM stack (#166):
+[`lvs/mk_extracted_dut.py`](lvs/mk_extracted_dut.py). Each DUT header lists
+its transforms and back-annotations. The following counts describe the
+pre-#221 DUTs used in the August drive grids. Both include the #166 XCCOMP
+MiM stack.
 
 | File | Built from | Contents | Used for |
 |---|---|---|---|

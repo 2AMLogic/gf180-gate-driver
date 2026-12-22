@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "status": "error",
+  "request_count": 2,
+  "max_in_flight": 2,
+  "submitted": 1,
+  "refused": 1,
+  "refused_codes": [
+    "batch_launch_credentials"
+  ],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-hi-disc-unmodified.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-5caccc6bdae7",
+      "job_ids": [
+        "klt-sim-5caccc6bdae7"
+      ],
+      "report": "../envelopes/20261221-d7e475e-input-pulldown-r5/request-hi-disc-unmodified/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-5caccc6bdae7",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-driven-unmodified.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: AWS credential resolution failed during batch-fleet-provision.sh launch (exit 1): EC2 instance metadata (IMDS) request failed or timed out. Check host IMDS availability and consider raising AWS_METADATA_SERVICE_TIMEOUT or AWS_METADATA_SERVICE_NUM_ATTEMPTS.",
+        "code": "batch_launch_credentials"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-d0ab9f05fdaf",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}
