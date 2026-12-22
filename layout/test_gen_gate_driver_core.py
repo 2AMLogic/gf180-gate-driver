@@ -107,7 +107,6 @@ from gen_gate_driver_core import (  # noqa: E402  (path set above)
     METAL1_SPACE_UM,
     NATIVE_TAP_COMP_UM,
     NETLIST_PATH,
-    STREAM_DBU_UM,
     TAP_COMP_UM,
     TAP_IMPLANT_ENCLOSURE_UM,
     Device,
@@ -1217,7 +1216,7 @@ def _gds_xy(data):
     for rectype, _, body in _gds_records(data):
         if rectype == 0x10:
             values = struct.unpack(">%di" % (len(body) // 4), body)
-            pairs.extend(zip(values[::2], values[1::2]))
+            pairs.extend(zip(values[::2], values[1::2], strict=True))
     return pairs
 
 
@@ -1242,6 +1241,9 @@ class StreamDbuTest(unittest.TestCase):
     def _write(self, data):
         with open(self.src, "wb") as handle:
             handle.write(data)
+
+    def test_generator_writes_the_stream_at_the_runset_unit(self):
+        self.assertEqual(gen_gate_driver_core.STREAM_DBU_UM, STREAM_DBU_UM)
 
     def test_gds_dbu_um_reads_the_units_record(self):
         self._write(_gds_stream())

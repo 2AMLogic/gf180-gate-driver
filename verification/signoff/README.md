@@ -59,7 +59,9 @@ turns `unmet` if they change. What each audit found:
   `0.7.1.dev2599+geaf26f00df36` into a scratch directory reproduced the
   committed bytes exactly (`cmp` identical, 2026-10-24; repeated 2026-12-21
   before #1204 regenerated the GDS under that same build, which moved only the
-  Dualgate marker and the P+ guard ring). The previous GDS did
+  Dualgate marker and the P+ guard ring, and again 2026-12-22 before #1206
+  regenerated it under that build and enlarged only the 403 tap pads, writing
+  the stream at a 0.001 µm database unit). The previous GDS did
   not reproduce under later klt builds (2026-10-08, klt 0.6.0) and recorded
   klt `0.3.0+gc27f7eccf49c` on a dirty tree. The claim is tied to that klt
   build: a different `klt gen` can change the cells (as 0.3.0 → 0.7.1 did).
@@ -401,13 +403,15 @@ absent crossings stay explicit timing errors, DR-0020 applies only to
 ### Item 7: `klt pex` post-layout report (issues #369, #557)
 
 `manifest.json` cites
-`pex-report-gate_driver_core-03ec0da6f175-klt0.10.1.dev157-g08a0865f98be.json`
+`pex-report-gate_driver_core-716bee57629d-klt0.10.1.dev157-g08a0865f98be.json`
 (append-only; named for the GDS content hash prefix,
-`layout/gate_driver_core.gds` sha256 `03ec0da6f175…`, the same GDS items 3 and
-4 cite, and the klt build that produced it). The December report on the #362
-GDS (`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`,
-issue #1204 re-ran it unchanged in method on the regenerated GDS), the
-original #369 report
+`layout/gate_driver_core.gds` sha256 `716bee57629d…`, the same GDS items 3 and
+4 cite, and the klt build that produced it). The #1204 report on the #1204
+GDS (`pex-report-gate_driver_core-03ec0da6f175-klt0.10.1.dev157-g08a0865f98be.json`,
+issue #1206 re-ran it unchanged in method on the regenerated GDS), the
+December report on the #362 GDS
+(`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`),
+the original #369 report
 (`pex-report-gate_driver_core-15fa5b645815.json`, SHA-256
 `38daf8ce0e6588c68ac43ca6b260738df503e7e18295f421a1abef308467fb16`, klt
 `0.8.1.dev758`) and the December submit-error diagnostic report
@@ -422,9 +426,14 @@ tested against 0.30.13, the version the December report ran), deck `gf180mcu`
 `gf180mcuD` `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`; graded by
 CI's pinned `33df0b12` build, `klt 0.9.3.dev1281+g33df0b128c61`) over the 60
 corners of the #367 request set, both schematic and extracted legs on the batch
-fleet (`--resume` re-placed six nominal shards the fleet had refused with
-`batch_no_capacity`; the 15 stretch shards of each leg were reused from the
-first pass):
+fleet. The first pass lost shards on the submitting host, not on the fleet:
+`aws s3 cp` against the job prefix intermittently failed with `No credentials
+found in credential_source referenced in profile batch-runner-submit`
+(`lost_shard`: 155 of 420 rows without a value, 152 on the next pass). The run
+was re-attached with `--resume` six times, two of which the same failure ended
+before a report, until a pass reported `unfinished: []`; shards harvested by
+an earlier pass were reused, as #1204's run reused its stretch shards. The
+command of the final pass:
 
 ```bash
 python3 sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py
@@ -432,7 +441,8 @@ cd sim/gate-driver-core-drive-with-uvlo/klt/pex
 klt pex ../../../../layout/gate_driver_core.gds request-nominal.json request-stretch.json \
   --deck gf180mcu --top gate_driver_core --pdk gf180mcuD --flatten-schematic \
   --pins GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC --tie-declared-pins \
-  --backend batch --wait-for-capacity 600 --format json
+  --backend batch --wait-for-capacity 600 --resume --format json \
+  -o <scratch>/pex-extracted.spice
 ```
 
 On `klt >= 0.10.1` (`klayout-tools#5255`), `--pins` defines the extracted
@@ -440,7 +450,9 @@ On `klt >= 0.10.1` (`klayout-tools#5255`), `--pins` defines the extracted
 alphabetical port list (`GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC`); passing
 the earlier non-alphabetical pin order triggers `pin_order_mismatch`. The report
 is the evidence of record; `klt pex` also writes the 1 MB extracted netlist
-(`-o`, default beside the GDS), which is regenerable and not committed.
+(`-o`, default beside the GDS), which is regenerable and not committed. The
+#1206 report names that netlist under a scratch directory (`-o` above)
+instead of the default path.
 
 - **`body_bias.status` is `"biased"`** (`unbiased_device_count: 0`,
   `unbiased_nets: []`, `unbiased_pmos_body_nets: []`), so the post-layout
@@ -457,10 +469,12 @@ is the evidence of record; `klt pex` also writes the 1 MB extracted netlist
 
 Result: item 7 still renders `unmet / check_failed`. **403 of 420 delta rows
 pass; 5 fail and 12 error** — the same rows, with the same status, as the
-December report (compared with 408 pass, 4 fail, 8 error in the
-original 0.8.1 report). The schematic leg is identical to December on all 412
-valued rows; the extracted leg, measured on the #1204 extraction, differs from
-December by at most 0.59 % on any row. No bound is relaxed.
+#1204 and December reports (compared with 408 pass, 4 fail, 8 error in the
+original 0.8.1 report). The schematic leg is identical to both on all 412
+valued rows; the extracted leg, measured on the #1206 extraction, differs from
+the #1204 leg on at most 0.00012 % of any of its 408 valued rows (227 of them
+bit-identical) and from December by at most 0.59 %. The tap pads grew by
+0.0352 µm² each; that is the size of the change. No bound is relaxed.
 
 | Row | Corner | Schematic | Extracted | Delta |
 |---|---|---|---|---|
@@ -474,9 +488,9 @@ December by at most 0.59 % on any row. No bound is relaxed.
 
 At the target corner (`stretch ss`, 3.3 V / 6.0 V, 27 °C), **`ipeak_sink_a` now
 passes**: the schematic delivers `1.0169711248 A` (`+16.971 mA` to 1 A) and the
-PEX extraction of the #1204 GDS delivers **`1.0083682050 A`** (`+8.368 mA`
-margin, delta `−8.603 mA` / `−0.846 %`; December: `1.0083994603 A`), up
-**+8.786 mA** from the original 0.8.1 PEX report
+PEX extraction of the #1206 GDS delivers **`1.0083682056 A`** (`+8.368 mA`
+margin, delta `−8.603 mA` / `−0.846 %`; #1204: `1.0083682049 A`; December:
+`1.0083994603 A`), up **+8.786 mA** from the original 0.8.1 PEX report
 (`0.99958235583 A`, fail by `−0.418 mA`, delta `−17.389 mA` / `−1.71 %`).
 At `nominal ss`, 2.97 V / 4.5 V, 27 °C, the output at 200 ns is `0.2789 V`
 on the extracted leg and `4.5000 V` on the schematic. This corner accounts
@@ -756,11 +770,12 @@ directory renders items 1, 2, 9 and 10 `unmet`. CI's checkout has one.
 asks for. These are the disclosures the checklist texts make the claimant's
 responsibility for the two layout legs:
 
-- **Item 3 (DRC, `20261222-000218-03bf5bb.drc.json`, klt
+- **Item 3 (DRC, `20261222-034154-7c35df1.drc.json`, klt
   `0.7.1.dev2599+geaf26f00df36`, klayout module 0.30.14, unreleased deck
   `0eb6df1b…`, 34 layers)** — `status: clean`, 0 violations **within the
-  deck's own scope** (run on the #1204 GDS with the same deck and klt as the
-  #362 report `20261024-090822-de97a29`, which it supersedes; the earlier
+  deck's own scope** (run on the #1206 GDS with the same deck and klt as the
+  #362 report `20261024-090822-de97a29` and the #1204 report
+  `20261222-000218-03bf5bb`, which it supersedes; the earlier
   18-layer-deck `clean` report
   `20260826-044706-fdf17d9` and #358's 1513-violation report stay in
   `layout/drc/reports/` as append-only history), quoted from the envelope's
@@ -788,13 +803,17 @@ responsibility for the two layout legs:
     runset's MiM plate derivation, and 8 as die-level density rules that do
     not apply to a bare block. Only `DV.1` of the real ones is in the curated
     deck's `unmodeled_rules`; the others it neither checks nor lists. Issue
-    #1204 has since fixed `DV.1` and `DF.18`: the record on the current GDS,
-    `layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`
-    (curated half `clean`), has 1,821 markers in the other 15 ids with no new
+    #1204 has since fixed `DV.1` and `DF.18` (the record on the #1204 GDS,
+    `layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`,
+    had 1,821 markers in the other 15 ids) and issue #1206 `DF.9` and `DBU`
+    (every tap pad was 0.42 µm square, under the 0.2025 µm² minimum COMP area,
+    and the stream sat at a 0.0005 µm database unit): the record on the current
+    GDS, `layout/drc/reports/gate_driver_core/20261222-034143-7c35df1.drc-both.json`
+    (curated half `clean`), has 1,417 markers in the other 13 ids with no new
     id. The manifest's item 3 citation and its grade are unchanged, and the
-    remaining fixes are tracked in #1205 and #1206. Read a `met` on item 3 as
+    remaining fix is tracked in #1205. Read a `met` on item 3 as
     "clean under the curated deck" and nothing more.
-- **Item 4 (LVS, `20261222-000223-03bf5bb.lvs.json`, same klt/deck as item
+- **Item 4 (LVS, `20261222-034209-7c35df1.lvs.json`, same klt/deck as item
   3, klayout module 0.30.14)** — `status: match`, 2044/2044 devices, 295/295 nets, 25/25 pins,
   and:
   - three **warning-only** findings (two `device.geometry_not_compared`
@@ -811,10 +830,11 @@ responsibility for the two layout legs:
     does not apply — a supply-islands claim is item 11's subject (#238),
     not this verdict's.
 - Both layout legs pin the same committed GDS:
-  `sha256:03ec0da6…` = `layout/gate_driver_core.gds` (regenerated by issue
-  #362 and again by #1204, both under klt `0.7.1.dev2599+geaf26f00df36`; the
-  two streams differ only in the Dualgate marker and the P+ guard ring).
-- **Item 11 (power delivery, structural, `20261222-000443-03bf5bb.erc.json`,
+  `sha256:716bee57…` = `layout/gate_driver_core.gds` (regenerated by issue
+  #362, #1204 and #1206, all under klt `0.7.1.dev2599+geaf26f00df36`; #1204
+  moved the Dualgate marker and the P+ guard ring, and #1206 enlarged the 403
+  tap pads and wrote the stream at a 0.001 µm database unit).
+- **Item 11 (power delivery, structural, `20261222-034322-7c35df1.erc.json`,
   klt 0.9.2.dev1029+g76f47afa48f1)** — the one **compound** citation in the
   manifest (a list, because no single artifact proves this item): the `erc`
   envelope plus the item-4 LVS report above as the supply-continuity half.

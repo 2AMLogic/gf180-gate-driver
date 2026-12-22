@@ -2224,9 +2224,11 @@ def _sha256(path: str) -> str:
     return digest.hexdigest()
 
 
-# GDSII record types that carry a database-unit integer: every XY pair, a
-# PATH's WIDTH and the two PATHTYPE-4 extensions. Anything else is copied
-# verbatim; a record outside this table is refused (see rescale_gds_dbu).
+# GDSII record types a stream may carry. Those in ``_GDS_SCALED`` hold
+# database-unit integers -- every XY pair, a PATH's WIDTH and its two
+# PATHTYPE-4 extensions -- and are the only ones rescaled; every other record
+# is copied verbatim. A record type outside this table is refused, since an
+# unknown record may carry a scaled integer (see rescale_gds_dbu).
 _GDS_RECORDS = {
     0x00,  # HEADER
     0x01,  # BGNLIB
@@ -2256,14 +2258,14 @@ _GDS_RECORDS = {
     0x1B,  # MAG
     0x1C,  # ANGLE
     0x1D,  # PATHTYPE
+    0x1E,  # REFLIBS
+    0x1F,  # FONTS
     0x20,  # PROPATTR
     0x21,  # PROPVALUE
     0x22,  # BOX
     0x23,  # BOXTYPE
     0x26,  # ELFLAGS
     0x2A,  # NODETYPE
-    0x2D,  # BOX
-    0x2E,  # BOXTYPE
     0x2F,  # PLEX
     0x30,  # BGNEXTN
     0x31,  # ENDEXTN
@@ -2375,7 +2377,10 @@ def rescale_gds_dbu(src: str, dst: str, *, to_dbu_um: float) -> int:
             )
         elif rectype in _GDS_SCALED:
             if len(body) % 4:
-                raise GenError(f"{src}: record 0x{rectype:02x} has {len(body)} data byte(s), not 4-byte integers")
+                raise GenError(
+                    f"{src}: record 0x{rectype:02x} has {len(body)} data byte(s), "
+                    "not 4-byte integers"
+                )
             values = struct.unpack(f">{len(body) // 4}i", body)
             for value in values:
                 if value % factor:

@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:735fd0772813b310ff8d6d3a270c8c3ae24874fff8458e807c54cdd5597f3521` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
-| `layout/README.md` | `sha256:8a9c43820ee7c81644c5cc3126e3107577b6516d5c5dd644e21ebe275ed621f5` |
+| `layout/README.md` | `sha256:a285ae2983903afe77d78bd3a70f329a89eec67c5c971858514eb1133f78d576` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2215,3 +2215,49 @@ grids used the earlier #362 GDS (`15fa5b64…`).
 
 The merged layout README also contains #1270's extraction promotion
 procedure. Its hash in the reproduction table covers both changes.
+
+## Re-audit for issue #1206 (2026-12-22)
+
+At the issue-#1206 branch head (on top of `origin/main` at `0bbf3853`), one
+listed file changed and was re-read against the findings above; the refreshed
+row is in the table:
+
+- `layout/README.md` (**read** the diff): the DRC row of the Status table, the
+  paragraph under it, the DRC status paragraph and "What the PDK's own runset
+  reports" now cite the records on the #1206 GDS — the curated report
+  `20261222-034154-7c35df1` and the PDK-runset record
+  `20261222-034143-7c35df1.drc-both.json` (1,417 markers in 13 rule ids) — and
+  say that `DF.9` and `DBU` are fixed. The "What changed to get here" list
+  gains the two bullets behind that fix, "Regenerating" gains the database-unit
+  rewrite and the cause of the host klt's interconnect difference, and the LVS,
+  ERC and post-layout sections cite the new records and DUT sources.
+
+I checked each changed statement against its source. The counts (1,417
+markers, 13 rule ids, 0 / 0 / 1,405 / 4 / 8) match the `rule_counts` of the
+committed envelope `layout/drc/reports/gate_driver_core/20261222-034143-7c35df1.drc-both.json`,
+whose curated half is `clean` and whose native half carries neither `DF.9`
+nor `DBU` nor any id absent from the #1204 record. The DRC, LVS, ERC, LVS
+extraction and parasitic-extraction records the text cites exist on disk and
+name the GDS hash in `gate_driver_core.provenance.json` (`716bee57…`). The
+stream's database unit (0.001 µm) and the 403 pads at 0.46 µm square were
+re-measured on the committed GDS with KLayout's `db` module, as the triage's
+own fix sections record them. Every link target in the diff resolves, and the
+in-page anchor for the unchanged heading still matches. The existing
+curated-deck statements keep their meaning: the row still says the verdict is
+the curated deck's only and not a medium-voltage signoff. No reproduction
+command, spec limit or other link target moved. `spec/` is untouched; the
+manifest's item 2, 3, 4, 7 and 11 citations move to the regenerated GDS
+(`sha256:716bee57…`) and its records.
+
+The DRC, LVS, ERC, extraction and PEX runs behind the new text were made for
+issue #1206, not for this re-audit; no simulation was run for the re-audit
+itself. The post-layout table's campaign row and the paragraph after it
+identify the GDS for the committed DUTs and for the item-7 measurement: both
+committed DUTs are regenerated from the `034412` no-RC and `034428` RC
+extraction reports on the #1206 GDS, the #1206 item-7 PEX report covers its
+own extraction and records 403 passing rows, 5 failures and 12 errors, and the
+four November #485 grids keep their #362 GDS (`15fa5b64…`). The
+`layout/README.md` row in the reproduction table above moves from
+`8a9c4382...` to `a285ae29...`, matching `sha256sum layout/README.md` at this
+head. The envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
