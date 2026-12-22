@@ -145,13 +145,27 @@ GENERATED_BODIES = {
         "uvlo-reference-study/klt/body-bandgap-pdk-r-budget.spice",
         "uvlo-reference-study/klt/body-bandgap-pdk-r-1k-trip.spice",
         "uvlo-reference-study/klt/body-bandgap-pdk-r-1k-trip-slow.spice",
+        # The resized-mirror variant's trip body and startup grid, and the
+        # mirror-length sweep's headroom body and eleven startup bodies
+        # (issue #1219): the committed ones' text with the DUT include
+        # swapped, as the 1k bodies above.
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-bigmirror-trip.spice",
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-bigmirror-lmos-trip-slow.spice",
         *(
             f"uvlo-reference-study/klt/body-startup-{prefix}{case}.spice"
-            for prefix in ("", "pdk-r-1k-")
+            for prefix in ("", "pdk-r-1k-", "pdk-r-bigmirror-")
             for case in (
                 "ramp-slow", "ramp-harness", "ramp-fast", "ramp-vfast", "ramp-1ns",
                 "hold-2v0", "hold-3v0", "hold-5v0", "brownout",
                 "deadinit-2v0", "deadinit-5v0", "deadinit-2v0-nokick",
+            )
+        ),
+        *(
+            f"uvlo-reference-study/klt/body-startup-pdk-r-bigmirror-lmos-{case}.spice"
+            for case in (
+                "ramp-slow", "ramp-harness", "ramp-fast", "ramp-vfast", "ramp-1ns",
+                "hold-2v0", "hold-3v0", "hold-5v0", "brownout",
+                "deadinit-2v0", "deadinit-5v0",
             )
         ),
     ),
@@ -205,6 +219,7 @@ GENERATED_CAMPAIGNS = {
     "uvlo-reference-study/klt/gen_startup_requests.py": (
         "uvlo-reference-study/klt/campaign-bandgap-pdk-r.json",
         "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigpair.json",
+        "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigmirror.json",
     ),
 }
 
@@ -269,7 +284,18 @@ def _tracked_requests() -> dict[str, list[str]]:
 # ``body-startup-pdk-r-1k-<case>.spice`` -- the same twelve stimuli. The
 # empty infix is the committed grid, and the default of the selectors below.
 STARTUP_1K_INFIX = "pdk-r-1k"
-STARTUP_GRIDS = ("", STARTUP_1K_INFIX)
+STARTUP_BIGMIRROR_INFIX = "pdk-r-bigmirror"
+STARTUP_LMOS_INFIX = "pdk-r-bigmirror-lmos"
+# The three grids that are the committed twelve over a candidate, member for
+# member with the deck swapped (issues #1234 and #1219); the mirror-length
+# sweep (issue #1219) is the graded eleven over a parameterised DUT and
+# carries a parameter axis, so it is a grid of the study but not one of
+# these.
+CANDIDATE_GRIDS = (STARTUP_1K_INFIX, STARTUP_BIGMIRROR_INFIX)
+STARTUP_GRIDS = ("", *CANDIDATE_GRIDS)
+# Every grid, the sweep's included: a longer grid prefix extends a shorter
+# one, so the filter of ``_tracked_startup_requests`` must know them all.
+STARTUP_PREFIXES = (*STARTUP_GRIDS, STARTUP_LMOS_INFIX)
 
 
 def _startup_prefix(infix: str) -> str:
@@ -277,13 +303,45 @@ def _startup_prefix(infix: str) -> str:
     return f"request-startup-{infix}-" if infix else "request-startup-"
 
 
+def _grid_twin(name: str, infix: str) -> str:
+    """A committed startup request's twin in the grid ``infix`` names: the
+    same request over the grid whose decks carry the infix."""
+    prefix = _startup_prefix("")
+    if not name.startswith(prefix) or any(
+        name.startswith(_startup_prefix(grid)) for grid in STARTUP_PREFIXES[1:]
+    ):
+        raise ValueError(f"{name} is not a committed-grid startup request")
+    return _startup_prefix(infix) + name.removeprefix(prefix)
+
+
 def _1k_twin(name: str) -> str:
     """The 1k-flavour twin of a committed startup request's name: the same
     request over the grid whose decks carry ``STARTUP_1K_INFIX``."""
-    prefix = _startup_prefix("")
-    if not name.startswith(prefix) or name.startswith(_startup_prefix(STARTUP_1K_INFIX)):
-        raise ValueError(f"{name} is not a committed-grid startup request")
-    return _startup_prefix(STARTUP_1K_INFIX) + name.removeprefix(prefix)
+    return _grid_twin(name, STARTUP_1K_INFIX)
+
+
+def _twins(name: str, grid: Callable[[str, str], str] = _grid_twin) -> tuple[str, ...]:
+    """A committed startup request's twins over every grid, by request name
+    (``grid`` = ``_grid_twin``) or by deck name (``_grid_deck``): both
+    candidate grids', and the mirror-length sweep's unless it is the
+    negative control, which the sweep does not carry."""
+    twins = [grid(name, infix) for infix in CANDIDATE_GRIDS]
+    if "-nokick" not in name:
+        twins.append(grid(name, STARTUP_LMOS_INFIX))
+    return tuple(twins)
+
+
+def _all_twins(names: Iterable[str]) -> tuple[str, ...]:
+    """Every grid's twin of each committed startup request in ``names``."""
+    return tuple(twin for name in names for twin in _twins(name))
+
+
+def _grid_deck(body: str, infix: str) -> str:
+    """A committed startup deck's twin in the grid ``infix`` names:
+    ``body-startup-<infix>-<case>.spice``, the ``netlist`` of ``_grid_twin``'s
+    request."""
+    case = body.removeprefix("body-startup-")
+    return f"body-startup-{infix}-{case}"
 
 
 def _tracked_startup_requests(infix: str = "") -> list[pathlib.Path]:
@@ -311,7 +369,7 @@ def _tracked_startup_requests(infix: str = "") -> list[pathlib.Path]:
     # must not claim the longer grid's requests.
     longer = [
         _startup_prefix(other)
-        for other in STARTUP_GRIDS
+        for other in STARTUP_PREFIXES
         if len(_startup_prefix(other)) > len(mine)
     ]
     return [

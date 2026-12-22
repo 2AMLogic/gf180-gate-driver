@@ -35,7 +35,16 @@ plus the 1k-flavour candidate's grids (issue #1234): the PDK-resistor
 candidate with its two megaohm resistors in the high-sheet flavour the
 installed gf180mcuD build has -- its trip request at the 20 us and the
 200 us edge, and the twelve startup stimuli above over its decks, each
-the committed request with the deck swapped (over_1k_candidate());
+the committed request with the deck swapped (over_candidate());
+
+plus the resized-mirror variant's grids (issue #1219): the PDK-resistor
+candidate with the #1183 input pair and with its core mirror and amplifier
+load lengthened to 20 um -- its trip request, the mc0 determinism control
+and the twelve startup stimuli, each the committed request with the deck
+swapped, and its seeded mismatch campaign; then the mirror-length sweep over
+the variant's five resized devices: the slow trip request at ten lengths
+with the regulation rails reported, and the grid's eleven graded members at
+each length;
 
 plus the two lockout response-time requests of issue #1202
 (request-bandgap-response.json and request-bandgap-pdk-r-response.json):
@@ -173,6 +182,13 @@ def _settled(from_s, to_s):
     ]
 
 
+# The edge every falling rail-crossing row of this study takes -- the lockout
+# release decision's first falling crossing, and the reference's first
+# falling crossing of its core-alive floor (issue #1219). One literal: a
+# study that takes another falling edge takes it in every such row.
+FALLING_EDGE = "FALL=1"
+
+
 def _release_crossing(name, td=None):
     """The graded release crossing, the plan's item 1 (issue #1013): the
     rail level ``VDD_DRV`` at which ``lockout`` falls through the harness's
@@ -186,7 +202,7 @@ def _release_crossing(name, td=None):
     gate = f" TD={td}" if td is not None else ""
     return measurement(
         name,
-        f"FIND v(VDD_DRV) WHEN {lvl} FALL=1{gate}",
+        f"FIND v(VDD_DRV) WHEN {lvl} {FALLING_EDGE}{gate}",
         "V", {"min": RELEASE_FLOOR_V}, "uvlo",
     )
 
@@ -573,6 +589,10 @@ IDEAL_DUT = "uvlo_bandgap_ref.spice"
 IDEAL_DUT_INCLUDE = f'.include "../{IDEAL_DUT}"'
 STACKED_INCLUDE = '.include "../uvlo_stacked_ref.spice"'
 BIGPAIR_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"'
+BIGMIRROR_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigmirror.spice"'
+BIGMIRROR_TRIP_DECK = "body-bandgap-pdk-r-bigmirror-trip.spice"
+LMOS_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"'
+LMOS_SLOW_DECK = "body-bandgap-pdk-r-bigmirror-lmos-trip-slow.spice"
 HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
 SLOW_RAMP = "vsup VDD_DRV 0 pwl(0 0 200u 6 400u 0)"
 
@@ -596,6 +616,13 @@ _BIGPAIR_HEADER = """\
 * Original header follows.
 *
 """
+_BIGMIRROR_HEADER = """\
+* uvlo-reference-study (issue #1219, core-mirror sizing experiment): copy of
+* body-bandgap-pdk-r-bigpair-trip.spice; ONLY the DUT .include differs (the
+* resized-mirror variant ../uvlo_bandgap_ref_pdk_r_bigmirror.spice).
+* Original header follows.
+*
+"""
 # The slow deck's header is its #1201 preamble over the #555 deck's own: it
 # is a copy of that deck, as that is of the #457 one.
 _SLOW_HEADER = """\
@@ -608,6 +635,21 @@ _SLOW_HEADER = """\
 * trip request at this edge: its falling-crossing search starts at the 200 us
 * peak and its transient runs to the 400 us return to zero. Original header
 * follows, its 20 us being this deck's 200 us.
+*
+""" + _PDK_R_HEADER
+# The mirror-length sweep's slow deck (issue #1219): the #1201 slow trip
+# deck's cards over the length-parameterised copy of the variant, so the
+# regulation-exit rails are read on the quasi-static 200 us down-ramp at
+# every length the sweep names, 2 um (the enlarged-pair candidate) included.
+_LMOS_SLOW_HEADER = """\
+* uvlo-reference-study (issue #1219, mirror-length sweep): copy of
+* body-bandgap-pdk-r-trip-slow.spice; ONLY the DUT .include differs (the
+* length-parameterised copy of the resized-mirror variant
+* ../uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice). The request over this
+* deck (request-bandgap-pdk-r-bigmirror-headroom.json) is the #1201 slow
+* trip request at ten mirror lengths with two reported rows added: the rail
+* at which nvref crosses the gate-3 core-alive floor of 1.1 V on each edge.
+* Original header follows, its 20 us being this deck's 200 us.
 *
 """ + _PDK_R_HEADER
 _PDK_R_RESPONSE_HEADER = """\
@@ -656,6 +698,14 @@ VARIANT_DECKS = {
     ),
     "body-bandgap-pdk-r-bigpair-trip.spice": VariantDeck(
         BANDGAP_TRIP_DECK, _BIGPAIR_HEADER, ((IDEAL_DUT_INCLUDE, BIGPAIR_INCLUDE),)
+    ),
+    BIGMIRROR_TRIP_DECK: VariantDeck(
+        BANDGAP_TRIP_DECK, _BIGMIRROR_HEADER, ((IDEAL_DUT_INCLUDE, BIGMIRROR_INCLUDE),)
+    ),
+    LMOS_SLOW_DECK: VariantDeck(
+        BANDGAP_TRIP_DECK,
+        _LMOS_SLOW_HEADER,
+        ((IDEAL_DUT_INCLUDE, LMOS_INCLUDE), (HARNESS_RAMP, SLOW_RAMP)),
     ),
     "body-bandgap-pdk-r-trip-slow.spice": VariantDeck(
         BANDGAP_TRIP_DECK,
@@ -1155,55 +1205,158 @@ _1K_STARTUP_HEADER = """\
 """
 
 
-def _startup_1k_body(source):
+def _startup_grid_body(source, infix):
+    """The deck of ``source``'s case in the startup grid ``infix`` names:
+    ``body-startup-<infix>-<case>.spice``, the ``netlist`` of the twin
+    request over it."""
     case = source.removeprefix("body-startup-")
-    return f"body-startup-{STARTUP_1K_INFIX}-{case}"
+    return f"body-startup-{infix}-{case}"
+
+
+def startup_twins(decks, cases, infix, dut, nokick_dut, header):
+    """The startup decks of the grid ``infix`` names: each case's committed
+    body, rendered in this run, under ``header`` with the DUT include swapped
+    for ``dut`` -- ``nokick_dut`` for the negative control's, so a grid's
+    control is its own candidate without the kicker.
+
+    One derivation for every candidate drawn over the committed twelve
+    (issues #1234 and #1219), taken from the same ``cases`` as the bodies
+    and the requests (issue #1301): each source is the deck its case's
+    request runs, so a twin is rendered for exactly the startup decks the
+    grid names, and the two differ in the DUT alone."""
+
+    def twin(source, old_dut, new_dut):
+        swap = (f'.include "../{old_dut}"', f'.include "../{new_dut}"')
+        return header.format(source=source, dut=new_dut) + _substituted(
+            decks[source], (swap,), source
+        )
+
+    return {
+        _startup_grid_body(request["netlist"], infix): twin(
+            request["netlist"],
+            deck.dut,
+            nokick_dut if deck.dut == NOKICK_DUT else dut,
+        )
+        for deck, request in cases
+    }
+
+
+def over_candidate(cases, infix, params=None):
+    """The twin of every startup case's request in the grid ``infix`` names:
+    the same request over the deck whose case name carries the infix.
+
+    One transformation of the committed grid, so each member is its
+    ideal-resistor twin with the deck swapped -- the stimulus, grid, rows,
+    limits and initial condition are the twin's and cannot drift from them.
+    The requests are taken from the same ``cases`` as the decks (issue
+    #1301), so no request can name a deck the generator does not render; the
+    result is keyed by ``_startup_request_name`` like the committed grid.
+    ``params`` is an optional ``corners.params`` axis every twin then
+    carries, a deck's own parameter swept over the committed grid."""
+    twins = {}
+    for _, request in cases:
+        twin = {**request, "netlist": _startup_grid_body(request["netlist"], infix)}
+        if params is not None:
+            twin["corners"] = {**request["corners"], "params": dict(params)}
+        twins[_startup_request_name(twin["netlist"])] = twin
+    return twins
 
 
 def candidate_1k_decks(decks, cases):
     """Derive the 1k decks from the corresponding bodies rendered in this run.
 
-    The startup twins are taken from the same ``cases`` as the bodies and
-    the requests (issue #1301): each source is the deck its case's request
-    runs, so a 1k body is rendered for exactly the startup decks the grid
-    names."""
-
-    def twin(source, header, old_dut, dut):
-        swap = (f'.include "../{old_dut}"', f'.include "../{dut}"')
-        return header.format(source=source, dut=dut) + _substituted(
-            decks[source], (swap,), source
-        )
-
+    The two trip twins are the PDK-resistor trip decks with the DUT include
+    swapped; the startup twins are ``startup_twins`` over the 1k candidate
+    and its MKICK-deleted copy."""
     twins = {}
     for case, header in _1K_TRIP_HEADERS.items():
         source = f"body-bandgap-pdk-r-{case}.spice"
-        twins[f"body-bandgap-pdk-r-1k-{case}.spice"] = twin(
-            source, header, BUDGET_CANDIDATE.name, PDK_R_1K_DUT
+        swap = (PDK_R_INCLUDE, f'.include "../{PDK_R_1K_DUT}"')
+        twins[f"body-bandgap-pdk-r-1k-{case}.spice"] = header.format(
+            source=source, dut=PDK_R_1K_DUT
+        ) + _substituted(decks[source], (swap,), source)
+    twins.update(
+        startup_twins(
+            decks, cases, STARTUP_1K_INFIX, PDK_R_1K_DUT, PDK_R_1K_NOKICK_DUT,
+            _1K_STARTUP_HEADER,
         )
-    for deck, request in cases:
-        source = request["netlist"]
-        dut = PDK_R_1K_NOKICK_DUT if deck.dut == NOKICK_DUT else PDK_R_1K_DUT
-        twins[_startup_1k_body(source)] = twin(source, _1K_STARTUP_HEADER, deck.dut, dut)
+    )
     return twins
 
 
-def over_1k_candidate(cases):
-    """The 1k-flavour twin of every startup case's request: the same request
-    over the deck whose case name carries ``STARTUP_1K_INFIX``.
+# The resized-mirror variant's startup grid (issue #1219): the committed
+# twelve over the PDK-resistor candidate with the #1183 input pair and its
+# core mirror and amplifier load lengthened, and its MKICK-deleted control.
+STARTUP_BIGMIRROR_INFIX = "pdk-r-bigmirror"
+BIGMIRROR_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror.spice"
+BIGMIRROR_NOKICK_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror_nokick.spice"
+_BIGMIRROR_STARTUP_HEADER = """\
+* startup grid, resized-mirror candidate (issue #1219): copy of
+* {source}; ONLY the DUT .include differs (the resized-mirror
+* variant ../{dut}). The committed gate-3 grid's DUT is the ideal-R
+* candidate; this deck runs the same stimulus and boundary condition on the
+* PDK-resistor candidate with its core mirror, amplifier load and input
+* pair resized.
+* Original header follows.
+*
+"""
 
-    One transformation of the committed grid, so each 1k member is its
-    ideal-resistor twin with the deck swapped -- the stimulus, grid, rows,
-    limits and initial condition are the twin's and cannot drift from them
-    (issue #1234: what changes is the two resistors, nothing else). The
-    requests are taken from the same ``cases`` as the 1k decks (issue #1301),
-    so no request can name a deck the generator does not render; the result
-    is keyed by ``_startup_request_name`` like the committed grid.
-    """
-    twins = {}
-    for _, request in cases:
-        twin = {**request, "netlist": _startup_1k_body(request["netlist"])}
-        twins[_startup_request_name(twin["netlist"])] = twin
-    return twins
+# The mirror-length sweep (issue #1219): the variant's five resized devices
+# share one channel length, so one parameter, ``lmos``, carries the circuit
+# from the enlarged-pair candidate (2 um, every device as #1183 committed it)
+# to the variant (20 um) and back. The headroom request reads the regulation
+# rails at each length on the slow trip deck; the sweep runs the committed
+# grid's eleven graded members at each length over the same parameterised
+# DUT, to find the longest that keeps the grid passing. The negative control
+# is not swept: the variant's own grid carries it once.
+LMOS_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"
+LMOS_VALUES = (2, 4, 6, 8, 10, 12, 14, 16, 18, 20)
+LMOS_PARAMS = {"lmos": list(LMOS_VALUES)}
+STARTUP_LMOS_INFIX = "pdk-r-bigmirror-lmos"
+_LMOS_STARTUP_HEADER = """\
+* startup grid, mirror-length sweep (issue #1219): copy of
+* {source}; ONLY the DUT .include differs (the length-parameterised
+* copy of the resized-mirror variant ../{dut}). The request sweeps lmos,
+* the channel length the variant's five resized devices share, from the
+* committed 2 um to the variant's 20 um; at 20 this deck is the variant
+* and at 2 the enlarged-pair candidate.
+* Original header follows.
+*
+"""
+
+
+def regulation_rails():
+    """Reported, not graded: the rail levels at which ``nvref`` crosses the
+    gate-3 core-alive floor on the slow triangle -- rising on the power-up
+    edge and falling on the return -- so the rail a reference needs before it
+    regulates is read at every corner and length, where the stuck-rail holds
+    of the startup grid read it only where they park (issue #1219)."""
+    level = f"v(nvref)={NVREF_FLOOR_V:g}"
+    return [
+        measurement("regulation_entry_v", f"FIND v(VDD_DRV) WHEN {level} RISE=1", "V"),
+        measurement("regulation_exit_v", f"FIND v(VDD_DRV) WHEN {level} {FALLING_EDGE}", "V"),
+    ]
+
+
+def lmos_requests(cases):
+    """The mirror-length sweep's requests: the headroom request -- the #1201
+    slow trip request over the parameterised DUT's slow deck with the
+    regulation rails reported after the graded rows -- and the committed
+    grid's graded members over that DUT, each its variant twin with the deck
+    swapped and the ``lmos`` axis added."""
+    headroom = trip(LMOS_SLOW_DECK, edge_s=SLOW_TRIP_EDGE_S)
+    headroom["corners"]["params"] = LMOS_PARAMS
+    headroom["measurements"] += regulation_rails()
+    return {
+        "request-bandgap-pdk-r-bigmirror-headroom.json": headroom,
+        **over_candidate(graded_cases(cases), STARTUP_LMOS_INFIX, LMOS_PARAMS),
+    }
+
+
+def graded_cases(cases):
+    """The startup grid's graded members: every case but the negative
+    control, whose one point the variant's own grid carries."""
+    return [case for case in cases if case[0].dut != NOKICK_DUT]
 
 
 def main():
@@ -1215,9 +1368,25 @@ def main():
     decks = variant_decks()
     decks.update(startup_decks(cases))
     decks.update(candidate_1k_decks(decks, cases))
+    # The resized-mirror variant's twelve over its own and its control's DUT
+    # (issue #1219), and the mirror-length sweep's eleven over the
+    # parameterised copy of it.
+    decks.update(
+        startup_twins(
+            decks, cases, STARTUP_BIGMIRROR_INFIX, BIGMIRROR_DUT,
+            BIGMIRROR_NOKICK_DUT, _BIGMIRROR_STARTUP_HEADER,
+        )
+    )
+    decks.update(
+        startup_twins(
+            decks, graded_cases(cases), STARTUP_LMOS_INFIX, LMOS_DUT, LMOS_DUT,
+            _LMOS_STARTUP_HEADER,
+        )
+    )
     # Apply the sign-off trip request to each candidate body (#412, #457,
-    # #555, #1183). Each mc0 control uses its candidate's deck, so the
-    # requests have explicit names. The #1201 deck has a 200 us ramp edge.
+    # #555, #1183, #1219). Each mc0 control uses its candidate's deck, so the
+    # requests have explicit names. The #1201 deck and the #1219 sweep's
+    # headroom deck have a 200 us ramp edge.
     # The 1k-flavour candidate (#1234) has the PDK-resistor candidate's two
     # decks -- the graded 20 us ramp and the 200 us one -- with its own DUT.
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
@@ -1244,13 +1413,20 @@ def main():
         "request-bandgap-pdk-r-1k-trip-slow.json": trip(
             "body-bandgap-pdk-r-1k-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
         ),
+        # The resized-mirror variant (issue #1219): its trip request and
+        # determinism control, the committed ones over its trip body.
+        "request-bandgap-pdk-r-bigmirror-trip.json": trip(BIGMIRROR_TRIP_DECK),
+        "request-bandgap-pdk-r-bigmirror-trip-mc0.json": trip_mc0(
+            BIGMIRROR_TRIP_DECK
+        ),
     }
     # The seeded mismatch campaigns (README gate 1 and study 4): the trip
     # request over each candidate's body under the campaign's fields, the
-    # two differing in the DUT alone.
+    # candidates differing in the DUT alone.
     campaigns = {
         "campaign-bandgap-pdk-r.json": campaign(pdk_r_trip_deck),
         "campaign-bandgap-pdk-r-bigpair.json": campaign(bigpair_trip_deck),
+        "campaign-bandgap-pdk-r-bigmirror.json": campaign(BIGMIRROR_TRIP_DECK),
     }
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.
@@ -1270,9 +1446,12 @@ def main():
         _startup_request_name(request["netlist"]): request
         for _, request in cases
     }
-    # The same twelve over the 1k-flavour candidate (#1234), each its
-    # twin's with the deck swapped.
-    reqs.update(over_1k_candidate(cases))
+    # The same twelve over the 1k-flavour candidate (#1234) and over the
+    # resized-mirror variant (#1219), each its twin's with the deck swapped;
+    # then the mirror-length sweep's headroom request and eleven members.
+    reqs.update(over_candidate(cases, STARTUP_1K_INFIX))
+    reqs.update(over_candidate(cases, STARTUP_BIGMIRROR_INFIX))
+    reqs.update(lmos_requests(cases))
     reqs.update(trips)
     reqs.update(campaigns)
     reqs.update(responses)

@@ -1860,6 +1860,11 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             ["tt"],
             27.0,
         ),
+        # The resized-mirror variant's control (issue #1219), the same.
+        "uvlo-reference-study/klt/request-startup-pdk-r-bigmirror-deadinit-2v0-nokick.json": (
+            ["tt"],
+            27.0,
+        ),
         "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json": (
             ["ss"],
             -40.0,

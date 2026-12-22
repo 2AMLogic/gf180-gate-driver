@@ -57,7 +57,6 @@ from gen_requests_testlib import (  # noqa: E402
     STARTUP_KLT,
     UVLO_KLT,
     UVLO_RECORDS,
-    _1k_twin,
     _at_suffix,
     _committed_uvlo_dut,
     _json_number,
@@ -78,6 +77,7 @@ from gen_requests_testlib import (  # noqa: E402
     _stage_generator,
     _tracked_files,
     _tracked_requests,
+    _twins,
     _written_requests,
 )
 
@@ -283,6 +283,9 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             "request-bandgap-pdk-r-trip-mc0.json": trip,
             "request-bandgap-pdk-r-bigpair-trip.json": trip,
             "request-bandgap-pdk-r-bigpair-trip-mc0.json": trip,
+            "request-bandgap-pdk-r-bigmirror-trip.json": trip,
+            "request-bandgap-pdk-r-bigmirror-trip-mc0.json": trip,
+            "request-bandgap-pdk-r-bigmirror-headroom.json": trip,
             "request-bandgap-pdk-r-trip-slow.json": trip,
             "request-bandgap-response.json": response,
             "request-bandgap-pdk-r-response.json": response,
@@ -914,7 +917,10 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     CONTROL = "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
     CONTROLS = (
         CONTROL,
-        "uvlo-reference-study/klt/" + _1k_twin(pathlib.Path(CONTROL).name),
+        *(
+            "uvlo-reference-study/klt/" + twin
+            for twin in _twins(pathlib.Path(CONTROL).name)
+        ),
     )
 
     @classmethod
@@ -1198,8 +1204,12 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-slow.json",
             "uvlo-reference-study/klt/campaign-bandgap-pdk-r.json",
             "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigpair.json",
+            "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigmirror.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip-slow.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-trip-mc0.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-headroom.json",
         }
     )
     STUDY_RESPONSES = (
@@ -1222,6 +1232,10 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         (
             "campaign-bandgap-pdk-r-bigpair.json",
             "request-bandgap-pdk-r-bigpair-trip.json",
+        ),
+        (
+            "campaign-bandgap-pdk-r-bigmirror.json",
+            "request-bandgap-pdk-r-bigmirror-trip.json",
         ),
     )
     CAMPAIGN_FIELDS = {
@@ -1404,6 +1418,10 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 "body-bandgap-pdk-r-bigpair-trip.spice",
             ),
             (
+                "request-bandgap-pdk-r-bigmirror-trip.json",
+                "body-bandgap-pdk-r-bigmirror-trip.spice",
+            ),
+            (
                 "request-bandgap-pdk-r-1k-trip.json",
                 "body-bandgap-pdk-r-1k-trip.spice",
             ),
@@ -1418,6 +1436,10 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             (
                 "request-bandgap-pdk-r-bigpair-trip-mc0.json",
                 "body-bandgap-pdk-r-bigpair-trip.spice",
+            ),
+            (
+                "request-bandgap-pdk-r-bigmirror-trip-mc0.json",
+                "body-bandgap-pdk-r-bigmirror-trip.spice",
             ),
         ):
             with self.subTest(request=name):
@@ -1519,7 +1541,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         regenerated trip request's over the same body, the row's JSON name
         is the new one and the old one is gone from the document; every
         other field of the campaign -- its scheduling, draws, negative
-        control and criteria -- is as committed; and the two campaigns
+        control and criteria -- is as committed; and the campaigns
         still differ in ``netlist`` alone. A campaign typed out beside the
         trip contract would have kept the old measurement here while the
         trip requests moved.
@@ -1541,7 +1563,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 committed = json.loads((STARTUP_KLT / campaign).read_text())
                 self.assertNotIn("falling_v", json.dumps(committed))
                 regenerated = json.loads((klt / campaign).read_text())
-                documents.append(regenerated)
+                documents.append((committed, regenerated))
                 trip = json.loads((klt / request).read_text())
                 self.assertEqual(regenerated["measurements"], trip["measurements"])
                 self.assertEqual(regenerated["measurements"][0]["name"], "falling_v")
@@ -1550,11 +1572,12 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                     {**regenerated, "measurements": committed["measurements"]},
                     committed,
                 )
-        baseline, variant = documents
-        self.assertEqual(
-            variant,
-            {**baseline, "netlist": "body-bandgap-pdk-r-bigpair-trip.spice"},
-        )
+        (_, baseline), *variants = documents
+        for (committed, variant) in variants:
+            with self.subTest(campaign=committed["netlist"]):
+                self.assertEqual(
+                    variant, {**baseline, "netlist": committed["netlist"]}
+                )
 
     def test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone(
         self,
@@ -1955,6 +1978,9 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 "request-bandgap-pdk-r-trip-slow.json": "trip_slow",
                 "request-bandgap-pdk-r-1k-trip.json": "trip",
                 "request-bandgap-pdk-r-1k-trip-slow.json": "trip_slow",
+                "request-bandgap-pdk-r-bigmirror-trip.json": "trip",
+                "request-bandgap-pdk-r-bigmirror-trip-mc0.json": "trip",
+                "request-bandgap-pdk-r-bigmirror-headroom.json": "trip_slow",
                 "request-bandgap-response.json": "response",
                 "request-bandgap-pdk-r-response.json": "response",
             },
@@ -2367,6 +2393,9 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-slow.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip-slow.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-trip.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-trip-mc0.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-headroom.json",
     )
     TRIP_REQUESTS = frozenset((SIGNOFF_TRIP, *STUDY_TRIPS))
     RESPONSE_REQUEST = "uvlo-trip-verification/klt/request-response.json"
@@ -2382,15 +2411,15 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     # runs, on each of the two startup grids -- the committed one and the
     # 1k-flavour candidate's (issue #1234), which is its twin with the deck
     # swapped and carries the same rows.
-    STARTUP_CARRYING = (
-        "request-startup-ramp-1ns.json",
-        "request-startup-deadinit-2v0.json",
-        "request-startup-deadinit-2v0-nokick.json",
-        "request-startup-deadinit-5v0.json",
-        "request-startup-pdk-r-1k-ramp-1ns.json",
-        "request-startup-pdk-r-1k-deadinit-2v0.json",
-        "request-startup-pdk-r-1k-deadinit-2v0-nokick.json",
-        "request-startup-pdk-r-1k-deadinit-5v0.json",
+    STARTUP_CARRYING = tuple(
+        name
+        for committed in (
+            "request-startup-ramp-1ns.json",
+            "request-startup-deadinit-2v0.json",
+            "request-startup-deadinit-2v0-nokick.json",
+            "request-startup-deadinit-5v0.json",
+        )
+        for name in (committed, *_twins(committed))
     )
     # The edits are the issues' own: the falling-trip row's name,
     # falling_trip_v -> falling_v; the startup ``t_alive`` row's,
@@ -2401,6 +2430,15 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     STARTUP_PATCHED = "time_alive"
     RESPONSE_ROW = "response_s"
     RESPONSE_PATCHED = "out_low_s"
+    # Reported rows a trip request carries beside its two graded trips: the
+    # mirror-length sweep's headroom request (issue #1219) adds the rails at
+    # which nvref crosses the gate-3 core-alive floor.
+    REPORTED_BESIDE_THE_TRIPS = {
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-headroom.json": (
+            "regulation_entry_v",
+            "regulation_exit_v",
+        ),
+    }
 
     def test_every_row_is_labelled_by_its_own_name(self) -> None:
         """Off the committed files: the trip requests and the response
@@ -2422,9 +2460,23 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
                     operands = (
                         hysteresis["spice"].split("PARAM='")[1].rstrip("'").split("-")
                     )
+                    others = [row["name"] for row in rows if row is not hysteresis]
+                    # The mirror-length sweep's headroom request (issue
+                    # #1219) is a trip request with two reported rows after
+                    # the graded ones; everywhere else the hysteresis reads
+                    # the request's two other rows.
                     self.assertCountEqual(
                         operands,
-                        [row["name"] for row in rows if row is not hysteresis],
+                        [
+                            name
+                            for name in others
+                            if name not in self.REPORTED_BESIDE_THE_TRIPS.get(rel, ())
+                        ],
+                    )
+                    self.assertTrue(
+                        set(self.REPORTED_BESIDE_THE_TRIPS.get(rel, ()))
+                        <= set(others),
+                        f"{rel}: a reported row named here is not in the request",
                     )
 
     def test_one_study_run_moves_the_startup_rows_and_the_trip_rows(self) -> None:
