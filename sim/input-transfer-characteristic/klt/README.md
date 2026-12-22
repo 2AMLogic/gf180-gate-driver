@@ -148,7 +148,8 @@ Recorded 2026-12-21 from `363345bd` on ngspice-47, gf180mcuD at open_pdks
   `envelopes/20261222-abc6b26f-klt-sim-input-hysteresis-typical.json`,
   cited in [`../records/20261222-004646-abc6b26f.md`](../records/20261222-004646-abc6b26f.md)
   and by the item-5 `input_hysteresis` row. At `tt` / 27 C / 3.30 / 5.00 V the
-  quasi-static width is -0.011 mV at `IN_DRV` and +0.013 mV against 0.33 V;
+  quasi-static width is -0.011 mV at `IN_DRV` and +0.013 mV at `OUT` against
+  0.33 V;
   all 42 of its readings equal the characterisation envelope's own `tt` / 27 C
   row at the envelope's precision.
 

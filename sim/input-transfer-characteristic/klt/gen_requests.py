@@ -71,6 +71,8 @@ this generator in a temporary mirror of sim/ holding the harness package and
 this script alone and checks that it reproduces the committed requests and
 the rendered body byte for byte (issues #424, #1057).
 """
+from __future__ import annotations
+
 import sys
 from collections.abc import Iterable
 from pathlib import Path

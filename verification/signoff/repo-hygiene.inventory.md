@@ -2260,7 +2260,8 @@ alongside `request-hysteresis.json` and `request-levels.json`, and says
 that the typical request is one corner and runs on the local engine. Its
 spec-claim cell states that the levels and typical hysteresis envelopes
 are the T1 item-5 `input_levels` and `input_hysteresis` evidence. The
-facet count stays at eighteen. The reproduction link resolves to
+facet count stays at eighteen at this pre-merge audit (the #1196 merge
+follow-up below brings it to nineteen). The reproduction link resolves to
 `sim/input-transfer-characteristic/klt/README.md`, whose Reproduce section
 carries the local command the row describes. The file hashes to
 `1e44c8aa...`, replacing `735fd077...` from the #1248 re-audit above.
