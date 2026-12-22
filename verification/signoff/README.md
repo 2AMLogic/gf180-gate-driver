@@ -57,7 +57,9 @@ turns `unmet` if they change. What each audit found:
   generator hashes match the live tree) and, since issue #362, on
   **reproducibility**: re-running the generator with klt
   `0.7.1.dev2599+geaf26f00df36` into a scratch directory reproduced the
-  committed bytes exactly (`cmp` identical, 2026-10-24). The previous GDS did
+  committed bytes exactly (`cmp` identical, 2026-10-24; repeated 2026-12-21
+  before #1204 regenerated the GDS under that same build, which moved only the
+  Dualgate marker and the P+ guard ring). The previous GDS did
   not reproduce under later klt builds (2026-10-08, klt 0.6.0) and recorded
   klt `0.3.0+gc27f7eccf49c` on a dirty tree. The claim is tied to that klt
   build: a different `klt gen` can change the cells (as 0.3.0 → 0.7.1 did).
@@ -392,10 +394,13 @@ absent crossings stay explicit timing errors, DR-0020 applies only to
 ### Item 7: `klt pex` post-layout report (issues #369, #557)
 
 `manifest.json` cites
-`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`
+`pex-report-gate_driver_core-03ec0da6f175-klt0.10.1.dev157-g08a0865f98be.json`
 (append-only; named for the GDS content hash prefix,
-`layout/gate_driver_core.gds` sha256 `15fa5b645815…`, the same GDS items 3 and
-4 cite, and the klt build that produced it). The original #369 report
+`layout/gate_driver_core.gds` sha256 `03ec0da6f175…`, the same GDS items 3 and
+4 cite, and the klt build that produced it). The December report on the #362
+GDS (`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`,
+issue #1204 re-ran it unchanged in method on the regenerated GDS), the
+original #369 report
 (`pex-report-gate_driver_core-15fa5b645815.json`, SHA-256
 `38daf8ce0e6588c68ac43ca6b260738df503e7e18295f421a1abef308467fb16`, klt
 `0.8.1.dev758`) and the December submit-error diagnostic report
@@ -403,13 +408,16 @@ absent crossings stay explicit timing errors, DR-0020 applies only to
 remain in place unchanged as append-only history.
 
 The cited report is the stdout of one `klt pex` run (`klt
-0.10.1.dev157+g08a0865f98be`, commit `08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71`,
-KLayout `0.30.13`, deck `gf180mcu`
+`0.10.1.dev157+g08a0865f98be`, commit `08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71`,
+KLayout module `0.30.14` (`klayout_version_mismatch: true`: that klt build was
+tested against 0.30.13, the version the December report ran), deck `gf180mcu`
 `sha256:da31bdc5b81d37fc28c71a444f34439cf1db8439c2e8f8f4605758cb09ea8dcb`,
 `gf180mcuD` `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`; graded by
 CI's pinned `33df0b12` build, `klt 0.9.3.dev1281+g33df0b128c61`) over the 60
 corners of the #367 request set, both schematic and extracted legs on the batch
-fleet:
+fleet (`--resume` re-placed six nominal shards the fleet had refused with
+`batch_no_capacity`; the 15 stretch shards of each leg were reused from the
+first pass):
 
 ```bash
 python3 sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py
@@ -441,8 +449,11 @@ is the evidence of record; `klt pex` also writes the 1 MB extracted netlist
   `ppolyf_u` 271 (2,044 devices, 295 nets).
 
 Result: item 7 still renders `unmet / check_failed`. **403 of 420 delta rows
-pass; 5 fail and 12 error** (compared with 408 pass, 4 fail, 8 error in the
-original 0.8.1 report). No bound is relaxed.
+pass; 5 fail and 12 error** — the same rows, with the same status, as the
+December report (compared with 408 pass, 4 fail, 8 error in the
+original 0.8.1 report). The schematic leg is identical to December on all 412
+valued rows; the extracted leg, measured on the #1204 extraction, differs from
+December by at most 0.59 % on any row. No bound is relaxed.
 
 | Row | Corner | Schematic | Extracted | Delta |
 |---|---|---|---|---|
@@ -450,14 +461,15 @@ original 0.8.1 report). No bound is relaxed.
 | `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, 27 C | 0.6963 A (pass) | 0.4138 A (fail) | -40.57 % |
 | `ipeak_sink_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, 27 C | 0.6622 A (pass) | 0.4772 A (fail) | -27.93 % |
 | `ipeak_sink_a` (stretch, >= 1 A) | ss, 3.3/6.0 V, 125 C | 0.8776 A (fail) | 0.8668 A (fail) | -1.23 % |
-| `ipeak_sink_a` (stretch, >= 1 A) | sf, 3.3/6.0 V, 125 C | 0.9221 A (fail) | 0.9200 A (fail) | -0.23 % |
+| `ipeak_sink_a` (stretch, >= 1 A) | sf, 3.3/6.0 V, 125 C | 0.9221 A (fail) | 0.9215 A (fail) | -0.07 % |
 | `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s` (nominal) | ss and sf, 2.97/4.5 V, -40 C | error | error | no value |
 | `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s` (nominal) | ss, 2.97/4.5 V, 27 C | pass | error | no value |
 
 At the target corner (`stretch ss`, 3.3 V / 6.0 V, 27 °C), **`ipeak_sink_a` now
 passes**: the schematic delivers `1.0169711248 A` (`+16.971 mA` to 1 A) and the
-new PEX extraction delivers **`1.0083994603 A`** (`+8.399 mA` margin, delta
-`−8.572 mA` / `−0.843 %`), up **+8.817 mA** from the original 0.8.1 PEX report
+PEX extraction of the #1204 GDS delivers **`1.0083682050 A`** (`+8.368 mA`
+margin, delta `−8.603 mA` / `−0.846 %`; December: `1.0083994603 A`), up
+**+8.786 mA** from the original 0.8.1 PEX report
 (`0.99958235583 A`, fail by `−0.418 mA`, delta `−17.389 mA` / `−1.71 %`).
 At `nominal ss`, 2.97 V / 4.5 V, 27 °C, the output at 200 ns is `0.2789 V`
 on the extracted leg and `4.5000 V` on the schematic. This corner accounts
@@ -731,10 +743,12 @@ directory renders items 1, 2, 9 and 10 `unmet`. CI's checkout has one.
 asks for. These are the disclosures the checklist texts make the claimant's
 responsibility for the two layout legs:
 
-- **Item 3 (DRC, `20261024-090822-de97a29.drc.json`, klt
-  `0.7.1.dev2599+geaf26f00df36`, klayout 0.30.12, unreleased deck
+- **Item 3 (DRC, `20261222-000218-03bf5bb.drc.json`, klt
+  `0.7.1.dev2599+geaf26f00df36`, klayout module 0.30.14, unreleased deck
   `0eb6df1b…`, 34 layers)** — `status: clean`, 0 violations **within the
-  deck's own scope** (issue #362; the earlier 18-layer-deck `clean` report
+  deck's own scope** (run on the #1204 GDS with the same deck and klt as the
+  #362 report `20261024-090822-de97a29`, which it supersedes; the earlier
+  18-layer-deck `clean` report
   `20260826-044706-fdf17d9` and #358's 1513-violation report stay in
   `layout/drc/reports/` as append-only history), quoted from the envelope's
   `coverage` block:
@@ -750,29 +764,32 @@ responsibility for the two layout legs:
   - `rules_skipped`: 27 rules the deck carries that have no applicable
     geometry in this layout (`inapplicable`, reason `no_applicable_geometry`).
   - **The PDK's own runset, which this item does not cite, reports real
-    violations on the same GDS (issue #1189).** Record
-    `layout/drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json`
-    (`layout/drc/run_drc.py --engine both`): the curated half is `clean`, the
-    runset half has 1,825 markers in 17 rule ids.
+    violations on the same GDS (issue #1189).** The record on the previous
+    GDS, `layout/drc/reports/gate_driver_core/20261221-162417-1dd5bc6.drc-both.json`
+    (`layout/drc/run_drc.py --engine both`), had the curated half `clean` and
+    the runset half at 1,825 markers in 17 rule ids.
     [`layout/drc/triage_native_runset.md`](../../layout/drc/triage_native_runset.md)
-    classes 8 ids as real layout violations, among them both medium-voltage
-    ids (`DV.1`: Dualgate does not enclose DNWELL; `DF.18`: the P+ guard ring
-    is 1.5 µm from DNWELL where 2.5 µm is required), 1 as an artifact of the
+    classed 8 ids as real layout violations, among them both medium-voltage
+    ids (`DV.1`: Dualgate did not enclose DNWELL; `DF.18`: the P+ guard ring
+    was 1.5 µm from DNWELL where 2.5 µm is required), 1 as an artifact of the
     runset's MiM plate derivation, and 8 as die-level density rules that do
     not apply to a bare block. Only `DV.1` of the real ones is in the curated
-    deck's `unmodeled_rules`; the others it neither checks nor lists. The
-    manifest's item 3 citation and its grade are unchanged, and the fixes are
-    tracked in #1204, #1205 and #1206. Read a `met` on item 3 as "clean under
-    the curated deck" and nothing more.
-- **Item 4 (LVS, `20261024-090826-de97a29.lvs.json`, same klt/klayout/deck
-  as item 3)** — `status: match`, 2044/2044 devices, 295/295 nets, 25/25 pins,
+    deck's `unmodeled_rules`; the others it neither checks nor lists. Issue
+    #1204 has since fixed `DV.1` and `DF.18`: the record on the current GDS,
+    `layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`
+    (curated half `clean`), has 1,821 markers in the other 15 ids with no new
+    id. The manifest's item 3 citation and its grade are unchanged, and the
+    remaining fixes are tracked in #1205 and #1206. Read a `met` on item 3 as
+    "clean under the curated deck" and nothing more.
+- **Item 4 (LVS, `20261222-000223-03bf5bb.lvs.json`, same klt/deck as item
+  3, klayout module 0.30.14)** — `status: match`, 2044/2044 devices, 295/295 nets, 25/25 pins,
   and:
   - three **warning-only** findings (two `device.geometry_not_compared`
     notes for the capacitor and resistor classes, whose geometry parameters
     KLayout compares as secondary, and one topology note: "device class has no
     counterpart on the other side, but no devices of this class were extracted
-    either — not a real topology mismatch") — the same three as the pre-#362
-    run `20261024-075048-f4914d9`;
+    either — not a real topology mismatch") — the same three as the #362 run
+    `20261024-090826-de97a29` and the pre-#362 run `20261024-075048-f4914d9`;
   - `body_verification.status: "verified"` — body ties were part of the
     compare, not assumed;
   - `power_connectivity.status: "unchecked"`, reason: the reference is
@@ -781,9 +798,10 @@ responsibility for the two layout legs:
     does not apply — a supply-islands claim is item 11's subject (#238),
     not this verdict's.
 - Both layout legs pin the same committed GDS:
-  `sha256:15fa5b64…` = `layout/gate_driver_core.gds` (regenerated by issue
-  #362).
-- **Item 11 (power delivery, structural, `20261114-193042-cbf0cd4.erc.json`,
+  `sha256:03ec0da6…` = `layout/gate_driver_core.gds` (regenerated by issue
+  #362 and again by #1204, both under klt `0.7.1.dev2599+geaf26f00df36`; the
+  two streams differ only in the Dualgate marker and the P+ guard ring).
+- **Item 11 (power delivery, structural, `20261222-000443-03bf5bb.erc.json`,
   klt 0.9.2.dev1029+g76f47afa48f1)** — the one **compound** citation in the
   manifest (a list, because no single artifact proves this item): the `erc`
   envelope plus the item-4 LVS report above as the supply-continuity half.

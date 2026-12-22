@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "53a57f3e83b11c2152fa18399374e5e748ddce70459735f9b10b1d4d501c1589",
+      "size": 857,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev49+g1eeaac579d13",
+        "loom.repo": "2AMLogic/gf180-gate-driver",
+        "commit": "03bf5bbe2911e1ef1da1e716aebd0c43338358dc"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-gate-driver/53/53a57f3e83b11c2152fa18399374e5e748ddce70459735f9b10b1d4d501c1589",
+      "name": "layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.txt",
+      "media_type": "text/plain"
+    }
+  ]
+}
