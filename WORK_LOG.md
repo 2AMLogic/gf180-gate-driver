@@ -13,6 +13,11 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1165**: Bump Repo Skills 0.29.20 -> 0.29.29
+- **PR #1310**: refactor(sim): write the UVLO budget deck with the other bodies
+- **PR #1311**: docs: point request-generator references to the tests that own each check
+- **Issue #1307** (closed): Write the UVLO mismatch budget deck after generator validation
+- **Issue #1309** (closed): Point the four non-README sources at the request-generator module that now holds each check
 - **PR #1306**: test(sim): split request-generator self-tests into per-area modules
 - **PR #1303**: test: run request-generator tests on the Python 3.9 floor in CI
 - **PR #1304**: refactor(sim): declare each UVLO startup deck with its request call
