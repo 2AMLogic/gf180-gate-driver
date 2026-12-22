@@ -284,6 +284,32 @@ block does not use.
    confirm those bounds by direct measurement, only indirectly (functional
    pass/fail and, if ever pursued, accelerated-life/reliability testing,
    both out of scope for this bench plan).
+8. **Which package model the simulated numbers above assume: none.** Every §4
+   figure and every `sim/` record this brief cites was taken with the die fed
+   from ideal rails — no bond-wire, lead or package inductance on any pin — so
+   step 3's comparison is against a prediction that has no package in it. The
+   package-aware prediction is
+   `sim/gate-driver-package-inductance/records/20261221-201505-d32df1d.md`
+   (issue #1224): the same block with the UVLO instantiated, a series R + L of
+   0, 1, 2 and 5 nH per pin at 50 mΩ per nH between ideal board-side sources
+   and the die, no decoupling, `IN` referenced to board ground. That bracket
+   is illustrative — this brief names no package class — and it says two
+   things for this plan. The board-side rows steps 3 and 6 measure (peak
+   source/sink current at the load, rise/fall and propagation delay at the
+   board-side `OUT`) stay within tens of percent of the ideal-rail grid at
+   1 nH per pin (at tt / 27 °C / 5.0 V: `ipeak_source` 1.049 → 1.130 A,
+   `tpdlh` 4.209 → 4.597 ns), and within about +77 % on delay and −33 % on
+   peak current even at 5 nH, so §4's grid remains the prediction to compare
+   against and a deviation well outside that envelope on those rows is a
+   silicon finding, not the package. The die-side quantities no bench can
+   probe do not hold: at 1 nH per pin the on-die rail spans 2.4–6.3 V, `IN_DRV`
+   exceeds the 6.0 V thick-oxide ceiling at the 5.5 V rail point and `inb`
+   exceeds its 40 mV bound at every rail point — recorded in decision record
+   0034 (proposed), which this bench cannot confirm or refute (item 7) and
+   which needs a real package class before the UVLO re-spin sizes a response.
+   The two-pin ground split (decision record 0001 Decision 1) is worth about a
+   volt of thin-oxide margin at 1 nH against one shared ground pin; the
+   star-point tie in step 1 stays mandatory.
 
 ---
 
