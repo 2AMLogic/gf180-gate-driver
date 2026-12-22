@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1365**: docs(layout): describe per-unit resistor cards in LVS transform 7
+- **PR #1363**: docs(sim): describe the UVLO trip record's runner in the past tense
+- **PR #1361**: refactor(sim): retire the standalone UVLO trip runner
+- **Issue #1364** (closed): Describe the LVS reference's resistor cards once, as the generator writes them
+- **Issue #1362** (closed): Retire-runner residue: testbench/tb.json and uvlo_trip_tb.spice still name run_uvlo_trip.py
+- **Issue #1284** (closed): Retire the standalone UVLO trip runner in favour of the klt sim requests
 - **PR #1359**: test(sim): pin smoke report bodies to the mixed golden plus the note
 - **PR #1358**: test(sim): read the UVLO study's trip requests from one typed list
 - **PR #1355**: perf(sim): skip the campaign read when UVLO trip windows are invalid
