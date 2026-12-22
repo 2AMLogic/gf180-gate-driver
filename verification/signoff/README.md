@@ -115,9 +115,11 @@ bound). The requests and the generator that emits them are in
 `sim/gate-driver-core-drive-with-uvlo/klt/` (`gen_requests.py`, `body.spice`).
 The rows are `peak_source_current`, `peak_sink_current`, `propagation_delay`
 and `rise_fall_time` (each measurement carries its `spec_row` tag). Issue #377
-adds the last two envelope-backed rows, `uvlo` and `drive_rail`, from four
-more envelopes under `sim/uvlo-trip-verification/klt/envelopes/` (requests and
-generator in that directory; that closed the `gap` those two rows had carried):
+added `uvlo` and `drive_rail` from four more envelopes under
+`sim/uvlo-trip-verification/klt/envelopes/` (requests and generator in that
+directory; that closed the `gap` those two rows had carried), and #1260 binds
+`input_levels` and `input_hysteresis` to two envelopes under
+`sim/input-transfer-characteristic/klt/envelopes/`:
 
 - `uvlo`, trip (`…-uvlo-trip.json`, 15 process × temperature points,
   `design/netlist/uvlo.spice`): falling trip 3.3–3.9 V and rising trip
@@ -137,6 +139,23 @@ generator in that directory; that closed the `gap` those two rows had carried):
   6.0 V at the 15 stretch points); 45/45 and 15/15 pass. The rail is an ideal
   source, so this **asserts the condition the other envelopes ran under**; it
   does not measure the design.
+- `input_levels` (`sim/input-transfer-characteristic/klt/envelopes/20261221-363345bd-klt-sim-input-levels.json`,
+  45 corners; issue #1260): `IN_DRV` reads high (≥ 0.9 × `VDD_DRV`) at
+  0.7 × `VDD_LOGIC` and low (≤ 0.1 × it) at 0.3 × it, each from both
+  approaches, on every tied nominal-rail point — **45 of 45 pass**. The
+  verdict is taken on `IN_DRV`, upstream of the UVLO clamp; `OUT` is reported
+  beside the clamp state (two cold low-line corners are locked out, the
+  already-open finding of decision records 0018 and 0022).
+- `input_hysteresis` (`sim/input-transfer-characteristic/klt/envelopes/20261222-abc6b26f-klt-sim-input-hysteresis-typical.json`,
+  one corner; issue #1260): the quasi-static (1 ms per edge) width at
+  `IN_DRV` and at `OUT` ≥ 0.33 V, graded at `tt` / 27 C / 3.30 / 5.00 V only,
+  the typical point decision record 0001 Decision 2 names. **FAIL**:
+  −0.011 mV and +0.013 mV against the 330 mV minimum. The fifteen-point
+  characterisation beside it (`…-klt-sim-input-hysteresis.json`) is **not
+  cited**: a `klt sim` limit holds at every corner of its request, so bound
+  as it is the row would fail a receiver that meets the band at typical and
+  not at another corner. It stays as committed evidence that the zero band is
+  not a corner artefact. See "Input rows bound" below.
 
 The response run's first batch attempt lost a Spot shard (5 corners `error`,
 no values); that envelope was discarded and the request re-run in full with
@@ -157,9 +176,11 @@ The shards partition the original 45 + 15 corners exactly. All 15 stretch corner
 and 43 of 45 nominal corners now pass every graded row, and item 5's
 `failed_rows` is empty.
 
-Item 5 still renders **`unmet`/`check_failed`** (`sim__corner__errored_count` 1 in
-each of two envelopes). The remaining failures are corners with **no ratified
-exception**, both routed to #378:
+Item 5 still renders **`unmet`/`check_failed`**. Four cited envelopes fail:
+the `uvlo` trip envelope (11 of 15 corners), the typical hysteresis envelope
+(a failing row, see "Input rows bound" below), and two drive envelopes with
+`sim__corner__errored_count` 1 in each. The errored corners have **no
+ratified exception**, both routed to #378:
 
 - `sf_-40c_vlogic2p97v-vdrv4p50v` (`request-nominal-main.json`): UVLO-locked, OUT
   never reaches 90 %, so rise/fall/propagation produce no value. Not a new
@@ -205,13 +226,14 @@ and never holds the item `unmet`. #367 took the four drive rows from §3 and
 0001 Decision 2, the full-block lockout behavior of Decision 5, and the
 gate-oxide ceilings of `spec/gate-driver.md` §2.3 / §5 were left out of the
 required row set. A UVLO redesign could have turned item 5 `met` with them
-ungraded. They are declared now. Six rows lack graded envelope coverage and
+ungraded. They are declared now. Four rows lack graded envelope coverage and
 are declared as `{id, gap}` rows: the grader lists each under
 `detail.declared_gaps`, never counts it as covered, and keeps the item `unmet`
 until an envelope covers it. A failing member is reported before
 coverage is assessed, so the item's reason stays `check_failed` today; it
 becomes `partial_coverage` once every cited envelope passes and a gap remains.
-The six envelope-backed rows, their envelopes and their bounds are unchanged.
+The eight envelope-backed rows, their envelopes and their bounds are unchanged;
+the two `input_*` rows among them were gaps until #1260 bound them (below).
 The table maps every row of §3 and every bounded row of §5 and of decision
 record 0001 Decisions 2–5 to its row id and its envelope or gap, so the
 declared set can be checked against those two documents.
@@ -231,8 +253,8 @@ declared set can be checked against those two documents.
 | UVLO hysteresis, typ 300 mV | DR 0001 Decision 4 | `uvlo` | `…-uvlo-trip.json` (`hysteresis_v`), reported ungraded: a typical value with no ratified worst-case range. |
 | UVLO response < 500 ns | DR 0001 Decision 5 | `uvlo` | `…-uvlo-response.json` (`response_s`, standalone `uvlo` with a 100 kΩ pull-up and 6 fF load). |
 | Full-block `OUT` actively held low by a low-impedance pull-down dominant over the normal output stage throughout UVLO lockout, independent of `IN` | DR 0001 Decision 5 | `uvlo_full_block_lockout` | **Gap**. The seven drive requests sample `uvlo_lockout_at_in_high` and `uvlo_vout_at_in_high_v` without limits or row tags. The cold-lockout replay below also provides evidence, but graded full-block coverage across the PVT corners is missing. |
-| `VIH` ≥ 0.7 × `VDD_LOGIC`, `VIL` ≤ 0.3 × `VDD_LOGIC`, over 2.97–3.63 V | DR 0001 Decision 2 | `input_levels` | **Gap**: no committed evidence. No bench sweeps `IN`. |
-| Input hysteresis, typical band ≥ 10 % of `VDD_LOGIC` (≈ 330 mV) | DR 0001 Decision 2 | `input_hysteresis` | **Gap**: no committed evidence. No bench sweeps `IN`. |
+| `VIH` ≥ 0.7 × `VDD_LOGIC`, `VIL` ≤ 0.3 × `VDD_LOGIC`, over 2.97–3.63 V | DR 0001 Decision 2 | `input_levels` | `sim/input-transfer-characteristic/klt/envelopes/20261221-363345bd-klt-sim-input-levels.json`: 45 corners, the four `IN_DRV` readings (`indrv_hi_up` / `indrv_hi_dn` ≥ 0.9, `indrv_lo_up` / `indrv_lo_dn` ≤ 0.1 of `VDD_DRV`), **met** 45 of 45. The request carries no `spec_row` tag, so the grader credits the row on the manifest's assertion (`row_sources: asserted`). |
+| Input hysteresis, typical band ≥ 10 % of `VDD_LOGIC` (≈ 330 mV) | DR 0001 Decision 2 | `input_hysteresis` | `sim/input-transfer-characteristic/klt/envelopes/20261222-abc6b26f-klt-sim-input-hysteresis-typical.json`: one corner, `tt` / 27 C / 3.30 / 5.00 V, `ramp1ms_indrv_width_v` and `ramp1ms_out_width_v` ≥ 0.33 V (tagged). **FAIL**: −0.011 mV / +0.013 mV, so the row is listed under `failed_rows`. The typical-only scope is decision record 0001's own; see "Input rows bound". |
 | Undriven `IN` reads low with `VDD_LOGIC` present, `OUT` off | DR 0001 Decision 2 | `input_pull_down` | **Gap**: no committed evidence. No bench drives `IN` open, and `design/netlist/level_shifter.spice` ties `in` to three MOS gates and nothing else, so there is no pull-down device to measure. |
 | Non-inverting, `IN` high → `OUT` on; no `EN` pin | DR 0001 Decision 3 | — | Not a separate row. `propagation_delay`'s `tpdlh_s` / `tpdhl_s` time `IN` rising to `OUT` rising and `IN` falling to `OUT` falling, so an inverting block cannot pass it; the absent `EN` pin is a port-list fact (item 1), not an electrical bound. |
 | Absolute voltage between each thin-oxide gate and any other terminal of its FET ≤ 3.63 V at all rails. Exception 1 only: transient `inb` (gate of `XMNPDB`) ≤ 3.670 V at `vlogic3p63v` | §2.3, §5 | `thin_oxide_gate_ceiling` | **Gap**: harness record only, `sim/level-shifter-oxide-safety/records/20260818-071216-5260603.md`. The schematic facet has no `klt sim` request; the post-layout sibling's two requests grade the bare 3.63 V ceiling (`vgate_thinox_max`) on the extracted netlist with no `spec_row` tag, so the 15 `vlogic3p63v` corners report as failures rather than against decision record 0015's bound. |
@@ -248,9 +270,61 @@ grades them against the bare 3.63 V ceiling or the 6.6 V sanity band.
 Each gap is one work item. The oxide rows can be expressed from the two
 existing benches, with the exception bound encoded per corner set as #376 did
 for DR-0016 and DR-0020. The full-block lockout row needs graded evidence
-that the clamp dominates the output stage throughout lockout. The three input
-rows wait on benches that do not exist yet: #1210 measures the switching
-thresholds and #1209 the undriven input, and neither declares a row.
+that the clamp dominates the output stage throughout lockout. Of the three
+input rows, `input_levels` and `input_hysteresis` are bound (below);
+`input_pull_down` stays a gap until the design carries a pull-down to
+measure — #1209's study measured a candidate beside the block
+(decision record 0032), not the committed netlist.
+
+#### Input rows bound (issue #1260, 2026-12-22)
+
+Two envelopes under `sim/input-transfer-characteristic/klt/envelopes/`
+replace the `input_levels` and `input_hysteresis` gaps. Both run the complete
+block into the 1 nF reference load with `IN` driven by an external source;
+the bench, its records and its requests are in
+[`sim/input-transfer-characteristic/`](../../sim/input-transfer-characteristic/klt/README.md)
+(#1210). No existing record or envelope was edited; the graded hysteresis
+envelope is new evidence beside the fifteen-point characterisation.
+
+- **`input_levels` is `met`**: 45 of 45 corners, `IN_DRV` reading high at
+  0.7 × `VDD_LOGIC` and low at 0.3 × it from both approaches, on every logic
+  rail from 2.97 to 3.63 V. The levels request predates the row and its
+  measurements carry no `spec_row` tag, so the report credits the row as
+  `asserted` under `detail.row_sources`, where the six item-5 rows before it
+  are `derived`. Re-running a 45-corner fleet request to add the tag would
+  re-mint committed evidence for the tag's sake; the binding is left
+  asserted and disclosed.
+- **`input_hysteresis` fails, and the report says so as a row**: the
+  manifest citation is `unmet` / `check_failed`, `failed_rows` is
+  `["input_hysteresis"]`, and the envelope is named under
+  `failed_citations`. At `tt` / 27 C / 3.30 / 5.00 V the quasi-static width
+  (1 ms per edge) is −0.011 mV at `IN_DRV` and +0.013 mV at `OUT` against the
+  0.33 V minimum; the receiver is a plain inverter with no Schmitt stage, so
+  its static band is nil. The bound is not relaxed and the 1 ms method is
+  the characterisation's.
+- **Typical-only scope.** Decision record 0001 Decision 2 states the band as
+  a typical value only, but `klt sim` limits apply to every corner of a
+  request. The fifteen-point characterisation grades 330 mV at all fifteen
+  process × temperature points to show the zero band is not a corner
+  artefact; bound as it is, it would fail a receiver that meets the band at
+  typical and not at some other corner, a bound no ratified text states. The
+  row therefore cites a one-corner request, `request-hysteresis-typical.json`,
+  emitted by the same generator with the characterisation's steps, rows and
+  limit and held at the typical point alone. It is a single corner, so it ran
+  on the local engine; all 42 of its readings equal the characterisation
+  envelope's own `tt` / 27 C row at the envelope's precision
+  ([record](../../sim/input-transfer-characteristic/records/20261222-004646-abc6b26f.md)).
+- **Scope of the shortfall.** [Proposed decision record
+  0035](../../spec/decision-records/0035-input-hysteresis-receiver-scope.md)
+  scopes the receiver change the row needs — the 330 mV typical target
+  against the guaranteed levels, the thin-oxide gate ceilings, the
+  UVLO-independent `IN_DRV` path and delay, and the benches, layout and
+  post-layout evidence an adopted change re-runs — and adopts no circuit
+  change.
+
+Rendered with the CI-pinned grader (`33df0b12`) against this manifest, item 5
+keeps `status` `unmet` and `reason` `check_failed`; no other item's `status`
+or `reason` changed, and the tier stays `null` at 9 of 11.
 
 #### Cold-lockout three-point replay (issue #807, 2026-12-13)
 

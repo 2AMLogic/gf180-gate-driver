@@ -39,7 +39,7 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:735fd0772813b310ff8d6d3a270c8c3ae24874fff8458e807c54cdd5597f3521` |
+| `sim/README.md` | `sha256:1e44c8aa71fcdc3183e41256cd322a42b6cb06ccd7b8051bb1bcd5dc9b545a1f` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
@@ -2093,3 +2093,24 @@ The NMOS high-to-disconnected report measures 4.49904 V on the clamp at
 hold at `ss`, 27 C, 2.97 / 4.50 V. I checked the coordinates and readings
 against the committed member reports and the four-measurement scope
 against DR-0022. The characterization report now hashes to `022a884b...`.
+
+## Re-audit for issue #1260 (2026-12-22)
+
+The `input-transfer-characteristic` row of `sim/README.md`'s facet table
+now names the bench's third request, `request-hysteresis-typical.json`,
+alongside `request-hysteresis.json` and `request-levels.json`, and says
+that the typical request is one corner and runs on the local engine. Its
+spec-claim cell states that the levels and typical hysteresis envelopes
+are the T1 item-5 `input_levels` and `input_hysteresis` evidence. The
+facet count stays at eighteen. The reproduction link resolves to
+`sim/input-transfer-characteristic/klt/README.md`, whose Reproduce section
+carries the local command the row describes. The file hashes to
+`1e44c8aa...`, replacing `735fd077...` from the #1248 re-audit above.
+
+No other entry of the inventory changed: `README.md`, `LICENSE`,
+`spec/gate-driver.md`, `design/README.md`, `sim/harness/README.md`,
+`layout/README.md`, `design/gate-driver-characterization.md` and the
+canonical `jobs.signoff` keep their rows. The item 10 envelope was
+regenerated with the CI-pinned grader (`33df0b12`) over this tree and this
+inventory. The audit ran the three checks declared in the attestation
+inventory.
