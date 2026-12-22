@@ -75,13 +75,12 @@ def budget(path):
     ):
         raise ValueError("probe envelope and generated deck differ")
     nominal = read(ENVELOPES / (REFERENCE + "trip.json"))
-    campaign = read(ENVELOPES / (REFERENCE + "mc.json"))
     windows = trip_windows(nominal)
     mc = {
         m["name"]: {
             row["corner_id"]: row["stddev"] for row in m["monte_carlo"]["by_corner"]
         }
-        for m in campaign["measurements"]
+        for m in read(ENVELOPES / (REFERENCE + "mc.json"))["measurements"]
         if m["name"] in TRIPS
     }
     points = defaultdict(dict)
