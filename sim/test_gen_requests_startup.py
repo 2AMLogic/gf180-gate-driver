@@ -38,6 +38,7 @@ from gen_requests_testlib import (  # noqa: E402
     _WINDOW,
     GENERATED_BODIES,
     GENERATED_CAMPAIGNS,
+    LMOS_CAMPAIGN_LENGTHS,
     SCRIPT_INPUTS,
     STARTUP_1K_INFIX,
     STARTUP_BELOW_WINDOW_REQUESTS,
@@ -129,6 +130,17 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
             "body-bandgap-pdk-r-bigmirror-lmos-trip-slow.spice",
             '.include "../uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"',
             SLOW_RAMP,
+        ),
+        # The intermediate mirror lengths' trip bodies (issue #1317): the
+        # parameterised DUT on the harness triangle, the length fixed by the
+        # card after the include.
+        *(
+            (
+                f"body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice",
+                '.include "../uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"',
+                "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)",
+            )
+            for length in LMOS_CAMPAIGN_LENGTHS
         ),
         (
             "body-bandgap-pdk-r-trip-slow.spice",
@@ -1956,7 +1968,11 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
     candidate and 20 um the variant, and its requests are the variant's
     with that parameter as their axis. The byte comparison above pins each
     file to what the generator writes today; this reads the parity off the
-    committed files, so it survives a deliberate re-pin.
+    committed files, so it survives a deliberate re-pin. The intermediate
+    mirror lengths' campaigns (issue #1317) are held the same way: each
+    length's trip body is the variant's over the parameterised DUT with the
+    length fixed by one card, and its campaign, trip request and control are
+    the variant's with the deck swapped.
     """
 
     STUDY = STARTUP_KLT.parent
@@ -2205,6 +2221,69 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
                 ],
             },
         )
+
+    def test_the_intermediate_lengths_are_the_variant_at_a_fixed_length(self) -> None:
+        """Each intermediate mirror length (issue #1317) is the variant at
+        that length and nothing else, read off the committed files.
+
+        Its trip body is the variant's trip body's cards with the DUT
+        include swapped for the parameterised DUT's and one ``.param`` card
+        right after it fixing ``lmos`` -- the deck's last definition of the
+        parameter, so the one ngspice applies over the DUT's own default of
+        20; its trip request and determinism control are the variant's with
+        the deck swapped; and its campaign is the variant's campaign --
+        draws, seeds, corner sections, ramp, limits and negative control --
+        over that body, so it is study 5's draws on the circuit at that
+        length. The sweep's ``corners.params`` axis is deliberately not the
+        route: a campaign carrying it would differ from the committed spec
+        in more than ``netlist`` and would move the per-point seeds.
+        """
+        variant_cards = self._cards(STARTUP_KLT / self.TRIP_DECK)
+        include = f'.include "../{self.VARIANT}"'
+        (position,) = [i for i, card in enumerate(variant_cards) if card == include]
+        (declared,) = [
+            card
+            for card in self._cards(self.STUDY / self.SWEEP_DUT)
+            if card.startswith(".param ")
+        ]
+        self.assertEqual(declared, ".param lmos=20", "the DUT's own default")
+        campaign = json.loads((STARTUP_KLT / self.CAMPAIGN).read_text())
+        self.assertEqual(campaign["netlist"], self.TRIP_DECK)
+        for length in LMOS_CAMPAIGN_LENGTHS:
+            deck = f"body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice"
+            with self.subTest(length=length):
+                cards = self._cards(STARTUP_KLT / deck)
+                self.assertEqual(
+                    cards,
+                    variant_cards[:position]
+                    + [f'.include "../{self.SWEEP_DUT}"', f".param lmos={length}"]
+                    + variant_cards[position + 1 :],
+                )
+                # ... the card is the deck's only and last definition of the
+                # parameter it fixes.
+                self.assertEqual(
+                    [card for card in cards if card.startswith(".param ")],
+                    [f".param lmos={length}"],
+                )
+                for kind in ("trip", "trip-mc0"):
+                    committed = json.loads(
+                        (STARTUP_KLT / f"request-bandgap-pdk-r-bigmirror-{kind}.json").read_text()
+                    )
+                    twin = STARTUP_KLT / f"request-bandgap-pdk-r-bigmirror-lmos{length}-{kind}.json"
+                    self.assertEqual(
+                        _parse_request(twin.read_text()),
+                        _parse_request(json.dumps({**committed, "netlist": deck})),
+                        kind,
+                    )
+                self.assertEqual(
+                    json.loads(
+                        (
+                            STARTUP_KLT
+                            / f"campaign-bandgap-pdk-r-bigmirror-lmos{length}.json"
+                        ).read_text()
+                    ),
+                    {**campaign, "netlist": deck},
+                )
 
 
 

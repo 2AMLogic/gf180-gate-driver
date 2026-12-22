@@ -123,6 +123,14 @@ SCRIPT_INPUTS = {
 # the harness package from sim/, which every sandbox carries whole.
 SCRIPTS = tuple(SCRIPT_INPUTS)
 
+# The intermediate mirror lengths the mismatch campaign runs at (issue
+# #1317): the two the #1219 evidence brackets -- 6 um, the longest the
+# startup grid passes at, and 8 um, the first it fails. Each has its own
+# trip body over the parameterised DUT, a trip request and determinism
+# control over it, and a campaign spec that is the committed resized-mirror
+# campaign's with ``netlist`` changed.
+LMOS_CAMPAIGN_LENGTHS = (6, 8)
+
 # The circuit bodies a generator renders from its inputs, relative to sim/,
 # by generator: the PEX body is the schematic bench's body with its two
 # includes swapped (issue #1057); the study's five trip and response
@@ -151,6 +159,13 @@ GENERATED_BODIES = {
         # swapped, as the 1k bodies above.
         "uvlo-reference-study/klt/body-bandgap-pdk-r-bigmirror-trip.spice",
         "uvlo-reference-study/klt/body-bandgap-pdk-r-bigmirror-lmos-trip-slow.spice",
+        # The two intermediate mirror lengths' trip bodies (issue #1317):
+        # the #457 source deck's shared text over the parameterised DUT with
+        # the length fixed by one .param card after the include.
+        *(
+            f"uvlo-reference-study/klt/body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice"
+            for length in LMOS_CAMPAIGN_LENGTHS
+        ),
         *(
             f"uvlo-reference-study/klt/body-startup-{prefix}{case}.spice"
             for prefix in ("", "pdk-r-1k-", "pdk-r-bigmirror-")
@@ -220,6 +235,12 @@ GENERATED_CAMPAIGNS = {
         "uvlo-reference-study/klt/campaign-bandgap-pdk-r.json",
         "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigpair.json",
         "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigmirror.json",
+        # The intermediate mirror lengths (issue #1317): the resized-mirror
+        # campaign over each length's own trip body.
+        *(
+            f"uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigmirror-lmos{length}.json"
+            for length in LMOS_CAMPAIGN_LENGTHS
+        ),
     ),
 }
 
