@@ -117,8 +117,9 @@ The DUT is the live `design/netlist/gate_driver_core.spice` (sha256
 `1d44250367d9…` in every report's `environment.netlist_closure`), included
 at deck level so `x1`/`x2`/`x3` are top-level instances, with the drive
 bench's rail sources, `GND_LOGIC`/`GND_DRV` milliohm tie and 1 nF reference
-load behind `vimeas`. Every variant is the same bench with one element block
-swapped, so a difference in a reading is the pull-down's.
+load behind `vimeas`. Each sequence uses the same bench for every DUT
+variant. The clamp probe records whether the UVLO allowed the output to
+switch at that corner.
 
 - **Controller and switch.** The controller is `vdrv`, its own output; `s1`
   connects it to `IN` (`Ron` = 1 ohm, `Roff` = 1e15 ohm, the model of the
@@ -206,10 +207,11 @@ rails to four digits, so one value is given per row.
 crossing. The `OUT` 10 % crossing follows the 50 % crossing by at most
 4.4 ns (`ss/125 C`, 2.97 V); 19 of the 43 crossings exceed 3 ns.)
 
-- **DC load on the controller holding `IN` high**: 2.45-4.55 uA over the
-  grid; 3.30 uA at tt / 27 C / 3.3 V. By rail it is V / R to the printed
-  digit; by process it is the poly family's +/-20 %; by temperature it is
-  +0.9 % at -40 C and -0.2 % at 125 C, the same at every corner.
+- **DC load on the controller holding `IN` high** ranges from 2.45 to
+  4.55 uA over the grid. At tt / 3.30 V the hold currents are 3.27055,
+  3.29999 and 3.30609 uA at -40, 27 and 125 C respectively. The resistance
+  inferred from V / I is 0.9 % higher at -40 C and 0.2 % lower at 125 C
+  than at 27 C. Its process spread is about +/-20 %.
 - **`IN` crosses VIL** 2.04 us (`ff/125 C`) to 3.12 us (`ss/-40 C`) after the
   disconnect; **`OUT` turns off** 1.18 us to 1.98 us after it, before `IN`
   reaches the ratified boundary, because the level shifter switches at about
@@ -217,15 +219,16 @@ crossing. The `OUT` 10 % crossing follows the 50 % crossing by at most
   the time constant reads 2.133 us with 2 pF on the pin.
 - **End state**: `IN` at or below 6.6e-7 x `VDD_LOGIC`, `OUT` at or below
   8.9 uV, at every point.
-- **UVLO confound.** At `ss/-40 C` and `sf/-40 C` on the 2.97 / 4.50 V low
-  line the UVLO is locked out in these decks (`lockout` at 4.5 V, `OUT`
-  never above 0.08 x the drive rail) -- DR-0018 Finding 2's false lockout,
-  DR-0022's open rows. `OUT` was never on there, so its crossings are
-  `not_reached` (4 readings, 2 points); `IN` still releases and both
-  end-state grades pass. Which of these marginal cold low-line points lock
-  differs between bodies (three in the unmodified deck, two here, and
-  `ss/27 C` at 2.97 / 4.50 V in the NMOS deck): a property of the bistable
-  UVLO at those points, not of the pull-down.
+- **UVLO lockout.** At `ss` and `sf`, -40 C, 2.97 / 4.50 V, the candidate's
+  clamp is at 4.5 V before disconnect and `OUT` stays below 0.08 x the
+  drive rail. Both falling thresholds report `not_reached` at each point.
+  `IN` still releases and both end-state grades pass. These are the two
+  corners in DR-0018 Finding 2 and DR-0022's proposed exception for four
+  missing timing measurements. Two other lockouts fall outside that scope.
+  The unmodified block also locks at `ss`, -40 C, 3.30 / 5.00 V. The NMOS
+  alternative also locks at `ss`, 27 C, 2.97 / 4.50 V, where its
+  [high-to-disconnected report](envelopes/20261221-d7e475e-input-pulldown-r2/request-hi-disc-nmos/report.json)
+  measures `lockout_at_hold` at 4.49904 V.
 
 ## Result: low-to-disconnected (`lo-disc`)
 
@@ -234,11 +237,10 @@ crossing. The `OUT` 10 % crossing follows the 50 % crossing by at most
 | unmodified | 45 | 45 pass, 0 fail, 0 error |
 | candidate | 45 | 45 pass, 0 fail, 0 error |
 
-The retained-low state was already the safe one: after the disconnect `IN`
-never exceeds 4.9e-8 x `VDD_LOGIC` on the unmodified block and 1.2e-9 with
-the candidate, and `OUT` never exceeds 76 nV on either, while the
-controller's own output returns to the rail behind the open switch. The
-pull-down changes nothing here, which is the result wanted of it.
+As the controller returns its output to the rail behind the open switch,
+the maximum of `in_n_max_after` across the grid is 4.87765e-8 on the
+unmodified block and 1.21077e-9 with the candidate (fractions of
+`VDD_LOGIC`). `OUT` stays below 76 nV on both.
 
 ## Result: driven-high control (`driven`)
 
@@ -252,11 +254,11 @@ With the controller holding `IN` at the rail, `OUT` reaches
 on both DUTs, so the pull-down costs no output level -- with `lockout` low
 and `IN` at 0.999999 x `VDD_LOGIC` (the 1 ohm switch's drop under the
 pull-down's 3 uA). The candidate's load while driven is the same
-2.45-4.55 uA as above. The failures are the UVLO-locked cold low-line
-points of the confound above (`ss/-40 C` and `sf/-40 C` at 2.97 / 4.50 V,
-and for the unmodified deck also `ss/-40 C` at 3.30 / 5.00 V): `OUT`
-0.240-0.334 V with `lockout` asserted, `IN` high. The two points common to
-both decks read the same `OUT` level with and without the pull-down.
+2.45-4.55 uA as above. Both decks lock at the two cold low-line corners
+(`ss` and `sf`, -40 C, 2.97 / 4.50 V), with matching `OUT` levels. The
+[unmodified driven-high report](envelopes/20261221-d7e475e-input-pulldown-r6/request-driven-unmodified/report.json)
+also shows a third failure at nominal rails (`ss`, -40 C, 3.30 / 5.00 V).
+It measures `lockout_at_end` at 4.73406 V and `out_at_end` at 0.28673 V.
 
 ## Result: the trade and the pin capacitance (tt / 27 C)
 
@@ -311,9 +313,11 @@ Stated so a reader does not have to infer them:
   by construction and the spread is the family's `res_ff`/`res_ss`
   corners; no Monte Carlo was run. The body's modelled field-oxide
   capacitance (71 fF at the `IN` end) is inside the 133 fF read back.
-- **The UVLO lockout at the cold low-line points is marginal** and flips
-  between bodies (above). It is recorded as a confound, not a finding about
-  the UVLO; DR-0022 owns those rows.
+- **UVLO scope.** [DR-0022](../../spec/decision-records/0022-uvlo-low-line-lockout-no-value-timing-rows.md)
+  proposes a timing exception only at `ss` and `sf`, -40 C, 2.97 / 4.50 V.
+  The unmodified block's cold nominal-rail lockout and the NMOS
+  alternative's room-temperature low-line lockout are separate findings.
+  The clamp readings identify the locked states. Their causes remain open.
 - **Nominal rails only.** The 6 V stretch point is not run (see "Method").
 - **`batch_ngspice_init_unverified`** appears on every member: the fleet's
   runner does not report whether it applied `options.ngspice_init`. The

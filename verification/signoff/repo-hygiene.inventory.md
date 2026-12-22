@@ -42,7 +42,7 @@ re-audit of the links):
 | `sim/README.md` | `sha256:735fd0772813b310ff8d6d3a270c8c3ae24874fff8458e807c54cdd5597f3521` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
-| `design/gate-driver-characterization.md` | `sha256:d8496ad8dfaa0e4eb4f938da1bd0ec772d44944ad092d5b672c2dca4773e7ec6` |
+| `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
 
@@ -2082,3 +2082,14 @@ item 8 envelope and manifest pin.
 The item 10 envelope was regenerated with the CI-pinned grader
 (`33df0b12`) over the merged documents and this inventory. The audit ran the
 three checks declared in the attestation inventory.
+
+## Re-audit for PR #1248 (2026-12-22)
+
+The input fail-safe section of `design/gate-driver-characterization.md`
+now distinguishes the two cold low-line corners named in proposed DR-0022
+from two additional lockouts. The unmodified driven-high report measures
+4.73406 V on the clamp and 0.28673 V on OUT at `ss`, -40 C, 3.30 / 5.00 V.
+The NMOS high-to-disconnected report measures 4.49904 V on the clamp at
+hold at `ss`, 27 C, 2.97 / 4.50 V. I checked the coordinates and readings
+against the committed member reports and the four-measurement scope
+against DR-0022. The characterization report now hashes to `022a884b...`.

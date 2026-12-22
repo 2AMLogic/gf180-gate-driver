@@ -59,14 +59,15 @@ Measured on the 45-point grid:
 - **DC load on a controller holding `IN` high**: **2.45-4.55 uA** over the
   grid (3.30 uA at tt / 27 C / 3.3 V); V / R at every rail, the poly
   family's +/-20 % by process; resistance +0.9 % / -0.2 % at -40 / 125 C.
-- **Low-to-disconnected**: 45 of 45 pass with and without the candidate --
-  the retained-low state was already safe; `IN` stays below 1.2e-9 x
-  `VDD_LOGIC` after the disconnect (1.21e-9 at most).
-- **Driven-high control**: `OUT` at 0.99999945-1.0 x `VDD_DRV` with `uvlo`
-  released at every point where the UVLO is not locked out, the same range
-  with and without the pull-down; the candidate fails 2 of 45 and the
-  unmodified control 3 of 45, all at the cold low-line UVLO-locked points
-  decision record 0022 owns.
+- **Low-to-disconnected.** Both controls pass all 45 points. The peak
+  `IN` / `VDD_LOGIC` after disconnect is 4.87765e-8 on the unmodified
+  block and 1.21077e-9 with the candidate.
+- **Driven-high control.** With the UVLO released, `OUT` reaches
+  0.99999945-1.0 x `VDD_DRV` on both DUTs. Both lock at `ss` and `sf`,
+  -40 C, 2.97 / 4.50 V. The unmodified block also locks at `ss`, -40 C,
+  3.30 / 5.00 V (`lockout_at_end` 4.73406 V, `out_at_end` 0.28673 V).
+  That leaves 43 of 45 passes for the candidate and 42 for the unmodified
+  control.
 - **The trade** (tt / 27 C, 2 pF): 100 kohm loads the controller with
   30-36 uA and releases in 0.25 us; 1 Mohm, 3.0-3.6 uA and 2.5 us; 10 Mohm,
   0.3-0.4 uA and 25 us (ideal `R`). With the drawn body, release scales as
@@ -138,9 +139,12 @@ VIL with a 2 pF pin**.
   characterization report links the study, and the signoff chain that pins
   that report (item 8's envelope and manifest pin, item 10's re-attestation
   and the tier report) is refreshed with it, under the CI-pinned grader.
-  The `VDD_LOGIC`-absent case stays decision record 0001's open item, and
-  the marginal cold low-line UVLO lockout these decks also show stays
-  decision record 0022's.
-- `sim/README.md`'s facet table gains the study as a seventeenth entry,
+  The `VDD_LOGIC`-absent case stays decision record 0001's open item.
+- [DR-0022](0022-uvlo-low-line-lockout-no-value-timing-rows.md) proposes
+  an exception for four missing timing measurements only at `ss` and `sf`,
+  -40 C, 2.97 / 4.50 V. The unmodified block's lockout at `ss`, -40 C,
+  3.30 / 5.00 V and the NMOS alternative's lockout at `ss`, 27 C,
+  2.97 / 4.50 V (`lockout_at_hold` 4.49904 V) are separate findings.
+- `sim/README.md`'s facet table includes the study,
   and `design/gate-driver-characterization.md` links it so the subsequent
   layout change has the measured design to implement.

@@ -887,10 +887,16 @@ over the mandated 45-point grid on the batch fleet.
   boundary 2.0-3.1 us after the disconnect. `OUT` has a falling crossing at
   43 of 45, 1.2-2.0 us after it (at the other two the UVLO already held it
   low), for a DC load of 2.45-4.55 uA on a controller holding `IN`
-  high. The low-to-disconnected sequence passes with and without it, and
-  the driven-high control reaches the same `OUT` level with `uvlo` released
-  on both DUTs at every point where the UVLO is not locked out (the cold
-  low-line lockout is the "Diagnosis" section's, not the pull-down's).
+  high. Both DUTs pass all 45 low-to-disconnected points.
+
+With the controller driving high, both DUTs reach the full output level
+where the UVLO releases and both lock at `ss` and `sf`, −40 °C,
+2.97 / 4.50 V. Only these two corners appear in DR-0022's proposed
+exception for four missing timing measurements. The unmodified control
+also locks at `ss`, −40 °C, 3.30 / 5.00 V (clamp 4.73406 V, `OUT`
+0.28673 V at the end). The NMOS alternative in the high-to-disconnected
+sequence has a separate lockout at `ss`, 27 °C, 2.97 / 4.50 V (clamp
+4.49904 V before disconnect).
 
 No schematic, netlist or layout changes: the element is a measured
 candidate for a subsequent schematic and layout change to implement, and

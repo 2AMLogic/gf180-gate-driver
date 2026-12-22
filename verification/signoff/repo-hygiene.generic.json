@@ -49,7 +49,7 @@
         "role": "hygiene",
         "path": "design/gate-driver-characterization.md",
         "passed": true,
-        "content_hash": "sha256:d8496ad8dfaa0e4eb4f938da1bd0ec772d44944ad092d5b672c2dca4773e7ec6"
+        "content_hash": "sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b"
       },
       {
         "check": "present",
@@ -84,7 +84,7 @@
         "role": "hygiene",
         "path": "verification/signoff/repo-hygiene.inventory.md",
         "passed": true,
-        "content_hash": "sha256:9b3b8b7232682904f154b8c5fe9013917c7b1be3f2b56b7ad5b0b3c8e2596916"
+        "content_hash": "sha256:1a5fd3397213b166269ea9449335b4636f3f2823d2b18af5001ce1844fd70f5d"
       },
       {
         "check": "command",
