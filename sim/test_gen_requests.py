@@ -1504,7 +1504,8 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     else, each variant keeping its own DUT ``.include`` and the slow deck its
     own triangle; the response bodies, whose source is the other deck, and
     every request keep their committed bytes. A source deck without a card
-    the study documents is refused before any write.
+    the study documents, or an instrumented DUT without the matched mirror
+    pair the budget body's diagnostic steps, is refused before any write.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -1512,6 +1513,10 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     SOURCE = "body-bandgap-trip.spice"
     RESPONSE_SOURCE = "body-bandgap-response.spice"
     BUDGET_BODY = "body-bandgap-pdk-r-budget.spice"
+    #: The DUT the budget body inlines, relative to the staged ``sim/``, and
+    #: the mirror pair the #1214 diagnostic steps equal and opposite.
+    INSTRUMENTED_DUT = "uvlo-reference-study/uvlo_bandgap_ref_pdk_r.spice"
+    MIRROR_PAIR = ("XMP1", "XMP2")
     #: The load card every trip body shares with the source deck.
     LOAD = "rpu VDD_DRV OUT 100k"
     EDITED_LOAD = "rpu VDD_DRV OUT 120k"
@@ -1637,6 +1642,51 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                     sorted((self.SOURCE, self.RESPONSE_SOURCE)),
                     "a refused generator must write nothing",
                 )
+
+    def test_a_dut_without_the_mirror_pair_writes_nothing(self) -> None:
+        """The instrumented DUT without one of the mirror pair is refused
+        before any write.
+
+        ``budget_requests()`` once wrote the budget body as soon as it was
+        rendered and only then checked that MP1 and MP2 are both probed with
+        one threshold sigma, so a DUT without MP2 left a new budget deck
+        beside the prior run's budget and mirror requests. The body is
+        rendered with its two requests and written with the other bodies, so
+        the refusal names the check and leaves every output absent.
+        """
+        tmp = _stage_generator(self, self.GENERATOR)
+        dut = tmp / self.INSTRUMENTED_DUT
+        lines = dut.read_text().splitlines(keepends=True)
+        for device in self.MIRROR_PAIR:
+            self.assertEqual(sum(line.startswith(device + " ") for line in lines), 1)
+        (second,) = [
+            index
+            for index, line in enumerate(lines)
+            if line.startswith(self.MIRROR_PAIR[1] + " ")
+        ]
+        end = second + 1
+        while lines[end].startswith("+"):
+            end += 1
+        del lines[second:end]
+        dut.write_text("".join(lines))
+        proc = _run_generator(tmp, self.GENERATOR)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            f"a DUT without {self.MIRROR_PAIR[1]} must fail generation, but it "
+            f"exited 0:\n{proc.stdout}\n{proc.stderr}",
+        )
+        self.assertIn("two matched devices", proc.stderr)
+        written = _written_files(tmp / self.DIRECTORY)
+        self.assertEqual(
+            [
+                name
+                for name in written
+                if name.startswith(("body-", "request-", "campaign-"))
+            ],
+            sorted((self.SOURCE, self.RESPONSE_SOURCE)),
+            f"a refused generator must write nothing, {self.BUDGET_BODY} included",
+        )
 
 
 class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
