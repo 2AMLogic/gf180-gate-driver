@@ -35,7 +35,7 @@ plus the 1k-flavour candidate's grids (issue #1234): the PDK-resistor
 candidate with its two megaohm resistors in the high-sheet flavour the
 installed gf180mcuD build has -- its trip request at the 20 us and the
 200 us edge, and the twelve startup stimuli above over its decks, each
-the committed request with the deck swapped (over_candidate());
+the committed request with the deck swapped (startup_grid());
 
 plus the resized-mirror variant's grids (issue #1219): the PDK-resistor
 candidate with the #1183 input pair and with its core mirror and amplifier
@@ -1208,61 +1208,47 @@ def _startup_grid_body(source, infix):
     return f"body-startup-{infix}-{case}"
 
 
-def startup_twins(decks, cases, infix, dut, nokick_dut, header):
-    """The startup decks of the grid ``infix`` names: each case's committed
-    body, rendered in this run, under ``header`` with the DUT include swapped
-    for ``dut`` -- ``nokick_dut`` for the negative control's, so a grid's
-    control is its own candidate without the kicker.
+def startup_grid(decks, cases, infix, dut, nokick_dut, header, params=None):
+    """The startup grid ``infix`` names, each member's deck with its
+    request: ``(bodies, requests)``, each by file name.
 
-    One derivation for every candidate drawn over the committed twelve
-    (issues #1234 and #1219), taken from the same ``cases`` as the bodies
-    and the requests (issue #1301): each source is the deck its case's
-    request runs, so a twin is rendered for exactly the startup decks the
-    grid names, and the two differ in the DUT alone."""
+    One traversal of ``cases`` derives both (issue #1326), as each committed
+    case declares its deck beside its request (issue #1301). A member's deck
+    name is computed once, from the infix and the ``netlist`` of the
+    committed request, and that one name is the file its body is rendered
+    under, the ``netlist`` of its request and, through
+    ``_startup_request_name``, the file the request is written to -- so a
+    grid is named in one call, and no request of it can run a deck that call
+    did not render.
 
-    def twin(source, old_dut, new_dut):
-        swap = (f'.include "../{old_dut}"', f'.include "../{new_dut}"')
-        return header.format(source=source, dut=new_dut) + _substituted(
+    The body is the case's committed one, rendered in this run, under
+    ``header`` with the DUT include swapped for ``dut`` -- ``nokick_dut``
+    for the negative control's, so a grid's control is its own candidate
+    without the kicker -- and the request is the committed one with the deck
+    swapped: the stimulus, grid, rows, limits and initial condition are the
+    committed request's own and cannot drift from them. ``params`` is an
+    optional ``corners.params`` axis every member then carries, a deck's own
+    parameter swept over the grid. One derivation for every candidate drawn
+    over the committed cases (issues #1234 and #1219)."""
+    bodies, requests = {}, {}
+    for deck, request in cases:
+        source = request["netlist"]
+        body = _startup_grid_body(source, infix)
+        new_dut = nokick_dut if deck.dut == NOKICK_DUT else dut
+        swap = (f'.include "../{deck.dut}"', f'.include "../{new_dut}"')
+        bodies[body] = header.format(source=source, dut=new_dut) + _substituted(
             decks[source], (swap,), source
         )
-
-    return {
-        _startup_grid_body(request["netlist"], infix): twin(
-            request["netlist"],
-            deck.dut,
-            nokick_dut if deck.dut == NOKICK_DUT else dut,
-        )
-        for deck, request in cases
-    }
-
-
-def over_candidate(cases, infix, params=None):
-    """The twin of every startup case's request in the grid ``infix`` names:
-    the same request over the deck whose case name carries the infix.
-
-    One transformation of the committed grid, so each member is its
-    ideal-resistor twin with the deck swapped -- the stimulus, grid, rows,
-    limits and initial condition are the twin's and cannot drift from them.
-    The requests are taken from the same ``cases`` as the decks (issue
-    #1301), so no request can name a deck the generator does not render; the
-    result is keyed by ``_startup_request_name`` like the committed grid.
-    ``params`` is an optional ``corners.params`` axis every twin then
-    carries, a deck's own parameter swept over the committed grid."""
-    twins = {}
-    for _, request in cases:
-        twin = {**request, "netlist": _startup_grid_body(request["netlist"], infix)}
+        twin = {**request, "netlist": body}
         if params is not None:
             twin["corners"] = {**request["corners"], "params": dict(params)}
-        twins[_startup_request_name(twin["netlist"])] = twin
-    return twins
+        requests[_startup_request_name(body)] = twin
+    return bodies, requests
 
 
-def candidate_1k_decks(decks, cases):
-    """Derive the 1k decks from the corresponding bodies rendered in this run.
-
-    The two trip twins are the PDK-resistor trip decks with the DUT include
-    swapped; the startup twins are ``startup_twins`` over the 1k candidate
-    and its MKICK-deleted copy."""
+def candidate_1k_trip_decks(decks):
+    """The 1k candidate's two trip decks, derived from the bodies rendered
+    in this run: the PDK-resistor trip decks with the DUT include swapped."""
     twins = {}
     for case, header in _1K_TRIP_HEADERS.items():
         source = f"body-bandgap-pdk-r-{case}.spice"
@@ -1270,12 +1256,6 @@ def candidate_1k_decks(decks, cases):
         twins[f"body-bandgap-pdk-r-1k-{case}.spice"] = header.format(
             source=source, dut=PDK_R_1K_DUT
         ) + _substituted(decks[source], (swap,), source)
-    twins.update(
-        startup_twins(
-            decks, cases, STARTUP_1K_INFIX, PDK_R_1K_DUT, PDK_R_1K_NOKICK_DUT,
-            _1K_STARTUP_HEADER,
-        )
-    )
     return twins
 
 
@@ -1333,19 +1313,14 @@ def regulation_rails():
     ]
 
 
-def lmos_requests(cases):
-    """The mirror-length sweep's requests: the headroom request -- the #1201
-    slow trip request over the parameterised DUT's slow deck with the
-    regulation rails reported after the graded rows -- and the committed
-    grid's graded members over that DUT, each its variant twin with the deck
-    swapped and the ``lmos`` axis added."""
+def headroom_request():
+    """The mirror-length sweep's headroom request: the #1201 slow trip
+    request over the parameterised DUT's slow deck, at every length of the
+    sweep, with the regulation rails reported after the graded rows."""
     headroom = trip(LMOS_SLOW_DECK, edge_s=SLOW_TRIP_EDGE_S)
     headroom["corners"]["params"] = LMOS_PARAMS
     headroom["measurements"] += regulation_rails()
-    return {
-        "request-bandgap-pdk-r-bigmirror-headroom.json": headroom,
-        **over_candidate(graded_cases(cases), STARTUP_LMOS_INFIX, LMOS_PARAMS),
-    }
+    return headroom
 
 
 def graded_cases(cases):
@@ -1358,26 +1333,42 @@ def main():
     # Each startup case's request built with its deck, and the rendered
     # bodies including their 1k twins, all rendered before the first write:
     # a source deck without a documented card stops the run with nothing
-    # written.
+    # written. The 1k candidate's two trip decks are the PDK-resistor trip
+    # decks just rendered, with the DUT include swapped.
     cases = startup_cases()
     decks = variant_decks()
+    decks.update(candidate_1k_trip_decks(decks))
     decks.update(startup_decks(cases))
-    decks.update(candidate_1k_decks(decks, cases))
-    # The resized-mirror variant's twelve over its own and its control's DUT
-    # (issue #1219), and the mirror-length sweep's eleven over the
-    # parameterised copy of it.
-    decks.update(
-        startup_twins(
+    # One startup request per deck (issue #1034), each case naming its deck
+    # once -- in the builder call paired with the deck it renders -- and
+    # written to the file _startup_request_name() makes of the request's own
+    # ``netlist`` -- the field that tells klt which deck to run.
+    reqs = {
+        _startup_request_name(request["netlist"]): request
+        for _, request in cases
+    }
+    # The grids derived from those cases, one call each (issue #1326), which
+    # renders every deck of the grid with the request that runs it: the same
+    # twelve over the 1k-flavour candidate (#1234) and over the
+    # resized-mirror variant (#1219), each over its own and its control's
+    # DUT; then the mirror-length sweep's graded eleven over the
+    # parameterised copy of the variant, with the ``lmos`` axis.
+    for bodies, requests in (
+        startup_grid(
+            decks, cases, STARTUP_1K_INFIX, PDK_R_1K_DUT, PDK_R_1K_NOKICK_DUT,
+            _1K_STARTUP_HEADER,
+        ),
+        startup_grid(
             decks, cases, STARTUP_BIGMIRROR_INFIX, BIGMIRROR_DUT,
             BIGMIRROR_NOKICK_DUT, _BIGMIRROR_STARTUP_HEADER,
-        )
-    )
-    decks.update(
-        startup_twins(
+        ),
+        startup_grid(
             decks, graded_cases(cases), STARTUP_LMOS_INFIX, LMOS_DUT, LMOS_DUT,
-            _LMOS_STARTUP_HEADER,
-        )
-    )
+            _LMOS_STARTUP_HEADER, LMOS_PARAMS,
+        ),
+    ):
+        decks.update(bodies)
+        reqs.update(requests)
     # Apply the sign-off trip request to each candidate body (#412, #457,
     # #555, #1183, #1219). Each mc0 control uses its candidate's deck, so the
     # requests have explicit names. The #1201 deck and the #1219 sweep's
@@ -1414,6 +1405,9 @@ def main():
         "request-bandgap-pdk-r-bigmirror-trip-mc0.json": trip_mc0(
             BIGMIRROR_TRIP_DECK
         ),
+        # The mirror-length sweep's headroom request (issue #1219): the
+        # slow trip request above over the sweep's own slow deck.
+        "request-bandgap-pdk-r-bigmirror-headroom.json": headroom_request(),
     }
     # The seeded mismatch campaigns (README gate 1 and study 4): the trip
     # request over each candidate's body under the campaign's fields, the
@@ -1433,20 +1427,6 @@ def main():
             "body-bandgap-pdk-r-response.spice"
         ),
     }
-    # One startup request per deck (issue #1034), each case naming its deck
-    # once -- in the builder call paired with the deck it renders -- and
-    # written to the file _startup_request_name() makes of the request's own
-    # ``netlist`` -- the field that tells klt which deck to run.
-    reqs = {
-        _startup_request_name(request["netlist"]): request
-        for _, request in cases
-    }
-    # The same twelve over the 1k-flavour candidate (#1234) and over the
-    # resized-mirror variant (#1219), each its twin's with the deck swapped;
-    # then the mirror-length sweep's headroom request and eleven members.
-    reqs.update(over_candidate(cases, STARTUP_1K_INFIX))
-    reqs.update(over_candidate(cases, STARTUP_BIGMIRROR_INFIX))
-    reqs.update(lmos_requests(cases))
     reqs.update(trips)
     reqs.update(campaigns)
     reqs.update(responses)

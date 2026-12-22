@@ -1557,8 +1557,17 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
     mc0 control shares its candidate's deck by design, and the slow-ramp
     grid has its own deck (issue #1201).
 
+    The three grids derived from those cases -- the 1k-flavour candidate's,
+    the resized-mirror variant's and the mirror-length sweep's -- are each
+    one call of one derivation (issue #1326), which computes a member's
+    deck name once: the file its body is rendered under, its request's
+    ``netlist`` and, through ``_startup_request_name()``, its request's
+    file. Their decks and requests were two derivations before, each handed
+    the grid's infix on its own.
+
     The parity off the committed requests, which survives a deliberate
-    re-pin, and the rename in a sandbox, which the bytes cannot show.
+    re-pin, and the renames in a sandbox -- one case, then one grid -- which
+    the bytes cannot show.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -1587,6 +1596,16 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             "uvlo_bandgap_ref_pdk_r_bigmirror.spice",
             "uvlo_bandgap_ref_pdk_r_bigmirror_nokick.spice",
         ),
+    )
+    # The grid rename (issue #1326): a derived grid's infix, renamed once in
+    # the sandbox's script to one no committed file carries.
+    RENAMED_GRID = "renamed-grid"
+    # Each derived grid with the cases it carries: the committed twelve over
+    # a candidate, or the mirror-length sweep's graded eleven.
+    DERIVED_GRIDS = (
+        (STARTUP_1K_INFIX, 12),
+        (STARTUP_BIGMIRROR_INFIX, 12),
+        (STARTUP_LMOS_INFIX, 11),
     )
 
     def test_each_request_is_named_for_the_deck_it_runs(self) -> None:
@@ -1637,6 +1656,45 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             if name.startswith(mine)
             and not any(name.startswith(prefix) for prefix in longer)
         )
+
+    def _written_with_renames(
+        self, tmp: pathlib.Path, old: set[str], renamed: set[str], what: str
+    ) -> list[str]:
+        """The files a sandbox run wrote, relative to the sandbox and sorted,
+        held to exactly the generator's committed files with ``old`` --
+        file names in the study directory -- written as ``renamed``: the old
+        ones are not written, the renamed ones are, and every other request,
+        deck and campaign keeps its committed bytes. ``what`` names the
+        rename, for the message."""
+        staged = {
+            pathlib.Path(rel).name
+            for rel in (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
+        }
+        written = sorted(
+            f"{self.DIRECTORY}/{name}"
+            for name in _written_files(tmp / self.DIRECTORY)
+            if name not in staged
+        )
+        pinned = {
+            *GENERATED_BODIES[self.GENERATOR],
+            *_tracked_requests()[self.DIRECTORY],
+            *GENERATED_CAMPAIGNS[self.GENERATOR],
+        }
+        gone = {f"{self.DIRECTORY}/{name}" for name in old}
+        moved = {f"{self.DIRECTORY}/{name}" for name in renamed}
+        expected = (pinned - gone) | moved
+        self.assertEqual(
+            written,
+            sorted(expected),
+            f"{self.GENERATOR} does not write exactly its committed files with "
+            f"{what}: "
+            f"{sorted(set(written) - expected)} written but not expected; "
+            f"{sorted(expected - set(written))} expected but not written",
+        )
+        for rel in sorted(pinned - gone):
+            with self.subTest(kept=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+        return written
 
     def test_a_case_renamed_once_moves_its_deck_and_request_on_each_grid(
         self,
@@ -1709,34 +1767,10 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         # renamed ones are, and every other file -- the shared trip requests
         # and decks, the campaigns and the MKICK-deleted control's request
         # and deck among them -- keeps its committed bytes.
-        staged = {
-            pathlib.Path(rel).name
-            for rel in (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
-        }
-        written = sorted(
-            f"{self.DIRECTORY}/{name}"
-            for name in _written_files(klt)
-            if name not in staged
+        written = self._written_with_renames(
+            tmp, old, renamed,
+            f"{self.THREE_VOLT} and its deck renamed on each grid",
         )
-        pinned = {
-            *GENERATED_BODIES[self.GENERATOR],
-            *_tracked_requests()[self.DIRECTORY],
-            *GENERATED_CAMPAIGNS[self.GENERATOR],
-        }
-        gone = {f"{self.DIRECTORY}/{name}" for name in old}
-        moved = {f"{self.DIRECTORY}/{name}" for name in renamed}
-        expected = (pinned - gone) | moved
-        self.assertEqual(
-            written,
-            sorted(expected),
-            f"{self.GENERATOR} does not write exactly its committed files with "
-            f"{self.THREE_VOLT} and its deck renamed on each grid: "
-            f"{sorted(set(written) - expected)} written but not expected; "
-            f"{sorted(expected - set(written))} expected but not written",
-        )
-        for rel in sorted(pinned - gone):
-            with self.subTest(kept=rel):
-                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
 
         # Each grid still carries its cases -- twelve, or the sweep's
         # eleven: the committed requests with the one case renamed, no more
@@ -1767,6 +1801,108 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
                 cards = _deck_cards(klt / deck)
                 self.assertEqual(cards.count(f'.include "../{nokick}"'), 1)
                 self.assertNotIn(f'.include "../{candidate}"', cards)
+
+    def test_a_grid_renamed_once_moves_its_decks_and_requests_together(
+        self,
+    ) -> None:
+        """The generator, run once per derived grid with that grid's infix
+        renamed to an unused one -- in the one place the script states it --
+        so the rename reaches the grid's decks and its requests alike (issue
+        #1326). Each case of the grid -- twelve, or the sweep's graded
+        eleven -- is written under the new infix: its request filed under
+        its deck's name and running the deck rendered in that run, as the
+        committed request with the deck swapped, and its deck with the
+        committed deck's bytes, a derived body's header naming its source
+        and its DUT and not its own file. The grid's old requests and decks
+        are not written, every other file keeps its committed bytes, and
+        every startup request of the run runs a deck that run wrote.
+
+        The infix is typed once, and that is all a rename of it can show: a
+        grid whose decks and requests came from two calls handed the same
+        constant passes this as the one derivation does. On those two calls
+        it was the infix changed at the deck call alone that left every
+        request of the grid on a deck never written, the generator exiting
+        0; one call per grid leaves no second place to change, and this
+        holds what that call writes."""
+        for infix, cases in self.DERIVED_GRIDS:
+            with self.subTest(grid=infix):
+                self._assert_grid_renamed_once(infix, cases)
+
+    def _assert_grid_renamed_once(self, infix: str, cases: int) -> None:
+        """One sandbox run with the grid ``infix`` names renamed, held to
+        what ``test_a_grid_renamed_once_moves_its_decks_and_requests_together``
+        states for a grid of ``cases`` members."""
+        occurrences = []
+
+        def rename(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            occurrences.append(source.count(f'"{infix}"'))
+            script.write_text(
+                source.replace(f'"{infix}"', f'"{self.RENAMED_GRID}"', 1)
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, rename)
+        klt = tmp / self.DIRECTORY
+        # The infix is stated once, so the rename replaced the grid's own
+        # and no second typed copy of it stayed behind.
+        self.assertEqual(occurrences, [1])
+
+        committed = _tracked_startup_requests(infix)
+        self.assertEqual(len(committed), cases)
+        old, renamed = set(), set()
+        for path in committed:
+            case = path.name.removeprefix(_startup_prefix(infix)).removesuffix(".json")
+            old_deck = _grid_deck(f"body-startup-{case}.spice", infix)
+            new_deck = _grid_deck(f"body-startup-{case}.spice", self.RENAMED_GRID)
+            new_request = f"{_startup_prefix(self.RENAMED_GRID)}{case}.json"
+            old |= {old_deck, path.name}
+            renamed |= {new_deck, new_request}
+            with self.subTest(request=new_request):
+                # The renamed request runs the deck rendered under the new
+                # infix, and is the committed request with the deck swapped
+                # ...
+                request = _parse_request((klt / new_request).read_bytes())
+                self.assertEqual(request["netlist"], new_deck)
+                before = _parse_request(path.read_bytes())
+                self.assertEqual(before["netlist"], old_deck)
+                self.assertEqual({**request, "netlist": old_deck}, before)
+                # ... over the committed deck's own bytes.
+                self.assertEqual(
+                    (klt / new_deck).read_bytes(),
+                    (STARTUP_KLT / old_deck).read_bytes(),
+                )
+
+        # Exactly the files the generator commits, the one grid renamed:
+        # its old requests and decks are not written and the renamed ones
+        # are, and every other file -- the other grids, the trip requests
+        # and decks and the campaigns -- keeps its committed bytes.
+        written = self._written_with_renames(
+            tmp, old, renamed, f"the {infix} startup grid renamed"
+        )
+
+        # Every startup request of the run, the renamed grid's and the
+        # other three grids' alike, runs a deck that run wrote and is filed
+        # under that deck's name; the renamed grid carries its cases.
+        startup = [
+            pathlib.Path(rel).name
+            for rel in written
+            if pathlib.Path(rel).name.startswith(_startup_prefix(""))
+        ]
+        renamed_prefix = _startup_prefix(self.RENAMED_GRID)
+        self.assertEqual(
+            sum(name.startswith(renamed_prefix) for name in startup), cases
+        )
+        for name in startup:
+            with self.subTest(request=name):
+                deck = json.loads((klt / name).read_text())["netlist"]
+                self.assertIn(
+                    f"{self.DIRECTORY}/{deck}",
+                    written,
+                    f"{name} runs a deck {self.GENERATOR} did not render",
+                )
+                case = deck.removeprefix("body-").removesuffix(".spice")
+                self.assertEqual(name, f"request-{case}.json")
 
 
 class CandidateStartupGridParity:
