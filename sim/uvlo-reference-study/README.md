@@ -582,6 +582,13 @@ resistor value shifts `Vbe` only logarithmically, the load-bearing ratios
 track in one device flavor, and the trip windows keep 15/15 with the `res_*`
 spread live. Gate 2 is satisfied.
 
+**Flavour caveat (2026-12-22, issue #1234).** This table's `Rdet` and `Rfb`
+are `ppolyf_u_2k_6p0`, a model the installed gf180mcuD build cannot make.
+Drawn in the build's 1 kOhm/sq flavour at the same ohms, the same candidate
+passes **9 of 15** on this 20 us ramp and 15 of 15 at 200 us; see [The
+buildable 1k high-sheet flavour](#the-buildable-1k-high-sheet-flavour-issue-1234)
+below. The rows above stand as recorded.
+
 ## Gate 1: local-mismatch Monte Carlo (`klt yield-campaign`, batch backend)
 
 Campaign spec `klt/campaign-bandgap-pdk-r.json`: a `klt sim` request over the
@@ -1074,6 +1081,14 @@ the fail-safe default 0024 suggests (hold `lockout` high until the core is
 confirmed alive) if `MKICK` reliability cannot be argued at layout time;
 that hardening is not required by the measured grid and is not proposed here.
 
+**DUT caveat (2026-12-22, issue #1234).** Every member of this grid includes
+the ideal-resistor candidate `uvlo_bandgap_ref.spice`; no PDK-resistor
+flavour is in it. Run on the PDK-resistor candidate drawn in the high-sheet
+flavour gf180mcuD builds, the same twelve requests give 161 pass, 0 fail and
+**4 error** of 165 — the 20 us ramp member, where `lockout` never asserts —
+with the control still failing; see [The buildable 1k high-sheet
+flavour](#the-buildable-1k-high-sheet-flavour-issue-1234) below.
+
 ---
 
 # Gate 4: layout cost (issue #556)
@@ -1515,6 +1530,306 @@ records), on two `c6i.4xlarge` spot shards: `klt-sim-2e80886c47dc` for the
 `state=done exit_code=0`. The slow deck is
 `netlist_sha256 a2289790…`; the 20 us member ran the gate-2 deck
 (`7825c440…`, the committed envelope's own hash) unchanged.
+
+# The buildable 1k high-sheet flavour (issue #1234)
+
+Every PDK-resistor measurement above draws `Rdet` and `Rfb` in
+`ppolyf_u_2k_6p0`. The installed gf180mcuD build has only the 1 kOhm/sq
+high-sheet option: its LVS runner binds every named variant to
+`poly_res=1k`, and its magic tech and netgen setup define `ppolyf_u_1k(_6p0)`
+and no 2k device. The ngspice library ships the 2k model regardless, so the
+candidate simulates but cannot be fabricated or pass LVS here — the trap
+decision record 0014 recorded for the MiM capacitor. This section
+re-measures the candidate with the flavour the build has, at the same
+nominal resistance, on the same grids, requests and ratified windows.
+Nothing is resized: a failing row is recorded as failing, and what to do
+about it is a design decision this section does not make.
+
+## Variant
+
+`uvlo_bandgap_ref_pdk_r_1k.spice`: `uvlo_bandgap_ref_pdk_r.spice` with TWO
+element lines changed — `XRdet` and `XRfb`, `ppolyf_u_2k_6p0` to
+`ppolyf_u_1k_6p0` at re-solved `r_length` — and nothing below the header.
+Lengths are solved at 27 C / `res_typical` for the same 20 MOhm and 50 MOhm
+(`r_length` 19444.153u and 48610.635u at `r_width` 1u; a local `.op` probe
+reads 20.0000003 and 50.0000004 MOhm, and reproduces the 2k file's own
+20 / 50 MOhm beside them). The decks are the 2k candidate's with the DUT
+include swapped: `klt/body-bandgap-pdk-r-1k-trip.spice` (20 us),
+`klt/body-bandgap-pdk-r-1k-trip-slow.spice` (200 us) and the twelve
+`klt/body-startup-pdk-r-1k-*.spice`. The requests are generator output:
+`trip()` at the two edges, and `over_1k_candidate()` — each committed
+startup request with its deck swapped, so the 1k startup grid is the
+committed gate-3 grid to the letter. `uvlo_bandgap_ref_pdk_r_1k_nokick.spice`
+is the variant with `XMKICK` deleted, the negative control's DUT.
+
+**One `klt` capability gap, filed.** `klt sim --dry-run` reports the 2k
+candidate's request `valid`, and every committed 2k envelope carries an
+empty `diagnostics`: nothing says the netlist instantiates a model the
+resolved variant's process options exclude. Filed generically as
+klayout-tools #10314.
+
+What the flavour change carries, at the same ohms: twice the squares (19.4k
+and 48.6k um2 of 1u poly against 9.6k / 24.0k), twice the modelled `fox_sub`
+parasitic on the divider tap and the startup node (about 4.2 pF on `Rfb`,
+1.7 pF on `Rdet`, against 2.1 / 0.81 pF), and a smaller temperature
+coefficient (`r_temp` 1.0716 / 0.9981 / 0.9312 at -40 / 27 / 125 C against
+1.1244 / 0.9967 / 0.8705). These runs include all three and separate none.
+
+**One correction to the issue's premise.** The committed gate-3 grid's DUT
+is the ideal-resistor candidate `uvlo_bandgap_ref.spice`, not the 2k device:
+every `klt/body-startup-*.spice` includes it. So no PDK-resistor flavour had
+a startup grid before this section, and the 1k startup numbers below are
+compared with the committed ideal-R grid, which is the only committed one.
+A 2k startup grid would separate the PDK-device effect from the flavour's
+doubling of the capacitance; it was not run.
+
+## Result: trips on the graded 20 us ramp (15 corners)
+
+`envelopes/20261222-923cfe7-klt-sim-uvlo-bandgap-pdk-r-1k-trip-ramp-rates.json`
+(batch backend, 2 jobs: the 20 us member `state=failed exit 3` — its graded
+FAIL — and the 200 us member `done`/exit 0). **The 1k flavour fails 6 of 15
+corners on the graded ramp, all on the rising trip; the falling trip passes
+15 of 15.** The 2k rows are the committed gate-2 envelope's
+(`20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-trip.json`).
+
+| Corner | 2k falling (V) | 1k falling (V) | To 3.3 V | To 3.9 V | 2k rising (V) | 1k rising (V) | To 4.2 V | To 4.50 V rail | 1k hysteresis (V) | 1k status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.487 | 3.3887 | 0.089 | 0.511 | 4.006 | **4.1842** | +0.016 | +0.316 | 0.795 | pass |
+| `tt/27C` | 3.489 | 3.3929 | 0.093 | 0.507 | 4.012 | **4.0530** | +0.147 | +0.447 | 0.660 | pass |
+| `tt/125C` | 3.478 | 3.3860 | 0.086 | 0.514 | 4.014 | **1.485** (a) | — | — | — (a) | **fail** |
+| `ff/-40C` | 3.506 | 3.4266 | 0.127 | 0.473 | 3.933 | **4.0131** | +0.187 | +0.487 | 0.587 | pass |
+| `ff/27C` | 3.506 | 3.4291 | 0.129 | 0.471 | 3.939 | **4.0145** | +0.186 | +0.486 | 0.585 | pass |
+| `ff/125C` | 3.495 | 3.4215 | 0.122 | 0.478 | 3.936 | **4.0093** | +0.191 | +0.491 | 0.588 | pass |
+| `ss/-40C` | 3.477 | 3.3582 | 0.058 | 0.542 | 4.137 | **4.6234** | -0.423 | -0.123 | 1.265 | **fail** |
+| `ss/27C` | 3.484 | 3.3682 | 0.068 | 0.532 | 4.111 | **1.480** (a) | — | — | — (a) | **fail** |
+| `ss/125C` | 3.480 | 3.3679 | 0.068 | 0.532 | 4.102 | **1.477** (a) | — | — | — (a) | **fail** |
+| `fs/-40C` | 3.481 | 3.3824 | 0.082 | 0.518 | 3.988 | **4.1234** | +0.077 | +0.377 | 0.741 | pass |
+| `fs/27C` | 3.481 | 3.3856 | 0.086 | 0.514 | 3.995 | **4.0695** | +0.130 | +0.430 | 0.684 | pass |
+| `fs/125C` | 3.471 | 3.3782 | 0.078 | 0.522 | 3.996 | **3.9847** | +0.215 | +0.515 | 0.606 | pass |
+| `sf/-40C` | 3.494 | 3.3955 | 0.095 | 0.505 | 4.028 | **4.2648** | -0.065 | +0.235 | 0.869 | **fail** |
+| `sf/27C` | 3.497 | 3.4011 | 0.101 | 0.499 | 4.032 | **4.0013** | +0.199 | +0.499 | 0.600 | pass |
+| `sf/125C` | 3.488 | 3.3954 | 0.095 | 0.505 | 4.035 | **1.487** (a) | — | — | — (a) | **fail** |
+
+(a) Not a release level. `rising_trip_v` is the first falling crossing of
+`lockout` through 1.5 V anywhere on the 0 -> 6 -> 0 V triangle. At these four
+corners `lockout` never rises through 1.5 V while the rail comes up (the
+20 us startup member below runs the same rising edge and reports no crossing
+at all), so the crossing the row finds is on the power-down, after the 20 us
+peak. A local single-corner replay of this deck at `tt/125C` (one ngspice
+run, not fleet evidence) puts it at 35.05 us with the rail at 1.4848 V, and
+`lockout` no higher than 0.20 V on the rising edge. The rows still fail the
+rising-trip check. The startup grid grades the condition.
+
+Counts against the ratified windows (3.3-3.9 V falling, 3.6-4.2 V rising,
+unchanged):
+
+- Falling in window: **15 of 15**, 3.358-3.429 V. The 1k falling trip sits
+  0.073-0.119 V below the 2k one at every corner and its spread widens from
+  35 to 71 mV; the smallest margin is 0.058 V to the 3.3 V floor (`ss/-40C`).
+- Rising in window: **9 of 15**. Two corners release late: `ss/-40C` at
+  **4.623 V**, 0.423 V above the 4.2 V ceiling and **0.123 V above the
+  4.50 V low-line rail**, and `sf/-40C` at 4.265 V, 0.065 V above the
+  ceiling. These are crossings on a ramp to 6 V: the -0.123 V margin does not
+  show that a rail held at 4.50 V stays locked out. A local single-corner
+  probe (one ngspice run, not fleet evidence; the 20 us startup deck at
+  `ss/-40C` with the supply changed to `pwl(0 0 15u 4.5 60u 4.5)`, the same
+  0.3 V/us slew) has `lockout` assert at 14.794 us and release at 15.428 us,
+  during the hold, with `OUT` at 4.4996 V at 59 us. Four corners do not
+  assert on the rising edge (a). 0 error.
+- Where both trips are valid, hysteresis is 0.585-1.265 V (2k:
+  0.428-0.661 V).
+
+The three scratch points in the issue reproduce to the printed digit:
+`tt/27C` 3.3929 / 4.0530 V, `ss/-40C` 3.3582 / 4.6234 V on the 20 us ramp,
+and `ss/-40C` 3.6811 / 3.8652 V on the 200 us one.
+
+## Result: trips on the 200 us ramp (15 corners)
+
+Same envelope, second member. **15 of 15 corners pass both windows** on
+the 200 us ramp, and the two flavours agree within 14 mV on every trip.
+
+| Corner | 2k falling (V) | 1k falling (V) | Difference (V) | To 3.3 V | To 3.9 V | 2k rising (V) | 1k rising (V) | Difference (V) | To 3.6 V | To 4.2 V | To 4.50 V rail | 2k width (V) | 1k width (V) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.675 | 3.6635 | -0.0118 | 0.363 | 0.237 | 3.807 | 3.8179 | +0.0108 | 0.218 | 0.382 | 0.682 | 0.132 | 0.154 |
+| `tt/27C` | 3.680 | 3.6700 | -0.0096 | 0.370 | 0.230 | 3.817 | 3.8269 | +0.0097 | 0.227 | 0.373 | 0.673 | 0.138 | 0.157 |
+| `tt/125C` | 3.673 | 3.6669 | -0.0063 | 0.367 | 0.233 | 3.818 | 3.8264 | +0.0082 | 0.226 | 0.374 | 0.674 | 0.145 | 0.159 |
+| `ff/-40C` | 3.662 | 3.6526 | -0.0099 | 0.353 | 0.247 | 3.774 | 3.7834 | +0.0089 | 0.183 | 0.417 | 0.717 | 0.112 | 0.131 |
+| `ff/27C` | 3.663 | 3.6553 | -0.0078 | 0.355 | 0.245 | 3.780 | 3.7884 | +0.0080 | 0.188 | 0.412 | 0.712 | 0.117 | 0.133 |
+| `ff/125C` | 3.651 | 3.6468 | -0.0047 | 0.347 | 0.253 | 3.776 | 3.7829 | +0.0066 | 0.183 | 0.417 | 0.717 | 0.125 | 0.136 |
+| `ss/-40C` | 3.695 | 3.6811 | -0.0138 | 0.381 | 0.219 | 3.853 | 3.8653 | +0.0127 | 0.265 | 0.335 | 0.635 | 0.158 | 0.184 |
+| `ss/27C` | 3.706 | 3.6943 | -0.0115 | 0.394 | 0.206 | 3.870 | 3.8815 | +0.0116 | 0.282 | 0.318 | 0.618 | 0.164 | 0.187 |
+| `ss/125C` | 3.708 | 3.7002 | -0.0081 | 0.400 | 0.200 | 3.881 | 3.8908 | +0.0100 | 0.291 | 0.309 | 0.609 | 0.172 | 0.191 |
+| `fs/-40C` | 3.671 | 3.6590 | -0.0118 | 0.359 | 0.241 | 3.801 | 3.8118 | +0.0107 | 0.212 | 0.388 | 0.688 | 0.130 | 0.153 |
+| `fs/27C` | 3.675 | 3.6649 | -0.0097 | 0.365 | 0.235 | 3.810 | 3.8198 | +0.0096 | 0.220 | 0.380 | 0.680 | 0.136 | 0.155 |
+| `fs/125C` | 3.667 | 3.6601 | -0.0065 | 0.360 | 0.240 | 3.810 | 3.8181 | +0.0081 | 0.218 | 0.382 | 0.682 | 0.143 | 0.158 |
+| `sf/-40C` | 3.680 | 3.6687 | -0.0118 | 0.369 | 0.231 | 3.815 | 3.8256 | +0.0109 | 0.226 | 0.374 | 0.674 | 0.134 | 0.157 |
+| `sf/27C` | 3.686 | 3.6763 | -0.0096 | 0.376 | 0.224 | 3.826 | 3.8360 | +0.0098 | 0.236 | 0.364 | 0.664 | 0.140 | 0.160 |
+| `sf/125C` | 3.681 | 3.6750 | -0.0063 | 0.375 | 0.225 | 3.829 | 3.8373 | +0.0084 | 0.237 | 0.363 | 0.663 | 0.148 | 0.162 |
+
+- Falling 3.647-3.700 V, rising 3.783-3.891 V, 0 fail, 0 error. The 1k
+  flavour sits 5-14 mV lower on the falling trip and 7-13 mV higher on the
+  rising one, so its width is 11-26 mV wider (0.131-0.191 V against
+  0.112-0.172 V) at a midpoint within 1 mV of the 2k one.
+- Smallest margin to a window edge: 0.200 V (`ss/125C`, to the 3.9 V
+  ceiling) falling and 0.183 V (`ff/-40C`, to the 3.6 V floor) rising, against
+  the 2k grid's 0.192 and 0.174 V. Margin to the 4.50 V rail 0.609-0.717 V.
+
+So the static placement is, as the issue put it, barely moved by the
+flavour: on the 200 us ramp every corner releases below 4.50 V. What the 1k
+flavour loses is on the 20 us ramp, and the startup grid says what that is.
+
+## Result: the startup grid on the 1k flavour
+
+`envelopes/20261222-923cfe7-klt-sim-uvlo-bandgap-pdk-r-1k-startup.json` over
+the twelve member reports in
+`envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/` (batch backend,
+12 jobs, each submitted once). **Of the 165 `MKICK`-present units, 161 pass,
+0 fail and 4 error; the negative control fails its three graded checks as
+designed.** The 4 errors are the 20 us ramp member's, and they are a
+release below the floor, not a tool fault.
+
+**The 20 us power-on ramp (`ramp-harness`)** — the trip grids' own rate:
+
+| Corner | 200 us release: ideal-R | 200 us release: 1k | 200 us assert: ideal-R | 200 us assert: 1k | 20 us release: ideal-R | 20 us release: 1k | 20 us assert: ideal-R | 20 us assert: 1k | 1 ns `t_alive`: ideal-R | 1 ns `t_alive`: 1k |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.799 | 3.818 | 1.501 | 1.501 | 3.897 | 4.1842 | 1.511 | 3.799 | 0.62 us | 4.22 us |
+| `tt/27C` | 3.805 | 3.827 | 1.501 | 1.501 | 3.905 | 4.0530 | 1.513 | 3.589 | 0.68 us | 3.85 us |
+| `tt/125C` | 3.801 | 3.826 | 1.502 | 1.502 | 3.903 | **error** | 1.516 | **error** | 0.71 us | 4.04 us |
+| `ff/-40C` | 3.758 | 3.783 | 1.501 | 1.501 | 3.848 | 4.0131 | 1.507 | 3.141 | 13.34 us | 3.08 us |
+| `ff/27C` | 3.756 | 3.788 | 1.501 | 1.501 | 3.848 | 4.0145 | 1.509 | 2.935 | 2.24 us | 2.86 us |
+| `ff/125C` | 3.741 | 3.783 | 1.501 | 1.501 | 3.834 | 4.0093 | 1.511 | 2.930 | 1.23 us | 3.59 us |
+| `ss/-40C` | 3.849 | 3.865 | 1.502 | 1.669 | 3.956 | 4.6234 | 1.548 | 4.438 | 0.64 us | 5.56 us |
+| `ss/27C` | 3.866 | 3.882 | 1.502 | 1.561 | 3.975 | **error** | 1.534 | **error** | 0.65 us | 5.07 us |
+| `ss/125C` | 3.877 | 3.891 | 1.502 | 1.502 | 3.988 | **error** | 1.526 | **error** | 0.70 us | 4.60 us |
+| `fs/-40C` | 3.793 | 3.812 | 1.501 | 1.501 | 3.882 | 4.1234 | 1.514 | 3.594 | 0.66 us | 3.88 us |
+| `fs/27C` | 3.799 | 3.820 | 1.502 | 1.502 | 3.890 | 4.0695 | 1.517 | 3.381 | 1.16 us | 3.56 us |
+| `fs/125C` | 3.794 | 3.818 | 1.613 | 1.502 | 3.887 | 3.9847 | 1.520 | 3.607 | 0.81 us | 4.21 us |
+| `sf/-40C` | 3.806 | 3.826 | 1.501 | 1.527 | 3.914 | 4.2648 | 1.509 | 3.981 | 0.62 us | 4.54 us |
+| `sf/27C` | 3.814 | 3.836 | 1.501 | 1.501 | 3.924 | 4.0013 | 1.511 | 3.778 | 0.64 us | 4.13 us |
+| `sf/125C` | 3.811 | 3.837 | 1.501 | 1.501 | 3.923 | **error** | 1.513 | **error** | 0.69 us | 4.04 us |
+
+The ideal-R columns are the committed gate-3 envelope
+(`20261121-0160c0d-klt-sim-uvlo-bandgap-startup.json`); both grids carry
+the same requests but for the deck.
+
+- **At 200 us the 1k flavour behaves like the committed grid.** 15 of 15
+  pass; release 3.783-3.891 V, the 200 us rising trips to the digit;
+  assert 1.501-1.669 V (committed: 1.501-1.613 V), so the pre-assert
+  interval ends far below the window as before.
+- **At 20 us `lockout` asserts late.** At the 11 corners that produce a
+  crossing, `assert_v` is **2.930-4.438 V** against the committed grid's
+  1.507-1.548 V, and the output reads released from the pre-assert level up
+  to that point. At **eight** of them the assertion is above 3.3 V, so that
+  interval spans the floor. At the other **three**, all `ff`, it ends below
+  the floor: 3.141 V (-40 C), 2.935 V (27 C) and 2.930 V (125 C). A local
+  single-corner replay at `ff/27C` (one ngspice run, not fleet evidence)
+  reads `lockout` 3.296 V and `OUT` -10.4 uV as the rising rail passes 3.3 V.
+  The release that follows is the 20 us rising trip above (3.985-4.623 V),
+  so all 11 pass this member's release grade (>= 3.3 V); two of them, `ss/-40C` and `sf/-40C`, are above the 4.2 V ceiling of the
+  trip window.
+- **At 4 corners `lockout` never rises through 1.5 V at all** — `tt/125C`,
+  `ss/27C`, `ss/125C`, `sf/125C`: both `release_v` and `assert_v` report no
+  value (`out of interval`), which klt records as **error**, not fail. The
+  settled state is correct (core alive, released at 6 V), so the error is
+  the crossing's absence. A single-corner local probe at `tt/125C` (one
+  ngspice run, not fleet evidence) shows the shape: `lockout` reaches only
+  0.20 V at a 1.2 V rail, reads 0 V from a 1.8 V rail to the 6 V park and
+  has `OUT` on the rail, while `nvref` stays below 0.2 V until 12.0 us (a
+  3.6 V rail) and `ndet` climbs through the 20 MOhm at the RC the 1.7 pF
+  parasitic gives it. The other three corners share the signature and were
+  not probed.
+- **The 1 ns cold start is slower and flatter:** `t_alive` 2.86-5.56 us at
+  every corner, against the committed grid's 0.62-13.34 us (its slowest,
+  `ff/-40C` at 13.34 us, starts in 3.08 us here — a difference between the
+  ideal-R DUT and a PDK-device DUT that these runs do not isolate).
+
+**The other ten members pass 150 of 150 units**, with the same readings as
+the committed grid wherever the core is settled:
+
+- Fast ramps (2 us, 200 ns, 1 ns): settled `V(nvref)` 1.2189-1.2344 V and
+  `lockout` low at all 45 units, as committed.
+- Stuck rails 2.0 V and 3.0 V: `lockout` at the rail (min 2.0000 /
+  2.9997 V), `OUT` <= 20.7 uV, core alive — unchanged. 5.0 V: released
+  (`lockout` max 3.1e-8 V), core alive.
+- Brown-out: `OUT` <= 24.1 uV through the 1.5 V hold, re-ramp release
+  3.954-4.145 V (graded >= 3.3 V; committed 3.815-3.967 V), core alive after.
+- Dead-initialised core: **restarts take 7.1-17.5 us at 2.0 V and
+  2.8-6.2 us at 5.0 V, against the committed grid's 0.35-1.01 and
+  0.14-0.55 us** — an order of magnitude, the same `ndet` RC — and then meet
+  the same settled grades at all 15 corners.
+
+**Negative control:** the 1k variant with `XMKICK` deleted, dead-initialised
+at 2.0 V, tt/27 C, through the same checks — **fails all three**:
+`nvref_settled` 0.1157 V (< 1.1), `lockout_min` 2.5e-6 V (< 1.5), `out_max`
+1.9998 V (> 0.5), `t_alive` not reached. The committed checks detect the
+known-bad circuit on this DUT too.
+
+## Reading
+
+- **Gate 2 does not hold for the buildable flavour on the graded ramp.**
+  The committed "15 of 15" was measured on a device this PDK build cannot
+  make; the circuit it can make passes 9 of 15, with the `ss/-40C` release
+  crossing above the 4.50 V low-line rail on that ramp (not evidence of a
+  persistent lockout on a held rail; see the trip results). On the 200 us ramp it passes 15 of 15
+  within 14 mV of the 2k rows, which is the issue's "lag, not placement"
+  finding confirmed on the full grid.
+- **Gate 3 does not hold for the buildable flavour at 20 us either.** On
+  the trip grids' own ramp rate the output is released while the rail is
+  below the 3.3 V floor. Of the 15 corners, eight assert only above 3.3 V,
+  three (`ff`) assert late but below it (2.930-3.141 V), and four never
+  assert on the rising edge.
+  The committed gate-3 criterion's release grade does not see this when a
+  later assert-release pair exists: it finds the first *falling* crossing
+  and passes all 11 of those corners; the reported `assert_v` is what shows
+  it.
+  Whether a release that lasts a few microseconds of a 20 us power-up is the
+  "persisting wrongful release" the plan grades is a question for whoever
+  ratifies, not for this section; the readings are recorded either way.
+- **The mechanism is consistent with the `ndet` RC and is not isolated.**
+  `Rdet`'s modelled capacitance doubles with the flavour, the kicker acts
+  when `ndet` rises, and the delay appears exactly where a ramp outruns that
+  RC (20 us ramps, dead-init restarts) and vanishes where it does not
+  (200 us, settled states). But the committed startup grid's DUT is the
+  ideal-R candidate, so the PDK-device effect and the flavour's doubling
+  are not separated, and no 2k startup grid exists to separate them.
+- **What this does not change.** No ratified text, no trip window, no
+  resistor value. Gate 1 (mismatch) remains the blocker to adoption as
+  record 0025 records it. A later variant should start from the 1k netlist,
+  and its startup must be judged on a ramp rate and with a release grade
+  that see this.
+
+## Reproduce
+
+```bash
+cd sim/uvlo-reference-study/klt
+python3 gen_startup_requests.py   # regenerates the #1234 requests with the rest
+replay_dir=$(mktemp -d)
+klt sim --backend batch --wait-for-capacity 600 --max-in-flight 2 \
+  --batch-set request-bandgap-pdk-r-1k-trip.json request-bandgap-pdk-r-1k-trip-slow.json \
+  -o "$replay_dir/members" --format json > "$replay_dir/trip-ramp-rates.json"
+klt sim --backend batch --wait-for-capacity 600 --max-in-flight 4 \
+  --batch-set request-startup-pdk-r-1k-ramp-slow.json request-startup-pdk-r-1k-ramp-harness.json \
+  request-startup-pdk-r-1k-ramp-fast.json request-startup-pdk-r-1k-ramp-vfast.json \
+  request-startup-pdk-r-1k-ramp-1ns.json request-startup-pdk-r-1k-hold-2v0.json \
+  request-startup-pdk-r-1k-hold-3v0.json request-startup-pdk-r-1k-hold-5v0.json \
+  request-startup-pdk-r-1k-brownout.json request-startup-pdk-r-1k-deadinit-2v0.json \
+  request-startup-pdk-r-1k-deadinit-5v0.json request-startup-pdk-r-1k-deadinit-2v0-nokick.json \
+  -o "$replay_dir/startup" --format json > "$replay_dir/startup.json"
+```
+
+The committed envelopes were produced with klt `0.10.11.dev66+g31b075bdb681`
+against runner `0.10.0` (`runner_compatibility: match`), ngspice `47`, PDK
+`gf180mcuD` / `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`
+(`models_lib_sha256 f6f4a96e…` — the same install the gate-2 and #1201
+envelopes record), on `c7i.4xlarge` spot shards for 13 of the 14 jobs and a
+`c6i.4xlarge` for the 1 ns member (12-88 s each). The 20 us trip deck is
+`netlist_sha256 3e61f002…`, the 200 us one `3d00947b…`, the 20 us startup
+deck `903589be…` and the 200 us startup deck `ee1a4096…`. No local ngspice
+grid was run for the committed evidence: the one local run this section
+cites is the `tt/125C` probe, and the two `.op` checks of the solved
+lengths.
+
+---
 
 # Lockout response time (issue #1202)
 
