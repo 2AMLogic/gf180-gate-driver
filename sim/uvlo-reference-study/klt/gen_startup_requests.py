@@ -54,7 +54,9 @@ cards, from its .options card on, rendered by STARTUP_DECKS under the
 deck's own header with its supply card in place of the triangle and, for
 the negative control, the MKICK-deleted DUT's include in place of the #457
 candidate's -- so the load and the simulator option the twelve stimuli
-share are the trip envelope's own, stated once. The mismatch-budget body
+share are the trip envelope's own, stated once. The fourteen 1k bodies
+add a provenance header and replace the DUT include in the rendered
+PDK-resistor trip or gate-3 startup body. The mismatch-budget body
 is the PDK-resistor trip body instrumented, so it is rendered from the
 same text.
 
@@ -961,6 +963,61 @@ def _startup_request_name(body):
 # stimulus in each deck's case name, and the DUT the deck includes -- the
 # candidate, or its MKICK-deleted copy for the control -- is the deck's own.
 STARTUP_1K_INFIX = "pdk-r-1k"
+PDK_R_1K_DUT = "uvlo_bandgap_ref_pdk_r_1k.spice"
+PDK_R_1K_NOKICK_DUT = "uvlo_bandgap_ref_pdk_r_1k_nokick.spice"
+
+# The two trip preambles have distinct line breaks in the decks used for replay.
+_1K_TRIP_HEADERS = {
+    "trip": """\
+* uvlo-reference-study (issue #1234, the buildable 1k high-sheet flavour):
+* copy of {source}; ONLY the DUT .include differs (the
+* 1k-flavour variant ../{dut}). Original header follows.
+*
+""",
+    "trip-slow": """\
+* uvlo-reference-study (issue #1234, the buildable 1k high-sheet flavour):
+* copy of {source}; ONLY the DUT .include differs
+* (the 1k-flavour variant ../{dut}). Original
+* header follows.
+*
+""",
+}
+_1K_STARTUP_HEADER = """\
+* startup grid, 1k-flavour candidate (issue #1234): copy of
+* {source}; ONLY the DUT .include differs (the 1k-flavour
+* variant ../{dut}). The committed gate-3 grid's DUT is the ideal-R
+* candidate; this deck runs the same stimulus and boundary condition on
+* the PDK-resistor candidate drawn in the flavour gf180mcuD builds.
+* Original header follows.
+*
+"""
+
+
+def _startup_1k_body(source):
+    case = source.removeprefix("body-startup-")
+    return f"body-startup-{STARTUP_1K_INFIX}-{case}"
+
+
+def candidate_1k_decks(decks):
+    """Derive the 1k decks from the corresponding bodies rendered in this run."""
+
+    def twin(source, header, old_dut, dut):
+        swap = (f'.include "../{old_dut}"', f'.include "../{dut}"')
+        return header.format(source=source, dut=dut) + _substituted(
+            decks[source], (swap,), source
+        )
+
+    twins = {}
+    for case, header in _1K_TRIP_HEADERS.items():
+        source = f"body-bandgap-pdk-r-{case}.spice"
+        twins[f"body-bandgap-pdk-r-1k-{case}.spice"] = twin(
+            source, header, BUDGET_CANDIDATE.name, PDK_R_1K_DUT
+        )
+    for case, deck in STARTUP_DECKS.items():
+        source = f"body-startup-{case}.spice"
+        dut = PDK_R_1K_NOKICK_DUT if deck.dut == NOKICK_DUT else PDK_R_1K_DUT
+        twins[_startup_1k_body(source)] = twin(source, _1K_STARTUP_HEADER, deck.dut, dut)
+    return twins
 
 
 def over_1k_candidate(reqs):
@@ -976,20 +1033,20 @@ def over_1k_candidate(reqs):
     """
     twins = {}
     for req in reqs.values():
-        case = req["netlist"].removeprefix("body-startup-")
-        if case == req["netlist"]:
+        if not req["netlist"].startswith("body-startup-"):
             continue
-        twin = {**req, "netlist": f"body-startup-{STARTUP_1K_INFIX}-{case}"}
+        twin = {**req, "netlist": _startup_1k_body(req["netlist"])}
         twins[_startup_request_name(twin["netlist"])] = twin
     return twins
 
 
 def main():
-    # The rendered bodies (issues #1273, #1279), all rendered before the
+    # The rendered bodies, including their 1k twins, all rendered before the
     # first write: a source deck without a documented card stops the run
     # with nothing written.
     decks = variant_decks()
     decks.update(startup_decks())
+    decks.update(candidate_1k_decks(decks))
     # One startup request per deck (issue #1034), each case naming its deck
     # once and written to the file _startup_request_name() makes of the
     # request's own ``netlist`` -- the field that tells klt which deck to
