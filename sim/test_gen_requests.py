@@ -7303,7 +7303,8 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # onto ``klt_drive``.
     NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
     # These controls and sweeps pin process and temperature independently
-    # of the harness default used by the surrounding studies.
+    # of the harness default used by the surrounding studies. A value is the
+    # one temperature, or the few, the request names.
     FIXED_POINTS = {
         "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": (
             ["tt"],
@@ -7320,6 +7321,36 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         "gate-driver-logic-rail/klt/request-absent-fast.json": (["tt"], 27.0),
         "gate-driver-logic-rail/klt/request-absent-slow.json": (["tt"], 27.0),
         "gate-driver-logic-rail/klt/request-open.json": (["tt"], 27.0),
+        # The rail-history rate controls and extracted leg (issue #1227) run
+        # at slow/slow alone; their grid requests follow the default.
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/request-slow-from-zero.json": (
+            ["ss"],
+            [-40.0, 27.0],
+        ),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/request-slow-from-stretch.json": (
+            ["ss"],
+            [-40.0, 27.0],
+        ),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-zero-ss-27c-low.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-zero-ss-27c-mid.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-zero-ss-m40c-mid.json": (["ss"], -40.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-zero-ss-m40c-high.json": (["ss"], -40.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-stretch-ss-27c-low.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-stretch-ss-27c-mid.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-stretch-ss-m40c-mid.json": (["ss"], -40.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-stretch-ss-m40c-high.json": (["ss"], -40.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-slow-from-zero-ss-27c-low.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-slow-from-zero-ss-m40c-mid.json": (["ss"], -40.0),
     }
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
@@ -7435,7 +7466,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         the four unsharded generators also the edited temperatures and the
         rail points of its tier; a schematic shard that names its corners
         keeps its committed bytes; and the requests in FIXED_POINTS keep
-        their named processes and temperature.
+        their named processes and temperature or temperatures.
         """
         tmp = self._regenerate_under_full()
         moved = [
@@ -7486,7 +7517,10 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                 self.assertEqual(
                     [entry["name"] for entry in axes["process"]], processes
                 )
-                self.assertEqual(axes["temperature_c"], [temperature])
+                self.assertEqual(
+                    axes["temperature_c"],
+                    [temperature] if isinstance(temperature, float) else temperature,
+                )
 
     def test_the_mirror_diagnostic_keeps_ss_when_the_default_omits_it(self) -> None:
         """The diagnostic names its process rather than filtering the default.
