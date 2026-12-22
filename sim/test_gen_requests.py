@@ -5411,31 +5411,51 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
 class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
     """Each startup request is filed under the name its own deck gives it.
 
-    ``uvlo-reference-study/klt/gen_startup_requests.py`` names each of the
-    twelve startup decks once, and the file is the case name of the
-    request's own ``netlist``, so a request cannot keep a name its deck does
-    not give it. The byte comparison above holds each request to what its
-    generator writes today, so a case's identifier typed twice per request
-    -- as the key of its ``reqs`` dict and again as the deck the request
-    runs -- could have the 3 V hold point at the 2 V deck and, regenerated,
-    leave ``request-startup-hold-3v0.json`` on the 2 V stimulus with every
-    test green, while the README's replay command names all twelve files and
-    the study reports the two decks as separate rows: the batch would have
-    run the 2 V stimulus twice and omitted the 3 V one. The trip
-    requests keep their explicit names: each mc0 control shares its
-    candidate's deck by design, and the slow-ramp grid has its
-    own deck (issue #1201).
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` declares each of the
+    twelve startup cases once (issue #1301): the deck's header, supply card
+    and DUT beside the direct request-builder call that runs it, and the
+    body's file name is that call's own ``netlist`` -- which
+    ``_startup_request_name()`` makes the request file's -- so a request
+    cannot keep a name its deck does not give it and a deck cannot be
+    rendered that no request runs. The case names were a list of their own
+    before, spelled again in twelve builder calls in ``main()``: a 3 V hold
+    key renamed in the list alone regenerated both 3 V requests on decks
+    that were never written, and -- typed twice per request, as the key of
+    its ``reqs`` dict and again as the deck the request runs -- the 3 V hold
+    could point at the 2 V deck and leave ``request-startup-hold-3v0.json``
+    on the 2 V stimulus with every test green, while the README's replay
+    command names all twelve files and the study reports the two decks as
+    separate rows: the batch would have run the 2 V stimulus twice and
+    omitted the 3 V one. The trip requests keep their explicit names: each
+    mc0 control shares its candidate's deck by design, and the slow-ramp
+    grid has its own deck (issue #1201).
 
     The parity off the committed requests, which survives a deliberate
-    re-pin, and the substitution in a sandbox, which the bytes cannot show.
+    re-pin, and the rename in a sandbox, which the bytes cannot show.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
     THREE_VOLT = "request-startup-hold-3v0.json"
-    # The issue's own substitution: the 3 V hold's deck made the 2 V hold's.
     THREE_VOLT_DECK = "body-startup-hold-3v0.spice"
-    TWO_VOLT_DECK = "body-startup-hold-2v0.spice"
+    # The rename (issue #1301): the 3 V hold's deck, renamed once in the
+    # sandbox's script to a case name no committed file carries.
+    RENAMED_DECK = "body-startup-hold-3v0-renamed.spice"
+    RENAMED = "request-startup-hold-3v0-renamed.json"
+    # The MKICK-deleted negative control, which the rename must leave alone
+    # on each grid: its request still runs its committed deck, and that deck
+    # still includes the deleted-kick DUT -- of the ideal-resistor candidate,
+    # or of its 1k-flavour variant -- and not the candidate's.
+    CONTROL = "request-startup-deadinit-2v0-nokick.json"
+    CONTROL_DECK = "body-startup-deadinit-2v0-nokick.spice"
+    CONTROL_DUTS = (
+        ("", "uvlo_bandgap_ref.spice", "uvlo_bandgap_ref_nokick.spice"),
+        (
+            STARTUP_1K_INFIX,
+            "uvlo_bandgap_ref_pdk_r_1k.spice",
+            "uvlo_bandgap_ref_pdk_r_1k_nokick.spice",
+        ),
+    )
 
     def test_each_request_is_named_for_the_deck_it_runs(self) -> None:
         """Off the committed files: twelve startup requests, no two of them
@@ -5456,60 +5476,164 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
                 )
         self.assertEqual(len(decks), 12, "two startup requests share a deck")
 
-    def test_a_deck_substitution_is_reported_as_a_missing_request(
+    @staticmethod
+    def _deck(infix: str, name: str) -> str:
+        """A committed-grid startup body's name on the grid ``infix`` marks."""
+        if not infix:
+            return name
+        return name.replace("body-startup-", f"body-startup-{infix}-")
+
+    @staticmethod
+    def _request(infix: str, name: str) -> str:
+        """A committed-grid startup request's name on the grid ``infix``
+        marks."""
+        return _startup_prefix(infix) + name.removeprefix(_startup_prefix(""))
+
+    @staticmethod
+    def _grid_requests(names: list[str], infix: str) -> list[str]:
+        """The startup request names among ``names`` that are the grid
+        ``infix`` marks: its prefix, and not a longer grid's."""
+        mine = _startup_prefix(infix)
+        longer = [
+            _startup_prefix(other)
+            for other in STARTUP_GRIDS
+            if len(_startup_prefix(other)) > len(mine)
+        ]
+        return sorted(
+            name
+            for name in names
+            if name.startswith(mine)
+            and not any(name.startswith(prefix) for prefix in longer)
+        )
+
+    def test_a_case_renamed_once_moves_its_deck_and_request_on_each_grid(
         self,
     ) -> None:
-        """The generator, run once with the 3 V hold's deck made the 2 V
-        hold's -- the issue's own substitution, on the one place the script
-        states that deck: ``request-startup-hold-3v0.json`` is not written,
-        which the file-set comparison of
-        ``GeneratorsReproduceCommittedRequests`` reports as committed but no
-        longer written, and the requests it does write are the
-        other committed ones, byte for byte. On the two typed copies the
-        same edit left the 3 V request keeping its name on the 2 V deck."""
+        """The generator, run once with the 3 V hold's deck renamed to an
+        unused name -- in the one place the script states it, the builder
+        call declared beside the deck -- so the rename reaches the body and
+        the request alike. On each grid the renamed request is written under
+        the new case's name and runs the newly rendered deck -- the old
+        deck's text, the 1k twin's provenance header naming its new source
+        -- as the same request with the deck swapped; the old request and
+        the old deck are not written; and the grid still carries its twelve
+        cases, the committed requests with the one case renamed. The
+        MKICK-deleted control is untouched on each grid, every other
+        request, deck and campaign keeps its committed bytes, and the deck
+        is stated once, so no second typed copy of it stayed behind. On the
+        two lists a deck renamed in one alone left both 3 V requests
+        written on decks that were not."""
         occurrences = []
 
-        def substitute(tmp: pathlib.Path) -> None:
+        def rename(tmp: pathlib.Path) -> None:
             script = tmp / self.GENERATOR
             source = script.read_text()
             occurrences.append(source.count(f'"{self.THREE_VOLT_DECK}"'))
             script.write_text(
                 source.replace(
-                    f'"{self.THREE_VOLT_DECK}"', f'"{self.TWO_VOLT_DECK}"', 1
+                    f'"{self.THREE_VOLT_DECK}"', f'"{self.RENAMED_DECK}"', 1
                 )
             )
 
-        tmp = _run_in_sandbox(self, self.GENERATOR, substitute)
-        written = _written_requests(tmp, self.DIRECTORY)
-        three_volt = f"{self.DIRECTORY}/{self.THREE_VOLT}"
-        self.assertNotIn(
-            three_volt,
-            written,
-            f"{self.THREE_VOLT} is still written: the 3 V hold is on the "
-            "2 V deck",
+        tmp = _run_in_sandbox(self, self.GENERATOR, rename)
+        klt = tmp / self.DIRECTORY
+        # The deck is stated once, in the builder call declared beside it,
+        # so the rename replaced that call's own deck and no second typed
+        # copy of it stayed behind.
+        self.assertEqual(occurrences, [1])
+
+        old, renamed = set(), set()
+        for infix in STARTUP_GRIDS:
+            with self.subTest(grid=infix or "committed"):
+                old_deck = self._deck(infix, self.THREE_VOLT_DECK)
+                new_deck = self._deck(infix, self.RENAMED_DECK)
+                old_request = self._request(infix, self.THREE_VOLT)
+                new_request = self._request(infix, self.RENAMED)
+                old |= {old_deck, old_request}
+                renamed |= {new_deck, new_request}
+                # The renamed request is filed under the new case's name and
+                # runs the deck rendered under it ...
+                request = _parse_request((klt / new_request).read_bytes())
+                self.assertEqual(request["netlist"], new_deck)
+                self.assertTrue(
+                    (klt / new_deck).is_file(),
+                    f"{new_request} runs a deck {self.GENERATOR} did not render",
+                )
+                # ... and is the committed request with the deck swapped.
+                committed = _parse_request((STARTUP_KLT / old_request).read_bytes())
+                self.assertEqual(committed["netlist"], old_deck)
+                self.assertEqual({**request, "netlist": old_deck}, committed)
+                # The deck is the committed one's text: a startup body's
+                # header does not name its own file, and the 1k twin's
+                # provenance header names its source once.
+                expected = (STARTUP_KLT / old_deck).read_text()
+                if infix:
+                    self.assertEqual(expected.count(self.THREE_VOLT_DECK), 1)
+                    expected = expected.replace(self.THREE_VOLT_DECK, self.RENAMED_DECK)
+                self.assertEqual((klt / new_deck).read_text(), expected)
+
+        # Exactly the files the generator commits, the one case renamed on
+        # each grid: the old request and deck are not written and the
+        # renamed ones are, and every other file -- the shared trip requests
+        # and decks, the campaigns and the MKICK-deleted control's request
+        # and deck among them -- keeps its committed bytes.
+        staged = {
+            pathlib.Path(rel).name
+            for rel in (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
+        }
+        written = sorted(
+            f"{self.DIRECTORY}/{name}"
+            for name in _written_files(klt)
+            if name not in staged
         )
-        committed = _tracked_requests()[self.DIRECTORY]
-        # The 3 V hold's 1k-grid twin (issue #1234) is that request with its
-        # deck swapped, so it is not written either.
-        missing = (three_volt, f"{self.DIRECTORY}/{_1k_twin(self.THREE_VOLT)}")
-        kept = [rel for rel in committed if rel not in missing]
+        pinned = {
+            *GENERATED_BODIES[self.GENERATOR],
+            *_tracked_requests()[self.DIRECTORY],
+            *GENERATED_CAMPAIGNS[self.GENERATOR],
+        }
+        gone = {f"{self.DIRECTORY}/{name}" for name in old}
+        moved = {f"{self.DIRECTORY}/{name}" for name in renamed}
+        expected = (pinned - gone) | moved
         self.assertEqual(
             written,
-            kept,
-            f"{self.GENERATOR} does not write exactly the committed requests "
-            f"other than {self.THREE_VOLT} and its 1k-grid twin: "
-            f"{sorted(set(written) - set(kept))} written but not committed; "
-            f"{sorted(set(kept) - set(written))} committed but no longer "
-            "written",
+            sorted(expected),
+            f"{self.GENERATOR} does not write exactly its committed files with "
+            f"{self.THREE_VOLT} and its deck renamed on each grid: "
+            f"{sorted(set(written) - expected)} written but not expected; "
+            f"{sorted(expected - set(written))} expected but not written",
         )
-        for rel in written:
-            with self.subTest(request=rel):
+        for rel in sorted(pinned - gone):
+            with self.subTest(kept=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+
+        # Each grid still carries its twelve cases: the committed requests
+        # with the one case renamed, no more and no fewer.
+        names = [pathlib.Path(rel).name for rel in written]
+        for infix in STARTUP_GRIDS:
+            with self.subTest(grid=infix or "committed"):
                 self.assertEqual(
-                    (tmp / rel).read_bytes(), (SIM / rel).read_bytes()
+                    self._grid_requests(names, infix),
+                    sorted(
+                        self._request(infix, self.RENAMED)
+                        if path.name == self._request(infix, self.THREE_VOLT)
+                        else path.name
+                        for path in _tracked_startup_requests(infix)
+                    ),
                 )
-        # The deck is stated once, so the substitution replaced the request's
-        # own deck and no second typed copy of it stayed behind.
-        self.assertEqual(occurrences, [1])
+
+        # The MKICK-deleted control is untouched on each grid: its request
+        # still runs its committed deck, which still includes the
+        # deleted-kick DUT and not the candidate's.
+        for infix, candidate, nokick in self.CONTROL_DUTS:
+            control = self._request(infix, self.CONTROL)
+            deck = self._deck(infix, self.CONTROL_DECK)
+            with self.subTest(control=control):
+                self.assertEqual(
+                    json.loads((klt / control).read_text())["netlist"], deck
+                )
+                cards = _deck_cards(klt / deck)
+                self.assertEqual(cards.count(f'.include "../{nokick}"'), 1)
+                self.assertNotIn(f'.include "../{candidate}"', cards)
 
 
 class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(unittest.TestCase):
