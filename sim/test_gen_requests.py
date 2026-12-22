@@ -156,7 +156,9 @@ SCRIPTS = tuple(SCRIPT_INPUTS)
 # variants are its #457 pair's text under each deck's own header with the
 # one documented card substituted (issue #1273); and its twelve startup
 # bodies are the #457 trip body's boundary cards under each deck's own
-# header with the deck's supply card substituted (issue #1279). Pinned like
+# header with the deck's supply card substituted (issue #1279). The two 1k
+# trips and twelve 1k startup bodies add a header and swap the DUT include
+# in the corresponding rendered deck (issue #1293). Pinned like
 # the requests, and read off the generator's committed outputs the same
 # way: the cited item-7 report records the committed body's sha256 beside
 # its request's.
@@ -168,18 +170,17 @@ GENERATED_BODIES = {
         "uvlo-reference-study/klt/body-bandgap-pdk-r-trip-slow.spice",
         "uvlo-reference-study/klt/body-bandgap-pdk-r-response.spice",
         "uvlo-reference-study/klt/body-bandgap-pdk-r-budget.spice",
-        "uvlo-reference-study/klt/body-startup-ramp-slow.spice",
-        "uvlo-reference-study/klt/body-startup-ramp-harness.spice",
-        "uvlo-reference-study/klt/body-startup-ramp-fast.spice",
-        "uvlo-reference-study/klt/body-startup-ramp-vfast.spice",
-        "uvlo-reference-study/klt/body-startup-ramp-1ns.spice",
-        "uvlo-reference-study/klt/body-startup-hold-2v0.spice",
-        "uvlo-reference-study/klt/body-startup-hold-3v0.spice",
-        "uvlo-reference-study/klt/body-startup-hold-5v0.spice",
-        "uvlo-reference-study/klt/body-startup-brownout.spice",
-        "uvlo-reference-study/klt/body-startup-deadinit-2v0.spice",
-        "uvlo-reference-study/klt/body-startup-deadinit-5v0.spice",
-        "uvlo-reference-study/klt/body-startup-deadinit-2v0-nokick.spice",
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-1k-trip.spice",
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-1k-trip-slow.spice",
+        *(
+            f"uvlo-reference-study/klt/body-startup-{prefix}{case}.spice"
+            for prefix in ("", "pdk-r-1k-")
+            for case in (
+                "ramp-slow", "ramp-harness", "ramp-fast", "ramp-vfast", "ramp-1ns",
+                "hold-2v0", "hold-3v0", "hold-5v0", "brownout",
+                "deadinit-2v0", "deadinit-5v0", "deadinit-2v0-nokick",
+            )
+        ),
     ),
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
@@ -1366,6 +1367,16 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
             '.include "../uvlo_bandgap_ref_pdk_r.spice"',
             SLOW_RAMP,
         ),
+        (
+            "body-bandgap-pdk-r-1k-trip.spice",
+            '.include "../uvlo_bandgap_ref_pdk_r_1k.spice"',
+            HARNESS_RAMP,
+        ),
+        (
+            "body-bandgap-pdk-r-1k-trip-slow.spice",
+            '.include "../uvlo_bandgap_ref_pdk_r_1k.spice"',
+            SLOW_RAMP,
+        ),
     )
     RESPONSE_BODIES = (RESPONSE_SOURCE, "body-bandgap-pdk-r-response.spice")
     #: The two cards the study documents a variant by, each moved in the
@@ -1384,7 +1395,7 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         self,
     ) -> None:
         """The source deck's ``rpu`` card edited in the sandbox: every trip
-        body -- the four variants and the budget body -- is its committed
+        body, including the 1k variants and the budget body, is its committed
         cards with that one card replaced, each variant still carrying its
         own DUT ``.include`` and its own triangle; the two response bodies
         and every request keep their committed bytes."""
@@ -1426,7 +1437,12 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
 
     def test_a_missing_or_ambiguous_active_card_writes_nothing(self) -> None:
         """A refused source names the expected card and leaves every output absent."""
-        for committed, edited in self.REFUSED_EDITS:
+        # An extra no-kick include becomes ambiguous only when the 1k
+        # negative control is derived from the rendered gate-3 control.
+        nokick = '.include "../uvlo_bandgap_ref_nokick.spice"'
+        edits = [(card, edit, card) for card, edit in self.REFUSED_EDITS]
+        edits.append((self.IDEAL_DUT, f"{self.IDEAL_DUT}\n{nokick}", nokick))
+        for committed, edited, expected in edits:
             with self.subTest(card=committed, edit=edited):
                 tmp = _stage_generator(self, self.GENERATOR)
                 source = tmp / self.DIRECTORY / self.SOURCE
@@ -1437,10 +1453,10 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                 self.assertNotEqual(
                     proc.returncode,
                     0,
-                    f"a source deck without {committed} must fail generation, but "
+                    f"a missing or ambiguous {expected} must fail generation, but "
                     f"it exited 0:\n{proc.stdout}\n{proc.stderr}",
                 )
-                self.assertIn(committed, proc.stderr)
+                self.assertIn(expected, proc.stderr)
                 written = _written_files(tmp / self.DIRECTORY)
                 self.assertEqual(
                     [name for name in written if name.startswith(("body-", "request-"))],
@@ -1470,7 +1486,7 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
     negative control still differs from the 2.0 V dead-init case, below the
     header, in its DUT include alone. Every request keeps its committed
     bytes. A second run reads which bodies the generator renders: the
-    twelve the startup requests run, and no other.
+    twelve stimuli on each DUT that the startup requests run, and no other.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -1530,7 +1546,7 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
         self,
     ) -> None:
         """The source deck's ``rpu`` card edited in the sandbox: each of
-        the twelve bodies is its committed text with that one card
+        the twelve bodies on each DUT is its committed text with that one card
         replaced, so its header and every other card are kept and its own
         supply card is still there once; the control's cards are still the
         case's with the DUT include alone swapped; and every request keeps
@@ -1544,7 +1560,7 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
 
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         klt = tmp / self.DIRECTORY
-        for name, supply in self.SUPPLIES:
+        for name, supply in self._supplies_on_both_grids():
             with self.subTest(body=name):
                 rendered = klt / name
                 self.assertTrue(
@@ -1600,23 +1616,26 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
         self.assertEqual((tmp / self.DIRECTORY / self.CONTROL).read_text(), expected)
 
     def test_the_bodies_rendered_are_the_decks_the_startup_requests_run(self) -> None:
-        """A sandbox run of the unedited generator: the startup bodies it
-        writes are the twelve typed above, and each is the ``netlist`` of
-        one of the startup requests it writes -- no body rendered that no
-        request runs, and none left to a stale committed copy for a request
-        to run."""
+        """Each rendered startup body is the netlist of one request across both grids."""
         tmp = _run_in_sandbox(self, self.GENERATOR)
         rendered = sorted(
             name
             for name in _written_files(tmp / self.DIRECTORY)
             if name.startswith("body-startup-")
         )
-        self.assertEqual(rendered, sorted(name for name, _ in self.SUPPLIES))
+        expected = sorted(name for name, _ in self._supplies_on_both_grids())
+        self.assertEqual(rendered, expected)
         decks = sorted(
             json.loads((tmp / self.DIRECTORY / request.name).read_text())["netlist"]
-            for request in _tracked_startup_requests()
+            for infix in STARTUP_GRIDS
+            for request in _tracked_startup_requests(infix)
         )
         self.assertEqual(decks, rendered)
+
+    def _supplies_on_both_grids(self) -> Iterable[tuple[str, str]]:
+        for name, supply in self.SUPPLIES:
+            yield name, supply
+            yield name.replace("body-startup-", f"body-startup-{STARTUP_1K_INFIX}-"), supply
 
 
 class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
