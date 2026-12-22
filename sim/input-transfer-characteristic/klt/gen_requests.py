@@ -4,28 +4,40 @@
 
     python3 sim/input-transfer-characteristic/klt/gen_requests.py
 
-Writes request-hysteresis.json, request-levels.json and body-levels.spice,
-the two `klt sim` requests that measure decision record 0001 Decision 2's two
-input properties on the existing receiver, each with its own verdict:
+Writes request-hysteresis.json, request-hysteresis-typical.json,
+request-levels.json and body-levels.spice, the `klt sim` requests that measure
+decision record 0001 Decision 2's two input properties on the existing
+receiver, each with its own verdict:
 
-* request-hysteresis.json -- the typical Schmitt band. IN ramps 0 -> VDD_LOGIC
-  -> 0 at three rates (10 us, 100 us and 1 ms per edge), one `analysis_steps`
-  step each retargeting the unit triangle `vpls` in body-hysteresis.spice, so
-  the apparent width is read at three slew rates and the slowest bounds what
-  propagation delay contributes: a block with delay t_d shows an apparent
-  band of about slew x t_d on top of its static band, and the three rows show
-  that artefact shrinking tenfold per decade while the 1 ms row is the
-  quasi-static figure. The quasi-static width is graded against the ratified
-  typical band at every corner; the two faster rows are reported ungraded.
+* request-hysteresis.json -- the typical Schmitt band, characterised. IN ramps
+  0 -> VDD_LOGIC -> 0 at three rates (10 us, 100 us and 1 ms per edge), one
+  `analysis_steps` step each retargeting the unit triangle `vpls` in
+  body-hysteresis.spice, so the apparent width is read at three slew rates and
+  the slowest bounds what propagation delay contributes: a block with delay
+  t_d shows an apparent band of about slew x t_d on top of its static band,
+  and the three rows show that artefact shrinking tenfold per decade while the
+  1 ms row is the quasi-static figure. The quasi-static width is graded
+  against the ratified typical band at every corner; the two faster rows are
+  reported ungraded.
+* request-hysteresis-typical.json -- the same three steps, the same rows and
+  the same limit at the typical point alone (issue #1260). Decision record 0001
+  Decision 2 states the band as a typical value only, and a `klt sim` limit
+  applies to every corner of its request (verification/signoff/README.md,
+  "Ratified exceptions are encoded by sharding"), so the T1 item-5 row is
+  graded by a request that holds `tt` / 27 C at nominal rails and nothing
+  else. Its two graded rows carry the `input_hysteresis` spec-row tag. The
+  fifteen-point request above stays as committed characterisation: binding it
+  to the row would fail a receiver that meets the band at typical and not at
+  some other corner, a bound the ratified text does not state.
 * request-levels.json -- the guaranteed logic levels. IN steps to 0.7 x
   VDD_LOGIC and to 0.3 x VDD_LOGIC, each approached from the opposite state
   as well as from the same one, and the receiver's output is graded on
   reading high / low at both approaches.
 
-Both run the complete block (design/netlist/gate_driver_core.spice: receiver,
+All run the complete block (design/netlist/gate_driver_core.spice: receiver,
 output stage and UVLO) into the 1 nF reference load, so the receiver's
 threshold is observed where it is loaded, at IN_DRV and at OUT. The UVLO
-clamp (x3.lockout, active high) is sampled in both requests and reported
+clamp (x3.lockout, active high) is sampled in every request and reported
 beside the rows it can mask: OUT is pulled low whenever lockout is asserted,
 independent of IN, so an OUT reading at a locked corner is the clamp, not an
 input property. The levels verdict is therefore taken on IN_DRV -- the
@@ -60,6 +72,7 @@ this script alone and checks that it reproduces the committed requests and
 the rendered body byte for byte (issues #424, #1057).
 """
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -80,6 +93,14 @@ from harness.klt_request import write_request  # noqa: E402
 HYSTERESIS_TYP_FRAC = 0.10
 VLOGIC = next(rail for rail in DEFAULT_RAILS if rail.name == "vlogic")
 HYSTERESIS_TYP_V = round(HYSTERESIS_TYP_FRAC * VLOGIC.nominal_v, 6)
+
+# The typical point decision record 0001 Decision 2 states the band at: `tt`
+# / 27 C, both rails nominal. The graded request holds this point alone.
+TYPICAL_PROCESS = "tt"
+TYPICAL_TEMPERATURE_C = 27.0
+# The T1 item-5 spec row the graded request's two width rows are tagged with
+# (verification/signoff/manifest.json, spec_rows."5").
+INPUT_HYSTERESIS_ROW = "input_hysteresis"
 
 # Decision record 0001 Decision 2: the guaranteed ratiometric input levels.
 VIH_FRAC = 0.7
@@ -192,20 +213,32 @@ def ramp_step(name: str, edge_s: float) -> dict:
     }
 
 
-def hysteresis() -> dict:
-    """The typical-band request: three ramp rates, nominal rails, 15 corners.
+def hysteresis_request(
+    process: Iterable[str] | None,
+    temperatures_c: Iterable[float],
+    spec_row: str | None = None,
+) -> dict:
+    """One hysteresis request: three ramp rates, nominal rails, the given corners.
 
     The quasi-static widths (1 ms per edge) at IN_DRV and at OUT are graded
-    against the typical band at every corner, so the tt / 27 C row is the
-    typical verdict and the other rows show the band is not a corner
-    artefact. The two faster rates bound the propagation-delay contribution
-    and are reported ungraded.
+    against the typical band. ``spec_row`` tags those two graded rows with the
+    T1 item-5 row they grade and is left out of the reported rows; given, it
+    goes where ``measurement`` puts it, ahead of the expression and the limit.
+    The steps, the rows, the expressions and the limit are the same document
+    whichever corner set the request holds, so a graded verdict at the typical
+    point and the fifteen-point characterisation read the same method.
     """
     steps = [ramp_step(name, edge) for name, edge in RAMP_EDGES]
     derived: list[dict] = []
     for name, _edge in RAMP_EDGES:
-        graded = {"limits": {"min": HYSTERESIS_TYP_V}} if name == QUASI_STATIC_NAME else {}
+        graded = name == QUASI_STATIC_NAME
         for node in ("indrv", "out"):
+            width: dict = {"name": f"{name}_{node}_width_v", "unit": "V"}
+            if graded and spec_row is not None:
+                width["spec_row"] = spec_row
+            width["expr"] = f"({name}.{node}_r - {name}.{node}_f) * {name}.vlogic"
+            if graded:
+                width["limits"] = {"min": HYSTERESIS_TYP_V}
             derived += [
                 {
                     "name": f"{name}_{node}_rise_v",
@@ -217,20 +250,41 @@ def hysteresis() -> dict:
                     "unit": "V",
                     "expr": f"{name}.{node}_f * {name}.vlogic",
                 },
-                {
-                    "name": f"{name}_{node}_width_v",
-                    "unit": "V",
-                    "expr": f"({name}.{node}_r - {name}.{node}_f) * {name}.vlogic",
-                    **graded,
-                },
+                width,
             ]
     nominal = supply_v([{rail.name: rail.nominal_v for rail in DEFAULT_RAILS}])
     corners = {
-        "process": process_entries(),
-        "temperature_c": list(DEFAULT_TEMPERATURES_C),
+        "process": process_entries(process),
+        "temperature_c": list(temperatures_c),
         "supply_v": nominal,
     }
     return steps_envelope("body-hysteresis.spice", corners, steps, derived)
+
+
+def hysteresis() -> dict:
+    """The typical-band characterisation: three ramp rates, nominal rails, 15 corners.
+
+    The quasi-static widths (1 ms per edge) at IN_DRV and at OUT are graded
+    against the typical band at every corner, so the tt / 27 C row is the
+    typical verdict and the other rows show the band is not a corner
+    artefact. The two faster rates bound the propagation-delay contribution
+    and are reported ungraded.
+    """
+    return hysteresis_request(None, DEFAULT_TEMPERATURES_C)
+
+
+def hysteresis_typical() -> dict:
+    """The graded request of the item-5 `input_hysteresis` row: the typical point alone.
+
+    Decision record 0001 Decision 2 gives the band a typical value only, and a
+    `klt sim` limit holds at every corner of its request, so the row's limit
+    is stated where the ratified text states it: `tt` / 27 C at 3.30 / 5.00 V.
+    The fifteen-point characterisation is the evidence that the band is not a
+    corner artefact; this one is the envelope a sign-off manifest can cite.
+    """
+    return hysteresis_request(
+        [TYPICAL_PROCESS], [TYPICAL_TEMPERATURE_C], INPUT_HYSTERESIS_ROW
+    )
 
 
 def levels_pwl() -> list[float]:
@@ -350,6 +404,7 @@ def levels_body() -> str:
 
 def main() -> None:
     write_request(HERE / "request-hysteresis.json", hysteresis())
+    write_request(HERE / "request-hysteresis-typical.json", hysteresis_typical())
     write_request(HERE / "request-levels.json", levels())
     (HERE / "body-levels.spice").write_text(levels_body())
 

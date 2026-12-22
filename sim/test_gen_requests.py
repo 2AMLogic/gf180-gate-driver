@@ -1176,6 +1176,127 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                     self.assertEqual(limits, expected, name)
 
 
+class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase):
+    """The graded hysteresis request is the characterisation at the typical point.
+
+    T1 item 5's ``input_hysteresis`` row is graded by
+    ``input-transfer-characteristic/klt/request-hysteresis-typical.json``
+    (issue #1260). Decision record 0001 Decision 2 states the band as a
+    typical value only, and a ``klt sim`` limit holds at every corner of its
+    request, so the row cannot cite the fifteen-point characterisation:
+    bound as it is, the row would fail a receiver that meets the band at
+    typical and not at some other corner. What the graded request may differ
+    in is its corner set and its spec-row tag and nothing else -- its limit,
+    its steps and its reported rows are the characterisation's own, or the
+    row is graded against a method the committed evidence did not measure.
+
+    Both are read off the committed documents, so the ratified figures stay
+    held. The behavioural test edits the band in a sandbox and reads both
+    requests back: the one check that can tell a limit read off the generator
+    from a copy that agrees with it today.
+    """
+
+    DIRECTORY = "input-transfer-characteristic/klt"
+    SCRIPT = f"{DIRECTORY}/gen_requests.py"
+    CHARACTERISATION = "request-hysteresis.json"
+    TYPICAL = "request-hysteresis-typical.json"
+    # The two quasi-static widths, at IN_DRV and at OUT, are the graded rows.
+    WIDTHS = ("ramp1ms_indrv_width_v", "ramp1ms_out_width_v")
+
+    def _committed(self, name: str) -> dict:
+        return json.loads((SIM / self.DIRECTORY / name).read_text())
+
+    @staticmethod
+    def _graded(document: dict) -> dict[str, dict]:
+        """The limit-bearing derived rows of a hysteresis request, by name."""
+        return {row["name"]: row for row in document["measurements"] if "limits" in row}
+
+    @staticmethod
+    def _ungraded(document: dict) -> list[dict]:
+        return [row for row in document["measurements"] if "limits" not in row]
+
+    def test_the_graded_request_is_the_characterisation_at_the_typical_point(
+        self,
+    ) -> None:
+        characterisation = self._committed(self.CHARACTERISATION)
+        typical = self._committed(self.TYPICAL)
+
+        # The method: the same body and the same three ramp steps, verbatim.
+        self.assertEqual(typical["netlist"], characterisation["netlist"])
+        self.assertEqual(typical["analysis_steps"], characterisation["analysis_steps"])
+
+        # The rows: the same names in the same order, the ungraded ones identical.
+        self.assertEqual(
+            [row["name"] for row in typical["measurements"]],
+            [row["name"] for row in characterisation["measurements"]],
+        )
+        self.assertEqual(self._ungraded(typical), self._ungraded(characterisation))
+
+        # The graded rows: the two quasi-static widths at the characterisation's
+        # own limit, each tagged with the item-5 row it grades.
+        graded, bound = self._graded(characterisation), self._graded(typical)
+        self.assertEqual(tuple(graded), self.WIDTHS)
+        for name in self.WIDTHS:
+            self.assertEqual(
+                {key: value for key, value in bound[name].items() if key != "spec_row"},
+                graded[name],
+                name,
+            )
+            self.assertEqual(
+                list(bound[name]), ["name", "unit", "spec_row", "expr", "limits"], name
+            )
+        self.assertEqual(
+            {bound[name]["spec_row"] for name in self.WIDTHS}, {"input_hysteresis"}
+        )
+
+        # The limit is decision record 0001 Decision 2's: 10 % of the logic
+        # rail's nominal 3.3 V.
+        self.assertEqual(
+            [bound[name]["limits"] for name in self.WIDTHS],
+            [{"min": 0.33}, {"min": 0.33}],
+        )
+
+        # The corners: `tt` / 27 C, both rails nominal -- one of the
+        # characterisation's own points -- and nothing else.
+        axes, full = typical["corners"], characterisation["corners"]
+        self.assertEqual([entry["name"] for entry in axes["process"]], ["tt"])
+        self.assertEqual(
+            axes["process"][0]["sections"],
+            next(entry["sections"] for entry in full["process"] if entry["name"] == "tt"),
+        )
+        self.assertEqual(axes["temperature_c"], [27.0])
+        self.assertIn(27.0, full["temperature_c"])
+        self.assertEqual(
+            axes["supply_v"], {"vsup_logic": [3.3], "vsup_drv": [5.0]}
+        )
+        self.assertEqual(axes["supply_v"], full["supply_v"])
+
+    def test_the_band_is_one_definition_in_both_requests(self) -> None:
+        """Editing the band moves both requests' graded limits together.
+
+        ``HYSTERESIS_TYP_V`` is the volts figure each request grades, so set
+        above the entry point in the sandbox it reaches both: each regenerated
+        request carries the edited minimum on the same two rows and nothing
+        else of either moves, while ``request-levels.json`` keeps its
+        committed bytes.
+        """
+        edit = _install_above_entry_point(self.SCRIPT, "HYSTERESIS_TYP_V = 0.66")
+        documents = _regenerate_under_edit(
+            self,
+            self.SCRIPT,
+            self.DIRECTORY,
+            edit,
+            (self.CHARACTERISATION, self.TYPICAL),
+        )
+        for name, (before, after) in documents.items():
+            with self.subTest(request=name):
+                self.assertEqual(
+                    {row: r["limits"] for row, r in self._graded(after).items()},
+                    {row: {"min": 0.66} for row in self._graded(before)},
+                )
+                self.assertEqual(self._ungraded(after), self._ungraded(before))
+
+
 class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
     """The UVLO requests still score what ``run_uvlo_trip.py`` scores.
 
@@ -7304,6 +7425,10 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         "request-challenge5-rc-crossings.json": (["sf", "tt"], 27.0),
         "input-pulldown-study/klt/request-hi-disc-tradeoff.json": (["tt"], 27.0),
         "input-pulldown-study/klt/request-cin-sensitivity.json": (["tt"], 27.0),
+        "input-transfer-characteristic/klt/request-hysteresis-typical.json": (
+            ["tt"],
+            27.0,
+        ),
         "gate-driver-logic-rail/klt/request-absent-fast.json": (["tt"], 27.0),
         "gate-driver-logic-rail/klt/request-absent-slow.json": (["tt"], 27.0),
         "gate-driver-logic-rail/klt/request-open.json": (["tt"], 27.0),
