@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:735fd0772813b310ff8d6d3a270c8c3ae24874fff8458e807c54cdd5597f3521` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
-| `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
+| `layout/README.md` | `sha256:8a9c43820ee7c81644c5cc3126e3107577b6516d5c5dd644e21ebe275ed621f5` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2093,3 +2093,125 @@ The NMOS high-to-disconnected report measures 4.49904 V on the clamp at
 hold at `ss`, 27 C, 2.97 / 4.50 V. I checked the coordinates and readings
 against the committed member reports and the four-measurement scope
 against DR-0022. The characterization report now hashes to `022a884b...`.
+
+## Re-audit for issue #1270 (2026-12-22)
+
+At the issue-#1270 branch head (on top of `origin/main` at `8e5207e7`), one
+listed file changed and was re-read against the findings above; its hash is
+refreshed in the table:
+
+- `layout/README.md` (**read** the diff): two edits, no removal. In the
+  "Stored vs committed signoff outputs (#348)" table, the per-run extraction
+  row is split so the two extraction JSONs (`<id>.extract.json`,
+  `<id>.pex-extract.json`) are listed apart from `<id>.extracted.spice`:
+  "store until promoted", with the "why" column saying a promotion moves the
+  file to git and removes its manifest entry. The "Promoting an extraction"
+  paragraph becomes a three-step procedure -- put the staged file, or a
+  `klt artifact get ... -o` fetch of it, at its manifest `name`,
+  remove its entry from the run's manifest (deleting the manifest when
+  nothing remains), and commit the copy, the manifest and the citing consumer
+  together -- and states that the removal has to precede the manifest
+  reaching `main`, because manifests are append-only evidence (#437). A
+  batch-routed PEX run's manifest keeps its `.pex-extract.spice` entry. The
+  `klt artifact get` sentence above the procedure gains its required
+  `-o <path>`.
+
+I checked each statement against its source. The gate
+(`scripts/check_artifact_manifests.py`, `check()` and
+`manifest_problems()`) fails an entry whose `name` is a tracked path and
+fails a manifest with no entries. The precedent `1b588c86` dropped the
+`extract.json` entry from the 20261114 LVS manifest and deleted the
+20261114 PEX manifest, whose only entry was the committed JSON, on its
+branch before either manifest reached `main`.
+`sim/harness/evidence_lint.py`'s `check_append_only` diffs
+`manifests/artifacts/*.manifest.json` against the merge base with
+`--diff-filter=MD`, so an entry removed from a manifest that is still only
+on the branch is not a modification, while one removed from a manifest
+`main` already carries is. Both runners list the extraction JSON in every
+run's manifest, and `run_pex_extract.py` stages nothing else on a local run;
+on a batch-routed run it also stores the collected `.pex-extract.spice`. The
+fetch form in step 1 was run against the 20261024 PEX manifest, writing to a
+scratch path, and verified the digest.
+
+**Executed**, in a throwaway clone that was deleted afterwards: a committed
+copy beside its manifest entry fails the gate with the two messages issue
+#1270 reports; removing the entry and deleting the emptied manifest passes
+it; an emptied manifest left in place fails with "has no entries"; and the
+same removal applied to a manifest the base already carries is reported by
+`check_append_only`. The reproduction commands, the Status sections, the
+spec limits and every link target are untouched. No simulation, netlisting
+or layout flow was run for this re-audit. The `layout/README.md` row in the
+reproduction table above moves from `20649677...` to `0e102bb9...`,
+matching `sha256sum layout/README.md` at this head; the envelope's member
+rows were re-attested with the CI-pinned klt (`33df0b12`). No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #1204 (2026-12-22)
+
+At the issue-#1204 branch head (on top of `origin/main` at `c2e51b62`), one
+listed file changed and was re-read against the findings above; the refreshed
+row is in the table:
+
+- `layout/README.md` (**read** the diff): the DRC row of the Status table and
+  the paragraph under it now cite the curated report on the #1204 GDS
+  (`20261222-000218-03bf5bb`) and the PDK-runset record on it
+  (`20261222-000141-03bf5bb.drc-both.json`, 1,821 markers in 15 rule ids),
+  and say that `DV.1` and `DF.18` are fixed. The post-layout row gains a
+  note that the committed extracted DUTs are unchanged, why (#1270), and what
+  a regeneration was measured to change. "Regenerating" gains a paragraph
+  naming the klt build the committed GDS was made with and what a newer
+  build does to the stream. The DRC and LVS sections cite the new records,
+  and "What the PDK's own runset reports" keeps its heading, now with a
+  before/after classification table.
+
+I checked each changed statement against its source. The counts (1,821
+markers, 15 rule ids, 4 / 1,809 / 4 / 8) match the `rule_counts` of the
+committed envelope `layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`,
+whose curated half is `clean` and whose native half carries neither `DV.1`
+nor `DF.18` nor any id absent from the #1189 record. The DRC and LVS records
+the text cites exist on disk and carry the GDS hash in
+`gate_driver_core.provenance.json`. Every link target in the diff resolves,
+and the in-page anchor for the unchanged heading still matches. The existing
+curated-deck statements keep their meaning: the row still says the verdict is
+the curated deck's only and not a medium-voltage signoff. No reproduction
+command, spec limit or other link target moved. `spec/` is untouched; the
+manifest's item 2, 3, 4, 7 and 11 citations move to the regenerated GDS
+(`sha256:03ec0da6…`) and its records.
+
+The DRC, LVS, ERC and PEX runs behind the new text were made for issue #1204,
+not for this re-audit; no simulation was run for the re-audit itself. The
+`layout/README.md` row in the reproduction table above moves from
+`20649677...` to `d67e8032...`, matching `sha256sum layout/README.md` at this
+head. The envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
+
+After merging `origin/main` at `564562f7` (which carries the #1210, #1209 and
+#1248 re-audits above), the table keeps this branch's `layout/README.md` row
+and `main`'s `design/gate-driver-characterization.md` and `sim/README.md`
+rows, `layout/README.md` itself being unchanged by the merge, and the
+envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
+combined inventory.
+
+### Review follow-up for #1204 (2026-12-22)
+
+The post-layout status and campaign table in `layout/README.md` identify the
+GDS for the committed DUTs and for each set of measurements. I checked the
+`000415` and `000433` extraction inputs against the #1204 GDS
+(`03ec0da6…`), regenerated both DUTs from the linked reports, and checked
+the four #485 records against their #362 GDS hash (`15fa5b64…`). The #1204
+item-7 PEX report covers its own extraction and records 403 passing rows,
+5 failures and 12 errors. The reproduction table above records the revised
+layout README hash.
+
+### Correction to the #1204 re-audit after merging #1270 (2026-12-22)
+
+The #1204 re-audit above described the post-layout row before the DUT
+refresh. The row now identifies both committed DUTs as regenerated from
+the #1204 GDS (`03ec0da6…`). Their headers cite the promoted `000415`
+no-RC and `000433` RC extraction reports. The round-trip check in
+`layout/lvs/test_mk_extracted_dut.py` verifies each report's input GDS
+hash and reproduces the committed DUT bytes. The four November #485
+grids used the earlier #362 GDS (`15fa5b64…`).
+
+The merged layout README also contains #1270's extraction promotion
+procedure. Its hash in the reproduction table covers both changes.

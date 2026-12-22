@@ -1,11 +1,11 @@
 * Post-layout EXTRACTED DUT netlist -- GENERATED, do not edit by hand.
 *
-* extract report : layout/lvs/reports/gate_driver_core/20261114-194101-cbf0cd4.extract.json
+* extract report : layout/lvs/reports/gate_driver_core/20261222-000415-03bf5bb.extract.json
 * layout gds     : layout/gate_driver_core.gds
 * extraction deck: gf180mcu (sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1)  (klt extract)
-* klt/klayout    : 0.9.2.dev1029+g76f47afa48f1 / 0.30.13
+* klt/klayout    : 0.9.2.dev1029+g76f47afa48f1 / 0.30.14
 * devices        : 2044 {'cap_mim_2f0_m4m5_noshield': 4, 'nfet': 1105, 'pfet': 664, 'ppolyf_u': 271} -> {'nfet_03v3': 3, 'nfet_06v0': 1102, 'pfet_03v3': 1, 'pfet_06v0': 663, 'cap_mim_2f0_m4m5_noshield': 4, 'ppolyf_u': 271}
-* regenerate     : python3 layout/lvs/mk_extracted_dut.py --extract layout/lvs/reports/gate_driver_core/20261114-194101-cbf0cd4.extract.json --combine -o layout/lvs/gate_driver_core.extracted.spice
+* regenerate     : python3 layout/lvs/mk_extracted_dut.py --extract layout/lvs/reports/gate_driver_core/20261222-000415-03bf5bb.extract.json --combine -o layout/lvs/gate_driver_core.extracted.spice
 *
 * ------------------------------------------------------------------
 * Mechanical transforms applied to the extractor's own output
@@ -139,7 +139,7 @@
 *       (design/netlist/uvlo.spice) never modeled a guard-tap terminal
 *       either, so nothing measurable at the schematic level is lost)
 *
-* sha256 (this file, sans this line): 4cdb96674c640d9ce4baab6757db5d81
+* sha256 (this file, sans this line): 7afb809d8948a564f88b64356a9af73d
 * Everything else -- device existence, drawn W/L/AS/AD/PS/PD,
 * drain/gate/source connectivity, and (when present) the per-net
 * ground-referenced RC parasitics -- is measured, not asserted.
@@ -211,18 +211,18 @@ C1772 ANON294 ANON295 5.4516e-14
 C1773 IN_DRV ANON295 5.4516e-14
 
 * T9: passive cards (RES_CLASSES devices -- issue #221/#222's uvlo bias-resistor network)
-R1774 VDD_DRV ANON21 66666.7
-R1775 ANON21 ANON23 66666.7
-R1776 ANON23 ANON24 66666.7
-R1777 ANON24 ANON27 66666.7
-R1778 ANON27 ANON28 66666.7
-R1779 ANON28 ANON30 66666.7
-R1780 x3_nref ANON20 66666.7
-R1781 ANON20 ANON22 66666.7
-R1782 ANON22 ANON25 66666.7
-R1783 ANON25 ANON26 66666.7
-R1784 ANON26 ANON29 66666.7
-R1785 ANON29 ANON30 66666.7
+R1774 VDD_DRV ANON20 66666.7
+R1775 ANON20 ANON23 66666.7
+R1776 ANON23 ANON25 66666.7
+R1777 ANON25 ANON26 66666.7
+R1778 ANON26 ANON29 66666.7
+R1779 ANON29 ANON30 66666.7
+R1780 x3_nref ANON21 66666.7
+R1781 ANON21 ANON22 66666.7
+R1782 ANON22 ANON24 66666.7
+R1783 ANON24 ANON27 66666.7
+R1784 ANON27 ANON28 66666.7
+R1785 ANON28 ANON30 66666.7
 R1786 VDD_DRV ANON31 55000
 R1787 ANON31 ANON32 55000
 R1788 ANON32 ANON33 55000
@@ -252,14 +252,14 @@ R1811 ANON53 ANON54 66666.7
 R1812 ANON54 ANON55 66666.7
 R1813 ANON56 ANON57 66666.7
 R1814 ANON56 ANON58 66666.7
-R1815 ANON57 ANON59 66666.7
-R1816 ANON58 ANON60 66666.7
-R1817 ANON59 ANON62 66666.7
-R1818 ANON60 ANON61 66666.7
-R1819 ANON62 ANON64 66666.7
-R1820 ANON61 ANON63 66666.7
-R1821 ANON64 ANON65 66666.7
-R1822 ANON63 ANON66 66666.7
+R1815 ANON57 ANON60 66666.7
+R1816 ANON58 ANON59 66666.7
+R1817 ANON60 ANON62 66666.7
+R1818 ANON59 ANON61 66666.7
+R1819 ANON62 ANON63 66666.7
+R1820 ANON61 ANON64 66666.7
+R1821 ANON63 ANON65 66666.7
+R1822 ANON64 ANON66 66666.7
 R1823 ANON66 ANON67 66666.7
 R1824 ANON65 ANON68 66666.7
 R1825 ANON67 ANON69 66666.7
