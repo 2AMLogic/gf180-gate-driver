@@ -1357,6 +1357,8 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             "request-bandgap-pdk-r-budget.json": trip,
             "request-bandgap-pdk-r-mirror.json": trip,
             "request-bandgap-pdk-r-trip-mc0.json": trip,
+            "request-bandgap-pdk-r-bigpair-trip.json": trip,
+            "request-bandgap-pdk-r-bigpair-trip-mc0.json": trip,
             "request-bandgap-pdk-r-trip-slow.json": trip,
             "request-bandgap-response.json": response,
             "request-bandgap-pdk-r-response.json": response,
@@ -1567,7 +1569,7 @@ class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
     The study's two candidate response requests are the same builder's over
     their own bodies, and their report-only divider-tap delay is timed from
     the same trigger: under the same edit both rows of each move in that one
-    clause, and the study's other sixteen requests keep their bytes.
+    clause, and the study's other twenty requests keep their bytes.
     """
 
     PATCHED = 3.7
@@ -1649,7 +1651,7 @@ class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
         response request the graded delay and the divider-tap delay move in
         their one trigger clause -- the two are subtracted in the study, so
         they must start at one instant -- every other row and field stays as
-        committed, and the other sixteen requests keep their bytes."""
+        committed, and the other twenty requests keep their bytes."""
         typ = self.limits.FALLING_TYP
 
         def append_typ(tmp: pathlib.Path) -> None:
@@ -2234,7 +2236,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     # The two UVLO generators, relative to sim/, each run in a sandbox whose
     # ``harness/klt_uvlo.py`` carries the markers; the requests that
     # must carry ``trip``'s marker beside ``base``'s -- the sign-off trip
-    # request and the study's seven, including the slow-ramp grid and both
+    # request and the study's nine, including the slow-ramp grid and both
     # mismatch diagnostics; the three that must carry ``response``'s -- the
     # sign-off response request and the study's two, one per ``Vbe``/``dVbe``
     # candidate; and where the sandbox wrappers stamp their markers in a
@@ -2252,6 +2254,8 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             "uvlo-reference-study/klt/request-bandgap-pdk-r-budget.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-bigpair-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-bigpair-trip-mc0.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-slow.json",
         }
     )
@@ -2314,7 +2318,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         one that only reproduces their bytes: mark the builders, and read
         the marks off what each CLI writes.
 
-        The byte comparison holds the twenty-five committed requests still,
+        The byte comparison holds the twenty-seven committed requests still,
         and the parity comparisons below hold the study's trip and response
         requests to the committed sign-off ones -- neither can see whether a
         CLI reached its request through the shared builders or through a
@@ -2384,20 +2388,19 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     def test_every_committed_trip_request_is_the_signoff_request_over_its_body(
         self,
     ) -> None:
-        """The five ``request-*trip*.json`` beside the startup grid are the
-        sign-off trip request, read off the committed documents: the study's
-        ``request-trip.json`` is the sign-off ``request-trip.json`` byte for
-        byte; the bandgap and PDK-resistor requests, parsed, are that request
-        with their own ``netlist``; the slow-ramp grid (issue #1201) is the
-        PDK-resistor one with its own ``netlist``, its falling search started
-        at the slow deck's 200 us peak and its window run to that triangle's
-        400 us return to zero, nothing else moved; and the mc0 determinism
-        control is the PDK-resistor one under its 600 s capacity wait, the
+        """The seven ``request-*trip*.json`` beside the startup grid share the
+        sign-off trip request. The study's ``request-trip.json`` matches it
+        byte for byte. The bandgap, PDK-resistor and enlarged-pair requests
+        change the ``netlist``. The slow-ramp grid also starts its falling
+        search at the 200 us peak and ends its window at 400 us. Each mc0
+        control uses its candidate's request with the 600 s capacity wait, the
         README's reproduce command's ``--wait-for-capacity 600``, with the
         Monte Carlo settings recorded for it -- the README's "Controls" and
         the committed envelope's ``environment.monte_carlo`` -- typed here
         rather than read off the generator's wrapper, so an edit to the
-        control and a regeneration cannot agree with each other. The parsed
+        control and a regeneration cannot agree with each other. The
+        enlarged-pair control carries the PDK-resistor control's settings, so
+        the two candidates are held to one determinism check. The parsed
         comparisons distinguish JSON booleans from numbers at every depth and
         accept equivalent numeric spellings such as 0 and 0.0.
         """
@@ -2410,29 +2413,42 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         for name, netlist in (
             ("request-bandgap-trip.json", "body-bandgap-trip.spice"),
             ("request-bandgap-pdk-r-trip.json", "body-bandgap-pdk-r-trip.spice"),
+            (
+                "request-bandgap-pdk-r-bigpair-trip.json",
+                "body-bandgap-pdk-r-bigpair-trip.spice",
+            ),
         ):
             with self.subTest(request=name):
                 self.assertEqual(
                     _parse_request((STARTUP_KLT / name).read_text()),
                     {**signoff, "netlist": netlist},
                 )
-        control = STARTUP_KLT / "request-bandgap-pdk-r-trip-mc0.json"
-        with self.subTest(request=control.name):
-            self.assertEqual(
-                _parse_request(control.read_text()),
-                {
-                    **signoff,
-                    "netlist": "body-bandgap-pdk-r-trip.spice",
-                    "batch": {**signoff["batch"], "capacity_wait_s": _json_number(600)},
-                    "monte_carlo": {
-                        "n": _json_number(4),
-                        "seed": _json_number(20261122),
-                        "vary": "mismatch",
-                        "seed_scope": "point",
-                        "mismatch_scale": _json_number(0),
+        for name, netlist in (
+            ("request-bandgap-pdk-r-trip-mc0.json", "body-bandgap-pdk-r-trip.spice"),
+            (
+                "request-bandgap-pdk-r-bigpair-trip-mc0.json",
+                "body-bandgap-pdk-r-bigpair-trip.spice",
+            ),
+        ):
+            with self.subTest(request=name):
+                self.assertEqual(
+                    _parse_request((STARTUP_KLT / name).read_text()),
+                    {
+                        **signoff,
+                        "netlist": netlist,
+                        "batch": {
+                            **signoff["batch"],
+                            "capacity_wait_s": _json_number(600),
+                        },
+                        "monte_carlo": {
+                            "n": _json_number(4),
+                            "seed": _json_number(20261122),
+                            "vary": "mismatch",
+                            "seed_scope": "point",
+                            "mismatch_scale": _json_number(0),
+                        },
                     },
-                },
-            )
+                )
         slow = STARTUP_KLT / "request-bandgap-pdk-r-trip-slow.json"
         with self.subTest(request=slow.name):
             # The issue's own move: the slow deck's triangle peaks at 200 us
@@ -2456,6 +2472,86 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                     ],
                 },
             )
+
+    def test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone(
+        self,
+    ) -> None:
+        """The input-pair sizing experiment changes one thing, read off the
+        committed files: the variant DUT is the PDK-resistor candidate with
+        the loop amplifier's two input devices resized at the baseline's
+        W/L and nothing else below its header; its trip body is the
+        candidate's body including that DUT; and its mismatch campaign is
+        the candidate's campaign -- draws, seeds, corner sections, ramp,
+        limits and negative control -- over that body. A second edit to the
+        variant, or a campaign that drifted from the baseline's, would make
+        the comparison the study reports a comparison of two things.
+        """
+        study = STARTUP_KLT.parent
+
+        def dut_lines(name: str) -> list[str]:
+            # Below the header: from the commented ``.subckt`` card on.
+            lines = (study / name).read_text().splitlines()
+            (start,) = [
+                index
+                for index, line in enumerate(lines)
+                if line.startswith("*.subckt uvlo ")
+            ]
+            return lines[start:]
+
+        baseline = dut_lines("uvlo_bandgap_ref_pdk_r.spice")
+        variant = dut_lines("uvlo_bandgap_ref_pdk_r_bigpair.spice")
+        self.assertEqual(len(variant), len(baseline))
+        changed = [
+            (old, new) for old, new in zip(baseline, variant) if old != new
+        ]
+        self.assertEqual(
+            [old.split()[0] for old, _ in changed], ["XMAMP1", "XMAMP2"]
+        )
+        geometry = re.compile(r" L=(\d+)u W=(\d+)u ")
+        for old, new in changed:
+            with self.subTest(device=old.split()[0]):
+                (old_l, old_w), = geometry.findall(old)
+                (new_l, new_w), = geometry.findall(new)
+                self.assertEqual((old_l, old_w), ("2", "10"))
+                self.assertEqual((new_l, new_w), ("10", "50"))
+                self.assertEqual(
+                    geometry.sub(" L=<l>u W=<w>u ", old),
+                    geometry.sub(" L=<l>u W=<w>u ", new),
+                )
+                self.assertEqual(
+                    int(new_w) * int(old_l), int(old_w) * int(new_l), "W/L moved"
+                )
+
+        def body_cards(name: str) -> list[str]:
+            return [
+                line
+                for line in (STARTUP_KLT / name).read_text().splitlines()
+                if line and not line.startswith("*")
+            ]
+
+        include = '.include "../uvlo_bandgap_ref_pdk_r.spice"'
+        baseline_body = body_cards("body-bandgap-pdk-r-trip.spice")
+        self.assertEqual(baseline_body.count(include), 1)
+        self.assertEqual(
+            body_cards("body-bandgap-pdk-r-bigpair-trip.spice"),
+            [
+                '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"'
+                if line == include
+                else line
+                for line in baseline_body
+            ],
+        )
+
+        campaign = json.loads(
+            (STARTUP_KLT / "campaign-bandgap-pdk-r.json").read_text()
+        )
+        self.assertEqual(campaign["netlist"], "body-bandgap-pdk-r-trip.spice")
+        self.assertEqual(
+            json.loads(
+                (STARTUP_KLT / "campaign-bandgap-pdk-r-bigpair.json").read_text()
+            ),
+            {**campaign, "netlist": "body-bandgap-pdk-r-bigpair-trip.spice"},
+        )
 
     def test_every_committed_response_request_is_the_signoff_request_over_its_body(
         self,
@@ -2685,26 +2781,21 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
     ``run_uvlo_trip.py``'s two control blocks and ``harness/klt_uvlo.py``'s
     trip and response builders -- behind the sign-off trip request and the
-    reference study's seven (the slow-ramp
-    grid included), and behind the sign-off response request and the
-    study's two -- all read ``harness/uvlo_transient.py``. The byte
+    reference study's nine, and behind the sign-off response request and
+    the study's two -- all read ``harness/uvlo_transient.py``. The byte
     comparison holds the requests against their committed bytes and never
-    sees a standalone deck, so a
-    one-sided edit would give local verification and sign-off different time
-    resolutions or end times, and in the trip case split the standalone
-    sweep from eight requests at once; this class holds the four places to
-    the shared module from what they render, not from how their source is
-    written.
+    sees a standalone deck. This class checks that the rendered decks and
+    requests follow the same timing edits.
 
     The committed-output check is what stands today: each deck's one ``tran``
-    line and the eleven requests that restate the two decks carry the shared
+    line and the thirteen requests that restate the two decks carry the shared
     strings, and no other committed UVLO request does; the study's slow-ramp
     trip grid (issue #1201) carries the shared trip step at its own deck's
     400 us stop. The behavioural half
     is what the bytes cannot show -- that each path reads its name at the
     point of use -- so it moves the shared step sizes (10 ns -> 12 ns,
     0.05 ns -> 0.08 ns) and reads the command back off both standalone decks
-    and all twenty-five committed UVLO requests: the two decks and the eleven
+    and all twenty-seven committed UVLO requests: the two decks and the thirteen
     requests that restate them move in that one line or field and nowhere
     else, and the twelve startup and two rail requests keep their bytes. A
     comment quoting
@@ -2720,7 +2811,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     window and the ramp end a caller hands it -- read at the point of use, so
     both entry points follow an edit of either number without the module's
     source being re-run. The step edit moves the number and reads the command
-    back off both decks and all twenty-five requests as the formatter renders
+    back off both decks and all twenty-seven requests as the formatter renders
     it; a stop edit at 2500 ns moves only the low hold endpoint and the two
     analysis stops of the response deck and request; the trip stop edit
     moves the hysteresis deck and the trip request together; the ramp ending
@@ -2729,7 +2820,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     ``_regenerate`` hands ``_regenerate_under_edit`` the two appended steps
     and the requests of that directory which restate a deck; what is read
     back off their documents -- ``analysis`` alone moved, every other field
-    as committed -- and the eleven-request count across the two generators,
+    as committed -- and the thirteen-request count across the two generators,
     each in a sandbox of its own, stay this class's.
     """
 
@@ -2779,6 +2870,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 "request-bandgap-pdk-r-budget.json": "trip",
                 "request-bandgap-pdk-r-mirror.json": "trip",
                 "request-bandgap-pdk-r-trip-mc0.json": "trip",
+                "request-bandgap-pdk-r-bigpair-trip.json": "trip",
+                "request-bandgap-pdk-r-bigpair-trip-mc0.json": "trip",
                 "request-bandgap-pdk-r-trip-slow.json": "trip_slow",
                 "request-bandgap-response.json": "response",
                 "request-bandgap-pdk-r-response.json": "response",
@@ -2808,7 +2901,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         }
 
     def test_committed_bytes_carry_the_shared_arguments(self) -> None:
-        """What stands today: each deck's one ``tran`` line and the eleven
+        """What stands today: each deck's one ``tran`` line and the thirteen
         requests that restate the two decks carry the shared commands -- the
         trip one ``10n 40u``, the formatter's rendering of the committed step
         and stop, and the slow-ramp trip grid the same step at its own deck's
@@ -2853,7 +2946,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                     self.assertEqual(
                         request["analysis"], {"kind": "tran", "args": shared[files[name]]}
                     )
-        self.assertEqual(restating, 11)
+        self.assertEqual(restating, 13)
 
     def test_a_shared_step_size_edit_moves_both_standalone_decks(self) -> None:
         """Each deck changes only its ``tran`` step when rendered again."""
@@ -2970,7 +3063,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     def test_a_shared_step_size_edit_moves_the_restatement_requests_only(
         self,
     ) -> None:
-        """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the eight trip
+        """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the ten trip
         and three response requests move in ``analysis.args`` alone -- the
         study's slow-ramp grid to ``12n 400u``, its own stop -- and the other
         fourteen -- the study's twelve startup analyses and the two drive-rail
@@ -2978,13 +3071,13 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         restating = 0
         for directory, (script, _) in self.SHARED.items():
             restating += self._regenerate(directory, script)
-        self.assertEqual(restating, 11)
+        self.assertEqual(restating, 13)
 
     def test_a_shared_edge_edit_moves_the_default_trips_search_and_window(self) -> None:
         """``TRIP_EDGE_S`` starts the falling-crossing search and, doubled,
         ends the window (issue #1201): both UVLO generators, regenerated once
-        with the sandbox module's edge at 30 us -- each of the seven default
-        trip requests (the sign-off one and the study's six) moves in
+        with the sandbox module's edge at 30 us -- each of the nine default
+        trip requests (the sign-off one and the study's eight) moves in
         ``analysis`` to ``10n 60u``, the edited edge's return to zero
         outlasting the 40 us stop, and in the falling row's ``TD`` to
         ``30u``, and nothing else in it does; the slow-ramp grid, whose edge
@@ -3326,7 +3419,7 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
         the sandbox launcher's one run is the edited one and every request
         read back was written by it: appended below the guard with a second
         ``main()``, it would run after the normal entry point had already
-        written all twenty-one requests, and a request the edited run dropped
+        written all twenty-three requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
         run's file."""
         install_step = _install_above_entry_point(
@@ -3401,7 +3494,7 @@ class StartupRampsShareOneStop(unittest.TestCase):
         the sandbox launcher's one run is the edited one and every request
         read back was written by it: appended below the guard with a second
         ``main()``, it would run after the normal entry point had already
-        written all twenty-one requests, and a request the edited run dropped
+        written all twenty-three requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
         run's file."""
         stretch_stop = _install_above_entry_point(
@@ -3709,7 +3802,7 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
         the sandbox launcher's one run is the edited one and every request
         read back was written by it: appended below the guard with a second
         ``main()``, it would run after the normal entry point had already
-        written all twenty-one requests, and a request the edited run dropped
+        written all twenty-three requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
         run's file."""
         shorten_stop = _install_above_entry_point(
@@ -3963,7 +4056,7 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         for the step, the transient stop with every windowed row's ``TO=``
         for the stop, every windowed row's ``FROM=`` alone for the start --
         and nothing else in them changes, each row keeping its measurements
-        and limits; the other fifteen requests keep their committed
+        and limits; the other twenty requests keep their committed
         bytes."""
         for edited, patched in self.EDITS:
             with self.subTest(edited=edited):
@@ -4150,7 +4243,7 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
         re-release row of the brown-out move in ``FALL=`` alone -- the
         re-release keeping its time gate -- and nothing else in the three
         requests does; the slow ramps' ``assert_v`` crossing keeps its row;
-        the other fifteen requests keep their committed bytes.
+        the other twenty requests keep their committed bytes.
 
         The edge is typed inside the shared builder, so there is no module
         name to rebind the way the step and stop edits do: the edit is
@@ -4245,6 +4338,8 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         "uvlo-reference-study/klt/request-bandgap-pdk-r-budget.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-mc0.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-bigpair-trip.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-bigpair-trip-mc0.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-slow.json",
     )
     TRIP_REQUESTS = frozenset((SIGNOFF_TRIP, *STUDY_TRIPS))
@@ -4489,8 +4584,8 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
     test green, while the README's replay command names all twelve files and
     the study reports the two decks as separate rows: the batch would have
     run the 2 V stimulus twice and omitted the 3 V one. The trip
-    requests keep their explicit names: the mc0 control shares the
-    PDK-resistor candidate's deck by design, and the slow-ramp grid has its
+    requests keep their explicit names: each mc0 control shares its
+    candidate's deck by design, and the slow-ramp grid has its
     own deck (issue #1201).
 
     The parity off the committed requests, which survives a deliberate
