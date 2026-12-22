@@ -104,6 +104,7 @@ SCHEMATIC_BENCH_INPUTS = (
 # a path two of them share once (issue #1105); an unstaged read fails in
 # the sandbox on its own merits.
 SCRIPT_INPUTS = {
+    "gate-driver-logic-rail/klt/gen_requests.py": (),
     "gate-driver-core-drive-with-uvlo/klt/gen_requests.py": (
         "gate-driver-core-drive-with-uvlo/testbench/tb.json",
     ),
@@ -7189,8 +7190,8 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # same klt/ since #731, and the oxide-safety generator since #755 moved it
     # onto ``klt_drive``.
     NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
-    # The UVLO controls, IN pull-down sweeps and Challenge rail crossing check
-    # pin their processes and temperature independently of the harness default.
+    # These controls and sweeps pin process and temperature independently
+    # of the harness default used by the surrounding studies.
     FIXED_POINTS = {
         "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": (
             ["tt"],
@@ -7204,6 +7205,9 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         "request-challenge5-rc-crossings.json": (["sf", "tt"], 27.0),
         "input-pulldown-study/klt/request-hi-disc-tradeoff.json": (["tt"], 27.0),
         "input-pulldown-study/klt/request-cin-sensitivity.json": (["tt"], 27.0),
+        "gate-driver-logic-rail/klt/request-absent-fast.json": (["tt"], 27.0),
+        "gate-driver-logic-rail/klt/request-absent-slow.json": (["tt"], 27.0),
+        "gate-driver-logic-rail/klt/request-open.json": (["tt"], 27.0),
     }
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
