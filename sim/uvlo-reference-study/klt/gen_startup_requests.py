@@ -5,7 +5,7 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Twenty-three requests: the twelve startup stimuli of the plan committed in
+Thirty-seven requests: the twelve startup stimuli of the plan committed in
 ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
@@ -43,13 +43,20 @@ harness/klt_uvlo.py's response() over each Vbe/dVbe candidate's copy of the
 sign-off response body, with candidate_response() appending five reported or
 state-check rows after the unchanged graded one;
 
-and, written first, the five trip and response bodies that differ from the
-#457 pair by the cards the README documents (issue #1273): body-trip.spice,
-the three PDK-resistor trip decks and body-bandgap-pdk-r-response.spice,
-each rendered by VARIANT_DECKS from body-bandgap-trip.spice or
+and, written first, the bodies that are another deck's cards under their
+own header. The five trip and response bodies that differ from the #457
+pair by the cards the README documents (issue #1273): body-trip.spice, the
+three PDK-resistor trip decks and body-bandgap-pdk-r-response.spice, each
+rendered by VARIANT_DECKS from body-bandgap-trip.spice or
 body-bandgap-response.spice under the header it has always carried. The
-mismatch-budget body is the PDK-resistor trip body instrumented, so it is
-rendered from the same text.
+twelve startup bodies (issue #1279): each is the #457 trip body's boundary
+cards, from its .options card on, rendered by STARTUP_DECKS under the
+deck's own header with its supply card in place of the triangle and, for
+the negative control, the MKICK-deleted DUT's include in place of the #457
+candidate's -- so the load and the simulator option the twelve stimuli
+share are the trip envelope's own, stated once. The mismatch-budget body
+is the PDK-resistor trip body instrumented, so it is rendered from the
+same text.
 
 Each of the twelve startup requests is written to the file its own deck
 names: body-startup-hold-3v0.spice to request-startup-hold-3v0.json.
@@ -488,11 +495,14 @@ PDK_R_INCLUDE = f'.include "../{BUDGET_CANDIDATE.name}"'
 # options, the load and the stimulus cards -- under the header the deck has
 # always carried, with the cards the README documents substituted
 # (VARIANT_DECKS), so a change to a shared card reaches every variant and
-# two variants differ in the documented cards alone. The #457 DUT every
-# variant swaps, and the harness triangle the slow deck re-times.
+# two variants differ in the documented cards alone; and every startup body
+# is the trip deck's cards alone under its own header (STARTUP_DECKS). The
+# #457 DUT every variant swaps, and the harness triangle the slow deck and
+# each startup body re-times.
 BANDGAP_TRIP_DECK = HERE / "body-bandgap-trip.spice"
 BANDGAP_RESPONSE_DECK = HERE / "body-bandgap-response.spice"
-IDEAL_DUT_INCLUDE = '.include "../uvlo_bandgap_ref.spice"'
+IDEAL_DUT = "uvlo_bandgap_ref.spice"
+IDEAL_DUT_INCLUDE = f'.include "../{IDEAL_DUT}"'
 STACKED_INCLUDE = '.include "../uvlo_stacked_ref.spice"'
 BIGPAIR_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"'
 HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
@@ -603,6 +613,21 @@ def _shared_deck(source):
     return "\n".join(lines[lines.index("*") + 1 :])
 
 
+def _substituted(text, replaced, source):
+    """Replace each expected one-line SPICE card once, keeping surrounding text."""
+    for committed, variant in replaced:
+        # Match the card's tokens from the start of a line to its end or
+        # inline comment. Spaces and tabs between tokens cannot cross lines.
+        card = r"[ \t]+".join(re.escape(token) for token in committed.split())
+        pattern = rf"^([ \t]*){card}(?=[ \t]*(?:$|;|//|\$))"
+        text, count = re.subn(
+            pattern, lambda match: match[1] + variant, text, flags=re.MULTILINE
+        )
+        if count != 1:
+            raise ValueError(f"expected one active {committed} in {source}, found {count}")
+    return text
+
+
 def render_deck(name):
     """The variant body ``name``, a key of ``VARIANT_DECKS``: its source
     deck's shared text under its own header, each documented card replaced
@@ -610,18 +635,213 @@ def render_deck(name):
     carries the card the comparison is defined against and generation
     stops."""
     deck = VARIANT_DECKS[name]
-    text = _shared_deck(deck.source)
-    for committed, variant in deck.replaced:
-        if text.count(committed) != 1:
-            raise ValueError(f"expected one {committed} in {deck.source.name}")
-        text = text.replace(committed, variant)
-    return deck.header + text
+    return deck.header + _substituted(
+        _shared_deck(deck.source), deck.replaced, deck.source.name
+    )
 
 
 def variant_decks():
     """Every variant body, by file name -- all rendered before any is
     written, so a source deck short of a documented card writes nothing."""
     return {name: render_deck(name) for name in VARIANT_DECKS}
+
+
+# The DUT of the negative control (issue #943): the #457 candidate with
+# XMKICK deleted, which that one startup body includes in the candidate's
+# place.
+NOKICK_DUT = "uvlo_bandgap_ref_nokick.spice"
+
+
+@dataclass(frozen=True)
+class StartupDeck:
+    """One startup body (issue #1279): the ``title`` its header opens with,
+    the ``supply`` card that takes the #457 trip body's triangle's place,
+    the ``stimulus`` paragraph of its header, and the DUT netlist ``dut`` it
+    includes -- the #457 candidate's, which the trip body's own include
+    already names, but for the MKICK-deleted negative control. The boundary
+    paragraph between the two is every startup body's alike."""
+
+    title: str
+    supply: str
+    stimulus: str
+    dut: str = IDEAL_DUT
+
+
+# The twelve startup stimuli of the plan (../README.md "Gate 3: startup
+# path"), by case: body-startup-<case>.spice, the deck request-startup-
+# <case>.json runs. Each keeps its own header, supply card, initial
+# condition, measurement windows and corner grid -- the requests are built
+# in main() -- over the one boundary the trip envelope runs against.
+STARTUP_DECKS = {
+    "ramp-slow": StartupDeck(
+        "startup grid, power-on ramp 0 -> 6 V at 200 us per edge (slowest rate).",
+        "vsup VDD_DRV 0 pwl(0 0 200u 6 240u 6)",
+        "pwl 0 -> 6 V over 200 us, then hold 6 V to 240 us. Quasi-static end of the\n"
+        "rate axis; the release/assert crossings of `lockout` are graded on it.",
+    ),
+    "ramp-harness": StartupDeck(
+        "startup grid, power-on ramp 0 -> 6 V at 20 us per edge (harness rate).",
+        "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6)",
+        "pwl 0 -> 6 V over 20 us, then hold to 60 us -- the same edge rate the\n"
+        "trip envelopes (0024 and the DR-0018 baseline) ramp at.",
+    ),
+    "ramp-fast": StartupDeck(
+        "startup grid, power-on ramp 0 -> 6 V at 2 us per edge (fast).",
+        "vsup VDD_DRV 0 pwl(0 0 2u 6 60u 6)",
+        "pwl 0 -> 6 V over 2 us, then hold to 60 us. Fast enough that the core\n"
+        "(XCC 3.2 pF, ~2 us startup) is still settling while VDD crosses the trip\n"
+        "window; graded on the settled end state, crossings reported where they\n"
+        "exist.",
+    ),
+    "ramp-vfast": StartupDeck(
+        "startup grid, power-on ramp 0 -> 6 V at 200 ns per edge (very fast).",
+        "vsup VDD_DRV 0 pwl(0 0 200n 6 20u 6)",
+        "pwl 0 -> 6 V over 200 ns, then hold to 20 us. No UVLO comparator can\n"
+        "assert inside a 200 ns cold ramp; graded on the settled end state only.",
+    ),
+    "ramp-1ns": StartupDeck(
+        "startup grid, power-on step 0 -> 6 V with the 1 ns edge of\n"
+        "../../uvlo-trip-verification/klt/body-response.spice.",
+        "vsup VDD_DRV 0 pwl(0 0 500n 0 501n 6 40u 6)",
+        "pwl 0 V until 500 ns, 0 -> 6 V in 1 ns (body-response.spice's own edge\n"
+        "rate), then hold to 40 us. Graded on the settled end state only -- VDD\n"
+        "spends 1 ns below the trip window from cold, which bounds any design.\n"
+        "The 40 us hold (not 10 us) leaves the coldest corner time to finish\n"
+        "starting: a first fleet run with a 10 us window graded ff/-40C at\n"
+        "nvref = 0.62 V, still mid-startup, while the 200 ns-edge member shows the\n"
+        "same corner settled at 1.216 V by 18-20 us -- a window artifact, not a\n"
+        "start failure, and the reason this request also carries t_alive.",
+    ),
+    "hold-2v0": StartupDeck(
+        "startup grid, power-on to a stuck 2.0 V rail (below the falling-trip\n"
+        "window, the 0024 'released at 2 V' failure level).",
+        "vsup VDD_DRV 0 pwl(0 0 20u 2 220u 2)",
+        "pwl 0 -> 2 V over 20 us, then hold 2 V to 220 us. Settled `lockout` must\n"
+        "be HIGH and OUT low: with MKICK deleted this exact level released OUT at\n"
+        "27 C in record 0024's table.",
+    ),
+    "hold-3v0": StartupDeck(
+        "startup grid, power-on to a stuck 3.0 V rail (inside/below the window).",
+        "vsup VDD_DRV 0 pwl(0 0 20u 3 220u 3)",
+        "pwl 0 -> 3 V over 20 us, then hold 3 V to 220 us. The middle row of\n"
+        "record 0024's 27 C table (lockout must stay HIGH).",
+    ),
+    "hold-5v0": StartupDeck(
+        "startup grid, power-on to a normal 5.0 V rail.",
+        "vsup VDD_DRV 0 pwl(0 0 20u 5 220u 5)",
+        "pwl 0 -> 5 V over 20 us, then hold 5 V to 220 us. 5 V is above every\n"
+        "corner's rising trip, so the settled state must be RELEASED (lockout low)\n"
+        "with the core alive -- the 0024 5 V row, now at 15 corners.",
+    ),
+    "brownout": StartupDeck(
+        "startup grid, brown-out and re-ramp from a partially discharged rail.",
+        "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6 60.000001u 1.5 110u 1.5 130u 6 180u 6)",
+        "0 -> 6 V (20 us), hold to 60 us; 6 -> 1.5 V in 1 ns (body-response.spice's\n"
+        "edge rate -- 1.5 V is below the core's regulation headroom but not 0, the\n"
+        "partial-discharge state); hold 1.5 V to 110 us; re-ramp 1.5 -> 6 V over\n"
+        "20 us; hold to 180 us. OUT must stay low through the hold and the re-ramp\n"
+        "release must sit at/above the falling-window floor.",
+    ),
+    "deadinit-2v0": StartupDeck(
+        "startup grid, dead-initialised core at a fixed 2.0 V rail (.ic/uic).",
+        "vsup VDD_DRV 0 dc 2",
+        "vsup dc 2; the request's options.initial_conditions set the mirror gate\n"
+        "nfb = 2.0 V (pfets off = the zero-current state) and uic zeroes every\n"
+        "other node -- record 0024's adverse initial condition, at 15 corners.\n"
+        "The core must restart (nvref ~1.2 V) and lockout must stay HIGH.",
+    ),
+    "deadinit-5v0": StartupDeck(
+        "startup grid, dead-initialised core at a fixed 5.0 V rail (.ic/uic).",
+        "vsup VDD_DRV 0 dc 5",
+        "vsup dc 5; options.initial_conditions set nfb = 5.0 V and uic zeroes the\n"
+        "rest, exactly 0024's probe. The core must restart; at 5 V the settled\n"
+        "lockout state is LOW (released), which is correct -- the discriminator is\n"
+        "nvref, and the 2 V variant carries the output-state grades.",
+    ),
+    "deadinit-2v0-nokick": StartupDeck(
+        "startup grid NEGATIVE CONTROL: dead-initialised, MKICK deleted, 2.0 V.",
+        "vsup VDD_DRV 0 dc 2",
+        "identical to body-startup-deadinit-2v0.spice except the DUT include: the\n"
+        "negative-control netlist whose XMKICK is deleted. This is record 0024's\n"
+        "measured unsafe case (settled nvref 0.117 V, lockout LOW at 2 V, 27 C);\n"
+        "the same checks that pass the MKICK-present grid must FAIL it.",
+        dut=NOKICK_DUT,
+    ),
+}
+
+# The boundary paragraph of every startup header: the condition each deck
+# copies from the #457 trip body, which rendering the cards from that deck
+# makes true by construction.
+_STARTUP_BOUNDARY_NOTE = """\
+* issue #556, decision record 0024 adoption gate 3 -- one stimulus of the
+* startup-path grid (see ../README.md "Gate 3: startup path"). Copies of
+* body-bandgap-trip.spice's boundary condition: same DUT include (../{dut}),
+* same 100k pull-up rpu + 6 fF on OUT, no models/.lib/.temp/.control/.end --
+* klt owns those. .options reltol=1e-4 is carried here, not in
+* options.ngspice_options: the batch fleet's runner drops that request field.
+*
+"""
+
+
+def _comment_lines(text):
+    """``text``'s lines, each as a deck comment line."""
+    return "".join(f"* {line}\n" for line in text.splitlines())
+
+
+def _startup_header(deck):
+    """The header a startup body carries, as committed: the deck's own
+    title, the boundary condition every startup body copies from the #457
+    trip body -- stated once, naming the DUT the deck includes -- and the
+    deck's own stimulus paragraph."""
+    return (
+        _comment_lines(deck.title)
+        + _STARTUP_BOUNDARY_NOTE.format(dut=deck.dut)
+        + _comment_lines(f"Stimulus: {deck.stimulus}")
+    )
+
+
+def _trip_boundary():
+    """The #457 trip body's boundary cards: its text from its first card on
+    -- the option, the two includes, the load, the ground tie and the
+    triangle a startup body replaces -- with the deck's own header left
+    off, since each startup body carries its own naming its stimulus."""
+    lines = BANDGAP_TRIP_DECK.read_text().split("\n")
+    first = next(
+        (
+            i
+            for i, line in enumerate(lines)
+            if line.strip() and not line.startswith("*")
+        ),
+        None,
+    )
+    if first is None:
+        raise ValueError(f"{BANDGAP_TRIP_DECK.name}: no card below its header")
+    return "\n".join(lines[first:])
+
+
+def render_startup_deck(case):
+    """The startup body of ``case``, a key of ``STARTUP_DECKS``: the #457
+    trip body's boundary cards under the deck's header, its supply card in
+    place of the triangle and its DUT's include in place of the #457
+    candidate's -- each where it occurred exactly once in the source, or
+    generation stops as ``render_deck`` does."""
+    deck = STARTUP_DECKS[case]
+    replaced = (
+        (HARNESS_RAMP, deck.supply),
+        (IDEAL_DUT_INCLUDE, f'.include "../{deck.dut}"'),
+    )
+    return _startup_header(deck) + _substituted(
+        _trip_boundary(), replaced, BANDGAP_TRIP_DECK.name
+    )
+
+
+def startup_decks():
+    """Every startup body, by file name -- all rendered before any is
+    written, as ``variant_decks()`` does the trip and response bodies."""
+    return {
+        f"body-startup-{case}.spice": render_startup_deck(case)
+        for case in STARTUP_DECKS
+    }
 
 
 def mismatch_probes():
@@ -682,12 +902,9 @@ def mismatch_probes():
     # inlined: the same text the generator writes to PDK_R_TRIP_DECK, so the
     # standalone trip_budget.py replay needs only the source deck.
     source = render_deck(PDK_R_TRIP_DECK)
-    include = PDK_R_INCLUDE
-    if source.count(include) != 1:
-        raise ValueError(f"expected one {include} in {PDK_R_TRIP_DECK}")
-    circuit = [line for line in source.splitlines() if not line.startswith("*")]
-    deck = "\n".join(circuit).replace(include, "\n".join(body)).lstrip()
-    return probes, deck + "\n"
+    circuit = "\n".join(line for line in source.splitlines() if not line.startswith("*"))
+    deck = _substituted(circuit, ((PDK_R_INCLUDE, "\n".join(body)),), PDK_R_TRIP_DECK)
+    return probes, deck.lstrip() + "\n"
 
 
 MIRROR_NODES = (sqrt(5 - sqrt(10)), sqrt(3), sqrt(5 + sqrt(10)))
@@ -768,11 +985,11 @@ def over_1k_candidate(reqs):
 
 
 def main():
-    # The variant trip and response bodies (issue #1273), rendered whole
-    # before the first write: a source deck without a documented card stops
-    # the run with nothing written.
-    for name, text in variant_decks().items():
-        (HERE / name).write_text(text)
+    # The rendered bodies (issues #1273, #1279), all rendered before the
+    # first write: a source deck without a documented card stops the run
+    # with nothing written.
+    decks = variant_decks()
+    decks.update(startup_decks())
     # One startup request per deck (issue #1034), each case naming its deck
     # once and written to the file _startup_request_name() makes of the
     # request's own ``netlist`` -- the field that tells klt which deck to
@@ -864,6 +1081,8 @@ def main():
     reqs.update(over_1k_candidate(reqs))
     reqs.update(trips)
     reqs.update(responses)
+    for name, text in decks.items():
+        (HERE / name).write_text(text)
     for name, req in reqs.items():
         write_request(HERE / name, req)
 
