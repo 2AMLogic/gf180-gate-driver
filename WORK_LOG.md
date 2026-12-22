@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1297**: fix(layout): widen the P+ poly resistor units to the PRES.1 minimum and regenerate the core
+- **PR #1281**: refactor(sim): derive UVLO mismatch campaigns from the shared trip request
+- **PR #1295**: refactor: derive 1k UVLO decks from rendered trip and startup bodies
+- **Issue #1205** (closed): layout: the 271 P+ poly resistor units violate PRES.1, PRES.5, PRES.6 and PP.9 in gate_driver_core
+- **Issue #1278** (closed): Generate UVLO mismatch campaigns from the shared trip request
+- **Issue #1293** (closed): Generate the 1k UVLO reference decks from their rendered source bodies
 - **PR #1282**: refactor(sim): render UVLO startup decks from shared trip boundary
 - **PR #1292**: docs(sim): correct the ss/-40C lockout fraction to 253 of 1,000
 - **Issue #1279** (closed): Generate UVLO startup decks from the shared trip boundary
