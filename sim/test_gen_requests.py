@@ -104,6 +104,7 @@ SCHEMATIC_BENCH_INPUTS = (
 # a path two of them share once (issue #1105); an unstaged read fails in
 # the sandbox on its own merits.
 SCRIPT_INPUTS = {
+    "gate-driver-logic-rail/klt/gen_requests.py": (),
     "gate-driver-core-drive-with-uvlo/klt/gen_requests.py": (
         "gate-driver-core-drive-with-uvlo/testbench/tb.json",
     ),
@@ -7171,10 +7172,10 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # same klt/ since #731, and the oxide-safety generator since #755 moved it
     # onto ``klt_drive``.
     NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
-    # The startup negative control, the nonlinear mirror diagnostic and the
-    # Challenge rail crossing check (a locked example and a switching control
-    # on one rail pair) each pin their processes and temperature while the
-    # studies around them take the default.
+    # The startup negative control, nonlinear mirror diagnostic, Challenge rail
+    # crossing check (a locked example and a switching control on one rail
+    # pair), and logic-rail ramp/impedance sweeps each pin their processes and
+    # temperature while the studies around them take the default.
     FIXED_POINTS = {
         "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": (
             ["tt"],
@@ -7186,6 +7187,9 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         ),
         "gate-driver-core-drive-with-uvlo-postlayout/klt/challenge5/"
         "request-challenge5-rc-crossings.json": (["sf", "tt"], 27.0),
+        "gate-driver-logic-rail/klt/request-absent-fast.json": (["tt"], 27.0),
+        "gate-driver-logic-rail/klt/request-absent-slow.json": (["tt"], 27.0),
+        "gate-driver-logic-rail/klt/request-open.json": (["tt"], 27.0),
     }
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
@@ -7300,8 +7304,8 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         the four unsharded generators also the edited temperatures and the
         rail points of its tier; a schematic shard that names its corners
         keeps its committed bytes; and the startup control, mirror
-        diagnostic and Challenge rail crossing check keep their named
-        processes and temperature.
+        diagnostic, Challenge rail crossing check and logic-rail sweeps
+        keep their named processes and temperature.
         """
         tmp = self._regenerate_under_full()
         moved = [

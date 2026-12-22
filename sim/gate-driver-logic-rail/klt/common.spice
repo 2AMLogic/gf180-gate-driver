@@ -1,0 +1,11 @@
+* Assembled schematic and reference load, shared by all rail histories.
+.options reltol=1e-4
+.include "../../gate-driver-core-drive-with-uvlo/klt/design.ngspice"
+.include "../../../design/netlist/gate_driver_core.spice"
+vgnd_logic GND_LOGIC 0 0
+rgndtie GND_LOGIC GND_DRV 1m
+cload OUT GND_DRV 1n
+
+* klt sweeps this DC amplitude. The case's unit ramp sets the drive history.
+vtarget target 0 dc 5
+bdrive VDD_DRV 0 V='v(target)*v(fraction)'
