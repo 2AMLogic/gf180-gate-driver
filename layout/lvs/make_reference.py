@@ -126,26 +126,15 @@ and does not cover" for the full rationale):
    (:data:`MIM_AREA_CAP_F_UM2` / :data:`MIM_PERIM_CAP_F_UM`, below), which is
    a *derivation* from the netlist's own numbers -- not a value copied back
    out of an extraction, which would make the compare circular.
-7. **Bare-``R`` resistors -> a 3-terminal ``ppolyf_u`` device, at the
-   schematic's own ohms value (issue #221).** ``uvlo.spice``'s
-   ``Rref``/``R1``/``R2``/``Rfb`` state only an ideal resistance, no drawn
-   geometry (``design/uvlo-comparator-sizing.md``: a physical realization is
-   this issue's own scope). ``layout/gen_gate_driver_core.py``'s
-   :func:`~gen_gate_driver_core.resistor_array_params` sizes a
-   ``klt gen res_array`` block (gf180mcu's ``ppolyf_u``, 350 ohm/sq) to draw
-   that exact ohms value, confirmed against a real ``klt extract`` run:
-   ``r_ohm == 350 * l_um / w_um`` exactly, device class ``ppolyf_u``, three
-   terminals ``a``/``b``/``w`` -- the third (``w``) is the same deck-global
-   substrate identity every NMOS body ties to (transform 3, :data:`BODY_NET`
-   under the currently-installed deck), which a resistor's own ideal
-   two-terminal schematic model was never otherwise going to name.
-   `kdb.NetlistComparer`'s resistor
-   value comparison is tight (confirmed empirically: matches at a ~4e-7
-   relative difference, mismatches at ~4e-6), so the reference states
-   *exactly* the same ``value_ohm`` the netlist itself carries -- the
-   generator's own :func:`~gen_gate_driver_core.resistor_array_params`/
-   :func:`~gen_gate_driver_core.resistor_ohms` pair guarantees the drawn
-   geometry reproduces it, not a value copied back out of an extraction.
+7. **Bare-``R`` resistors -> one 3-terminal ``ppolyf_u`` card per drawn
+   series unit, at the unit's ohms value (issue #221).** The generator folds
+   each of ``uvlo.spice``'s ``Rref``/``R1``/``R2``/``Rfb`` into a chain of
+   equal units (:func:`~gen_gate_driver_core.resistor_array_params`), and
+   `klt lvs` compares devices one-for-one, so the reference writes
+   ``R<name>_<i> <a> <b> <w> ppolyf_u R=<value>`` for every unit, not one
+   device at the schematic's value. A chain sums to that value, which
+   ``lvs/test_make_reference.py`` pins. Interior nodes, the ``w`` terminal
+   and the evidence: the ``Transform 7`` comment in :func:`build_reference`.
 
 Usage::
 
