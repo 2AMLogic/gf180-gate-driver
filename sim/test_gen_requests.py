@@ -75,7 +75,6 @@ sys.path.insert(0, str(SIM))
 from gen_requests_testlib import (  # noqa: E402
     CORE_KLT,
     GENERATED_BODIES,
-    GENERATED_CAMPAIGNS,
     SCHEMATIC_BENCH_INPUTS,
     SCRIPT_INPUTS,
     SCRIPTS,
@@ -83,8 +82,9 @@ from gen_requests_testlib import (  # noqa: E402
     _mirror_generators,
     _run_in_sandbox,
     _stage_generator,
-    _tracked_paths,
+    _tracked_campaigns,
     _tracked_requests,
+    _written_campaigns,
     _written_files,
     _written_requests,
 )
@@ -208,13 +208,15 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     typed out beside ``SCRIPTS``: a request a generator writes but nobody
     commits fails, so does a committed request its generator no longer
     writes, and so does a ``request-*.json`` tracked under ``sim/`` beside
-    no registered generator. ``GENERATED_BODIES`` names the circuit bodies
-    a generator renders, pinned the same way, and ``GENERATED_CAMPAIGNS``
-    the request documents it writes under another name -- pinned by the
-    request comparison itself, from a sandbox that held none of them before
-    the run. The PEX generator's sandbox holds no item-5 CLI: the schematic
-    request builder and PEX probe filter it needs are
-    ``harness/klt_drive.py``'s.
+    no registered generator. The ``campaign-*.json`` specs a generator
+    writes under another name are discovered and held the same way
+    (issue #1331; ``_tracked_campaigns``, ``_written_campaigns``): exactly
+    the ones the index tracks in its directory, wherever in the sandbox
+    they land, each byte for byte from a sandbox that held none of them
+    before the run. ``GENERATED_BODIES`` names the circuit bodies a
+    generator renders, pinned like the requests. The PEX generator's
+    sandbox holds no item-5 CLI: the schematic request builder and PEX
+    probe filter it needs are ``harness/klt_drive.py``'s.
 
     The other two tests read the committed tree alone, against typed-out
     axes and the schematic manifest's bounds.
@@ -222,7 +224,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
 
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
-        campaigns = {script: GENERATED_CAMPAIGNS.get(script, ()) for script in SCRIPTS}
+        campaigns = _tracked_campaigns()
         owners: dict[str, str] = {}
         collisions = []
         for script in SCRIPTS:
@@ -237,53 +239,48 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             "held to the whole directory's tracked request files: (directory, "
             "first, second) above. Give each generator its own directory.",
         )
-        unowned = sorted(
-            rel
-            for directory, files in tracked.items()
-            if directory not in owners
-            for rel in files
-        )
-        self.assertEqual(
-            unowned,
-            [],
-            "request-*.json files are tracked under sim/ beside no generator in "
-            "SCRIPTS, so nothing pins them to one. Every committed request file is an "
-            "input of cited sign-off evidence: run their generator here "
-            "(register it as a key of SCRIPT_INPUTS, beside the files it "
-            "reads outside the harness), or stop committing them.",
-        )
-        pinned = {rel for files in campaigns.values() for rel in files}
-        self.assertEqual(
-            sorted(
+        for kind, listing in (
+            ("request-*.json", tracked),
+            ("campaign-*.json", campaigns),
+        ):
+            unowned = sorted(
                 rel
-                for rel in _tracked_paths()
-                if pathlib.Path(rel).name.startswith("campaign-")
-                and rel.endswith(".json")
-                and rel not in pinned
-            ),
-            [],
-            "campaign-*.json files are tracked under sim/ that no GENERATED_CAMPAIGNS "
-            "entry names, so nothing pins them to their generator. Every committed "
-            "campaign spec is an input of cited sign-off evidence: name it under the "
-            "generator that writes it, or stop committing it.",
-        )
+                for directory, files in listing.items()
+                if directory not in owners
+                for rel in files
+            )
+            self.assertEqual(
+                unowned,
+                [],
+                f"{kind} files are tracked under sim/ beside no generator in "
+                "SCRIPTS, so nothing pins them to one. Every committed one is an "
+                "input of cited sign-off evidence: run their generator here "
+                "(register it as a key of SCRIPT_INPUTS, beside the files it "
+                "reads outside the harness), or stop committing them.",
+            )
         for script_rel in SCRIPTS:
             directory = pathlib.Path(script_rel).parent.as_posix()
             with self.subTest(generator=script_rel):
-                tmp = _run_in_sandbox(self, script_rel, absent=campaigns[script_rel])
                 outputs = tracked.get(directory, [])
-                written = set(_written_requests(tmp))
-                self.assertEqual(
-                    written,
-                    set(outputs),
-                    f"{script_rel} does not write exactly the request-*.json files "
-                    f"tracked in its own directory: {sorted(written - set(outputs))} "
-                    f"written but not committed; {sorted(set(outputs) - written)} "
-                    "committed but no longer written. An uncommitted request is an "
-                    "unpinned input of sign-off evidence; a committed request its "
-                    "generator no longer writes is one nobody can regenerate.",
-                )
-                for rel in (*outputs, *campaigns[script_rel]):
+                specs = campaigns.get(directory, [])
+                tmp = _run_in_sandbox(self, script_rel, absent=specs)
+                for kind, expected, listing in (
+                    ("request-*.json", outputs, _written_requests(tmp)),
+                    ("campaign-*.json", specs, _written_campaigns(tmp)),
+                ):
+                    written = set(listing)
+                    self.assertEqual(
+                        written,
+                        set(expected),
+                        f"{script_rel} does not write exactly the {kind} files "
+                        f"tracked in its own directory: "
+                        f"{sorted(written - set(expected))} written but not "
+                        f"committed; {sorted(set(expected) - written)} committed "
+                        "but no longer written. An uncommitted one is an unpinned "
+                        "input of sign-off evidence; a committed one its generator "
+                        "no longer writes is one nobody can regenerate.",
+                    )
+                for rel in (*outputs, *specs):
                     produced = tmp / rel
                     committed = SIM / rel
                     self.assertTrue(
@@ -294,11 +291,12 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         produced.read_bytes(),
                         committed.read_bytes(),
                         f"{script_rel} no longer reproduces {rel} byte-for-byte. "
-                        "The committed requests are inputs of cited, append-only "
-                        "sign-off evidence: either the generator (or the shared "
-                        "harness/klt_request.py scaffolding it builds on) regressed, "
-                        "or the change is deliberate and the evidence measured "
-                        "against the old request must be re-run and re-cited.",
+                        "The committed requests and campaign specs are inputs of "
+                        "cited, append-only sign-off evidence: either the generator "
+                        "(or the shared harness/klt_request.py scaffolding it "
+                        "builds on) regressed, or the change is deliberate and the "
+                        "evidence measured against the old request must be re-run "
+                        "and re-cited.",
                     )
                 for rel in GENERATED_BODIES.get(script_rel, ()):
                     produced = tmp / rel
