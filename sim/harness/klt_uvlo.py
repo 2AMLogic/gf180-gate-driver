@@ -39,12 +39,7 @@ defines them:
   with the target left to the caller: a delay a study reports beside the
   graded one starts at the same trigger.
 
-Until issue #750 the study reached these by loading the sign-off script from
-its sibling testbench's ``klt/`` by file path (the ``gen_requests`` basename
-is shared with the other generators, so ``import`` was not an option) and
-re-implemented the corner assembly to add its overrides to it, so moving the
-sign-off script or changing what it imports at import time broke study
-regeneration. Both generators import this module directly; neither loads the
+Both generators import this module directly (issue #750); neither loads the
 other.
 
 Stdlib-only and import-cheap on the same terms as ``klt_request.py``: the
