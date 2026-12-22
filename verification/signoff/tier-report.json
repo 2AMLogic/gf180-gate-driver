@@ -67,7 +67,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:03ec0da6f1754ff039710a48d098036801ce2991042bd59a663b75df0c0ea717",
+        "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -76,9 +76,9 @@
             "path": "layout/gate_driver_core.gds",
             "scope": "repo"
           },
-          "content_hash": "sha256:03ec0da6f1754ff039710a48d098036801ce2991042bd59a663b75df0c0ea717",
+          "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85",
           "input_verified": true,
-          "summary": "T1 item 2 (layout): layout/gate_driver_core.gds, the same bytes the item 3, 4 and 11 citations pin. Live basis is documented provenance (layout/gate_driver_core.provenance.json: layout, source netlist and generator sha256 values all match the live tree; generator.sha256 refreshed to the post-#467 generator (PR #478), whose edit is GDS-neutral by the same-klt comparison recorded in issue #502) -- re-checked mechanically since #463 by layout/check_layout_provenance.py in CI's signoff job. Historical observation (as of issue #362, 2026-10-24): re-running layout/gen_gate_driver_core.py with klt 0.7.1.dev2599+geaf26f00df36 into a scratch directory reproduced the committed bytes exactly (cmp: identical); the earlier GDS recorded klt 0.3.0+gc27f7eccf49c on a dirty tree and did not reproduce under later klt builds. Byte-equality is not expected to reproduce under klt >= 0.9.2, which renames generated sub-cells (issue #463); the ratified criterion is an or, and the live claim rests on its documented-provenance arm. Issue #1204 regenerated the GDS under that same klt 0.7.1.dev2599+geaf26f00df36: a no-change regeneration first reproduced the 15fa5b64... bytes exactly, and the committed stream differs from them only in the Dualgate box (+2.5 um a side) and the P+ guard ring's west, south and east strokes, by a KLayout XOR of every layer. The grader hashes the GDS only.",
+          "summary": "T1 item 2 (layout): layout/gate_driver_core.gds, the same bytes the item 3, 4 and 11 citations pin. Live basis is documented provenance (layout/gate_driver_core.provenance.json: layout, source netlist and generator sha256 values all match the live tree; generator.sha256 refreshed to the post-#467 generator (PR #478), whose edit is GDS-neutral by the same-klt comparison recorded in issue #502) -- re-checked mechanically since #463 by layout/check_layout_provenance.py in CI's signoff job. Historical observation (as of issue #362, 2026-10-24): re-running layout/gen_gate_driver_core.py with klt 0.7.1.dev2599+geaf26f00df36 into a scratch directory reproduced the committed bytes exactly (cmp: identical); the earlier GDS recorded klt 0.3.0+gc27f7eccf49c on a dirty tree and did not reproduce under later klt builds. Byte-equality is not expected to reproduce under klt >= 0.9.2, which renames generated sub-cells (issue #463); the ratified criterion is an or, and the live claim rests on its documented-provenance arm. Issue #1204 regenerated the GDS under that same klt 0.7.1.dev2599+geaf26f00df36: a no-change regeneration first reproduced the 15fa5b64... bytes exactly, and the committed stream differs from them only in the Dualgate box (+2.5 um a side) and the P+ guard ring's west, south and east strokes, by a KLayout XOR of every layer. Issue #1205 regenerated the GDS under klt 0.10.11.dev116+g72919b52fe22, the first build whose res_array draws the P+ poly resistor units' Pplus and SAB to the PDK runset's PRES rules, with the unit width moved from 0.42 to 0.84 um (RES_WIDTH_UM): against the #1204 stream every mos_array cell is geometrically identical and the interconnect differs only in the resistor column and its escape lanes, by a per-layer comparison of both streams. The grader hashes the GDS only.",
           "source": "layout/gate_driver_core.gds"
         }
       }
@@ -94,11 +94,11 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/drc/reports/gate_driver_core/20261222-000218-03bf5bb.drc.json",
+        "file": "layout/drc/reports/gate_driver_core/20261222-030153-814ebc0.drc.json",
         "command": null,
         "kind": "drc",
         "check_status": "clean",
-        "content_hash": "sha256:03ec0da6f1754ff039710a48d098036801ce2991042bd59a663b75df0c0ea717",
+        "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85",
         "input_verified": true,
         "exit_status": 0,
         "coverage": {
@@ -166,11 +166,11 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/lvs/reports/gate_driver_core/20261222-000223-03bf5bb.lvs.json",
+        "file": "layout/lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json",
         "command": null,
         "kind": "lvs",
         "check_status": "match",
-        "content_hash": "sha256:03ec0da6f1754ff039710a48d098036801ce2991042bd59a663b75df0c0ea717",
+        "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85",
         "input_verified": true,
         "exit_status": 0
       }
@@ -797,29 +797,29 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/erc/reports/gate_driver_core/20261222-000443-03bf5bb.erc.json",
+        "file": "layout/erc/reports/gate_driver_core/20261222-030538-814ebc0.erc.json",
         "command": null,
         "kind": "erc",
         "check_status": "not_checked",
-        "content_hash": "sha256:03ec0da6f1754ff039710a48d098036801ce2991042bd59a663b75df0c0ea717",
+        "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85",
         "input_verified": true,
         "exit_status": 0,
         "parts": [
           {
-            "file": "layout/erc/reports/gate_driver_core/20261222-000443-03bf5bb.erc.json",
+            "file": "layout/erc/reports/gate_driver_core/20261222-030538-814ebc0.erc.json",
             "command": null,
             "kind": "erc",
             "check_status": "not_checked",
-            "content_hash": "sha256:03ec0da6f1754ff039710a48d098036801ce2991042bd59a663b75df0c0ea717",
+            "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85",
             "input_verified": true,
             "exit_status": 0
           },
           {
-            "file": "layout/lvs/reports/gate_driver_core/20261222-000223-03bf5bb.lvs.json",
+            "file": "layout/lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json",
             "command": null,
             "kind": "lvs",
             "check_status": "match",
-            "content_hash": "sha256:03ec0da6f1754ff039710a48d098036801ce2991042bd59a663b75df0c0ea717",
+            "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85",
             "input_verified": true,
             "exit_status": 0
           }

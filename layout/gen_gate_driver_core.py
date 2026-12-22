@@ -256,7 +256,7 @@ LV_MODELS = {"nfet_03v3", "pfet_03v3"}
 # NMOS body ties to, see body_ties()'s docstring).
 #
 # A single unit resistor at RES_WIDTH_UM would need an impractically long
-# strip for uvlo's largest value (Rfb=16 Mohm is 19.2mm of 0.42um-wide poly),
+# strip for uvlo's largest value (Rfb=16 Mohm is 38.4mm of 0.84um-wide poly),
 # so :func:`resistor_array_params` folds it into `num` series unit resistors
 # of `length_um` each (`Interconnect.resistors()` chains them with short
 # Metal1 jumpers between consecutive `res_array` ports, using their own
@@ -264,7 +264,12 @@ LV_MODELS = {"nfet_03v3", "pfet_03v3"}
 # job" contract `body_ties()`'s per-device taps already rely on), arranged
 # into `rows` via `res_array`'s own boustrophedon fold.
 RES_SHEET_RHO_OHM_SQ = 350.0  # ppolyf_u ('generic' res_array flavor), gf180mcu
-RES_WIDTH_UM = 0.42  # unit resistor width -- res_array's own default
+RES_WIDTH_UM = 0.84  # unit resistor width -- PRES.1 (DRM 10.1) minimum is
+# 0.8um for a P+ poly resistor; 0.42um (res_array's own default) violated it
+# on every unit (#1205). 0.84um = exactly 2 x 0.42um, chosen so R * W / 350
+# is a whole number of um for every value the committed netlist sizes (800k /
+# 880k / 200k / 16M -> 1920 / 2112 / 480 / 38400um) and the integer-divisor
+# path in resistor_array_params() below is taken for all four.
 RES_SPACING_UM = 0.5  # res_array's own default unit-to-unit spacing
 RES_MAX_UNIT_LENGTH_UM = 80.0  # cap on one series unit's drawn length
 RES_UNITS_PER_ROW = 8  # units per res_array row-fold
@@ -871,15 +876,18 @@ def _ports_by_role(
 
 def native_tap_pads(report: dict) -> list[tuple[float, float, float, float]]:
     """Cell-local ``(x0, y0, x1, y1)`` of every Metal1 pad a ``mos_array`` cell
-    draws for its *own* contacted body taps (no ``klt gen`` report field lists
-    them).
+    draws for its *own* contacted body taps, recovered from the cell's Metal1
+    geometry rather than from any one klt build's report fields.
 
     Current ``klt gen mos_array`` cells carry contacted Comp+implant body taps
     at the corners (and, on a wide cell, at the middle of the top and bottom
     rows).  Each tap's Metal1 pad is an isolated square touching no S/D/G port,
     so it is recovered here as a Metal1 connected component that contains no
-    reported port.  Any interconnect Metal1 drawn across one of these pads
-    would short that net onto the cell's well/substrate tie.
+    S/D/G port.  A ``TAP_PAD<k>`` port does not disqualify its component:
+    klt reports one per corner pad (klayout-tools #4143) and nothing else
+    changed, so under that build the pads are the *ported* components too.
+    Any interconnect Metal1 drawn across one of these pads would short that
+    net onto the cell's well/substrate tie.
     """
     gds_path = report.get("gds_path")
     if not gds_path:
@@ -887,7 +895,11 @@ def native_tap_pads(report: dict) -> list[tuple[float, float, float, float]]:
     comps = klt_report.run_klt_json(
         ["components", gds_path, "--conductors", json.dumps([{"name": "m1", "layer": [34, 0]}])]
     )
-    ports = [(p["x_um"], p["y_um"]) for p in report.get("ports", [])]
+    ports = [
+        (p["x_um"], p["y_um"])
+        for p in report.get("ports", [])
+        if not p["name"].startswith("TAP_PAD")
+    ]
     pads = []
     for comp in comps.get("components", []):
         box = comp["bbox_um"]

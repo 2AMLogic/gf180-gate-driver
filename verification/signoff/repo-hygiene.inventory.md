@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:21f03cbe7b7b7da712ec08ab999f7d1a81c0395e12ee049b6a3ab63edf16c5e6` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
-| `layout/README.md` | `sha256:8a9c43820ee7c81644c5cc3126e3107577b6516d5c5dd644e21ebe275ed621f5` |
+| `layout/README.md` | `sha256:b03184a52d8e596216b460ca38fdac26410eeccda1c9423bd0ad97a759538752` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2251,3 +2251,66 @@ After merging `origin/main` at `0a785469`, `sim/README.md` holds both the
 The merge resolution moves the entry count from eighteen to nineteen. The
 reproduction table pins the merged file, and the envelope was re-attested with
 the CI-pinned klt (`33df0b12`) over the combined inventory.
+
+## Re-audit for issue #1205 (2026-12-22)
+
+At the issue-#1205 branch head (on top of `origin/main` at `30f13e8a`), one
+listed file changed and was re-read against the findings above; the refreshed
+row is in the table:
+
+- `layout/README.md` (**read** the diff): the Status table's device-count,
+  resistor-network, DRC, LVS and post-layout rows carry the regenerated
+  layout's facts (542 `ppolyf_u` units at 0.84 µm, 2315/2315 devices and
+  566/566 nets, the curated DRC record on the #1205 GDS, 415 runset markers
+  in 10 ids). "Regenerating" names the klt build the committed GDS is now made
+  with (`0.10.11.dev116`, the first whose `res_array` draws the P+ poly
+  units' Pplus and SAB to the runset's rules), what that build's `TAP_PAD`
+  ports did to the first regeneration, and why `klt lvs` still runs under the
+  0.9.2 build. "Resistor network" states the unit width and its two reasons;
+  "Reproducibility" records the layer-by-layer comparison against the #1204
+  stream; the DRC, LVS, ERC and post-layout sections cite the new records.
+
+I checked each changed statement against its source. The curated DRC, LVS,
+ERC, PEX and `klt sim` records the text cites exist on disk and name the
+committed GDS (`sha256:6f68d08e…`, matching `gate_driver_core.provenance.json`)
+in their own provenance or netlist closure. The counts (415 markers, 10 rule
+ids, 0 / 1,405 / 1 / 403 / 4 / 8 in the classification table; 2315 devices,
+566 nets; 409 / 3 / 8 and 48 / 10 / 2, 55 / 2 / 3, 26 / 4 / 15) match the
+`rule_counts` of `20261222-030103-814ebc0.drc-both.json`, the `counts` of
+`20261222-030221-814ebc0.lvs.json`, the PEX report, and the three new records'
+own tables. Every link target in the diff resolves, and the in-page anchor for
+the unchanged "What the PDK's own runset reports" heading still matches. The
+existing curated-deck statements keep their meaning: the DRC row still says the
+verdict is the curated deck's only and not a medium-voltage signoff. The
+post-layout text reports the RC DUT's one new UVLO-locked corner and the PEX
+report's one newly released corner as measured, with #590 owning them; no
+bound, reproduction command, spec limit or other link target moved. `spec/`
+is untouched; the manifest's item 2, 3, 4, 7 and 11 citations move to the
+regenerated GDS (`sha256:6f68d08e…`) and its records.
+
+The DRC, LVS, ERC, PEX and `klt sim` runs behind the new text were made for
+issue #1205, not for this re-audit; no simulation was run for the re-audit
+itself. The `layout/README.md` row in the reproduction table above moves from
+`8a9c4382...` to `a24b3868...`, matching `sha256sum layout/README.md` at this
+head. The envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
+
+After merging `origin/main` at `44a0d3dc` (which carries the #1196 re-audit
+above and moves the `sim/README.md` row), the table keeps this branch's
+`layout/README.md` row beside main's `sim/README.md` row, `layout/README.md`
+itself being unchanged by the merge, and the envelope was re-attested with
+the CI-pinned klt (`33df0b12`) over the combined inventory.
+
+
+## Re-audit for PR #1297 review (2026-12-22)
+
+The layout reproduction text now cites the three superseding fleet records.
+All six existing envelopes pin repository netlist inputs that match the Git
+blobs at `0af433d9`, including the regenerated resistor DUTs. The records
+correct the submission provenance and the Challenge #5 timing margins. The
+layout text also records the shared drive measurement coverage, the doubled
+resistor width and the separate measured clamp and OUT values on each DUT.
+The item-7 discussion identifies the December and original PEX baselines.
+No simulation was run for this correction. The reproduction table pins the
+updated `layout/README.md`, and the envelope is re-attested with the CI-pinned
+klt (`33df0b12`).
