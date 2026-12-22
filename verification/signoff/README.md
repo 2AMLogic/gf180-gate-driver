@@ -64,10 +64,17 @@ turns `unmet` if they change. What each audit found:
 - **Item 9** (binds to `testbenches.inventory.md`) — every `sim/` experiment
   is listed with its manifest hash and cold-start invocation. `sim/pdk.json`
   pins the PDK *variant*; the *revision* (open_pdks `c6d73a35…`) is recorded
-  per record, not machine-pinned. The report's primary post-layout records
-  state they were taken on a dirty working tree. One invocation (the primary
-  post-layout testbench, one process/temperature point set) was executed; the
-  rest were checked by file existence and `run_corners.py --list`.
+  per record, not machine-pinned. The primary post-layout record the
+  characterization report cites
+  (`sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261123-222300-23c67d0.md`)
+  was taken with every tracked file unmodified and carries no dirty-tree
+  caveat (its "Clean-tree statement", line 146); the superseded 2026-08-26
+  with-UVLO records (`20260826-063405-a7dcce1.md` and
+  `20260826-072640-a7dcce1.md` in the same directory) were each taken
+  against a dirty working tree, as their own provenance lines say (line 5
+  and the git line at 126 in each). One invocation (the primary post-layout
+  testbench, one process/temperature point set) was executed; the rest were
+  checked by file existence and `run_corners.py --list`.
 - **Item 10** (binds to the klt attest inventory `repo-hygiene.attest.json`
   since #511; before that, to `repo-hygiene.inventory.md`, issue #289) — the
   audit

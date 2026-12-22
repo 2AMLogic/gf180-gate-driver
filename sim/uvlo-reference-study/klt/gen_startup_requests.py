@@ -5,7 +5,7 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Twenty requests: the twelve startup stimuli of the plan committed in
+Twenty-three requests: the twelve startup stimuli of the plan committed in
 ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns
@@ -25,12 +25,10 @@ Twenty requests: the twelve startup stimuli of the plan committed in
   the SAME measurements and limits as the MKICK-present dead-init request so
   the committed checks demonstrably detect the known-bad circuit;
 
-plus the four trip requests of the three earlier studies in this directory
-(request-trip.json, request-bandgap-trip.json,
-request-bandgap-pdk-r-trip.json and the mc0 determinism control), emitted by
-harness/klt_uvlo.py's trip() per candidate body rather than hand-copied,
-and the per-device trip budget and its cold-ss mirror diagnostic, built on
-the same trip() request;
+plus nine requests built with harness/klt_uvlo.py's trip(): four candidate
+trip grids (including the enlarged input pair), an mc0 determinism control
+for each PDK-resistor candidate, the #1201 grid at a 200 us ramp edge,
+and the #1214 device-budget and mirror diagnostics on their instrumented deck;
 
 plus the two lockout response-time requests of issue #1202
 (request-bandgap-response.json and request-bandgap-pdk-r-response.json):
@@ -359,12 +357,14 @@ def deadinit_2v0(netlist, **overrides):
     )
 
 
-# The #555 determinism control (README "Controls"): the gate-2 trip grid at
+# The determinism control (README "Controls"): a candidate's trip grid at
 # mismatch_scale 0, four seeds per point that must agree to every printed
-# digit. Its committed envelope was measured on a request that waited 600 s
-# for batch capacity (the reproduce command's `--wait-for-capacity 600`),
-# not the shared default the other three trip requests carry; the request
-# keeps that wait so the committed bytes stay the ones the evidence cites.
+# digit -- the #555 candidate's, and the same control over its
+# enlarged-input-pair variant. The #555 envelope was measured on a request
+# that waited 600 s for batch capacity (the reproduce command's
+# `--wait-for-capacity 600`), not the shared default the plain trip requests
+# carry; the request keeps that wait so the committed bytes stay the ones
+# the evidence cites, and the variant's control is the same request.
 MC0_CAPACITY_WAIT_S = 600
 MC0 = {
     "n": 4, "seed": 20261122, "vary": "mismatch", "seed_scope": "point", "mismatch_scale": 0,
@@ -376,6 +376,17 @@ def trip_mc0(netlist):
     req["batch"]["capacity_wait_s"] = MC0_CAPACITY_WAIT_S
     req["monte_carlo"] = dict(MC0)
     return req
+
+
+# The slow trip grid's edge (issue #1201): the #555 candidate's trip triangle
+# at 200 us per edge, the rate body-startup-ramp-slow.spice climbs at. The
+# committed gate-2 trips were measured on the 20 us harness ramp, which the
+# study shows is not slow enough for the lockout transition it probes; this
+# is the same triangle, DUT and graded windows at a rate ten times slower,
+# so the two envelopes differ in the ramp rate alone. One number: the deck's
+# vsup card states the stimulus, and the request takes its falling search's
+# start and its window from this, through trip()'s ``edge_s``.
+SLOW_TRIP_EDGE_S = 200e-6
 
 
 # The response step's own timing (issue #1202). The rail leaves 6 V at 500 ns
@@ -572,8 +583,8 @@ def _startup_request_name(body):
     ``main()`` passes the completed request's own ``netlist`` -- the field
     that tells klt which deck to run -- here, so a request cannot keep a
     name its deck does not give it. The trip requests are named in
-    ``main()`` instead: two of them share one deck, the mc0 control running
-    the #555 candidate's.
+    ``main()`` instead because each mc0 control shares its candidate's deck
+    and the device-budget and mirror requests share an instrumented deck.
     """
     case = body.removeprefix("body-").removesuffix(".spice")
     return f"request-{case}.json"
@@ -626,12 +637,11 @@ def main():
             process=["tt"], temps=[27.0],
         ),
     ]
-    # The three earlier studies' trip requests (issues #412 / #457 / #555):
-    # the sign-off trip request over each candidate's body, byte-identical
-    # but for the netlist; the mc0 determinism control on the #555 one, which
-    # shares that candidate's deck -- so these four are named here (issue
-    # #1034), not after their decks.
+    # Apply the sign-off trip request to each candidate body (#412, #457,
+    # #555, #1183). Each mc0 control uses its candidate's deck, so the
+    # requests have explicit names. The #1201 deck has a 200 us ramp edge.
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
+    bigpair_trip_deck = "body-bandgap-pdk-r-bigpair-trip.spice"
     budget, mirror = budget_requests()
     trips = {
         "request-bandgap-pdk-r-budget.json": budget,
@@ -640,6 +650,11 @@ def main():
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
         "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
         "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
+        "request-bandgap-pdk-r-bigpair-trip.json": trip(bigpair_trip_deck),
+        "request-bandgap-pdk-r-bigpair-trip-mc0.json": trip_mc0(bigpair_trip_deck),
+        "request-bandgap-pdk-r-trip-slow.json": trip(
+            "body-bandgap-pdk-r-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
+        ),
     }
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.

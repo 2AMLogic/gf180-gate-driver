@@ -1,0 +1,402 @@
+{
+  "schema_version": 3,
+  "netlist": {
+    "path": "sim/gate-driver-logic-rail/klt/absent.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "ac0358a190b4e7349223b0d49eb2e090a5a832275146ff7fa679e878e9ad39eb",
+      "probe": "ok",
+      "reason": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "dec81e9312a81676b7c0872dbb3f1775604dd93c6fb32bb33bd2d24b13999c11",
+    "netlist_closure": [
+      {
+        "path": "sim/gate-driver-logic-rail/klt/absent.spice",
+        "scope": "repo",
+        "sha256": "dec81e9312a81676b7c0872dbb3f1775604dd93c6fb32bb33bd2d24b13999c11"
+      },
+      {
+        "path": "sim/gate-driver-logic-rail/klt/common.spice",
+        "scope": "repo",
+        "sha256": "074e47e8e6a4036c68ced7a1417183a1eb4f04d11ac1d9203be5c305aef333a9"
+      },
+      {
+        "path": "sim/gate-driver-core-drive-with-uvlo/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "path": "design/netlist/gate_driver_core.spice",
+        "scope": "repo",
+        "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+      }
+    ],
+    "netlist_identity": "sha256:2ea2512b9efd2b822afdac21e1f98db82d598b83602679b65531307512b490b2",
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    },
+    "timeout_preflight_warning": "options.timeout_s (120s) looks implausible for a tran analysis with ~2e+04 timepoints (100n step, 0.002 window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 400s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 11,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt/5.000V/27C\",\"drive_end_v\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"in_drv_end_v\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"input_end_v\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"lockout_end_v\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"logic_end_v\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"nca_end_v\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"ncb_end_v\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"out_crossings\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"out_end_v\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"out_peak_at_s\"]/observation",
+      "measurement:[0,\"tt/5.000V/27C\",\"out_peak_v\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"drive_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"in_drv_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"input_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"lockout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"logic_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"nca_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"ncb_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"out_crossings\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"out_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"out_peak_at_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/5.000V/27C\",\"out_peak_v\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.9.2.dev111+g978f7464fae1",
+    "klt_git_commit": "978f7464fae1eb23946929da55afd088736602ae",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@978f7464fae1eb23946929da55afd088736602ae",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:dec81e9312a81676b7c0872dbb3f1775604dd93c6fb32bb33bd2d24b13999c11",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "out_peak_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 5.000006682,
+        "margin": null
+      }
+    },
+    {
+      "name": "out_peak_at_s",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 0.00010003,
+        "margin": null
+      }
+    },
+    {
+      "name": "out_crossings",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 3,
+        "margin": null
+      }
+    },
+    {
+      "name": "out_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 4.9999999925,
+        "margin": null
+      }
+    },
+    {
+      "name": "in_drv_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 4.9999999975,
+        "margin": null
+      }
+    },
+    {
+      "name": "nca_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 1.5710205087,
+        "margin": null
+      }
+    },
+    {
+      "name": "ncb_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 4.9999999837,
+        "margin": null
+      }
+    },
+    {
+      "name": "lockout_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 2.0691684765e-08,
+        "margin": null
+      }
+    },
+    {
+      "name": "logic_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 0.0,
+        "margin": null
+      }
+    },
+    {
+      "name": "drive_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 5.0,
+        "margin": null
+      }
+    },
+    {
+      "name": "input_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/5.000V/27C",
+        "value": 0.0,
+        "margin": null
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/5.000V/27C",
+      "process": "tt",
+      "supply_v": {
+        "vtarget": 5
+      },
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 2.572,
+      "peak_rss_bytes": 63320064,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "out_peak_v",
+          "value": 5.000006682,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_peak_at_s",
+          "value": 0.00010003,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_crossings",
+          "value": 3,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.8095774563418116e-05,
+              1.9074838495018363e-05,
+              7.769280367157951e-05
+            ],
+            "edges": [
+              "rise",
+              "fall",
+              "rise"
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "name": "out_end_v",
+          "value": 4.9999999925,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_drv_end_v",
+          "value": 4.9999999975,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "nca_end_v",
+          "value": 1.5710205087,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ncb_end_v",
+          "value": 4.9999999837,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_end_v",
+          "value": 2.0691684765e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "logic_end_v",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "drive_end_v",
+          "value": 5.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "input_end_v",
+          "value": 0.0,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    }
+  ]
+}

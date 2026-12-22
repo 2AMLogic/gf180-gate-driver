@@ -1,0 +1,94 @@
+* uvlo_bandgap_ref_pdk_r_bigpair.spice -- input-pair sizing experiment
+* (issue #1183): uvlo_bandgap_ref_pdk_r.spice (the PDK-resistor Vbe/dVbe
+* candidate whose local-mismatch campaign decision record 0025 records as
+* failing) with the loop amplifier's matched input pair enlarged.
+*
+* Study netlist only; nothing in design/ is modified. This file is
+* uvlo_bandgap_ref_pdk_r.spice with TWO device lines changed -- XMAMP1 and
+* XMAMP2, L=2u W=10u -> L=10u W=50u -- and nothing else: every other MOS,
+* BJT, MIM-cap and resistor line, and every node, is copied unchanged, so
+* W/L of the pair (5), the reference resistor ratios (Rsa/Rp, R1/R2) and
+* every other matched pair in the cell are the baseline's.
+*
+* Why 50u x 10u. gf180mcuD's fets_mm section gives each nfet_06v0 a
+* threshold-only local mismatch (par_k = 0) of
+*   sigma(vth) = 0.7071 * par_vth / sqrt((l - par_l) * (w - par_w)),
+*   par_vth = 11.55 mV*um, par_l = 0.4 um, par_w = -0.5 um.
+* At 10u x 2u that is 1.992 mV per device, 2.818 mV for the pair's
+* difference; at 50u x 10u it is 0.371 mV per device, 0.525 mV for the
+* pair -- a 5.37x reduction of the pair's own modelled offset sigma, the
+* same ratio record 0025's sizing guide asks of the whole input-referred
+* offset (about 15 mV -> 2.8 mV). Drawn gate area per device goes from
+* 20 um^2 to 500 um^2 (25x); the pair adds 960 um^2 of gate. 50u x 10u is
+* inside the nfet_06v0.0 model bin (l 0.7-50 um, w 0.3-100 um).
+*
+* The baseline header's device, geometry and tempco notes apply unchanged
+* and are not repeated here; see uvlo_bandgap_ref_pdk_r.spice.
+*.subckt uvlo VDD_DRV OUT GND_DRV  (kept FLAT like design/netlist/uvlo.spice so the testbench can probe v(lockout))
+*
+* ---- Vbe/dVbe reference core ------------------------------------------------
+XMP1 nvref nfb VDD_DRV VDD_DRV pfet_06v0 L=2u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMP2 nvb nfb VDD_DRV VDD_DRV pfet_06v0 L=2u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMP3 nib nfb VDD_DRV VDD_DRV pfet_06v0 L=2u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XRsa nvref ne1 GND_DRV ppolyf_u r_length=745.433u r_width=1u
+XQ1 GND_DRV GND_DRV ne1 pnp_05p00x05p00 m=1
+XRsb nvb nrp GND_DRV ppolyf_u r_length=745.433u r_width=1u
+XRp nrp ne2 GND_DRV ppolyf_u r_length=72.880u r_width=1u
+XQ2 GND_DRV GND_DRV ne2 pnp_05p00x05p00 m=8
+XMNIB nib nib GND_DRV GND_DRV nfet_06v0 L=2u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+*
+* ---- loop amplifier (nfet_06v0 input pair, pfet_06v0 mirror load) -----------
+* MAMP1's gate is nvb and MAMP2's gate is nvref: nvb rising pulls nd1 down, the
+* pfet load mirror pushes nfb up, and the mirror current falls. Negative loop.
+XMAMP1 nd1 nvb nats GND_DRV nfet_06v0 L=10u W=50u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMAMP2 nfb nvref nats GND_DRV nfet_06v0 L=10u W=50u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMALP1 nd1 nd1 VDD_DRV VDD_DRV pfet_06v0 L=2u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMALP2 nfb nd1 VDD_DRV VDD_DRV pfet_06v0 L=2u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMATAIL nats nib GND_DRV GND_DRV nfet_06v0 L=2u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XCC VDD_DRV nfb cap_mim_2f0_m4m5_noshield c_width=40u c_length=40u m=1
+*
+* ---- startup (breaks the degenerate zero-current state) ---------------------
+XRdet VDD_DRV ndet GND_DRV ppolyf_u_2k_6p0 r_length=9580.433u r_width=1u
+XMSENSE ndet nvref GND_DRV GND_DRV nfet_06v0 L=2u W=10u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMKICK nfb ndet GND_DRV GND_DRV nfet_06v0 L=2u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+*
+* ---- divider + hysteresis (re-valued for Vref = 1.25 V, gain 0.33) ---------
+XR1 VDD_DRV ndiv GND_DRV ppolyf_u r_length=2603.091u r_width=1u
+XR2 ndiv GND_DRV GND_DRV ppolyf_u r_length=1220.017u r_width=1u
+XRfb uvlo_ok ndiv GND_DRV ppolyf_u_2k_6p0 r_length=23951.412u r_width=1u
+*
+* ---- comparator / buffer / pulldown: copied from design/netlist/uvlo.spice --
+* (MTAIL's gate is nib, the core bias node, instead of the deleted nref; MINN's
+*  gate is nvref, the Vbe/dVbe reference, instead of the deleted nref.)
+XMTAIL ntail nib GND_DRV GND_DRV nfet_06v0 L=0.7u W=20u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMINP ncompp ndiv ntail GND_DRV nfet_06v0 L=0.7u W=15u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMINN ncompn nvref ntail GND_DRV nfet_06v0 L=0.7u W=15u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMLOADP ncompp ncompp VDD_DRV VDD_DRV pfet_06v0 L=0.55u W=15u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMLOADN ncompn ncompp VDD_DRV VDD_DRV pfet_06v0 L=0.55u W=15u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMPINV1 lockout ncompn VDD_DRV VDD_DRV pfet_06v0 L=0.55u W=10u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMNINV1 lockout ncompn GND_DRV GND_DRV nfet_06v0 L=0.7u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMPINV2 uvlo_ok lockout VDD_DRV VDD_DRV pfet_06v0 L=0.55u W=20u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMNINV2 uvlo_ok lockout GND_DRV GND_DRV nfet_06v0 L=0.7u W=10u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMPD OUT lockout GND_DRV GND_DRV nfet_06v0 L=0.7u W=10u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=800
+**.ends

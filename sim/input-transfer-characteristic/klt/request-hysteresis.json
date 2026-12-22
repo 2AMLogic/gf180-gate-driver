@@ -1,0 +1,387 @@
+{
+  "netlist": "body-hysteresis.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "res_ff",
+          "bjt_ff",
+          "diode_ff",
+          "moscap_ff",
+          "mimcap_ff"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "res_ss",
+          "bjt_ss",
+          "diode_ss",
+          "moscap_ss",
+          "mimcap_ss"
+        ]
+      },
+      {
+        "name": "fs",
+        "sections": [
+          "fs",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      -40.0,
+      27.0,
+      125.0
+    ],
+    "supply_v": {
+      "vsup_logic": [
+        3.3
+      ],
+      "vsup_drv": [
+        5.0
+      ]
+    }
+  },
+  "batch": {
+    "runner_version_check": "warn",
+    "capacity_wait_s": 1800
+  },
+  "analysis_steps": [
+    {
+      "name": "ramp10us",
+      "analysis": {
+        "kind": "tran",
+        "args": "10n 22u"
+      },
+      "alter": {
+        "vpls": {
+          "pwl": [
+            0,
+            0,
+            1e-05,
+            1,
+            1.1e-05,
+            1,
+            2.1e-05,
+            0
+          ]
+        }
+      },
+      "measurements": [
+        {
+          "name": "indrv_r",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_r FIND v(in_n) WHEN v(indrv_n)=0.5 RISE=1"
+        },
+        {
+          "name": "indrv_f",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_f FIND v(in_n) WHEN v(indrv_n)=0.5 FALL=1"
+        },
+        {
+          "name": "out_r",
+          "unit": "V/V",
+          "spice": ".meas tran out_r FIND v(in_n) WHEN v(out_n)=0.5 RISE=1",
+          "on_unreached": "null"
+        },
+        {
+          "name": "out_f",
+          "unit": "V/V",
+          "spice": ".meas tran out_f FIND v(in_n) WHEN v(out_n)=0.5 FALL=1",
+          "on_unreached": "null"
+        },
+        {
+          "name": "indrv_hi",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_hi FIND v(indrv_n) AT=10.5u"
+        },
+        {
+          "name": "indrv_lo",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_lo FIND v(indrv_n) AT=21.99u"
+        },
+        {
+          "name": "lockout",
+          "unit": "V",
+          "spice": ".meas tran lockout FIND v(x3.lockout) AT=10.5u"
+        },
+        {
+          "name": "vlogic",
+          "unit": "V",
+          "spice": ".meas tran vlogic FIND v(VDD_LOGIC) AT=10.5u"
+        }
+      ]
+    },
+    {
+      "name": "ramp100us",
+      "analysis": {
+        "kind": "tran",
+        "args": "100n 220u"
+      },
+      "alter": {
+        "vpls": {
+          "pwl": [
+            0,
+            0,
+            0.0001,
+            1,
+            0.00011,
+            1,
+            0.00021,
+            0
+          ]
+        }
+      },
+      "measurements": [
+        {
+          "name": "indrv_r",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_r FIND v(in_n) WHEN v(indrv_n)=0.5 RISE=1"
+        },
+        {
+          "name": "indrv_f",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_f FIND v(in_n) WHEN v(indrv_n)=0.5 FALL=1"
+        },
+        {
+          "name": "out_r",
+          "unit": "V/V",
+          "spice": ".meas tran out_r FIND v(in_n) WHEN v(out_n)=0.5 RISE=1",
+          "on_unreached": "null"
+        },
+        {
+          "name": "out_f",
+          "unit": "V/V",
+          "spice": ".meas tran out_f FIND v(in_n) WHEN v(out_n)=0.5 FALL=1",
+          "on_unreached": "null"
+        },
+        {
+          "name": "indrv_hi",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_hi FIND v(indrv_n) AT=105u"
+        },
+        {
+          "name": "indrv_lo",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_lo FIND v(indrv_n) AT=219.9u"
+        },
+        {
+          "name": "lockout",
+          "unit": "V",
+          "spice": ".meas tran lockout FIND v(x3.lockout) AT=105u"
+        },
+        {
+          "name": "vlogic",
+          "unit": "V",
+          "spice": ".meas tran vlogic FIND v(VDD_LOGIC) AT=105u"
+        }
+      ]
+    },
+    {
+      "name": "ramp1ms",
+      "analysis": {
+        "kind": "tran",
+        "args": "1u 2.2m"
+      },
+      "alter": {
+        "vpls": {
+          "pwl": [
+            0,
+            0,
+            0.001,
+            1,
+            0.0011,
+            1,
+            0.0021,
+            0
+          ]
+        }
+      },
+      "measurements": [
+        {
+          "name": "indrv_r",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_r FIND v(in_n) WHEN v(indrv_n)=0.5 RISE=1"
+        },
+        {
+          "name": "indrv_f",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_f FIND v(in_n) WHEN v(indrv_n)=0.5 FALL=1"
+        },
+        {
+          "name": "out_r",
+          "unit": "V/V",
+          "spice": ".meas tran out_r FIND v(in_n) WHEN v(out_n)=0.5 RISE=1",
+          "on_unreached": "null"
+        },
+        {
+          "name": "out_f",
+          "unit": "V/V",
+          "spice": ".meas tran out_f FIND v(in_n) WHEN v(out_n)=0.5 FALL=1",
+          "on_unreached": "null"
+        },
+        {
+          "name": "indrv_hi",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_hi FIND v(indrv_n) AT=1.05m"
+        },
+        {
+          "name": "indrv_lo",
+          "unit": "V/V",
+          "spice": ".meas tran indrv_lo FIND v(indrv_n) AT=2.199m"
+        },
+        {
+          "name": "lockout",
+          "unit": "V",
+          "spice": ".meas tran lockout FIND v(x3.lockout) AT=1.05m"
+        },
+        {
+          "name": "vlogic",
+          "unit": "V",
+          "spice": ".meas tran vlogic FIND v(VDD_LOGIC) AT=1.05m"
+        }
+      ]
+    }
+  ],
+  "measurements": [
+    {
+      "name": "ramp10us_indrv_rise_v",
+      "unit": "V",
+      "expr": "ramp10us.indrv_r * ramp10us.vlogic"
+    },
+    {
+      "name": "ramp10us_indrv_fall_v",
+      "unit": "V",
+      "expr": "ramp10us.indrv_f * ramp10us.vlogic"
+    },
+    {
+      "name": "ramp10us_indrv_width_v",
+      "unit": "V",
+      "expr": "(ramp10us.indrv_r - ramp10us.indrv_f) * ramp10us.vlogic"
+    },
+    {
+      "name": "ramp10us_out_rise_v",
+      "unit": "V",
+      "expr": "ramp10us.out_r * ramp10us.vlogic"
+    },
+    {
+      "name": "ramp10us_out_fall_v",
+      "unit": "V",
+      "expr": "ramp10us.out_f * ramp10us.vlogic"
+    },
+    {
+      "name": "ramp10us_out_width_v",
+      "unit": "V",
+      "expr": "(ramp10us.out_r - ramp10us.out_f) * ramp10us.vlogic"
+    },
+    {
+      "name": "ramp100us_indrv_rise_v",
+      "unit": "V",
+      "expr": "ramp100us.indrv_r * ramp100us.vlogic"
+    },
+    {
+      "name": "ramp100us_indrv_fall_v",
+      "unit": "V",
+      "expr": "ramp100us.indrv_f * ramp100us.vlogic"
+    },
+    {
+      "name": "ramp100us_indrv_width_v",
+      "unit": "V",
+      "expr": "(ramp100us.indrv_r - ramp100us.indrv_f) * ramp100us.vlogic"
+    },
+    {
+      "name": "ramp100us_out_rise_v",
+      "unit": "V",
+      "expr": "ramp100us.out_r * ramp100us.vlogic"
+    },
+    {
+      "name": "ramp100us_out_fall_v",
+      "unit": "V",
+      "expr": "ramp100us.out_f * ramp100us.vlogic"
+    },
+    {
+      "name": "ramp100us_out_width_v",
+      "unit": "V",
+      "expr": "(ramp100us.out_r - ramp100us.out_f) * ramp100us.vlogic"
+    },
+    {
+      "name": "ramp1ms_indrv_rise_v",
+      "unit": "V",
+      "expr": "ramp1ms.indrv_r * ramp1ms.vlogic"
+    },
+    {
+      "name": "ramp1ms_indrv_fall_v",
+      "unit": "V",
+      "expr": "ramp1ms.indrv_f * ramp1ms.vlogic"
+    },
+    {
+      "name": "ramp1ms_indrv_width_v",
+      "unit": "V",
+      "expr": "(ramp1ms.indrv_r - ramp1ms.indrv_f) * ramp1ms.vlogic",
+      "limits": {
+        "min": 0.33
+      }
+    },
+    {
+      "name": "ramp1ms_out_rise_v",
+      "unit": "V",
+      "expr": "ramp1ms.out_r * ramp1ms.vlogic"
+    },
+    {
+      "name": "ramp1ms_out_fall_v",
+      "unit": "V",
+      "expr": "ramp1ms.out_f * ramp1ms.vlogic"
+    },
+    {
+      "name": "ramp1ms_out_width_v",
+      "unit": "V",
+      "expr": "(ramp1ms.out_r - ramp1ms.out_f) * ramp1ms.vlogic",
+      "limits": {
+        "min": 0.33
+      }
+    }
+  ],
+  "options": {
+    "timeout_s": 3000,
+    "keep_artifacts": false,
+    "ngspice_init": [
+      "set measureprec=10",
+      "set numdgt=10"
+    ]
+  }
+}
