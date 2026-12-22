@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""The UVLO generators, decks and records read one definition.
+"""The UVLO request generators read one definition.
 
     python3 sim/test_gen_requests_uvlo.py    # or: python3 -m unittest ...
 
 The per-area sibling of ``sim/test_gen_requests.py`` (issue #1266), which
 holds the byte comparison every generator is held to. The byte comparison
 cannot see a value typed twice within one path move in one place and not the
-other, so the classes here read those parities off the committed requests,
-decks and records instead: the standalone runner
-(``uvlo-trip-verification/run_uvlo_trip.py``) and the record it renders, the
-KLT trip generator beside it, the reference study's trip and response
-requests, and the guaranteed-off probe -- each held to the grading limits,
-levels, sweep axes and transient arguments of the harness module it shares
-with the others. An edit goes into a sandbox input and the requests, decks or
-record are read back; a check reads what a path writes or renders, never how
-its source imports or spells a constant (the operator's ruling, #796). Each
+other, so the classes here read those parities off the committed and
+generated requests instead: the sign-off trip generator
+(``uvlo-trip-verification/klt/gen_requests.py``), the reference study's trip
+and response requests, and the guaranteed-off probe -- each held to the
+grading limits, levels, sweep axes and transient arguments of the harness
+module it shares with the others. An edit goes into a sandbox input and the
+requests are read back; a check reads what a path writes, never how its
+source imports or spells a constant (the operator's ruling, #796). Each
 class's docstring carries its own rationale.
+
+The standalone runner the sign-off requests once restated
+(``uvlo-trip-verification/run_uvlo_trip.py``) was retired by issue #1284.
+The classes that held its decks, extractors and record rendering to the same
+harness modules went with it; the record it produced stays as committed
+evidence, and the requests are now the one way to reproduce its rows.
 
 Standard-library ``unittest`` only, PDK-free and klt-free, like the byte
 comparison; the sandbox, loader and regression helpers are
@@ -24,14 +29,10 @@ comparison; the sandbox, loader and regression helpers are
 
 from __future__ import annotations
 
-import datetime
 import importlib.util
 import json
-import os
 import pathlib
 import re
-import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -56,9 +57,7 @@ from gen_requests_testlib import (  # noqa: E402
     LMOS_CAMPAIGN_LENGTHS,
     STARTUP_KLT,
     UVLO_KLT,
-    UVLO_RECORDS,
     _at_suffix,
-    _committed_uvlo_dut,
     _json_number,
     _load_guaranteed_off_generator,
     _load_harness_corners,
@@ -66,7 +65,6 @@ from gen_requests_testlib import (  # noqa: E402
     _load_harness_uvlo_levels,
     _load_harness_uvlo_limits,
     _load_harness_uvlo_transient,
-    _load_run_uvlo_trip,
     _load_startup_generator,
     _load_uvlo_trip_generator,
     _mirror_generators,
@@ -76,7 +74,6 @@ from gen_requests_testlib import (  # noqa: E402
     _run_in_sandbox,
     _stage_generator,
     _tracked_campaigns,
-    _tracked_files,
     _tracked_requests,
     _twins,
     _written_requests,
@@ -123,30 +120,38 @@ STUDY_SLOW_TRIP_REQUESTS = frozenset(
 )
 
 
-class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
-    """The UVLO requests still score what ``run_uvlo_trip.py`` scores.
+class UvloCommittedRequestsCarryTheSharedTargets(unittest.TestCase):
+    """The committed UVLO requests grade against the shared modules' figures.
 
-    ``uvlo-trip-verification/klt/gen_requests.py``'s bounds are the ones
-    ``../run_uvlo_trip.py`` grades against. Both import the three scored
-    bounds from ``harness/uvlo_limits.py`` rather than each re-typing them
-    (``klt`` wants plain numbers in ``limits`` and in the ``.meas`` strings,
-    which is why the generator derives its ``{"min", "max"}`` dicts from the
-    shared tuples rather than serializing them). This class is the byte-side
-    half of the check -- read off the committed requests, which are what the
+    ``uvlo-trip-verification/klt/gen_requests.py``'s bounds are the three
+    scored ones of ``harness/uvlo_limits.py`` (``klt`` wants plain numbers in
+    ``limits`` and in the ``.meas`` strings, which is why the shared builder
+    derives its ``{"min", "max"}`` dicts from the shared tuples rather than
+    serializing them), its two measurement levels are
+    ``harness/uvlo_levels.py``'s and its temperature axis is
+    ``harness/corners.py``'s default. This class is the byte-side half of
+    the check -- read off the committed requests, which are what the
     sign-off grader actually sees -- while
     ``UvloGradingLimitsHaveOneDefinition`` follows an edit to the shared
-    module through the runner's verdicts and both generators' limits.
+    module through both generators' limits.
 
     ``uvlo-reference-study/klt/gen_startup_requests.py`` grades the DR-0024
     startup grid against the same ratified falling-trip floor, lockout level
     and OUT-low proxy; it imports them from the harness modules the trip
     request is built from rather than re-typing them, and its ramp and hold
     requests are read here the same way.
+
+    Until issue #1284 the comparison was against the constants of the
+    standalone runner these requests restated (``run_uvlo_trip.py``, since
+    retired), which bound the same three modules; the requests are now read
+    against the modules themselves.
     """
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
+        cls.limits = _load_harness_uvlo_limits()
+        cls.levels = _load_harness_uvlo_levels()
+        cls.temps = list(_load_harness_corners().DEFAULT_TEMPERATURES_C)
         cls.trip = json.loads((UVLO_KLT / "request-trip.json").read_text())
         cls.response = json.loads((UVLO_KLT / "request-response.json").read_text())
         cls.startup_ramp = json.loads(
@@ -163,9 +168,9 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
                 return meas
         raise AssertionError(f"no measurement named {name!r}")
 
-    def test_trip_limits_match_run_uvlo_trip_ranges(self) -> None:
-        falling_lo, falling_hi = self.script.FALLING_RANGE
-        rising_lo, rising_hi = self.script.RISING_RANGE
+    def test_trip_limits_are_the_shared_ranges(self) -> None:
+        falling_lo, falling_hi = self.limits.FALLING_RANGE
+        rising_lo, rising_hi = self.limits.RISING_RANGE
         self.assertEqual(
             self._measurement(self.trip, "falling_trip_v")["limits"],
             {"min": falling_lo, "max": falling_hi},
@@ -178,43 +183,44 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
         # so the request must keep reporting it ungraded.
         self.assertNotIn("limits", self._measurement(self.trip, "hysteresis_v"))
 
-    def test_response_limit_matches_run_uvlo_trip_max(self) -> None:
+    def test_response_limit_is_the_shared_max(self) -> None:
         self.assertEqual(
             self._measurement(self.response, "response_s")["limits"],
-            {"max": self.script.RESPONSE_MAX_S},
+            {"max": self.limits.RESPONSE_MAX_S},
         )
 
-    def test_measurement_thresholds_match_run_uvlo_trip(self) -> None:
+    def test_measurement_thresholds_are_the_shared_levels(self) -> None:
         """The levels baked into the ``.meas`` strings, not just the bounds."""
-        lockout = f"v(lockout)={self.script.LOCKOUT_LEVEL_V:g}"
+        lockout = f"v(lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
         for name in ("falling_trip_v", "rising_trip_v"):
             self.assertIn(lockout, self._measurement(self.trip, name)["spice"])
 
         response = self._measurement(self.response, "response_s")["spice"]
         # Timed from the ratified typical falling trip to the shared OUT-low
-        # proxy -- see the generator's module docstring for the ~1 ns difference
-        # from the harness, which times from each corner's own measured trip.
-        self.assertIn(f"VAL={self.script.FALLING_TYP:g} FALL=1", response)
-        self.assertIn(f"VAL={self.script.OUT_LOW_V:g} FALL=1", response)
+        # proxy -- see ``harness/klt_uvlo.py``'s ``RESPONSE_TRIG_V`` for the
+        # ~1 ns difference from the harness record, which timed from each
+        # corner's own measured trip.
+        self.assertIn(f"VAL={self.limits.FALLING_TYP:g} FALL=1", response)
+        self.assertIn(f"VAL={self.levels.OUT_LOW_V:g} FALL=1", response)
 
-    def test_temperature_axis_matches_run_uvlo_trip(self) -> None:
+    def test_temperature_axis_is_the_harness_default(self) -> None:
         for request in (self.trip, self.response):
-            self.assertEqual(request["corners"]["temperature_c"], self.script.TEMPS)
+            self.assertEqual(request["corners"]["temperature_c"], self.temps)
 
-    def test_startup_ramp_and_hold_restate_run_uvlo_trip(self) -> None:
+    def test_startup_ramp_and_hold_carry_the_shared_targets(self) -> None:
         """The DR-0024 startup grid grades against the same ratified numbers.
 
         Read off a slow ramp (release crossing graded against the falling-trip
         window floor, its WHEN thresholds at the lockout level) and a stuck
         2.0 V rail (asserted state graded against the lockout level and the
         OUT-low proxy): gen_startup_requests.py's release floor, lockout
-        level, OUT-low proxy and temperature axis are the ones
-        run_uvlo_trip.py scores with.
+        level, OUT-low proxy and temperature axis are the ones the sign-off
+        trip and response requests are graded with.
         """
-        lockout = f"v(lockout)={self.script.LOCKOUT_LEVEL_V:g}"
+        lockout = f"v(lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
         self.assertEqual(
             self._measurement(self.startup_ramp, "release_v")["limits"],
-            {"min": self.script.FALLING_RANGE[0]},
+            {"min": self.limits.FALLING_RANGE[0]},
         )
         for name in ("release_v", "assert_v"):
             self.assertIn(
@@ -222,44 +228,37 @@ class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
             )
         self.assertEqual(
             self._measurement(self.startup_hold, "lockout_min")["limits"],
-            {"min": self.script.LOCKOUT_LEVEL_V},
+            {"min": self.levels.LOCKOUT_LEVEL_V},
         )
         self.assertEqual(
             self._measurement(self.startup_hold, "out_max")["limits"],
-            {"max": self.script.OUT_LOW_V},
+            {"max": self.levels.OUT_LOW_V},
         )
         for request in (self.startup_ramp, self.startup_hold):
-            self.assertEqual(
-                request["corners"]["temperature_c"], self.script.TEMPS
-            )
+            self.assertEqual(request["corners"]["temperature_c"], self.temps)
 
 
 class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
-    """The runner's verdicts and both generators' limits read one definition.
+    """Both generators' limits read one definition.
 
-    ``run_uvlo_trip.py`` and ``klt/gen_requests.py`` both import
+    ``harness/klt_uvlo.py`` -- the trip and response builders both UVLO
+    generators bind -- and the reference study's release floor read
     ``harness/uvlo_limits.py``. A literal copy of DR-0001's scored bounds in
-    each would agree only because ``UvloRequestsRestateTheHarnessScript``
-    compared the committed request bytes with the runner's constants -- a
-    check that fires after the two sources have already diverged. That class
-    stays as the byte-side half; this one holds every use site to
-    the shared module from what it grades: the standalone runner's three
-    per-corner verdicts, the trip limits both generators' requests carry
+    a generator would agree with the shared module only because
+    ``UvloCommittedRequestsCarryTheSharedTargets`` compares the committed
+    request bytes with the shared constants -- a check that fires after the
+    two sources have already diverged. That class stays as the byte-side
+    half; this one holds every use site to the shared module from what it
+    grades: the trip limits both generators' requests carry
     (``harness/klt_uvlo.py``'s, the shared trip builder both bind), the
     response maximum the sign-off request and the study's candidate
     response requests carry (the shared response builder's) and the
     reference study's release floor.
 
-    The one behavioural test edits the shared limits and reads the verdicts
-    and the requests back -- the committed limits read off the same use
-    sites first, so the ratified figures stay held -- and is the one check
-    that can tell a limit *read* off the harness from a stale copy that agrees
-    with it today.
-
-    ``test_the_response_deck_target_follows_the_shared_limit`` makes the same
-    edit and reads the rendered deck's ``<500ns`` target back: the deck
-    comment reads the shared limit, so a ratified change moves the record's
-    target paragraph and the deck statement together.
+    The one behavioural test edits the shared limits and reads the requests
+    back -- the committed limits read off the same use sites first, so the
+    ratified figures stay held -- and is the one check that can tell a limit
+    *read* off the harness from a stale copy that agrees with it today.
     """
 
     # The generated JSON must reflect a change to both ends of each trip window
@@ -269,38 +268,11 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
         "RISING_RANGE": (4.0, 4.3),
         "RESPONSE_MAX_S": 100e-9,
     }
-    # One synthetic corner: inside all three committed windows -- the figures
-    # ``UvloRecordStatesThisRunsVerdict`` renders -- so it passes as committed
-    # and fails on whichever limit is edited.
-    RESULT = {
-        "hysteresis": {"falling_v": 3.6, "rising_v": 3.9, "hysteresis_v": 0.3},
-        "response": {"response_s": 150e-9, "note": ""},
-    }
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.limits = _load_harness_uvlo_limits()
         cls.uvlo = _load_harness_klt_uvlo()
-        cls.script = _load_run_uvlo_trip()
-
-    def _verdicts(self, script) -> dict:
-        """``build_record``'s per-metric verdict on the synthetic corner.
-
-        The record needs a result at every corner of the runner's grid, so
-        the same one stands at each; one corner's verdicts are read.
-        """
-        results = {
-            (section, temp): self.RESULT
-            for section in script.SECTIONS
-            for temp in script.TEMPS
-        }
-        _, verdicts = script.build_record(
-            "20260102-030405-abcdef0",
-            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
-            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
-            "ngspice-47 : fake",
-            results,
-        )
-        return verdicts[(script.SECTIONS[0], script.TEMPS[0])]
 
     def _assert_written_limits(self, limits) -> None:
         """Read the graded limits from the files each generator's main writes."""
@@ -340,36 +312,7 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
                         }
                         self.assertEqual(actual, expected)
 
-    def test_shared_limits_move_the_verdicts_and_the_requests(self) -> None:
-        passing = {
-            "falling": "PASS",
-            "rising": "PASS",
-            "response": "PASS",
-            "overall": "PASS",
-        }
-        self.assertEqual(self._verdicts(self.script), passing)
-
-        # Move one endpoint at a time past the reading. In each maximum case
-        # the committed minimum still admits the reading.
-        falling_min, falling_max = self.limits.FALLING_RANGE
-        rising_min, rising_max = self.limits.RISING_RANGE
-        cases = (
-            ("FALLING_RANGE", "falling", "min", (3.7, falling_max)),
-            ("FALLING_RANGE", "falling", "max", (falling_min, 3.5)),
-            ("RISING_RANGE", "rising", "min", (4.0, rising_max)),
-            ("RISING_RANGE", "rising", "max", (rising_min, 3.8)),
-            ("RESPONSE_MAX_S", "response", "max", self.PATCHED["RESPONSE_MAX_S"]),
-        )
-        for name, metric, bound, value in cases:
-            with self.subTest(verdict=metric, bound=bound):
-                with mock.patch.object(self.limits, name, value):
-                    moved = self._verdicts(_load_run_uvlo_trip())
-                self.assertEqual(
-                    moved,
-                    {**passing, metric: "FAIL", "overall": "FAIL"},
-                    f"editing {name} to {value!r} should fail only the {metric} verdict",
-                )
-
+    def test_shared_limits_move_the_requests(self) -> None:
         with self.subTest(limits="committed"):
             self._assert_written_limits(self.limits)
         patched = SimpleNamespace(**self.PATCHED)
@@ -389,136 +332,19 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             with self.subTest(limits="patched"):
                 self._assert_written_limits(patched)
 
-    def test_the_response_deck_target_follows_the_shared_limit(self) -> None:
-        """The target ``_response_deck``'s comment states is ``RESPONSE_MAX_S``.
+class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
+    """The KLT response trigger reads the shared ``FALLING_TYP``.
 
-        The comment is rendered from the shared limit the way the record's
-        target paragraph renders it, in nanoseconds. Checked by output, as
-        the verdicts above are: the limit is changed on the shared module,
-        the runner is re-loaded on top of it and the response deck rendered
-        again -- the target comment moves, and nothing else in the deck does.
-        The default deck's bytes are ``UvloStimulusWaveformsHaveOneDefinition``'s
-        to pin.
-        """
-        committed = self.script._response_deck(_committed_uvlo_dut())
-        patched = self.PATCHED["RESPONSE_MAX_S"]
-
-        def target(limit: float) -> str:
-            return (
-                f"* record 0001 Decision 5's <{limit * 1e9:g}ns response-time "
-                "target.\n"
-            )
-
-        old, new = target(self.limits.RESPONSE_MAX_S), target(patched)
-        self.assertNotEqual(new, old)
-        self.assertEqual(committed.count(old), 1, old)
-        with mock.patch.object(self.limits, "RESPONSE_MAX_S", patched):
-            rendered = _load_run_uvlo_trip()._response_deck(_committed_uvlo_dut())
-        self.assertEqual(
-            rendered,
-            committed.replace(old, new),
-            f"editing RESPONSE_MAX_S to {patched!r} did not move the response "
-            f"deck's target comment to {new!r}, and nothing else",
-        )
-
-
-class SyntheticUvloRecord(unittest.TestCase):
-    """The shared fixture of the classes that render the standalone UVLO record.
-
-    ``_render`` is ``build_record`` over ``script``'s whole grid of passing
-    synthetic corners (3.6 V falling / 3.9 V rising / 0.3 V hysteresis /
-    150 ns), ``rising_v_by_corner`` replacing the rising voltage at the
-    corners it names; ``_targets_paragraph`` reads the DR-0001 Decision 4/5
-    targets back off the rendered body, the copy a reader sees, and
-    requires them exactly once. The record tests read the paragraph off the
-    record ``build_record`` renders, never the runner's private renderer: a
-    dropped line that inserts the paragraph into ``build_record``'s results
-    section must fail them. ``_sites`` renders the hysteresis deck, the
-    response deck and the record over the committed DUT -- the three places
-    that state a setting both decks and the record share. A fixture, not a
-    test: no ``test_*`` method is defined here.
-    """
-
-    RECORD_ID = "20260102-030405-abcdef0"
-    TARGETS_PREFIX = "Decision record 0001 Decision 4:"
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
-
-    def _render(
-        self, rising_v_by_corner: dict | None = None, script=None
-    ) -> tuple[str, dict]:
-        """``build_record``'s ``(body, verdicts)``; ``script`` is the runner to render."""
-        s = self.script if script is None else script
-        results = {}
-        for section in s.SECTIONS:
-            for temp in s.TEMPS:
-                results[(section, temp)] = {
-                    "hysteresis": {
-                        "falling_v": 3.6,
-                        "rising_v": (rising_v_by_corner or {}).get((section, temp), 3.9),
-                        "hysteresis_v": 0.3,
-                    },
-                    "response": {"response_s": 150e-9, "note": ""},
-                }
-        return s.build_record(
-            self.RECORD_ID,
-            datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
-            SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD"),
-            "ngspice-47 : fake",
-            results,
-        )
-
-    def _targets_paragraph(self, body: str) -> str:
-        """The DR-0001 Decision 4/5 target paragraph a record body carries once."""
-        lines = body.split("\n")
-        starts = [
-            index for index, line in enumerate(lines) if line.startswith(self.TARGETS_PREFIX)
-        ]
-        self.assertEqual(
-            len(starts),
-            1,
-            f"expected exactly one DR-0001 target paragraph, found {len(starts)} "
-            f"lines starting {self.TARGETS_PREFIX!r}",
-        )
-        start = starts[0]
-        end = start + 1
-        while end < len(lines) and lines[end].strip(" \t"):
-            end += 1
-        return "\n".join(lines[start:end])
-
-    def _sites(self, script=None) -> dict[str, str]:
-        """The hysteresis deck, the response deck and the record ``script`` renders."""
-        s = self.script if script is None else script
-        body, _ = self._render(script=s)
-        dut = _committed_uvlo_dut()
-        return {
-            "hysteresis deck": s._hysteresis_deck(dut),
-            "response deck": s._response_deck(dut),
-            "record": body,
-        }
-
-
-class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
-    """The runner prose and KLT response trigger read one ``FALLING_TYP``.
-
-    ``run_uvlo_trip.py``'s ``DR0001_TARGETS_PROSE`` and
     ``harness/klt_uvlo.py``'s ``RESPONSE_TRIG_V`` for the response requests'
-    ``.meas`` trigger both read ``FALLING_TYP`` from
+    ``.meas`` trigger reads ``FALLING_TYP`` from
     ``harness/uvlo_limits.py``: the ratified DR-0001 Decision 4 typical
-    falling trip has one definition, while the documented
-    response-extraction distinction stays -- the standalone runner times
-    from each corner's own measured falling trip, and KLT times from the
-    fixed typical value.
+    falling trip has one definition, and every response request times from
+    that fixed typical value.
 
     Verified by output rather than source shape: editing
     ``harness/uvlo_limits.py``'s ``FALLING_TYP`` from 3.6 V to 3.7 V moves
-    the runner's target paragraph -- read off the record
-    ``SyntheticUvloRecord`` renders under the edit -- and
     ``request-response.json``'s one ``.meas`` trigger clause alone, the
-    committed phrase and the committed trigger each required exactly once,
-    while the runner's ``extract_response`` and the other three UVLO
+    committed trigger required exactly once, while the other three UVLO
     requests keep their committed results. The sandbox run and its
     comparison are ``_regenerate_under_edit``'s; what the test reads back
     off the response document stays its own.
@@ -545,37 +371,7 @@ class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
 
     @classmethod
     def setUpClass(cls) -> None:
-        super().setUpClass()
         cls.limits = _load_harness_uvlo_limits()
-        cls.levels = _load_harness_uvlo_levels()
-
-    def test_editing_shared_falling_typ_moves_runner_prose_not_extraction(self) -> None:
-        typ = self.limits.FALLING_TYP
-        body, _ = self._render()
-        committed_prose = self._targets_paragraph(body)
-        old_clause = f"falling typ {typ:g}V"
-        new_clause = f"falling typ {self.PATCHED:g}V"
-        self.assertEqual(committed_prose.count(old_clause), 1)
-
-        resp_log = UvloMeasurementLevelsHaveOneDefinition._response_log()
-        corner_falling_v = 3.1
-        committed_resp = self.script.extract_response(resp_log, corner_falling_v)
-
-        with mock.patch.object(self.limits, "FALLING_TYP", self.PATCHED):
-            moved = _load_run_uvlo_trip()
-            moved_body, _ = self._render(script=moved)
-            moved_prose = self._targets_paragraph(moved_body)
-            moved_resp = moved.extract_response(resp_log, corner_falling_v)
-
-        self.assertEqual(moved_prose, committed_prose.replace(old_clause, new_clause))
-        self.assertEqual(moved_resp, committed_resp)
-        self.assertAlmostEqual(
-            moved_resp["response_s"] * 1e9,
-            UvloMeasurementLevelsHaveOneDefinition._expected_response_ns(
-                corner_falling_v, self.levels.OUT_LOW_V
-            ),
-            places=6,
-        )
 
     def test_editing_shared_falling_typ_moves_klt_response_trigger_only(self) -> None:
         typ = self.limits.FALLING_TYP
@@ -646,28 +442,26 @@ class UvloTypicalFallingTripHasOneDefinition(SyntheticUvloRecord):
 
 
 class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
-    """The runner, the KLT generator and the study measure at the same levels.
+    """The KLT generator and the study measure at the same levels.
 
-    ``run_uvlo_trip.py``'s lockout crossing and OUT-low proxy,
-    ``klt/gen_requests.py``'s ``.meas`` thresholds and graded limits, and the
+    ``klt/gen_requests.py``'s ``.meas`` thresholds and graded limits and the
     study's startup measurement rows all read ``harness/uvlo_levels.py``.
-    This class holds them to it from what they extract and emit, not from
-    how their source is written: a one-sided edit would move the crossing in
-    one path and leave the other on the old definition -- and, through the
-    generator's names, split the standalone sweep from both sets of requests.
+    This class holds them to it from what they emit, not from how their
+    source is written: a one-sided edit would move the crossing in one
+    generator's requests and leave the other's on the old definition.
 
-    The behavioural checks replace the shared module's levels (1.5 V -> 1.2 V,
-    0.5 V -> 0.4 V), load the shared builder and the entry points on top of
-    that, and check that the standalone extractors, the trip and response
-    requests and every startup measurement row that depends on the levels --
-    slow-ramp assert and release, settled lockout, 5 V hold lockout, brownout
-    OUT and re-release, graded dead-init, and the two graded states of the
-    candidate response requests -- move while the shared builder's own
-    response trigger stays where it was. The trip and response builders are
+    The behavioural check replaces the shared module's levels (1.5 V -> 1.2 V,
+    0.5 V -> 0.4 V), loads the shared builder and the entry points on top of
+    that, and checks that the trip and response requests and every startup
+    measurement row that depends on the levels -- slow-ramp assert and
+    release, settled lockout, 5 V hold lockout, brownout OUT and re-release,
+    graded dead-init, and the two graded states of the candidate response
+    requests -- move while the shared builder's own response trigger stays
+    where it was. The trip and response builders are
     ``harness/klt_uvlo.py``'s and bind the lockout level and the OUT-low
-    proxy for every KLT trip and response request, so the KLT test re-loads
-    the shared builder on top of the patched module before the generators
-    that import it.
+    proxy for every KLT trip and response request, so the test re-loads the
+    shared builder on top of the patched module before the generators that
+    import it.
     """
 
     PATCHED = {"LOCKOUT_LEVEL_V": 1.2, "OUT_LOW_V": 0.4}
@@ -676,124 +470,8 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.levels = _load_harness_uvlo_levels()
         cls.uvlo = _load_harness_klt_uvlo()
-        cls.script = _load_run_uvlo_trip()
         cls.gen = _load_uvlo_trip_generator()
         cls.startup = _load_startup_generator()
-
-    @staticmethod
-    def _table(header, rows) -> str:
-        """One ngspice ``print`` table in the batch-mode ASCII shape
-        ``script_helpers.parse_dc_tables`` reads."""
-        body = "\n".join(
-            f"{i}   " + "   ".join(f"{value:.9e}" for value in row)
-            for i, row in enumerate(rows)
-        )
-        return "Index   " + "   ".join(header) + "\n" + "-" * 72 + "\n" + body + "\n"
-
-    @classmethod
-    def _hysteresis_log(cls) -> str:
-        """The two print blocks of ``_hysteresis_deck`` over a synthetic corner.
-
-        VDD_DRV is the 0 -> 6 -> 0 V triangle over 40 us; ``lockout`` is a 5 V
-        node ramping down through every level in (0, 5) V across 8..12 us (the
-        release) and back up across 31..35 us (the trip), so each crossing is
-        a linear interpolation with the closed form ``_expected_trips`` states.
-        """
-        us = 1e-6
-        times = [i * us for i in range(41)]
-        vdd = [0.3 * (t / us if t <= 20 * us else 40 - t / us) for t in times]
-        lockout = []
-        for t in times:
-            if t <= 8 * us:
-                lockout.append(5.0)
-            elif t < 12 * us:
-                lockout.append(1.25 * (12 - t / us))
-            elif t <= 31 * us:
-                lockout.append(0.0)
-            elif t < 35 * us:
-                lockout.append(1.25 * (t / us - 31))
-            else:
-                lockout.append(5.0)
-        return (
-            cls._table(
-                ("time", "v(vdd_drv)", "v(ndiv)", "v(nref)"),
-                [(t, v, v / 2, 1.2) for t, v in zip(times, vdd)],
-            )
-            + "\n"
-            + cls._table(
-                ("time", "v(lockout)", "v(uvlo_ok)", "v(out)"),
-                [(t, lk, 5.0 - lk, lk) for t, lk in zip(times, lockout)],
-            )
-        )
-
-    @classmethod
-    def _response_log(cls) -> str:
-        """The print block of ``_response_deck`` over the same corner.
-
-        VDD_DRV steps 6 -> 1.8 V across the 500..501 ns edge; OUT is a 5 V node
-        falling linearly to 0 V across 600..700 ns.
-        """
-        ns = 1e-9
-        times = [i * ns for i in range(2001)]
-        rows = [
-            (t, 6.0 if t <= 500 * ns else 1.8, 0.0, 5.0 * max(0.0, (700 - t / ns) / 100))
-            for t in times
-        ]
-        return cls._table(("time", "v(vdd_drv)", "v(lockout)", "v(out)"), rows)
-
-    @staticmethod
-    def _expected_trips(lockout_level: float) -> tuple[float, float]:
-        """``extract_hysteresis`` over ``_hysteresis_log`` at ``lockout_level``:
-        VDD_DRV moves 0.3 V per us, ``lockout`` 1.25 V per us, so the release
-        crossing sits 0.8 us per volt before 12 us and the trip crossing 0.8 us
-        per volt after 31 us."""
-        return (0.3 * (12.0 - 0.8 * lockout_level), 0.3 * (9.0 - 0.8 * lockout_level))
-
-    @staticmethod
-    def _expected_response_ns(falling_v: float, out_low: float) -> float:
-        """``extract_response`` over ``_response_log``, in ns: VDD_DRV falls
-        through ``falling_v`` (6 - falling_v) / 4.2 ns into its edge; OUT falls
-        through ``out_low`` 20 ns per volt before 700 ns."""
-        return (700.0 - 20.0 * out_low) - (500.0 + (6.0 - falling_v) / 4.2)
-
-    def test_shared_levels_move_the_standalone_extraction(self) -> None:
-        """``extract_hysteresis`` and ``extract_response`` read the shared levels.
-
-        The synthetic corner is extracted by two copies of the runner: the one
-        bound to the committed levels, and one loaded with the shared module
-        saying 1.2 V / 0.4 V. Each lands on the closed form of its own levels,
-        so it is the levels, not the waveforms, that moved the numbers. The
-        response deck is triggered from the corner's own measured falling trip,
-        exactly as ``_run_point`` does, so the lockout level reaches it too.
-        """
-        log, resp_log = self._hysteresis_log(), self._response_log()
-        committed = self.script.extract_hysteresis(log)
-        committed_resp = self.script.extract_response(resp_log, committed["falling_v"])
-        with mock.patch.multiple(self.levels, **self.PATCHED):
-            replaced = _load_run_uvlo_trip()
-            moved = replaced.extract_hysteresis(log)
-            moved_resp = replaced.extract_response(resp_log, moved["falling_v"])
-
-        for extracted, level in (
-            (committed, self.levels.LOCKOUT_LEVEL_V),
-            (moved, self.PATCHED["LOCKOUT_LEVEL_V"]),
-        ):
-            rising_v, falling_v = self._expected_trips(level)
-            self.assertAlmostEqual(extracted["rising_v"], rising_v, places=9)
-            self.assertAlmostEqual(extracted["falling_v"], falling_v, places=9)
-        self.assertNotEqual(committed["rising_v"], moved["rising_v"])
-        self.assertNotEqual(committed["falling_v"], moved["falling_v"])
-
-        for response, trip_v, out_low in (
-            (committed_resp, committed["falling_v"], self.levels.OUT_LOW_V),
-            (moved_resp, moved["falling_v"], self.PATCHED["OUT_LOW_V"]),
-        ):
-            self.assertAlmostEqual(
-                response["response_s"] * 1e9,
-                self._expected_response_ns(trip_v, out_low),
-                places=6,
-            )
-        self.assertNotEqual(committed_resp["response_s"], moved_resp["response_s"])
 
     def test_shared_levels_move_the_klt_requests(self) -> None:
         """The trip, response and startup requests all read the shared levels.
@@ -902,38 +580,37 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
 
 
 class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
-    """The runner and the KLT generators sweep the harness's own two axes.
+    """The KLT generators sweep the harness's own two axes.
 
     A re-typed axis agrees with ``harness/corners.py`` only until one copy
     is edited, and an edit to one would silently change which corners the
-    standalone or the sign-off path exercised. Both entry points read
-    the axes off the harness: the process axis as the MOS section of each
-    corner in the ordered ``mos`` set, the temperature axis as
-    ``DEFAULT_TEMPERATURES_C``; the KLT side's one ``TEMPS`` is
-    ``harness/klt_uvlo.py``'s, the UVLO envelope both generators build on.
-    This class pins the structure -- both entry points' axes equal the
-    harness's, the runner hands exactly those to its campaign, and a harness
-    axis edit reaches that campaign and every request both generators write
-    -- while the committed-byte comparison still pins the rendered requests.
+    sign-off path exercised. Both generators read the axes off the harness:
+    the process axis as the corners of the ordered ``mos`` set, each with
+    its section bundle, the temperature axis as ``DEFAULT_TEMPERATURES_C``;
+    the KLT side's one ``TEMPS`` is ``harness/klt_uvlo.py``'s, the UVLO
+    envelope both generators build on. This class pins the structure -- the
+    requests' axes equal the harness's, and a harness axis edit reaches
+    every request both generators write -- while the committed-byte
+    comparison still pins the rendered requests.
     """
 
-    # What every committed record and request was measured over: the order is
-    # the one the records' corner ids (`typical_-40c_nosupply`, ...) carry.
+    # What every committed request was measured over, and the committed
+    # harness record before them: the first (MOS) section of each corner in
+    # the ordered `mos` set, the order that record's corner ids
+    # (`typical_-40c_nosupply`, ...) carry.
     SECTIONS = ["typical", "ff", "ss", "fs", "sf"]
     TEMPS = [-40.0, 27.0, 125.0]
 
     # The edited sandbox fixture's axes, typed out on purpose: the expected
     # axes must not be read off the very sandbox under test. The ordered
-    # `mos` set reversed -- as the requests name their corners, and as the
-    # runner's first section of each bundle -- and default temperatures that
-    # leave 27 C out, so that the study control's single 27 C point is
-    # demonstrably its own. `tt`'s first MOS section is replaced by a name no
-    # bundle carries: `tt` is last in the reversed order, so a runner that
-    # takes the order off the harness but its sections out of a private table
-    # hands over the committed `typical` there and fails.
+    # `mos` set reversed -- as the requests name their corners -- and default
+    # temperatures that leave 27 C out, so that the study control's single
+    # 27 C point is demonstrably its own. `tt`'s first MOS section is
+    # replaced by a name no bundle carries, so a request whose `tt` entry
+    # took its sections out of a private table of the committed values would
+    # carry `typical` there and fail.
     EDITED_MOS = ["sf", "fs", "ss", "ff", "tt"]
     EDITED_TT_SECTION = "typical-edited"
-    EDITED_SECTIONS = ["sf", "fs", "ss", "ff", EDITED_TT_SECTION]
     EDITED_TEMPS = [-40.0, 0.0, 150.0]
     # The two UVLO generators, relative to sim/, whose every written request
     # is read back under the edited fixture.
@@ -957,101 +634,25 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.corners = _load_harness_corners()
         cls.uvlo = _load_harness_klt_uvlo()
-        cls.script = _load_run_uvlo_trip()
         cls.gen = _load_uvlo_trip_generator()
 
-    def _campaign_axes(self, sim: pathlib.Path) -> dict:
-        """The two grid axes the runner at ``sim`` hands its campaign.
-
-        Loaded in a subprocess beside ``sim``'s own harness, never in this
-        process: ``harness.*`` here is the ``sys.modules``-cached object of
-        the real ``sim/`` (``_load_harness``), so a runner loaded from a
-        sandbox in-process would still bind the real ``harness.corners`` and
-        read the committed axes -- the sandbox edit would never reach it.
-        The driver puts the sandbox first on ``sys.path``, replaces
-        ``campaign.run_device_main`` and calls the runner's ``main()``. It
-        also points the runner's ``DUT`` at a scratch netlist inside the
-        sandbox: ``main()`` reads the DUT once before it hands the axes over,
-        and the sandbox is ``sim/`` itself, so the path the runner resolves
-        from its own place lies outside it.
-        """
-        driver = """
-import importlib.util
-import json
-import pathlib
-import sys
-from unittest import mock
-
-sim = pathlib.Path(sys.argv[1]).resolve()
-sys.path.insert(0, str(sim))
-from harness import campaign
-
-spec = importlib.util.spec_from_file_location(
-    "run_uvlo_trip_in_sandbox", sim / "uvlo-trip-verification" / "run_uvlo_trip.py"
-)
-runner = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(runner)
-
-dut = sim / "scratch-uvlo.spice"
-dut.write_text("* scratch DUT for the axis check")
-runner.DUT = dut
-
-captured = {}
-
-
-def fake(**kwargs):
-    captured.update(kwargs)
-    return 0
-
-
-with mock.patch.object(campaign, "run_device_main", fake):
-    code = runner.main()
-print(json.dumps(
-    {
-        "code": code,
-        "process_corners": captured["process_corners"],
-        "temperatures_c": captured["temperatures_c"],
-    }
-))
-"""
-        proc = subprocess.run(
-            [sys.executable, "-c", driver, str(sim)],
-            capture_output=True,
-            text=True,
-            # same isolation stance as _run_in_sandbox
-            cwd=sim,
-        )
-        self.assertEqual(
-            proc.returncode,
-            0,
-            "run_uvlo_trip.py failed to load in its sandbox:\n"
-            f"{proc.stdout}\n{proc.stderr}",
-        )
-        return json.loads(proc.stdout)
-
-    def test_process_axis_is_the_mos_section_of_each_mos_corner(self) -> None:
-        """``sections[0]`` -- the MOS-first order the harness documents -- of
-        every corner in the ordered ``mos`` set: the standalone deck varies
-        the devices, not the passives the full bundles also carry."""
+    def test_process_axis_is_each_mos_corner_led_by_its_mos_section(self) -> None:
+        """The sign-off requests name the five corners of the ordered ``mos``
+        set, and each entry's first section -- the MOS-first order the
+        harness documents -- is that corner's MOS section: the grid the
+        committed harness record's corner ids carry."""
         mos = self.corners.CORNER_SETS["mos"]
-        self.assertEqual(
-            self.script.SECTIONS,
-            [self.corners.CORNERS[name].sections[0] for name in mos],
-        )
-        self.assertEqual(self.script.SECTIONS, self.SECTIONS)
-        # ... and the sign-off requests name the same five corners, so the
-        # standalone record and the graded request cover one grid.
         process = self.gen.trip()["corners"]["process"]
         self.assertEqual([entry["name"] for entry in process], list(mos))
+        sections = [entry["sections"][0] for entry in process]
         self.assertEqual(
-            [entry["sections"][0] for entry in process], self.script.SECTIONS
+            sections, [self.corners.CORNERS[name].sections[0] for name in mos]
         )
+        self.assertEqual(sections, self.SECTIONS)
 
-    def test_temperature_axis_is_the_harness_default_in_both_entry_points(self) -> None:
+    def test_temperature_axis_is_the_harness_default(self) -> None:
         self.assertEqual(self.corners.DEFAULT_TEMPERATURES_C, tuple(self.TEMPS))
-        for temps in (self.script.TEMPS, self.uvlo.TEMPS):
-            self.assertEqual(temps, self.TEMPS)
-            self.assertEqual(tuple(temps), self.corners.DEFAULT_TEMPERATURES_C)
+        self.assertEqual(self.uvlo.TEMPS, self.TEMPS)
         # ... and every sign-off request carries the KLT side's one axis,
         # supply-swept or not.
         for request in (
@@ -1061,50 +662,25 @@ print(json.dumps(
         ):
             self.assertEqual(request["corners"]["temperature_c"], self.uvlo.TEMPS)
 
-    def test_runner_hands_the_harness_axes_to_its_campaign(self) -> None:
-        """What reaches ``campaign.run_device_main`` is the ordered pair of
-        axes, unchanged by the read."""
-        captured: dict = {}
-
-        def fake(**kwargs) -> int:
-            captured.update(kwargs)
-            return 0
-
-        with mock.patch.object(self.script.harness_campaign, "run_device_main", fake):
-            self.assertEqual(self.script.main(), 0)
-        self.assertEqual(captured["process_corners"], self.SECTIONS)
-        self.assertEqual(captured["temperatures_c"], self.TEMPS)
-
-    def test_a_harness_axis_edit_reaches_the_runner_and_every_request(self) -> None:
+    def test_a_harness_axis_edit_reaches_every_request(self) -> None:
         """The one check that tells an axis read off the harness from a
-        re-typed copy: change the harness, and every consumer moves.
+        re-typed copy: change the harness, and every request moves.
 
-        At run time ``["typical", "ff", "ss", "fs", "sf"]`` and
+        At run time the committed corner names, their sections and
         ``[-40.0, 27.0, 125.0]`` compare equal to the derived lists, so the
         checks above cannot tell a derived axis from a re-typed one that
         happens to agree today. The sandbox harness gets both axes edited, its
         default temperatures replaced and its ordered ``mos`` set reversed,
-        and its ``tt`` bundle's first MOS section replaced; the three
-        consumers run out of that tree: the standalone runner with its
-        campaign replaced, and both UVLO generators, whose every written
-        request is read back. The runner's process axis is the first section
-        of each reversed bundle, so a runner handing over the whole bundle,
-        another of its sections or the corner's *name* (``tt``, not
-        ``typical``) fails here -- and so does one that takes the order off
-        the harness but the sections out of a private table of the committed
-        values: ``tt`` comes last in the reversed order, and its section is
-        the edited one only if read off the bundle. The study's negative
-        control names its ``tt`` / 27 C point explicitly, 27 C being outside
-        the edited axis, and keeps it; its ``tt`` entry carries the edited
-        section like every other request's.
+        and its ``tt`` bundle's first MOS section replaced; both UVLO
+        generators run out of that tree and every request they write is read
+        back. The study's negative control names its ``tt`` / 27 C point
+        explicitly, 27 C being outside the edited axis, and keeps it; its
+        ``tt`` entry carries the edited section like every other request's.
         """
         tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(tmpdir.cleanup)
         tmp = pathlib.Path(tmpdir.name)
         _mirror_generators(tmp, self.GENERATORS)
-        # The runner is no generator, so the mirror does not carry it.
-        runner = "uvlo-trip-verification/run_uvlo_trip.py"
-        shutil.copy2(SIM / runner, tmp / runner)
 
         corners = tmp / "harness" / "corners.py"
         corners.write_text(
@@ -1117,12 +693,6 @@ print(json.dumps(
             f"    sections=({self.EDITED_TT_SECTION!r},) + CORNERS['tt'].sections[1:],\n"
             ")\n"
         )
-
-        with self.subTest(consumer="run_uvlo_trip.py"):
-            axes = self._campaign_axes(tmp)
-            self.assertEqual(axes["code"], 0)
-            self.assertEqual(axes["process_corners"], self.EDITED_SECTIONS)
-            self.assertEqual(axes["temperatures_c"], self.EDITED_TEMPS)
 
         tracked = _tracked_requests()
         for script in self.GENERATORS:
@@ -1929,48 +1499,46 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
 
 
 class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
-    """The standalone decks and the KLT requests run one ``tran`` command each.
+    """The KLT trip and response requests run one ``tran`` command each.
 
-    ``run_uvlo_trip.py``'s two control blocks and ``harness/klt_uvlo.py``'s
-    trip and response builders -- behind the sign-off trip request and the
-    reference study's, and behind the sign-off response request and
-    the study's -- all read ``harness/uvlo_transient.py``. The byte
-    comparison holds the requests against their committed bytes and never
-    sees a standalone deck. This class checks that the rendered decks and
-    requests follow the same timing edits.
+    ``harness/klt_uvlo.py``'s trip and response builders -- behind the
+    sign-off trip request and the reference study's, and behind the sign-off
+    response request and the study's -- read ``harness/uvlo_transient.py``.
+    The byte comparison holds the requests against their committed bytes;
+    this class checks that the requests follow the shared module's timing
+    edits.
 
-    The committed-output check is what stands today: each deck's one ``tran``
-    line and the requests that restate the two decks carry the shared
-    strings. Both slow-ramp trip grids (issues #1201 and #1234) carry the
-    shared trip step at their respective decks' 400 us stop. The behavioural
-    tests edit the shared step sizes (10 ns to 12 ns and 0.05 ns to 0.08 ns)
-    and check that the change reaches both standalone decks
-    and every committed UVLO request: the two decks and the requests
-    that restate them move in that one line or field and nowhere else.
-    The startup grids and drive-rail requests keep their bytes. A comment
-    quoting the default command changes no deck or request, and a render site
-    hardcoded to today's value fails one of the two behavioural tests, which
-    do not care how a module imports or documents the command; the overrides
-    are appended to the sandbox copy rather than matched against the literal
-    text of the assignments, so a change of quote style moves nothing.
+    The committed-output check is what stands today: the trip and response
+    requests of both generators carry the shared strings. Both slow-ramp trip
+    grids (issues #1201 and #1234) carry the shared trip step at their
+    respective decks' 400 us stop. The behavioural tests edit the shared step
+    sizes (10 ns to 12 ns and 0.05 ns to 0.08 ns) and check that the change
+    reaches every committed UVLO request built on a shared command: each
+    moves in that one field and nowhere else. The startup grids and
+    drive-rail requests keep their bytes. A comment quoting the default
+    command changes no request, and a render site hardcoded to today's value
+    fails one of the behavioural tests, which do not care how a module
+    imports or documents the command; the overrides are appended to the
+    sandbox copy rather than matched against the literal text of the
+    assignments, so a change of quote style moves nothing.
 
     The trip step and stop are the module's ``TRIP_STEP_S`` and
     ``TRIP_STOP_S``, in seconds, and ``trip_tran_args`` is their one
     rendering -- the step in nanoseconds, the stop the later of the shared
     window and the ramp end a caller hands it -- read at the point of use, so
-    both entry points follow an edit of either number without the module's
+    the builders follow an edit of either number without the module's
     source being re-run. The step edit moves the number and reads the command
-    back off both decks and every committed UVLO request as the formatter renders
-    it; a stop edit at 2500 ns moves only the low hold endpoint and the two
-    analysis stops of the response deck and request; the trip stop edit
-    moves the hysteresis deck and the trip request together; the ramp ending
-    before, at and after the stop is ``UvloStimulusWaveformsHaveOneDefinition``'s.
+    back off every committed UVLO request as the formatter renders it; a stop
+    edit at 2500 ns moves only the response request's analysis stop; the
+    trip stop edit moves the trip request's; and a trip edge whose ramp ends
+    before, at and after the stop is read off the trip builder at the
+    committed step and stop and at an edited pair.
 
     ``_regenerate`` hands ``_regenerate_under_edit`` the two appended steps
-    and the requests of that directory which restate a deck; what is read
-    back off their documents -- ``analysis`` alone moved, every other field
-    as committed -- and the restating-request count across the two generators,
-    each in a sandbox of its own, stay this class's.
+    and the requests of that directory which run a shared command; what is
+    read back off their documents -- ``analysis`` alone moved, every other
+    field as committed -- and the count of such requests across the two
+    generators, each in a sandbox of its own, stay this class's.
     """
 
     # Move both step sizes in seconds and keep the default analysis stops.
@@ -1993,15 +1561,11 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     # as committed, so the edited triangle's 60 us return to zero outlasts
     # the default window and moves the stop too.
     MOVED_TRIP_EDGE_S = 30e-6
-    # The standalone decks, by the runner's own tag -- the shared command each
-    # control block's one `tran` line carries.
-    DECKS = {"hysteresis": "trip", "response": "response"}
     # The two UVLO generators, relative to sim/, and the request files that
-    # restate a standalone deck -- the shared command each carries, keyed by
-    # the tag of the command it restates: the study's slow-ramp trip grid
-    # restates the trip step at its own deck's stop (issue #1201). Every
-    # other committed request of theirs is its own experiment: the study's
-    # startup analyses and the op drive-rail rows.
+    # run a shared command -- the command each carries, keyed by its tag:
+    # the study's slow-ramp trip grid runs the trip step at its own deck's
+    # stop (issue #1201). Every other committed request of theirs is its own
+    # experiment: the study's startup analyses and the op drive-rail rows.
     SHARED = {
         "uvlo-trip-verification/klt": (
             "gen_requests.py",
@@ -2027,15 +1591,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.transient = _load_harness_uvlo_transient()
         cls.uvlo = _load_harness_klt_uvlo()
-        cls.script = _load_run_uvlo_trip()
         cls.gen = _load_uvlo_trip_generator()
-
-    def _decks(self) -> dict:
-        """Render both standalone decks from the committed DUT."""
-        dut = _committed_uvlo_dut()
-        return {
-            tag: getattr(self.script, f"_{tag}_deck")(dut) for tag in self.DECKS
-        }
 
     def _tran_args(self) -> dict[str, str]:
         return {
@@ -2045,40 +1601,31 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         }
 
     def test_committed_bytes_carry_the_shared_arguments(self) -> None:
-        """What stands today: each deck's one ``tran`` line and the
-        requests that restate the two decks carry the shared commands -- the
-        trip one ``10n 40u``, the formatter's rendering of the committed step
-        and stop, and the two slow-ramp trip grids the same step at their own
-        deck's ``400u`` stop -- no other committed UVLO request does, and the
-        response source card holds its low level to the stop that deck's
-        ``tran`` line names -- the shared stop in nanoseconds there, in
-        seconds on the card."""
+        """What stands today: the requests built on a shared command carry
+        it -- the trip one ``10n 40u``, the formatter's rendering of the
+        committed step and stop, and the two slow-ramp trip grids the same
+        step at their own deck's ``400u`` stop -- no other committed UVLO
+        request does, and the response command's stop is the shared stop in
+        nanoseconds."""
         shared = self._tran_args()
         self.assertEqual(
             shared,
             {"trip": "10n 40u", "trip_slow": "10n 400u", "response": "0.05n 2000n"},
         )
-        decks = self._decks()
-        for tag, key in self.DECKS.items():
-            self.assertEqual(decks[tag].count(f"tran {shared[key]}\n"), 1, tag)
         _, stop = shared["response"].split()
-        stop_s = self.transient.RESPONSE_STOP_S
-        self.assertEqual(stop, f"{stop_s * 1e9:g}n")
-        self.assertEqual(
-            decks["response"].count(f" {stop_s:g} {self.script.STEP_LOW_V:g})\n"), 1
-        )
+        self.assertEqual(stop, f"{self.transient.RESPONSE_STOP_S * 1e9:g}n")
         self.assertEqual(self.uvlo.trip()["analysis"], {"kind": "tran", "args": shared["trip"]})
         self.assertEqual(
             self.gen.response()["analysis"],
             {"kind": "tran", "args": shared["response"]},
         )
-        restating = 0
+        sharing = 0
         for directory, (_, files) in self.SHARED.items():
             committed = [pathlib.Path(rel).name for rel in _tracked_requests()[directory]]
             self.assertEqual(
                 set(files) - set(committed),
                 set(),
-                f"{directory}: a restating request is no longer committed",
+                f"{directory}: a request built on a shared command is no longer committed",
             )
             for name in committed:
                 request = json.loads((SIM / directory / name).read_text())
@@ -2086,89 +1633,75 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                     if name not in files:
                         self.assertNotIn(request["analysis"].get("args"), set(shared.values()))
                         continue
-                    restating += 1
+                    sharing += 1
                     self.assertEqual(
                         request["analysis"], {"kind": "tran", "args": shared[files[name]]}
                     )
-        self.assertEqual(restating, sum(len(files) for _, files in self.SHARED.values()))
+        self.assertEqual(sharing, sum(len(files) for _, files in self.SHARED.values()))
 
-    def test_a_shared_step_size_edit_moves_both_standalone_decks(self) -> None:
-        """Each deck changes only its ``tran`` step when rendered again."""
-        committed = self._decks()
-        original = self._tran_args()
-        with mock.patch.multiple(self.transient, **self.PATCHED):
-            edited = self._tran_args()
-            moved = self._decks()
-        self.assertEqual(edited, self.EDITED)
-        for tag, key in self.DECKS.items():
-            with self.subTest(deck=tag):
-                line = f"tran {original[key]}\n"
-                self.assertEqual(committed[tag].count(line), 1)
-                self.assertEqual(moved[tag], committed[tag].replace(line, f"tran {edited[key]}\n"))
+    def test_a_shared_stop_edit_moves_the_response_request(self) -> None:
+        """``RESPONSE_STOP_S`` ends the response request's ``tran``.
 
-    def test_a_shared_stop_edit_moves_the_response_deck_and_request_together(self) -> None:
-        """``RESPONSE_STOP_S`` ends the source card and the ``tran``.
-
-        At 2500 ns, only the low hold endpoint and the two analysis stops
-        change. Compare both decks and the entire response request.
+        At 2500 ns only the analysis stop changes: the entire response
+        request is compared.
         """
-        committed = self._decks()
         committed_request = self.gen.response()
         with mock.patch.object(self.transient, "RESPONSE_STOP_S", self.MOVED_STOP_S):
-            decks = self._decks()
             request = self.gen.response()
 
         step, stop = committed_request["analysis"]["args"].split()
-        low = self.script.STEP_LOW_V
-        old_tran = f"tran {step} {stop}\n"
-        new_tran = f"tran {step} {self.MOVED_STOP}\n"
-        old_hold = f" {self.transient.RESPONSE_STOP_S:g} {low:g})\n"
-        new_hold = f" {self.MOVED_STOP_S:g} {low:g})\n"
-        self.assertEqual(new_hold, " 2.5e-06 1.8)\n")
-        self.assertEqual(committed["response"].count(old_tran), 1)
-        self.assertEqual(committed["response"].count(old_hold), 1)
-        self.assertEqual(
-            decks["response"],
-            committed["response"].replace(old_tran, new_tran).replace(old_hold, new_hold),
-        )
-        self.assertEqual(decks["hysteresis"], committed["hysteresis"])
+        self.assertNotEqual(stop, self.MOVED_STOP)
         self.assertEqual(
             request["analysis"], {"kind": "tran", "args": f"{step} {self.MOVED_STOP}"}
         )
         self.assertEqual({**request, "analysis": committed_request["analysis"]}, committed_request)
 
-    def test_a_shared_trip_stop_edit_moves_the_hysteresis_deck_and_trip_request(self) -> None:
-        """``TRIP_STOP_S`` ends the window of the hysteresis deck and of
-        every trip request.
+    def test_a_shared_trip_stop_edit_moves_the_trip_request(self) -> None:
+        """``TRIP_STOP_S`` ends the window of every trip request.
 
-        With the shared stop at 50 us, the standalone hysteresis deck is its
-        committed rendering with the ``tran`` stop (``40u`` -> ``50u``) moved
-        and nothing else, the response deck keeps its bytes, and the trip
-        request is its committed analysis with the stop moved.
+        With the shared stop at 50 us, the trip request is its committed
+        analysis with the stop moved (``40u`` -> ``50u``) and nothing else.
         """
-        committed = self._decks()
         committed_request = self.uvlo.trip()
         with mock.patch.object(self.transient, "TRIP_STOP_S", self.MOVED_TRIP_STOP_S):
-            moved = self._decks()
             request = self.uvlo.trip()
             self.assertEqual(
                 self.transient.trip_tran_args(), f"10n {self.MOVED_TRIP_STOP}"
             )
-        old_tran = f"tran {self.transient.trip_tran_args()}\n"
-        new_tran = f"tran 10n {self.MOVED_TRIP_STOP}\n"
-        self.assertEqual(old_tran, "tran 10n 40u\n")
-        self.assertEqual(committed["hysteresis"].count(old_tran), 1)
-        self.assertEqual(moved["hysteresis"], committed["hysteresis"].replace(old_tran, new_tran))
-        self.assertEqual(moved["response"], committed["response"])
+        self.assertEqual(
+            committed_request["analysis"], {"kind": "tran", "args": "10n 40u"}
+        )
         self.assertEqual(
             request["analysis"], {"kind": "tran", "args": f"10n {self.MOVED_TRIP_STOP}"}
         )
         self.assertEqual({**request, "analysis": committed_request["analysis"]}, committed_request)
 
+    def test_a_trip_edge_extends_only_the_shared_stop_it_outlasts(self) -> None:
+        """The trip builder hands the shared formatter its triangle's end --
+        twice the edge -- and the formatter keeps the shared stop for a ramp
+        ending before it or at it and moves the stop alone for one that
+        outlasts it -- at the committed 10 ns / 40 us, and with the shared
+        step and stop edited to 12 ns / 50 us."""
+        for step_s, stop_s, cases in (
+            (10e-9, 40e-6, ((10e-6, "10n 40u"), (20e-6, "10n 40u"), (30e-6, "10n 60u"))),
+            (
+                12e-9,
+                50e-6,
+                ((15e-6, "12n 50u"), (20e-6, "12n 50u"), (25e-6, "12n 50u"), (30e-6, "12n 60u")),
+            ),
+        ):
+            with mock.patch.multiple(self.transient, TRIP_STEP_S=step_s, TRIP_STOP_S=stop_s):
+                for edge_s, expected in cases:
+                    with self.subTest(step_s=step_s, stop_s=stop_s, edge_s=edge_s):
+                        self.assertEqual(
+                            self.uvlo.trip(edge_s=edge_s)["analysis"],
+                            {"kind": "tran", "args": expected},
+                        )
+
     def _regenerate(self, directory: str, script: str) -> int:
         """Run ``script`` in a sandbox whose ``harness/uvlo_transient.py``
         carries ``PATCHED``; return how many of its committed requests
-        restate a deck.
+        run a shared command.
 
         The two overrides are appended to the mirrored module, as
         ``UvloTypicalFallingTripHasOneDefinition`` appends its ``FALLING_TYP``,
@@ -2176,9 +1709,9 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         spells, annotates or quotes either assignment. The run and its
         comparison are ``_regenerate_under_edit``'s: the launcher's one run
         is the edited one, it must write exactly the requests tracked beside
-        it, and every request that restates no deck keeps its committed
+        it, and every request that runs no shared command keeps its committed
         bytes -- an edit that reaches one fails there, naming it. Each
-        restating request is its committed document but for ``analysis``,
+        request that does is its committed document but for ``analysis``,
         which says ``EDITED``; that check, and the count this returns, stay
         here.
         """
@@ -2204,17 +1737,17 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 self.assertEqual({**regenerated, "analysis": committed["analysis"]}, committed)
         return len(documents)
 
-    def test_a_shared_step_size_edit_moves_the_restatement_requests_only(
+    def test_a_shared_step_size_edit_moves_the_trip_and_response_requests_only(
         self,
     ) -> None:
         """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the trip and
         response requests move in ``analysis.args`` alone. Both slow-ramp trip
         grids move to ``12n 400u``, keeping their original stop. The startup grids
         and drive-rail requests keep their committed bytes."""
-        restating = 0
+        sharing = 0
         for directory, (script, _) in self.SHARED.items():
-            restating += self._regenerate(directory, script)
-        self.assertEqual(restating, sum(len(files) for _, files in self.SHARED.values()))
+            sharing += self._regenerate(directory, script)
+        self.assertEqual(sharing, sum(len(files) for _, files in self.SHARED.values()))
 
     def test_a_shared_edge_edit_moves_the_default_trips_search_and_window(self) -> None:
         """``TRIP_EDGE_S`` starts the falling-crossing search and, doubled,
@@ -2674,907 +2207,6 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
             script.read_text().replace(
                 f'"{self.STARTUP_ROW}"', f'"{self.STARTUP_PATCHED}"', 1
             )
-        )
-
-
-class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
-    """The DR-0001 figures in a UVLO record come from the script's own block.
-
-    ``run_uvlo_trip.py``'s ``# decision record 0001 Decision 4/5 targets.``
-    block is the named home for DR-0001's ratified numbers, but the
-    paragraph that opens each record's results section is the copy that
-    becomes append-only evidence: a hand-typed copy of ``3.6V`` / ``3.9V`` /
-    ``300mV`` / ``500ns`` in it would let an amendment to DR-0001 move the
-    grading without moving the prose that *states* what was graded.
-
-    The paragraph is rendered from those constants (``_dr0001_targets_prose()``,
-    the function ``build_record`` calls), and the byte comparison is the
-    check that the rendering equals, byte for byte, what the committed
-    record already says. That equality is the whole test the
-    issue asks for: wiring the constants up must not reword cited evidence by
-    so much as a character.
-
-    The class's other check edits each target on the runner and renders
-    again -- read off the record ``SyntheticUvloRecord`` renders, through
-    ``_targets_paragraph``, which requires it exactly once -- rather than
-    reading the paragraph's source for a re-typed figure, which an ordinary
-    type annotation would fail while the rendered paragraph is unchanged;
-    and rather than off the private renderer, which a ``build_record`` that
-    stops inserting the paragraph into its results section would satisfy.
-
-    Pinned against the **newest** committed record rather than all of them: if
-    DR-0001 is ever amended, the constants change, a fresh run supersedes, and
-    the newest record is again what the script renders -- while the superseded
-    records correctly keep stating the figures they were measured against.
-    """
-
-    @staticmethod
-    def _newest_record() -> pathlib.Path:
-        """The newest record git tracks under ``records/``, as a working-tree path.
-
-        Taken off the index (``_tracked_files``) rather than globbed off the
-        working directory, so a draft record a fresh local sweep drops
-        untracked beside the committed one is not a fixture; one staged is,
-        and is what this returns. Record filenames are
-        ``<UTC stamp>-<sha>.md``, so lexicographic order is chronological
-        order (sim/README.md's record-ID convention).
-        """
-        records = _tracked_files(UVLO_RECORDS, ".md")
-        if not records:
-            raise AssertionError(f"no committed record under {UVLO_RECORDS}")
-        return records[-1]
-
-    def test_prose_matches_the_newest_committed_record_byte_for_byte(self) -> None:
-        record = self._newest_record()
-        committed = self._targets_paragraph(record.read_text())
-        body, _ = self._render()
-        self.assertEqual(
-            self._targets_paragraph(body),
-            committed,
-            "run_uvlo_trip.py no longer renders the DR-0001 Decision 4/5 paragraph "
-            f"into its record as {record.name} states it. Either the rendering "
-            "regressed (fix the f-string -- the committed record is cited, "
-            "append-only evidence and does not move), or DR-0001 itself was "
-            "amended, in which case the new figures belong in the constants, the "
-            "claim must be re-run, and the superseding record is what this pins "
-            "against.",
-        )
-
-    def test_editing_a_target_moves_only_its_own_phrases(self) -> None:
-        """Each ratified figure in the paragraph is read off its constant.
-
-        Guards the direction the byte comparison cannot: an edit that re-typed
-        ``3.9V`` back into the paragraph would still equal the committed record
-        today, and would still be a second source of truth. So each target is
-        changed on the runner and the paragraph rendered again: the change
-        must move every phrase stating that figure -- the response limit is
-        stated twice -- and nothing else. Checked by output: the paragraph's
-        source is never read, so the renderer may carry an annotation or any
-        other spelling that renders the same text.
-
-        Each phrase is derived from the runner's value, so the test follows a
-        later ratified amendment without an edit. The typical falling trip is
-        ``UvloTypicalFallingTripHasOneDefinition``'s: the runner binds it from
-        ``harness/uvlo_limits.py`` at import.
-        """
-        s = self.script
-        body, _ = self._render()
-        committed = self._targets_paragraph(body)
-        falling_lo, falling_hi = s.FALLING_RANGE
-        rising_lo, rising_hi = s.RISING_RANGE
-
-        def volts(value: float) -> str:
-            return f"{value:g}V"
-
-        def millivolts(value: float) -> str:
-            return f"{value * 1e3:g}mV"
-
-        def nanoseconds(value: float) -> str:
-            return f"{value * 1e9:g}ns"
-
-        def corner_range(bounds: tuple[float, float]) -> str:
-            low, high = bounds
-            return f"{low:g}-{high:g}V"
-
-        range_label = "worst-case corner range "
-        edits = (
-            ("RISING_TYP", s.RISING_TYP + 0.1, volts, "rising typ "),
-            ("HYST_TYP", s.HYST_TYP + 0.1, millivolts, "hysteresis typ "),
-            ("FALLING_RANGE", (falling_lo + 0.1, falling_hi), corner_range, range_label),
-            ("FALLING_RANGE", (falling_lo, falling_hi + 0.1), corner_range, range_label),
-            ("RISING_RANGE", (rising_lo + 0.1, rising_hi), corner_range, range_label),
-            ("RISING_RANGE", (rising_lo, rising_hi + 0.1), corner_range, range_label),
-            (
-                "RESPONSE_MAX_S",
-                s.RESPONSE_MAX_S + 100e-9,
-                nanoseconds,
-                "response time < ",
-                "response time is under ",
-            ),
-        )
-        for name, patched, figure, *labels in edits:
-            original = getattr(s, name)
-            old, new = figure(original), figure(patched)
-            with self.subTest(target=name, original=original, patched=patched):
-                expected = committed
-                for label in labels:
-                    self.assertEqual(committed.count(label + old), 1, label + old)
-                    expected = expected.replace(label + old, label + new)
-                with mock.patch.object(s, name, patched):
-                    moved_body, _ = self._render()
-                    self.assertEqual(
-                        self._targets_paragraph(moved_body),
-                        expected,
-                        f"editing {name} from {original!r} to {patched!r} did not move "
-                        f"{[label + old for label in labels]} to {new} and nothing else: "
-                        "a figure left behind is re-typed in the paragraph instead of "
-                        "read off the constant",
-                    )
-
-
-class UvloRecordStatesThisRunsVerdict(SyntheticUvloRecord):
-    """The UVLO trip record's closing verdict is computed from this run's rows.
-
-    A ``build_record`` that ended every record with the original campaign's
-    interpretation -- a "Finding" paragraph naming a slow/cold false-trip
-    risk, and an ``Overall`` line deferring to decision record 0018 for "the
-    honest disposition of the failing corners" -- whether the run had
-    measured 4/15 or 15/15 passing corners would let a record whose fifteen
-    corners all passed still announce a finding its own table did not
-    contain.
-
-    That interpretation is decision record 0018's, about record
-    ``20260826-013053-6299c36``; the generator only cites it as history and
-    states the status and count it computed. The two renders are every corner
-    at 3.6 V falling / 3.9 V rising / 0.3 V hysteresis / 150 ns, then the same
-    with only the slow/cold (``ss_-40c``) rising voltage raised to the
-    original campaign's 5.115 V -- both off ``SyntheticUvloRecord``, whose
-    ``rising_v_by_corner`` is that slow/cold override.
-    """
-
-    ANALYSIS = "spec/decision-records/0018-uvlo-comparator-pvt-measurement.md"
-    ANALYSIS_LINK = "../../../" + ANALYSIS
-    ORIGINAL_RECORD = (
-        "sim/uvlo-trip-verification/records/20260826-013053-6299c36.md"
-    )
-    SLOW_COLD = ("ss", -40.0)
-    ORIGINAL_FINDING = (
-        ANALYSIS,
-        ORIGINAL_RECORD,
-        "slow/cold",
-        "5.115",
-        "false-trip",
-        "low-line",
-    )
-
-    @staticmethod
-    def _corner_row(body: str, corner_id: str) -> list[str]:
-        (row,) = [
-            line for line in body.splitlines() if line.startswith(f"| `{corner_id}` |")
-        ]
-        return [cell.strip() for cell in row.strip("|").split("|")]
-
-    def test_uniform_passing_corners_render_15_of_15(self) -> None:
-        body, verdicts = self._render()
-        self.assertEqual(len(verdicts), 15)
-        self.assertEqual({v["overall"] for v in verdicts.values()}, {"PASS"})
-        self.assertIn("**15/15 corners PASS**", body)
-        self.assertIn(
-            "- **Overall: PASS** (15/15 corners pass all three checks)", body
-        )
-
-    def test_slow_cold_rising_threshold_fails_that_rows_rising_verdict(self) -> None:
-        body, verdicts = self._render({self.SLOW_COLD: 5.115})
-        self.assertEqual(
-            verdicts[self.SLOW_COLD],
-            {"falling": "PASS", "rising": "FAIL", "response": "PASS", "overall": "FAIL"},
-        )
-        self.assertEqual(sum(v["overall"] == "PASS" for v in verdicts.values()), 14)
-        row = self._corner_row(body, "ss_-40c_nosupply")
-        self.assertEqual(row[2], "5.1150")
-        self.assertEqual(row[5:], ["PASS", "FAIL", "PASS", "FAIL"])
-        self.assertIn("**14/15 corners PASS**", body)
-        self.assertIn(
-            "- **Overall: FAIL** (14/15 corners pass all three checks)", body
-        )
-
-    def test_the_original_finding_is_only_cited_as_history(self) -> None:
-        for case, rising_v_by_corner in (
-            ("all corners pass", None),
-            ("slow/cold rising at 5.115 V", {self.SLOW_COLD: 5.115}),
-        ):
-            with self.subTest(case=case):
-                body, _ = self._render(rising_v_by_corner)
-                self.assertNotIn("Finding (recorded honestly", body)
-                # A real Markdown link whose destination resolves from the
-                # records/ directory the report is written into.
-                self.assertIn(f"]({self.ANALYSIS_LINK})", body)
-                records_dir = pathlib.PurePosixPath(
-                    "sim/uvlo-trip-verification/records"
-                )
-                self.assertEqual(
-                    pathlib.PurePosixPath(
-                        os.path.normpath(records_dir / self.ANALYSIS_LINK)
-                    ),
-                    pathlib.PurePosixPath(self.ANALYSIS),
-                )
-                self.assertIn(self.ORIGINAL_RECORD, body)
-                prose = (line for line in body.splitlines() if not line.startswith("|"))
-                cited = [
-                    line
-                    for line in prose
-                    if any(token in line for token in self.ORIGINAL_FINDING)
-                ]
-                for line in cited:
-                    self.assertIn("historical", line.lower(), line)
-
-
-class UvloDecksAndRecordReuseTheHarnessReltol(SyntheticUvloRecord):
-    """The UVLO trip decks and their record run and disclose one ``reltol``.
-
-    ``run_uvlo_trip.py`` stages two transient decks per corner (hysteresis,
-    response) through ``_run_corner``, and ``build_record`` discloses the
-    tolerance. Both read ``runner.DEFAULT_TRAN_RELTOL`` and
-    ``runner.RELTOL_SOURCE_DEFAULT`` at call time: the script bypasses
-    ``runner.compose_deck`` and has no ``tb.json`` deck for ``effective_reltol``
-    to consult, so a re-typed ``.options reltol=1e-4`` would leave these
-    measurements on the old setting after a change to
-    ``runner.DEFAULT_TRAN_RELTOL``, and updating only the deck would leave the
-    record describing a setting that did not run.
-
-    The equality check is against the **newest committed record**, as
-    ``UvloRecordProseRendersTheRatifiedTargets`` does: wiring the constants
-    up must not reword cited, append-only evidence by so much as a character.
-    The record is ``SyntheticUvloRecord``'s, rendered over the passing grid
-    the verdict and target classes use.
-
-    The decks' option cards are collected as whole lines and compared against
-    the one literal the script writes -- no card parsing: a comment
-    documenting the default, or a line merely mentioning ``reltol``, can never
-    equal the card.
-    """
-
-    LINE_PREFIX = "  - Transient tolerance: reltol="
-    MOVED_VALUE = "2e-4"
-    MOVED_SOURCE = "moved default (test)"
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        super().setUpClass()
-        # The load above put sim/ on sys.path; stdlib-only like the script.
-        from harness import runner as harness_runner
-
-        cls.runner = harness_runner
-
-    @staticmethod
-    def _card_count(deck: str, card: str) -> int:
-        """How many physical lines of ``deck``, stripped, equal ``card``.
-
-        Nothing is parsed: a card is the line as written, so prose that
-        mentions the setting or a different option card is not counted.
-        """
-        return sum(1 for line in deck.splitlines() if line.strip() == card)
-
-    def _staged_decks(self) -> dict[str, str]:
-        """Both decks ``_run_corner`` stages, read before the simulator call."""
-        decks: dict[str, str] = {}
-
-        def fake_run_ngspice(work, deck_name, label):
-            decks[pathlib.Path(deck_name).stem] = (work / deck_name).read_text(
-                encoding="utf-8"
-            )
-            return ""
-
-        pdk = SimpleNamespace(
-            design_include="/pdk/design.ngspice",
-            model_lib="/pdk/sm141064.ngspice",
-        )
-        with mock.patch.object(self.script, "_run_ngspice", fake_run_ngspice):
-            dut = _committed_uvlo_dut()
-            for tag, deck in (
-                ("hysteresis", self.script._hysteresis_deck(dut)),
-                ("response", self.script._response_deck(dut)),
-            ):
-                self.script._run_corner(deck, pdk, "typical", 27.0, tag)
-        return decks
-
-    def _tolerance_line(self, body: str) -> str:
-        lines = [
-            line for line in body.splitlines() if line.startswith(self.LINE_PREFIX)
-        ]
-        self.assertEqual(len(lines), 1, body)
-        return lines[0]
-
-    def _assert_convention(
-        self, decks: dict[str, str], body: str, value: str, source: str
-    ) -> None:
-        """Each deck carries the tolerance card exactly once; the record agrees."""
-        card = f".options reltol={value}"
-        self.assertEqual(
-            {tag: self._card_count(deck, card) for tag, deck in decks.items()},
-            {"hysteresis": 1, "response": 1},
-        )
-        self.assertEqual(
-            self._tolerance_line(body),
-            f"{self.LINE_PREFIX}{value} ({source}, applied by hand -- see module "
-            "docstring)",
-        )
-
-    def test_both_decks_and_the_record_carry_the_harness_default(self) -> None:
-        body, _ = self._render()
-        self._assert_convention(
-            self._staged_decks(),
-            body,
-            self.runner.DEFAULT_TRAN_RELTOL,
-            self.runner.RELTOL_SOURCE_DEFAULT,
-        )
-
-    def test_the_record_line_matches_the_newest_committed_record(self) -> None:
-        record = UvloRecordProseRendersTheRatifiedTargets._newest_record()
-        committed = [
-            line
-            for line in record.read_text().splitlines()
-            if line.startswith(self.LINE_PREFIX)
-        ]
-        body, _ = self._render()
-        self.assertEqual(
-            committed,
-            [self._tolerance_line(body)],
-            f"run_uvlo_trip.py no longer renders the transient-tolerance line as "
-            f"{record.name} states it. Either the rendering regressed (fix the "
-            "f-string -- the committed record is cited, append-only evidence and "
-            "does not move), or the harness default itself moved, in which case "
-            "the claim must be re-run and the superseding record is what this "
-            "pins against.",
-        )
-
-    def test_moving_the_canonical_default_moves_decks_and_record(self) -> None:
-        with mock.patch.object(
-            self.runner, "DEFAULT_TRAN_RELTOL", self.MOVED_VALUE
-        ), mock.patch.object(self.runner, "RELTOL_SOURCE_DEFAULT", self.MOVED_SOURCE):
-            body, _ = self._render()
-            self._assert_convention(
-                self._staged_decks(), body, self.MOVED_VALUE, self.MOVED_SOURCE
-            )
-
-    def test_the_card_is_counted_as_a_whole_stripped_line(self) -> None:
-        """Only a line equal to the card counts.
-
-        Prose mentioning ``reltol`` and unrelated option cards neither count
-        nor hide a missing or duplicated tolerance card.
-        """
-        card = ".options reltol=1e-4"
-        for case, lines, expected in (
-            ("the card alone", [card], 1),
-            ("indented card", [f"  {card}  "], 1),
-            (
-                "a comment documenting the default",
-                [card, "* reltol=1e-4 is the default"],
-                1,
-            ),
-            ("the card only in a comment", [f"* {card}"], 0),
-            ("an unrelated option card", [card, ".options method=gear"], 1),
-            ("a wrong literal", [".options reltol=1e-3"], 0),
-            ("an exact duplicate", [card, card], 2),
-            ("a second conflicting card", [card, ".options reltol=1e-3"], 1),
-            ("a setting sharing its card", [".options abstol=1e-9 reltol=1e-4"], 0),
-        ):
-            with self.subTest(case=case):
-                self.assertEqual(self._card_count("\n".join(lines), card), expected)
-
-
-class UvloStimulusWaveformsHaveOneDefinition(SyntheticUvloRecord):
-    """The standalone UVLO decks and their record state one set of waveforms.
-
-    The triangle's peak and per-edge duration are ``RAMP_PEAK_V`` and
-    ``RAMP_EDGE_S``, read by the ``_hysteresis_deck`` PWL card, the comment
-    above it and every line of ``build_record`` that states them, and the
-    record's response edge is derived from the same two timestamps as the
-    deck comment -- a figure typed per copy would take a separate prose edit
-    per copy to keep the record true, and a step endpoint moved from 501 ns
-    to 502 ns would give a 2 ns edge in the deck and a record that still said
-    1 ns.
-
-    What stands today: the default decks are pinned as literals (no committed
-    artifact holds a standalone deck), and the record's extraction-method and
-    supply lines render byte for byte as the newest committed record states
-    them. The behavioural half is what those bytes cannot show: each of the
-    four stimulus settings is changed on the runner and both decks and the
-    record are rendered again. Every phrase stating that setting's figure
-    moves, and nothing else in the three renderings does. The response
-    hold's end is not a setting of the runner's: it is
-    ``harness/uvlo_transient.py``'s ``RESPONSE_STOP_S``, the number that
-    module also formats into ``tran`` arguments, and ``_phrases`` reads it
-    from there; the edit of that stop is
-    ``UvloTransientArgumentsHaveOneDefinition``'s, and the four settings here
-    stay the runner's own. The hysteresis deck's ``tran`` line is the shared
-    formatter's -- ``uvlo_transient.trip_tran_args`` given the triangle's
-    end -- so its stop is the shared stop (``TRIP_STOP_S``) or the ramp's
-    end, whichever is later, and ``_phrases`` reads the shared step and stop
-    for that line; a ramp ending before, at and after the stop is read off
-    the deck at the committed step and stop and at an edited pair.
-    """
-
-    EXTRACTION_PREFIX = "- **Extraction method**: "
-    SUPPLY_PREFIX = "  - Supply: "
-    COMMITTED_STIMULI = {
-        "hysteresis": (
-            "* Triangle-wave VDD_DRV ramp: 0V -> 6V over 20us, then back to 0V\n"
-            "* over another 20us -- quasi-static relative to the comparator's own\n"
-            "* bandwidth (see module docstring for why a transient ramp, not a\n"
-            "* .dc sweep).\n"
-            "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)\n"
-        ),
-        "response": (
-            "* Fast VDD_DRV step: 6.0V (released at every measured\n"
-            "* corner) held until 500ns, then a 1ns edge down to\n"
-            "* 1.8V (locked out at every measured corner) -- decision\n"
-            "* record 0001 Decision 5's <500ns response-time target.\n"
-            "vsup VDD_DRV 0 pwl(0 6 5e-07 6 5.01e-07 1.8 2e-06 1.8)\n"
-        ),
-    }
-    SETTINGS = ("RAMP_PEAK_V", "RAMP_EDGE_S", "STEP_EDGE_START_S", "STEP_EDGE_END_S")
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        super().setUpClass()
-        cls.transient = _load_harness_uvlo_transient()
-
-    @staticmethod
-    def _line(text: str, prefix: str) -> str:
-        """The one line of ``text`` that starts with ``prefix``."""
-        (line,) = [line for line in text.splitlines() if line.startswith(prefix)]
-        return line
-
-    def test_default_decks_keep_their_stimulus_bytes(self) -> None:
-        """The comment and ``vsup`` card each deck stages at the default settings."""
-        sites = self._sites()
-        for tag, stimulus in self.COMMITTED_STIMULI.items():
-            with self.subTest(deck=tag):
-                deck = sites[f"{tag} deck"]
-                self.assertEqual(
-                    deck[: len(stimulus)],
-                    stimulus,
-                    f"the default {tag} deck no longer opens with the stimulus it has "
-                    "always staged; rendering the waveform from settings must leave "
-                    "the deck as it was at those settings",
-                )
-
-    def test_the_record_lines_match_the_newest_committed_record(self) -> None:
-        record = UvloRecordProseRendersTheRatifiedTargets._newest_record()
-        committed = record.read_text()
-        body, _ = self._render()
-        for prefix in (self.EXTRACTION_PREFIX, self.SUPPLY_PREFIX):
-            with self.subTest(line=prefix.strip()):
-                self.assertEqual(
-                    self._line(body, prefix),
-                    self._line(committed, prefix),
-                    f"run_uvlo_trip.py no longer renders this line as {record.name} "
-                    "states it. Either the rendering regressed (fix the f-string -- "
-                    "the committed record is cited, append-only evidence and does not "
-                    "move), or the stimulus itself moved, in which case the claim must "
-                    "be re-run and the superseding record is what this pins against.",
-                )
-
-    def _phrases(self, **settings) -> dict[str, tuple[str, ...]]:
-        """Every phrase in the three renderings that states a waveform figure,
-        rendered at ``settings`` -- the runner's four stimulus constants, with
-        the shared trip step and stop and the response stop as committed."""
-        peak, edge_s, start_s, end_s = (settings[name] for name in self.SETTINGS)
-        edge_us = edge_s * 1e6
-        edge_ns = (end_s - start_s) * 1e9
-        high = self.script.STEP_HIGH_V
-        low = self.script.STEP_LOW_V
-        stop = self.transient.RESPONSE_STOP_S
-        step_ns = self.transient.TRIP_STEP_S * 1e9
-        window_us = self.transient.TRIP_STOP_S * 1e6
-        return {
-            "hysteresis deck": (
-                f"* Triangle-wave VDD_DRV ramp: 0V -> {peak:g}V over {edge_us:g}us, "
-                f"then back to 0V\n* over another {edge_us:g}us -- quasi-static",
-                f"vsup VDD_DRV 0 pwl(0 0 {edge_us:g}u {peak:g} {2 * edge_us:g}u 0)\n",
-                f"tran {step_ns:g}n {max(window_us, 2 * edge_us):g}u\n",
-            ),
-            "response deck": (
-                f"* corner) held until {start_s * 1e9:g}ns, then a {edge_ns:g}ns edge "
-                "down to\n",
-                f"vsup VDD_DRV 0 pwl(0 {high:g} {start_s:g} {high:g} {end_s:g} "
-                f"{low:g} {stop:g} {low:g})\n",
-            ),
-            "record": (
-                f"ramp of VDD_DRV (0V -> {peak:g}V over {edge_us:g}us, then back to "
-                f"0V over another {edge_us:g}us;",
-                f"** (0V -> {peak:g}V internal transient ramp per corner point)",
-                f"V -> {low:g}V at {start_s * 1e9:g}ns)",
-                f"a fast ({edge_ns:g}ns) VDD_DRV step",
-            ),
-        }
-
-    def test_editing_a_stimulus_setting_moves_every_line_that_states_it(self) -> None:
-        s = self.script
-        defaults = {name: getattr(s, name) for name in self.SETTINGS}
-        moved = {
-            "RAMP_PEAK_V": defaults["RAMP_PEAK_V"] + 1.0,
-            "RAMP_EDGE_S": defaults["RAMP_EDGE_S"] * 1.5,
-            "STEP_EDGE_START_S": defaults["STEP_EDGE_START_S"] - 1e-9,
-            "STEP_EDGE_END_S": defaults["STEP_EDGE_END_S"] + 1e-9,
-        }
-        committed = self._sites()
-        committed_phrases = self._phrases(**defaults)
-        for name, value in moved.items():
-            with self.subTest(setting=name, patched=value):
-                moved_phrases = self._phrases(**{**defaults, name: value})
-                self.assertNotEqual(moved_phrases, committed_phrases)
-                with mock.patch.object(s, name, value):
-                    rendered = self._sites()
-                for site, committed_site in committed.items():
-                    expected = committed_site
-                    for old, new in zip(committed_phrases[site], moved_phrases[site]):
-                        self.assertEqual(
-                            committed_site.count(old), 1, f"{site}: {old!r}"
-                        )
-                        expected = expected.replace(old, new)
-                    self.assertEqual(
-                        rendered[site],
-                        expected,
-                        f"editing {name} did not move every phrase stating it in the "
-                        f"{site}, and nothing else",
-                    )
-
-    def test_ramp_extends_only_the_shared_stop_it_outlasts(self) -> None:
-        """The runner hands the shared formatter its triangle's end, and the
-        formatter keeps the shared stop for a ramp ending before it or at it
-        and moves the stop alone for one that outlasts it -- at the committed
-        10 ns / 40 us, and with the shared step and stop edited to 12 ns /
-        50 us."""
-        for step_s, stop_s, cases in (
-            (10e-9, 40e-6, ((10e-6, "10n 40u"), (20e-6, "10n 40u"), (30e-6, "10n 60u"))),
-            (
-                12e-9,
-                50e-6,
-                ((15e-6, "12n 50u"), (20e-6, "12n 50u"), (25e-6, "12n 50u"), (30e-6, "12n 60u")),
-            ),
-        ):
-            with mock.patch.multiple(self.transient, TRIP_STEP_S=step_s, TRIP_STOP_S=stop_s):
-                for edge_s, expected in cases:
-                    with self.subTest(step_s=step_s, stop_s=stop_s, edge_s=edge_s):
-                        with mock.patch.object(self.script, "RAMP_EDGE_S", edge_s):
-                            deck = self.script._hysteresis_deck(_committed_uvlo_dut())
-                            self.assertEqual(self._line(deck, "tran "), f"tran {expected}")
-
-
-class UvloOutLoadHasOneDefinition(SyntheticUvloRecord):
-    """The standalone UVLO decks and their record state one OUT load.
-
-    ``OUT_PULLUP`` / ``OUT_LOAD_CAP``, spelled as their ``rpu`` and ``cload``
-    cards state them, are read by the deck and by ``build_record``'s
-    extraction-method line alike: a value typed into each would let editing
-    the deck move the load the run used and leave the append-only record
-    describing the old one.
-
-    What stands: the boundary-condition block each deck stages -- its comment
-    and the two cards in order -- is pinned as a literal, once and directly
-    before the DUT, in both decks (no committed artifact holds a standalone
-    deck), and the record's extraction-method line renders byte for byte as
-    the newest committed record states it -- the comparison
-    ``UvloStimulusWaveformsHaveOneDefinition`` already makes for that line.
-    The behavioural half is what those bytes cannot show: each value is
-    changed on the runner and both decks and the record are rendered again.
-    The card stating it moves in each deck and the phrase stating it in the
-    record -- the other value's card and phrase stay -- and nothing else in
-    the three renderings does.
-
-    Each default deck's layout -- the load block, the DUT once and the
-    ``.control`` block, contiguous in that order -- is read off one rendering
-    of that deck, against the whole load-block literal.
-    """
-
-    LOAD_BLOCK = (
-        "* Minimal OUT boundary condition (see testbench/uvlo_trip_tb.spice's\n"
-        "* header for why): a weak attempt to hold OUT high, plus a small\n"
-        "* gate-load-scale capacitance.\n"
-        "rpu VDD_DRV OUT 100k\n"
-        "cload OUT GND_DRV 6f\n"
-    )
-    # Per setting: the phrase stating it in each deck and in the record, as
-    # the template its value fills.
-    PHRASES = {
-        "OUT_PULLUP": {"deck": "rpu VDD_DRV OUT {}\n", "record": "with a weak ({}) pull-up"},
-        "OUT_LOAD_CAP": {"deck": "cload OUT GND_DRV {}\n", "record": "a small ({}F) load "},
-    }
-    MOVED = {"OUT_PULLUP": "120k", "OUT_LOAD_CAP": "8f"}
-
-    def test_default_decks_stage_the_load_block_then_the_dut_then_the_control_block(self) -> None:
-        """The comment and the two cards, in order, once each and directly
-        before the DUT; the DUT once, directly before the ``.control`` block."""
-        dut = _committed_uvlo_dut()
-        for tag, deck in (
-            ("hysteresis", self.script._hysteresis_deck(dut)),
-            ("response", self.script._response_deck(dut)),
-        ):
-            with self.subTest(deck=tag):
-                self.assertEqual(deck.count(self.LOAD_BLOCK), 1, deck)
-                self.assertEqual(deck.count(dut), 1, deck)
-                self.assertEqual(
-                    deck.count(self.LOAD_BLOCK + dut + "\n.control\n"),
-                    1,
-                    "the OUT boundary condition, the DUT and the .control block "
-                    "no longer sit contiguous, in that order",
-                )
-
-    def _phrases(self, setting: str, value: str) -> dict[str, str]:
-        """The phrase in each rendering that states ``setting`` at ``value``."""
-        templates = self.PHRASES[setting]
-        return {
-            "hysteresis deck": templates["deck"].format(value),
-            "response deck": templates["deck"].format(value),
-            "record": templates["record"].format(value),
-        }
-
-    def test_editing_a_load_value_moves_its_cards_and_its_record_phrase(self) -> None:
-        s = self.script
-        committed = self._sites()
-        for setting, value in self.MOVED.items():
-            with self.subTest(setting=setting, patched=value):
-                old = self._phrases(setting, getattr(s, setting))
-                new = self._phrases(setting, value)
-                self.assertNotEqual(old, new)
-                with mock.patch.object(s, setting, value):
-                    rendered = self._sites()
-                for site, committed_site in committed.items():
-                    self.assertEqual(committed_site.count(old[site]), 1, f"{site}: {old[site]!r}")
-                    self.assertEqual(
-                        rendered[site],
-                        committed_site.replace(old[site], new[site]),
-                        f"editing {setting} did not move exactly the phrase stating it in "
-                        f"the {site}, and nothing else",
-                    )
-
-
-class UvloDecksAreRenderedFromOneDutRead(unittest.TestCase):
-    """The standalone UVLO decks are rendered from a DUT text handed to them.
-
-    ``_deck`` splices the ``dut`` text it is given, and ``main`` captures
-    that text once, before the first corner, rather than each render reading
-    ``design/netlist/uvlo.spice`` itself -- once per leg, 30 times a sweep --
-    and the campaign copying the live file into the record's snapshot after
-    the grid.
-
-    What stands: ``_dut_text`` of the committed netlist's bytes is exactly
-    what ``Path.read_text`` made of them, so the body each deck renders for
-    the committed DUT is byte for byte the one the per-leg reads staged --
-    for CRLF and CR line endings too -- and a deck's whole dependence on the
-    DUT is that splice, so rendering from another DUT moves exactly it and
-    nothing else. The DUT's place in the deck -- once, between the OUT
-    boundary condition and the ``.control`` block -- is
-    ``UvloOutLoadHasOneDefinition``'s layout check. The sweep-level
-    consequence -- an edit after the first leg reaching neither a deck nor
-    the snapshot -- is ``UvloRunnerFreezesOneDutTests`` in
-    ``test_harness_campaign.py``.
-    """
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
-        cls.dut = _committed_uvlo_dut()
-
-    def test_dut_text_is_what_read_text_made_of_the_same_bytes(self) -> None:
-        self.assertEqual(self.script._dut_text(self.script.DUT.read_bytes()), self.dut)
-        for raw in (
-            b"* crlf\n.subckt a\r\nr1 1 0 1k\r\n.ends a\r\n",
-            b"* lone cr\n.subckt a\r\nr1 1 0 1k\rends a\n",
-            b"* nothing to normalize\n.subckt a\n.ends a\n",
-        ):
-            with self.subTest(raw=raw), tempfile.TemporaryDirectory() as tmp:
-                path = pathlib.Path(tmp) / "uvlo.spice"
-                path.write_bytes(raw)
-                self.assertNotIn("\r", self.script._dut_text(raw))
-                self.assertEqual(
-                    self.script._dut_text(raw), path.read_text(encoding="utf-8")
-                )
-
-    def test_the_dut_splice_is_a_deck_s_only_dependence_on_the_dut(self) -> None:
-        """Rendering from another DUT moves exactly the splice: the committed
-        file on disk is not consulted for either rendering."""
-        other = ".subckt scratch_uvlo_for_test\n.ends scratch_uvlo_for_test\n"
-        self.assertNotIn(other, self.dut)
-        for tag, render in (
-            ("hysteresis", self.script._hysteresis_deck),
-            ("response", self.script._response_deck),
-        ):
-            with self.subTest(deck=tag):
-                committed = render(self.dut)
-                self.assertEqual(committed.count(self.dut), 1)
-                self.assertEqual(render(other), committed.replace(self.dut, other))
-
-
-class UvloPrintOrderIsSharedWithTheLogParser(unittest.TestCase):
-    """The standalone UVLO decks' ``print`` blocks and their parser share one
-    definition of each block's vectors.
-
-    Each block's vectors are one tuple -- ``HYSTERESIS_RAMP_VECTORS``,
-    ``HYSTERESIS_STATE_VECTORS``, ``RESPONSE_VECTORS`` -- and the deck renders
-    its command from it while the parser derives the lookup header from the
-    same tuple (ngspice's leading ``time`` column, then the vectors lowercased)
-    and reads the columns it needs by name through ``script_helpers.column``:
-    with ``print`` commands and ``_merged_series`` lookup keys typed by hand
-    and the voltages taken out of each row by position (``r[1]``, ``r[3]``),
-    reordering a block for diagnostics would take a matching lookup-key and
-    index edit, and a missed one would reach the standalone campaign as a
-    ``KeyError`` when it extracted the live corner output.
-
-    What stands: the default decks still stage the print bytes they always
-    did, and the committed evidence still parses -- across the fifteen
-    committed corner logs the ``Index`` headers are exactly the three the
-    tuples derive, and re-extracting each paginated log reproduces its row of
-    the newest committed record's table. The behavioural half is what those
-    bytes cannot show: with each tuple reversed, each deck's print commands
-    move and nothing else in the deck does, and a log printed in the new order
-    -- refused with a ``KeyError`` at the committed order -- measures exactly
-    what the committed log does.
-    """
-
-    PRINTS = {
-        "hysteresis": (
-            "print v(VDD_DRV) v(ndiv) v(nref)\n"
-            "print v(lockout) v(uvlo_ok) v(OUT)\n"
-        ),
-        "response": "print v(VDD_DRV) v(lockout) v(OUT)\n",
-    }
-    REVERSED_PRINTS = {
-        "hysteresis": (
-            "print v(nref) v(ndiv) v(VDD_DRV)\n"
-            "print v(OUT) v(uvlo_ok) v(lockout)\n"
-        ),
-        "response": "print v(OUT) v(lockout) v(VDD_DRV)\n",
-    }
-    BLOCKS = ("HYSTERESIS_RAMP_VECTORS", "HYSTERESIS_STATE_VECTORS", "RESPONSE_VECTORS")
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.script = _load_run_uvlo_trip()
-        cls.dut = _committed_uvlo_dut()
-
-    def _decks(self) -> dict[str, str]:
-        return {
-            "hysteresis": self.script._hysteresis_deck(self.dut),
-            "response": self.script._response_deck(self.dut),
-        }
-
-    @staticmethod
-    def _legs(text: str) -> tuple[str, str]:
-        """A corner log split into the two legs ``_run_point`` concatenated."""
-        hysteresis, _, response = text.partition("\n\n==== response-time (step) deck ====\n")
-        return hysteresis.removeprefix("==== hysteresis (triangle-wave) deck ====\n"), response
-
-    @staticmethod
-    def _committed_table(record: pathlib.Path) -> dict[str, list[str]]:
-        """The record's per-corner table rows: corner id -> its cells."""
-        table = {}
-        for line in record.read_text().splitlines():
-            cells = [cell.strip() for cell in line.split("|")[1:-1]]
-            if cells and cells[0].startswith("`") and cells[0].endswith("`"):
-                table[cells[0].strip("`")] = cells[1:]
-        return table
-
-    def _reprinted(self, log: str, *blocks: tuple[str, ...]) -> str:
-        """``log`` as ngspice prints it once each of its tables' ``print``
-        commands lists its block's vectors in that order: ``time`` stays the
-        leading column, the rest follow the block. A block must name the
-        table's own vectors, or the log is not that block's output."""
-        out: list[str] = []
-        pending = iter(blocks)
-        order: list[int] | None = None
-        for line in log.splitlines():
-            parts = line.split()
-            if parts[:1] == ["Index"]:
-                header = parts[1:]
-                want = ("time", *(f"v({name.lower()})" for name in next(pending)))
-                self.assertEqual(sorted(want), sorted(header))
-                order = [header.index(name) for name in want]
-                out.append("Index   " + "   ".join(want))
-            elif order is not None and parts and parts[0].isdigit():
-                values = parts[1:]
-                out.append(parts[0] + "\t" + "\t".join(values[i] for i in order))
-            else:
-                out.append(line)
-        return "\n".join(out) + "\n"
-
-    def test_default_decks_keep_their_print_bytes(self) -> None:
-        """Each deck still closes its control block with the commands it has
-        always staged -- diagnostic vectors (``ndiv``, ``nref``, ``uvlo_ok``)
-        and the committed spellings included."""
-        for tag, deck in self._decks().items():
-            with self.subTest(deck=tag):
-                tail = self.PRINTS[tag] + "quit\n.endc\n"
-                self.assertTrue(deck.endswith(tail), deck[-len(tail) :])
-
-    def test_the_committed_corner_logs_parse_to_the_committed_record(self) -> None:
-        """The tuples derive the committed logs' headers, and each committed
-        log -- its tables paginated into repeated-header chunks -- still
-        extracts the row its record states."""
-        record = UvloRecordProseRendersTheRatifiedTargets._newest_record()
-        table = self._committed_table(record)
-        logs = _tracked_files(UVLO_RECORDS.parent / "corners" / record.stem, ".log")
-        self.assertEqual([log.stem for log in logs], sorted(table))
-        headers = set()
-        for log in logs:
-            with self.subTest(corner=log.stem):
-                text = log.read_text()
-                headers.update(
-                    tuple(line.split()[1:])
-                    for line in text.splitlines()
-                    if line.startswith("Index")
-                )
-                hysteresis, response = self._legs(text)
-                trips = self.script.extract_hysteresis(hysteresis)
-                delay = self.script.extract_response(response, trips["falling_v"])["response_s"]
-                self.assertEqual(
-                    [
-                        self.script.fixed(trips["falling_v"]),
-                        self.script.fixed(trips["rising_v"]),
-                        self.script.fixed(trips["hysteresis_v"]),
-                        self.script.fixed(None if delay is None else delay * 1e9, 1),
-                    ],
-                    table[log.stem][:4],
-                )
-        self.assertEqual(
-            headers,
-            {self.script._table_header(getattr(self.script, name)) for name in self.BLOCKS},
-        )
-
-    def test_hysteresis_extraction_still_requires_matching_time_axes(self) -> None:
-        """The check between the two hysteresis blocks reads each block's own
-        ``time`` column: a state table one sample short is still refused."""
-        lines = UvloMeasurementLevelsHaveOneDefinition._hysteresis_log().splitlines()
-        del lines[-1]
-        with self.assertRaisesRegex(RuntimeError, "mismatched time axes"):
-            self.script.extract_hysteresis("\n".join(lines) + "\n")
-
-    def test_reversing_a_block_moves_its_print_commands_and_its_parser_together(self) -> None:
-        """One edit per block: the deck's print commands and the parser's
-        lookup follow the tuple, nothing else in the deck moves, and a log
-        printed in the new order measures what the committed order does."""
-        levels = UvloMeasurementLevelsHaveOneDefinition
-        out_low = _load_harness_uvlo_levels().OUT_LOW_V
-        log, resp_log = levels._hysteresis_log(), levels._response_log()
-        committed = self.script.extract_hysteresis(log)
-        committed_resp = self.script.extract_response(resp_log, committed["falling_v"])
-        reversed_blocks = {
-            name: tuple(reversed(getattr(self.script, name))) for name in self.BLOCKS
-        }
-        moved_log = self._reprinted(
-            log,
-            reversed_blocks["HYSTERESIS_RAMP_VECTORS"],
-            reversed_blocks["HYSTERESIS_STATE_VECTORS"],
-        )
-        moved_resp_log = self._reprinted(resp_log, reversed_blocks["RESPONSE_VECTORS"])
-        # The reordered output is a different table at the committed order.
-        with self.assertRaises(KeyError):
-            self.script.extract_hysteresis(moved_log)
-        with self.assertRaises(KeyError):
-            self.script.extract_response(moved_resp_log, committed["falling_v"])
-
-        committed_decks = self._decks()
-        with mock.patch.multiple(self.script, **reversed_blocks):
-            for tag, deck in self._decks().items():
-                with self.subTest(deck=tag):
-                    self.assertEqual(committed_decks[tag].count(self.PRINTS[tag]), 1)
-                    self.assertEqual(
-                        deck,
-                        committed_decks[tag].replace(
-                            self.PRINTS[tag], self.REVERSED_PRINTS[tag]
-                        ),
-                    )
-            moved = self.script.extract_hysteresis(moved_log)
-            moved_resp = self.script.extract_response(moved_resp_log, moved["falling_v"])
-
-        self.assertEqual(moved, committed)
-        self.assertEqual(moved_resp, committed_resp)
-        self.assertAlmostEqual(
-            moved_resp["response_s"] * 1e9,
-            levels._expected_response_ns(moved["falling_v"], out_low),
-            places=6,
         )
 
 

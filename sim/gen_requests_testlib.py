@@ -49,7 +49,6 @@ from decimal import Decimal
 SIM = pathlib.Path(__file__).resolve().parent
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
 UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
-UVLO_RECORDS = SIM / "uvlo-trip-verification" / "records"
 STARTUP_KLT = SIM / "uvlo-reference-study" / "klt"
 GUARANTEED_OFF_KLT = SIM / "gate-driver-core-uvlo-guaranteed-off" / "klt"
 
@@ -225,9 +224,8 @@ def _tracked_paths() -> list[str]:
 
     The one enumeration behind each tracked-fixture selector: the committed
     requests and campaign specs (``_tracked_requests`` and
-    ``_tracked_campaigns``) file these by directory, and the standalone
-    UVLO sweep's records and corner logs (``_tracked_files``) are read
-    straight off it.
+    ``_tracked_campaigns``) file these by directory, and the circuit bodies
+    beside a generator (``_tracked_files``) are read straight off it.
     """
     listing = subprocess.run(
         ["git", "ls-files", "-z"], cwd=SIM, capture_output=True, check=True
@@ -386,15 +384,13 @@ def _tracked_startup_requests(infix: str = "") -> list[pathlib.Path]:
 def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
     """The ``*<suffix>`` files git tracks directly under ``directory``, sorted.
 
-    Globbed off the working directory, an untracked draft record, or one
-    stray log beside the committed run, would take over the record-pinning
-    checks before anyone had reviewed it. ``directory`` is under ``sim/``;
-    which files are fixtures is the index's (``_tracked_paths``), and each
-    comes back as its working-tree path, so a caller reads a staged
-    addition or an edit as it stands there. The order is the glob's -- a
-    record is named ``<UTC stamp>-<sha>.md``, so sorted is chronological --
-    and which files a caller reads, and what it holds them to, stay the
-    caller's.
+    Globbed off the working directory, an untracked draft beside the
+    committed files would become a fixture before anyone had reviewed it.
+    ``directory`` is under ``sim/``; which files are fixtures is the
+    index's (``_tracked_paths``), and each comes back as its working-tree
+    path, so a caller reads a staged addition or an edit as it stands
+    there. The order is the glob's, and which files a caller reads, and
+    what it holds them to, stay the caller's.
     """
     prefix = directory.relative_to(SIM).as_posix() + "/"
     return [
@@ -992,21 +988,6 @@ def _load_harness(name: str):
     return importlib.import_module(f"harness.{name}")
 
 
-def _load_run_uvlo_trip():
-    """Locates the PDK lazily, inside ``main()``, so importing it is
-    PDK-free."""
-    return _load_by_path(
-        SIM / "uvlo-trip-verification" / "run_uvlo_trip.py", "run_uvlo_trip_for_test"
-    )
-
-
-def _committed_uvlo_dut() -> str:
-    """``design/netlist/uvlo.spice`` as ``Path.read_text`` of the live file:
-    the DUT text handed to the standalone runner's deck renderers."""
-    netlist = SIM.parent / "design" / "netlist" / "uvlo.spice"
-    return netlist.read_text(encoding="utf-8")
-
-
 def _load_harness_uvlo_limits():
     return _load_harness("uvlo_limits")
 
@@ -1026,7 +1007,7 @@ def _load_harness_uvlo_levels():
 
 
 def _load_harness_uvlo_transient():
-    """Load the shared timing module used by the deck and request builders."""
+    """Load the shared timing module used by the request builders."""
     return _load_harness("uvlo_transient")
 
 

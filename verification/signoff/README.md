@@ -132,8 +132,8 @@ directory; that closed the `gap` those two rows had carried), and #1260 binds
   ratified worst-case range). So item 5 stays `check_failed`.
 - `uvlo`, response (`…-uvlo-response.json`): lockout response < 500 ns
   (Decision 5), timed from `VDD_DRV` crossing 3.6 V to `OUT` at 0.5 V; 15/15
-  pass, worst 237.7 ns (`ss`/−40 °C). The harness times from each corner's own
-  trip; the difference is ~1 ns over the 1 ns step edge.
+  pass, worst 237.7 ns (`ss`/−40 °C). The harness record timed from each
+  corner's own trip; the difference is ~1 ns over the 1 ns step edge.
 - `drive_rail` (`…-uvlo-rail-nominal.json`, `…-uvlo-rail-stretch.json`): a
   condition, not a measured bound, and `klt signoff` has only `{id}` /
   `{id, gap}` rows. It is graded as an `op` measurement of the applied rail at

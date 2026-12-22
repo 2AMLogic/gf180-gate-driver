@@ -10,8 +10,8 @@ axis) and request-rail-nominal.json / request-rail-stretch.json (the applied
 drive rail, as the same tied axis as the item-5 core-drive requests). Every
 bound is the ratified one: spec/decision-records/0001 Decisions 4-5 for the
 trip and response rows (harness/uvlo_limits.py's FALLING_RANGE, RISING_RANGE,
-RESPONSE_MAX_S -- the same single definition ../run_uvlo_trip.py's verdicts
-use, issue #727) and spec/gate-driver.md Sec.3 for the rail; nothing is
+RESPONSE_MAX_S -- the single definition the reference study's requests read
+too, issue #727) and spec/gate-driver.md Sec.3 for the rail; nothing is
 relaxed. Decision record 0018's false-trip finding is NOT encoded as an
 exception: the corners it shows outside the ranges FAIL. Hysteresis has a
 typical value only (0001 Decision 4), so it is reported ungraded.
