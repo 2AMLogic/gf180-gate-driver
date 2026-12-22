@@ -15,9 +15,11 @@ Stores ``layout/lvs/reports/<block>/<record-id>.pex-extract.json`` in the
 artifact store (``layout/common/signoff_store.py``, issue #348); git keeps only
 the manifest. Nothing here is committed bytes, so an extraction a DUT header
 or CI step consumes must be *promoted* deliberately: copy the printed staged
-file into ``layout/lvs/reports/<block>/`` under the same name and commit it
-(``layout/README.md``, "Stored vs committed signoff outputs"). Never
-overwritten, same append-only convention as ``run_drc.py``/``run_lvs.py``.
+file into ``layout/lvs/reports/<block>/`` under the same name, commit it, and
+remove its entry from the run's manifest in the same PR -- the #333 gate
+refuses a manifest that names a tracked path, and an empty one (issue #1270).
+The steps are in ``layout/README.md``, "Stored vs committed signoff outputs".
+Never overwritten, same append-only convention as ``run_drc.py``/``run_lvs.py``.
 
 The extraction is a report-only run (issue #969): ``--no-netlist`` asks
 ``klt`` for the JSON report and no retained netlist, because the report is

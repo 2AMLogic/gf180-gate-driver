@@ -568,18 +568,51 @@ succeeded). `KLT_ARTIFACT_BROKER` must be set, as for `sim/`.
 | `<id>.drc-both.json` of a block run (`run_drc.py --engine both`, #1189) | **git** | [`drc/triage_native_runset.md`](drc/triage_native_runset.md) cites it; the signoff manifest does not |
 | `<id>.drc-klayout.json` (`run_drc.py --engine klayout --store-envelope`) | store | a repeat-stability record, cited by record id and manifest only |
 | `layout/lvs/gate_driver_core.{extracted,extracted-rc,ref}.spice` | **git** | `.include`d by sim DUTs; not writer outputs |
-| the extraction JSONs a DUT header or CI step names (`ci.yml` re-derives DUT netlists from two) | **git** | inputs, committed deliberately (below) |
+| the extraction JSONs a DUT header or CI step names (`ci.yml` re-derives DUT netlists from two) | **git** | inputs, committed deliberately; the promotion also removes the file's manifest entry (below) |
 | `*.drc.txt`, `*.lvs.txt`, `*.erc.txt`, `*.lvs-request.json`, `*.erc-request.json` | store | nothing reads them from git |
-| per-run `<id>.extracted.spice`, `<id>.extract.json`, `<id>.pex-extract.json` | store | uncited unless promoted |
+| per-run `<id>.extracted.spice` | store | nothing reads it from git |
+| per-run `<id>.extract.json`, `<id>.pex-extract.json` until promoted | store | uncited; a promotion moves the file to git and removes its manifest entry (below) |
 | all negative-control output (`deck-negative-control`, `negative-control/`) | store | evidence for the control's verdict only |
 
 Staged bytes remain under `layout/build/evidence/<bench>/<record-id>/`
-(git-ignored). Fetch a stored file with `klt artifact get <manifest>#<name>`.
+(git-ignored). Fetch a stored file with
+`klt artifact get <manifest>#<name> -o <path>`.
 
 **Promoting an extraction.** When a DUT header or CI step starts to consume an
-extraction, copy the staged (or fetched) file to
-`layout/lvs/reports/<block>/<same name>`, commit it, and cite it from the
-consumer in the same PR. That commit is the decision; the runners never do it.
+extraction, the copy and the run's manifest change together, in one PR
+(#1270; the precedent is `1b588c86`):
+
+1. Put the file at `layout/lvs/reports/<block>/<same name>`, which is the
+   entry's `name` in the run's manifest: copy the staged file there, or, if the
+   staged copy is gone, fetch it there from the repository root (with
+   `KLT_ARTIFACT_BROKER` set). Fetch before step 2, which removes the entry
+   the fetch reads.
+
+   ```bash
+   manifest=manifests/artifacts/layout-<lvs|pex>-<block>-<record-id>.manifest.json
+   name=layout/lvs/reports/<block>/<record-id>.<extract|pex-extract>.json
+   mkdir -p "$(dirname "$name")"
+   klt artifact get "${manifest}#${name}" -o "$name"
+   ```
+2. Remove that entry (its `name` is the copied path) from the run's manifest,
+   `manifests/artifacts/layout-<lvs|pex>-<block>-<record-id>.manifest.json`.
+   If no entries remain, delete the manifest: the #333 gate fails an empty
+   one. Do this before the manifest reaches `main`. Manifests are append-only
+   evidence (#437), so a run whose manifest `main` already carries cannot be
+   promoted this way: store a fresh run and promote that one.
+3. Commit the copy, the manifest and the consumer that cites the file (the
+   regenerated DUT, or the CI step) together. That commit is the decision;
+   the runners never do it.
+
+Step 2 is what keeps CI green. Both runners list the extraction JSON in every
+run's manifest, and `scripts/check_artifact_manifests.py check --tree HEAD`
+(CI's `test_head_manifests_pass`) fails a manifest that names a tracked path,
+so the copy alone turns `test` red. A local `run_pex_extract.py` run is
+report-only, so its manifest names only the JSON and promoting it deletes the
+manifest. A batch-routed run (`KLT_EXTRACT_BACKEND=batch`) also stores
+`<id>.pex-extract.spice`: remove only the JSON entry and keep the manifest,
+which is the repository's reference to that deck.
+
 Request records are written next to the staged files, so their relative paths
 point at the staging directory, not at `reports/`.
 
