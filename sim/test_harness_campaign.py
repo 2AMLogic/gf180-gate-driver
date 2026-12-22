@@ -777,9 +777,33 @@ class RecordBodyGoldenTests(unittest.TestCase):
     shared helper plus a format override. They are rendered with the committed
     reference record present at every point, so they are exactly the "same text
     as today" case the refactor had to preserve.
+
+    A ``--smoke`` body has no golden file of its own (issue #1357). All
+    ``--smoke`` does to a record body is append ``SMOKE_NOTE``, so the smoke
+    render is pinned to the same scenario's golden followed by that note. If a
+    runner's smoke body ever differs anywhere else, these tests fail on the
+    difference and that runner needs a smoke golden of its own again.
     """
 
     GOLDEN_DIR = SIM_DIR / "testdata" / "mismatch_record_body"
+
+    #: What `--smoke` appends to a record body: a blank line and the
+    #: disclaimer. Spelled out here, not read from `campaign.trailer_lines`,
+    #: so that rewording or dropping the note there fails these tests.
+    SMOKE_NOTE = (
+        "\n> **NOTE**: produced by a `--smoke` run {dash} a deliberately thin "
+        "sample set for pipeline debugging, not evidence.\n"
+    )
+    #: The dash each runner passes to `campaign.trailer_lines`.
+    SMOKE_NOTE_DASH = {"indrv": "—", "inb": "--", "taper": "--", "ronw": "--"}
+
+    def pinned_body(self, key: str, scenario: str, smoke: bool) -> str:
+        """The bytes runner `key`'s `scenario` render must equal: the
+        scenario's golden, followed under `--smoke` by the smoke note."""
+        body = (self.GOLDEN_DIR / f"{key}-{scenario}.md").read_text()
+        if smoke:
+            body += self.SMOKE_NOTE.format(dash=self.SMOKE_NOTE_DASH[key])
+        return body
 
     def test_every_runner_scenario_matches_its_golden(self):
         for key in fixture.RUNNERS:
@@ -787,11 +811,10 @@ class RecordBodyGoldenTests(unittest.TestCase):
                 for smoke in (False, True):
                     if smoke and scenario != "mixed":
                         continue
-                    name = f"{key}-{scenario}{'-smoke' if smoke else ''}.md"
-                    with self.subTest(golden=name):
+                    with self.subTest(golden=f"{key}-{scenario}.md", smoke=smoke):
                         self.assertEqual(
                             fixture.render(key, scenario, smoke),
-                            (self.GOLDEN_DIR / name).read_text(),
+                            self.pinned_body(key, scenario, smoke),
                         )
 
     def test_ronw_runner_scenarios_match_their_goldens(self):
@@ -801,11 +824,10 @@ class RecordBodyGoldenTests(unittest.TestCase):
             ("error", False),
             ("mixed", True),
         ):
-            name = f"ronw-{scenario}{'-smoke' if smoke else ''}.md"
-            with self.subTest(golden=name):
+            with self.subTest(golden=f"ronw-{scenario}.md", smoke=smoke):
                 self.assertEqual(
                     fixture.render_ronw(scenario, smoke),
-                    (self.GOLDEN_DIR / name).read_text(),
+                    self.pinned_body("ronw", scenario, smoke),
                 )
 
     def test_ronw_body_states_the_per_family_mismatch_coverage(self):
