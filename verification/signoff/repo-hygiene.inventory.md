@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:1e44c8aa71fcdc3183e41256cd322a42b6cb06ccd7b8051bb1bcd5dc9b545a1f` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
-| `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
+| `layout/README.md` | `sha256:0e102bb9c38572efaa865b4e361412414fdd6a8939928642b7a05bebc76cc8c6` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2094,6 +2094,58 @@ hold at `ss`, 27 C, 2.97 / 4.50 V. I checked the coordinates and readings
 against the committed member reports and the four-measurement scope
 against DR-0022. The characterization report now hashes to `022a884b...`.
 
+## Re-audit for issue #1270 (2026-12-22)
+
+At the issue-#1270 branch head (on top of `origin/main` at `8e5207e7`), one
+listed file changed and was re-read against the findings above; its hash is
+refreshed in the table:
+
+- `layout/README.md` (**read** the diff): two edits, no removal. In the
+  "Stored vs committed signoff outputs (#348)" table, the per-run extraction
+  row is split so the two extraction JSONs (`<id>.extract.json`,
+  `<id>.pex-extract.json`) are listed apart from `<id>.extracted.spice`:
+  "store until promoted", with the "why" column saying a promotion moves the
+  file to git and removes its manifest entry. The "Promoting an extraction"
+  paragraph becomes a three-step procedure -- put the staged file, or a
+  `klt artifact get ... -o` fetch of it, at its manifest `name`,
+  remove its entry from the run's manifest (deleting the manifest when
+  nothing remains), and commit the copy, the manifest and the citing consumer
+  together -- and states that the removal has to precede the manifest
+  reaching `main`, because manifests are append-only evidence (#437). A
+  batch-routed PEX run's manifest keeps its `.pex-extract.spice` entry. The
+  `klt artifact get` sentence above the procedure gains its required
+  `-o <path>`.
+
+I checked each statement against its source. The gate
+(`scripts/check_artifact_manifests.py`, `check()` and
+`manifest_problems()`) fails an entry whose `name` is a tracked path and
+fails a manifest with no entries. The precedent `1b588c86` dropped the
+`extract.json` entry from the 20261114 LVS manifest and deleted the
+20261114 PEX manifest, whose only entry was the committed JSON, on its
+branch before either manifest reached `main`.
+`sim/harness/evidence_lint.py`'s `check_append_only` diffs
+`manifests/artifacts/*.manifest.json` against the merge base with
+`--diff-filter=MD`, so an entry removed from a manifest that is still only
+on the branch is not a modification, while one removed from a manifest
+`main` already carries is. Both runners list the extraction JSON in every
+run's manifest, and `run_pex_extract.py` stages nothing else on a local run;
+on a batch-routed run it also stores the collected `.pex-extract.spice`. The
+fetch form in step 1 was run against the 20261024 PEX manifest, writing to a
+scratch path, and verified the digest.
+
+**Executed**, in a throwaway clone that was deleted afterwards: a committed
+copy beside its manifest entry fails the gate with the two messages issue
+#1270 reports; removing the entry and deleting the emptied manifest passes
+it; an emptied manifest left in place fails with "has no entries"; and the
+same removal applied to a manifest the base already carries is reported by
+`check_append_only`. The reproduction commands, the Status sections, the
+spec limits and every link target are untouched. No simulation, netlisting
+or layout flow was run for this re-audit. The `layout/README.md` row in the
+reproduction table above moves from `20649677...` to `0e102bb9...`,
+matching `sha256sum layout/README.md` at this head; the envelope's member
+rows were re-attested with the CI-pinned klt (`33df0b12`). No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
 ## Re-audit for issue #1260 (2026-12-22)
 
 The `input-transfer-characteristic` row of `sim/README.md`'s facet table
@@ -2110,7 +2162,9 @@ carries the local command the row describes. The file hashes to
 No other entry of the inventory changed: `README.md`, `LICENSE`,
 `spec/gate-driver.md`, `design/README.md`, `sim/harness/README.md`,
 `layout/README.md`, `design/gate-driver-characterization.md` and the
-canonical `jobs.signoff` keep their rows. The item 10 envelope was
+canonical `jobs.signoff` keep their rows under this re-audit
+(`layout/README.md`'s row moved under the #1270 re-audit above, merged
+into this branch). The item 10 envelope was
 regenerated with the CI-pinned grader (`33df0b12`) over this tree and this
 inventory. The audit ran the three checks declared in the attestation
 inventory.
