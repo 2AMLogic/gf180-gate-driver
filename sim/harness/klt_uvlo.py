@@ -26,7 +26,9 @@ defines them:
   starts -- from ``uvlo_transient.TRIP_EDGE_S``; a caller's ``edge_s`` moves
   both with the one number (issue #1201).
   :func:`klt_request.measurement` uses each row's name for both JSON and SPICE
-  (issue #1016);
+  (issue #1016). The reference-study generator builds each seeded mismatch
+  campaign on the request it returns, under the campaign's own fields
+  (issues #555, #1183);
 * :func:`response` -- the lockout response-time request: the one graded
   delay, timed from VDD_DRV falling through :data:`RESPONSE_TRIG_V` to OUT
   reaching ``uvlo_levels.OUT_LOW_V``, against ``uvlo_limits.RESPONSE_MAX_S``
