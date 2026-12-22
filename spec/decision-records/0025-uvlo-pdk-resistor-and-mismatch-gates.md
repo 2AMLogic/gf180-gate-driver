@@ -45,6 +45,15 @@ as a statement about a device this build does not have; the 1k rows are the
 ones a design iteration starts from. [Study evidence and per-corner
 tables](../../sim/uvlo-reference-study/README.md#the-buildable-1k-high-sheet-flavour-issue-1234).
 
+**Pre-ratification correction (2026-12-22, #1263).** Three statements in
+Decision below are restated against the committed study-3 envelopes, which
+the study's own text had misquoted: the gate-2 `ss/-40C` rising trip is
+4.137 V (4.1374740381 V; 0.063 V under the 4.2 V ceiling); the worst rising
+mean + 3 sigma is 5.879 V at `ss/125C`, with 5.848 V at `ss/-40C` the cold
+corner's own bound; and `pfet_06v0` carries current-factor mismatch
+(`par_k = 0.00517`). No bound or verdict changes. [Study-3
+correction](../../sim/uvlo-reference-study/README.md#study-3-correction-2026-12-22-issue-1263).
+
 ## Context
 
 DR-0024's Consequences section says: "The next UVLO work is a
@@ -78,9 +87,9 @@ sections live for the first time:
 - Falling-trip spread **3.471-3.506 V (35 mV)** — tighter than 0024's
   nominal 91 mV; the load-bearing ratios (`Rsa/Rp`, `R1/R2`) track in one
   device flavor, and the absolute value shifts `Vbe` only logarithmically.
-- Worst-case rising trip **4.138 V (`ss/-40C`)** against the 4.50 V low-line
+- Worst-case rising trip **4.137 V (`ss/-40C`)** against the 4.50 V low-line
   floor: **clears it** by 0.363 V (0024: 0.512 V). Margin to the 4.2 V
-  ceiling narrows to 0.062 V at that corner.
+  ceiling narrows to 0.063 V at that corner (4.1374740381 V in the envelope).
 - Hysteresis 0.428-0.661 V (0024: 0.284-0.348 V): the devices' own
   temperature coefficients and modelled `fox_sub` parasitics against the
   20 us ramp. The 0024 "not a static property" caveat applies a fortiori.
@@ -101,16 +110,20 @@ gate-2 nominals to ten digits):
   yield` excludes errored samples from the denominator (falling n=14,970
   nominal / 12,981 control of 15,000; unconditional over the whole draw,
   43.0 % / 18.2 % — the control is detected under either convention).
-- **Worst-case rising trip including mismatch at 3 sigma: 5.848 V
-  (`ss/-40C`, mean 4.245 + 3 x 0.534)** — 1.35 V past the 4.50 V floor; even
-  at mean + 1 sigma that corner exceeds the floor, i.e. roughly a third of
-  units there stay locked out at the legitimate low-line rail: 0018 Finding
-  2's failure mode, resurrected by mismatch. Sample extremes 1.477-5.999 V;
+- **Worst-case rising trip including mismatch at 3 sigma: 5.879 V
+  (`ss/125C`, mean 4.168 + 3 x 0.570)** — 1.379 V past the 4.50 V floor. At
+  `ss/-40C`, the corner with the highest mean, the same bound is 5.848 V
+  (mean 4.245 + 3 x 0.534), 1.35 V past the floor; even at mean + 1 sigma
+  (4.779 V) that corner exceeds the floor, i.e. roughly a third of units
+  there stay locked out at the legitimate low-line rail: 0018 Finding 2's
+  failure mode, resurrected by mismatch. Sample extremes 1.477-5.999 V;
   the 6 V ramp ceiling clips the worst draws (30 nominal / 2,019 control
   samples errored and are counted as errored, not dropped).
 - Model coverage, quoting the envelope's `family_mismatch`: MOS and BJT
-  (`fets_mm`, `bjt_mc`) `active: true` — per DR-0017 the 6 V flavours carry
-  threshold mismatch only (`par_k = 0`); resistors and MIM capacitors
+  (`fets_mm`, `bjt_mc`) `active: true` — per DR-0017, `nfet_06v0` carries
+  threshold mismatch only (`par_k = 0`) while `pfet_06v0` carries threshold
+  and current-factor mismatch (`par_k = 0.00517`, so `mulu0` varies per
+  instance); resistors and MIM capacitors
   `active: false` (the hooks ship disabled in the vendored deck,
   klayout-tools #355 / #2898). **Unmeasured residual:** `Rsa`/`Rp` and
   `R1`/`R2` ratio matching cannot be exercised on this PDK, and adding it can
