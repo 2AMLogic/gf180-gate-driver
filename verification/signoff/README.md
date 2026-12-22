@@ -401,30 +401,32 @@ absent crossings stay explicit timing errors, DR-0020 applies only to
 ### Item 7: `klt pex` post-layout report (issues #369, #557)
 
 `manifest.json` cites
-`pex-report-gate_driver_core-03ec0da6f175-klt0.10.1.dev157-g08a0865f98be.json`
+`pex-report-gate_driver_core-6f68d08edaa4-klt0.10.1.dev157-g08a0865f98be.json`
 (append-only; named for the GDS content hash prefix,
-`layout/gate_driver_core.gds` sha256 `03ec0da6f175…`, the same GDS items 3 and
+`layout/gate_driver_core.gds` sha256 `6f68d08edaa4…`, the same GDS items 3 and
 4 cite, and the klt build that produced it). The December report on the #362
-GDS (`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`,
-issue #1204 re-ran it unchanged in method on the regenerated GDS), the
-original #369 report
+GDS (`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`),
+the #1204 report on its GDS
+(`pex-report-gate_driver_core-03ec0da6f175-klt0.10.1.dev157-g08a0865f98be.json`),
+the original #369 report
 (`pex-report-gate_driver_core-15fa5b645815.json`, SHA-256
 `38daf8ce0e6588c68ac43ca6b260738df503e7e18295f421a1abef308467fb16`, klt
 `0.8.1.dev758`) and the December submit-error diagnostic report
 (`pex-report-gate_driver_core-15fa5b645815-klt0.9.2.dev111-g978f7464fae1-submit-error.json`)
 remain in place unchanged as append-only history.
 
-The cited report is the stdout of one `klt pex` run (`klt
+The cited report is the stdout of one `klt pex` campaign (`klt
 `0.10.1.dev157+g08a0865f98be`, commit `08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71`,
 KLayout module `0.30.14` (`klayout_version_mismatch: true`: that klt build was
-tested against 0.30.13, the version the December report ran), deck `gf180mcu`
+tested against 0.30.13), deck `gf180mcu`
 `sha256:da31bdc5b81d37fc28c71a444f34439cf1db8439c2e8f8f4605758cb09ea8dcb`,
 `gf180mcuD` `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`; graded by
 CI's pinned `33df0b12` build, `klt 0.9.3.dev1281+g33df0b128c61`) over the 60
 corners of the #367 request set, both schematic and extracted legs on the batch
-fleet (`--resume` re-placed six nominal shards the fleet had refused with
-`batch_no_capacity`; the 15 stretch shards of each leg were reused from the
-first pass):
+fleet. Its first pass lost 15 of the 30 shards on the fleet side (`lost_shard`:
+the spot workers' own IMDS credential resolution failed while uploading their
+outputs); `--resume` re-dispatched those and harvested the finished ones, and
+the resumed run's stdout is the cited report:
 
 ```bash
 python3 sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py
@@ -433,6 +435,7 @@ klt pex ../../../../layout/gate_driver_core.gds request-nominal.json request-str
   --deck gf180mcu --top gate_driver_core --pdk gf180mcuD --flatten-schematic \
   --pins GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC --tie-declared-pins \
   --backend batch --wait-for-capacity 600 --format json
+klt pex … --resume   # same command, after the first pass's lost_shard rows
 ```
 
 On `klt >= 0.10.1` (`klayout-tools#5255`), `--pins` defines the extracted
@@ -453,35 +456,41 @@ is the evidence of record; `klt pex` also writes the 1 MB extracted netlist
   `pfet_06v0` 14, `cap_mim_2f0_m4m5_noshield` 4, `level_shifter` 1,
   `output_stage` 1, `uvlo` 1. Extracted counts: `nfet_03v3` 3, `nfet_06v0`
   1102, `pfet_03v3` 1, `pfet_06v0` 663, `cap_mim_2f0_m4m5_noshield` 4,
-  `ppolyf_u` 271 (2,044 devices, 295 nets).
+  `ppolyf_u` 542 (2,315 devices, 566 nets; 271 / 2,044 / 295 on the #362 and
+  #1204 GDSs, whose resistor units were half as wide).
 
-Result: item 7 still renders `unmet / check_failed`. **403 of 420 delta rows
-pass; 5 fail and 12 error** — the same rows, with the same status, as the
-December report (compared with 408 pass, 4 fail, 8 error in the
-original 0.8.1 report). The schematic leg is identical to December on all 412
-valued rows; the extracted leg, measured on the #1204 extraction, differs from
-December by at most 0.59 % on any row. No bound is relaxed.
+Result: item 7 still renders `unmet / check_failed`. **409 of 420 delta rows
+pass; 3 fail and 8 error** -- a strict subset of the #1204 report's non-passing
+rows (403 / 5 / 12) and of December's (408 / 4 / 8 in the original 0.8.1
+report): `nominal ss`, 2.97 / 4.5 V, 27 °C, which carried two current failures
+and four timing errors in both, passes all six of its rows on the #1205 GDS.
+The schematic leg is identical to the #1204 report on all 412 valued rows; the
+extracted leg, measured on the #1205 extraction, differs from it by at most
+1.54 % on any row outside that corner. No bound is relaxed.
 
 | Row | Corner | Schematic | Extracted | Delta |
 |---|---|---|---|---|
-| `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, -40 C | 0.4994 A (fail) | 0.4655 A (fail) | -6.80 % |
-| `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, 27 C | 0.6963 A (pass) | 0.4138 A (fail) | -40.57 % |
-| `ipeak_sink_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, 27 C | 0.6622 A (pass) | 0.4772 A (fail) | -27.93 % |
-| `ipeak_sink_a` (stretch, >= 1 A) | ss, 3.3/6.0 V, 125 C | 0.8776 A (fail) | 0.8668 A (fail) | -1.23 % |
-| `ipeak_sink_a` (stretch, >= 1 A) | sf, 3.3/6.0 V, 125 C | 0.9221 A (fail) | 0.9215 A (fail) | -0.07 % |
+| `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, -40 C | 0.4994 A (fail) | 0.4654 A (fail) | -6.81 % |
+| `ipeak_sink_a` (stretch, >= 1 A) | ss, 3.3/6.0 V, 125 C | 0.8776 A (fail) | 0.8685 A (fail) | -1.04 % |
+| `ipeak_sink_a` (stretch, >= 1 A) | sf, 3.3/6.0 V, 125 C | 0.9221 A (fail) | 0.9197 A (fail) | -0.26 % |
 | `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s` (nominal) | ss and sf, 2.97/4.5 V, -40 C | error | error | no value |
-| `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s` (nominal) | ss, 2.97/4.5 V, 27 C | pass | error | no value |
 
-At the target corner (`stretch ss`, 3.3 V / 6.0 V, 27 °C), **`ipeak_sink_a` now
+At the target corner (`stretch ss`, 3.3 V / 6.0 V, 27 °C), **`ipeak_sink_a`
 passes**: the schematic delivers `1.0169711248 A` (`+16.971 mA` to 1 A) and the
-PEX extraction of the #1204 GDS delivers **`1.0083682050 A`** (`+8.368 mA`
-margin, delta `−8.603 mA` / `−0.846 %`; December: `1.0083994603 A`), up
-**+8.786 mA** from the original 0.8.1 PEX report
+PEX extraction of the #1205 GDS delivers **`1.0067055640 A`** (`+6.706 mA`
+margin, delta `−10.266 mA` / `−1.009 %`; #1204: `1.0083682050 A`; December:
+`1.0083994603 A`), up **+7.123 mA** from the original 0.8.1 PEX report
 (`0.99958235583 A`, fail by `−0.418 mA`, delta `−17.389 mA` / `−1.71 %`).
-At `nominal ss`, 2.97 V / 4.5 V, 27 °C, the output at 200 ns is `0.2789 V`
-on the extracted leg and `4.5000 V` on the schematic. This corner accounts
-for two current failures and four timing errors. The shared request samples
-only OUT at 200 ns, so the state of the UVLO clamp remains open.
+At `nominal ss`, 2.97 V / 4.5 V, 27 °C, the #1204 and December reports read the
+output at 200 ns as `0.2789 V` on the extracted leg against `4.5000 V` on the
+schematic; on the #1205 GDS this corner reads `4.5000 V` and passes every row.
+The opposite movement appears in the per-net-star RC DUT the item-5 route
+simulates
+(`sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261222-042100-814ebc08.md`),
+which locks `ss_27c_vlogic2p97v-vdrv4p50v` where November switched it: the
+corner is marginal (its lockout probe reads tens of millivolts), and which way
+it falls depends on the parasitic model. The shared request samples only OUT at
+200 ns, so the state of the UVLO clamp remains open.
 
 #### UVLO clamp probe at 27 °C (issue #1184)
 
@@ -756,11 +765,12 @@ directory renders items 1, 2, 9 and 10 `unmet`. CI's checkout has one.
 asks for. These are the disclosures the checklist texts make the claimant's
 responsibility for the two layout legs:
 
-- **Item 3 (DRC, `20261222-000218-03bf5bb.drc.json`, klt
+- **Item 3 (DRC, `20261222-030153-814ebc0.drc.json`, klt
   `0.7.1.dev2599+geaf26f00df36`, klayout module 0.30.14, unreleased deck
   `0eb6df1b…`, 34 layers)** — `status: clean`, 0 violations **within the
-  deck's own scope** (run on the #1204 GDS with the same deck and klt as the
-  #362 report `20261024-090822-de97a29`, which it supersedes; the earlier
+  deck's own scope** (run on the #1205 GDS with the same deck and klt as the
+  #362 report `20261024-090822-de97a29` and the #1204 report
+  `20261222-000218-03bf5bb`, which it supersedes; the earlier
   18-layer-deck `clean` report
   `20260826-044706-fdf17d9` and #358's 1513-violation report stay in
   `layout/drc/reports/` as append-only history), quoted from the envelope's
@@ -788,15 +798,16 @@ responsibility for the two layout legs:
     runset's MiM plate derivation, and 8 as die-level density rules that do
     not apply to a bare block. Only `DV.1` of the real ones is in the curated
     deck's `unmodeled_rules`; the others it neither checks nor lists. Issue
-    #1204 has since fixed `DV.1` and `DF.18`: the record on the current GDS,
-    `layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`
-    (curated half `clean`), has 1,821 markers in the other 15 ids with no new
+    #1204 has since fixed `DV.1` and `DF.18`, and #1205 the four resistor
+    ids and `DBU`: the record on the current GDS,
+    `layout/drc/reports/gate_driver_core/20261222-030103-814ebc0.drc-both.json`
+    (curated half `clean`), has 415 markers in the other 10 ids with no new
     id. The manifest's item 3 citation and its grade are unchanged, and the
-    remaining fixes are tracked in #1205 and #1206. Read a `met` on item 3 as
+    remaining fix is tracked in #1206. Read a `met` on item 3 as
     "clean under the curated deck" and nothing more.
-- **Item 4 (LVS, `20261222-000223-03bf5bb.lvs.json`, same klt/deck as item
-  3, klayout module 0.30.14)** — `status: match`, 2044/2044 devices, 295/295 nets, 25/25 pins,
-  and:
+- **Item 4 (LVS, `20261222-030221-814ebc0.lvs.json`, klt
+  `0.9.2.dev1029+g76f47afa48f1`, deck `c3f2cce4…`, klayout module 0.30.14)** —
+  `status: match`, 2315/2315 devices, 566/566 nets, 25/25 pins, and:
   - three **warning-only** findings (two `device.geometry_not_compared`
     notes for the capacitor and resistor classes, whose geometry parameters
     KLayout compares as secondary, and one topology note: "device class has no
@@ -811,10 +822,16 @@ responsibility for the two layout legs:
     does not apply — a supply-islands claim is item 11's subject (#238),
     not this verdict's.
 - Both layout legs pin the same committed GDS:
-  `sha256:03ec0da6…` = `layout/gate_driver_core.gds` (regenerated by issue
-  #362 and again by #1204, both under klt `0.7.1.dev2599+geaf26f00df36`; the
-  two streams differ only in the Dualgate marker and the P+ guard ring).
-- **Item 11 (power delivery, structural, `20261222-000443-03bf5bb.erc.json`,
+  `sha256:6f68d08e…` = `layout/gate_driver_core.gds` (regenerated by issue
+  #362 and #1204 under klt `0.7.1.dev2599+geaf26f00df36`, and by #1205 under
+  klt `0.10.11.dev116+g72919b52fe22` for the resistor fix; against the #1204
+  stream the device cells are geometrically identical and the interconnect
+  differs only in the resistor column and its escape lanes -- see
+  `layout/README.md`, "Regenerating"). The item-4 report is made under the
+  same 0.9.2 build as the #1204 extraction record, because `klt lvs` under
+  the GDS's own 0.10.11 build pairs device classes case-sensitively and
+  cannot reach `match` on any layout (`layout/README.md`, "Regenerating").
+- **Item 11 (power delivery, structural, `20261222-030538-814ebc0.erc.json`,
   klt 0.9.2.dev1029+g76f47afa48f1)** — the one **compound** citation in the
   manifest (a list, because no single artifact proves this item): the `erc`
   envelope plus the item-4 LVS report above as the supply-continuity half.

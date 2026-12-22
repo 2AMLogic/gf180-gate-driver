@@ -24,6 +24,18 @@ The rest of this note still describes the #1189 record and the GDS it
 measured (`sha256:15fa5b64…`), which stays as the classification of the other
 15 ids.
 
+**Update (#1205, 2026-12-22).** `PRES.1`, `PRES.5`, `PRES.6` and `PP.9` are
+fixed, and `PRES.7`, which the record below only anticipated, is evaluated
+and met. A fresh record on the regenerated GDS (`sha256:6f68d08e…`, see "The
+fix (#1205)" below) has 415 markers in 10 ids:
+`layout/drc/reports/gate_driver_core/20261222-030103-814ebc0.drc-both.json`
+(klt `0.10.11.dev116+g72919b52fe22`, same PDK, runset tree and standalone
+KLayout 0.30.12 as the records above; the curated half is `clean`). The ten
+ids are the fifteen of the #1204 record minus the four resistor ids and
+`DBU`, each with the count it had before. `DBU` clears because every klt from
+0.9 writes this PDK at 0.001 um, so the regenerated stream is at 0.001 um;
+`DF.9` is unchanged at 403 (#1206).
+
 Nothing in the layout, the curated deck, `spec/` or the signoff manifest
 changes here. The real violations are filed as #1204, #1205 and #1206.
 
@@ -134,12 +146,12 @@ GDS read-only with KLayout's `db` module.
 |---|---|---|---|---|---|
 | `DV.1` | 1 | **real** (fixed, #1204) | Dualgate must enclose DNWELL by 0.5 um (DRM 7.6) | Dualgate was 2.0 um *inside* DNWELL on all four sides; now 0.50 um outside | #1204 |
 | `DF.18` | 3 | **real** (fixed, #1204) | DNWELL to PCOMP outside Nwell and DNWELL, 2.5 um (DRM 7.5) | P+ guard ring was 1.5 um from DNWELL on three sides; now 2.50 um | #1204 |
-| `PRES.1` | 271 | **real** | P+ poly resistor width, 0.8 um (DRM 10.1) | all 271 units are 0.42 um wide | #1205 |
-| `PRES.5` | 271 | **real** | Pplus overlap of the resistor poly, 0.3 um (DRM 10.1) | 0 um: Pplus is flush with the poly | #1205 |
-| `PRES.6` | 592 | **real** | SAB overlap of the resistor poly, 0.28 um (DRM 10.1) | 0.22 um at the sides, 0 um at the ends | #1205 |
-| `PP.9` | 271 | **real** | Pplus overlap of unsalicided Poly2, 0.18 um (DRM 7.9) | 0 um, same geometry as `PRES.5` | #1205 |
+| `PRES.1` | 271 | **real** (fixed, #1205) | P+ poly resistor width, 0.8 um (DRM 10.1) | all 271 units were 0.42 um wide; now 0.84 um | #1205 |
+| `PRES.5` | 271 | **real** (fixed, #1205) | Pplus overlap of the resistor poly, 0.3 um (DRM 10.1) | was 0 um, Pplus flush with the poly; now 0.30 um on every side, heads included | #1205 |
+| `PRES.6` | 592 | **real** (fixed, #1205) | SAB overlap of the resistor poly, 0.28 um (DRM 10.1) | was 0.22 um at the sides and 0 um at the ends; now 0.28 um at the sides, no marker | #1205 |
+| `PP.9` | 271 | **real** (fixed, #1205) | Pplus overlap of unsalicided Poly2, 0.18 um (DRM 7.9) | was 0 um, same geometry as `PRES.5`; now 0.30 um | #1205 |
 | `DF.9` | 403 | **real** | COMP area, 0.2025 um^2 (DRM 7.5) | 403 tap pads of 0.42 x 0.42 um, 0.1764 um^2 | #1206 |
-| `DBU` | 1 | **real** | stream database unit must be exactly 0.001 um | stream dbu is 0.0005 um | #1206 |
+| `DBU` | 1 | **real** (cleared by the #1205 regeneration) | stream database unit must be exactly 0.001 um | the stream was at 0.0005 um; the #1205 GDS is at 0.001 um | #1206 |
 | `MIMTM.1` | 4 | **artifact** | MiM bottom plate to bottom-plate metal, 1.2 um | no Metal4 spacing under 1.2 um exists; the markers measure to a clip line inside one continuous plate | none |
 | `DCF.1b` | 1 | **not applicable** | COMP density over the die, at least 25 % | 1.77 % of the block's bounding box | none |
 | `PL.8` | 1 | **not applicable** | Poly2 density over the die, at least 14 % | 1.60 % | none |
@@ -152,7 +164,9 @@ GDS read-only with KLayout's `db` module.
 
 Totals: 8 ids and 1,813 markers real, 1 id and 4 markers artifact, 8 ids and
 8 markers not applicable. Of the real ids, #1204 has since fixed `DV.1` and
-`DF.18` (4 markers); the other six remain open.
+`DF.18` (4 markers) and #1205 `PRES.1`, `PRES.5`, `PRES.6` and `PP.9` (1,405
+markers), and the #1205 regeneration also cleared `DBU` (1 marker); `DF.9`
+(403 markers) remains open under #1206.
 
 ## Medium-voltage rules
 
@@ -293,6 +307,45 @@ separates the two parts of the problem:
 The width is this repository's choice. The Pplus and SAB overlaps are the
 generator's geometry at any width (2AMLogic/klayout-tools#10168).
 
+### The fix (#1205)
+
+Two things changed. This repository moved `RES_WIDTH_UM` from 0.42 to 0.84 um
+in `layout/gen_gate_driver_core.py`, and the GDS was regenerated under klt
+`0.10.11.dev116+g72919b52fe22`, the first build whose `res_array` carries the
+upstream fix (2AMLogic/klayout-tools#10230, merge `60cb480630d7`): Pplus over
+the whole unit, heads included, and the SAB widened to the `PRES.*` numbers.
+0.84 um is above the 0.8 um minimum, exactly twice the old width, and keeps
+`R * W / 350` a whole number of um for all four values, so every chain keeps
+one round-number unit length and the LVS reference and the drawn geometry
+agree exactly. Measured on the regenerated GDS (`sha256:6f68d08e…`) with
+KLayout's `db` module as above, on one `x3_R2` unit:
+
+| | Before (`03ec0da6…`) | After (`6f68d08e…`) |
+|---|---|---|
+| Unit count, per `res_array` cell | 271 (12 / 16 / 3 / 240) | 542 (24 / 32 / 6 / 480) |
+| Unit body length | 255 at 80.0 um, 16 at 66.0 um | 510 at 80.0 um, 32 at 66.0 um |
+| `PRES.1` resistor width | 0.42 um | 0.84 um |
+| `PRES.5` Pplus overlap of poly, W / S / E / N | 0 / 0 / 0 / 0 um (body only) | 0.30 / 0.30 / 0.30 / 0.30 um |
+| `PP.9` Pplus overlap of the SAB-covered poly | 0 um | 0.30 um across the width |
+| `PRES.6` SAB overlap past the body, sides | 0.22 um | 0.28 um |
+| `PRES.7` SAB to contact, drawn | 0.15 um (not evaluated: heads unimplanted) | 0.22 um (evaluated, no marker) |
+| Contact head length | 0.52 um | 0.66 um |
+| Unit pitch / row pitch | 81.54 / 0.82 um | 81.82 / 1.24 um |
+| Stream dbu | 0.0005 um | 0.001 um |
+
+The runset log of the new record shows every `PRES.*` and `PP.*` rule
+executed, so the absent markers are met rules, not skipped decks.
+
+The drawn resistance of each of Rref, R1, R2 and Rfb is unchanged (800 k, 880
+k, 200 k and 16 M ohm): `resistor_ohms()` is the exact inverse of the sizing,
+and `klt lvs` matches 2315 of 2315 devices against the reference that
+`make_reference.py` derives from the same pair of functions. The resistor
+column grows from 47 to 103 um tall, and the block from 1774.46 to
+1777.00 um wide; nothing else in the floorplan moved. A per-layer comparison
+of the interconnect cell against the #1204 stream shows differences only at
+x >= 1031 um: the series jumpers, the eight end stubs and landings, and the
+eight Metal3 escape lanes, whose y follow the new block heights.
+
 These are the same 271 units issue #358 triaged for the SAB rules. That
 triage and its fix (#362) worked from the curated deck, which checks none of
 the four rules above and lists none of them as unmodeled.
@@ -327,7 +380,9 @@ are on even database units, so every coordinate is exactly representable at
 This is classed real rather than artifact because the marker describes the
 committed file, not this run: any flow that applies the PDK's runset rejects
 the stream as committed. The cause is a tool version, and the remedy is
-regeneration (#1206).
+regeneration (#1206). The #1205 regeneration cleared it as a side effect:
+klt `0.10.11.dev116` writes this PDK at 0.001 um, and the #1205 record has no
+`DBU` marker.
 
 ## `MIMTM.1`: a clip line read as a plate edge
 

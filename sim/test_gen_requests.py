@@ -6955,7 +6955,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         schematic = SIM.parent / "design/netlist/gate_driver_core.spice"
         original = schematic.read_text().splitlines()
         modeled = iter(derived.read_text().splitlines())
-        arrays = {"Rref": (12, 80), "R1": (16, 66), "R2": (3, 80), "Rfb": (240, 80)}
+        arrays = {"Rref": (24, 80), "R1": (32, 66), "R2": (6, 80), "Rfb": (480, 80)}
         for line in original:
             fields = line.split()
             if not fields or fields[0] not in arrays:
@@ -6974,7 +6974,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                         "GND_LOGIC",
                         "ppolyf_u",
                         f"r_length={length}u",
-                        "r_width=0.42u",
+                        "r_width=0.84u",
                     ],
                 )
         self.assertIsNone(next(modeled, None))
