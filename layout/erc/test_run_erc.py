@@ -27,18 +27,19 @@ real ``subprocess.run`` path, the ``klt_report`` exit checks and the real
 artifact put`` is emulated, by the same ``fake_klt`` the sim writer's tests
 and ``layout/common/test_signoff_store.py`` use. Each entry point's
 ``REPO_ROOT`` and path constants are redirected into a temp dir, so nothing
-is written into the tree and this runs on the PDK-free CI runner.
+is written into the tree and this runs on the PDK-free CI runner. The temp
+tree, the stub's preamble and the stand-ins around ``main()`` are
+``layout/common/entry_point_sandbox.py``'s, shared with the LVS and PEX
+runner suites.
 """
 
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import json
 import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -49,19 +50,17 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
 sys.path.insert(0, str(REPO_ROOT / "layout" / "erc"))
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 
-import klt_env  # noqa: E402  (path set above)
+import entry_point_sandbox as sandbox  # noqa: E402  (path set above)
 import klt_report  # noqa: E402  (path set above)
 import run_erc  # noqa: E402  (path set above)
 import signoff_store  # noqa: E402  (path set above)
+from entry_point_sandbox import GDS_REL, RID  # noqa: E402  (path set above)
 from test_evidence_store import fake_klt  # noqa: E402  (path set above)
 
-#: A fixed record id, so the staged names and the summary lines are literals.
-RID = "20260101-000000-abc1234"
 KLT_VERSION = "0.9.2.dev1029+g76f47afa48f1"
 RUNNER_BENCH = "layout-erc-gate_driver_core"
 ARMS = ("no-deck", "deck-clean", "phantom-supply")
 
-GDS_REL = "layout/gate_driver_core.gds"
 SPEC_NAME = "erc-supply-spec.json"
 SPEC_REL = f"layout/{SPEC_NAME}"
 PERTURBED_NAME = "erc-negative-control.spec-phantom-supply.json"
@@ -117,15 +116,7 @@ HELP_WITHOUT_DECK = "usage: klt erc <gds> <spec> [--format json|text]\n"
 #: answered by its ``(spec basename, deck)`` pair, so two entry points asking
 #: for the same check get the same answer -- and the repo-relative arguments
 #: must resolve from the stub's own cwd, or it exits 98.
-KLT_STUB = f"""\
-#!{sys.executable}
-import json, os, sys
-
-argv = sys.argv[1:]
-here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, "calls.log"), "a") as log:
-    log.write(json.dumps([sys.argv, os.getcwd()]) + "\\n")
-behavior = json.load(open(os.path.join(here, "behavior.json")))
+KLT_STUB = sandbox.STUB_PREAMBLE + """\
 if argv[:2] == ["erc", "--help"]:
     sys.stdout.write(behavior["help"])
     sys.exit(behavior["help_rc"])
@@ -145,20 +136,6 @@ if argv[0] == "erc" and argv[-2] == "--format":
     sys.exit(arm[leg + "_rc"])
 sys.exit(97)
 """
-
-#: The real writer behind ``signoff_store.es.put_files``, captured once so the
-#: fake ``put`` can run it with ``klt artifact put`` emulated.
-REAL_PUT_FILES = signoff_store.es.put_files
-
-
-def _load(relpath: str):
-    """Import a ``layout/`` entry point by path (it is a script, not a module)."""
-    path = REPO_ROOT / relpath
-    spec = importlib.util.spec_from_file_location(path.stem, path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _clean() -> dict:
@@ -272,38 +249,18 @@ def _behavior(*, help=HELP_WITH_DECK, help_rc=0, **answers: dict) -> dict:
     }
 
 
-class EntryPoints(unittest.TestCase):
+class EntryPoints(sandbox.EntryPointSandbox):
     """Both entry points on a temp repo tree: a stub ``klt`` and a fake put."""
 
+    STUB = KLT_STUB
+    REPORTS_REL = "layout/erc/reports"
+
     def setUp(self):
-        td = tempfile.TemporaryDirectory()
-        self.addCleanup(td.cleanup)
-        self.root = Path(td.name).resolve()
-        self.gds = self.root / GDS_REL
-        self.gds.parent.mkdir(parents=True)
-        self.gds.write_bytes(b"")
+        super().setUp()
         self.spec = self.root / SPEC_REL
         self.spec.write_text(json.dumps(SPEC, indent=2) + "\n")
         self.perturbed = self.root / PERTURBED_REL
-        self.klt = self.root / "bin" / "klt"
-        self.klt.parent.mkdir()
-        self.klt.write_text(KLT_STUB)
-        self.klt.chmod(0o755)
-        self.calls_log = self.klt.parent / "calls.log"
-        self.control = _load("layout/erc/erc_negative_control.py")
-
-    def stage(self, bench: str) -> Path:
-        return self.root / signoff_store.STAGE_ROOT / bench / RID
-
-    def reports_dir(self, name: str) -> Path:
-        return self.root / "layout" / "erc" / "reports" / name
-
-    def manifest(self, bench: str) -> Path:
-        return self.root / "manifests" / "artifacts" / f"{bench}-{RID}.manifest.json"
-
-    def stored_names(self, bench: str) -> list[str]:
-        manifest = json.loads(self.manifest(bench).read_text())
-        return [entry["name"] for entry in manifest["entries"]]
+        self.control = sandbox.load("layout/erc/erc_negative_control.py")
 
     def arm_bench(self, arm: str) -> str:
         return f"layout-erc-negative-control-{arm}"
@@ -324,16 +281,11 @@ class EntryPoints(unittest.TestCase):
         pinned.chmod(0o755)
         return pinned
 
-    def logged_calls(self) -> list:
-        if not self.calls_log.exists():
-            return []
-        return [json.loads(line) for line in self.calls_log.read_text().splitlines()]
-
     def runner_paths(self) -> dict:
         """``run_erc``'s module constants, redirected into the temp tree."""
         return {
             "REPO_ROOT": self.root,
-            "REPORTS_ROOT": self.root / "layout" / "erc" / "reports",
+            "REPORTS_ROOT": self.root / self.REPORTS_REL,
             "DEFAULT_SPEC": self.spec,
         }
 
@@ -348,105 +300,44 @@ class EntryPoints(unittest.TestCase):
             "PERTURBED_SPEC": self.perturbed,
         }
 
-    def redirect(self, stack: contextlib.ExitStack, module, paths: dict) -> None:
-        for name, value in paths.items():
-            stack.enter_context(mock.patch.object(module, name, value))
-
-    def reset_tree(self, behavior: dict) -> None:
-        """Answer the stub from ``behavior``; drop the previous run's outputs."""
-        self.klt.parent.joinpath("behavior.json").write_text(json.dumps(behavior))
-        for leftover in (self.root / "manifests", self.root / "layout" / "build",
-                         self.root / "layout" / "erc" / "reports"):
-            shutil.rmtree(leftover, ignore_errors=True)
-        self.calls_log.unlink(missing_ok=True)
-
     def store_put(self, result: SimpleNamespace, *, store_fail=None):
-        """A stand-in for ``evidence_store.put_files``: the real writer, with
-        ``klt artifact put`` emulated. Records what was committed when it ran
+        """The sandbox's put, recording as well what was committed when it ran
         (``puts``) and the ``name`` of every file it put (``put_names``)."""
+        result.put_names, result.puts = [], []
         fake_run = fake_klt(result.store, fail=store_fail)
 
         def counting_run(cmd, **kwargs):
             result.put_names.append(cmd[cmd.index("--name") + 1])
             return fake_run(cmd, **kwargs)
 
+        put = sandbox.put_over(counting_run)
+
         def fake_put(files, repo_root):
             committed = self.root.glob("layout/erc/reports/**/*.erc.json")
             result.puts.append(
                 sorted(p.relative_to(self.root).as_posix() for p in committed))
-            return REAL_PUT_FILES(files, repo_root, run=counting_run)
+            return put(files, repo_root)
         return fake_put
 
-    def capture(self, entry, argv: list[str], stack: contextlib.ExitStack) -> None:
-        """Call ``entry.main()`` with ``argv`` after the script name, the captured
-        streams and the exit (``rc`` is ``None`` when a ``SystemExit`` escaped,
-        whose code lands in ``exit``) going to the caller's ``result``."""
-        stack.enter_context(mock.patch.object(sys, "argv", ["entry", *argv]))
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                self.result.rc = entry.main()
-            except SystemExit as exc:
-                self.result.exit = exc.code
-        self.result.out, self.result.err = out.getvalue(), err.getvalue()
-
-    def read_back(self, control: bool) -> None:
-        """The stub's log and the stage dirs, once the run is over."""
-        r = self.result
-        r.calls = self.logged_calls()
-        r.erc_calls = [call for call in r.calls if "--format" in call[0]]
-        benches = (self.arm_bench(arm) for arm in ARMS) if control else (RUNNER_BENCH,)
-        for bench in benches:
-            stage = self.stage(bench)
-            r.stages[bench] = (
-                sorted(p.name for p in stage.iterdir()) if stage.exists() else [])
-
-    def _exercise(self, entry, argv, *, behavior, store_fail=None,
-                  preflight_fail=False, patches=()) -> SimpleNamespace:
+    def _exercise(self, entry, argv, **kwargs) -> SimpleNamespace:
         """Call ``entry.main()`` with ``argv`` after the script name.
 
-        ``behavior`` is the stub's answers. ``store_fail`` makes every ``klt
-        artifact put`` fail; ``preflight_fail`` makes the store preflight
-        refuse. ``patches`` are a test's own context managers, entered on the
-        same stack once the fixture's are in force, so they span the call and
-        are undone with the rest. Returns ``rc`` / ``exit``, the captured
-        ``out`` / ``err``, the ``--klt`` overrides the resolver was asked for,
-        the stub's logged ``calls`` and their ``erc`` format legs, the fake
-        store's ``store``, the ``name`` of every file put (``put_names``),
+        The keywords are the sandbox's ``exercise``'s: ``behavior``,
+        ``store_fail``, ``preflight_fail`` and a test's own ``patches``. To
+        what that returns this adds the ``erc`` format legs among the stub's
+        calls (``erc_calls``), the ``name`` of every file put (``put_names``),
         the committed ``.erc.json`` paths that existed when each put ran
-        (``puts``) and, read back from the stage, ``stages`` (bench -> staged
-        file names).
+        (``puts``) and, read back from the stage once the run is over,
+        ``stages`` (bench -> staged file names).
         """
-        self.reset_tree(behavior)
-        self.result = SimpleNamespace(
-            rc=None, exit=None, out=None, err=None, overrides=[], calls=[],
-            erc_calls=[], store={}, put_names=[], puts=[], stages={})
-        result = self.result
-
-        def fake_require_klt(override=None):
-            result.overrides.append(override)
-            return override or str(self.klt)
-
-        def fake_preflight(repo_root):
-            if preflight_fail:
-                raise SystemExit(signoff_store.EXIT_NOT_STORED)
-
         control = entry is self.control
-        with contextlib.ExitStack() as stack:
-            stack.enter_context(mock.patch.object(klt_env, "require_klt", fake_require_klt))
-            stack.enter_context(mock.patch.object(
-                signoff_store, "preflight_or_exit", fake_preflight))
-            stack.enter_context(mock.patch.object(
-                signoff_store, "new_record_id", lambda root, bench, reports_dir: RID))
-            stack.enter_context(mock.patch.object(
-                signoff_store.es, "put_files", self.store_put(result, store_fail=store_fail)))
-            self.redirect(stack, run_erc, self.runner_paths())
-            if control:
-                self.redirect(stack, self.control, self.control_paths())
-            for patch in patches:
-                stack.enter_context(patch)
-            self.capture(entry, argv, stack)
-        self.read_back(control)
+        redirects = [(run_erc, self.runner_paths())]
+        if control:
+            redirects.append((self.control, self.control_paths()))
+        result = self.exercise(entry, argv, redirects=redirects, **kwargs)
+        result.erc_calls = [call for call in result.calls if "--format" in call[0]]
+        benches = (self.arm_bench(arm) for arm in ARMS) if control else (RUNNER_BENCH,)
+        result.stages = {bench: self.staged_names(bench) for bench in benches}
         return result
 
     def run_runner(self, argv=None, **kwargs) -> SimpleNamespace:

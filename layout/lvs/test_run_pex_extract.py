@@ -36,18 +36,17 @@ extract``, refuses ``--no-netlist`` beside ``-o`` -- so the real
 by the same ``fake_klt`` ``layout/lvs/test_run_lvs.py`` and
 ``layout/common/test_signoff_store.py`` use. The entry point's ``REPO_ROOT``
 and path constants are redirected into a temp dir, so nothing is written into
-the tree and this runs on the PDK-free CI runner.
+the tree and this runs on the PDK-free CI runner. The temp tree, the stub's
+preamble and the stand-ins around ``main()`` are
+``layout/common/entry_point_sandbox.py``'s, shared with the ERC and LVS
+runner suites.
 """
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import os
-import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -56,14 +55,12 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
 sys.path.insert(0, str(REPO_ROOT / "layout" / "lvs"))
-sys.path.insert(0, str(REPO_ROOT / "sim"))
 
-import klt_env  # noqa: E402  (path set above)
+import entry_point_sandbox as sandbox  # noqa: E402  (path set above)
 import run_pex_extract  # noqa: E402
 import signoff_store  # noqa: E402
-from test_evidence_store import fake_klt  # noqa: E402
+from entry_point_sandbox import RID  # noqa: E402
 
-RID = "20260101-000000-abc1234"
 BENCH = "layout-pex-gate_driver_core"
 REPORTS = "layout/lvs/reports/gate_driver_core"
 SPICE = f"{RID}.pex-extract.spice"
@@ -84,15 +81,7 @@ SUMMARY = (
     f"manifest  : manifests/artifacts/{BENCH}-{RID}.manifest.json\n"
 )
 
-KLT_STUB = f"""\
-#!{sys.executable}
-import json, os, sys
-
-argv = sys.argv[1:]
-here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, "calls.log"), "a") as log:
-    log.write(json.dumps([sys.argv, os.getcwd()]) + "\\n")
-behavior = json.load(open(os.path.join(here, "behavior.json")))
+KLT_STUB = sandbox.STUB_PREAMBLE + """\
 if argv[0] == "extract" and "--format" in argv:
     if "--no-netlist" in argv and "-o" in argv:
         sys.stderr.write("klt: --no-netlist cannot be combined with -o/--output\\n")
@@ -106,101 +95,40 @@ if argv[0] == "extract" and "--format" in argv:
 sys.exit(97)
 """
 
-REAL_PUT_FILES = signoff_store.es.put_files
 
-
-class EntryPoint(unittest.TestCase):
+class EntryPoint(sandbox.EntryPointSandbox):
     """``run_pex_extract.py`` on a temp repo tree: a stub ``klt`` and a fake put."""
 
-    def setUp(self):
-        td = tempfile.TemporaryDirectory()
-        self.addCleanup(td.cleanup)
-        self.root = Path(td.name).resolve()
-        layout = self.root / "layout"
-        layout.mkdir()
-        self.gds = layout / "gate_driver_core.gds"
-        self.gds.write_bytes(b"")
-        self.klt = self.root / "bin" / "klt"
-        self.klt.parent.mkdir()
-        self.klt.write_text(KLT_STUB)
-        self.klt.chmod(0o755)
-        self.calls_log = self.klt.parent / "calls.log"
+    STUB = KLT_STUB
+    REPORTS_REL = "layout/lvs/reports"
+    DEFAULT_BENCH = BENCH
 
-    def stage(self, bench: str = BENCH) -> Path:
-        return self.root / signoff_store.STAGE_ROOT / bench / RID
-
-    def manifest(self, bench: str = BENCH) -> Path:
-        return self.root / "manifests" / "artifacts" / f"{bench}-{RID}.manifest.json"
-
-    def stored_names(self, bench: str = BENCH) -> list[str]:
-        manifest = json.loads(self.manifest(bench).read_text())
-        return [entry["name"] for entry in manifest["entries"]]
-
-    def run_runner(self, argv=None, *, rc=0, store_fail=None, preflight_fail=False,
-                   backend="unset", bench=BENCH) -> SimpleNamespace:
+    def run_runner(self, argv=None, *, rc=0, backend="unset", bench=BENCH,
+                   **kwargs) -> SimpleNamespace:
         """Call ``main()`` with ``argv`` after the script name.
 
         ``rc`` is the stub's ``klt extract`` exit code. ``backend`` is what
         ``$KLT_EXTRACT_BACKEND`` holds during the run (``"unset"`` removes
-        it). ``bench`` is the stage read back afterwards. Returns ``rc``
-        (``None`` when a ``SystemExit`` escaped, whose code is in ``exit``),
-        the captured ``out`` / ``err``, the stub's logged ``calls``, the
-        ``--klt`` value the resolver was asked for, the fake store's
-        ``store`` and, read back from the stage once the run is over,
-        ``stage``, ``stage_files``.
+        it). ``bench`` is the stage read back afterwards. The other keywords
+        are the sandbox's ``exercise``'s: ``store_fail`` and
+        ``preflight_fail``. To what that returns this adds, read back from
+        the stage once the run is over, ``stage`` and ``stage_files``.
         """
-        self.klt.parent.joinpath("behavior.json").write_text(json.dumps({
-            "extract": EXTRACT, "rc": rc,
-            "err": "" if rc == 0 else "klt: extraction crashed\n",
-        }))
-        for leftover in (self.root / "manifests", self.root / "layout" / "build"):
-            shutil.rmtree(leftover, ignore_errors=True)
-        self.calls_log.unlink(missing_ok=True)
-        result = SimpleNamespace(rc=None, exit=None, calls=[], store={}, asked=[])
-
-        def fake_put(files, repo_root):
-            return REAL_PUT_FILES(
-                files, repo_root, run=fake_klt(result.store, fail=store_fail))
-
-        def fake_preflight(repo_root):
-            if preflight_fail:
-                raise SystemExit(signoff_store.EXIT_NOT_STORED)
-
-        with contextlib.ExitStack() as stack:
-            stack.enter_context(mock.patch.dict(os.environ))
+        paths = {"REPO_ROOT": self.root, "REPORTS_ROOT": self.root / self.REPORTS_REL}
+        with mock.patch.dict(os.environ):
             if backend == "unset":
                 os.environ.pop(BACKEND_ENV, None)
             else:
                 os.environ[BACKEND_ENV] = backend
-            stack.enter_context(mock.patch.object(
-                sys, "argv", ["entry", *(argv or [str(self.gds)])]))
-            asked = result.asked
-
-            def require_klt(override=None):
-                asked.append(override)
-                return override or str(self.klt)
-
-            stack.enter_context(mock.patch.object(klt_env, "require_klt", require_klt))
-            stack.enter_context(mock.patch.object(
-                signoff_store, "preflight_or_exit", fake_preflight))
-            stack.enter_context(mock.patch.object(
-                signoff_store, "new_record_id", lambda root, bench, reports_dir: RID))
-            stack.enter_context(mock.patch.object(signoff_store.es, "put_files", fake_put))
-            stack.enter_context(mock.patch.object(run_pex_extract, "REPO_ROOT", self.root))
-            stack.enter_context(mock.patch.object(
-                run_pex_extract, "REPORTS_ROOT", self.root / "layout" / "lvs" / "reports"))
-            out, err = io.StringIO(), io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                try:
-                    result.rc = run_pex_extract.main()
-                except SystemExit as exc:
-                    result.exit = exc.code
-        result.out, result.err = out.getvalue(), err.getvalue()
-        if self.calls_log.exists():
-            result.calls = [json.loads(line) for line in self.calls_log.read_text().splitlines()]
+            result = self.exercise(
+                run_pex_extract, argv or [str(self.gds)],
+                redirects=[(run_pex_extract, paths)],
+                behavior={
+                    "extract": EXTRACT, "rc": rc,
+                    "err": "" if rc == 0 else "klt: extraction crashed\n",
+                }, **kwargs)
         result.stage = self.stage(bench)
-        result.stage_files = (
-            sorted(p.name for p in result.stage.iterdir()) if result.stage.exists() else [])
+        result.stage_files = self.staged_names(bench)
         return result
 
 
@@ -211,7 +139,7 @@ class ReportOnlyRunTest(EntryPoint):
         r = self.run_runner()
         self.assertEqual((r.exit, r.rc), (None, 0))
         self.assertEqual(r.out, SUMMARY)
-        self.assertEqual(r.asked, [None])
+        self.assertEqual(r.overrides, [None])
         self.assertEqual(r.calls, [[[
             str(self.klt), "extract", "layout/gate_driver_core.gds",
             "--deck", "gf180mcu", "--top", "gate_driver_core",
@@ -283,7 +211,7 @@ class FlagsTest(EntryPoint):
                              "--top", "u_core", "--klt", str(pinned)],
                             bench="layout-pex-cpu")
         self.assertEqual((r.exit, r.rc), (None, 0))
-        self.assertEqual(r.asked, [str(pinned)])
+        self.assertEqual(r.overrides, [str(pinned)])
         self.assertEqual(r.calls, [[[
             str(pinned), "extract", "layout/gate_driver_core.gds",
             "--deck", "other", "--top", "u_core",
