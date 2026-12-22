@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1268**: test: name UVLO request sets instead of counting them
+- **PR #1248**: feat(sim): measure a weak IN pull-down for the floating-pin default
+- **PR #1264**: fix: read UVLO trip budget windows from the pinned envelope
+- **Issue #1235** (closed): Name the UVLO requests instead of counting them in the generator tests
+- **Issue #1209** (closed): Demonstrate a weak pull-down for the powered, undriven IN pin
+- **Issue #1262** (closed): Replay the UVLO mismatch budget with the trip limits recorded in its reference envelope
 - **PR #1230**: feat(sim): measure UVLO trip mismatch with a 25x larger input pair
 - **PR #1244**: feat(sim): measure the gate driver behind per-pin package inductance
 - **PR #1261**: docs: move signoff item 9 dirty-tree caveat to superseded records
