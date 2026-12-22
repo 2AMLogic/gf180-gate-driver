@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "status": "error",
+  "request_count": 9,
+  "max_in_flight": 4,
+  "submitted": 3,
+  "refused": 6,
+  "refused_codes": [],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-hi-disc-unmodified.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot read a launch ceiling from s3://<bucket>/jobs/klt-sim-bc6dcd948a00/job.json (missing, unreadable, or max_launch_attempts is not a whole number >= 1) \u2014 refusing the launch and leaving status.json untouched; a later attempt asks again (2am#8533)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-bc6dcd948a00",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-hi-disc-candidate.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-ce21aa989267",
+      "job_ids": [
+        "klt-sim-ce21aa989267"
+      ],
+      "report": "../envelopes/20261221-d7e475e-input-pulldown/request-hi-disc-candidate/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-ce21aa989267",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "request": "request-hi-disc-nmos.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot tell whether klt-sim-3ecf64a27c8a is cancelled: its status.json could not be read (S3 error or access denial) \u2014 refusing the launch and leaving status.json untouched; a later attempt asks again (2am#8954)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-3ecf64a27c8a",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "request": "request-hi-disc-tradeoff.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-14314708305e",
+      "job_ids": [
+        "klt-sim-14314708305e"
+      ],
+      "report": "../envelopes/20261221-d7e475e-input-pulldown/request-hi-disc-tradeoff/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-14314708305e",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "request": "request-lo-disc-unmodified.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-6e4b24119d98",
+      "job_ids": [
+        "klt-sim-6e4b24119d98"
+      ],
+      "report": "../envelopes/20261221-d7e475e-input-pulldown/request-lo-disc-unmodified/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-6e4b24119d98",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "request": "request-lo-disc-candidate.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot read s3://<bucket>/jobs/klt-sim-a09b51677136/job.json to learn which image profile job klt-sim-a09b51677136 runs as \u2014 refusing the launch and leaving status.json untouched; a later attempt asks again (2am#9087)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-a09b51677136",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "request": "request-driven-unmodified.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot read the running job instances (ec2 describe-instances failed: access denied, network or throttling), so the running vCPU is unknown and BATCH_MAX_VCPU=224 cannot be enforced \u2014 refusing to launch (batch-fleet.md \u00a7vCPU budget)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-b5643f72dd42",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "request": "request-driven-candidate.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot read the running job instances (ec2 describe-instances failed: access denied, network or throttling), so the running vCPU is unknown and BATCH_MAX_VCPU=224 cannot be enforced \u2014 refusing to launch (batch-fleet.md \u00a7vCPU budget)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-a701c9b9414e",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "request": "request-cin-sensitivity.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot tell whether klt-sim-48a7118af6a2 is cancelled: its status.json could not be read (S3 error or access denial) \u2014 refusing the launch and leaving status.json untouched; a later attempt asks again (2am#8954)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-48a7118af6a2",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}

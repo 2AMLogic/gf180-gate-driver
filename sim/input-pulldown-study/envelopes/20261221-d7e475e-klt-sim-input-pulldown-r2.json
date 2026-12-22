@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "status": "error",
+  "request_count": 6,
+  "max_in_flight": 2,
+  "submitted": 3,
+  "refused": 5,
+  "refused_codes": [
+    "not_launched"
+  ],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-hi-disc-unmodified.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": "klt-sim-e1992f48ea12",
+      "job_ids": [
+        "klt-sim-e1992f48ea12"
+      ],
+      "report": null,
+      "error": {
+        "message": "batch job klt-sim-e1992f48ea12 was accepted but did not launch within 600s (still pending) -- check it with klt sim --job-status klt-sim-e1992f48ea12; cancel it with klt sim --cancel klt-sim-e1992f48ea12, then submit the request again -- a set's --capacity-retries does this itself only when the fleet's provisioner supports queued-only withdrawal (cancel-queued, klayout-tools#10053)",
+        "code": "not_launched"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-e1992f48ea12",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ],
+      "expected_report": "../envelopes/20261221-d7e475e-input-pulldown-r2/request-hi-disc-unmodified/report.json"
+    },
+    {
+      "index": 1,
+      "request": "request-hi-disc-nmos.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-19fc64a6c141",
+      "job_ids": [
+        "klt-sim-19fc64a6c141"
+      ],
+      "report": "../envelopes/20261221-d7e475e-input-pulldown-r2/request-hi-disc-nmos/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-19fc64a6c141",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "request": "request-lo-disc-candidate.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot read the running job instances (ec2 describe-instances failed: access denied, network or throttling), so the running vCPU is unknown and BATCH_MAX_VCPU=224 cannot be enforced \u2014 refusing to launch (batch-fleet.md \u00a7vCPU budget)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-3c2e8a2af6ab",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "request": "request-driven-unmodified.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": "klt-sim-cc901dabf3fe",
+      "job_ids": [
+        "klt-sim-cc901dabf3fe"
+      ],
+      "report": null,
+      "error": {
+        "message": "batch job klt-sim-cc901dabf3fe was accepted but did not launch within 600s (still pending) -- check it with klt sim --job-status klt-sim-cc901dabf3fe; cancel it with klt sim --cancel klt-sim-cc901dabf3fe, then submit the request again -- a set's --capacity-retries does this itself only when the fleet's provisioner supports queued-only withdrawal (cancel-queued, klayout-tools#10053)",
+        "code": "not_launched"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-cc901dabf3fe",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ],
+      "expected_report": "../envelopes/20261221-d7e475e-input-pulldown-r2/request-driven-unmodified/report.json"
+    },
+    {
+      "index": 4,
+      "request": "request-driven-candidate.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch job klt-sim-e1992f48ea12 of abandoned member 0 is still pending past its 600s grace window; not submitting the remaining members while it holds fleet capacity -- check it with klt sim --job-status klt-sim-e1992f48ea12; cancel it with klt sim --cancel klt-sim-e1992f48ea12, then submit the request again -- a set's --capacity-retries does this itself only when the fleet's provisioner supports queued-only withdrawal (cancel-queued, klayout-tools#10053)",
+        "code": "not_launched"
+      },
+      "shards": []
+    },
+    {
+      "index": 5,
+      "request": "request-cin-sensitivity.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch job klt-sim-e1992f48ea12 of abandoned member 0 is still pending past its 600s grace window; not submitting the remaining members while it holds fleet capacity -- check it with klt sim --job-status klt-sim-e1992f48ea12; cancel it with klt sim --cancel klt-sim-e1992f48ea12, then submit the request again -- a set's --capacity-retries does this itself only when the fleet's provisioner supports queued-only withdrawal (cancel-queued, klayout-tools#10053)",
+        "code": "not_launched"
+      },
+      "shards": []
+    }
+  ]
+}
