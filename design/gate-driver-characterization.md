@@ -865,6 +865,42 @@ spec-decision follow-ups, not documentation gaps):
   band, the ninth is ERROR on missing timing; the RC DUT has none). See
   "Diagnosis" for the no-RC-only attribution.
 
+### Input fail-safe: the powered, undriven `IN` pin (issue #1209)
+
+Every row above drives `IN` from an ideal source, so none of them exercises
+decision record 0001 Decision 2's floating-input behavior: with
+`VDD_LOGIC` present, an undriven `IN` must read low and `OUT` must default
+to off. The assembled block has no pull-down on `IN`, and the schematic
+study [`sim/input-pulldown-study/`](../sim/input-pulldown-study/README.md)
+(issue #1209, proposed decision record
+[0032](../spec/decision-records/0032-input-weak-pulldown-measured-candidate.md))
+measured that gap and one candidate on the same bench: the live
+`design/netlist/gate_driver_core.spice` with its 1 nF load, a controller
+that disconnects at 1 us behind a 1 ohm / 1e15 ohm switch, 2 pF on the pin,
+over the mandated 45-point grid on the batch fleet.
+
+- **Unmodified**: 0 of 45. `IN` holds 0.99999995 x `VDD_LOGIC` at every
+  point 99 us after the controller left; `OUT` stays at the drive rail at
+  42 of 45, and ends at 0.240-0.334 V at the three UVLO-locked points.
+- **Candidate, one 1.000 Mohm `ppolyf_u` body from `IN` to `GND_LOGIC`**
+  (0.8 um wide, 1,712 um2 of poly): 45 of 45. `IN` crosses the ratified VIL
+  boundary 2.0-3.1 us after the disconnect. `OUT` has a falling crossing at
+  43 of 45, 1.2-2.0 us after it (at the other two the UVLO already held it
+  low), for a DC load of 2.45-4.55 uA on a controller holding `IN`
+  high. Both DUTs pass all 45 low-to-disconnected points.
+
+With the controller driving high, both DUTs reach the full output level
+where the UVLO releases and both lock at `ss` and `sf`, −40 °C,
+2.97 / 4.50 V. Only these two corners appear in DR-0022's proposed
+exception for four missing timing measurements. The unmodified control
+also locks at `ss`, −40 °C, 3.30 / 5.00 V (clamp 4.73406 V, `OUT`
+0.28673 V at the end). The NMOS alternative in the high-to-disconnected
+sequence has a separate lockout at `ss`, 27 °C, 2.97 / 4.50 V (clamp
+4.49904 V before disconnect).
+
+No schematic, netlist or layout changes: the element is a measured
+candidate for a subsequent schematic and layout change to implement, and
+the decision record awaits ratification.
 ## Drive-rail current while the UVLO clamp is asserted (issue #1208)
 
 Every drive-strength figure above is a load current: the `vimeas` ammeter
@@ -1023,5 +1059,6 @@ done
 - Level-shifter-oxide-safety-postlayout record (RC): [`sim/level-shifter-oxide-safety-postlayout/records/20260910-021137-b6ec657.md`](../sim/level-shifter-oxide-safety-postlayout/records/20260910-021137-b6ec657.md)
 - Level-shifter-oxide-safety-postlayout testbench: [`sim/level-shifter-oxide-safety-postlayout/testbench/gate_driver_core_level_shifter_oxide_tb.spice`](../sim/level-shifter-oxide-safety-postlayout/testbench/gate_driver_core_level_shifter_oxide_tb.spice)
 - Spec: [`spec/gate-driver.md`](../spec/gate-driver.md) §3 (targets), §5 (protection scope / documented exceptions)
+- Input pull-down study (issue #1209: decision record 0001 Decision 2's floating-pin default, schematic, batch fleet): [`sim/input-pulldown-study/README.md`](../sim/input-pulldown-study/README.md); its proposed decision record [0032](../spec/decision-records/0032-input-weak-pulldown-measured-candidate.md) (unratified)
 - Decision records: [0003](../spec/decision-records/0003-predriver-inverter-oxide-margin-exception.md), [0005](../spec/decision-records/0005-output-stage-gate-ceiling-exception.md), [0006](../spec/decision-records/0006-indrv-inter-cell-gate-ceiling-exception.md), [0014](../spec/decision-records/0014-xccomp-mim-density-and-series-stack.md), [0016](../spec/decision-records/0016-output-stage-stretch-sink-current-shortfall.md), [0018](../spec/decision-records/0018-uvlo-comparator-pvt-measurement.md), [0019](../spec/decision-records/0019-postlayout-pvt-reverification-complete-block.md), [0020](../spec/decision-records/0020-uvlo-locked-corner-ipeak-source-artifact.md), [0022](../spec/decision-records/0022-uvlo-low-line-lockout-no-value-timing-rows.md) (proposed, unratified)
 - Re-read table: issue #62 (item 8); epic tracking: issue #22; end-to-end campaign: issue #100 (closed, PR #135); this rollup: issue #107; UVLO schematic PVT: issue #220; layout UVLO extension: issue #221 (PR #225); post-layout re-verification with UVLO: issue #222 (PR #227, decision record 0019); this refresh: issue #233; Exception 1 post-layout re-verification: issue #235; the #485 re-run: issue #485 (PR #591); this re-derivation and the ERROR-corner diagnosis: issue #590

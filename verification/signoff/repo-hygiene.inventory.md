@@ -39,10 +39,10 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:1fd3d972c0639a52b683688204c418c4c1cc7d4b4464e9e3ed3c815627d54479` |
+| `sim/README.md` | `sha256:735fd0772813b310ff8d6d3a270c8c3ae24874fff8458e807c54cdd5597f3521` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
-| `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
+| `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
 
@@ -2061,3 +2061,35 @@ re-audits above), the table keeps this change's `sim/README.md` row and
 `main`'s `sim/harness/README.md` and `layout/README.md` rows, and the envelope
 was re-attested with the CI-pinned klt (`33df0b12`) over the combined
 inventory.
+
+## Re-audit for issue #1209 after the #1210 merge
+
+The merged `sim/README.md` has eighteen facets. Its table includes the
+input pull-down study from #1209 and the input transfer characteristic from
+#1210. The PDK resolution paragraph lists both as `klt sim` studies
+alongside the UVLO reference study. The reproduction links resolve to
+`sim/input-pulldown-study/README.md` and
+`sim/input-transfer-characteristic/klt/README.md`. The merged README hashes
+to `735fd077...`, replacing the branch-specific hashes `9ae53822...` from
+#1209 and `1fd3d972...` from #1210.
+
+The "Input fail-safe" subsection and Links entry in
+`design/gate-driver-characterization.md` describe the floating-pin study
+under decision record 0001 Decision 2 and link to proposed decision record
+0032. Both links resolve. The report hashes to `d8496ad8...`, matching the
+item 8 envelope and manifest pin.
+
+The item 10 envelope was regenerated with the CI-pinned grader
+(`33df0b12`) over the merged documents and this inventory. The audit ran the
+three checks declared in the attestation inventory.
+
+## Re-audit for PR #1248 (2026-12-22)
+
+The input fail-safe section of `design/gate-driver-characterization.md`
+now distinguishes the two cold low-line corners named in proposed DR-0022
+from two additional lockouts. The unmodified driven-high report measures
+4.73406 V on the clamp and 0.28673 V on OUT at `ss`, -40 C, 3.30 / 5.00 V.
+The NMOS high-to-disconnected report measures 4.49904 V on the clamp at
+hold at `ss`, 27 C, 2.97 / 4.50 V. I checked the coordinates and readings
+against the committed member reports and the four-measurement scope
+against DR-0022. The characterization report now hashes to `022a884b...`.

@@ -1,0 +1,62 @@
+* input-pulldown-study (issue #1209) -- `klt sim` circuit BODY, nmos DUT, hi-disc sequence:
+* the retained-charge case: the controller holds IN at the
+* logic rail from t=0, disconnects at 1u (s1 opens) and returns its own
+* output to 0 V at 1.1u.
+*
+* The DUT is the live fragment design/netlist/gate_driver_core.spice (its top
+* .subckt line is commented out, so x1/x2/x3 sit at this deck's top level),
+* pulled in by .include so its sha256 lands in the report's
+* environment.netlist_closure. The rail sources, the GND_LOGIC/GND_DRV milliohm
+* tie and the 1 nF reference load behind vimeas are the drive bench's
+* (../../gate-driver-core-drive-with-uvlo/klt/body.spice).
+*
+* The controller is vdrv, its own output; s1 connects it to IN. s1's model is
+* Ron=1 ohm, Roff=1e15 ohm, so the disconnected pin leaks V/Roff (about 3 fA)
+* back into the controller. cin is the pin capacitance at IN -- pad, ESD,
+* package, board -- on top of the DUT's three thin-oxide gates (about 80 fF
+* with the candidate's body); corners.params sweeps it in the
+* cin-sensitivity request. vdrv_meas is a 0 V ammeter: i(vdrv_meas) is
+* positive when the controller sources current into IN.
+*
+* The three supplies move together through corners.supply_v (2.97/3.3/3.63 V
+* logic, 4.5/5.0/5.5 V drive); vdrv is rescaled to the logic rail by
+* corners.supply_waveforms, so IN always charges to VDD_LOGIC. The monitors
+* in_n and out_n are rail-normalised copies (measurement only), so the
+* ratified VIL boundary, 0.3 x VDD_LOGIC, is the literal 0.3 in the cards at
+* every rail point.
+*
+* Harness-wide transient tolerance (sim/harness/runner.py DEFAULT_TRAN_RELTOL),
+* carried here, not in options.ngspice_options: the batch fleet's runner drops
+* that request field (see ../../gate-driver-core-drive-with-uvlo/klt/body.spice).
+.options reltol=1e-4
+
+.param cin=2p
+
+.include "design.ngspice"
+.include "../../../design/netlist/gate_driver_core.spice"
+
+vsup_logic VDD_LOGIC 0        dc 3.3
+vsup_drv   VDD_DRV   0        dc 5.0
+vgnd_logic GND_LOGIC 0        dc 0
+rgndtie    GND_LOGIC GND_DRV  1m
+
+vdrv drv_src 0 pwl(0 3.3 1.1u 3.3 1.101u 0)
+vdrv_meas drv_src drv dc 0
+vctl ctl 0 pwl(0 5 1u 5 1.001u 0)
+.model swdisc SW(Ron=1 Roff=1e15 Vt=0.5 Vh=0)
+s1 IN drv ctl 0 swdisc
+
+cin IN GND_LOGIC {cin}
+
+* The measured alternative, not chosen: a long-L nfet_03v3 gated by VDD_LOGIC
+* (off when the logic rail is away), sized to about the candidate's hold current
+* at tt / 27 C / 3.3 V.
+XMNPD IN VDD_LOGIC GND_LOGIC GND_LOGIC nfet_03v3 L=25u W=0.24u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+
+* 1 nF reference load (spec Sec.3)
+vimeas OUT outcap
+cload outcap GND_DRV 1n
+
+* rail-normalised monitors (measurement only; nothing in the DUT reads them)
+bvin_n in_n 0 V='v(IN)/v(VDD_LOGIC)'
+bvout_n out_n 0 V='v(OUT)/v(VDD_DRV)'
