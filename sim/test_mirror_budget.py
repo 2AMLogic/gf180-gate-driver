@@ -3,15 +3,8 @@
 
     python3 sim/test_mirror_budget.py
 
-Standard-library ``unittest`` only, PDK-free and ngspice-free, like
-``test_trip_budget.py`` beside it. ``uvlo-reference-study/klt/mirror_budget.py``
-reads the committed device budget and applies, to each device the variant
-resizes, the deck's Pelgrom sigma at the new geometry and the measured gm/Id
-ratio; everything else passes through. These checks read output: the
-published per-corner figures at tt/27 C, the identity that makes them (a
-root-sum-square of the budget's terms), and the things that would silently
-flatter the prediction -- a slope scaled where it should not be, a device
-dropped from the sum, or a campaign envelope misread.
+Check the pre-run prediction, the threshold and mobility estimates, and
+the sweep against the committed device budget. The tests run without a PDK.
 """
 
 from __future__ import annotations
@@ -19,7 +12,6 @@ from __future__ import annotations
 import importlib.util
 import math
 import pathlib
-import sys
 import tempfile
 import unittest
 
@@ -44,70 +36,81 @@ class PredictionReadsTheCommittedBudget(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.budget = _load()
 
-    def test_the_published_tt_27c_figures(self) -> None:
-        """The netlist header's prediction at tt/27 C: 0.049 / 0.052 V
-        predicted, 0.041 / 0.044 V of it the mirror's, against the budget's
-        0.500 / 0.536 V; one row per corner of the 15."""
-        table = {(process, temp): row for process, temp, row in self.budget.predicted()}
+    def test_the_pre_run_prediction_in_the_netlist_header(self) -> None:
+        table = {(p, t): row for p, t, row in self.budget.predicted(pre_run=True)}
+        self.assertEqual(len(table), 15)
         row = table[("tt", 27)]
-        for got, want in zip(row["budget"], (0.500, 0.536)):
-            self.assertAlmostEqual(got, want, places=3)
-        for got, want in zip(row["predicted"], (0.049, 0.052)):
-            self.assertAlmostEqual(got, want, places=3)
+        for key, expected in (("budget", (0.500, 0.536)), ("predicted", (0.049, 0.052))):
+            for got, want in zip(row[key], expected):
+                self.assertAlmostEqual(got, want, places=3)
         for got, want in zip(row["groups"]["mirror"], (0.041, 0.044)):
             self.assertAlmostEqual(got, want, places=3)
-        self.assertEqual(len(table), 15)
-        self.assertEqual(len(self.budget.predicted()), 15)
 
-    def test_the_sum_is_the_budget_under_two_scalings(self) -> None:
-        """Per corner, each trip's predicted variance is the sum over every
-        MOS term of the budget's, a resized device's scaled by its new
-        Pelgrom sigma over the budget's and by its gm/Id ratio squared; no
-        term of the budget is left out."""
+    def test_mirror_and_load_scale_threshold_and_mobility_separately(self) -> None:
+        corner = self.budget.rows()[("tt", 27)]
+        terms = {(r["device"], r["parameter"]): r for r in corner}
+        ratios = {
+            "MP1": 0.2843, "MP2": 0.2843, "MP3": 0.2843,
+            "MALP1": 0.3075, "MALP2": 0.3075,
+        }
+        for device, threshold_ratio in ratios.items():
+            for mechanism, ratio in (("delvto", threshold_ratio), ("mulu0", 1.0)):
+                with self.subTest(device=device, mechanism=mechanism):
+                    term = terms[device, mechanism]
+                    prediction = self.budget.terms([term])
+                    sigma = self.budget.model_sigma("pfet_06v0", 20, 5, mechanism)
+                    for i, trip in enumerate(TRIPS):
+                        area_term = abs(float(term[f"slope_{trip}"])) * sigma
+                        self.assertAlmostEqual(prediction["predicted"][i], area_term * ratio)
+                        self.assertAlmostEqual(prediction["area"][i], area_term)
+
+    def test_corrected_total_includes_the_pair_and_unresized_devices(self) -> None:
         for (process, temp), corner in self.budget.rows().items():
-            got = self.budget.terms(corner)["predicted"]
-            want = [0.0, 0.0]
-            for term in corner:
-                resized = self.budget.RESIZED.get(term["device"])
+            variances = [0.0, 0.0]
+            for row in corner:
+                device, mechanism = row["device"], row["parameter"]
                 for i, trip in enumerate(TRIPS):
-                    sigma = abs(float(term[f"slope_{trip}"])) * float(term["model_sigma"])
-                    if resized:
-                        model, _, new, ratio = resized
-                        sigma = (
-                            sigma
-                            * self.budget.model_sigma(model, *new, term["parameter"])
-                            / float(term["model_sigma"])
-                            * ratio
-                        )
-                    want[i] += sigma**2
-            # The budget CSV carries ten significant digits, and the script
-            # sums its published sigmas where this sums slope x model sigma.
-            for a, b in zip(got, (math.sqrt(v) for v in want)):
-                self.assertAlmostEqual(a, b, delta=1e-9, msg=f"{process}/{temp}")
+                    slope = float(row[f"slope_{trip}"])
+                    if device in ("MAMP1", "MAMP2"):
+                        term = slope * self.budget.model_sigma("nfet_06v0", 10, 50, mechanism)
+                    elif device in ("MP1", "MP2", "MP3", "MALP1", "MALP2"):
+                        term = slope * self.budget.model_sigma("pfet_06v0", 20, 5, mechanism)
+                        if mechanism == "delvto":
+                            term *= 0.3075 if device.startswith("MALP") else 0.2843
+                    else:
+                        term = float(row[f"sigma_{trip}_V"])
+                    variances[i] += term**2
+            got = self.budget.terms(corner)["predicted"]
+            for value, variance in zip(got, variances):
+                self.assertAlmostEqual(value, math.sqrt(variance), msg=f"{process}/{temp}")
 
-    def test_every_resized_device_is_in_the_budget(self) -> None:
-        """The seven devices the prediction resizes are each in the budget at
-        every corner; the five the variant lengthens carry both of the PMOS
-        mechanisms, the input pair its threshold term alone."""
+    def test_every_corner_contains_both_pmos_mechanisms_and_the_input_pair(self) -> None:
         for corner in self.budget.rows().values():
             seen = {(row["device"], row["parameter"]) for row in corner}
-            for device, (model, _, _, _) in self.budget.RESIZED.items():
-                mechanisms = ("delvto", "mulu0") if model == "pfet_06v0" else ("delvto",)
-                for mechanism in mechanisms:
-                    self.assertIn((device, mechanism), seen)
+            for device in ("MP1", "MP2", "MP3", "MALP1", "MALP2"):
+                self.assertIn((device, "delvto"), seen)
+                self.assertIn((device, "mulu0"), seen)
+            for device in ("MAMP1", "MAMP2"):
+                self.assertIn((device, "delvto"), seen)
 
-    def test_area_alone_leaves_the_slopes_alone(self) -> None:
-        """With the slopes held at the budget's the prediction is the
-        area-only column, about 0.147 / 0.157 V at tt/27 C -- three times the
-        gm/Id-scaled figure, which is the point of the longer channel."""
+    def test_area_alone_holds_slopes_fixed(self) -> None:
         corner = self.budget.rows()[("tt", 27)]
-        plain = self.budget.terms(corner)
-        area = self.budget.terms(corner, area_only=True)
-        self.assertEqual(plain["area"], area["predicted"])
-        self.assertEqual(plain["budget"], area["budget"])
-        for scaled, unscaled in zip(plain["predicted"], area["predicted"]):
-            self.assertGreater(unscaled / scaled, 2.9)
-            self.assertLess(unscaled / scaled, 3.1)
+        row = self.budget.terms(corner, area_only=True)
+        self.assertEqual(row["predicted"], row["area"])
+        for got, want in zip(row["area"], (0.147, 0.157)):
+            self.assertAlmostEqual(got, want, places=3)
+
+    def test_length_sweep_uses_the_sized_geometry_and_its_gm_id_ratios(self) -> None:
+        self.assertEqual(set(self.budget.GM_ID_RATIOS), set(range(2, 21, 2)))
+        corner = self.budget.rows()[("tt", 27)]
+        at_two = self.budget.terms(corner, length=2)
+        self.assertEqual(at_two["predicted"], at_two["area"])
+        at_six = [row["predicted"] for _, _, row in self.budget.predicted(length=6)]
+        for values, (lo, hi) in zip(zip(*at_six), ((0.143, 0.157), (0.136, 0.173))):
+            self.assertAlmostEqual(min(values), lo, places=3)
+            self.assertAlmostEqual(max(values), hi, places=3)
+        for got, want in zip(self.budget.terms(corner)["predicted"], (0.050, 0.053)):
+            self.assertAlmostEqual(got, want, places=3)
 
     def test_an_undeclared_budget_is_refused(self) -> None:
         """A CSV that is not the 15-corner budget stops the script."""
@@ -135,4 +138,4 @@ class TheComparisonReadsTheCampaignEnvelope(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    sys.exit(unittest.main())
+    unittest.main()

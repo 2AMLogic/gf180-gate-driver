@@ -5,24 +5,18 @@ budget, and set the seeded campaign's measured sigma beside it (issue #1219).
     python3 mirror_budget.py
     python3 mirror_budget.py --compare ../envelopes/<...>-bigmirror-mc.json
 
-The #1214 device budget gives, per corner and MOS instance, the trip's
-signed slope to a threshold (`delvto`) or mobility (`mulu0`) step and the
-model's per-instance sigma, the trip sigma of each term being |slope| x
-sigma and the corner's their root-sum-square. The variant
-(../uvlo_bandgap_ref_pdk_r_bigmirror.spice) resizes five of those devices
-and carries the #1183 input pair. Its predicted trip sigma is the same sum
-with, for each resized device, the model sigma recomputed at the new
-geometry (the deck's Pelgrom form) and the slope scaled by the ratio of
-its gm/Id at the leg current, because a threshold error in a device
-reaches the trip as a current error, gm/Id times the error. The ratios are
-the ones measured in one local operating point at 5 V, tt, 27 C (not fleet
-evidence) and recorded here; `--area-only` holds every slope at the
-budget's and scales the sigmas alone, which is what the added area buys
-without the transconductance change.
+The #1214 budget measures signed trip slopes on the original PDK-resistor
+candidate's 20 us ramp. For resized devices, evaluate each mismatch sigma at
+the new geometry. Scale threshold slopes by the gm/Id ratio at the leg
+current. For fractional mobility, retain the budget slope as a first-order
+estimate of the response to a fractional current change. Keep the enlarged
+input pair's threshold slopes at the budget values (study 4).
 
-`--compare` reads the campaign envelope's per-corner mean and sigma
-(`measurements[].monte_carlo.by_corner[]`) and prints each beside the
-prediction. Standard library only; PDK-free and ngspice-free.
+With --pre-run, reproduce the 20 um estimate recorded in the netlist
+header, which applied the gm/Id factor to both mechanisms. With --area-only,
+hold all slopes fixed. --length-sweep tabulates the corrected estimate
+across the startup sweep. --compare reads the campaign's per-corner mean
+and sigma. All calculations use committed inputs and the standard library.
 """
 
 import argparse
@@ -44,19 +38,20 @@ PELGROM = {
     "pfet_06v0": (0.01051, 0.00517, 0.3, -0.4),
 }
 TRIPS = ("F", "R")
-# The variant's resized devices: the model, the committed and the new
-# (length, width) in um, and the ratio gm/Id new over committed at the leg
-# current. The input pair's slope is held at the budget's: study 4 could
-# not resolve a change in the trip's sensitivity to the pair across its
-# enlargement, so the pair is credited with its area alone.
-RESIZED = {
-    "MP1": ("pfet_06v0", (2, 5), (20, 5), 0.2843),
-    "MP2": ("pfet_06v0", (2, 5), (20, 5), 0.2843),
-    "MP3": ("pfet_06v0", (2, 5), (20, 5), 0.2843),
-    "MALP1": ("pfet_06v0", (2, 5), (20, 5), 0.3075),
-    "MALP2": ("pfet_06v0", (2, 5), (20, 5), 0.3075),
-    "MAMP1": ("nfet_06v0", (2, 10), (10, 50), 1.0),
-    "MAMP2": ("nfet_06v0", (2, 10), (10, 50), 1.0),
+# gm/Id at each PMOS length divided by its value at 2 um, for MP1 and
+# MALP1 respectively. Local .op, 5 V, tt, 27 C on the lmos deck with the
+# study-4 input pair. The README gives the operating-point readout.
+GM_ID_RATIOS = {
+    2:  (1.0000, 1.0000),
+    4:  (0.6824, 0.7146),
+    6:  (0.5463, 0.5805),
+    8:  (0.4671, 0.4994),
+    10: (0.4138, 0.4440),
+    12: (0.3749, 0.4032),
+    14: (0.3449, 0.3716),
+    16: (0.3209, 0.3462),
+    18: (0.3010, 0.3252),
+    20: (0.2843, 0.3075),
 }
 GROUPS = (
     ("mirror", ("MP1", "MP2", "MP3")),
@@ -64,6 +59,7 @@ GROUPS = (
     ("load", ("MALP1", "MALP2")),
     ("comparator", ("MINP", "MINN", "MLOADP", "MLOADN", "MTAIL")),
 )
+DEVICE_GROUP = {device: name for name, devices in GROUPS for device in devices}
 ORDER = ("tt", "ff", "ss", "fs", "sf")
 
 
@@ -73,16 +69,6 @@ def model_sigma(model, length, width, term):
     return 0.7071 * (vth if term == "delvto" else par_k) / math.sqrt(
         (length - dl) * (width - dw)
     )
-
-
-def group(device):
-    if device in RESIZED:
-        return "pair" if device.startswith("MAMP") else "load" if device.startswith(
-            "MALP"
-        ) else "mirror"
-    if device in GROUPS[3][1]:
-        return "comparator"
-    return "other"
 
 
 def rows(budget=BUDGET):
@@ -97,35 +83,33 @@ def rows(budget=BUDGET):
     return dict(corners)
 
 
-def terms(corner_rows, area_only=False):
-    """Per corner: the budget's, the area-only and the predicted trip sigma
-    F/R, and the predicted terms by group in V."""
+def terms(corner_rows, area_only=False, *, length=20, pre_run=False):
+    """Sum MOS variances for each trip, including the terms left at baseline."""
+    mirror_ratio, load_ratio = GM_ID_RATIOS[length]
     budget = [0.0, 0.0]
     area = [0.0, 0.0]
     predicted = [0.0, 0.0]
     groups = defaultdict(lambda: [0.0, 0.0])
     for row in corner_rows:
         device, term = row["device"], row["parameter"]
-        committed = [float(row[f"sigma_{t}_V"]) ** 2 for t in TRIPS]
-        slope = [abs(float(row[f"slope_{t}"])) for t in TRIPS]
-        for i in range(2):
-            budget[i] += committed[i]
-        if device not in RESIZED:
-            for i in range(2):
-                area[i] += committed[i]
-                predicted[i] += committed[i]
-                groups[group(device)][i] += committed[i]
-            continue
-        model, old, new, ratio = RESIZED[device]
-        # The budget's own committed sigma is the denominator, so the
-        # prediction scales exactly the term the budget published.
-        scale = model_sigma(model, *new, term) / float(row["model_sigma"])
-        for i in range(2):
-            sigma = slope[i] * float(row["model_sigma"])
-            area[i] += (sigma * scale) ** 2
-            kept = sigma * scale * (1.0 if area_only else ratio)
-            predicted[i] += kept**2
-            groups[group(device)][i] += kept**2
+        group = DEVICE_GROUP.get(device, "other")
+        model_sigma_new = None
+        slope_ratio = 1.0
+        if group in ("mirror", "load"):
+            model_sigma_new = model_sigma("pfet_06v0", length, 5, term)
+            if not area_only and (term == "delvto" or pre_run):
+                slope_ratio = mirror_ratio if group == "mirror" else load_ratio
+        elif group == "pair":
+            model_sigma_new = model_sigma("nfet_06v0", 10, 50, term)
+        for i, trip in enumerate(TRIPS):
+            sigma = float(row[f"sigma_{trip}_V"])
+            budget[i] += sigma**2
+            if model_sigma_new is not None:
+                sigma = float(row[f"slope_{trip}"]) * model_sigma_new
+            area[i] += sigma**2
+            variance = (sigma * slope_ratio) ** 2
+            predicted[i] += variance
+            groups[group][i] += variance
     return {
         "budget": tuple(math.sqrt(v) for v in budget),
         "area": tuple(math.sqrt(v) for v in area),
@@ -134,11 +118,11 @@ def terms(corner_rows, area_only=False):
     }
 
 
-def predicted(budget=BUDGET, area_only=False):
+def predicted(budget=BUDGET, area_only=False, *, length=20, pre_run=False):
     """Every corner's prediction, in the study's corner order."""
     table = rows(budget)
     return [
-        (process, temp, terms(table[(process, temp)], area_only))
+        (process, temp, terms(table[(process, temp)], area_only, length=length, pre_run=pre_run))
         for process in ORDER
         for temp in (-40, 27, 125)
     ]
@@ -176,9 +160,22 @@ def _corners(stats):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--area-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--area-only", action="store_true", help="hold all trip slopes fixed")
+    mode.add_argument("--pre-run", action="store_true", help="replay the original 20 um estimate")
+    mode.add_argument("--length-sweep", action="store_true", help="show sigma ranges by PMOS length")
     parser.add_argument("--compare", type=Path, help="a campaign envelope")
     args = parser.parse_args(argv)
+    if args.length_sweep:
+        if args.compare:
+            parser.error("the mismatch campaign covers a single length")
+        print("| Length (um) | MP1 gm/Id ratio | MALP1 gm/Id ratio | Estimated sigma F / R (V) |")
+        print("|---|---|---|---|")
+        for length, (mirror, load) in GM_ID_RATIOS.items():
+            sigmas = [row["predicted"] for _, _, row in predicted(length=length)]
+            ranges = [f"{min(values):.3f}-{max(values):.3f}" for values in zip(*sigmas)]
+            print(f"| {length} | {mirror:.4f} | {load:.4f} | {' / '.join(ranges)} |")
+        return 0
     stats = _corners(measured(args.compare)) if args.compare else None
     header = ["Corner", "Budget F/R (V)", "Area only F/R (V)", "Predicted F/R (V)"]
     if stats:
@@ -189,7 +186,8 @@ def main(argv=None):
         ]
     print("| " + " | ".join(header) + " |")
     print("|---" * len(header) + "|")
-    for process, temp, row in predicted(area_only=args.area_only):
+    table = predicted(area_only=args.area_only, pre_run=args.pre_run)
+    for process, temp, row in table:
         cells = [
             f"`{process}/{temp}C`",
             *(f"{a:.3f} / {b:.3f}" for a, b in (row["budget"], row["area"], row["predicted"])),
@@ -205,7 +203,7 @@ def main(argv=None):
         print()
         print("| Corner | Mirror (mV) | Input pair (mV) | Amplifier load (mV) | Comparator (mV) | Other (mV) |")
         print("|---|---|---|---|---|---|")
-        for process, temp, row in predicted():
+        for process, temp, row in table:
             g = row["groups"]
             print(
                 f"| `{process}/{temp}C` | "

@@ -2520,21 +2520,19 @@ netlist under test changes. Evidence only: `design/`, `layout/`,
 `verification/signoff/` and `spec/` are untouched and no ratified bound
 moved.
 
-**Result: the mirror is the lever, and headroom is the price.** The trip
-sigma falls to **0.049-0.055 V falling and 0.032-0.061 V rising**, 0.10x
-the enlarged-pair candidate's falling sigma and 0.06-0.12x its rising,
-against 0.047-0.051 / 0.044-0.056 V predicted from the budget. The falling
-window passes its three-sigma interval at all 15 corners, no draw of 15,000
-fails to cross, and the worst rising mean + 3 sigma is 4.445 V, 55 mV
-inside the 4.50 V floor. The rising window still fails at 4 corners, every
-one on placement. **The startup grid fails: 144 of 165 units pass**, 20 of
-the 21 failures on the core-alive proxy at a 2.0 V rail and one a lockout
-release at 2.36 V on a brown-out re-ramp at `ss/125C`; the control still
-fails. On a length sweep from 2 um to 20 um, **the longest mirror that
-keeps the grid passing is 6 um**, where the first-order sigma is still
-0.14-0.17 V. A measured failure answers the sizing question: at 20 um the
-mismatch gate's spread requirement is met and the startup gate is not, and
-no length meets both.
+At 20 um the campaign measured trip sigma of **0.049-0.055 V falling and
+0.032-0.061 V rising**, about one tenth of the enlarged-pair candidate's
+falling sigma. All 15 falling three-sigma intervals and 11 of 15 rising
+intervals fit their windows. The four rising failures are due to trip
+placement. All 15,000 draws crossed, and the worst rising mean + 3 sigma
+was 4.445 V, 55 mV below the 4.50 V low-line rail.
+
+**Startup passed 144 of 165 units at 20 um.** Twenty units missed the
+core-alive floor at a parked 2.0 V rail. At `ss/125C` the brown-out
+re-ramp released at 2.359 V against the 3.3 V minimum. The negative
+control failed as expected. Of the ten lengths tested for startup, 6 um
+was the longest to pass all 165 units. Its estimated sigma is
+0.14-0.17 V. The mismatch campaigns cover the 2 and 20 um endpoints.
 
 ## Variant
 
@@ -2563,41 +2561,45 @@ prediction below; it was written before any fleet run.
 
 ## Predicted trip sigma (from the #1214 budget)
 
-`klt/mirror_budget.py` (`python3 klt/mirror_budget.py`, checked by
-`sim/test_mirror_budget.py`) reads the committed
-[device budget](envelopes/20261221-2048ac5-uvlo-trip-device-budget.csv) and
-applies two scalings to each device the variant resizes: the deck's Pelgrom
-sigma at the new geometry over the budget's, and the gm/Id ratio above.
-Everything else passes through. "Area only" holds every slope at the
-budget's:
+The [#1214 device budget](envelopes/20261221-2048ac5-uvlo-trip-device-budget.csv)
+comes from paired perturbations of the **original PDK-resistor candidate**
+(`uvlo_bandgap_ref_pdk_r.spice`) on the 20 us transient trip ramp with
+random mismatch off. Each contribution is the magnitude of the signed
+trip slope times the model's per-instance mismatch sigma. The total is
+their root-sum-square. “Area only” recalculates each resized device's
+Pelgrom sigma at its new geometry and keeps the original slopes.
 
-| Corner | Budget F/R (V) | Area only F/R (V) | Predicted F/R (V) |
-|---|---|---|---|
-| `tt/-40C` | 0.505 / 0.536 | 0.148 / 0.157 | 0.049 / 0.052 |
-| `tt/27C` | 0.500 / 0.536 | 0.147 / 0.157 | 0.049 / 0.052 |
-| `tt/125C` | 0.500 / 0.532 | 0.147 / 0.156 | 0.049 / 0.052 |
-| `ff/-40C` | 0.484 / 0.518 | 0.142 / 0.152 | 0.048 / 0.050 |
-| `ff/27C` | 0.478 / 0.505 | 0.140 / 0.148 | 0.047 / 0.049 |
-| `ff/125C` | 0.475 / 0.496 | 0.139 / 0.146 | 0.047 / 0.049 |
-| `ss/-40C` | 0.518 / 0.455 | 0.152 / 0.134 | 0.050 / 0.044 |
-| `ss/27C` | 0.515 / 0.525 | 0.151 / 0.154 | 0.050 / 0.051 |
-| `ss/125C` | 0.515 / 0.576 | 0.151 / 0.169 | 0.050 / 0.056 |
-| `fs/-40C` | 0.486 / 0.521 | 0.143 / 0.153 | 0.048 / 0.050 |
-| `fs/27C` | 0.482 / 0.515 | 0.141 / 0.151 | 0.047 / 0.050 |
-| `fs/125C` | 0.481 / 0.509 | 0.141 / 0.149 | 0.047 / 0.050 |
-| `sf/-40C` | 0.524 / 0.547 | 0.154 / 0.161 | 0.051 / 0.053 |
-| `sf/27C` | 0.520 / 0.557 | 0.153 / 0.164 | 0.051 / 0.054 |
-| `sf/125C` | 0.521 / 0.557 | 0.153 / 0.164 | 0.051 / 0.054 |
+The **pre-run prediction** in the netlist header applied the measured
+gm/Id ratio to both PMOS mechanisms. The corrected estimate applies it to
+threshold offset (`delvto`), whose fractional current perturbation is
+approximately |gm/Id| times the offset. For a fractional mobility change
+(`mulu0`), we retain the baseline trip slope because a fractional change
+in mobility produces approximately the same fractional change in leg
+current at fixed bias. Both model sigmas depend on the resized geometry.
+The input pair receives its area scaling from study 4. One tt/27 C gm/Id ratio per PMOS group is used at all corners.
 
-At tt/27 C the predicted 0.049 / 0.052 V is 0.041 / 0.044 V from the
-mirror, 0.020 V from the two comparator pairs, 0.017 V from the input pair
-and 0.005 V from the amplifier load, in quadrature. The comparator pairs
-are now the largest term the sizing did not touch. Area alone would have
-left 0.14-0.17 V; the gm/Id reduction is most of the gain. The prediction
-is first order: linear slopes measured with mismatch off around the
-enlarged-pair candidate's trips, one gm/Id ratio per device group applied
-at every corner, and MOS threshold and mobility terms alone (the PNP pair's
-draws are outside the budget's sum).
+| Corner | Budget F/R (V) | Area only F/R (V) | Pre-run F/R (V) | Corrected F/R (V) |
+|---|---|---|---|---|
+| `tt/-40C` | 0.505 / 0.536 | 0.148 / 0.157 | 0.049 / 0.052 | 0.050 / 0.052 |
+| `tt/27C` | 0.500 / 0.536 | 0.147 / 0.157 | 0.049 / 0.052 | 0.050 / 0.053 |
+| `tt/125C` | 0.500 / 0.532 | 0.147 / 0.156 | 0.049 / 0.052 | 0.050 / 0.053 |
+| `ff/-40C` | 0.484 / 0.518 | 0.142 / 0.152 | 0.048 / 0.050 | 0.048 / 0.051 |
+| `ff/27C` | 0.478 / 0.505 | 0.140 / 0.148 | 0.047 / 0.049 | 0.048 / 0.050 |
+| `ff/125C` | 0.475 / 0.496 | 0.139 / 0.146 | 0.047 / 0.049 | 0.049 / 0.051 |
+| `ss/-40C` | 0.518 / 0.455 | 0.152 / 0.134 | 0.050 / 0.044 | 0.051 / 0.044 |
+| `ss/27C` | 0.515 / 0.525 | 0.151 / 0.154 | 0.050 / 0.051 | 0.051 / 0.052 |
+| `ss/125C` | 0.515 / 0.576 | 0.151 / 0.169 | 0.050 / 0.056 | 0.051 / 0.057 |
+| `fs/-40C` | 0.486 / 0.521 | 0.143 / 0.153 | 0.048 / 0.050 | 0.048 / 0.051 |
+| `fs/27C` | 0.482 / 0.515 | 0.141 / 0.151 | 0.047 / 0.050 | 0.048 / 0.051 |
+| `fs/125C` | 0.481 / 0.509 | 0.141 / 0.149 | 0.047 / 0.050 | 0.049 / 0.051 |
+| `sf/-40C` | 0.524 / 0.547 | 0.154 / 0.161 | 0.051 / 0.053 | 0.052 / 0.053 |
+| `sf/27C` | 0.520 / 0.557 | 0.153 / 0.164 | 0.051 / 0.054 | 0.051 / 0.055 |
+| `sf/125C` | 0.521 / 0.557 | 0.153 / 0.164 | 0.051 / 0.054 | 0.052 / 0.056 |
+
+Across the 15 corners the pre-run prediction was 0.047-0.051 V falling
+and 0.044-0.056 V rising. The correction gives **0.048-0.052 V falling
+and 0.044-0.057 V rising**. The signed probe check below tests the
+mechanism and quantifies the remaining error at tt/27 C.
 
 ## Nominal trip sweep (15 corners, mismatch off)
 
@@ -2658,25 +2660,25 @@ paired. Envelopes
 `20261222-9b1415b-klt-yield-uvlo-bandgap-pdk-r-bigmirror-mc.json` (yield).
 
 Per-corner statistics from `measurements[].monte_carlo.by_corner[]`, with
-study 4's sigma, the prediction above and their ratios beside each:
+study 4's sigma and the corrected estimate beside each measurement:
 
-| Corner | falling mean ± sigma (V) | falling 3-sigma interval | rising mean ± sigma (V) | rising 3-sigma interval | Enlarged-pair sigma F / R (V) | Predicted F / R (V) | Measured / predicted F / R |
+| Corner | falling mean ± sigma (V) | falling 3-sigma interval | rising mean ± sigma (V) | rising 3-sigma interval | Enlarged-pair sigma F / R (V) | Corrected F / R (V) | Measured / corrected F / R |
 |---|---|---|---|---|---|---|---|
-| `tt/-40C` | 3.515 ± 0.053 | [3.357, 3.673] pass | 4.077 ± 0.040 | [3.959, 4.196] pass | 0.503 / 0.546 | 0.049 / 0.052 | 1.07 / 0.77 |
-| `tt/27C` | 3.510 ± 0.054 | [3.348, 3.671] pass | 4.033 ± 0.045 | [3.899, 4.166] pass | 0.496 / 0.532 | 0.049 / 0.052 | 1.10 / 0.86 |
-| `tt/125C` | 3.494 ± 0.052 | [3.338, 3.650] pass | 3.894 ± 0.057 | [3.724, 4.064] pass | 0.502 / 0.532 | 0.049 / 0.052 | 1.06 / 1.10 |
-| `ff/-40C` | 3.522 ± 0.050 | [3.372, 3.671] pass | 3.916 ± 0.047 | [3.775, 4.058] pass | 0.495 / 0.534 | 0.048 / 0.050 | 1.05 / 0.93 |
-| `ff/27C` | 3.517 ± 0.049 | [3.370, 3.664] pass | 3.904 ± 0.049 | [3.758, 4.050] pass | 0.464 / 0.497 | 0.047 / 0.049 | 1.04 / 0.98 |
-| `ff/125C` | 3.500 ± 0.050 | [3.350, 3.649] pass | 3.839 ± 0.061 | [3.657, 4.021] pass | 0.478 / 0.513 | 0.047 / 0.049 | 1.06 / 1.24 |
-| `ss/-40C` | 3.513 ± 0.054 | [3.351, 3.674] pass | 4.349 ± 0.032 | [4.254, **4.445**] fail | 0.503 / 0.534 | 0.050 / 0.044 | 1.07 / 0.73 |
-| `ss/27C` | 3.516 ± 0.054 | [3.355, 3.677] pass | 4.270 ± 0.034 | [4.167, **4.373**] fail | 0.503 / 0.516 | 0.050 / 0.051 | 1.07 / 0.68 |
-| `ss/125C` | 3.505 ± 0.054 | [3.342, 3.668] pass | 4.079 ± 0.043 | [3.949, **4.209**] fail | 0.515 / 0.544 | 0.050 / 0.056 | 1.09 / 0.78 |
-| `fs/-40C` | 3.509 ± 0.052 | [3.354, 3.664] pass | 4.034 ± 0.042 | [3.910, 4.159] pass | 0.486 / 0.556 | 0.048 / 0.050 | 1.09 / 0.83 |
-| `fs/27C` | 3.505 ± 0.051 | [3.351, 3.659] pass | 4.000 ± 0.045 | [3.864, 4.136] pass | 0.498 / 0.538 | 0.047 / 0.050 | 1.09 / 0.91 |
-| `fs/125C` | 3.483 ± 0.050 | [3.335, 3.632] pass | 3.857 ± 0.059 | [3.680, 4.034] pass | 0.469 / 0.497 | 0.047 / 0.050 | 1.05 / 1.19 |
-| `sf/-40C` | 3.521 ± 0.053 | [3.360, 3.681] pass | 4.124 ± 0.038 | [4.009, **4.239**] fail | 0.506 / 0.547 | 0.051 / 0.053 | 1.05 / 0.73 |
-| `sf/27C` | 3.517 ± 0.055 | [3.354, 3.681] pass | 4.070 ± 0.043 | [3.942, 4.198] pass | 0.519 / 0.556 | 0.051 / 0.054 | 1.08 / 0.79 |
-| `sf/125C` | 3.500 ± 0.053 | [3.341, 3.660] pass | 3.930 ± 0.054 | [3.768, 4.091] pass | 0.497 / 0.537 | 0.051 / 0.054 | 1.05 / 1.00 |
+| `tt/-40C` | 3.515 ± 0.053 | [3.357, 3.673] pass | 4.077 ± 0.040 | [3.959, 4.196] pass | 0.503 / 0.546 | 0.050 / 0.052 | 1.06 / 0.76 |
+| `tt/27C` | 3.510 ± 0.054 | [3.348, 3.671] pass | 4.033 ± 0.045 | [3.899, 4.166] pass | 0.496 / 0.532 | 0.050 / 0.053 | 1.08 / 0.84 |
+| `tt/125C` | 3.494 ± 0.052 | [3.338, 3.650] pass | 3.894 ± 0.057 | [3.724, 4.064] pass | 0.502 / 0.532 | 0.050 / 0.053 | 1.03 / 1.06 |
+| `ff/-40C` | 3.522 ± 0.050 | [3.372, 3.671] pass | 3.916 ± 0.047 | [3.775, 4.058] pass | 0.495 / 0.534 | 0.048 / 0.051 | 1.03 / 0.92 |
+| `ff/27C` | 3.517 ± 0.049 | [3.370, 3.664] pass | 3.904 ± 0.049 | [3.758, 4.050] pass | 0.464 / 0.497 | 0.048 / 0.050 | 1.02 / 0.96 |
+| `ff/125C` | 3.500 ± 0.050 | [3.350, 3.649] pass | 3.839 ± 0.061 | [3.657, 4.021] pass | 0.478 / 0.513 | 0.049 / 0.051 | 1.03 / 1.20 |
+| `ss/-40C` | 3.513 ± 0.054 | [3.351, 3.674] pass | 4.349 ± 0.032 | [4.254, **4.445**] fail | 0.503 / 0.534 | 0.051 / 0.044 | 1.06 / 0.72 |
+| `ss/27C` | 3.516 ± 0.054 | [3.355, 3.677] pass | 4.270 ± 0.034 | [4.167, **4.373**] fail | 0.503 / 0.516 | 0.051 / 0.052 | 1.06 / 0.67 |
+| `ss/125C` | 3.505 ± 0.054 | [3.342, 3.668] pass | 4.079 ± 0.043 | [3.949, **4.209**] fail | 0.515 / 0.544 | 0.051 / 0.057 | 1.06 / 0.75 |
+| `fs/-40C` | 3.509 ± 0.052 | [3.354, 3.664] pass | 4.034 ± 0.042 | [3.910, 4.159] pass | 0.486 / 0.556 | 0.048 / 0.051 | 1.08 / 0.82 |
+| `fs/27C` | 3.505 ± 0.051 | [3.351, 3.659] pass | 4.000 ± 0.045 | [3.864, 4.136] pass | 0.498 / 0.538 | 0.048 / 0.051 | 1.07 / 0.89 |
+| `fs/125C` | 3.483 ± 0.050 | [3.335, 3.632] pass | 3.857 ± 0.059 | [3.680, 4.034] pass | 0.469 / 0.497 | 0.049 / 0.051 | 1.02 / 1.15 |
+| `sf/-40C` | 3.521 ± 0.053 | [3.360, 3.681] pass | 4.124 ± 0.038 | [4.009, **4.239**] fail | 0.506 / 0.547 | 0.052 / 0.053 | 1.04 / 0.72 |
+| `sf/27C` | 3.517 ± 0.055 | [3.354, 3.681] pass | 4.070 ± 0.043 | [3.942, 4.198] pass | 0.519 / 0.556 | 0.051 / 0.055 | 1.06 / 0.78 |
+| `sf/125C` | 3.500 ± 0.053 | [3.341, 3.660] pass | 3.930 ± 0.054 | [3.768, 4.091] pass | 0.497 / 0.537 | 0.052 / 0.056 | 1.02 / 0.97 |
 
 - **Falling: all 15 corners inside 3.3-3.9 V at three sigma.** Sigma
   0.049-0.055 V, 0.101-0.109 of study 4's. The narrowest margin to a
@@ -2691,35 +2693,14 @@ study 4's sigma, the prediction above and their ratios beside each:
   centre, where a three-sigma half-width of 0.13 V and 0.12 V overruns the
   0.30 V allowance by 9 mV and 39 mV. With its mean at the window's centre
   every corner's three-sigma half-width (0.10-0.18 V) would fit.
-- **Spread against the prediction.** Falling sigma is 1.04-1.10x the
-  budget's prediction at every corner (mean 1.07): the prediction carries
-  82-93 % of the measured variance, and the remainder is 0.013-0.023 V in
-  quadrature everywhere. Rising sigma is 0.68-1.24x it, under at -40 C and
-  over at 125 C. The two disagree with the prediction in different ways:
-  - The falling excess is not the PNP pair. The deck draws each
-    `pnp_05p00x05p00`'s saturation current at 0.052 % and its forward beta
-    at 0.31 % (`mis_is`, `mis_bf`, `agauss(0, 0.00052, 1)` and
-    `agauss(0, 0.0031, 1)` per device, divided by `sqrt(par)`), and the
-    PTAT term's gain to the pair's current ratio is `(Rsa/Rp) * VT`, 264 mV
-    at 27 C: 0.052 % is under 0.2 mV of reference whatever the correlation
-    across `XQ2`'s eight devices, about 0.6 mV of trip at most. It is not
-    resistor or MIM mismatch either, which the deck does not model.
-    What is left is what the prediction holds fixed: the slopes of the
-    devices the variant did not resize, taken from around the enlarged-pair
-    candidate's trips (the comparator pairs at 0.020 V and the input pair
-    at 0.017 V are 29 % of the predicted variance at tt/27 C), and one
-    gm/Id ratio per group applied at every corner. Which of those carries the 0.02 V is not
-    measured here: that is the #1214 probe over this variant, which this
-    study did not run.
-  - The rising disagreement follows temperature and the trip's dynamics.
-    On the graded 20 us edge this variant's rising trip is a crossing
-    during the reference's settling (above), so its sensitivities are not
-    the static ones the budget measured around the enlarged-pair
-    candidate's trips, which sit up to 0.24 V lower at `ss`. The settling
-    slows as mobility falls: the rising sigma rises monotonically with
-    temperature (0.032-0.047 V at -40 C, 0.043-0.061 V at 125 C) where the
-    prediction is flat. This is an attribution by trend, not a measurement
-    of a term.
+- **Spread against the corrected estimate.** Measured falling sigma is
+  1.02-1.08 times the estimate. The estimate accounts for 85-97 % of the
+  measured falling variance. Measured rising sigma is 0.67-1.20 times the
+  estimate. The estimate is high by 17.1 mV at `ss/27C` and low by
+  10.0 mV at `ff/125C`. Both the baseline budget
+  and the campaign use a 20 us ramp. Resizing changes the reference's
+  settling and the point at which that ramp trips it. The local probe
+  below measures how the slopes change at one corner.
 - **Worst rising margin to 4.50 V: +0.055 V.** The largest rising mean +
   3 sigma is 4.445 V at `ss/-40C`, and the largest value drawn is 4.444 V:
   **no draw of 15,000 releases above 4.50 V** (study 4: 2,983, with a worst
@@ -2773,6 +2754,43 @@ current-factor term), the PNP pair per instance, and **no resistor or MIM
 mismatch**. `Rsa`/`Rsb`, `Rsa`/`Rp` and `R1`/`R2` carry no mismatch term in
 the deck; none of that is in any number above.
 
+### Which terms account for the difference at tt/27 C?
+
+A local ngspice 47 replay used the #1214 probe deck, the 20 um mirror
+and load, and the 50 um x 10 um input pair. Probe 0 reproduced the nominal
+3.5106993512 V falling and 4.0321724933 V rising trips. For MP1 the
+falling-trip slope to threshold offset fell from 140.475 to 42.824 V/V
+(the gm/Id estimate was 39.937 V/V). The slope to fractional mobility
+changed from 19.4523 to 19.5288 V per unit multiplier. The pre-run model
+had reduced it to 5.5303. The separate perturbations show why mobility
+needs its own slope estimate.
+
+| MOS group at tt/27 C | Corrected estimate F / R (mV) | Resized transient probes F / R (mV) |
+|---|---|---|
+| Core mirror | 41.84 / 44.91 | 44.71 / 36.97 |
+| Input pair | 16.79 / 17.66 | 16.83 / 12.97 |
+| Amplifier load | 5.23 / 5.42 | 5.48 / 4.16 |
+| Comparator | 20.27 / 20.70 | 20.39 / 17.87 |
+| Other MOS | 0.57 / 1.71 | 1.75 / 3.95 |
+| All MOS, in quadrature | **49.71 / 52.82** | **52.26 / 43.44** |
+
+The mirror accounts for the largest change in modeled variance on both
+edges. Its falling contribution grows by 2.87 mV and its rising
+contribution falls by 7.94 mV. The input pair and comparator also become
+less sensitive on the rising edge. The campaign measured 53.87 / 44.54 mV.
+The campaign exceeds the first-order total from the resized probes by
+1.61 mV falling and 1.09 mV rising. The source of the remaining difference
+at this corner and the device contributions at other corners remain open.
+
+The [signed MOS probe readings](envelopes/20261222-39bb1d8-uvlo-bigmirror-tt27-trip-probes.csv)
+give both crossings for each minus/plus perturbation and the resized
+model sigma. To replay, use `klt/request-bandgap-pdk-r-budget.json` with
+`tt` at 27 C. In a copy of its probe deck set the five PMOS lengths to
+20 um and both MAMP geometries to L=10 um, W=50 um. For each trip,
+subtract the minus reading from the plus reading and divide by twice the
+listed step. Multiply by the listed model sigma, then sum in quadrature
+within each group.
+
 ## The startup grid (the cost)
 
 The committed gate-3 grid's twelve members over the variant and its
@@ -2798,7 +2816,7 @@ checks** (`nvref_settled` 0.031 V, `lockout_min` 2.4e-6 V, `out_max`
   `tt/-40C`, `ff/-40C`, `ss/-40C`, `sf/-40C` and `sf/27C`, 1.160-1.214 V).
   `lockout` still holds the rail (2.000 V, graded >= 1.5 V) and `OUT`
   stays at 20.7 uV or less, at all 15 corners and in the dead-initialised
-  twin: the UVLO does not release below the window. What fails is the
+  twin. These readings cover the parked state. What fails is the
   grid's third check, settled `V(nvref) >= 1.1 V`, because the longer
   mirror runs at a larger overdrive (MP1 |Vdsat| 0.22 -> 0.69 V) and the
   reference needs more rail before it regulates. The dead core this floor
@@ -2806,7 +2824,9 @@ checks** (`nvref_settled` 0.031 V, `lockout_min` 2.4e-6 V, `out_max`
 - **Brown-out re-ramp at `ss/125C` (1): a release below the window.** After
   the 6 -> 1.5 V step and the 50 us hold, the re-ramp releases at **2.359
   V**, 0.94 V under the 3.3 V floor: `OUT` is released while the rail is
-  below the window, the unsafe direction of record 0024. The other 14
+  below the window, the unsafe direction of record 0024. A local replay
+  of this stimulus measured a rail of **2.441118 V** when `v(OUT)` first
+  rose through 0.5 V after 110 us. The other 14
   corners release at 3.714-3.926 V. Through the hold `OUT` stays at 24 uV
   or less at every corner.
 - **Ramps.** On the 200 us edge the release is 3.755-3.857 V and the
@@ -2820,7 +2840,7 @@ checks** (`nvref_settled` 0.031 V, `lockout_min` 2.4e-6 V, `out_max`
   Cold-start time from the 1 ns step is 2.04-3.64 us (1.66-3.41 us at
   2 um).
 
-## The longest mirror the grid allows
+## Startup across the ten tested mirror lengths
 
 The variant's five resized devices share one length, so one parameter,
 `lmos` in `uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice`, carries the
@@ -2835,84 +2855,70 @@ Two requests sweep it over 2, 4, ..., 20 um:
   the grid's eleven graded members over the same deck.
 
 At 2 um the sweep is the enlarged-pair candidate and at 20 um the variant,
-and both ends reproduce the trip sweeps' rising trips to four decimals, so
-the parameterised deck is the two circuits. `python3 klt/mirror_budget.py`
-extended with the gm/Id ratio read at each length in the same operating
-point gives the last column, a prediction and not a measurement:
+and both ends reproduce the trip sweeps' rising trips to four decimals.
+The last column estimates the spread at each length with
+`python3 klt/mirror_budget.py --length-sweep`. It prints both gm/Id inputs
+at every tested length as ratios to the 2 um values (7.0186 V^-1 for MP1
+and 9.4762 V^-1 for MALP1). To recover them, run a 5 V DC operating point
+on the length-parameterised DUT at tt/27 C with the trip harness's output
+load. Read `abs(@m.xmp1.m0[gm]/@m.xmp1.m0[id])` and the corresponding
+`xmalp1` value. Each length changes all five PMOS lengths together while
+keeping the study-4 input pair. The startup and trip columns are measured.
 
 | Length (um) | Rising trip at `ss/-40C`, 20 us edge (V) | Corners over 4.2 V | `hold-2v0`: lowest `nvref` (V) | `hold-2v0` and `deadinit-2v0` failing corners | `brownout`: lowest re-ramp release (V) | First-order sigma F / R (V) |
 |---|---|---|---|---|---|---|
 | 2 | 4.107 | 0 | 1.220 | 0 | 3.897 | 0.466-0.517 / 0.450-0.567 |
-| 4 | 4.139 | 0 | 1.202 | 0 | 3.888 | 0.217-0.240 / 0.209-0.264 |
-| **6** | **4.175** | **0** | **1.121** | **0** | **3.882** | 0.142-0.157 / 0.136-0.172 |
-| 8 | 4.208 | 1 | 1.049 | 1 | 3.878 | 0.106-0.117 / 0.101-0.128 |
-| 10 | 4.237 | 1 | 0.991 | 3 | 3.874 | 0.085-0.094 / 0.081-0.102 |
-| 12 | 4.263 | 2 | 0.943 | 5 | 3.871 | 0.072-0.079 / 0.068-0.086 |
-| 14 | 4.287 | 2 | 0.903 | 5 | 3.867 | 0.062-0.068 / 0.059-0.075 |
-| 16 | 4.309 | 2 | 0.869 | 6 | 3.863 | 0.056-0.061 / 0.052-0.067 |
-| 18 | 4.329 | 2 | 0.839 | 9 | 3.472 | 0.051-0.055 / 0.047-0.060 |
-| 20 | 4.348 | 2 | 0.814 | 10 | **2.359** | 0.047-0.051 / 0.044-0.056 |
+| 4 | 4.139 | 0 | 1.202 | 0 | 3.888 | 0.218-0.241 / 0.209-0.265 |
+| **6** | **4.175** | **0** | **1.121** | **0** | **3.882** | 0.143-0.157 / 0.136-0.173 |
+| 8 | 4.208 | 1 | 1.049 | 1 | 3.878 | 0.107-0.117 / 0.102-0.130 |
+| 10 | 4.237 | 1 | 0.991 | 3 | 3.874 | 0.086-0.094 / 0.082-0.104 |
+| 12 | 4.263 | 2 | 0.943 | 5 | 3.871 | 0.073-0.080 / 0.069-0.088 |
+| 14 | 4.287 | 2 | 0.903 | 5 | 3.867 | 0.064-0.069 / 0.060-0.077 |
+| 16 | 4.309 | 2 | 0.869 | 6 | 3.863 | 0.057-0.062 / 0.053-0.068 |
+| 18 | 4.329 | 2 | 0.839 | 9 | 3.472 | 0.052-0.057 / 0.048-0.062 |
+| 20 | 4.348 | 2 | 0.814 | 10 | **2.359** | 0.048-0.052 / 0.044-0.057 |
 
-- **The longest mirror that keeps the grid passing is 6 um**, on the
-  sweep's 2 um step: every member passes at every corner from 2 to 6 um,
-  and at 8 um the two 2.0 V parks fail at `fs/125C` (`nvref` 1.049 V).
-  The rail at which the reference leaves the grid's core-alive band is
-  1.33-1.96 V at 6 um (1.67-2.55 V at 20 um, worst at `fs/125C`).
-- The brown-out re-ramp is the knife-edge member. Its lowest release is
-  3.86-3.90 V to 16 um, 3.47 V at 18 um and 2.36 V at 20 um, all at
-  `ss/125C`.
-- **The two requirements do not meet.** The ratification allows a
-  three-sigma half-window of 0.30 V and DR-0025's centred target is
-  0.098 V of sigma; on the first-order column that is about 10 um of mirror,
-  which the grid has stopped passing at 8. At the 6 um the grid
-  allows the sigma is still 0.14-0.17 V, three times the target, and the
-  graded rising trip at `ss/-40C` has used all but 25 mV of its margin to
-  the 4.2 V ceiling before any mismatch is added.
+- **6 um was the longest tested length to pass startup.** All 165 units
+  passed at 2, 4 and 6 um. At 8 um, 163 passed. Both 2.0 V parks failed
+  at `fs/125C` (`nvref` 1.049 V). At 6 um the reference leaves the 1.1 V
+  core-alive band at 1.33-1.96 V, compared with 1.67-2.55 V at 20 um.
+- The lowest brown-out re-release occurs at `ss/125C`. It is 3.86-3.90 V
+  through 16 um, 3.47 V at 18 um and **2.36 V at 20 um**.
+- At 6 um the estimated sigma across both edges is 0.136-0.173 V,
+  about **1.39-1.76 times** DR-0025's centred target of 0.098 V. The
+  nominal rising trip at `ss/-40C` also leaves only 25 mV to the 4.2 V
+  ceiling. In the model, 12 um is the first tested length whose estimated
+  sigmas fit the centred target on both edges at every corner. Startup
+  fails at that length. A placed trip can have less margin than a centred
+  one.
 
 ## Reading
 
-**The sizing question is answered, and the answer is no for this
-topology as gated.** The #1214 budget named the mirror and said how far
-lengthening it should go; the measurement confirms the mechanism to within
-10 % on the falling trip (sigma 0.50 -> 0.053 V, the budget's 0.049 V) and
-shows the falling window passing everywhere under mismatch for the first
-time in this study. But the same lengthening costs the headroom the
-startup grid grades: at 20 um the grid fails on 21 of 165 units, one of
-them a release at 2.36 V, and the rising window fails on placement at
-`ss`. The grid allows 6 um and the spread needs about 10 um. No channel length
-of this mirror passes both.
+The two lengths with mismatch campaigns each miss a requirement. At
+2 um (study 4) all startup units pass and all 15 corners fail both
+three-sigma trip windows. At 20 um the narrower spread lets every falling
+interval fit, but four rising intervals exceed 4.2 V and startup fails
+21 units. The sweep grades startup every 2 um from 2 through 20 um. At
+intermediate lengths, the spread comparison is a first-order estimate.
+Whether an intermediate geometry meets both measured requirements remains
+open.
 
-**For the choice of the next step, this says where not to look and what is
-left.** Further lengthening of this mirror is spent: it buys sigma the
-rising placement cannot use and the startup grid will not pass. The
-comparator pairs are the largest term left at 20 um (0.020 V) and the
-first-order sigma at every length carries them unchanged. The routes not
-closed by this study all change something the issue put out of scope:
-the trip placement (#1201: centring the rising trip would recover the four
-failing corners at 20 um), the startup criterion's 2.0 V parks or its
-1.1 V core-alive floor (a sign-off decision; the safety property itself
-passed at every corner and length), a mirror that reaches a lower gm/Id
-without the overdrive (a different device or topology), and offset
-cancellation. None is simulated here.
-
-What this study does not do:
-
-- It moves no ratified window, changes no sign-off grade and proposes no
-  adoption. The variant fails DR-0024's gate 3 and the rising window.
-- The sigma at the lengths between 2 um and 20 um is predicted, not
-  measured: the campaign ran on the variant alone. The excess over the
-  prediction is bounded and its candidates named, not measured.
-- The gm/Id ratios come from one operating point per length at tt/27 C;
-  the prediction applies them at every corner.
-- It measures no resistor or MIM mismatch (not modelled) and no layout
-  effect.
+At the 2.0 V parks, lockout and OUT meet their bounds at every tested
+length and corner, including the dead-initialised cases. Revising the
+1.1 V core-alive floor would affect those park grades. On the 20 um
+`ss/125C` brown-out re-ramp, lockout releases at 2.359 V and OUT reaches
+0.5 V at a rail of 2.441 V, both below the 3.3 V minimum re-release rail.
+Centring the rising trip, changing startup criteria, a different mirror
+topology and offset cancellation remain outside this experiment.
 
 ## Reproduce
 
 ```bash
 cd sim/uvlo-reference-study/klt
 python3 gen_startup_requests.py   # regenerates the #1219 requests with the rest
-python3 mirror_budget.py          # the prediction table above, from the committed budget
+python3 mirror_budget.py --pre-run       # prediction recorded before the campaign
+python3 mirror_budget.py                 # corrected 20 um estimate and group contributions
+python3 mirror_budget.py --length-sweep  # gm/Id inputs and estimated sigma ranges
 # the variant's grid: trip sweep, mc0 control, headroom request and the twelve
 # startup members, as one batch set
 klt sim --batch-set request-bandgap-pdk-r-bigmirror-trip.json \
