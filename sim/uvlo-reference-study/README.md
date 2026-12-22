@@ -558,6 +558,35 @@ recorded. Each figure was re-derived from the committed envelopes:
    both flavours and the two figures above; it is corrected in the same
    change.
 
+## Study-3 correction (2026-12-22, issue #1290)
+
+One figure in the gate-1 bullets below disagrees with the envelope it
+describes. No verdict moves (gate 2 satisfied, gate 1 not satisfied), no
+envelope, request or ratified bound changes, and the bullets stand as
+recorded. The count was taken directly from the committed Monte Carlo
+envelope `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json`:
+
+```bash
+jq '[.corners[] | select(.process=="ss" and .temperature_c==-40)
+     | .measurements[] | select(.name=="rising_trip_v") | .value]
+  | {n: length, over: (map(select(.>4.5)) | length)}' \
+  envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json
+# {"n": 1000, "over": 253}
+```
+
+1. **At `ss/-40C`, 253 of 1,000 rising trips fall above the 4.50 V low-line
+   floor: 25.3 %, about a quarter, not "roughly a third".** The second
+   gate-1 bullet's fraction matches what a normal curve gives for that
+   corner — the floor sits 0.48 sigma above its mean (4.245 V, sigma
+   0.534 V), which leaves 31.7 % of a normal draw above it — but the draw
+   is not normal: its median is 4.126 V, 0.12 V under its mean, consistent
+   with the rail-clipped, nonlinear trip-versus-offset characteristic the
+   last gate-1 bullet records. The count is the figure to quote, and its
+   denominator is the whole draw: that corner's `rising_trip_v`
+   `by_corner` entry is `n: 1000, errored: 0, inconclusive: 0`, with no
+   null value. Decision record 0025's Decision section repeated "roughly a
+   third"; it is corrected in the same change.
+
 ## Variant (gate 2 setup)
 
 `uvlo_bandgap_ref_pdk_r.spice`: the #457 netlist with the seven ideal `R`
@@ -728,6 +757,13 @@ mean + 3 sigma is 5.879 V at `ss/125C`; the 5.848 V at `ss/-40C` the second
 bullet quotes is the cold corner's own entry. See [Study-3
 correction](#study-3-correction-2026-12-22-issue-1263). The table and
 bullets stand as recorded.
+
+**Lockout-fraction correction (2026-12-22, issue #1290).** The "roughly a
+third" in the second bullet matches a normal-curve reading, not the count;
+the envelope holds 253 of 1,000 rising trips above 4.50 V at `ss/-40C`
+(25.3 %), about a quarter. See [Study-3
+correction](#study-3-correction-2026-12-22-issue-1290). The bullets stand
+as recorded.
 
 ### Controls (both recorded)
 
