@@ -79,13 +79,16 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     ``UvloGeneratorsShareTheTripRequest`` reads the enlarged pair's body off
     the committed files -- neither can tell a body rendered from
     ``body-bandgap-trip.spice`` from one typed out in full beside it that
-    agrees with it today (issue #1273). So the shared load card is edited in
-    the sandbox's source deck and the bodies are read back: the edit reaches
-    every trip body -- the mismatch-budget body included, which is the
-    PDK-resistor trip body instrumented -- in that one card and nothing
-    else, each variant keeping its own DUT ``.include`` and the slow deck its
-    own triangle; the response bodies, whose source is the other deck, and
-    every request keep their committed bytes. A source deck without a card
+    agrees with it today (issue #1273). The read-back that can is the shared
+    load card edited in the sandbox's source deck: the edit must reach every
+    trip body -- the mismatch-budget body included, which is the PDK-resistor
+    trip body instrumented -- in that one card and nothing else, each variant
+    keeping its own DUT ``.include`` and the slow deck its own triangle, with
+    the response bodies, whose source is the other deck, and every request
+    keeping their committed bytes. That run reads the startup decks back
+    too, so it lives with them
+    (``StartupGeneratorRendersTheStartupDecks``, issue #1316) over the
+    variants and response bodies named here. A source deck without a card
     the study documents, or an instrumented DUT without the matched mirror
     pair the budget body's diagnostic steps, is refused before any write.
     """
@@ -99,9 +102,6 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     #: the mirror pair the #1214 diagnostic steps equal and opposite.
     INSTRUMENTED_DUT = "uvlo-reference-study/uvlo_bandgap_ref_pdk_r.spice"
     MIRROR_PAIR = ("XMP1", "XMP2")
-    #: The load card every trip body shares with the source deck.
-    LOAD = "rpu VDD_DRV OUT 100k"
-    EDITED_LOAD = "rpu VDD_DRV OUT 120k"
     IDEAL_DUT = '.include "../uvlo_bandgap_ref.spice"'
     HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
     SLOW_RAMP = "vsup VDD_DRV 0 pwl(0 0 200u 6 400u 0)"
@@ -157,50 +157,6 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         (HARNESS_RAMP, f"{HARNESS_RAMP}\n  {HARNESS_RAMP}"),
         (IDEAL_DUT, IDEAL_DUT + "\n" + IDEAL_DUT.replace(" ", "  ")),
     )
-
-    def test_a_shared_load_edit_reaches_every_trip_body_in_that_card_alone(
-        self,
-    ) -> None:
-        """The source deck's ``rpu`` card edited in the sandbox: every trip
-        body, including the 1k variants and the budget body, is its committed
-        cards with that one card replaced, each variant still carrying its
-        own DUT ``.include`` and its own triangle; the two response bodies
-        and every request keep their committed bytes."""
-
-        def edit(tmp: pathlib.Path) -> None:
-            source = tmp / self.DIRECTORY / self.SOURCE
-            text = source.read_text()
-            self.assertEqual(text.count(self.LOAD), 1)
-            source.write_text(text.replace(self.LOAD, self.EDITED_LOAD))
-
-        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
-        klt = tmp / self.DIRECTORY
-        moved = (self.BUDGET_BODY,) + tuple(name for name, _, _ in self.TRIP_VARIANTS)
-        for name in moved:
-            with self.subTest(body=name):
-                committed = _deck_cards(STARTUP_KLT / name)
-                self.assertEqual(
-                    _deck_cards(klt / name),
-                    [
-                        self.EDITED_LOAD if card == self.LOAD else card
-                        for card in committed
-                    ],
-                )
-        for name, include, ramp in self.TRIP_VARIANTS:
-            with self.subTest(body=name):
-                cards = _deck_cards(klt / name)
-                self.assertEqual(cards.count(include), 1)
-                self.assertEqual(cards.count(ramp), 1)
-        for name in self.RESPONSE_BODIES:
-            with self.subTest(body=name):
-                self.assertEqual(
-                    (klt / name).read_bytes(), (STARTUP_KLT / name).read_bytes()
-                )
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        for rel in written:
-            with self.subTest(request=rel):
-                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
 
     def test_a_missing_or_ambiguous_active_card_writes_nothing(self) -> None:
         """A refused source names the expected card and leaves every output absent."""
@@ -297,19 +253,23 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
     included -- on the old boundary.
 
     So the shared load card is edited in the sandbox's source deck and the
-    bodies are read back: the edit reaches every startup body in that one
-    card alone, each keeping its header and its own supply card, and the
-    negative control still differs from the 2.0 V dead-init case, below the
-    header, in its DUT include alone. Every request keeps its committed
-    bytes. A second run reads which bodies the generator renders: the
-    twelve stimuli on each DUT that the startup requests run, and no other.
+    bodies are read back, the trip bodies in the same run (issue #1316: one
+    sandbox for the one edit): the edit reaches every trip body -- the
+    budget body included -- in that one card alone, each variant keeping
+    its own DUT ``.include`` and its own triangle, and every startup body
+    likewise, each keeping its header and its own supply card, with the
+    negative control still differing from the 2.0 V dead-init case, below
+    the header, in its DUT include alone; the response bodies, whose source
+    is the other deck, and every request keep their committed bytes. A
+    second run reads which bodies the generator renders: the twelve
+    stimuli on each DUT that the startup requests run, and no other.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
     SOURCE = "body-bandgap-trip.spice"
-    #: The load card every startup body shares with the source deck, and
-    #: the edit each of the twelve must carry.
+    #: The load card every trip and startup body shares with the source
+    #: deck, and the edit each of them must carry.
     LOAD = "rpu VDD_DRV OUT 100k"
     EDITED_LOAD = "rpu VDD_DRV OUT 120k"
     IDEAL_DUT = '.include "../uvlo_bandgap_ref.spice"'
@@ -358,15 +318,19 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
     CASE = "body-startup-deadinit-2v0.spice"
     CONTROL = "body-startup-deadinit-2v0-nokick.spice"
 
-    def test_a_shared_load_edit_reaches_every_startup_body_in_that_card_alone(
+    def test_a_shared_load_edit_reaches_every_deck_in_that_card_alone(
         self,
     ) -> None:
-        """The source deck's ``rpu`` card edited in the sandbox: each of
-        the twelve bodies on each DUT is its committed text with that one card
-        replaced, so its header and every other card are kept and its own
-        supply card is still there once; the control's cards are still the
-        case's with the DUT include alone swapped; and every request keeps
-        its committed bytes."""
+        """The source deck's ``rpu`` card edited in the sandbox, one run for
+        every deck: every trip body, including the 1k variants and the
+        budget body, is its committed cards with that one card replaced,
+        each variant still carrying its own DUT ``.include`` and its own
+        triangle, and the two response bodies keep their committed bytes;
+        each of the twelve startup bodies on each DUT is its committed text
+        with that one card replaced, so its header and every other card are
+        kept and its own supply card is still there once; the control's
+        cards are still the case's with the DUT include alone swapped; and
+        every request keeps its committed bytes."""
 
         def edit(tmp: pathlib.Path) -> None:
             source = tmp / self.DIRECTORY / self.SOURCE
@@ -376,6 +340,29 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
 
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         klt = tmp / self.DIRECTORY
+        trip_decks = StartupGeneratorRendersTheVariantDecks
+        for name in (trip_decks.BUDGET_BODY,) + tuple(
+            name for name, _, _ in trip_decks.TRIP_VARIANTS
+        ):
+            with self.subTest(body=name):
+                committed = _deck_cards(STARTUP_KLT / name)
+                self.assertEqual(
+                    _deck_cards(klt / name),
+                    [
+                        self.EDITED_LOAD if card == self.LOAD else card
+                        for card in committed
+                    ],
+                )
+        for name, include, ramp in trip_decks.TRIP_VARIANTS:
+            with self.subTest(body=name):
+                cards = _deck_cards(klt / name)
+                self.assertEqual(cards.count(include), 1)
+                self.assertEqual(cards.count(ramp), 1)
+        for name in trip_decks.RESPONSE_BODIES:
+            with self.subTest(body=name):
+                self.assertEqual(
+                    (klt / name).read_bytes(), (STARTUP_KLT / name).read_bytes()
+                )
         for name, supply in self._supplies_on_both_grids():
             with self.subTest(body=name):
                 rendered = klt / name
