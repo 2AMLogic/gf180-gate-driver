@@ -26,8 +26,8 @@ once. No corner-scoped exception is encoded: this facet's `tb.json` carries
 none (its `ipeak_sink_a` entry notes DR-0016 as record-narrative context, not
 a bound), so the stretch sink bound is 1 A even at ss/sf 125 C — the same
 un-sharded policy as the PEX requests (signoff item 7).
-`sim/test_gen_requests.py` pins both the committed bytes and the manifest
-equality.
+`sim/test_gen_requests.py` pins the committed bytes, and
+`sim/test_gen_requests_drive.py` the manifest equality.
 
 All three 200 ns probes of the harness bench are kept
 (`uvlo_lockout_at_in_high` on the flat extracted `v(x3_lockout)`,

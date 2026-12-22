@@ -39,8 +39,8 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:07d6d22fbacc9854f41d63e037f1ffa0a0a2a800370197fc4900401c5a518c9f` |
-| `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
+| `sim/README.md` | `sha256:cf8e793dc7638c51c71252e7b7704464e2bf66f0ef07a6b91b1f59807a3efefc` |
+| `sim/harness/README.md` | `sha256:af452241a80e6ace6ac3f060750311a2b8a7685c1525b5370396b265f235ea0b` |
 | `layout/README.md` | `sha256:b03184a52d8e596216b460ca38fdac26410eeccda1c9423bd0ad97a759538752` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
@@ -2349,3 +2349,55 @@ and appear in the linked READMEs. The PDK resolution paragraph includes both
 facets. The combined `sim/README.md` hashes to `07d6d22f...`, and the
 reproduction table pins that hash. The item-10 envelope is regenerated with
 the CI-pinned grader (`33df0b12`) over the combined inventory and staged tree.
+
+## Re-audit for issue #1266 (2026-12-22)
+
+At the issue-#1266 branch head (on top of `origin/main` at `574c0e1b`, after
+merging #1301 and #1303), two listed files changed and were re-read against
+the findings above; their refreshed rows are in the table:
+
+- `sim/README.md` (**read** the diff): the post-layout drive paragraph now
+  attributes the manifest-equality assertion to
+  `sim/test_gen_requests_drive.py` and the byte-for-byte reproduction of the
+  committed requests to `sim/test_gen_requests.py`, where before it named
+  the one file for both. Nothing else in the file moved: the facet table, the
+  PDK resolution paragraph, every reproduction command and every other link
+  target are as the #1260 merge follow-up above left them.
+- `sim/harness/README.md` (**read** the diff): the UVLO grading-limits
+  paragraph (`harness/uvlo_limits.py`) now names
+  `sim/test_gen_requests_uvlo.py` for the test that compares the runner's
+  and the generators' limits and for the failure an edit to a value now
+  raises, beside `sim/test_gen_requests.py` for the committed requests it
+  moves. The `klt_request.py` section's statement that
+  `sim/test_gen_requests.py` re-runs every generator and fails if any output
+  moves a byte is unchanged and still holds.
+
+The change behind both is the split of `sim/test_gen_requests.py` (10,796
+lines, 57 top-level classes, 155 tests at `574c0e1b`) into four per-area
+siblings (`sim/test_gen_requests_uvlo.py`, `..._startup.py`, `..._drive.py`
+and `..._oxide.py`) over one shared module, `sim/gen_requests_testlib.py`,
+with the byte comparison and the sandbox self-check kept in
+`sim/test_gen_requests.py`. The audit ran the result rather than reading it:
+the 155 `Class.test_method` names the five test modules load are the same
+155 the single file loaded at `574c0e1b` (compared as sorted lists, no
+duplicate); each module passes alone under `python3` on 3.12 and on 3.9.25;
+and no test module imports another `test_*.py` module (every import
+statement read, and `sys.modules` listed at run time). Every top-level block
+of the original was compared byte for byte with its new home; the only
+original lines not carried over are the eight lines of the module docstring
+paragraph that pointed at "the other classes". #1301's edit to
+`StartupRequestsAreNamedForTheirDecks`, merged from main after the split was
+first cut, is carried in `sim/test_gen_requests_startup.py` by the same
+comparison. Both new module names resolve
+as files beside the two READMEs' mentions. No bound, reproduction command,
+spec limit or other link target moved; `spec/` is untouched.
+
+The `sim/README.md` row in the reproduction table above moves from
+`07d6d22f...` to `cf8e793d...` and the `sim/harness/README.md` row from
+`4f716fa0...` to `af452241...`, each matching `sha256sum` at this head. The
+envelope's member rows were re-attested with the CI-pinned klt (`33df0b12`)
+over the staged tree, the attestation running the three checks declared in
+its inventory. The merged `ci.yml` edit (#1303, the 3.9-floor step in the
+`test` job) lies outside `jobs.signoff`: its canonical pin is unchanged, and
+only the envelope's informational raw-bytes digest of that file moves with
+the re-attestation. The other listed files are unchanged.

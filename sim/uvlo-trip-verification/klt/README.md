@@ -23,11 +23,13 @@ fail); it does not measure the design.
 
 [`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs
 `gen_requests.py` in a temporary mirror of `sim/` and checks that it
-reproduces the four committed request files byte for byte. Each of the
-suite's other checks on this generator is described in the docstring of the
-test class that makes it. These requests are inputs of cited, append-only
-sign-off evidence, so a generator that silently stops reproducing them must
-fail in CI rather than be committed as if nothing moved.
+reproduces the four committed request files byte for byte. The generator's
+per-area checks are in
+[`sim/test_gen_requests_uvlo.py`](../../test_gen_requests_uvlo.py), each
+described in the docstring of the test class that makes it. These requests
+are inputs of cited, append-only sign-off evidence, so a generator that
+silently stops reproducing them must fail in CI rather than be committed as
+if nothing moved.
 
 Reproduce (batch fleet; a Spot reclaim can interrupt a job, so shard it):
 
