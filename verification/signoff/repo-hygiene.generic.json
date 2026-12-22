@@ -56,7 +56,7 @@
         "role": "hygiene",
         "path": "layout/README.md",
         "passed": true,
-        "content_hash": "sha256:0ff6e5086886eb3ac6bc5613adb08884a80e71aadb32c7c05806d06f12609640"
+        "content_hash": "sha256:0e102bb9c38572efaa865b4e361412414fdd6a8939928642b7a05bebc76cc8c6"
       },
       {
         "check": "present",
@@ -84,7 +84,7 @@
         "role": "hygiene",
         "path": "verification/signoff/repo-hygiene.inventory.md",
         "passed": true,
-        "content_hash": "sha256:ec6b1a6d6b0f83b5d45c005f98e841b29bed2c0e02d6783fe58827e6bc63275e"
+        "content_hash": "sha256:d5ec522f3d37241296ff83402ca92583cf7c32b0ac6dbb58e5a356e907943d70"
       },
       {
         "check": "command",

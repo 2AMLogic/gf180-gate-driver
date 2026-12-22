@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:735fd0772813b310ff8d6d3a270c8c3ae24874fff8458e807c54cdd5597f3521` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
-| `layout/README.md` | `sha256:0ff6e5086886eb3ac6bc5613adb08884a80e71aadb32c7c05806d06f12609640` |
+| `layout/README.md` | `sha256:0e102bb9c38572efaa865b4e361412414fdd6a8939928642b7a05bebc76cc8c6` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2106,11 +2106,15 @@ refreshed in the table:
   `<id>.pex-extract.json`) are listed apart from `<id>.extracted.spice`:
   "store until promoted", with the "why" column saying a promotion moves the
   file to git and removes its manifest entry. The "Promoting an extraction"
-  paragraph becomes a three-step procedure -- copy the staged or fetched file,
+  paragraph becomes a three-step procedure -- put the staged file, or a
+  `klt artifact get ... -o` fetch of it, at its manifest `name`,
   remove its entry from the run's manifest (deleting the manifest when
   nothing remains), and commit the copy, the manifest and the citing consumer
   together -- and states that the removal has to precede the manifest
-  reaching `main`, because manifests are append-only evidence (#437).
+  reaching `main`, because manifests are append-only evidence (#437). A
+  batch-routed PEX run's manifest keeps its `.pex-extract.spice` entry. The
+  `klt artifact get` sentence above the procedure gains its required
+  `-o <path>`.
 
 I checked each statement against its source. The gate
 (`scripts/check_artifact_manifests.py`, `check()` and
@@ -2124,7 +2128,10 @@ branch before either manifest reached `main`.
 `--diff-filter=MD`, so an entry removed from a manifest that is still only
 on the branch is not a modification, while one removed from a manifest
 `main` already carries is. Both runners list the extraction JSON in every
-run's manifest, and `run_pex_extract.py` stages nothing else on a local run.
+run's manifest, and `run_pex_extract.py` stages nothing else on a local run;
+on a batch-routed run it also stores the collected `.pex-extract.spice`. The
+fetch form in step 1 was run against the 20261024 PEX manifest, writing to a
+scratch path, and verified the digest.
 
 **Executed**, in a throwaway clone that was deleted afterwards: a committed
 copy beside its manifest entry fails the gate with the two messages issue
@@ -2134,7 +2141,7 @@ same removal applied to a manifest the base already carries is reported by
 `check_append_only`. The reproduction commands, the Status sections, the
 spec limits and every link target are untouched. No simulation, netlisting
 or layout flow was run for this re-audit. The `layout/README.md` row in the
-reproduction table above moves from `20649677...` to `0ff6e508...`,
+reproduction table above moves from `20649677...` to `0e102bb9...`,
 matching `sha256sum layout/README.md` at this head; the envelope's member
 rows were re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.

@@ -575,16 +575,25 @@ succeeded). `KLT_ARTIFACT_BROKER` must be set, as for `sim/`.
 | all negative-control output (`deck-negative-control`, `negative-control/`) | store | evidence for the control's verdict only |
 
 Staged bytes remain under `layout/build/evidence/<bench>/<record-id>/`
-(git-ignored). Fetch a stored file with `klt artifact get <manifest>#<name>`.
+(git-ignored). Fetch a stored file with
+`klt artifact get <manifest>#<name> -o <path>`.
 
 **Promoting an extraction.** When a DUT header or CI step starts to consume an
 extraction, the copy and the run's manifest change together, in one PR
 (#1270; the precedent is `1b588c86`):
 
-1. Copy the staged (or fetched) file to
-   `layout/lvs/reports/<block>/<same name>`. A staged copy that is gone is
-   fetched first, with the `klt artifact get` line above: step 2 removes the
-   entry that names it, and with it the reference the fetch needs.
+1. Put the file at `layout/lvs/reports/<block>/<same name>`, which is the
+   entry's `name` in the run's manifest: copy the staged file there, or, if the
+   staged copy is gone, fetch it there from the repository root (with
+   `KLT_ARTIFACT_BROKER` set). Fetch before step 2, which removes the entry
+   the fetch reads.
+
+   ```bash
+   manifest=manifests/artifacts/layout-<lvs|pex>-<block>-<record-id>.manifest.json
+   name=layout/lvs/reports/<block>/<record-id>.<extract|pex-extract>.json
+   mkdir -p "$(dirname "$name")"
+   klt artifact get "${manifest}#${name}" -o "$name"
+   ```
 2. Remove that entry (its `name` is the copied path) from the run's manifest,
    `manifests/artifacts/layout-<lvs|pex>-<block>-<record-id>.manifest.json`.
    If no entries remain, delete the manifest: the #333 gate fails an empty
@@ -598,8 +607,11 @@ extraction, the copy and the run's manifest change together, in one PR
 Step 2 is what keeps CI green. Both runners list the extraction JSON in every
 run's manifest, and `scripts/check_artifact_manifests.py check --tree HEAD`
 (CI's `test_head_manifests_pass`) fails a manifest that names a tracked path,
-so the copy alone turns `test` red. A `run_pex_extract.py` manifest names
-only its JSON, so promoting that one deletes the manifest.
+so the copy alone turns `test` red. A local `run_pex_extract.py` run is
+report-only, so its manifest names only the JSON and promoting it deletes the
+manifest. A batch-routed run (`KLT_EXTRACT_BACKEND=batch`) also stores
+`<id>.pex-extract.spice`: remove only the JSON entry and keep the manifest,
+which is the repository's reference to that deck.
 
 Request records are written next to the staged files, so their relative paths
 point at the staging directory, not at `reports/`.
