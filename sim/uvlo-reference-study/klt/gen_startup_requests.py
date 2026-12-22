@@ -28,7 +28,14 @@ Twenty-three requests: the twelve startup stimuli of the plan committed in
 plus nine requests built with harness/klt_uvlo.py's trip(): four candidate
 trip grids (including the enlarged input pair), an mc0 determinism control
 for each PDK-resistor candidate, the #1201 grid at a 200 us ramp edge,
-and the #1214 device-budget and mirror diagnostics on their instrumented deck;
+and the #1214 device-budget and mirror diagnostics on their instrumented
+deck;
+
+plus the 1k-flavour candidate's grids (issue #1234): the PDK-resistor
+candidate with its two megaohm resistors in the high-sheet flavour the
+installed gf180mcuD build has -- its trip request at the 20 us and the
+200 us edge, and the twelve startup stimuli above over its decks, each
+the committed request with the deck swapped (over_1k_candidate());
 
 plus the two lockout response-time requests of issue #1202
 (request-bandgap-response.json and request-bandgap-pdk-r-response.json):
@@ -590,6 +597,36 @@ def _startup_request_name(body):
     return f"request-{case}.json"
 
 
+# The 1k-flavour candidate's startup grid (issue #1234): the committed
+# twelve stimuli over the PDK-resistor candidate drawn in the high-sheet
+# flavour the installed gf180mcuD build has (the committed grid's DUT is the
+# ideal-resistor candidate). The infix sits between ``startup-`` and the
+# stimulus in each deck's case name, and the DUT the deck includes -- the
+# candidate, or its MKICK-deleted copy for the control -- is the deck's own.
+STARTUP_1K_INFIX = "pdk-r-1k"
+
+
+def over_1k_candidate(reqs):
+    """The 1k-flavour twin of every startup request in ``reqs``: the same
+    request over the deck whose case name carries ``STARTUP_1K_INFIX``.
+
+    One transformation of the committed grid, so each 1k member is its
+    ideal-resistor twin with the deck swapped -- the stimulus, grid, rows,
+    limits and initial condition are the twin's and cannot drift from them
+    (issue #1234: what changes is the two resistors, nothing else). The
+    requests that are not startup requests are skipped; the result is keyed
+    by ``_startup_request_name`` like the committed grid.
+    """
+    twins = {}
+    for req in reqs.values():
+        case = req["netlist"].removeprefix("body-startup-")
+        if case == req["netlist"]:
+            continue
+        twin = {**req, "netlist": f"body-startup-{STARTUP_1K_INFIX}-{case}"}
+        twins[_startup_request_name(twin["netlist"])] = twin
+    return twins
+
+
 def main():
     # One startup request per deck (issue #1034), each case naming its deck
     # once and written to the file _startup_request_name() makes of the
@@ -640,8 +677,11 @@ def main():
     # Apply the sign-off trip request to each candidate body (#412, #457,
     # #555, #1183). Each mc0 control uses its candidate's deck, so the
     # requests have explicit names. The #1201 deck has a 200 us ramp edge.
+    # The 1k-flavour candidate (#1234) has the PDK-resistor candidate's two
+    # decks -- the graded 20 us ramp and the 200 us one -- with its own DUT.
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
     bigpair_trip_deck = "body-bandgap-pdk-r-bigpair-trip.spice"
+    pdk_r_1k_trip_deck = "body-bandgap-pdk-r-1k-trip.spice"
     budget, mirror = budget_requests()
     trips = {
         "request-bandgap-pdk-r-budget.json": budget,
@@ -654,6 +694,10 @@ def main():
         "request-bandgap-pdk-r-bigpair-trip-mc0.json": trip_mc0(bigpair_trip_deck),
         "request-bandgap-pdk-r-trip-slow.json": trip(
             "body-bandgap-pdk-r-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
+        ),
+        "request-bandgap-pdk-r-1k-trip.json": trip(pdk_r_1k_trip_deck),
+        "request-bandgap-pdk-r-1k-trip-slow.json": trip(
+            "body-bandgap-pdk-r-1k-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
         ),
     }
     # The lockout response-time request over each Vbe/dVbe candidate (issue
@@ -670,6 +714,9 @@ def main():
         _startup_request_name(req["netlist"]): req
         for req in startup
     }
+    # The same twelve over the 1k-flavour candidate (#1234), each its
+    # twin's with the deck swapped.
+    reqs.update(over_1k_candidate(reqs))
     reqs.update(trips)
     reqs.update(responses)
     for name, req in reqs.items():
