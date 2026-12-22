@@ -74,4 +74,6 @@ crash. Result and caveats: `../records/`, summarized in decision record 0034.
 [`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs the generator
 in a temporary mirror of `sim/` and checks that it reproduces the three
 committed request files byte for byte, and
-`DefaultProcessSetHasOneDefinition` holds this directory to the harness grid.
+`DefaultProcessSetHasOneDefinition`, in
+[`sim/test_gen_requests_drive.py`](../../test_gen_requests_drive.py), holds
+this directory to the harness grid.
