@@ -78,6 +78,7 @@ CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
 UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
 UVLO_RECORDS = SIM / "uvlo-trip-verification" / "records"
 STARTUP_KLT = SIM / "uvlo-reference-study" / "klt"
+GUARANTEED_OFF_KLT = SIM / "gate-driver-core-uvlo-guaranteed-off" / "klt"
 
 # The schematic bench's files the two item-7 generators reach, relative to
 # sim/: its manifest, which builds the PEX requests and the attribution
@@ -111,12 +112,17 @@ SCRIPT_INPUTS = {
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         SCHEMATIC_BENCH_INPUTS
     ),
+    "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py": (
+        *SCHEMATIC_BENCH_INPUTS,
+        "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
+    ),
     "uvlo-trip-verification/klt/gen_requests.py": (),
     "uvlo-reference-study/klt/gen_startup_requests.py": (
         "uvlo-reference-study/klt/body-bandgap-trip.spice",
         "uvlo-reference-study/klt/body-bandgap-response.spice",
         "uvlo-reference-study/uvlo_bandgap_ref_pdk_r.spice",
     ),
+    "gate-driver-core-uvlo-guaranteed-off/klt/gen_requests.py": (),
     "gate-driver-core-drive-postlayout/klt/gen_requests.py": (
         "gate-driver-core-drive-postlayout/testbench/tb.json",
     ),
@@ -146,11 +152,16 @@ SCRIPTS = tuple(SCRIPT_INPUTS)
 
 # The circuit bodies a generator renders from its inputs, relative to sim/,
 # by generator: the PEX body is the schematic bench's body with its two
-# includes swapped (issue #1057), and the study's five trip and response
+# includes swapped (issue #1057); the study's five trip and response
 # variants are its #457 pair's text under each deck's own header with the
-# one documented card substituted (issue #1273). Pinned like the requests,
-# and read off the generator's committed outputs the same way: the cited
-# item-7 report records the committed body's sha256 beside its request's.
+# one documented card substituted (issue #1273); and its twelve startup
+# bodies are the #457 trip body's boundary cards under each deck's own
+# header with the deck's supply card substituted (issue #1279). The two 1k
+# trips and twelve 1k startup bodies add a header and swap the DUT include
+# in the corresponding rendered deck (issue #1293). Pinned like
+# the requests, and read off the generator's committed outputs the same
+# way: the cited item-7 report records the committed body's sha256 beside
+# its request's.
 GENERATED_BODIES = {
     "uvlo-reference-study/klt/gen_startup_requests.py": (
         "uvlo-reference-study/klt/body-trip.spice",
@@ -159,9 +170,29 @@ GENERATED_BODIES = {
         "uvlo-reference-study/klt/body-bandgap-pdk-r-trip-slow.spice",
         "uvlo-reference-study/klt/body-bandgap-pdk-r-response.spice",
         "uvlo-reference-study/klt/body-bandgap-pdk-r-budget.spice",
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-1k-trip.spice",
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-1k-trip-slow.spice",
+        *(
+            f"uvlo-reference-study/klt/body-startup-{prefix}{case}.spice"
+            for prefix in ("", "pdk-r-1k-")
+            for case in (
+                "ramp-slow", "ramp-harness", "ramp-fast", "ramp-vfast", "ramp-1ns",
+                "hold-2v0", "hold-3v0", "hold-5v0", "brownout",
+                "deadinit-2v0", "deadinit-5v0", "deadinit-2v0-nokick",
+            )
+        ),
     ),
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
+    ),
+    "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py": tuple(
+        f"gate-driver-core-drive-with-uvlo/klt/rail-history/body-{name}.spice"
+        for name in (
+            "from-zero",
+            "from-stretch",
+            "slow-from-zero",
+            "slow-from-stretch",
+        )
     ),
     # The IN pull-down study (issue #1209) renders every circuit body from
     # one template: the three controller sequences per DUT variant differ only
@@ -936,7 +967,34 @@ def _load_startup_generator():
     )
 
 
+def _load_guaranteed_off_generator():
+    """Fresh on every call, each bound from whatever the shared UVLO modules
+    hold at that moment."""
+    return _load_by_path(
+        GUARANTEED_OFF_KLT / "gen_requests.py", "guaranteed_off_gen_for_test"
+    )
+
+
 _WINDOW = re.compile(r"FROM=\S+ TO=\S+")
+
+# The guaranteed-off probe's two committed requests (issue #1196), and the
+# two places its deck states its supply history: vsup_drv's PWL (the first
+# plateau's end, the ramp's end as the deck spells it, the stop) and t_ramp
+# (the ramp rate in V/s, the shortest ramp). The windows and samples of both
+# requests are read back against them.
+GUARANTEED_OFF_BELOW_WINDOW = "request-guaranteed-off-below-window.json"
+GUARANTEED_OFF_RELEASED_CONTROL = "request-guaranteed-off-released-control.json"
+_PWL_RE = re.compile(
+    r"pwl\(0 \{v_start\} (\S+) \{v_start\} (\S+) \{v_hold\} (\S+) \{v_hold\}\)"
+)
+_RAMP_RE = re.compile(r"\.param t_ramp=\{max\(abs\(v_hold-v_start\)/(\S+), (\S+)\)\}")
+_AT_RE = re.compile(r"AT=(\S+)")
+
+
+def _at_suffix(literal: str) -> float:
+    """One of the guaranteed-off deck's SPICE literals at its suffix's scale:
+    a time in seconds (``19u``, ``10n``) or a rate in V/s (``300k``)."""
+    return float(literal[:-1]) * {"n": 1e-9, "u": 1e-6, "k": 1e3}[literal[-1]]
 
 # The startup stimuli that grade the below-window output state: the two
 # stuck rails below the window, the 2.0 V dead-init case and its MKICK-deleted
@@ -1014,7 +1072,9 @@ class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
     does run on its declared inputs alone is the byte comparison's, which
     launches each one in such a sandbox; the attribution generator, which no
     registry lists, has the three it shares with the PEX generator staged by
-    ``_mirror_attribution``.
+    ``_mirror_attribution``. The study's generator is staged with none of
+    the bodies it renders: each one the byte comparison reads back was
+    written by the run from the source decks staged as its inputs.
     """
 
     #: The oxide-safety CLI, and the one file outside the harness it reads.
@@ -1078,6 +1138,33 @@ class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
             rel for rel in _written_files(tmp) if not rel.startswith("harness/")
         ]
         self.assertEqual(staged, sorted((self.OXIDE, self.OXIDE_MANIFEST)))
+
+    #: The study's generator: it renders its bodies from the files
+    #: ``SCRIPT_INPUTS`` stages for it, none of which is one of them.
+    STARTUP = "uvlo-reference-study/klt/gen_startup_requests.py"
+
+    def test_the_startup_sandbox_stages_no_body_the_generator_renders(
+        self,
+    ) -> None:
+        """The byte comparison's sandbox for the study's generator, before
+        its run: beside the harness it holds the script and the files
+        ``SCRIPT_INPUTS`` names for it alone -- so none of the bodies it
+        renders, the twelve startup decks included, is staged, and each one
+        the byte comparison reads back was written by the run from the
+        hand-kept source decks. A rendered body added to the script's
+        inputs would let a generator that only copied it pass."""
+        tmp = _stage_generator(self, self.STARTUP)
+        staged = [
+            rel for rel in _written_files(tmp) if not rel.startswith("harness/")
+        ]
+        self.assertEqual(
+            staged, sorted((self.STARTUP, *SCRIPT_INPUTS[self.STARTUP]))
+        )
+        self.assertEqual(
+            [rel for rel in GENERATED_BODIES[self.STARTUP] if rel in staged],
+            [],
+            "a body the generator renders is staged as its own input",
+        )
 
 
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
@@ -1273,6 +1360,15 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                     self.assertEqual(limits, expected, name)
 
 
+def _deck_cards(body: pathlib.Path) -> list[str]:
+    """The deck's cards: its lines below the comments."""
+    return [
+        line
+        for line in body.read_text().splitlines()
+        if line and not line.startswith("*")
+    ]
+
+
 class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     """The study's variant trip and response bodies come from the #457 pair.
 
@@ -1320,6 +1416,16 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
             '.include "../uvlo_bandgap_ref_pdk_r.spice"',
             SLOW_RAMP,
         ),
+        (
+            "body-bandgap-pdk-r-1k-trip.spice",
+            '.include "../uvlo_bandgap_ref_pdk_r_1k.spice"',
+            HARNESS_RAMP,
+        ),
+        (
+            "body-bandgap-pdk-r-1k-trip-slow.spice",
+            '.include "../uvlo_bandgap_ref_pdk_r_1k.spice"',
+            SLOW_RAMP,
+        ),
     )
     RESPONSE_BODIES = (RESPONSE_SOURCE, "body-bandgap-pdk-r-response.spice")
     #: The two cards the study documents a variant by, each moved in the
@@ -1328,22 +1434,17 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     REFUSED_EDITS = (
         (IDEAL_DUT, '.include "../uvlo_bandgap_ref_nokick.spice"'),
         (HARNESS_RAMP, "vsup VDD_DRV 0 pwl(0 0 30u 6 60u 0)"),
+        (HARNESS_RAMP, f"* {HARNESS_RAMP}\nvsup VDD_DRV 0 pwl(0 0 30u 6 60u 0)"),
+        (IDEAL_DUT, f"* {IDEAL_DUT}"),
+        (HARNESS_RAMP, f"{HARNESS_RAMP}\n  {HARNESS_RAMP}"),
+        (IDEAL_DUT, IDEAL_DUT + "\n" + IDEAL_DUT.replace(" ", "  ")),
     )
-
-    @staticmethod
-    def _cards(body: pathlib.Path) -> list[str]:
-        """The deck's cards: its lines below the comments."""
-        return [
-            line
-            for line in body.read_text().splitlines()
-            if line and not line.startswith("*")
-        ]
 
     def test_a_shared_load_edit_reaches_every_trip_body_in_that_card_alone(
         self,
     ) -> None:
         """The source deck's ``rpu`` card edited in the sandbox: every trip
-        body -- the four variants and the budget body -- is its committed
+        body, including the 1k variants and the budget body, is its committed
         cards with that one card replaced, each variant still carrying its
         own DUT ``.include`` and its own triangle; the two response bodies
         and every request keep their committed bytes."""
@@ -1359,9 +1460,9 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         moved = (self.BUDGET_BODY,) + tuple(name for name, _, _ in self.TRIP_VARIANTS)
         for name in moved:
             with self.subTest(body=name):
-                committed = self._cards(STARTUP_KLT / name)
+                committed = _deck_cards(STARTUP_KLT / name)
                 self.assertEqual(
-                    self._cards(klt / name),
+                    _deck_cards(klt / name),
                     [
                         self.EDITED_LOAD if card == self.LOAD else card
                         for card in committed
@@ -1369,7 +1470,7 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                 )
         for name, include, ramp in self.TRIP_VARIANTS:
             with self.subTest(body=name):
-                cards = self._cards(klt / name)
+                cards = _deck_cards(klt / name)
                 self.assertEqual(cards.count(include), 1)
                 self.assertEqual(cards.count(ramp), 1)
         for name in self.RESPONSE_BODIES:
@@ -1383,12 +1484,15 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
             with self.subTest(request=rel):
                 self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
 
-    def test_a_source_deck_without_a_documented_card_writes_nothing(self) -> None:
-        """Each documented card moved in the sandbox source deck: the
-        generator exits non-zero naming the card it expected once, and the
-        directory holds no body and no request the run wrote."""
-        for committed, edited in self.REFUSED_EDITS:
-            with self.subTest(card=committed):
+    def test_a_missing_or_ambiguous_active_card_writes_nothing(self) -> None:
+        """A refused source names the expected card and leaves every output absent."""
+        # An extra no-kick include becomes ambiguous only when the 1k
+        # negative control is derived from the rendered gate-3 control.
+        nokick = '.include "../uvlo_bandgap_ref_nokick.spice"'
+        edits = [(card, edit, card) for card, edit in self.REFUSED_EDITS]
+        edits.append((self.IDEAL_DUT, f"{self.IDEAL_DUT}\n{nokick}", nokick))
+        for committed, edited, expected in edits:
+            with self.subTest(card=committed, edit=edited):
                 tmp = _stage_generator(self, self.GENERATOR)
                 source = tmp / self.DIRECTORY / self.SOURCE
                 text = source.read_text()
@@ -1398,10 +1502,10 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                 self.assertNotEqual(
                     proc.returncode,
                     0,
-                    f"a source deck without {committed} must fail generation, but "
+                    f"a missing or ambiguous {expected} must fail generation, but "
                     f"it exited 0:\n{proc.stdout}\n{proc.stderr}",
                 )
-                self.assertIn(committed, proc.stderr)
+                self.assertIn(expected, proc.stderr)
                 written = _written_files(tmp / self.DIRECTORY)
                 self.assertEqual(
                     [
@@ -1412,6 +1516,179 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                     sorted((self.SOURCE, self.RESPONSE_SOURCE)),
                     "a refused generator must write nothing",
                 )
+
+
+class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
+    """The study's twelve startup bodies come from the #457 trip boundary.
+
+    Each startup body is the #457 trip body's cards from its ``.options``
+    on -- the boundary condition the twelve stimuli are held to -- under
+    its own header, with the triangle replaced by the deck's supply card
+    and, for the negative control, the DUT include by the MKICK-deleted
+    copy (issue #1279). The byte comparison holds each rendered body to its
+    committed bytes, and ``StartupRequestsAreNamedForTheirDecks`` reads each
+    request's deck off the committed requests: neither can tell a body
+    rendered from ``body-bandgap-trip.spice`` from one typed out in full
+    beside it, so a load or an option edited in the source deck could reach
+    the trip envelopes and leave the startup grid -- the negative control
+    included -- on the old boundary.
+
+    So the shared load card is edited in the sandbox's source deck and the
+    bodies are read back: the edit reaches every startup body in that one
+    card alone, each keeping its header and its own supply card, and the
+    negative control still differs from the 2.0 V dead-init case, below the
+    header, in its DUT include alone. Every request keeps its committed
+    bytes. A second run reads which bodies the generator renders: the
+    twelve stimuli on each DUT that the startup requests run, and no other.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    SOURCE = "body-bandgap-trip.spice"
+    #: The load card every startup body shares with the source deck, and
+    #: the edit each of the twelve must carry.
+    LOAD = "rpu VDD_DRV OUT 100k"
+    EDITED_LOAD = "rpu VDD_DRV OUT 120k"
+    IDEAL_DUT = '.include "../uvlo_bandgap_ref.spice"'
+    NOKICK_DUT = '.include "../uvlo_bandgap_ref_nokick.spice"'
+    #: Each startup body with the supply card that is its own, typed out:
+    #: the stimulus a shared edit must leave in place.
+    SUPPLIES = (
+        (
+            "body-startup-ramp-slow.spice",
+            "vsup VDD_DRV 0 pwl(0 0 200u 6 240u 6)",
+        ),
+        (
+            "body-startup-ramp-harness.spice",
+            "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6)",
+        ),
+        ("body-startup-ramp-fast.spice", "vsup VDD_DRV 0 pwl(0 0 2u 6 60u 6)"),
+        (
+            "body-startup-ramp-vfast.spice",
+            "vsup VDD_DRV 0 pwl(0 0 200n 6 20u 6)",
+        ),
+        (
+            "body-startup-ramp-1ns.spice",
+            "vsup VDD_DRV 0 pwl(0 0 500n 0 501n 6 40u 6)",
+        ),
+        (
+            "body-startup-hold-2v0.spice",
+            "vsup VDD_DRV 0 pwl(0 0 20u 2 220u 2)",
+        ),
+        (
+            "body-startup-hold-3v0.spice",
+            "vsup VDD_DRV 0 pwl(0 0 20u 3 220u 3)",
+        ),
+        (
+            "body-startup-hold-5v0.spice",
+            "vsup VDD_DRV 0 pwl(0 0 20u 5 220u 5)",
+        ),
+        (
+            "body-startup-brownout.spice",
+            "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6 60.000001u 1.5 110u 1.5 130u 6 180u 6)",
+        ),
+        ("body-startup-deadinit-2v0.spice", "vsup VDD_DRV 0 dc 2"),
+        ("body-startup-deadinit-5v0.spice", "vsup VDD_DRV 0 dc 5"),
+        ("body-startup-deadinit-2v0-nokick.spice", "vsup VDD_DRV 0 dc 2"),
+    )
+    #: The 2.0 V dead-init case and its negative control.
+    CASE = "body-startup-deadinit-2v0.spice"
+    CONTROL = "body-startup-deadinit-2v0-nokick.spice"
+
+    def test_a_shared_load_edit_reaches_every_startup_body_in_that_card_alone(
+        self,
+    ) -> None:
+        """The source deck's ``rpu`` card edited in the sandbox: each of
+        the twelve bodies on each DUT is its committed text with that one card
+        replaced, so its header and every other card are kept and its own
+        supply card is still there once; the control's cards are still the
+        case's with the DUT include alone swapped; and every request keeps
+        its committed bytes."""
+
+        def edit(tmp: pathlib.Path) -> None:
+            source = tmp / self.DIRECTORY / self.SOURCE
+            text = source.read_text()
+            self.assertEqual(text.count(self.LOAD), 1)
+            source.write_text(text.replace(self.LOAD, self.EDITED_LOAD))
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        klt = tmp / self.DIRECTORY
+        for name, supply in self._supplies_on_both_grids():
+            with self.subTest(body=name):
+                rendered = klt / name
+                self.assertTrue(
+                    rendered.is_file(),
+                    f"{self.GENERATOR} did not render {name} from "
+                    f"{self.SOURCE}",
+                )
+                self.assertEqual(
+                    rendered.read_text(),
+                    (STARTUP_KLT / name).read_text().replace(
+                        self.LOAD, self.EDITED_LOAD
+                    ),
+                )
+                self.assertEqual(_deck_cards(rendered).count(supply), 1)
+        case = _deck_cards(klt / self.CASE)
+        control = _deck_cards(klt / self.CONTROL)
+        self.assertEqual(case.count(self.IDEAL_DUT), 1)
+        self.assertEqual(control.count(self.NOKICK_DUT), 1)
+        self.assertEqual(
+            [self.IDEAL_DUT if card == self.NOKICK_DUT else card for card in control],
+            case,
+            f"{self.CONTROL} is not {self.CASE} with the DUT include swapped",
+        )
+        written = _written_requests(tmp, self.DIRECTORY)
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        for rel in written:
+            with self.subTest(request=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+
+    def test_negative_control_substitutes_only_the_active_cards(self) -> None:
+        ramp = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
+
+        def annotate(card: str, active: str) -> str:
+            return (
+                f"* {card}\n  {active}  ; copied from {card}"
+                ' for .include "../uvlo_bandgap_ref_pdk_r.spice"'
+            )
+
+        def edit(tmp: pathlib.Path) -> None:
+            source = tmp / self.DIRECTORY / self.SOURCE
+            text = source.read_text()
+            for card in (self.IDEAL_DUT, ramp):
+                text = text.replace(card, annotate(card, card.replace(" ", "  ", 1)))
+            source.write_text(text)
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        expected = (STARTUP_KLT / self.CONTROL).read_text()
+        for card, active in (
+            (self.IDEAL_DUT, self.NOKICK_DUT),
+            (ramp, "vsup VDD_DRV 0 dc 2"),
+        ):
+            expected = expected.replace(f"\n{active}\n", f"\n{annotate(card, active)}\n")
+        self.assertEqual((tmp / self.DIRECTORY / self.CONTROL).read_text(), expected)
+
+    def test_the_bodies_rendered_are_the_decks_the_startup_requests_run(self) -> None:
+        """Each rendered startup body is the netlist of one request across both grids."""
+        tmp = _run_in_sandbox(self, self.GENERATOR)
+        rendered = sorted(
+            name
+            for name in _written_files(tmp / self.DIRECTORY)
+            if name.startswith("body-startup-")
+        )
+        expected = sorted(name for name, _ in self._supplies_on_both_grids())
+        self.assertEqual(rendered, expected)
+        decks = sorted(
+            json.loads((tmp / self.DIRECTORY / request.name).read_text())["netlist"]
+            for infix in STARTUP_GRIDS
+            for request in _tracked_startup_requests(infix)
+        )
+        self.assertEqual(decks, rendered)
+
+    def _supplies_on_both_grids(self) -> Iterable[tuple[str, str]]:
+        for name, supply in self.SUPPLIES:
+            yield name, supply
+            yield name.replace("body-startup-", f"body-startup-{STARTUP_1K_INFIX}-"), supply
 
 
 class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
@@ -6173,6 +6450,268 @@ class UvloPrintOrderIsSharedWithTheLogParser(unittest.TestCase):
         )
 
 
+class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
+    """The guaranteed-off probe is one bench whose cases, grades and windows agree.
+
+    ``gate-driver-core-uvlo-guaranteed-off/klt/gen_requests.py`` emits two
+    requests over one deck, ``body-guaranteed-off.spice``: the current full
+    schematic at fast/fast, 125 C with 3.30 V logic, IN held high and the 1 nF
+    reference load, the drive rail's supply history as a ``corners.params``
+    case axis -- ``v_start``, the settled level a case opens at, and
+    ``v_hold``, the level it is then ramped to and held. The below-window
+    request holds decision record 0001 Decision 4's guaranteed-off claim
+    (lockout asserted, OUT low) on every case parked under the 3.3 V window
+    floor; the released control holds the opposite state at 5.0 V. ``klt``
+    limits are min/max and apply to every corner of a request, which is why
+    the two grades are two requests and not one.
+
+    The byte comparison holds both requests to their committed bytes; this
+    reads what the two documents and the deck say, so a deliberate re-pin
+    cannot move a case, a grade or a window on its own.
+    """
+
+    # What stands today, in ``corners.params`` row order: (v_start, v_hold).
+    BELOW_WINDOW_CASES = [(2.0, 2.0), (2.0, 3.2), (5.0, 3.2)]
+    RELEASED_CONTROL_CASES = [(5.0, 5.0)]
+    # The settled-window rows a request's grade is written on.
+    STATE_ROWS = (
+        "lockout_hold_min",
+        "lockout_hold_max",
+        "out_hold_min",
+        "out_hold_max",
+    )
+    # The ramp crossings of the lockout level, reported alone.
+    CROSSINGS = (("release_v", "FALL=1"), ("assert_v", "RISE=1"))
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.levels = _load_harness_uvlo_levels()
+        cls.limits = _load_harness_uvlo_limits()
+        cls.transient = _load_harness_uvlo_transient()
+        cls.gen = _load_guaranteed_off_generator()
+        cls.committed = {
+            name: json.loads((GUARANTEED_OFF_KLT / name).read_text())
+            for name in (
+                GUARANTEED_OFF_BELOW_WINDOW,
+                GUARANTEED_OFF_RELEASED_CONTROL,
+            )
+        }
+        cls.deck = (GUARANTEED_OFF_KLT / "body-guaranteed-off.spice").read_text()
+
+    def _cases(self, name: str) -> list[tuple[float, float]]:
+        params = self.committed[name]["corners"]["params"]
+        return list(zip(params["v_start"], params["v_hold"]))
+
+    def test_the_probe_hold_is_under_the_floor_and_reached_from_both_sides(
+        self,
+    ) -> None:
+        """The below-window request parks under the 3.3 V floor only, and
+        reaches its probe level from the known locked state and from the
+        known released state; the released control is the 5.0 V state alone.
+        Both name one process and one temperature -- the corner with the
+        lowest measured standalone thresholds -- and carry no ``supply_v``:
+        the drive rail is the quantity under test."""
+        for name, cases in (
+            (GUARANTEED_OFF_BELOW_WINDOW, self.BELOW_WINDOW_CASES),
+            (GUARANTEED_OFF_RELEASED_CONTROL, self.RELEASED_CONTROL_CASES),
+        ):
+            corners = self.committed[name]["corners"]
+            self.assertEqual(self._cases(name), cases, name)
+            self.assertEqual([entry["name"] for entry in corners["process"]], ["ff"], name)
+            self.assertEqual(corners["temperature_c"], [125.0], name)
+            self.assertNotIn("supply_v", corners, name)
+        floor = self.limits.FALLING_RANGE[0]
+        below = self._cases(GUARANTEED_OFF_BELOW_WINDOW)
+        for _, hold in below:
+            self.assertLess(hold, floor, hold)
+        probe = max(hold for _, hold in below)
+        starts = sorted({start for start, hold in below if hold == probe})
+        self.assertEqual(len(starts), 2, "the probe level is approached from one side only")
+        self.assertLess(starts[0], probe)
+        self.assertGreater(starts[1], probe)
+        flat = [
+            case
+            for name in self.committed
+            for case in self._cases(name)
+            if case[0] == case[1]
+        ]
+        for start in starts:
+            self.assertIn((start, start), flat)
+
+    def test_the_two_requests_are_one_bench_with_opposite_grades(self) -> None:
+        """Both requests run the same deck, corner, analysis and rows; only
+        the four settled-window state rows differ, each carrying the grade of
+        its side of the guaranteed-off claim at the ratified levels, on the
+        ``uvlo`` row."""
+        below = self.committed[GUARANTEED_OFF_BELOW_WINDOW]
+        released = self.committed[GUARANTEED_OFF_RELEASED_CONTROL]
+        for field in ("netlist", "engine", "models", "batch", "analysis", "options"):
+            self.assertEqual(below[field], released[field], field)
+        self.assertEqual(below["netlist"], "body-guaranteed-off.spice")
+        for axis in ("process", "temperature_c"):
+            self.assertEqual(below["corners"][axis], released["corners"][axis], axis)
+        rows = {}
+        for name, request in self.committed.items():
+            names = [row["name"] for row in request["measurements"]]
+            self.assertEqual(len(names), len(set(names)), name)
+            rows[name] = {row["name"]: row for row in request["measurements"]}
+        self.assertEqual(
+            list(rows[GUARANTEED_OFF_BELOW_WINDOW]),
+            list(rows[GUARANTEED_OFF_RELEASED_CONTROL]),
+        )
+
+        grades = {
+            GUARANTEED_OFF_BELOW_WINDOW: {
+                "lockout_hold_min": {"min": self.levels.LOCKOUT_LEVEL_V},
+                "out_hold_max": {"max": self.levels.OUT_LOW_V},
+            },
+            GUARANTEED_OFF_RELEASED_CONTROL: {
+                "lockout_hold_max": {"max": self.levels.LOCKOUT_LEVEL_V},
+                "out_hold_min": {"min": 0.9 * 5.0},
+            },
+        }
+        for name in self.committed:
+            for row in self.STATE_ROWS:
+                expected = grades[name].get(row)
+                with self.subTest(request=name, row=row):
+                    self.assertEqual(rows[name][row].get("limits"), expected)
+                    self.assertEqual(
+                        rows[name][row].get("spec_row"), "uvlo" if expected else None
+                    )
+        others = [
+            name for name in rows[GUARANTEED_OFF_BELOW_WINDOW] if name not in self.STATE_ROWS
+        ]
+        self.assertEqual(
+            {name: rows[GUARANTEED_OFF_BELOW_WINDOW][name] for name in others},
+            {name: rows[GUARANTEED_OFF_RELEASED_CONTROL][name] for name in others},
+        )
+
+    def test_a_case_without_a_ramp_crossing_reports_it_as_data(self) -> None:
+        """The two lockout-level crossings are reported, never graded, and a
+        case whose ramp never crosses the level is ``not_reached`` data: a
+        control parked on one level, or a hold that keeps the clamp's state,
+        must not turn its corner into an error."""
+        level = f"v(x3.lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
+        for name, request in self.committed.items():
+            rows = {row["name"]: row for row in request["measurements"]}
+            for crossing, edge in self.CROSSINGS:
+                row = rows[crossing]
+                with self.subTest(request=name, row=crossing):
+                    self.assertEqual(
+                        row["spice"],
+                        f".meas tran {crossing} FIND v(VDD_DRV) WHEN {level} {edge}",
+                    )
+                    self.assertNotIn("limits", row)
+                    self.assertEqual(row["on_unreached"], "null")
+            self.assertEqual(
+                [name for name, row in rows.items() if "on_unreached" in row],
+                [crossing for crossing, _ in self.CROSSINGS],
+                name,
+            )
+
+    def test_every_window_lies_inside_a_plateau_of_the_decks_own_stimulus(self) -> None:
+        """The deck states its supply history once, in ``vsup_drv``'s PWL and
+        ``t_ramp``; the requests read their windows off times that lie inside
+        it: the start window and sample inside the first plateau, the settled
+        window and the hold samples after the latest ramp end and before the
+        stop. The transient runs at the shared step out to the deck's stop."""
+        pwl, ramp = _PWL_RE.search(self.deck), _RAMP_RE.search(self.deck)
+        self.assertIsNotNone(pwl, "the deck's vsup_drv PWL")
+        self.assertIsNotNone(ramp, "the deck's t_ramp")
+        plateau_end = _at_suffix(pwl.group(1))
+        stop = _at_suffix(pwl.group(3))
+        self.assertEqual(pwl.group(2), f"{{{pwl.group(1)}+t_ramp}}")
+        spans = [
+            abs(hold - start)
+            for cases in (self.BELOW_WINDOW_CASES, self.RELEASED_CONTROL_CASES)
+            for start, hold in cases
+        ]
+        latest_ramp_end = plateau_end + max(
+            max(spans) / _at_suffix(ramp.group(1)), _at_suffix(ramp.group(2))
+        )
+        self.assertLess(latest_ramp_end, stop)
+        args = self.committed[GUARANTEED_OFF_BELOW_WINDOW]["analysis"]["args"].split()
+        self.assertEqual(
+            (_at_suffix(args[0]), _at_suffix(args[1])), (self.transient.TRIP_STEP_S, stop)
+        )
+        for name, request in self.committed.items():
+            for row in request["measurements"]:
+                opening = row["name"].endswith("_start_pp")
+                for window in _WINDOW.findall(row["spice"]):
+                    start, end = (
+                        _at_suffix(token)
+                        for token in window.removeprefix("FROM=").split(" TO=")
+                    )
+                    with self.subTest(request=name, row=row["name"], window=window):
+                        self.assertGreaterEqual(start, 0 if opening else latest_ramp_end)
+                        self.assertLessEqual(end, plateau_end if opening else stop)
+                for sample in _AT_RE.findall(row["spice"]):
+                    at = _at_suffix(sample)
+                    with self.subTest(request=name, row=row["name"], at=sample):
+                        if row["name"].endswith("_start_v"):
+                            self.assertLess(at, plateau_end)
+                        else:
+                            self.assertGreaterEqual(at, latest_ramp_end)
+                            self.assertLessEqual(at, stop)
+
+    def test_the_grades_follow_the_shared_levels_and_the_floor_gates_the_cases(
+        self,
+    ) -> None:
+        """Loaded with the shared levels at 1.2 V / 0.4 V, the generator
+        writes them into the graded state rows and the crossing thresholds
+        and nothing else. With the window floor moved under the probe level
+        it refuses the below-window request, naming the case parked above the
+        floor; with the floor raised it still writes the committed bytes."""
+
+        def by_name(request: dict) -> dict[str, dict]:
+            return {row["name"]: row for row in request["measurements"]}
+
+        built = (self.gen.below_window(), self.gen.released_control())
+        for request, name in zip(built, self.committed):
+            self.assertEqual(request, self.committed[name], name)
+
+        moved_limits = {
+            GUARANTEED_OFF_BELOW_WINDOW: {
+                "lockout_hold_min": {"min": 1.2},
+                "out_hold_max": {"max": 0.4},
+            },
+            GUARANTEED_OFF_RELEASED_CONTROL: {"lockout_hold_max": {"max": 1.2}},
+        }
+        committed_level = f"v(x3.lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
+        with mock.patch.multiple(self.levels, LOCKOUT_LEVEL_V=1.2, OUT_LOW_V=0.4):
+            moved = _load_guaranteed_off_generator()
+            rewritten = (moved.below_window(), moved.released_control())
+        for name, before, after in zip(self.committed, built, rewritten):
+            was_rows, now_rows = by_name(before), by_name(after)
+            for row, was in was_rows.items():
+                now = now_rows[row]
+                with self.subTest(request=name, row=row):
+                    if row in dict(self.CROSSINGS):
+                        self.assertEqual(
+                            now["spice"],
+                            was["spice"].replace(committed_level, "v(x3.lockout)=1.2"),
+                        )
+                    elif row in moved_limits[name]:
+                        self.assertEqual(now, {**was, "limits": moved_limits[name][row]})
+                    else:
+                        self.assertEqual(now, was)
+
+        with mock.patch.object(self.limits, "FALLING_RANGE", (3.0, 3.9)):
+            gated = _load_guaranteed_off_generator()
+            with self.assertRaises(SystemExit) as refused:
+                gated.below_window()
+            self.assertIn("3.2", str(refused.exception))
+            self.assertEqual(
+                gated.released_control(),
+                self.committed[GUARANTEED_OFF_RELEASED_CONTROL],
+            )
+        with mock.patch.object(self.limits, "FALLING_RANGE", (3.5, 3.9)):
+            self.assertEqual(
+                _load_guaranteed_off_generator().below_window(),
+                self.committed[GUARANTEED_OFF_BELOW_WINDOW],
+            )
+
+
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     """The post-layout drive requests carry their tb.json checks.
 
@@ -7864,16 +8403,23 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # One more temperature than the committed default, between two of its own.
     TEMPERATURES = [-40.0, 27.0, 85.0, 125.0]
 
-    # The one generator directory, relative to sim/, whose requests name their
+    # The generator directories, relative to sim/, whose requests name their
     # corners and must not move: the item-5 schematic shards, whose builder
     # (``harness.klt_drive.schematic_request``) the attribution point builds
-    # on with its own selection. Their committed bytes are the expectation.
-    # Everything else takes the default -- the PEX generator nested under the
-    # same klt/ since #731, and the oxide-safety generator since #755 moved it
-    # onto ``klt_drive``.
-    NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
+    # on with its own selection, and the guaranteed-off probe, which names
+    # its one process and temperature (issue #1196). Their committed bytes
+    # are the expectation. Everything else takes the default -- the PEX
+    # generator nested under the same klt/ since #731, and the oxide-safety
+    # generator since #755 moved it onto ``klt_drive``.
+    NAMES_ITS_CORNERS = frozenset(
+        {
+            "gate-driver-core-drive-with-uvlo/klt",
+            "gate-driver-core-uvlo-guaranteed-off/klt",
+        }
+    )
     # These controls and sweeps pin process and temperature independently
-    # of the harness default used by the surrounding studies.
+    # of the harness default used by the surrounding studies. A value is the
+    # one temperature, or the few, the request names.
     FIXED_POINTS = {
         "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": (
             ["tt"],
@@ -7896,6 +8442,36 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         "gate-driver-logic-rail/klt/request-absent-fast.json": (["tt"], 27.0),
         "gate-driver-logic-rail/klt/request-absent-slow.json": (["tt"], 27.0),
         "gate-driver-logic-rail/klt/request-open.json": (["tt"], 27.0),
+        # The rail-history rate controls and extracted leg (issue #1227) run
+        # at slow/slow alone; their grid requests follow the default.
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/request-slow-from-zero.json": (
+            ["ss"],
+            [-40.0, 27.0],
+        ),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/request-slow-from-stretch.json": (
+            ["ss"],
+            [-40.0, 27.0],
+        ),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-zero-ss-27c-low.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-zero-ss-27c-mid.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-zero-ss-m40c-mid.json": (["ss"], -40.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-zero-ss-m40c-high.json": (["ss"], -40.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-stretch-ss-27c-low.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-stretch-ss-27c-mid.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-stretch-ss-m40c-mid.json": (["ss"], -40.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-from-stretch-ss-m40c-high.json": (["ss"], -40.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-slow-from-zero-ss-27c-low.json": (["ss"], 27.0),
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
+        "request-extracted-slow-from-zero-ss-m40c-mid.json": (["ss"], -40.0),
     }
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
@@ -8011,7 +8587,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         the four unsharded generators also the edited temperatures and the
         rail points of its tier; a schematic shard that names its corners
         keeps its committed bytes; and the requests in FIXED_POINTS keep
-        their named processes and temperature.
+        their named processes and temperature or temperatures.
         """
         tmp = self._regenerate_under_full()
         moved = [
@@ -8062,7 +8638,10 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                 self.assertEqual(
                     [entry["name"] for entry in axes["process"]], processes
                 )
-                self.assertEqual(axes["temperature_c"], [temperature])
+                self.assertEqual(
+                    axes["temperature_c"],
+                    [temperature] if isinstance(temperature, float) else temperature,
+                )
 
     def test_the_mirror_diagnostic_keeps_ss_when_the_default_omits_it(self) -> None:
         """The diagnostic names its process rather than filtering the default.

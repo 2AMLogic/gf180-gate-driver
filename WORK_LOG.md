@@ -13,6 +13,20 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1282**: refactor(sim): render UVLO startup decks from shared trip boundary
+- **PR #1292**: docs(sim): correct the ss/-40C lockout fraction to 253 of 1,000
+- **Issue #1279** (closed): Generate UVLO startup decks from the shared trip boundary
+- **Issue #1290** (closed): docs(sim): DR-0025 lockout fraction at ss/-40C is 25.3% in the envelope, not 'roughly a third'
+- **PR #1289**: docs(sim): append study-3 correction and correct DR-0025 figures
+- **PR #1287**: feat(sim): measure the lockout state with the drive rail ramped to each grid point
+- **PR #1246**: test(sim): verify the full driver's guaranteed-off state at 3.2 V
+- **Issue #1263** (closed): Correct three study-3 statements in the UVLO reference study README that disagree with their own evidence
+- **Issue #1227** (closed): Measure the full driver's lockout state with the drive rail ramped to each grid point
+- **Issue #1196** (closed): Verify the full driver's guaranteed-off behavior just below 3.3 V
+- **PR #1285**: docs(chipalooza): restate brief's peak-current and taper-node rows
+- **PR #1269**: feat(sim): re-measure UVLO reference in the buildable 1k poly flavour
+- **Issue #1217** (closed): Chipalooza brief: peak-current and taper-node rows still cite the superseded August Challenge-rail record
+- **Issue #1234** (closed): Re-measure the UVLO reference candidate with the high-sheet resistor gf180mcuD can build
 - **PR #1198**: test(layout): share one entry-point sandbox across the runner suites
 - **PR #1271**: fix(layout): grow Dualgate past DNWELL and move the P+ guard ring clear of it
 - **Issue #1187** (closed): Share one entry-point sandbox across the ERC, LVS and PEX runner tests

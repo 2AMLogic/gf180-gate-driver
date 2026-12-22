@@ -36,8 +36,9 @@ process/temperature dependence").
 | `klt/request-bandgap-pdk-r-trip-mc0.json` | #555 determinism-control request (`mismatch_scale: 0`). |
 | `klt/request-bandgap-pdk-r-bigpair-trip.json`, `klt/request-bandgap-pdk-r-bigpair-trip-mc0.json`, `klt/body-bandgap-pdk-r-bigpair-trip.spice` | #1183 trip request, determinism control and body. The #555 requests and body; only the `netlist` key and the DUT `.include` differ. |
 | `klt/campaign-bandgap-pdk-r-bigpair.json` | #1183 `klt yield-campaign` spec. The #555 campaign spec; only the `netlist` key differs (same draws, seeds, limits and negative control) — both are generated from the one campaign definition over their candidate's trip body. |
-| `klt/gen_startup_requests.py` | Generates 23 requests using `sim/harness/klt_uvlo.py`: twelve #556 startup cases, four earlier trip requests, the #1201 slow-ramp grid, two #1183 enlarged-pair trip requests, the #1214 device-budget and mirror diagnostics, and two #1202 response requests. The trip and response cases use the same builders as sign-off. The response cases append the study measurements. The same shared `trip()` builder writes the two campaign specs above, each under the campaign's scheduling, Monte Carlo, negative-control and yield-criteria fields, so a campaign grades the grid its candidate's trip request does. The generator also renders five of the bodies above — `body-trip.spice`, `body-bandgap-pdk-r-trip.spice`, `body-bandgap-pdk-r-trip-slow.spice`, `body-bandgap-pdk-r-bigpair-trip.spice` and `body-bandgap-pdk-r-response.spice` — from the #457 pair's shared text, each under its own header with the one documented card substituted; the #457 pair's two decks are the hand-kept sources. `sim/test_gen_requests.py` checks all 23 requests, both campaign specs and those bodies byte-for-byte. |
-| `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). |
+| `klt/gen_startup_requests.py` | Generates 37 requests using `sim/harness/klt_uvlo.py`: twelve #556 startup cases, four earlier trip requests, the #1201 slow-ramp grid, two #1183 enlarged-pair trip requests, the #1214 device-budget and mirror diagnostics, two #1202 response requests, and the twelve startup and two trip requests for the #1234 1k-flavour candidate. The trip and response cases use the same builders as sign-off. The response cases append the study measurements. The same shared `trip()` builder writes the two campaign specs above, each under the campaign's scheduling, Monte Carlo, negative-control and yield-criteria fields, so a campaign grades the grid its candidate's trip request does. It also renders five of the bodies above — `body-trip.spice`, `body-bandgap-pdk-r-trip.spice`, `body-bandgap-pdk-r-trip-slow.spice`, `body-bandgap-pdk-r-bigpair-trip.spice` and `body-bandgap-pdk-r-response.spice` — from the #457 pair's shared text, each under its own header with the one documented card substituted, and the twelve `body-startup-*.spice` bodies below from the #457 trip body's boundary cards (its `.options`, the includes, the load and the ground tie), each under its own header with its supply card in place of the triangle and the negative control's DUT `.include` swapped for the MKICK-deleted copy; the #457 pair's two decks are the hand-kept sources. `sim/test_gen_requests.py` checks all 37 requests, both campaign specs and those bodies byte-for-byte. |
+| `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). The bodies are rendered by `klt/gen_startup_requests.py` from the #457 trip body's boundary cards, so the twelve stimuli share the trip envelope's load and simulator option; each keeps its own header and supply card. |
+| `klt/body-bandgap-pdk-r-1k-trip*.spice`, `klt/body-startup-pdk-r-1k-*.spice` | `gen_startup_requests.py` derives the two 1k trips from the rendered PDK-resistor trip decks and the twelve 1k startup cases from their gate-3 decks. Each adds a provenance header and swaps the DUT include. The negative control uses the MKICK-deleted 1k DUT. |
 | `klt/design.ngspice` | DR-0018 PDK globals, shared unchanged by all four studies. |
 | `envelopes/20261106-453297f-klt-sim-uvlo-stacked-ref-trip.json` | #412 committed `klt sim` report (batch backend, 3 shards). |
 | `envelopes/20261114-38154c7-klt-sim-uvlo-bandgap-ref-trip.json` | #457 committed `klt sim` report (batch backend, 3 shards). |
@@ -505,6 +506,88 @@ flagged as "the measurement most likely to overturn the result", recorded here
 the way 0023 recorded its negative result. The device budget below identifies
 the core mirror as the primary source of the spread.
 
+## Study-3 correction (2026-12-22, issue #1263)
+
+Three statements in this study disagree with the evidence they describe. No
+verdict moves (gate 2 satisfied, gate 1 not satisfied), no envelope, request
+or ratified bound changes, and the tables and bullets below stand as
+recorded. Each figure was re-derived from the committed envelopes:
+
+1. **The nominal `ss/-40C` rising trip is 4.137 V, not 4.138 V.** In
+   `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-trip.json`,
+   `rising_trip_v` at `ss/novdd/-40C` is 4.1374740381 V, the grid's `max` and
+   `worst_case`, with margin 0.0625259619 V to the 4.2 V ceiling. At three
+   decimals that is **4.137 V**, **0.363 V** under the 4.50 V floor (as
+   printed) and **0.063 V** under the 4.2 V ceiling. The Result paragraph
+   above, the bold gate-2 table cell, the gate-2 counts and the top of the
+   20 us rising range in the #1201 section print 4.138 V or 0.062 V; the
+   #1214 budget table, the #1201 placement and margin tables and study 4
+   already print 4.137 V and 0.063 V.
+
+2. **The worst rising mean + 3 sigma is 5.879 V at `ss/125C`, not 5.848 V
+   at `ss/-40C`.** In
+   `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json`,
+   `max_by(.sigma_window.high)` over `rising_trip_v`'s
+   `monte_carlo.by_corner` selects `ss/novdd/125C`: mean 4.1677060958176995
+   V, sigma 0.5702652020047327 V, high **5.8785017018318975 V**, 5.879 V and
+   1.379 V past the 4.50 V floor. The gate-1 bullet below names 5.848 V at
+   `ss/-40C` as the worst case. That is the cold corner's own table entry
+   (mean 4.245024729218899 V + 3 x 0.5343808211713521 V =
+   5.848167192732956 V, 1.35 V past the floor) and it stands as the
+   cold-corner observation: `ss/-40C` has the highest mean of the 15
+   corners, not the highest upper bound. The mean + 1 sigma inference in
+   that bullet (4.779 V) is `ss/-40C`'s alone. Study 4's campaign section
+   already reports the 5.879 V baseline.
+
+3. **MOS coverage: the NFET is threshold-only, the PFET is not.** The "What
+   the campaign did and did not perturb" paragraph below already says so
+   (corrected 2026-12-21, #1214): `nfet_06v0` has `par_k = 0`, `pfet_06v0`
+   has `par_k = 0.00517`, so every PMOS instance also varies in `mulu0`.
+   Confirmed against the deck the campaign ran,
+   `gf180mcuD/libs.tech/ngspice/sm141064.spice` at open_pdks
+   `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, whose SHA-256
+   `f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24` is
+   the envelopes' `models_lib_sha256`: `.lib fets_mm`, lines 46930-47015,
+   which every process section includes. `nfet_06v0` has `par_vth = 0.01155`
+   and `par_k = 0.0000`, so its `mulu0 = 1 - mis_k*sw_stat_mismatch` is
+   identically 1; `pfet_06v0` has `par_vth = 0.01051` and `par_k =
+   0.00517`, so both `delvto` and `mulu0` are drawn. The rest of that
+   paragraph is unchanged: `bjt_mc` draws `mis_is`/`mis_bf` per instance
+   under `sw_stat_mismatch`, the poly-resistor subcircuits default `mis_r`
+   to 0, and `mimcap_statistical` references only `sw_stat_global`. Decision
+   record 0025's Decision section repeated the threshold-only statement for
+   both flavours and the two figures above; it is corrected in the same
+   change.
+
+## Study-3 correction (2026-12-22, issue #1290)
+
+One figure in the gate-1 bullets below disagrees with the envelope it
+describes. No verdict moves (gate 2 satisfied, gate 1 not satisfied), no
+envelope, request or ratified bound changes, and the bullets stand as
+recorded. The count was taken directly from the committed Monte Carlo
+envelope `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json`:
+
+```bash
+jq '[.corners[] | select(.process=="ss" and .temperature_c==-40)
+     | .measurements[] | select(.name=="rising_trip_v") | .value]
+  | {n: length, over: (map(select(.>4.5)) | length)}' \
+  envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json
+# {"n": 1000, "over": 253}
+```
+
+1. **At `ss/-40C`, 253 of 1,000 rising trips fall above the 4.50 V low-line
+   floor: 25.3 %, about a quarter, not "roughly a third".** The second
+   gate-1 bullet's fraction matches what a normal curve gives for that
+   corner — the floor sits 0.48 sigma above its mean (4.245 V, sigma
+   0.534 V), which leaves 31.7 % of a normal draw above it — but the draw
+   is not normal: its median is 4.126 V, 0.12 V under its mean, consistent
+   with the rail-clipped, nonlinear trip-versus-offset characteristic the
+   last gate-1 bullet records. The count is the figure to quote, and its
+   denominator is the whole draw: that corner's `rising_trip_v`
+   `by_corner` entry is `n: 1000, errored: 0, inconclusive: 0`, with no
+   null value. Decision record 0025's Decision section repeated "roughly a
+   third"; it is corrected in the same change.
+
 ## Variant (gate 2 setup)
 
 `uvlo_bandgap_ref_pdk_r.spice`: the #457 netlist with the seven ideal `R`
@@ -589,6 +672,13 @@ passes **9 of 15** on this 20 us ramp and 15 of 15 at 200 us; see [The
 buildable 1k high-sheet flavour](#the-buildable-1k-high-sheet-flavour-issue-1234)
 below. The rows above stand as recorded.
 
+**Rounding correction (2026-12-22, issue #1263).** The `ss/-40C` rising
+trip is 4.1374740381 V in the envelope, 4.137 V at three decimals and
+0.063 V under the 4.2 V ceiling; the bold cell and the 4.138 V / 0.062 V in
+the counts are rounding slips. See [Study-3
+correction](#study-3-correction-2026-12-22-issue-1263). The rows stand as
+recorded.
+
 ## Gate 1: local-mismatch Monte Carlo (`klt yield-campaign`, batch backend)
 
 Campaign spec `klt/campaign-bandgap-pdk-r.json`: a `klt sim` request over the
@@ -662,6 +752,19 @@ backend, paths and both sim statuses.
   means sit +57 mV (falling) / +64 mV (rising) above the mismatch-off values,
   consistent with the rail-clipped, nonlinear trip-versus-offset
   characteristic. The per-corner means above are the measured ones.
+
+**Worst-corner correction (2026-12-22, issue #1263).** The largest rising
+mean + 3 sigma is 5.879 V at `ss/125C`; the 5.848 V at `ss/-40C` the second
+bullet quotes is the cold corner's own entry. See [Study-3
+correction](#study-3-correction-2026-12-22-issue-1263). The table and
+bullets stand as recorded.
+
+**Lockout-fraction correction (2026-12-22, issue #1290).** The "roughly a
+third" in the second bullet matches a normal-curve reading, not the count;
+the envelope holds 253 of 1,000 rising trips above 4.50 V at `ss/-40C`
+(25.3 %), about a quarter. See [Study-3
+correction](#study-3-correction-2026-12-22-issue-1290). The bullets stand
+as recorded.
 
 ### Controls (both recorded)
 
