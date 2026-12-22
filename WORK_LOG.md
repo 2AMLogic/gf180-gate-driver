@@ -13,6 +13,13 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1325**: chore(loom): resync installed Loom to v0.20.165
+- **PR #1324**: test: merge the UVLO load-edit deck regressions into one run
+- **PR #1321**: refactor: share the GF180 mismatch model across UVLO budget tools
+- **PR #1322**: test(sim): share the UVLO candidate startup-grid parity checks
+- **Issue #1316** (closed): Share one generator run for the UVLO reference-study load regressions
+- **Issue #1319** (closed): Share the GF180 mismatch coefficients used by both UVLO budget tools
+- **Issue #1318** (closed): Share UVLO candidate startup-grid parity assertions
 - **PR #1313**: chore(loom): resync installed Loom to v0.20.164
 - **PR #1314**: feat(sim): measure the UVLO reference with its core mirror resized
 - **Issue #1219** (closed): Measure the UVLO reference's mismatch with its core current mirror resized
