@@ -246,9 +246,11 @@ marker on any `DV` id.
 The GDS was regenerated under the committed generator's own klt
 (`0.7.1.dev2599+geaf26f00df36`), after a no-change regeneration under that
 build first reproduced the committed bytes exactly. A per-layer XOR against
-the committed stream differs only on the layers above: Dualgate, the ring's
-COMP and Pplus, the ring's two extra contacts, and its south strap and via.
-No device, well, implant or routing geometry moved.
+the previous stream shows changes to Dualgate and the guard ring's COMP,
+Pplus, contacts, metal straps and via. On Contact (33/0), the north and
+south rows both shift laterally and each grows from 519 to 520 contacts.
+The south row also moves 1 µm south. The net increase is two contacts.
+Device geometry is identical in the two streams.
 
 ## Resistor rules
 

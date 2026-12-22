@@ -506,15 +506,20 @@ both legs before interpreting low-line lockout.
 
 Regenerate the four one-corner requests from the repository root using the
 report's `klt` commit `08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71`,
-KLayout `0.30.13` and the gf180mcuD installation recorded above.
+KLayout `0.30.13` and the gf180mcuD installation recorded above. Commit
+`564562f7` contains the December report's GDS (`sha256:15fa5b64…`).
+Extract that revision into the replay directory so the probes use the same
+layout as the measurements in the table.
 
 ```bash
 run_dir=sim/.work/lockout-replay
-mkdir -p "$run_dir/extracted"
-klt extract layout/gate_driver_core.gds --deck gf180mcu --top gate_driver_core \
-  --pdk gf180mcuD --pins GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC \
-  --tie-declared-pins --parasitics -o "$run_dir/extracted/dut.spice" \
-  --format json > "$run_dir/extraction.json" &&
+layout_rev=564562f783ef3dde20f2b4e2477e6c835247e72f
+mkdir -p "$run_dir/extracted" &&
+  git show "$layout_rev:layout/gate_driver_core.gds" > "$run_dir/gate_driver_core.gds" &&
+  klt extract "$run_dir/gate_driver_core.gds" --deck gf180mcu --top gate_driver_core \
+    --pdk gf180mcuD --pins GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC \
+    --tie-declared-pins --parasitics -o "$run_dir/extracted/dut.spice" \
+    --format json > "$run_dir/extraction.json" &&
   python3 sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_lockout_replay.py "$run_dir"
 ```
 
@@ -563,9 +568,9 @@ X$1786 VDD_DRV__t681 \$31__t0 GND_LOGIC__t255 ppolyf_u r_length=66U
 X$1794 x3_ndiv__t0 \$38__t0 GND_LOGIC__t263 ppolyf_u r_length=66U r_width=0.42U
 ```
 
-By contrast, the independent no-RC DUT (`layout/lvs/gate_driver_core.extracted.spice`)
-emits `R1774 VDD_DRV ANON21 66666.7` and the independent RC DUT
-(`layout/lvs/gate_driver_core.extracted-rc.spice`) emits
+In the December controls, the independent no-RC DUT (`layout/lvs/gate_driver_core.extracted.spice`)
+emitted `R1774 VDD_DRV ANON21 66666.7` and the independent RC DUT
+(`layout/lvs/gate_driver_core.extracted-rc.spice`) emitted
 `R1774 VDD_DRV__t0 ANON21__t0 66666.7` — two-terminal ideal resistances with
 the substrate terminal omitted (transform T9 / note BA4).
 
@@ -615,7 +620,7 @@ from PR #679; legs (b)–(d) were committed alongside their batch receipts under
 
 Legs (b) and (c) reproduce the November 23 post-layout stretch envelopes
 (`1.0208981366 A` and `1.0046440206 A`) to all ten digits (only comment headers
-in the extracted DUTs changed after November 23).
+in the extracted DUTs changed between the November and December runs).
 
 **Signed differences and PEX comparison:**
 
@@ -660,7 +665,8 @@ power-NFET source-leg resistance, and (ii) a matched RC-extracted pair holding
 resistors between `ppolyf_u` and ideal `R`. No layout routing edit or
 bias-network redesign is filed or applied from this evidence.
 
-To regenerate the four matched controls from the repository root (`Rref`
+To regenerate the four December controls, run from the repository root at
+`564562f7`, which contains the recorded DUT bytes for legs (b) and (c) (`Rref`
 12 × 80 µm, `R1` 16 × 66 µm, `R2` 3 × 80 µm, `Rfb` 240 × 80 µm at 0.42 µm
 width, with `.global GND_LOGIC` exposing the substrate net inside UVLO):
 

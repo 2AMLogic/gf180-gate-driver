@@ -55,7 +55,7 @@ reference, including its bias-resistor network) — not just the first two.
 | DRC | **clean under the current deck (#362, re-run on the #1204 GDS).** `status: clean`, 0 violations, klt `0.7.1.dev2599+geaf26f00df36`, deck hash `sha256:0eb6df1b…` (34 layers), report [`20261222-000218-03bf5bb`](drc/reports/gate_driver_core/20261222-000218-03bf5bb.drc.json) (the #362 report [`20261024-090822-de97a29`](drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json) is kept as append-only evidence). This is the curated deck's verdict only: the `_MV` rule columns (`DF.6_MV`, `DV.*`, `NW.*_MV`, …) are `unmodeled_rules`, so it is **not** a medium-voltage signoff ([triage](drc/triage_sab_implant.md), [DRC](#drc-klt-drc)). **The PDK's own runset, run on the same GDS, still reports real violations (#1189):** 1,821 markers in 15 rule ids, 6 of them real layout violations ([triage](drc/triage_native_runset.md); follow-ups #1205, #1206). Its two medium-voltage ids, `DV.1` and `DF.18`, were real on the previous GDS and are fixed by #1204 ([record](drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json)) |
 | LVS-clean | yes — `status: match`, 2044/2044 devices, 295/295 nets, 25/25 pins, **1 warning-only finding below (unrelated to body ties)** |
 | Bulk/body terminals tied | **yes, both flavors (#132)** — every one of the 1769 drawn transistors has a real, drawn, contacted body tie to the schematic's own net (`VDD_LOGIC`/`VDD_DRV` for the 664 PMOS, the deck's global substrate identity for the 1105 NMOS). `klt lvs`'s `device.body_unverified` finding is **gone entirely**, not just reduced (see [Known gaps](#known-gaps) for how the two grounds now compare — revised by issue #221) |
-| Post-layout simulation | committed complete-block PVT-grid evidence against the **current extraction** (as of #485; see the #1204 note that closes this cell): the committed [`lvs/gate_driver_core.extracted.spice`](lvs/gate_driver_core.extracted.spice) (no-RC) and [`.extracted-rc.spice`](lvs/gate_driver_core.extracted-rc.spice) (RC) extractions were regenerated from the current `gate_driver_core.gds` (#456, #510), and both drive facets were re-run against them on a clean tree by #485 — records `20261123-222000-23c67d0`…`20261123-222300-23c67d0` under [`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/) and [`sim/gate-driver-core-drive-postlayout/`](../sim/gate-driver-core-drive-postlayout/), no-RC and RC DUT for each facet. Those re-runs are **FAIL on the current extraction**: every one of the four #485 records carries `Overall: FAIL` — 48 PASS / 10 FAIL / 2 ERROR of 60 corners on each no-RC DUT, 56 PASS / 2 FAIL / 2 ERROR of 60 on each RC DUT; their diagnosis and the characterization-table re-derivation are tracked in #590. The earlier records remain committed as history: four under [`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/) ran against the previous extraction bytes (the RC hash they state, `sha256:6f0c9b8e…db97e`, no longer matches the live file) and pre-date the `gate_driver_core.gds` (`sha256:15fa5b64…bf4a`) that #362 regenerated under the then-current klt, whose `klt gen` cells differ in size and carry their own implants and body taps; all four of them were taken against a **dirty working tree** (each record's own `Netlist provenance` line says so) and none is citable as a clean-tree result. (The older [`sim/gate-driver-core-drive-postlayout/`](../sim/gate-driver-core-drive-postlayout/) grid was extracted from the pre-#221, pre-uvlo GDS.) **#1204 note:** the committed DUTs are **unchanged**. They remain the #510 extraction of the #362 GDS (`sha256:15fa5b64…`), not of the #1204 GDS (`sha256:03ec0da6…`). Regenerating them was tried and set aside: the current `run_lvs.py`/`run_pex_extract.py` store their extraction JSON and list it in a manifest, and the stored-evidence gate (`scripts/check_artifact_manifests.py`) then rejects the committed copy that "Promoting an extraction" asks for (#1270). The regenerated DUTs were measured before being set aside: against the committed bytes they carry the same 2044 devices, the same topology and the same signal-net parasitics; the no-RC DUT differs only in the anonymous resistor-chain node labels, and the RC DUT only there and in the `GND_LOGIC` substrate net's own parasitic resistors (the moved guard ring; ≤0.3%). So no PVT grid was re-run: #1204's criterion is device geometry moving, and a per-layer XOR shows none did. The one post-layout run on the #1204 GDS is the item-7 PEX report, which extracts the layout itself and reproduces December's 403 pass / 5 fail / 12 error row for row (extracted-leg values within 0.6%). [Below](#post-layout-simulation) describes the evidence the committed records cover as what it is |
+| Post-layout simulation | The committed no-RC and RC DUTs come from the #1204 GDS (`sha256:03ec0da6…`). On that GDS the item-7 PEX campaign reports 403 passing rows, 5 failures and 12 errors. The four November drive PVT grids (#485) used the #362 GDS (`sha256:15fa5b64…`). Each reported FAIL. [Post-layout simulation](#post-layout-simulation) identifies the inputs and results for each campaign. |
 
 The LVS verdict is real (it has a committed negative control, below), and the
 old DRC verdict was real *for the rules that deck shipped*, but neither is a
@@ -1074,31 +1074,29 @@ is actually installed, per the pinning section above — a PATH-installed
 
 ### Post-layout simulation
 
-**The campaign narrative and tables in this section were recorded against
-the pre-#221 GDS** (`level_shifter` + `output_stage` only, no `uvlo`),
-re-run against the post-#166 extraction; the complete-block records under
-[`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/)
-later extended the same facet to the #221-extended extraction. The
-committed extractions have since been regenerated from the current
-`gate_driver_core.gds` by [issue #456](https://github.com/2AMLogic/gf180-gate-driver/issues/456)
-(superseding the bytes the older records state), and both drive facets have
-been re-run against the regenerated extraction on a clean tree by
-[issue #485](https://github.com/2AMLogic/gf180-gate-driver/issues/485)
-(records `20261123-222000-23c67d0`…`20261123-222300-23c67d0`, no-RC and RC
-DUT for each facet, under
-[`sim/gate-driver-core-drive-postlayout/`](../sim/gate-driver-core-drive-postlayout/)
-and
-[`sim/gate-driver-core-drive-with-uvlo-postlayout/`](../sim/gate-driver-core-drive-with-uvlo-postlayout/)).
-Those re-runs report open FAIL/ERROR corners; their diagnosis and the
-re-derivation of the characterization tables below — which still reflect
-the pre-regeneration evidence — are tracked in
-[issue #590](https://github.com/2AMLogic/gf180-gate-driver/issues/590).
+The committed [no-RC DUT](lvs/gate_driver_core.extracted.spice) comes from
+[the LVS extraction](lvs/reports/gate_driver_core/20261222-000415-03bf5bb.extract.json)
+and the [RC DUT](lvs/gate_driver_core.extracted-rc.spice) from
+[the parasitic extraction](lvs/reports/gate_driver_core/20261222-000433-03bf5bb.pex-extract.json).
+Both reports name the #1204 GDS (`sha256:03ec0da6…`) and contain 2,044 devices.
+
+| Campaign | Layout used | Recorded result |
+|---|---|---|
+| #1204 item-7 PEX | The #1204 GDS. `klt pex` performs its own extraction. | 403 pass, 5 fail, 12 error across 420 rows, matching the December row statuses. [Signoff report](../verification/signoff/README.md#item-7-klt-pex-post-layout-report-issues-369-557) |
+| #485 complete-block drive and drive-with-UVLO PVT grids | #510 DUTs from the #362 GDS (`sha256:15fa5b64…`). The four clean-tree records span `20261123-222000-23c67d0` through `20261123-222300-23c67d0`. | For each facet, 48 pass / 10 fail / 2 error on the no-RC DUT and 56 pass / 2 fail / 2 error with RC. [Drive records](../sim/gate-driver-core-drive-postlayout/records/) and [drive-with-UVLO records](../sim/gate-driver-core-drive-with-uvlo-postlayout/records/) |
+| August drive-with-UVLO grids | #221 complete block, before the #362 regeneration | All four records flag a dirty working tree. |
+| August drive grids and characterization tables below | Post-#166, pre-#221 block with level shifter and output stage only | The two `af13899` records below cover 60 corners per DUT. |
+
+The #1204 changes moved the Dualgate marker and the guard ring. Device
+geometry stayed fixed, so the independent drive PVT grids still report the
+November results. #590 tracks their failing corners and the characterization
+table refresh.
 
 The LVS-extracted netlist is turned into a simulatable DUT by
-[`lvs/mk_extracted_dut.py`](lvs/mk_extracted_dut.py), whose module docstring
-and generated file header list every transform (T1…T8) and every
-back-annotation (BA1…BA3) applied to the extractor's own output. Two DUTs are
-built from the same layout, and both now carry the XCCOMP MiM stack (#166):
+[`lvs/mk_extracted_dut.py`](lvs/mk_extracted_dut.py). Each DUT header lists
+its transforms and back-annotations. The following counts describe the
+pre-#221 DUTs used in the August drive grids. Both include the #166 XCCOMP
+MiM stack.
 
 | File | Built from | Contents | Used for |
 |---|---|---|---|

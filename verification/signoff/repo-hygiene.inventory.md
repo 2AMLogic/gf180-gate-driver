@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:735fd0772813b310ff8d6d3a270c8c3ae24874fff8458e807c54cdd5597f3521` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
-| `layout/README.md` | `sha256:d67e8032c58cc752fcbe89acdc1fb5a0cd6561a46c4ea782a56516f317bedba4` |
+| `layout/README.md` | `sha256:6250a4d5a19f85ddbd8fae13f8452035549973a19b460c9f1e375482a0f3f9d5` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2139,3 +2139,14 @@ and `main`'s `design/gate-driver-characterization.md` and `sim/README.md`
 rows, `layout/README.md` itself being unchanged by the merge, and the
 envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
 combined inventory.
+
+### Review follow-up for #1204 (2026-12-22)
+
+The post-layout status and campaign table in `layout/README.md` identify the
+GDS for the committed DUTs and for each set of measurements. I checked the
+`000415` and `000433` extraction inputs against the #1204 GDS
+(`03ec0da6…`), regenerated both DUTs from the linked reports, and checked
+the four #485 records against their #362 GDS hash (`15fa5b64…`). The #1204
+item-7 PEX report covers its own extraction and records 403 passing rows,
+5 failures and 12 errors. The reproduction table above records the revised
+layout README hash.
