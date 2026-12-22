@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-hi-disc-unmodified.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r2/request-hi-disc-unmodified",
+      "status": "error",
+      "job_id": "klt-sim-e1992f48ea12",
+      "job_ids": [
+        "klt-sim-e1992f48ea12"
+      ],
+      "attempts": 1,
+      "error_code": "not_launched"
+    },
+    {
+      "index": 1,
+      "request": "request-hi-disc-nmos.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r2/request-hi-disc-nmos",
+      "status": "pass",
+      "job_id": "klt-sim-19fc64a6c141",
+      "job_ids": [
+        "klt-sim-19fc64a6c141"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 2,
+      "request": "request-lo-disc-candidate.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r2/request-lo-disc-candidate",
+      "status": "error",
+      "job_id": "klt-sim-3c2e8a2af6ab",
+      "job_ids": [
+        "klt-sim-3c2e8a2af6ab"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 3,
+      "request": "request-driven-unmodified.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r2/request-driven-unmodified",
+      "status": "error",
+      "job_id": "klt-sim-cc901dabf3fe",
+      "job_ids": [
+        "klt-sim-cc901dabf3fe"
+      ],
+      "attempts": 1,
+      "error_code": "not_launched"
+    },
+    {
+      "index": 4,
+      "request": "request-driven-candidate.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r2/request-driven-candidate",
+      "status": "error",
+      "job_id": null,
+      "job_ids": [],
+      "attempts": 0,
+      "error_code": "not_launched"
+    },
+    {
+      "index": 5,
+      "request": "request-cin-sensitivity.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r2/request-cin-sensitivity",
+      "status": "error",
+      "job_id": null,
+      "job_ids": [],
+      "attempts": 0,
+      "error_code": "not_launched"
+    }
+  ]
+}

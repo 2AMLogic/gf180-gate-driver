@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-hi-disc-candidate.json",
+      "dir": "../envelopes/20261221-a5d84cc-input-pulldown-w800/request-hi-disc-candidate",
+      "status": "pass",
+      "job_id": "klt-sim-741de4019d0a",
+      "job_ids": [
+        "klt-sim-741de4019d0a"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 1,
+      "request": "request-lo-disc-candidate.json",
+      "dir": "../envelopes/20261221-a5d84cc-input-pulldown-w800/request-lo-disc-candidate",
+      "status": "pass",
+      "job_id": "klt-sim-a2e12718c0d0",
+      "job_ids": [
+        "klt-sim-a2e12718c0d0"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 2,
+      "request": "request-driven-candidate.json",
+      "dir": "../envelopes/20261221-a5d84cc-input-pulldown-w800/request-driven-candidate",
+      "status": "fail",
+      "job_id": "klt-sim-19d162f90ecd",
+      "job_ids": [
+        "klt-sim-19d162f90ecd"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 3,
+      "request": "request-cin-sensitivity.json",
+      "dir": "../envelopes/20261221-a5d84cc-input-pulldown-w800/request-cin-sensitivity",
+      "status": "pass",
+      "job_id": "klt-sim-c75c561651a6",
+      "job_ids": [
+        "klt-sim-c75c561651a6"
+      ],
+      "attempts": 1
+    }
+  ]
+}

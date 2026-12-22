@@ -1,0 +1,147 @@
+{
+  "netlist": "body-driven-unmodified.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "res_ff",
+          "bjt_ff",
+          "diode_ff",
+          "moscap_ff",
+          "mimcap_ff"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "res_ss",
+          "bjt_ss",
+          "diode_ss",
+          "moscap_ss",
+          "mimcap_ss"
+        ]
+      },
+      {
+        "name": "fs",
+        "sections": [
+          "fs",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      -40.0,
+      27.0,
+      125.0
+    ],
+    "supply_v": {
+      "vsup_logic": [
+        2.97,
+        3.3,
+        3.63
+      ],
+      "vsup_drv": [
+        4.5,
+        5.0,
+        5.5
+      ],
+      "vdrv": [
+        2.97,
+        3.3,
+        3.63
+      ]
+    },
+    "supply_waveforms": [
+      "vdrv"
+    ]
+  },
+  "batch": {
+    "runner_version_check": "warn",
+    "capacity_wait_s": 1800
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "5n 101u"
+  },
+  "measurements": [
+    {
+      "name": "out_n_at_end",
+      "unit": "ratio",
+      "spec_row": "out_on",
+      "spice": ".meas tran out_n_at_end FIND v(out_n) AT=100u",
+      "limits": {
+        "min": 0.9
+      }
+    },
+    {
+      "name": "in_n_at_end",
+      "unit": "ratio",
+      "spec_row": "in_high",
+      "spice": ".meas tran in_n_at_end FIND v(in_n) AT=100u",
+      "limits": {
+        "min": 0.7
+      }
+    },
+    {
+      "name": "lockout_at_end",
+      "unit": "V",
+      "spec_row": "uvlo_released",
+      "spice": ".meas tran lockout_at_end FIND v(x3.lockout) AT=100u",
+      "limits": {
+        "max": 1.5
+      }
+    },
+    {
+      "name": "i_drv_hold_a",
+      "unit": "A",
+      "spice": ".meas tran i_drv_hold_a FIND i(vdrv_meas) AT=100u"
+    },
+    {
+      "name": "out_at_end",
+      "unit": "V",
+      "spice": ".meas tran out_at_end FIND v(OUT) AT=100u"
+    }
+  ],
+  "options": {
+    "timeout_s": 60,
+    "keep_artifacts": false,
+    "ngspice_init": [
+      "set measureprec=10",
+      "set numdgt=10"
+    ]
+  }
+}
