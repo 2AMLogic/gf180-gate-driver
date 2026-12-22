@@ -118,7 +118,7 @@ Audit findings for table A:
 | `sim/smoke-mv-inverter/` | `sim/smoke-mv-inverter/testbench/tb.json` `sha256:3281867142387840cd9b10590319212fc7d95a5014916f133e687e8030808a56` | `python3 sim/run_corners.py smoke-mv-inverter` (harness self-test, not a design claim) |
 | `sim/device-mv-fet/` | `sim/device-mv-fet/testbench/tb.json` `sha256:1e64b7ee190330a3b81d73eb2845be5cbb64ce4f7eba4c3d3181fc356bdb75ed`, `sim/device-mv-fet/run_device_mv_fet.py` | `sim/device-mv-fet/run_device_mv_fet.py` |
 | `sim/low-side-power-switch/` | `sim/low-side-power-switch/testbench/tb.json` `sha256:2505bfdb288c795af2a9e7730c8ae6567ef82091c59c0255600a9e24e1b4cc07`, `sim/low-side-power-switch/run_low_side_power_switch.py` | `sim/low-side-power-switch/run_low_side_power_switch.py` |
-| `sim/uvlo-trip-verification/` | `sim/uvlo-trip-verification/testbench/tb.json` `sha256:555693500f568a2144f2ea915abd6d59aca7275cdb4055d3ae853cb66fd6429d`; `klt sim` requests `sim/uvlo-trip-verification/klt/request-trip.json`, `sim/uvlo-trip-verification/klt/request-response.json`, `sim/uvlo-trip-verification/klt/request-rail-nominal.json` and `sim/uvlo-trip-verification/klt/request-rail-stretch.json`, rendered by `sim/uvlo-trip-verification/klt/gen_requests.py` (the standalone runner was retired, see the issue #1284 re-audit below) | `python3 sim/uvlo-trip-verification/klt/gen_requests.py`, then `klt sim` on each request from `sim/uvlo-trip-verification/klt/` (batch fleet; command lines in `sim/uvlo-trip-verification/klt/README.md`) |
+| `sim/uvlo-trip-verification/` | `sim/uvlo-trip-verification/testbench/tb.json` `sha256:e88ce1e4c067c46ea1465f107b76338a8e2cabd488913e8b8c64f5356eb689e9`; `klt sim` requests `sim/uvlo-trip-verification/klt/request-trip.json`, `sim/uvlo-trip-verification/klt/request-response.json`, `sim/uvlo-trip-verification/klt/request-rail-nominal.json` and `sim/uvlo-trip-verification/klt/request-rail-stretch.json`, rendered by `sim/uvlo-trip-verification/klt/gen_requests.py` (the standalone runner was retired, see the issue #1284 re-audit below) | `python3 sim/uvlo-trip-verification/klt/gen_requests.py`, then `klt sim` on each request from `sim/uvlo-trip-verification/klt/` (batch fleet; command lines in `sim/uvlo-trip-verification/klt/README.md`) |
 | `sim/gate-driver-indrv-mismatch/` | `sim/gate-driver-indrv-mismatch/run_indrv_mismatch.py` (reuses the `gate-driver-core-drive` testbench) | `sim/gate-driver-indrv-mismatch/run_indrv_mismatch.py [--smoke]` |
 | `sim/level-shifter-inb-mismatch/` | `sim/level-shifter-inb-mismatch/run_inb_mismatch.py` (reuses the `level-shifter-oxide-safety` testbench) | `sim/level-shifter-inb-mismatch/run_inb_mismatch.py [--smoke]` |
 | `sim/low-side-power-switch-ronw-mismatch/` | `sim/low-side-power-switch-ronw-mismatch/run_ronw_mismatch.py` (reuses the `low-side-power-switch` testbench) | `sim/low-side-power-switch-ronw-mismatch/run_ronw_mismatch.py [--smoke]` |
@@ -215,3 +215,49 @@ findings above were re-read against the issue #1284 branch
   listed), `python3 sim/check_records.py --require-append-only` (exit 0) and
   `python3 sim/test_gen_requests.py` (pass). No `klt sim` request and no
   other simulation was run for this audit.
+
+## Re-audit for issue #1362 (2026-12-22)
+
+One row hash of table B moved; no row gained or lost a file. Issue #1362
+reworded the prose that the issue #1284 re-audit above left naming the
+retired runner as if it still existed: four string fields of
+`sim/uvlo-trip-verification/testbench/tb.json` (`description`, `claim`,
+`subset_reason` and `checks.vref_v.description`) and the header comment of
+`sim/uvlo-trip-verification/testbench/uvlo_trip_tb.spice`. Both files now
+say that record `20260826-013053-6299c36` was produced by the standalone
+runner `run_uvlo_trip.py`, which issue #1284 retired, and name the `klt sim`
+requests under that experiment's `klt/` as the current route to the trip
+and response rows. The audit findings above were re-read against the issue
+#1362 branch (`feature/issue-1362`, on top of `origin/main` at `a980dc98`):
+
+- The `tb.json` pin in the `sim/uvlo-trip-verification/` row of table B is
+  the file's new sha256. Until this re-audit that row read
+  `sha256:555693500f568a2144f2ea915abd6d59aca7275cdb4055d3ae853cb66fd6429d`,
+  the pin the issue #1284 re-audit says still held. Every other hashed file
+  in the tables is byte-identical and no other row hash moved.
+- The edit is prose only. Parsed as JSON, the old and the new `tb.json`
+  carry the same keys in the same order and differ in those four strings
+  alone, so `netlist`, `dut`, `rails`, `temperatures_c`, `corners`,
+  `analyses`, `measure` and the `vref_v` bounds are unchanged and the
+  generic op-point subset the manifest declares is the same run. In the
+  fragment only `*` comment lines differ. Its sha256 is not pinned here or
+  anywhere else in the tree.
+- This supersedes part of one bullet of the issue #1284 re-audit, which is
+  left as written: `tb.json` and the fragment header no longer name the
+  retired script as what produces the record. The header comments of the
+  request bodies under `klt/` still name it as the deck they restate, and
+  stay byte-identical because committed `klt sim` envelopes pin them; that
+  bullet's reading still applies to those.
+- The record (`sim/uvlo-trip-verification/records/20260826-013053-6299c36.md`),
+  its corner logs, its netlist snapshot and everything under that
+  experiment's `klt/` are untouched.
+- Executed in this re-audit: `python3 sim/run_corners.py --list` (exit 0;
+  the `uvlo-trip-verification` line prints the reworded description),
+  `python3 sim/check_records.py --require-append-only` (exit 0), and one
+  point of the manifest's own op-point subset as a check that the edited
+  fragment still loads (`python3 sim/run_corners.py uvlo-trip-verification
+  --corner-set tt --temps 27 -j 1 --no-write` with a `--subset-reason`:
+  1 of 1 point, status PASS, nothing recorded; ngspice-47, open_pdks
+  `f6eeac7d`). That point is a sanity range on a raw bias, not a trip
+  measurement. No `klt sim` request and no other simulation was run for
+  this audit.
