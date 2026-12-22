@@ -742,7 +742,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:395aef1f8456acad6f749e245e30f69681a3829d2e6c6f3142166255fd5d8ae1",
+        "content_hash": "sha256:1f302e1a4bcdd4e5aa6a827a5b73df011a98f51dac77f29ef2b962c1868c85d1",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -751,7 +751,7 @@
             "path": "verification/signoff/testbenches.inventory.md",
             "scope": "repo"
           },
-          "content_hash": "sha256:395aef1f8456acad6f749e245e30f69681a3829d2e6c6f3142166255fd5d8ae1",
+          "content_hash": "sha256:1f302e1a4bcdd4e5aa6a827a5b73df011a98f51dac77f29ef2b962c1868c85d1",
           "input_verified": true,
           "summary": "T1 item 9 (testbenches shipped): inventory of every sim/ experiment with its testbench manifest and cold-start invocation, scoped as stated in the inventory; PDK variant pinned in sim/pdk.json, PDK revision recorded per record (open_pdks c6d73a35) not machine-pinned. One invocation was executed (primary post-layout testbench, tt/27C, 4 of 4 points PASS, --no-write); the rest were checked by file existence and harness --list only. The cited post-layout records state they were taken on a dirty tree. The grader hashes the inventory only and runs nothing.",
           "source": "verification/signoff/testbenches.inventory.md"
