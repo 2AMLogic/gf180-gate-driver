@@ -8,13 +8,10 @@
   },
   "provenance": {
     "klt_version": "0.7.1.dev2599+geaf26f00df36",
-    "klayout_version": "0.30.12",
+    "klayout_version": "0.30.14",
     "pdk": {
       "name": "gf180mcuD",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
     },
     "deck": {
       "name": "gf180mcu",
@@ -33,7 +30,7 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:15fa5b64581549a8c46e60f0f7b444bbb0af77a5e98365ee5c655ca3730bf4aa",
+      "content_hash": "sha256:03ec0da6f1754ff039710a48d098036801ce2991042bd59a663b75df0c0ea717",
       "role": "layout"
     }
   },

@@ -130,7 +130,13 @@ LVPWELL_MARGIN_UM = 1.2  # LVPWELL enclosure of one 5V/6V nfet strip -- also
 # *adjacent* pfet's own WELL_TIE_MARGIN_UM rectangle when two same-flavor
 # devices are stacked back to back (3.2 - 2*1.2 = 0.8 > nwell.space.1's
 # 0.6um "merge below this" threshold -- see body_ties()).
-DUALGATE_MARGIN_UM = 2.0  # Dualgate enclosure of the 5V/6V group
+DUALGATE_MARGIN_UM = 4.5  # Dualgate enclosure of the 5V/6V group -- must stay
+# at least 0.5um outside DNWELL_MARGIN_UM: DV.1 (DRM 7.6) needs Dualgate to
+# enclose DNWELL_DRV, and at 2.0 -- inside the 4.0 DNWELL margin -- the PDK's
+# own runset flagged the 2um DNWELL ring that had no Dualgate over it (issue
+# #1204). The curated deck lists DV.1 as unmodeled and does not check it.
+# Growing the box also has to keep it clear of the 3.3V group's COMP/Poly2
+# (DV.3 and the wrong-oxide hazard): DOMAIN_GAP_UM=20.0 leaves ~15um.
 
 # Per-device body-tie tap (body_ties()) and PMOS well-tie rectangle sizing.
 # CONTACT_SIZE_UM/ENCLOSURE_MARGIN_UM/WELL_ENCLOSURE_MARGIN_UM below mirror
@@ -149,23 +155,28 @@ TAP_TOP_OFFSET_UM = 0.6  # tap center, above the device's own bbox.y1
 WELL_TIE_MARGIN_UM = 1.2  # PMOS per-device Nwell-tie rectangle margin --
 # same value/rationale as LVPWELL_MARGIN_UM above (both must clear the tap
 # offset and stay under half of CHANNEL_UM / away from nwell.space.1).
-GUARD_RING_MARGIN_UM = 5.5  # PCOMP guard ring offset -- genuinely *outside*
+GUARD_RING_MARGIN_UM = 6.5  # PCOMP guard ring offset -- genuinely *outside*
 # DNWELL_MARGIN_UM=4.0 so the ring sits around the DNWELL_DRV marker (DRM
 # 7.2's own intent: a P+ ring in the substrate surrounding the deep-nwell,
-# not inside it) with a real, non-touching 0.5um gap from DNWELL_DRV's own
-# edge -- `klt components`/`check_gate_driver_core.py`'s `dnwell_partition`
-# check groups any Comp shape *touching* a DNWELL region into that DNWELL's
-# own component (the same mechanism the check itself uses to assert 3.3V/
-# 5V/6V separation), so a ring that merely abutted DNWELL_DRV would pull
-# every one of its 4 strokes into that count -- confirmed empirically (a
-# margin of 4.5, one edge touching, inflated `active_regions_in_dnwell` by
-# the ring's own 4 raw rectangles on top of the expected per-tap adjustment
-# below). Also far enough from every per-device body_ties() tap (offset only
+# not inside it), and by at least 2.5um more: DF.18 (DRM 7.5) wants 2.5um
+# between DNWELL and PCOMP outside Nwell/DNWELL, so this must stay >=
+# DNWELL_MARGIN_UM + 2.5. At 5.5 the ring's inner edge was 1.5um from
+# DNWELL_DRV and the PDK's own runset flagged its west, south and east
+# strokes (issue #1204) -- a non-touching ring is necessary for DF.18 but
+# not sufficient. `klt components`/`check_gate_driver_core.py`'s
+# `dnwell_partition` check groups any Comp shape *touching* a DNWELL region
+# into that DNWELL's own component (the same mechanism the check itself uses
+# to assert 3.3V/5V/6V separation), so a ring that merely abutted
+# DNWELL_DRV would pull every one of its 4 strokes into that count --
+# confirmed empirically (a margin of 4.5, one edge touching, inflated
+# `active_regions_in_dnwell` by the ring's own 4 raw rectangles on top of
+# the expected per-tap adjustment below). Also far enough from every
+# per-device body_ties() tap (offset only
 # TAP_LEFT_OFFSET_UM/TAP_TOP_OFFSET_UM=0.6um past a device's own bbox) to
 # clear comp.space.1 (0.28um) between the ring's Comp and a tap's own Comp --
 # worst case (a device that itself defines the group bbox edge) leaves
-# (5.5 - GUARD_RING_WIDTH_UM) - (TAP_LEFT_OFFSET_UM + TAP_COMP_UM/2)
-# = 4.5 - 0.81 = 3.69um clearance, comfortably over 0.28um. The ring's own
+# (6.5 - GUARD_RING_WIDTH_UM) - (TAP_LEFT_OFFSET_UM + TAP_COMP_UM/2)
+# = 5.5 - 0.81 = 4.69um clearance, comfortably over 0.28um. The ring's own
 # Metal1-layer neighbours (the jumper band, gate-route channels) never
 # interact with it at all since it draws bare Comp only -- see guard_ring().
 GUARD_RING_WIDTH_UM = 1.0  # PCOMP guard ring stroke width
@@ -1489,10 +1500,15 @@ class Interconnect:
           strokes and strapped on Metal1 to the 3.3 V group's own ground rail,
           which is this block's substrate reference (the 3.3 V devices sit
           directly on native substrate, outside every DNWELL);
-        * placed ``GUARD_RING_MARGIN_UM`` outside the 5 V/6 V group's bbox,
-          which clears ``DF.18`` (min. DNWELL space to PCOMP outside Nwell and
-          DNWELL, 2.5 um) against the ``DNWELL_MARGIN_UM``-sized DNWELL_DRV
-          marker with margin to spare.
+        * placed ``GUARD_RING_MARGIN_UM`` outside the 5 V/6 V group's bbox.
+          ``DF.18`` (min. DNWELL space to PCOMP outside Nwell and DNWELL,
+          2.5 um) is what fixes that offset against the
+          ``DNWELL_MARGIN_UM``-sized DNWELL_DRV marker: the ring's inner edge
+          is ``GUARD_RING_MARGIN_UM - DNWELL_MARGIN_UM`` from the DNWELL
+          edge, which must be at least 2.5 um, so the offset must be at least
+          ``DNWELL_MARGIN_UM + 2.5``. At 5.5 it was 1.5 um and the PDK's own
+          runset flagged the west, south and east strokes (issue #1204); the
+          curated deck neither checks ``DF.18`` nor lists it as unmodeled.
 
         The **east and west strokes carry no contacts**, and that is the
         "closed ring has to be cut for every signal crossing the domain
