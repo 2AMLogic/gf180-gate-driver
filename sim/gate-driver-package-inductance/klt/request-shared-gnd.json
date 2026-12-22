@@ -1,0 +1,409 @@
+{
+  "netlist": "body-shared-gnd.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "res_ff",
+          "bjt_ff",
+          "diode_ff",
+          "moscap_ff",
+          "mimcap_ff"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "res_ss",
+          "bjt_ss",
+          "diode_ss",
+          "moscap_ss",
+          "mimcap_ss"
+        ]
+      },
+      {
+        "name": "fs",
+        "sections": [
+          "fs",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      -40.0,
+      27.0,
+      125.0
+    ],
+    "supply_v": {
+      "vsup_logic": [
+        2.97,
+        3.3,
+        3.63
+      ],
+      "vsup_drv": [
+        4.5,
+        5.0,
+        5.5
+      ]
+    },
+    "params": {
+      "lpkg": [
+        0.0,
+        1e-09,
+        2e-09,
+        5e-09
+      ],
+      "rpkg": [
+        0.0,
+        0.05,
+        0.1,
+        0.25
+      ]
+    }
+  },
+  "batch": {
+    "runner_version_check": "warn",
+    "capacity_wait_s": 1800
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "0.1n 700n"
+  },
+  "measurements": [
+    {
+      "name": "trise_s",
+      "unit": "s",
+      "spec_row": "rise_fall_time",
+      "spice": ".meas tran trise_s TRIG v(vout_n) VAL=0.1 RISE=1 TARG v(vout_n) VAL=0.9 RISE=1"
+    },
+    {
+      "name": "tfall_s",
+      "unit": "s",
+      "spec_row": "rise_fall_time",
+      "spice": ".meas tran tfall_s TRIG v(vout_n) VAL=0.9 FALL=1 TARG v(vout_n) VAL=0.1 FALL=1"
+    },
+    {
+      "name": "tpdlh_s",
+      "unit": "s",
+      "spec_row": "propagation_delay",
+      "spice": ".meas tran tpdlh_s TRIG v(vin_n) VAL=0.5 RISE=1 TARG v(vout_n) VAL=0.5 RISE=1"
+    },
+    {
+      "name": "tpdhl_s",
+      "unit": "s",
+      "spec_row": "propagation_delay",
+      "spice": ".meas tran tpdhl_s TRIG v(vin_n) VAL=0.5 FALL=1 TARG v(vout_n) VAL=0.5 FALL=1"
+    },
+    {
+      "name": "ipeak_source_a",
+      "unit": "A",
+      "spec_row": "peak_source_current",
+      "expr": "vecmax(i(vimeas))"
+    },
+    {
+      "name": "ipeak_sink_a",
+      "unit": "A",
+      "spec_row": "peak_sink_current",
+      "expr": "-vecmin(i(vimeas))"
+    },
+    {
+      "name": "rail_die_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(VDD_DRV)-v(GND_DRV))"
+    },
+    {
+      "name": "rail_die_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(VDD_DRV)-v(GND_DRV))"
+    },
+    {
+      "name": "rail_below_3v3_s",
+      "unit": "s",
+      "expr": "mean(((v(VDD_DRV)-v(GND_DRV)) lt 3.3)[0,length(time)-2] * (time[1,length(time)-1] - time[0,length(time)-2]))*(length(time)-1)"
+    },
+    {
+      "name": "gnd_drv_bounce_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(GND_DRV))"
+    },
+    {
+      "name": "gnd_drv_bounce_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(GND_DRV))"
+    },
+    {
+      "name": "gnd_logic_bounce_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(GND_LOGIC))"
+    },
+    {
+      "name": "gnd_logic_bounce_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(GND_LOGIC))"
+    },
+    {
+      "name": "indrv_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(IN_DRV)-v(GND_DRV))",
+      "limits": {
+        "max": 6.0
+      }
+    },
+    {
+      "name": "indrv_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(IN_DRV)-v(GND_DRV))"
+    },
+    {
+      "name": "n1_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(x2.n1)-v(GND_DRV))",
+      "limits": {
+        "max": 6.0
+      }
+    },
+    {
+      "name": "n1_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(x2.n1)-v(GND_DRV))"
+    },
+    {
+      "name": "n2_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(x2.n2)-v(GND_DRV))",
+      "limits": {
+        "max": 6.0
+      }
+    },
+    {
+      "name": "n2_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(x2.n2)-v(GND_DRV))"
+    },
+    {
+      "name": "n3_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(x2.n3)-v(GND_DRV))",
+      "limits": {
+        "max": 6.0
+      }
+    },
+    {
+      "name": "n3_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(x2.n3)-v(GND_DRV))"
+    },
+    {
+      "name": "n4_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(x2.n4)-v(GND_DRV))",
+      "limits": {
+        "max": 6.0
+      }
+    },
+    {
+      "name": "n4_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(x2.n4)-v(GND_DRV))"
+    },
+    {
+      "name": "n5_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(x2.n5)-v(GND_DRV))",
+      "limits": {
+        "max": 6.0
+      }
+    },
+    {
+      "name": "n5_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(x2.n5)-v(GND_DRV))"
+    },
+    {
+      "name": "thinox_q1_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(IN)-v(x1.inb)))"
+    },
+    {
+      "name": "thinox_q2_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(IN)-v(GND_LOGIC)))"
+    },
+    {
+      "name": "thinox_q3_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(IN)-v(VDD_LOGIC)))"
+    },
+    {
+      "name": "thinox_q4_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(IN)-v(x1.na)))"
+    },
+    {
+      "name": "thinox_q5_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(x1.inb)-v(x1.nb)))"
+    },
+    {
+      "name": "thinox_q6_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(x1.inb)-v(GND_LOGIC)))"
+    },
+    {
+      "name": "thinox_worst_v",
+      "unit": "V",
+      "expr": "max(max(max(max(max(thinox_q1_v,thinox_q2_v),thinox_q3_v),thinox_q4_v),thinox_q5_v),thinox_q6_v)",
+      "limits": {
+        "max": 3.63
+      }
+    },
+    {
+      "name": "inb_above_rail_v",
+      "unit": "V",
+      "expr": "vecmax(v(x1.inb)-v(VDD_LOGIC))",
+      "limits": {
+        "max": 0.04
+      }
+    },
+    {
+      "name": "inb_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(x1.inb)-v(GND_LOGIC))"
+    },
+    {
+      "name": "xccomp_dev1_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(x1.ncb)-v(x1.nccomp1)))"
+    },
+    {
+      "name": "xccomp_dev2_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(x1.nccomp1)-v(x1.nccomp2)))"
+    },
+    {
+      "name": "xccomp_dev3_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(x1.nccomp2)-v(x1.nccomp3)))"
+    },
+    {
+      "name": "xccomp_dev4_v",
+      "unit": "V",
+      "expr": "vecmax(abs(v(x1.nccomp3)-v(IN_DRV)))"
+    },
+    {
+      "name": "xccomp_dev_max",
+      "unit": "V",
+      "expr": "max(max(max(xccomp_dev1_v,xccomp_dev2_v),xccomp_dev3_v),xccomp_dev4_v)",
+      "limits": {
+        "max": 6.0
+      }
+    },
+    {
+      "name": "out_above_rail_v",
+      "unit": "V",
+      "expr": "vecmax(v(OUT)-v(VDD_DRV))"
+    },
+    {
+      "name": "out_below_rail_v",
+      "unit": "V",
+      "expr": "vecmax(v(GND_DRV)-v(OUT))"
+    },
+    {
+      "name": "out_above_rail_s",
+      "unit": "s",
+      "expr": "mean(((v(OUT)-v(VDD_DRV)) gt 0.05)[0,length(time)-2] * (time[1,length(time)-1] - time[0,length(time)-2]))*(length(time)-1)"
+    },
+    {
+      "name": "out_below_rail_s",
+      "unit": "s",
+      "expr": "mean(((v(GND_DRV)-v(OUT)) gt 0.05)[0,length(time)-2] * (time[1,length(time)-1] - time[0,length(time)-2]))*(length(time)-1)"
+    },
+    {
+      "name": "out_brd_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(brd_out))"
+    },
+    {
+      "name": "out_brd_min_v",
+      "unit": "V",
+      "expr": "vecmin(v(brd_out))"
+    },
+    {
+      "name": "lockout_max_v",
+      "unit": "V",
+      "expr": "vecmax(v(x3.lockout)-v(GND_DRV))"
+    },
+    {
+      "name": "lockout_pre_edge_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_pre_edge_v FIND v(x3.lockout) AT=15n"
+    },
+    {
+      "name": "lockout_at_in_high",
+      "unit": "V",
+      "spice": ".meas tran lockout_at_in_high FIND v(x3.lockout) AT=200n"
+    },
+    {
+      "name": "out_die_rises",
+      "unit": "count",
+      "expr": "mean((((v(OUT)-v(GND_DRV)) gt v(thref))[1,length(time)-1] - ((v(OUT)-v(GND_DRV)) gt v(thref))[0,length(time)-2]) gt 0.5)*(length(time)-1)"
+    },
+    {
+      "name": "out_die_falls",
+      "unit": "count",
+      "expr": "mean((((v(OUT)-v(GND_DRV)) gt v(thref))[1,length(time)-1] - ((v(OUT)-v(GND_DRV)) gt v(thref))[0,length(time)-2]) lt -0.5)*(length(time)-1)"
+    },
+    {
+      "name": "out_brd_rises",
+      "unit": "count",
+      "expr": "mean(((v(brd_out) gt v(thref))[1,length(time)-1] - (v(brd_out) gt v(thref))[0,length(time)-2]) gt 0.5)*(length(time)-1)"
+    },
+    {
+      "name": "out_brd_falls",
+      "unit": "count",
+      "expr": "mean(((v(brd_out) gt v(thref))[1,length(time)-1] - (v(brd_out) gt v(thref))[0,length(time)-2]) lt -0.5)*(length(time)-1)"
+    }
+  ],
+  "options": {
+    "timeout_s": 3000,
+    "keep_artifacts": false,
+    "ngspice_init": [
+      "set measureprec=10",
+      "set numdgt=10"
+    ]
+  }
+}
