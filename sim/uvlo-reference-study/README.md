@@ -36,8 +36,9 @@ process/temperature dependence").
 | `klt/request-bandgap-pdk-r-trip-mc0.json` | #555 determinism-control request (`mismatch_scale: 0`). |
 | `klt/request-bandgap-pdk-r-bigpair-trip.json`, `klt/request-bandgap-pdk-r-bigpair-trip-mc0.json`, `klt/body-bandgap-pdk-r-bigpair-trip.spice` | #1183 trip request, determinism control and body. The #555 requests and body; only the `netlist` key and the DUT `.include` differ. |
 | `klt/campaign-bandgap-pdk-r-bigpair.json` | #1183 `klt yield-campaign` spec. The #555 campaign spec; only the `netlist` key differs (same draws, seeds, limits and negative control). |
-| `klt/gen_startup_requests.py` | Generates 23 requests using `sim/harness/klt_uvlo.py`: twelve #556 startup cases, four earlier trip requests, the #1201 slow-ramp grid, two #1183 enlarged-pair trip requests, the #1214 device-budget and mirror diagnostics, and two #1202 response requests. The trip and response cases use the same builders as sign-off. The response cases append the study measurements. It also renders five of the bodies above — `body-trip.spice`, `body-bandgap-pdk-r-trip.spice`, `body-bandgap-pdk-r-trip-slow.spice`, `body-bandgap-pdk-r-bigpair-trip.spice` and `body-bandgap-pdk-r-response.spice` — from the #457 pair's shared text, each under its own header with the one documented card substituted; the #457 pair's two decks are the hand-kept sources. `sim/test_gen_requests.py` checks all 23 requests and those bodies byte-for-byte. |
-| `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). |
+| `klt/gen_startup_requests.py` | Generates 37 requests using `sim/harness/klt_uvlo.py`: twelve #556 startup cases, four earlier trip requests, the #1201 slow-ramp grid, two #1183 enlarged-pair trip requests, the #1214 device-budget and mirror diagnostics, two #1202 response requests, and the twelve startup and two trip requests for the #1234 1k-flavour candidate. The trip and response cases use the same builders as sign-off. The response cases append the study measurements. It also renders five of the bodies above — `body-trip.spice`, `body-bandgap-pdk-r-trip.spice`, `body-bandgap-pdk-r-trip-slow.spice`, `body-bandgap-pdk-r-bigpair-trip.spice` and `body-bandgap-pdk-r-response.spice` — from the #457 pair's shared text, each under its own header with the one documented card substituted, and the twelve `body-startup-*.spice` bodies below from the #457 trip body's boundary cards (its `.options`, the includes, the load and the ground tie), each under its own header with its supply card in place of the triangle and the negative control's DUT `.include` swapped for the MKICK-deleted copy; the #457 pair's two decks are the hand-kept sources. `sim/test_gen_requests.py` checks all 37 requests and those bodies byte-for-byte. |
+| `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). The bodies are rendered by `klt/gen_startup_requests.py` from the #457 trip body's boundary cards, so the twelve stimuli share the trip envelope's load and simulator option; each keeps its own header and supply card. |
+| `klt/body-bandgap-pdk-r-1k-trip*.spice`, `klt/body-startup-pdk-r-1k-*.spice` | `gen_startup_requests.py` derives the two 1k trips from the rendered PDK-resistor trip decks and the twelve 1k startup cases from their gate-3 decks. Each adds a provenance header and swaps the DUT include. The negative control uses the MKICK-deleted 1k DUT. |
 | `klt/design.ngspice` | DR-0018 PDK globals, shared unchanged by all four studies. |
 | `envelopes/20261106-453297f-klt-sim-uvlo-stacked-ref-trip.json` | #412 committed `klt sim` report (batch backend, 3 shards). |
 | `envelopes/20261114-38154c7-klt-sim-uvlo-bandgap-ref-trip.json` | #457 committed `klt sim` report (batch backend, 3 shards). |
@@ -558,6 +559,35 @@ recorded. Each figure was re-derived from the committed envelopes:
    both flavours and the two figures above; it is corrected in the same
    change.
 
+## Study-3 correction (2026-12-22, issue #1290)
+
+One figure in the gate-1 bullets below disagrees with the envelope it
+describes. No verdict moves (gate 2 satisfied, gate 1 not satisfied), no
+envelope, request or ratified bound changes, and the bullets stand as
+recorded. The count was taken directly from the committed Monte Carlo
+envelope `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json`:
+
+```bash
+jq '[.corners[] | select(.process=="ss" and .temperature_c==-40)
+     | .measurements[] | select(.name=="rising_trip_v") | .value]
+  | {n: length, over: (map(select(.>4.5)) | length)}' \
+  envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json
+# {"n": 1000, "over": 253}
+```
+
+1. **At `ss/-40C`, 253 of 1,000 rising trips fall above the 4.50 V low-line
+   floor: 25.3 %, about a quarter, not "roughly a third".** The second
+   gate-1 bullet's fraction matches what a normal curve gives for that
+   corner — the floor sits 0.48 sigma above its mean (4.245 V, sigma
+   0.534 V), which leaves 31.7 % of a normal draw above it — but the draw
+   is not normal: its median is 4.126 V, 0.12 V under its mean, consistent
+   with the rail-clipped, nonlinear trip-versus-offset characteristic the
+   last gate-1 bullet records. The count is the figure to quote, and its
+   denominator is the whole draw: that corner's `rising_trip_v`
+   `by_corner` entry is `n: 1000, errored: 0, inconclusive: 0`, with no
+   null value. Decision record 0025's Decision section repeated "roughly a
+   third"; it is corrected in the same change.
+
 ## Variant (gate 2 setup)
 
 `uvlo_bandgap_ref_pdk_r.spice`: the #457 netlist with the seven ideal `R`
@@ -728,6 +758,13 @@ mean + 3 sigma is 5.879 V at `ss/125C`; the 5.848 V at `ss/-40C` the second
 bullet quotes is the cold corner's own entry. See [Study-3
 correction](#study-3-correction-2026-12-22-issue-1263). The table and
 bullets stand as recorded.
+
+**Lockout-fraction correction (2026-12-22, issue #1290).** The "roughly a
+third" in the second bullet matches a normal-curve reading, not the count;
+the envelope holds 253 of 1,000 rising trips above 4.50 V at `ss/-40C`
+(25.3 %), about a quarter. See [Study-3
+correction](#study-3-correction-2026-12-22-issue-1290). The bullets stand
+as recorded.
 
 ### Controls (both recorded)
 

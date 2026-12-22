@@ -54,6 +54,13 @@ corner's own bound; and `pfet_06v0` carries current-factor mismatch
 (`par_k = 0.00517`). No bound or verdict changes. [Study-3
 correction](../../sim/uvlo-reference-study/README.md#study-3-correction-2026-12-22-issue-1263).
 
+**Pre-ratification correction (2026-12-22, #1290).** One statement in
+Decision below is restated against the committed study-3 Monte Carlo
+envelope, which gives a direct count: at `ss/-40C`, 253 of 1,000 rising
+trips fall above the 4.50 V low-line floor (25.3 %), about a quarter of
+units, not "roughly a third". No bound or verdict changes. [Study-3
+correction](../../sim/uvlo-reference-study/README.md#study-3-correction-2026-12-22-issue-1290).
+
 ## Context
 
 DR-0024's Consequences section says: "The next UVLO work is a
@@ -114,7 +121,7 @@ gate-2 nominals to ten digits):
   (`ss/125C`, mean 4.168 + 3 x 0.570)** — 1.379 V past the 4.50 V floor. At
   `ss/-40C`, the corner with the highest mean, the same bound is 5.848 V
   (mean 4.245 + 3 x 0.534), 1.35 V past the floor; even at mean + 1 sigma
-  (4.779 V) that corner exceeds the floor, i.e. roughly a third of units
+  (4.779 V) that corner exceeds the floor, i.e. 253 of 1,000 units (25.3 %)
   there stay locked out at the legitimate low-line rail: 0018 Finding 2's
   failure mode, resurrected by mismatch. Sample extremes 1.477-5.999 V;
   the 6 V ramp ceiling clips the worst draws (30 nominal / 2,019 control
