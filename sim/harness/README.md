@@ -512,10 +512,10 @@ so a dirty tree is worded the same at every recorded-run entry point.
 
 ### The device-runner driver: `campaign.run_device_main`
 
-The `sim/device-*` / `sim/low-side-power-switch` / `sim/uvlo-trip-verification`
-experiments sweep DC tables and interpolate, so they compose their own decks
-instead of going through `runner.compose_deck` (each script's module docstring
-says why). What they share is not the deck half but the *run* half, and
+The `sim/device-*` / `sim/low-side-power-switch` experiments sweep DC tables
+and interpolate, so they compose their own decks instead of going through
+`runner.compose_deck` (each script's module docstring says why). What they
+share is not the deck half but the *run* half, and
 `campaign.run_device_main` is it -- the device-family counterpart of
 `run_mismatch_main` above (issue #450):
 
@@ -545,7 +545,7 @@ pair, freezing `deck` as the record's netlist snapshot, and
 
 What stays in a device script: the deck, what a grid point runs and extracts
 (`run_point`), and the record's own narrative (`build_record_body`) and
-closing summary (`summarize`). Three optional keywords cover the rest of the
+closing summary (`summarize`). Two optional keywords cover the rest of the
 spread:
 
 - `corner_key` -- the corner's name, used as both the `results` key and the
@@ -554,20 +554,17 @@ spread:
   `corners.Corner` objects (it needs the full per-device-family section
   bundle) and passes `lambda c: c.name`.
 - `progress_detail` -- the text after `<corner-id>: ` on a progress line;
-  the default is the bare `ok` two of the three runners print.
-- `deck_bytes` -- what `deck` held when the runner read it *before* its first
-  corner. By default the snapshot is a copy of `deck` taken once the grid is
-  over; a runner that renders its decks from one early read of `deck` passes
-  those bytes, so the snapshot is the file every deck was rendered from
-  rather than whatever an edit left at the path later (issue #983). Only
-  `deck`'s basename reaches the log headers either way.
+  the default is the bare `ok` both runners print.
 
 A runner whose grid point is *several* ngspice runs concatenates their logs
-inside its own `run_point` rather than teaching the driver about it --
-`run_uvlo_trip.py` files its hysteresis and response-time decks as one corner
-log that way, and is the one runner that passes `deck_bytes`: its `main()`
-reads `design/netlist/uvlo.spice` once, renders both deck bodies from that
-copy, and hands the same bytes to the driver for the snapshot.
+inside its own `run_point` rather than teaching the driver about it. The
+standalone UVLO trip runner (`sim/uvlo-trip-verification/run_uvlo_trip.py`,
+retired by issue #1284 in favour of the `klt sim` requests in that
+directory's `klt/`) filed its hysteresis and response-time decks as one
+corner log that way, which is the shape of the committed logs under
+`sim/uvlo-trip-verification/corners/20260826-013053-6299c36/`. The
+`deck_bytes` keyword that runner alone passed went with it: the snapshot is
+a copy of `deck` taken once the grid is over.
 
 **A dirty input tree is disclosed by every recorded run.** Before
 #450 only `run_low_side_power_switch.py` printed the "record will not be
@@ -605,23 +602,22 @@ and a change to either one surfaces the graded evidence that must be re-run.
 ## The UVLO grading limits: `harness/uvlo_limits.py`
 
 Three constants -- the ratified falling-trip and rising-trip corner ranges and
-the maximum response time of decision record 0001 Decisions 4-5 -- that two
-execution paths grade `design/uvlo.sch` against: the standalone runner
-`uvlo-trip-verification/run_uvlo_trip.py` (its per-corner verdicts, and the
-target paragraph it renders into each record) and the `klt sim` generator
+the maximum response time of decision record 0001 Decisions 4-5 -- that the
+`klt sim` requests grade `design/uvlo.sch` against: the sign-off generator
 `uvlo-trip-verification/klt/gen_requests.py` (the graded `limits` of the item-5
 trip and response requests, built by `harness/klt_uvlo.py`'s `trip()` and
-`response()`, which the reference study's generator calls over its candidates'
-bodies too). Until issue #727 each carried its own literals and
-agreed only because a request-generator test compared them
-(`sim/test_gen_requests_uvlo.py` today). Constants only, with no imports, so
-the generator stays importable on the PDK-free CI runner; each range is a
-`(low, high)` tuple the runner unpacks into `script_helpers.range_verdict`,
-and the generator derives klt's `{"min", "max"}` dicts from it. **Editing a
+`response()`) and the reference study's generator, which calls the same
+builders over its candidates' bodies. Until issue #1284 a second execution
+path graded against them too: the standalone runner
+`uvlo-trip-verification/run_uvlo_trip.py`, which produced record
+`20260826-013053-6299c36` and has since been retired in favour of the
+requests. Constants only, with no imports, so the generators stay importable
+on the PDK-free CI runner; each range is a `(low, high)` tuple, and the
+shared builder derives klt's `{"min", "max"}` dicts from it. **Editing a
 value here now fails `sim/test_gen_requests.py` and
-`sim/test_gen_requests_uvlo.py`** -- the committed requests and the newest
-record move with it -- which is the point: an amendment to DR-0001 is one
-edit, and it surfaces the graded evidence that must be re-run.
+`sim/test_gen_requests_uvlo.py`** -- the committed requests move with it --
+which is the point: an amendment to DR-0001 is one edit, and it surfaces the
+graded evidence that must be re-run.
 
 ## smoke-mv-inverter
 

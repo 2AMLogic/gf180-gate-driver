@@ -28,7 +28,7 @@ harness and evidence formats valid.
 
 | requirement | artifact | sha256 |
 |---|---|---|
-| README: what the block is, spec table, reproduction | `README.md` | `sha256:1d25403375a95a7753077058e24e0ea2b5f2f29a759298861ea26b6e96796435` |
+| README: what the block is, spec table, reproduction | `README.md` | `sha256:3bd6d773852fbd6db872dcee4e3f876f2016b0e306a60b3cdc47ac0186136291` |
 | License (Apache-2.0) | `LICENSE` | `sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
 | Authoritative spec (source of the README's table) | `spec/gate-driver.md` | `sha256:fdc793507cb5d283b2a17b5519570a450016ed65af6b687851ebfaa44e84410c` |
 | CI (lint + evidence-record checks, harness self-test, signoff freshness) | `.github/workflows/ci.yml` | canonical YAML of `jobs.signoff` only (`sha256-canonical-yaml-v1`, `select: "jobs.signoff"`; no raw byte pin since issue #511 — comments and edits outside the signoff job are not drift, see the #511 re-audit below) |
@@ -39,8 +39,8 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:cf8e793dc7638c51c71252e7b7704464e2bf66f0ef07a6b91b1f59807a3efefc` |
-| `sim/harness/README.md` | `sha256:af452241a80e6ace6ac3f060750311a2b8a7685c1525b5370396b265f235ea0b` |
+| `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
+| `sim/harness/README.md` | `sha256:ae2872198840bdc6eee8f8efbd6138ef42f5a4464714c3a499ae20b54d480249` |
 | `layout/README.md` | `sha256:b03184a52d8e596216b460ca38fdac26410eeccda1c9423bd0ad97a759538752` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
@@ -2401,3 +2401,69 @@ its inventory. The merged `ci.yml` edit (#1303, the 3.9-floor step in the
 `test` job) lies outside `jobs.signoff`: its canonical pin is unchanged, and
 only the envelope's informational raw-bytes digest of that file moves with
 the re-attestation. The other listed files are unchanged.
+
+## Re-audit for issue #1284 (2026-12-22)
+
+At the issue-#1284 branch head (on top of `origin/main` at `3f37bb06`),
+three listed files changed and were re-read against the findings above;
+their refreshed rows are in the tables:
+
+- `README.md` (**read** the diff): step 6 of the reproduction list no longer
+  names a UVLO trip script among the dedicated campaigns. It lists
+  `sim/device-mv-fet`, `sim/low-side-power-switch` and the `*-mismatch`
+  campaigns, and one added sentence says the standalone UVLO trip and
+  response rows are reproduced as `klt sim` requests from
+  `sim/uvlo-trip-verification/klt/`. The what-the-block-is paragraphs, the
+  spec table and every other reproduction step are untouched, and the three
+  links of step 6 (`sim/README.md`, `sim/harness/README.md`,
+  `verification/signoff/testbenches.inventory.md`) resolve as before.
+- `sim/README.md` (**read** the diff): the `uvlo-trip-verification` row of
+  the facet table now gives the `klt sim` route (the trip and response
+  requests, the two rail requests, the generator that renders them, and a
+  link to that directory's README for the command lines) in place of the
+  dedicated script, says which record the retired runner produced and that
+  reproducing it means checking out the commit that made it, and keeps the
+  note that `run_corners.py` runs only a discovery subset. The PDK
+  resolution paragraph adds this facet's trip and response requests to the
+  ones that resolve the PDK through `klt`'s own search. The table still has
+  nineteen rows, and no other row, command or link target moved.
+- `sim/harness/README.md` (**read** the diff): the device-runner section
+  names two families (`sim/device-*`, `sim/low-side-power-switch`) where it
+  named three, lists two optional keywords of `campaign.run_device_main`
+  where it listed three (`deck_bytes` is removed from the driver, and from
+  `report.write_device_netlist_snapshot`, having had no caller but the
+  retired runner), and describes the retired runner's two-deck corner log in
+  the past tense beside the committed logs it explains. The UVLO
+  grading-limits section says the `klt sim` generators are what grade
+  against `harness/uvlo_limits.py` and that the standalone runner was a
+  second path until this issue.
+
+The change behind all three is the retirement of the standalone UVLO trip
+runner (`run_uvlo_trip.py` under `sim/uvlo-trip-verification/`), approved by
+operator ruling on issue #1284: the script is deleted and the `klt sim`
+requests under that experiment's `klt/` are the one way to reproduce the
+UVLO trip and response rows. That is a change to how a result is
+reproduced, so the reproduction finding was re-checked rather than assumed:
+every path the new text names exists (the four `request-*.json`, the
+generator `klt/gen_requests.py` and the `klt/` README beside them, record
+`20260826-013053-6299c36` and its `corners/` directory), the new link in the
+facet table resolves, and the README it points at carries the full command
+lines. The route is not a like-for-like replacement, and the item-9
+inventory (`verification/signoff/testbenches.inventory.md`, re-audited for
+the same issue) says how it differs. The harness record, its corner logs and
+its netlist snapshot are untouched, and the append-only check
+(`python3 sim/check_records.py --require-append-only`) exits 0 against the
+merge base. No bound, spec limit or grading limit moved; `spec/` is
+untouched, and no simulation was run.
+
+The `README.md` row in the artifact table above moves from `1d254033...` to
+`3bd6d773...`. In the reproduction table the `sim/README.md` row moves from
+`cf8e793d...` to `db6808aa...` and the `sim/harness/README.md` row from
+`af452241...` to `ae287219...`. Each matches `sha256sum` at this head. The
+envelope's member rows were re-attested with the CI-pinned klt (`33df0b12`)
+over the staged tree, the attestation running the three checks declared in
+its inventory. This branch does not touch `ci.yml`. An edit merged since the
+#1266 re-audit (#1308, to the 3.9-floor step in the `test` job) lies outside
+`jobs.signoff`: the canonical pin is unchanged, and only the envelope's
+informational raw-bytes digest of that file moves with the re-attestation.
+The other listed files are unchanged.

@@ -833,23 +833,14 @@ def write_corner_log(
     return path
 
 
-def write_device_netlist_snapshot(
-    snapshot_dir: Path, record: str, deck: Path, deck_bytes: bytes | None = None
-) -> Path:
+def write_device_netlist_snapshot(snapshot_dir: Path, record: str, deck: Path) -> Path:
     """Freeze ``deck`` as ``netlist-snapshots/<record-id>.spice``.
 
     A device testbench is a single self-contained file with no separate DUT to
     fold in, so unlike :func:`write_netlist_snapshot` this is a verbatim copy.
-    ``deck_bytes`` is that copy when the caller read ``deck`` before its grid
-    ran (issue #983): the snapshot is then the file every deck was rendered
-    from, not whatever the path holds once the grid is over. ``None`` copies
-    the file as it stands now.
     """
     snapshot_dir.mkdir(parents=True, exist_ok=True)
     path = snapshot_dir / f"{record}.spice"
     _refuse_if_exists(path, f"{path} already exists; append-only evidence is never rewritten")
-    if deck_bytes is None:
-        shutil.copyfile(deck, path)
-    else:
-        path.write_bytes(deck_bytes)
+    shutil.copyfile(deck, path)
     return path
