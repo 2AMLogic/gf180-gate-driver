@@ -13,6 +13,18 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-21
 
+- **PR #1211**: feat(layout): record and triage the PDK-native DRC runset
+- **PR #1229**: docs(sim): link post-layout klt README generator rows to the builder
+- **PR #1251**: test(sim): reuse the empty-output refusal assertion for oxide-safety bound tests
+- **PR #1221**: feat(sim): measure the UVLO trip mismatch budget per device
+- **PR #1247**: test(sim): share the JSON number parser across request comparisons
+- **PR #1237**: docs: restate three stale README statements from committed evidence
+- **Issue #1189** (closed): Triage the PDK-native DRC runset's findings on the committed layout, medium-voltage rules first
+- **Issue #1203** (closed): Point the post-layout klt README generator rows at the builder instead of restating it
+- **Issue #1241** (closed): Reuse the empty-output assertion for oxide-safety bound refusals
+- **Issue #1214** (closed): Attribute the UVLO reference candidate's trip sigma to its devices
+- **Issue #1239** (closed): Reuse the JSON number parser across request comparison tests
+- **Issue #1226** (closed): Correct three README statements that committed post-layout and layout evidence has superseded
 - **PR #1223**: feat(sim): measure drive-rail current while the UVLO clamp is asserted
 - **PR #1240**: feat(signoff): declare input and oxide gap rows for item 5
 - **PR #1216**: docs: trim the UVLO trip and startup request generator docstrings
