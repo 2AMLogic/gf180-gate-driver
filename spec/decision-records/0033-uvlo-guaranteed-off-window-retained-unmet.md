@@ -83,10 +83,11 @@ point below 3.3 V; `VDD_LOGIC` other than 3.30 V at 3.20 V.
    universal claim. The deviation: at `ff_125c` the block is released at
    3.20 V and, on a rising rail, from 2.506 V. It stays open until a netlist
    passes the check under "What closes it". It is not a bounded exception.
-3. **Superseded.** On ratification each statement below is replaced by "not
-   met: open deviation, see decision record 0033". The 2.00 V evidence
-   itself stands, lockout at that one voltage at all fifteen points. What is
-   withdrawn is the step from one voltage to a window.
+3. **Superseded.** On ratification the confirmation in each statement below
+   is replaced, for the guaranteed-off claim only, by "not met: open
+   deviation, see decision record 0033". The 2.00 V evidence itself stands,
+   lockout at that one voltage at all fifteen points. What is withdrawn is the
+   step from one voltage to a window.
 
    | Statement | Location |
    |---|---|
@@ -94,23 +95,38 @@ point below 3.3 V; `VDD_LOGIC` other than 3.30 V at 3.20 V.
    | "**Guaranteed-off** (`VDD_DRV` < 3.3 V forces lockout at every corner) is **confirmed**, with margin (verified down to 2.0 V)" | decision record 0018, Decision |
    | "the guaranteed-off claim (`VDD_DRV` < 3.3 V forces lockout, verified with margin down to 2.0 V)" is "**confirmed**" | `spec/gate-driver.md` §5, UVLO row |
 
+   The §5 row states response time and guaranteed-off in one sentence under one
+   "are both **confirmed**". The amendment splits that sentence, so that the
+   response-time confirmation (record 0018 Finding 4) is not withdrawn:
+   "Response time (< 240 ns at every corner, target < 500 ns) is
+   **confirmed**. The guaranteed-off claim (`VDD_DRV` < 3.3 V forces lockout)
+   is **not met**: open deviation, see decision record 0033."
+
 **Guidance for a board designer on a falling drive rail.** With `IN` high,
-assume `OUT` is forced low only once `VDD_DRV` has fallen to 2.00 V, the one
-voltage measured; that holds at every process × temperature point. Between
-2.00 V and 3.3 V
-the driver is not guaranteed to hold the switch off: at `ff_125c` it follows
-`IN` from 2.506 V on a rising rail, and the standalone table puts five more
-corners' assert points below 3.3 V. Once the rail falls through a corner's
-assert point the clamp engages in under 240 ns (record 0018 Finding 4,
-standalone). If the switch must be off in that band, drive `IN` low or
+the assembled driver is evidenced to force `OUT` low at a tested bias point of
+2.00 V, at every process × temperature point. That point is a fixed rail, not
+a falling one. That a rail falling to 2.00 V also ends locked out is an
+inference from the standalone falling trips, the lowest of which is 2.2307 V;
+it has not been measured in the assembled driver. Between 2.00 V and 3.3 V the
+driver is not guaranteed to hold the switch off: at `ff_125c` it follows `IN`
+from 2.506 V on a rising rail, and the standalone table puts five more corners'
+falling trips below 3.3 V. Once the rail falls through a corner's assert point
+the clamp engages in under 240 ns (record 0018 Finding 4, standalone). If the
+switch must be off below 3.3 V, do not rely on UVLO alone: drive `IN` low or
 disable it by another path. This is what today's evidence supports, not the
 requirement, and it changes if the deviation closes.
 
-**What closes it.** The adopted netlist, run on both supply histories of
+**What closes it.** The adopted netlist, assembled driver, locked out up to the
+3.3 V bound at all fifteen corners, on both supply histories: a ramp from
+2.00 V up to 3.30 V and a ramp from 5.00 V down to 3.30 V, `VDD_LOGIC` 3.30 V,
+`IN` high. In both, lockout node ≥ 1.5 V and `OUT` ≤ 0.5 V at the 3.30 V hold;
+on the rising ramp no release crossing occurs on the way. The falling ramp
+shows a falling trip of at least 3.3 V; the rising ramp shows that the block
+is not released below it. The request
 `sim/gate-driver-core-uvlo-guaranteed-off/klt/request-guaranteed-off-below-window.json`
-(3.20 V from 2.00 V and from 5.00 V, `VDD_LOGIC` 3.30 V, `IN` high) at all
-fifteen corners, locked in both: lockout node ≥ 1.5 V and `OUT` ≤ 0.5 V, the
-request's own limits.
+supplies the testbench, ramp rate and limits, but it holds at 3.20 V, so
+passing it as written does not close the deviation: its hold level has to move
+to 3.30 V and its corners to all fifteen.
 
 ## Alternatives considered
 
@@ -138,8 +154,10 @@ request's own limits.
 
 - Nothing changes while this is `proposed`. To ratify, the operator flips
   this record's Status and amends `spec/gate-driver.md` §5's UVLO row.
-  Records 0001 and 0018 are not rewritten (record 0022's precedent); that
+  Records 0001 and 0018 are not rewritten (record 0020's precedent); that
   row is where a reader learns they are superseded in part.
+- Ratify after PR #1246 lands. The 3.20 V record and the request named under
+  "What closes it" are on that PR's branch, not yet on `main`.
 - The retained 3.3 V window is an acceptance criterion for any UVLO reference
   revision, beside 0018's trip ranges and false trip. Record 0024's
   `Vbe`/`dVbe` candidate puts every corner's falling trip at 3.550–3.641 V,
