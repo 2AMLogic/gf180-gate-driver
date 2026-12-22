@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1351**: docs: correct the negative-control DUT path in the UVLO startup generator docstring
+- **PR #1349**: refactor(sim): build each UVLO candidate's requests from one deck
+- **PR #1346**: docs: describe the UVLO study generator's output families, not a file tally
+- **Issue #1350** (closed): Correct the negative-control DUT path in the UVLO startup generator docstring
+- **Issue #1347** (closed): Generate each UVLO candidate’s trip request, determinism control and mismatch campaign together
+- **Issue #1344** (closed): Remove stale output totals from the UVLO reference-study generator guide
 - **PR #1343**: docs(sim): trim history from klt_drive and klt_uvlo module docstrings
 - **PR #1338**: feat(sim): measure UVLO mirror mismatch at 6 um and 8 um
 - **Issue #1342** (closed): Trim the superseded-implementation history from the klt_drive.py and klt_uvlo.py module docstrings
