@@ -123,6 +123,14 @@ SCRIPT_INPUTS = {
 # the harness package from sim/, which every sandbox carries whole.
 SCRIPTS = tuple(SCRIPT_INPUTS)
 
+# The intermediate mirror lengths the mismatch campaign runs at (issue
+# #1317): the two the #1219 evidence brackets -- 6 um, the longest the
+# startup grid passes at, and 8 um, the first it fails. Each has its own
+# trip body over the parameterised DUT, a trip request and determinism
+# control over it, and a campaign spec that is the committed resized-mirror
+# campaign's with ``netlist`` changed.
+LMOS_CAMPAIGN_LENGTHS = (6, 8)
+
 # The circuit bodies a generator renders from its inputs, relative to sim/,
 # by generator, for the generators whose bodies are listed: the PEX body is
 # the schematic bench's body with its two includes swapped (issue #1057).

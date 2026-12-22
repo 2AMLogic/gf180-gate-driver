@@ -2981,3 +2981,419 @@ no job id for those seven, and each keeps its shard receipts
 (`batch-receipt-klt-sim-*.json`) in place of the merged `batch-receipt.json`
 the set writes at the end; the four the resume ran, and every member of
 the variant's own set, carry the merged receipt.
+
+# Study 6: mismatch at the intermediate mirror lengths (issue #1317)
+
+Study 5 measured local mismatch at the two ends of the mirror-length
+sweep -- 2 um, the enlarged-pair candidate of study 4, and 20 um, the
+variant -- and graded startup at ten lengths. Startup passes at 2, 4 and
+6 um and fails from 8 um up, so the two requirements are met at different
+lengths, and between the endpoints the spread was a first-order estimate.
+This study runs the committed seeded campaign at the two lengths that
+evidence brackets: **6 um**, the longest that passes the startup grid, and
+**8 um**, the first that fails it. Same spec, seeds, corner sections,
+ramp, limits and controls as studies 4 and 5, the `netlist` key alone
+changed. It measures and does not decide: `design/`, `layout/`,
+`verification/signoff/` and `spec/` are untouched and no ratified bound
+moved.
+
+**No tested length meets both requirements.** At 6 um the campaign
+measured trip sigma of **0.141-0.162 V falling and 0.114-0.159 V rising**,
+and all 15 corners fail both three-sigma windows, every one on spread:
+each three-sigma interval is wider than the window it has to fit, at a
+length whose mismatch-off trips all sit inside both windows. At 8 um the
+sigma is **0.106-0.122 V falling and 0.079-0.119 V rising**, all 15
+corners fail both windows again (falling on spread; rising at 13 corners
+on spread and at 2 on placement), and startup fails 2 of its 165 units
+(study 5's sweep). The first-order estimate held: measured sigma is
+0.97-1.06 times `mirror_budget.py`'s estimate on the falling edge at both
+lengths and 0.78-1.02 times it on the rising.
+
+## The bodies, the campaigns and the controls
+
+A campaign cannot run on the sweep's `corners.params` axis: an added axis
+is one more difference from the committed campaign spec than `netlist`,
+and it moves the per-point seeds, losing the draw-for-draw pairing with
+studies 4 and 5. So each length has its own trip body,
+`klt/body-bandgap-pdk-r-bigmirror-lmos6-trip.spice` and
+`klt/body-bandgap-pdk-r-bigmirror-lmos8-trip.spice`: the #457 source
+deck's shared text over the length-parameterised DUT
+(`uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice`) with one `.param` card
+after the include fixing `lmos` at 6 or 8 -- the deck's last definition of
+the parameter, the one ngspice applies over the DUT's default of 20.
+`sim/test_gen_requests_startup.py` holds each body to the variant's trip
+body's cards with the include swapped and that one card added
+(`TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone`).
+
+- `klt/campaign-bandgap-pdk-r-bigmirror-lmos6.json` and
+  `klt/campaign-bandgap-pdk-r-bigmirror-lmos8.json`: `campaign()` over
+  each body. Each is the committed bigmirror campaign spec with the
+  `netlist` key changed and nothing else: `monte_carlo: {n: 1000, seed:
+  20261120, vary: "mismatch", seed_scope: "point", mismatch_scale: 1,
+  k_sigma: 3, window_scope: "per_corner"}` over the same 15 corners and
+  limits, and `negative_control: {monte_carlo: {mismatch_scale: 2.5,
+  seed: 20261121}}`. All 30,000 `mismatch_seed`s of the two nominal
+  sample sets equal study 5's at the same corner and index, so each
+  campaign is study 5's draws on the circuit at that length.
+- Each length's trip request
+  (`klt/request-bandgap-pdk-r-bigmirror-lmos6-trip.json`,
+  `...-lmos8-trip.json`) and determinism control (`...-trip-mc0.json`)
+  are the committed trip request and mc0 control with the deck swapped.
+
+Envelopes, all under the prefix `20261222-0f37cc98-`:
+`klt-sim-uvlo-bandgap-pdk-r-bigmirror-lmos-grids.json` (with the
+`uvlo-bandgap-pdk-r-bigmirror-lmos-grids/` member directories) for the
+two trip sweeps and two determinism controls;
+`klt-sim-uvlo-bandgap-pdk-r-bigmirror-lmos6-mc.json`,
+`...-lmos6-mc-control.json`, `...-lmos8-mc.json` and
+`...-lmos8-mc-control.json` for the four sample sets; and
+`klt-yield-uvlo-bandgap-pdk-r-bigmirror-lmos6-mc.json` and
+`...-lmos8-mc.json` for the two yield reports.
+
+### Determinism controls (both recorded)
+
+- **6 um** (`...-lmos-grids/request-bandgap-pdk-r-bigmirror-lmos6-trip-mc0`,
+  one job, `done`/exit 0): 60 of 60. Per-corner sigma is exactly 0.0 on
+  every measurement at all 15 corners, and each mean reproduces the
+  nominal trip sweep to all ten printed digits. The `ss/-40C` rising trip
+  is **4.1754180406 V**, the mirror-length sweep's `ramp-harness` release
+  at `lmos = 6` (4.175 V in study 5's table): the `.param` card took
+  effect.
+- **8 um** (`...-lmos8-trip-mc0`, one job, `failed`/exit 3 for the four
+  `ss/-40C` draws the nominal sweep fails): 56 of 60, sigma exactly 0.0,
+  `ss/-40C` rising **4.2077568122 V**, the sweep's 4.208 V at
+  `lmos = 8`.
+
+## Result at 6 um
+
+Nominal trip sweep (`...-lmos-grids/request-bandgap-pdk-r-bigmirror-lmos6-trip`,
+one job, `done`/exit 0): `status: pass`, 15 passed, 0 failed. With
+mismatch off, falling 3.488-3.518 V and rising 3.915-4.175 V, every corner
+inside its window; the `ss/-40C` rising trip leaves 25 mV to the 4.2 V
+ceiling.
+
+Seeded mismatch campaign: envelopes `...-lmos6-mc.json` (nominal; four
+`c7i.4xlarge` shards, `failed`/exit 3), `...-lmos6-mc-control.json`
+(control) and `...-klt-yield-...-lmos6-mc.json` (yield). Per-corner
+statistics from `measurements[].monte_carlo.by_corner[]`, with
+`python3 klt/mirror_budget.py --length 6 --compare`'s estimate and the
+mismatch-off trips beside each:
+
+| Corner | falling mean ± sigma (V) | falling 3-sigma interval | rising mean ± sigma (V) | rising 3-sigma interval | Estimate F / R (V) | Measured / estimate F / R | Mismatch-off F / R (V) |
+|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.517 ± 0.154 | [**3.054**, **3.980**] fail | 4.008 ± 0.150 | [**3.556**, **4.459**] fail | 0.151 / 0.160 | 1.02 / 0.94 | 3.509 / 3.993 |
+| `tt/27C` | 3.509 ± 0.154 | [**3.047**, **3.970**] fail | 3.996 ± 0.156 | [**3.527**, **4.464**] fail | 0.150 / 0.161 | 1.03 / 0.97 | 3.509 / 3.992 |
+| `tt/125C` | 3.506 ± 0.151 | [**3.053**, **3.958**] fail | 3.998 ± 0.158 | [**3.524**, **4.473**] fail | 0.151 / 0.160 | 1.00 / 0.99 | 3.496 / 3.988 |
+| `ff/-40C` | 3.519 ± 0.146 | [**3.079**, **3.958**] fail | 3.916 ± 0.156 | [**3.448**, **4.385**] fail | 0.145 / 0.155 | 1.01 / 1.01 | 3.518 / 3.915 |
+| `ff/27C` | 3.517 ± 0.141 | [**3.095**, **3.939**] fail | 3.921 ± 0.149 | [**3.475**, **4.367**] fail | 0.143 / 0.151 | 0.98 / 0.98 | 3.517 / 3.921 |
+| `ff/125C` | 3.511 ± 0.145 | [**3.077**, **3.945**] fail | 3.925 ± 0.152 | [**3.470**, **4.381**] fail | 0.143 / 0.149 | 1.01 / 1.02 | 3.504 / 3.918 |
+| `ss/-40C` | 3.517 ± 0.162 | [**3.031**, **4.002**] fail | 4.191 ± 0.114 | [3.848, **4.534**] fail | 0.155 / 0.136 | 1.04 / 0.84 | 3.509 / 4.175 |
+| `ss/27C` | 3.518 ± 0.158 | [**3.043**, **3.993**] fail | 4.144 ± 0.131 | [3.752, **4.536**] fail | 0.154 / 0.157 | 1.03 / 0.83 | 3.515 / 4.133 |
+| `ss/125C` | 3.519 ± 0.160 | [**3.038**, **3.999**] fail | 4.111 ± 0.153 | [3.652, **4.569**] fail | 0.155 / 0.173 | 1.03 / 0.88 | 3.509 / 4.096 |
+| `fs/-40C` | 3.509 ± 0.152 | [**3.052**, **3.966**] fail | 3.981 ± 0.154 | [**3.519**, **4.444**] fail | 0.145 / 0.156 | 1.05 / 0.99 | 3.502 / 3.970 |
+| `fs/27C` | 3.509 ± 0.151 | [**3.055**, **3.963**] fail | 3.983 ± 0.157 | [**3.513**, **4.454**] fail | 0.144 / 0.154 | 1.05 / 1.02 | 3.501 / 3.973 |
+| `fs/125C` | 3.488 ± 0.143 | [**3.058**, **3.917**] fail | 3.971 ± 0.150 | [**3.521**, **4.421**] fail | 0.145 / 0.153 | 0.99 / 0.98 | 3.488 / 3.971 |
+| `sf/-40C` | 3.521 ± 0.155 | [**3.057**, **3.986**] fail | 4.036 ± 0.145 | [3.602, **4.470**] fail | 0.157 / 0.164 | 0.99 / 0.88 | 3.516 / 4.023 |
+| `sf/27C` | 3.518 ± 0.161 | [**3.035**, **4.002**] fail | 4.022 ± 0.159 | [**3.544**, **4.500**] fail | 0.156 / 0.167 | 1.03 / 0.95 | 3.518 / 4.016 |
+| `sf/125C` | 3.504 ± 0.152 | [**3.047**, **3.961**] fail | 4.007 ± 0.159 | [**3.531**, **4.484**] fail | 0.157 / 0.168 | 0.97 / 0.95 | 3.507 / 4.010 |
+
+A failing corner is read as failing **on spread** when its three-sigma
+half-width alone exceeds the 0.30 V a centred trip is allowed, so no
+placement would pass it, and **on placement** when that half-width would
+fit centred but the trip sits off the window's centre.
+
+- **Falling: 0 of 15 corners inside 3.3-3.9 V at three sigma; all 15 fail
+  on spread.** Sigma 0.141-0.162 V, the three-sigma half-width 0.422-0.485
+  V, 122-185 mV over the 0.30 V allowance. The mismatch-off trips sit
+  0.19-0.22 V inside the window's edges, so placement contributes
+  nothing a centred trip would recover. 1,267 of 15,000 draws fall outside
+  the window (1,132 below 3.3 V, 135 above 3.9 V).
+- **Rising: 0 of 15 inside 3.6-4.2 V; all 15 fail on spread.** Sigma
+  0.114-0.159 V, half-width 0.343-0.478 V, 43-178 mV over. The trips sit
+  low at the `ff` and `fs` corners and high at `ss`; the `ss/-40C` mean,
+  4.191 V, is 16 mV above its mismatch-off trip and its interval runs
+  334 mV over the ceiling. 2,104 draws fall outside (49 below 3.6 V,
+  2,055 above 4.2 V).
+- **Spread against the estimate.** Measured falling sigma is 0.97-1.05
+  times `--length-sweep`'s estimate at 6 um (0.143-0.157 V); the estimate
+  is low by at most 7.0 mV (`fs/27C`) and high by at most 4.3 mV
+  (`sf/125C`). Measured rising sigma is 0.83-1.02 times the estimate
+  (0.136-0.173 V): high by 26.8 mV at `ss/27C`, elsewhere within
+  +2.7 mV. At 20 um (study 5) the same estimate is high by 17.1 mV at
+  `ss/27C`.
+- **Worst rising margin to 4.50 V: -0.069 V.** The largest rising mean +
+  3 sigma is 4.569 V at `ss/125C`, and the largest value drawn is 4.749 V
+  (`ss/27C/mc448`): **46 of 15,000 draws release at or above 4.50 V**
+  (study 5: none of 15,000; study 4: 2,983).
+- **Draws without a crossing: 0 of 15,000.**
+- **Pooled yield against the ratified windows:** falling **91.6 %**
+  (13,733 of 15,000; Clopper-Pearson CI 91.1-92.0 %; study 5: 100 %),
+  rising **86.0 %** (12,896; CI 85.4-86.5 %; study 5: 86.6 %). Both
+  windows at once: 11,813 of 15,000 (78.8 %; study 5: 86.6 %), the
+  envelope's `passed` count; 184 draws fail both. `sigma_to_spec` is 1.39
+  falling (CI 1.37-1.41, lower side) and 1.10 rising (CI 1.08-1.12, upper
+  side); `sample_size.verdict` is `sufficient` on both (required n 2,971
+  and 4,633). The yield report rejects normality on both edges
+  (Anderson-Darling), as study 5 did on the rising trips.
+- The per-corner means sit -3.5 to +9.3 mV from the mismatch-off trips
+  (falling) and -2.5 to +15.6 mV (rising): the distribution is centred.
+- **Paired with study 5:** draw by draw, the falling trip at 6 um differs
+  from the 20 um variant's by a per-corner standard deviation of
+  0.097-0.113 V, the two correlated at 0.920-0.938 over the draws; rising
+  0.089-0.121 V, correlated 0.860-0.929.
+- `hysteresis_v` is measured and skipped by `klt yield`, as in study 5.
+
+### Controls (both recorded)
+
+The determinism control is above. **Known-bad negative control**
+(`mismatch_scale: 2.5`, independently seeded 20261121; four
+`c7i.4xlarge` shards, `error`/exit 4): **detected** on both windows
+(`negative_control.verdict: detected`). Control yield 53.9 % (CI
+53.1-54.7 %) falling and 57.8 % (CI 57.0-58.6 %) rising against the
+nominal's 91.6 % and 86.0 %; the intervals do not overlap. Pooled sigma
+goes 0.153 -> 0.395 V falling, 2.59 times, and 0.169 -> 0.399 V rising,
+2.37 times. **3 of 15,000 control draws never relock** (`ss/-40C/mc326`,
+`ss/-40C/mc570`, `ss/27C/mc316`: each releases at about 1.48 V on the
+rising edge and has no falling crossing in the 6 V triangle); they are
+graded `error`, and the yield report discloses them (`errored: 3`) rather
+than dropping them. Of the valued control draws, 6,909 fall outside the
+falling window and 1,997 release at or above 4.50 V.
+
+### What the campaign did and did not perturb
+
+As in studies 4 and 5 (`environment.monte_carlo.family_mismatch` in the
+nominal envelope, `family_mismatch_scan.not_scanned` empty, the scan
+covering the trip body, `design.ngspice` and the parameterised DUT): every
+`*_06v0` MOS per instance (`nfet_06v0` threshold only, `pfet_06v0`
+threshold and a current-factor term), the PNP pair per instance, and no
+resistor or MIM mismatch.
+
+## Result at 8 um
+
+Nominal trip sweep (`...-lmos-grids/request-bandgap-pdk-r-bigmirror-lmos8-trip`,
+one job, `failed`/exit 3): `status: fail`, 14 passed, 1 failed. With
+mismatch off, falling 3.489-3.520 V (15 of 15) and rising 3.911-4.208 V
+(14 of 15): `ss/-40C` rises to **4.2077568122 V**, 7.8 mV over the 4.2 V
+ceiling, the one corner study 5's sweep table counts over 4.2 V at 8 um.
+
+Seeded mismatch campaign: envelopes `...-lmos8-mc.json` (nominal; three
+`c7i.4xlarge` and one `m6i.4xlarge` shard, `failed`/exit 3),
+`...-lmos8-mc-control.json` (control) and `...-klt-yield-...-lmos8-mc.json`
+(yield), read with `python3 klt/mirror_budget.py --length 8 --compare`:
+
+| Corner | falling mean ± sigma (V) | falling 3-sigma interval | rising mean ± sigma (V) | rising 3-sigma interval | Estimate F / R (V) | Measured / estimate F / R | Mismatch-off F / R (V) |
+|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.516 ± 0.116 | [**3.168**, 3.865] fail | 4.011 ± 0.107 | [3.690, **4.331**] fail | 0.113 / 0.120 | 1.03 / 0.89 | 3.511 / 4.002 |
+| `tt/27C` | 3.510 ± 0.116 | [**3.161**, 3.859] fail | 3.996 ± 0.114 | [3.654, **4.337**] fail | 0.112 / 0.120 | 1.04 / 0.95 | 3.511 / 3.994 |
+| `tt/125C` | 3.504 ± 0.114 | [**3.163**, 3.845] fail | 3.988 ± 0.118 | [3.632, **4.343**] fail | 0.113 / 0.120 | 1.01 / 0.99 | 3.497 / 3.981 |
+| `ff/-40C` | 3.519 ± 0.110 | [**3.190**, 3.849] fail | 3.911 ± 0.116 | [**3.564**, **4.258**] fail | 0.108 / 0.116 | 1.02 / 1.00 | 3.520 / 3.911 |
+| `ff/27C` | 3.517 ± 0.106 | [**3.199**, 3.836] fail | 3.915 ± 0.111 | [**3.581**, **4.249**] fail | 0.107 / 0.113 | 0.99 / 0.98 | 3.518 / 3.916 |
+| `ff/125C` | 3.509 ± 0.109 | [**3.182**, 3.836] fail | 3.916 ± 0.114 | [**3.574**, **4.259**] fail | 0.107 / 0.112 | 1.02 / 1.02 | 3.504 / 3.911 |
+| `ss/-40C` | 3.515 ± 0.122 | [**3.150**, 3.881] fail | 4.215 ± 0.079 | [3.979, **4.452**] fail | 0.116 / 0.102 | 1.05 / 0.78 | 3.511 / 4.208 |
+| `ss/27C` | 3.518 ± 0.120 | [**3.160**, 3.877] fail | 4.163 ± 0.091 | [3.889, **4.437**] fail | 0.115 / 0.117 | 1.04 / 0.78 | 3.517 / 4.157 |
+| `ss/125C` | 3.516 ± 0.121 | [**3.154**, 3.878] fail | 4.108 ± 0.111 | [3.776, **4.440**] fail | 0.116 / 0.130 | 1.04 / 0.85 | 3.510 / 4.099 |
+| `fs/-40C` | 3.509 ± 0.115 | [**3.165**, 3.853] fail | 3.982 ± 0.111 | [3.650, **4.315**] fail | 0.109 / 0.116 | 1.06 / 0.95 | 3.505 / 3.975 |
+| `fs/27C` | 3.508 ± 0.114 | [**3.167**, 3.850] fail | 3.980 ± 0.115 | [3.635, **4.324**] fail | 0.108 / 0.115 | 1.06 / 1.00 | 3.503 / 3.973 |
+| `fs/125C` | 3.488 ± 0.108 | [**3.164**, 3.812] fail | 3.963 ± 0.113 | [3.624, **4.303**] fail | 0.108 / 0.115 | 1.00 / 0.99 | 3.489 / 3.964 |
+| `sf/-40C` | 3.521 ± 0.117 | [**3.171**, 3.871] fail | 4.043 ± 0.102 | [3.737, **4.349**] fail | 0.117 / 0.122 | 1.00 / 0.84 | 3.519 / 4.036 |
+| `sf/27C` | 3.519 ± 0.121 | [**3.155**, 3.883] fail | 4.023 ± 0.115 | [3.680, **4.367**] fail | 0.116 / 0.125 | 1.04 / 0.92 | 3.520 / 4.021 |
+| `sf/125C` | 3.505 ± 0.115 | [**3.160**, 3.849] fail | 4.000 ± 0.119 | [3.644, **4.355**] fail | 0.117 / 0.125 | 0.98 / 0.94 | 3.508 / 4.002 |
+
+- **Falling: 0 of 15 corners inside 3.3-3.9 V at three sigma; all 15 fail
+  on spread.** Sigma 0.106-0.122 V, half-width 0.318-0.365 V, 18-65 mV
+  over the allowance, and the mismatch-off trips 0.19-0.22 V inside the
+  edges. 436 of 15,000 draws fall outside (431 below 3.3 V, 5 above
+  3.9 V).
+- **Rising: 0 of 15 inside 3.6-4.2 V; 13 fail on spread and 2 on
+  placement.** Sigma 0.079-0.119 V. At the 13, the half-width is
+  0.302-0.356 V, 2-56 mV over, so centring would not rescue them. At
+  `ss/-40C` the half-width is 0.236 V and would fit centred, but the
+  mismatch-off trip is already 7.8 mV over the ceiling and the mean + 3
+  sigma is 4.452 V; at `ss/27C` the half-width is 0.274 V and the mean,
+  4.163 V, sits 0.26 V above the window's centre, so the interval runs to
+  4.437 V. 1,495 draws fall outside (2 below 3.6 V, 1,493 above 4.2 V).
+  The nearest any interval comes to fitting at either length is the
+  rising one at `ff/27C`, 19 mV under the floor and 49 mV over the
+  ceiling; on the falling edge the nearest is `ff/27C`'s, 101 mV under
+  the floor.
+- **Spread against the estimate.** Falling sigma is 0.98-1.06 times the
+  estimate (0.107-0.117 V; low by at most 6.2 mV, high by at most
+  2.3 mV). Rising is 0.78-1.02 times it (0.102-0.130 V): high by 26.2 mV
+  at `ss/27C`, elsewhere within +2.2 mV.
+- **Worst rising margin to 4.50 V: -0.048 V.** The largest rising mean +
+  3 sigma is 4.452 V at `ss/-40C`; the largest value drawn is 4.567 V
+  (`ss/27C/mc448`): **2 of 15,000 draws release at or above 4.50 V**.
+- **Draws without a crossing: 0 of 15,000.**
+- **Pooled yield against the ratified windows:** falling **97.1 %**
+  (14,564 of 15,000; CI 96.8-97.4 %), rising **90.0 %** (13,505; CI
+  89.5-90.5 %). Both windows at once: 13,076 of 15,000 (87.2 %), the
+  envelope's `passed` count; 7 draws fail both. `sigma_to_spec` is 1.84
+  falling (CI 1.81-1.86, lower side) and 1.34 rising (CI 1.32-1.36, upper
+  side); `sample_size.verdict` is `sufficient` on both (required n 1,085
+  and 3,448). The yield report rejects normality on both edges.
+- The per-corner means sit -3.2 to +6.4 mV from the mismatch-off trips
+  (falling) and -2.2 to +9.1 mV (rising).
+- **Paired with study 5:** the falling trip at 8 um differs from the
+  20 um variant's by a per-corner standard deviation of 0.062-0.072 V,
+  correlated 0.945-0.956; rising 0.052-0.076 V, correlated 0.900-0.949.
+
+### Controls (both recorded)
+
+The determinism control is above. **Known-bad negative control**
+(`mismatch_scale: 2.5`, seed 20261121; two `c7i.4xlarge` and two
+`m6i.4xlarge` shards, `failed`/exit 3): **detected** on both windows.
+Control yield 66.9 % (CI 66.1-67.6 %) falling and 67.6 % (CI 66.9-68.4 %)
+rising against the nominal's 97.1 % and 90.0 %; the intervals do not
+overlap. Pooled sigma goes 0.115 -> 0.296 V falling, 2.57 times, and
+0.139 -> 0.296 V rising, 2.14 times, the rising edge again responding
+less than proportionally to the scale (study 5: 1.24 times). **No control
+draw is lost**: 0 of 15,000 lack a value; 4,967 fall outside the falling
+window and 1,066 release at or above 4.50 V.
+
+## The estimate against the measured sigma, by length
+
+| Length (um) | `--length-sweep` estimate F / R (V) | Measured sigma F / R (V) | Measured / estimate F / R | Campaign |
+|---|---|---|---|---|
+| 6 | 0.143-0.157 / 0.136-0.173 | 0.141-0.162 / 0.114-0.159 | 0.97-1.05 / 0.83-1.02 | this study |
+| 8 | 0.107-0.117 / 0.102-0.130 | 0.106-0.122 / 0.079-0.119 | 0.98-1.06 / 0.78-1.02 | this study |
+| 20 | 0.048-0.052 / 0.044-0.057 | 0.049-0.055 / 0.032-0.061 | 1.02-1.08 / 0.67-1.20 | study 5 |
+
+`python3 klt/mirror_budget.py --length <um> --compare <envelope>` prints
+the per-corner table at each length. Away from the endpoints the
+first-order estimate is accurate to within 6 % on the falling edge at
+every corner of both lengths (within 8 % at 20 um, study 5). On the rising
+edge it is accurate to within 3 % except at `ss/27C`, where it is high by
+26-27 mV at both lengths (17 mV at 20 um). The estimate's ordering is
+right as well: sigma falls roughly threefold from 6 um to 20 um, and no
+length from 2 to 10 um has an estimated three-sigma half-width under
+0.30 V on both edges at every corner (12 um is the first, study 5's
+reading).
+
+## Does any tested length meet both requirements?
+
+The startup side is study 5's mirror-length sweep, the trip side the
+seeded campaigns (study 4 at 2 um, study 5 at 20 um, this study at 6 and
+8 um):
+
+| Length (um) | Startup grid (165 units) | Falling 3-sigma windows (15 corners) | Rising 3-sigma windows (15 corners) | Both |
+|---|---|---|---|---|
+| 2 | 165 pass | 0 pass (spread) | 0 pass (spread) | no (study 4) |
+| 4 | 165 pass | not measured (estimate 0.218-0.241 V sigma) | not measured (estimate 0.209-0.265 V) | no campaign |
+| **6** | **165 pass** | **0 pass (spread)** | **0 pass (spread)** | **no** |
+| **8** | **163 pass, 2 fail** | **0 pass (spread)** | **0 pass (13 spread, 2 placement)** | **no** |
+| 10-18 | 147-159 pass; the 2.0 V parks fail at 3-9 corners | not measured | not measured | no (startup) |
+| 20 | 144 pass, 21 fail | 15 pass | 11 pass (4 placement) | no (study 5) |
+
+**No tested length meets both the startup grid and the three-sigma trip
+windows as the spec ratifies them.** The three lengths that pass startup
+are 2, 4 and 6 um; the campaign fails both windows at 2 and 6 um, on
+spread, and at 4 um it was not run -- its estimated sigma, 0.21-0.27 V, is
+wider than 6 um's, and the estimate is within 6 % of the measured falling
+sigma at 6 and 8 um, so the estimate does not suggest 4 um would pass.
+Every length from 8 um up fails the startup grid, so no longer length can
+meet both whatever its spread: at 8 um the startup grid fails by two units
+and the campaign by every corner, and from 10 um up the grid's 2.0 V parks
+fail at three or more corners. This is the input a
+trip-placement or topology decision would be made on; those decisions,
+and resistor retuning (#1201), are outside this study.
+
+The two requirements pull in opposite directions for the reason study 5
+gave: lengthening the mirror lowers gm/Id and so the trip's sensitivity
+to threshold mismatch, and the same longer channel runs at a larger
+overdrive, so the reference needs more rail before it regulates. Between
+6 um, where the grid still passes and the three-sigma half-width is
+0.34-0.49 V, and 20 um, where the half-width is 0.10-0.18 V and the grid
+fails 21 units, no tested length satisfies both.
+
+## Reading
+
+At 6 um the mismatch-off trips sit inside both windows at every corner,
+so the campaign's failure there is spread alone: no trip placement would
+pass a three-sigma half-width of 0.34-0.49 V through a 0.30 V allowance.
+The placement term study 5 isolated at 20 um -- the `ss` rising trips over
+the ceiling on the 20 us ramp -- appears at 8 um at `ss/-40C` only, at
+4.208 V, with the narrowest rising sigma of this study (0.079 V), narrow
+enough that the interval would fit centred. At 8 um the falling intervals
+miss by 101-150 mV and the 13 rising ones that miss on spread by
+49-240 mV, so the gap to the windows at the last startup-passing lengths
+is one of spread, not placement. Whether the windows can be met between 8
+and 10 um is moot for a length that must also start: the startup grid
+already fails at 8 um. Centring the rising trip, changing the startup
+criteria, a different mirror topology and offset cancellation remain
+outside this experiment.
+
+## Reproduce
+
+```bash
+cd sim/uvlo-reference-study/klt
+python3 gen_startup_requests.py   # regenerates the #1317 requests with the rest
+python3 mirror_budget.py --length-sweep            # the estimate at every tested length
+python3 mirror_budget.py --length 6                # the 6 um estimate and its group contributions
+# the two lengths' nominal trip sweeps and determinism controls, one batch set
+klt sim --batch-set request-bandgap-pdk-r-bigmirror-lmos6-trip.json \
+  request-bandgap-pdk-r-bigmirror-lmos6-trip-mc0.json \
+  request-bandgap-pdk-r-bigmirror-lmos8-trip.json \
+  request-bandgap-pdk-r-bigmirror-lmos8-trip-mc0.json \
+  --max-in-flight 4 --capacity-retries 3 --wait-for-capacity 600 \
+  -o ../envelopes/<date>-<sha>-uvlo-bandgap-pdk-r-bigmirror-lmos-grids --format json \
+  > ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-bigmirror-lmos-grids.json
+# each length's seeded mismatch campaign + 2.5x control: the two requests `klt
+# yield-campaign` writes over the spec -- its own _resolve_request and
+# _resolve_control_request output, run from klt/ -- dispatched directly, as
+# study 5's note records; the capacity wait is `batch.capacity_wait_s` in the
+# spec and is passed here too.
+for L in 6 8; do
+  klt sim .klt/yield-campaign-bigmirror-lmos$L/sim-request.json --backend batch --hosts 4 \
+    --capacity-retries 3 --wait-for-capacity 600 \
+    --report-out .klt/yield-campaign-bigmirror-lmos$L/sample-set.json --format text
+  klt sim .klt/yield-campaign-bigmirror-lmos$L/control/sim-request.json --backend batch --hosts 4 \
+    --capacity-retries 3 --wait-for-capacity 600 \
+    --report-out .klt/yield-campaign-bigmirror-lmos$L/control/sample-set.json --format text
+done
+# then copy the four sample sets to ../envelopes/ as ...-lmos6-mc.json,
+# ...-lmos6-mc-control.json, ...-lmos8-mc.json and ...-lmos8-mc-control.json;
+# and write the two yield envelopes ...-klt-yield-uvlo-bandgap-pdk-r-bigmirror-lmos6-mc.json
+# and ...-lmos8-mc.json as `run_campaign`'s analysis over each pair (derive_sample_set,
+# then run_yield, with the `campaign` block as run_campaign writes it), its dispatch
+# replaced by a read of the two sample sets.
+python3 mirror_budget.py --length 6 --compare ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-bigmirror-lmos6-mc.json
+python3 mirror_budget.py --length 8 --compare ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-bigmirror-lmos8-mc.json
+```
+
+The campaigns took the direct `klt sim` route study 5's reproduce note
+records, for the reason it gives: `klt yield-campaign`'s preparation of a
+15,000-sample request (klayout-tools #10187) was not re-timed here. The
+two requests of each length are the orchestrator's own output over the
+committed spec -- `_resolve_request` for the nominal, with the spec's
+`monte_carlo.seed` resolved and the yield-only fields stripped, and
+`_resolve_control_request` for the control -- so the seeds and the draws
+are the one-command run's; all 15,000 `mismatch_seed`s of each nominal
+sample set equal study 5's at the same corner and index. The two `-mc` envelopes are byte for byte the
+two sample sets the yield report's `campaign` block names (by paths
+relative to `klt/`, the directory the command runs from), and each yield
+envelope is `run_campaign`'s analysis over that pair with its dispatch
+call replaced by a read of them, produced with released klt 0.10.9
+(`klayout-tools[yield]`, `klt_yield_native` 0.1.0). As in studies 4 and 5,
+every envelope carries `batch_ngspice_init_unverified`: the determinism
+controls' ten-digit agreement with the mirror-length sweep shows the init
+was applied.
+
+The batch set was interrupted after submitting its first two members and
+resumed with `--resume` from the same `-o`, which submitted all four
+members afresh; the two interrupted jobs were cancelled before running
+and the set manifest names the resume's job ids only.
+
+The simulations ran on klt `0.10.11.dev254+gbac42b3ebdb9` (the batch set
+and the 6 um nominal campaign) and `0.10.11.dev316+g8daa2870cf2d` (the
+host's install was reprovisioned mid-study: the 6 um control and both 8 um
+requests), each against runner `0.10.0` (`runner_compatibility: match`),
+ngspice `47`, PDK `gf180mcuD` / `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`
+(`models_lib_sha256 f6f4a96e…`), on `c7i.4xlarge` and `m6i.4xlarge`
+batch-fleet instances. The fleet was at or over its vCPU budget during
+the launches: the 6 um nominal's shards waited 71-1,759 s for capacity
+across up to 17 launch attempts inside the retry passes. The jobs that
+report `failed` (exit 3, or 4 for the 6 um control's three errored draws)
+carry graded failures -- the `ss/-40C` rising corner, the campaign windows,
+the control's -- and the two 6 um trip jobs are `done`/exit 0; every unit
+is in the committed reports, and `klt sim --check` reads each sample
+set's netlist closure as `intact` against this tree.

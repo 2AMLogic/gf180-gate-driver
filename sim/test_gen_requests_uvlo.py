@@ -53,6 +53,7 @@ from gen_requests_testlib import (  # noqa: E402
     GUARANTEED_OFF_BELOW_WINDOW,
     GUARANTEED_OFF_KLT,
     GUARANTEED_OFF_RELEASED_CONTROL,
+    LMOS_CAMPAIGN_LENGTHS,
     STARTUP_KLT,
     UVLO_KLT,
     UVLO_RECORDS,
@@ -286,6 +287,11 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             "request-bandgap-pdk-r-bigmirror-trip.json": trip,
             "request-bandgap-pdk-r-bigmirror-trip-mc0.json": trip,
             "request-bandgap-pdk-r-bigmirror-headroom.json": trip,
+            **{
+                f"request-bandgap-pdk-r-bigmirror-lmos{length}-{kind}.json": trip
+                for length in LMOS_CAMPAIGN_LENGTHS
+                for kind in ("trip", "trip-mc0")
+            },
             "request-bandgap-pdk-r-trip-slow.json": trip,
             "request-bandgap-response.json": response,
             "request-bandgap-pdk-r-response.json": response,
@@ -1210,6 +1216,17 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-trip.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-trip-mc0.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-headroom.json",
+            # The intermediate mirror lengths' campaigns, trip requests and
+            # determinism controls (issue #1317).
+            *(
+                f"uvlo-reference-study/klt/{name}"
+                for length in LMOS_CAMPAIGN_LENGTHS
+                for name in (
+                    f"campaign-bandgap-pdk-r-bigmirror-lmos{length}.json",
+                    f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip.json",
+                    f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip-mc0.json",
+                )
+            ),
         }
     )
     STUDY_RESPONSES = (
@@ -1236,6 +1253,13 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         (
             "campaign-bandgap-pdk-r-bigmirror.json",
             "request-bandgap-pdk-r-bigmirror-trip.json",
+        ),
+        *(
+            (
+                f"campaign-bandgap-pdk-r-bigmirror-lmos{length}.json",
+                f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip.json",
+            )
+            for length in LMOS_CAMPAIGN_LENGTHS
         ),
     )
     CAMPAIGN_FIELDS = {
@@ -1422,6 +1446,15 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 "request-bandgap-pdk-r-bigmirror-trip.json",
                 "body-bandgap-pdk-r-bigmirror-trip.spice",
             ),
+            # The intermediate mirror lengths (issue #1317): each length's
+            # trip request over its own body, the committed trip request's.
+            *(
+                (
+                    f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip.json",
+                    f"body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice",
+                )
+                for length in LMOS_CAMPAIGN_LENGTHS
+            ),
             (
                 "request-bandgap-pdk-r-1k-trip.json",
                 "body-bandgap-pdk-r-1k-trip.spice",
@@ -1441,6 +1474,13 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             (
                 "request-bandgap-pdk-r-bigmirror-trip-mc0.json",
                 "body-bandgap-pdk-r-bigmirror-trip.spice",
+            ),
+            *(
+                (
+                    f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip-mc0.json",
+                    f"body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice",
+                )
+                for length in LMOS_CAMPAIGN_LENGTHS
             ),
         ):
             with self.subTest(request=name):
@@ -1982,6 +2022,14 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 "request-bandgap-pdk-r-bigmirror-trip.json": "trip",
                 "request-bandgap-pdk-r-bigmirror-trip-mc0.json": "trip",
                 "request-bandgap-pdk-r-bigmirror-headroom.json": "trip_slow",
+                # The intermediate mirror lengths (issue #1317): each
+                # length's trip request and determinism control restate the
+                # trip deck on its own body.
+                **{
+                    f"request-bandgap-pdk-r-bigmirror-lmos{length}-{kind}.json": "trip"
+                    for length in LMOS_CAMPAIGN_LENGTHS
+                    for kind in ("trip", "trip-mc0")
+                },
                 "request-bandgap-response.json": "response",
                 "request-bandgap-pdk-r-response.json": "response",
             },
@@ -2397,6 +2445,13 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-trip.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-trip-mc0.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-headroom.json",
+        # The intermediate mirror lengths' trip requests and determinism
+        # controls (issue #1317).
+        *(
+            f"uvlo-reference-study/klt/request-bandgap-pdk-r-bigmirror-lmos{length}-{kind}.json"
+            for length in LMOS_CAMPAIGN_LENGTHS
+            for kind in ("trip", "trip-mc0")
+        ),
     )
     TRIP_REQUESTS = frozenset((SIGNOFF_TRIP, *STUDY_TRIPS))
     RESPONSE_REQUEST = "uvlo-trip-verification/klt/request-response.json"

@@ -4,6 +4,7 @@ budget, and set the seeded campaign's measured sigma beside it (issue #1219).
 
     python3 mirror_budget.py
     python3 mirror_budget.py --compare ../envelopes/<...>-bigmirror-mc.json
+    python3 mirror_budget.py --length 6 --compare ../envelopes/<...>-bigmirror-lmos6-mc.json
 
 The #1214 budget measures signed trip slopes on the original PDK-resistor
 candidate's 20 us ramp. For resized devices, evaluate each mismatch sigma at
@@ -15,8 +16,11 @@ input pair's threshold slopes at the budget values (study 4).
 With --pre-run, reproduce the 20 um estimate recorded in the netlist
 header, which applied the gm/Id factor to both mechanisms. With --area-only,
 hold all slopes fixed. --length-sweep tabulates the corrected estimate
-across the startup sweep. --compare reads the campaign's per-corner mean
-and sigma. All calculations use committed inputs and the standard library.
+across the startup sweep. --length selects the PMOS length the per-corner
+table estimates and the --compare envelope was measured at (default 20, the
+variant's; the 6 um and 8 um campaigns of issue #1317 are read with it).
+--compare reads the campaign's per-corner mean and sigma. All calculations
+use committed inputs and the standard library.
 """
 
 import argparse
@@ -153,11 +157,21 @@ def main(argv=None):
     mode.add_argument("--area-only", action="store_true", help="hold all trip slopes fixed")
     mode.add_argument("--pre-run", action="store_true", help="replay the original 20 um estimate")
     mode.add_argument("--length-sweep", action="store_true", help="show sigma ranges by PMOS length")
+    parser.add_argument(
+        "--length",
+        type=int,
+        choices=sorted(GM_ID_RATIOS),
+        help="the PMOS channel length (um) the per-corner table estimates and a "
+        "--compare envelope was measured at (default: 20, the variant's; the "
+        "campaigns at other lengths are issue #1317's)",
+    )
     parser.add_argument("--compare", type=Path, help="a campaign envelope")
     args = parser.parse_args(argv)
     if args.length_sweep:
         if args.compare:
             parser.error("the mismatch campaign covers a single length")
+        if args.length is not None:
+            parser.error("--length-sweep tabulates every length; --length is for the per-corner table")
         print("| Length (um) | MP1 gm/Id ratio | MALP1 gm/Id ratio | Estimated sigma F / R (V) |")
         print("|---|---|---|---|")
         for length, (mirror, load) in GM_ID_RATIOS.items():
@@ -165,8 +179,11 @@ def main(argv=None):
             ranges = [f"{min(values):.3f}-{max(values):.3f}" for values in zip(*sigmas)]
             print(f"| {length} | {mirror:.4f} | {load:.4f} | {' / '.join(ranges)} |")
         return 0
+    length = 20 if args.length is None else args.length
     stats = _corners(measured(args.compare)) if args.compare else None
-    header = ["Corner", "Budget F/R (V)", "Area only F/R (V)", "Predicted F/R (V)"]
+    header = [
+        "Corner", "Budget F/R (V)", "Area only F/R (V)", f"Predicted F/R at {length} um (V)"
+    ]
     if stats:
         header += [
             "Measured mean ± sigma falling (V)",
@@ -175,7 +192,9 @@ def main(argv=None):
         ]
     print("| " + " | ".join(header) + " |")
     print("|---" * len(header) + "|")
-    table = predicted(area_only=args.area_only, pre_run=args.pre_run)
+    table = predicted(
+        area_only=args.area_only, pre_run=args.pre_run, length=length
+    )
     for process, temp, row in table:
         cells = [
             f"`{process}/{temp}C`",

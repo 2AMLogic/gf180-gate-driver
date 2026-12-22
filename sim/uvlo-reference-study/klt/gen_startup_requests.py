@@ -46,6 +46,15 @@ the variant's five resized devices: the slow trip request at ten lengths
 with the regulation rails reported, and the grid's eleven graded members at
 each length;
 
+plus the two intermediate mirror lengths' mismatch campaigns (issue
+#1317): the two lengths the #1219 evidence brackets -- 6 um, the longest the
+startup grid passes at, and 8 um, the first it fails -- each on its own trip
+body, the variant's trip body over the length-parameterised DUT with the
+length fixed by one .param card, so the campaign spec is the committed one
+with ``netlist`` changed and nothing else; each length's trip request and
+mc0 determinism control run that body, and the control's ss/-40C rising trip
+must reproduce the mirror-length sweep's, which shows the card took effect;
+
 plus the two lockout response-time requests of issue #1202
 (request-bandgap-response.json and request-bandgap-pdk-r-response.json):
 harness/klt_uvlo.py's response() over each Vbe/dVbe candidate's copy of the
@@ -660,6 +669,42 @@ _PDK_R_RESPONSE_HEADER = """\
 *
 """
 
+# The intermediate mirror lengths' mismatch campaigns (issue #1317): the two
+# lengths the #1219 evidence brackets -- 6 um, the longest the startup grid
+# passes at (165 of 165 units), and 8 um, the first it fails (163 of 165).
+# The sweep reads a length through a ``corners.params`` axis over the
+# parameterised DUT; a campaign cannot: an added axis is one more difference
+# from the committed campaign spec than ``netlist``, and it moves the
+# per-point seeds, losing the draw-for-draw pairing with studies 4 and 5. So
+# each length gets its own trip body -- the #457 source deck's shared text
+# under its own header with the ideal-resistor DUT swapped for the
+# parameterised copy of the variant and one ``.param`` card after it. The
+# card is the deck's last definition of ``lmos``, the one ngspice applies,
+# as the mismatch scale's own card after the ``.lib`` is; the determinism
+# control over the body shows it took effect (its ss/-40C rising trip
+# reproduces the sweep's at that length).
+LMOS_CAMPAIGN_LENGTHS = (6, 8)
+_LMOS_LENGTH_HEADER = """\
+* uvlo-reference-study (issue #1317, mismatch at the intermediate mirror
+* lengths): copy of body-bandgap-pdk-r-bigmirror-trip.spice; the DUT
+* .include names the length-parameterised copy of the resized-mirror variant
+* (../uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice) and the .param card after
+* it fixes lmos at {length}, the deck's last definition of it -- the one
+* ngspice applies -- so this deck is the variant with its five resized
+* devices at {length} um and nothing else. The determinism control over this
+* deck (request-bandgap-pdk-r-bigmirror-lmos{length}-trip-mc0.json) must
+* reproduce the mirror-length sweep's ss/-40C rising trip at {length} um,
+* which shows the card took effect. Original header follows.
+*
+"""
+
+
+def lmos_trip_deck(length):
+    """The trip body of the parameterised DUT at the fixed ``length`` (um):
+    ``body-bandgap-pdk-r-bigmirror-lmos<length>-trip.spice``."""
+    return f"body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice"
+
+
 RATIOS = {"Rsb": "Rsa/Rsb", "Rp": "Rsa/Rp", "R2": "R1/R2"}
 
 
@@ -677,7 +722,11 @@ class VariantDeck:
     deck it shares its text with, the ``header`` it keeps, and the
     ``(committed, variant)`` pairs of cards ``replaced`` in that shared text
     -- each committed card exactly once, or the deck is not the
-    single-change comparison the study documents."""
+    single-change comparison the study documents. A ``variant`` may stand
+    for more cards than the one it replaces where the study documents them
+    together: the intermediate mirror lengths' bodies (issue #1317) swap the
+    DUT include for the parameterised copy's and fix its length in the same
+    place."""
 
     source: Path
     header: str
@@ -712,6 +761,17 @@ VARIANT_DECKS = {
         _PDK_R_RESPONSE_HEADER,
         ((IDEAL_DUT_INCLUDE, PDK_R_INCLUDE),),
     ),
+    # The intermediate mirror lengths' trip bodies (issue #1317), one per
+    # length the mismatch campaign runs at: the parameterised DUT's include
+    # with the length fixed by the card after it.
+    **{
+        lmos_trip_deck(length): VariantDeck(
+            BANDGAP_TRIP_DECK,
+            _LMOS_LENGTH_HEADER.format(length=length),
+            ((IDEAL_DUT_INCLUDE, f"{LMOS_INCLUDE}\n.param lmos={length}"),),
+        )
+        for length in LMOS_CAMPAIGN_LENGTHS
+    },
 }
 
 
@@ -1409,13 +1469,30 @@ def main():
         # slow trip request above over the sweep's own slow deck.
         "request-bandgap-pdk-r-bigmirror-headroom.json": headroom_request(),
     }
+    # The intermediate mirror lengths' trip requests and determinism
+    # controls (issue #1317): the committed pair over each length's own
+    # body, as every candidate's control uses its candidate's deck.
+    for length in LMOS_CAMPAIGN_LENGTHS:
+        deck = lmos_trip_deck(length)
+        trips[f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip.json"] = trip(deck)
+        trips[f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip-mc0.json"] = (
+            trip_mc0(deck)
+        )
     # The seeded mismatch campaigns (README gate 1 and study 4): the trip
     # request over each candidate's body under the campaign's fields, the
-    # candidates differing in the DUT alone.
+    # candidates differing in the DUT alone; at the intermediate mirror
+    # lengths (issue #1317), the variant's campaign over each length's own
+    # body, the same draws on the circuit at that length.
     campaigns = {
         "campaign-bandgap-pdk-r.json": campaign(pdk_r_trip_deck),
         "campaign-bandgap-pdk-r-bigpair.json": campaign(bigpair_trip_deck),
         "campaign-bandgap-pdk-r-bigmirror.json": campaign(BIGMIRROR_TRIP_DECK),
+        **{
+            f"campaign-bandgap-pdk-r-bigmirror-lmos{length}.json": campaign(
+                lmos_trip_deck(length)
+            )
+            for length in LMOS_CAMPAIGN_LENGTHS
+        },
     }
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.
