@@ -25,7 +25,6 @@ use committed inputs and the standard library.
 
 import argparse
 import csv
-import json
 import math
 import sys
 from collections import defaultdict
@@ -33,6 +32,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
+from harness.klt_report import read_report  # noqa: E402
 from harness.uvlo_mismatch import model_sigma  # noqa: E402
 
 ENVELOPES = HERE.parent / "envelopes"
@@ -123,8 +123,7 @@ def predicted(budget=BUDGET, area_only=False, *, length=20, pre_run=False):
 
 def measured(envelope):
     """The campaign's per-corner falling and rising mean and sigma."""
-    with open(envelope) as handle:
-        report = json.load(handle)
+    report = read_report(envelope)
     stats = {}
     for measurement in report["measurements"]:
         name = measurement["name"]
