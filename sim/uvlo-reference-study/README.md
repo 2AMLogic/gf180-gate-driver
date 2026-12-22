@@ -505,6 +505,59 @@ flagged as "the measurement most likely to overturn the result", recorded here
 the way 0023 recorded its negative result. The device budget below identifies
 the core mirror as the primary source of the spread.
 
+## Study-3 correction (2026-12-22, issue #1263)
+
+Three statements in this study disagree with the evidence they describe. No
+verdict moves (gate 2 satisfied, gate 1 not satisfied), no envelope, request
+or ratified bound changes, and the tables and bullets below stand as
+recorded. Each figure was re-derived from the committed envelopes:
+
+1. **The nominal `ss/-40C` rising trip is 4.137 V, not 4.138 V.** In
+   `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-trip.json`,
+   `rising_trip_v` at `ss/novdd/-40C` is 4.1374740381 V, the grid's `max` and
+   `worst_case`, with margin 0.0625259619 V to the 4.2 V ceiling. At three
+   decimals that is **4.137 V**, **0.363 V** under the 4.50 V floor (as
+   printed) and **0.063 V** under the 4.2 V ceiling. The Result paragraph
+   above, the bold gate-2 table cell, the gate-2 counts and the top of the
+   20 us rising range in the #1201 section print 4.138 V or 0.062 V; the
+   #1214 budget table, the #1201 placement and margin tables and study 4
+   already print 4.137 V and 0.063 V.
+
+2. **The worst rising mean + 3 sigma is 5.879 V at `ss/125C`, not 5.848 V
+   at `ss/-40C`.** In
+   `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json`,
+   `max_by(.sigma_window.high)` over `rising_trip_v`'s
+   `monte_carlo.by_corner` selects `ss/novdd/125C`: mean 4.1677060958176995
+   V, sigma 0.5702652020047327 V, high **5.8785017018318975 V**, 5.879 V and
+   1.379 V past the 4.50 V floor. The gate-1 bullet below names 5.848 V at
+   `ss/-40C` as the worst case. That is the cold corner's own table entry
+   (mean 4.245024729218899 V + 3 x 0.5343808211713521 V =
+   5.848167192732956 V, 1.35 V past the floor) and it stands as the
+   cold-corner observation: `ss/-40C` has the highest mean of the 15
+   corners, not the highest upper bound. The mean + 1 sigma inference in
+   that bullet (4.779 V) is `ss/-40C`'s alone. Study 4's campaign section
+   already reports the 5.879 V baseline.
+
+3. **MOS coverage: the NFET is threshold-only, the PFET is not.** The "What
+   the campaign did and did not perturb" paragraph below already says so
+   (corrected 2026-12-21, #1214): `nfet_06v0` has `par_k = 0`, `pfet_06v0`
+   has `par_k = 0.00517`, so every PMOS instance also varies in `mulu0`.
+   Confirmed against the deck the campaign ran,
+   `gf180mcuD/libs.tech/ngspice/sm141064.spice` at open_pdks
+   `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, whose SHA-256
+   `f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24` is
+   the envelopes' `models_lib_sha256`: `.lib fets_mm`, lines 46930-47015,
+   which every process section includes. `nfet_06v0` has `par_vth = 0.01155`
+   and `par_k = 0.0000`, so its `mulu0 = 1 - mis_k*sw_stat_mismatch` is
+   identically 1; `pfet_06v0` has `par_vth = 0.01051` and `par_k =
+   0.00517`, so both `delvto` and `mulu0` are drawn. The rest of that
+   paragraph is unchanged: `bjt_mc` draws `mis_is`/`mis_bf` per instance
+   under `sw_stat_mismatch`, the poly-resistor subcircuits default `mis_r`
+   to 0, and `mimcap_statistical` references only `sw_stat_global`. Decision
+   record 0025's Decision section repeated the threshold-only statement for
+   both flavours and the two figures above; it is corrected in the same
+   change.
+
 ## Variant (gate 2 setup)
 
 `uvlo_bandgap_ref_pdk_r.spice`: the #457 netlist with the seven ideal `R`
@@ -589,6 +642,13 @@ passes **9 of 15** on this 20 us ramp and 15 of 15 at 200 us; see [The
 buildable 1k high-sheet flavour](#the-buildable-1k-high-sheet-flavour-issue-1234)
 below. The rows above stand as recorded.
 
+**Rounding correction (2026-12-22, issue #1263).** The `ss/-40C` rising
+trip is 4.1374740381 V in the envelope, 4.137 V at three decimals and
+0.063 V under the 4.2 V ceiling; the bold cell and the 4.138 V / 0.062 V in
+the counts are rounding slips. See [Study-3
+correction](#study-3-correction-2026-12-22-issue-1263). The rows stand as
+recorded.
+
 ## Gate 1: local-mismatch Monte Carlo (`klt yield-campaign`, batch backend)
 
 Campaign spec `klt/campaign-bandgap-pdk-r.json`: a `klt sim` request over the
@@ -662,6 +722,12 @@ backend, paths and both sim statuses.
   means sit +57 mV (falling) / +64 mV (rising) above the mismatch-off values,
   consistent with the rail-clipped, nonlinear trip-versus-offset
   characteristic. The per-corner means above are the measured ones.
+
+**Worst-corner correction (2026-12-22, issue #1263).** The largest rising
+mean + 3 sigma is 5.879 V at `ss/125C`; the 5.848 V at `ss/-40C` the second
+bullet quotes is the cold corner's own entry. See [Study-3
+correction](#study-3-correction-2026-12-22-issue-1263). The table and
+bullets stand as recorded.
 
 ### Controls (both recorded)
 
