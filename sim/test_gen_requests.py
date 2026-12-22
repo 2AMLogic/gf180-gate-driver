@@ -258,23 +258,63 @@ def _tracked_requests() -> dict[str, list[str]]:
     return {directory: sorted(files) for directory, files in tracked.items()}
 
 
-def _tracked_startup_requests() -> list[pathlib.Path]:
-    """The tracked startup requests, as working-tree paths in sorted order.
+# The startup grids over more than one candidate (issue #1234), by the infix
+# each grid's decks carry between ``startup-`` and the stimulus: the
+# committed gate-3 grid's decks have none (``body-startup-<case>.spice``,
+# the ideal-resistor candidate), and the 1k-flavour candidate's decks are
+# ``body-startup-pdk-r-1k-<case>.spice`` -- the same twelve stimuli. The
+# empty infix is the committed grid, and the default of the selectors below.
+STARTUP_1K_INFIX = "pdk-r-1k"
+STARTUP_GRIDS = ("", STARTUP_1K_INFIX)
+
+
+def _startup_prefix(infix: str) -> str:
+    """The file-name prefix of one grid's startup requests."""
+    return f"request-startup-{infix}-" if infix else "request-startup-"
+
+
+def _1k_twin(name: str) -> str:
+    """The 1k-flavour twin of a committed startup request's name: the same
+    request over the grid whose decks carry ``STARTUP_1K_INFIX``."""
+    prefix = _startup_prefix("")
+    if not name.startswith(prefix) or name.startswith(_startup_prefix(STARTUP_1K_INFIX)):
+        raise ValueError(f"{name} is not a committed-grid startup request")
+    return _startup_prefix(STARTUP_1K_INFIX) + name.removeprefix(prefix)
+
+
+def _tracked_startup_requests(infix: str = "") -> list[pathlib.Path]:
+    """The tracked startup requests of one grid, as working-tree paths in
+    sorted order.
 
     Taken from a glob of ``STARTUP_KLT``, an untracked scratch request beside
     the committed twelve would count as a thirteenth input and fail the
     startup parity checks. The byte comparison takes its expected set from
-    the index (``_tracked_requests``); this takes the same listing, keeps the
-    study directory's entries with the ``request-startup-`` prefix, and
-    returns each as the path of the working-tree file the checks read. Only
-    which files are read: what a check holds them to, the twelve-count
-    included, stays the check's own.
+    the index (``_tracked_requests``); this takes the same listing, keeps
+    the study directory's entries with the grid's ``request-startup-``
+    prefix, and returns each as the path of the working-tree file the
+    checks read. Only which files are read: what a check holds them to,
+    the twelve-count included, stays the check's own.
+
+    ``infix`` is one of ``STARTUP_GRIDS``: the committed gate-3 grid's
+    requests alone by default -- a candidate's grid is not the committed
+    grid's thirteenth member -- or the 1k-flavour candidate's twelve
+    (issue #1234), whose prefix is the longer one the default's would
+    otherwise match.
     """
     directory = STARTUP_KLT.relative_to(SIM).as_posix()
+    mine = _startup_prefix(infix)
+    # A longer grid prefix extends a shorter one, so the shorter grid
+    # must not claim the longer grid's requests.
+    longer = [
+        _startup_prefix(other)
+        for other in STARTUP_GRIDS
+        if len(_startup_prefix(other)) > len(mine)
+    ]
     return [
         SIM / rel
         for rel in _tracked_requests()[directory]
-        if pathlib.Path(rel).name.startswith("request-startup-")
+        if pathlib.Path(rel).name.startswith(mine)
+        and not any(pathlib.Path(rel).name.startswith(prefix) for prefix in longer)
     ]
 
 
@@ -2200,8 +2240,13 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
         "uvlo-reference-study/klt/gen_startup_requests.py",
     )
     # The study's negative control: the one request that names its point
-    # (`process=["tt"], temps=[27.0]`) and must keep it.
+    # (`process=["tt"], temps=[27.0]`) and must keep it -- and its twin on the
+    # 1k-flavour candidate's grid (issue #1234), the same single point.
     CONTROL = "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
+    CONTROLS = (
+        CONTROL,
+        "uvlo-reference-study/klt/" + _1k_twin(pathlib.Path(CONTROL).name),
+    )
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -2388,7 +2433,7 @@ print(json.dumps(
                 self.assertEqual(written, tracked[directory])
                 for rel in written:
                     with self.subTest(request=rel):
-                        if rel == self.CONTROL:
+                        if rel in self.CONTROLS:
                             names, temps = ["tt"], [27.0]
                         elif rel == "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json":
                             names, temps = ["ss"], [-40.0]
@@ -2458,14 +2503,14 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     The class loads no builder or generator.
     """
 
-    # The two UVLO generators, relative to sim/, each run in a sandbox whose
-    # ``harness/klt_uvlo.py`` carries the markers; the requests that
-    # must carry ``trip``'s marker beside ``base``'s -- the sign-off trip
-    # request and the study's, including the slow-ramp grid, both
-    # mismatch diagnostics and the two mismatch campaigns; those that must
-    # carry ``response``'s -- the sign-off response request and the study's,
-    # one per ``Vbe``/``dVbe`` candidate; and where the sandbox wrappers
-    # stamp their markers in a request.
+    # Each UVLO generator runs in a sandbox where ``harness/klt_uvlo.py``
+    # stamps markers into the generated requests. The sign-off and study trip
+    # requests carry the ``trip`` marker alongside ``base``, including the
+    # slow-ramp grid, the mismatch diagnostics, the two mismatch campaigns
+    # and the 1k-flavour candidate's trip requests (issue #1234). The sign-off
+    # and study response requests carry the ``response`` marker. The study's
+    # ``over_1k_candidate()`` helper generates the startup twins over the 1k
+    # decks.
     GENERATORS = (
         "uvlo-trip-verification/klt/gen_requests.py",
         "uvlo-reference-study/klt/gen_startup_requests.py",
@@ -2484,6 +2529,8 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-slow.json",
             "uvlo-reference-study/klt/campaign-bandgap-pdk-r.json",
             "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigpair.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip.json",
+            "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip-slow.json",
         }
     )
     STUDY_RESPONSES = (
@@ -2687,6 +2734,10 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 "request-bandgap-pdk-r-bigpair-trip.json",
                 "body-bandgap-pdk-r-bigpair-trip.spice",
             ),
+            (
+                "request-bandgap-pdk-r-1k-trip.json",
+                "body-bandgap-pdk-r-1k-trip.spice",
+            ),
         ):
             with self.subTest(request=name):
                 self.assertEqual(
@@ -2740,6 +2791,17 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                         },
                         *signoff["measurements"][1:],
                     ],
+                },
+            )
+        # The 1k-flavour candidate's slow grid (issue #1234) is that document
+        # over its own deck, and nothing else.
+        slow_1k = STARTUP_KLT / "request-bandgap-pdk-r-1k-trip-slow.json"
+        with self.subTest(request=slow_1k.name):
+            self.assertEqual(
+                _parse_request(slow_1k.read_text()),
+                {
+                    **_parse_request(slow.read_text()),
+                    "netlist": "body-bandgap-pdk-r-1k-trip-slow.spice",
                 },
             )
 
@@ -3141,17 +3203,14 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
     The committed-output check is what stands today: each deck's one ``tran``
     line and the requests that restate the two decks carry the shared
-    strings, and no other committed UVLO request does; the study's slow-ramp
-    trip grid (issue #1201) carries the shared trip step at its own deck's
-    400 us stop. The behavioural half
-    is what the bytes cannot show -- that each path reads its name at the
-    point of use -- so it moves the shared step sizes (10 ns -> 12 ns,
-    0.05 ns -> 0.08 ns) and reads the command back off both standalone decks
+    strings. Both slow-ramp trip grids (issues #1201 and #1234) carry the
+    shared trip step at their respective decks' 400 us stop. The behavioural
+    tests edit the shared step sizes (10 ns to 12 ns and 0.05 ns to 0.08 ns)
+    and check that the change reaches both standalone decks
     and every committed UVLO request: the two decks and the requests
-    that restate them move in that one line or field and nowhere
-    else, and the twelve startup and two rail requests keep their bytes. A
-    comment quoting
-    the default command changes no deck or request, and a render site
+    that restate them move in that one line or field and nowhere else.
+    The startup grids and drive-rail requests keep their bytes. A comment
+    quoting the default command changes no deck or request, and a render site
     hardcoded to today's value fails one of the two behavioural tests, which
     do not care how a module imports or documents the command; the overrides
     are appended to the sandbox copy rather than matched against the literal
@@ -3225,6 +3284,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 "request-bandgap-pdk-r-bigpair-trip.json": "trip",
                 "request-bandgap-pdk-r-bigpair-trip-mc0.json": "trip",
                 "request-bandgap-pdk-r-trip-slow.json": "trip_slow",
+                "request-bandgap-pdk-r-1k-trip.json": "trip",
+                "request-bandgap-pdk-r-1k-trip-slow.json": "trip_slow",
                 "request-bandgap-response.json": "response",
                 "request-bandgap-pdk-r-response.json": "response",
             },
@@ -3256,8 +3317,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         """What stands today: each deck's one ``tran`` line and the
         requests that restate the two decks carry the shared commands -- the
         trip one ``10n 40u``, the formatter's rendering of the committed step
-        and stop, and the slow-ramp trip grid the same step at its own deck's
-        ``400u`` stop -- no other committed UVLO request does, and the
+        and stop, and the two slow-ramp trip grids the same step at their own
+        deck's ``400u`` stop -- no other committed UVLO request does, and the
         response source card holds its low level to the stop that deck's
         ``tran`` line names -- the shared stop in nanoseconds there, in
         seconds on the card."""
@@ -3416,10 +3477,9 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         self,
     ) -> None:
         """Both UVLO generators, regenerated at 12 ns / 0.08 ns: the trip and
-        response requests move in ``analysis.args`` alone -- the study's
-        slow-ramp grid to ``12n 400u``, its own stop -- and the study's twelve
-        startup analyses and the two drive-rail rows keep their committed
-        bytes."""
+        response requests move in ``analysis.args`` alone. Both slow-ramp trip
+        grids move to ``12n 400u``, keeping their original stop. The startup grids
+        and drive-rail requests keep their committed bytes."""
         restating = 0
         for directory, (script, _) in self.SHARED.items():
             restating += self._regenerate(directory, script)
@@ -3432,9 +3492,9 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         trip requests (the sign-off one and the study's) moves in
         ``analysis`` to ``10n 60u``, the edited edge's return to zero
         outlasting the 40 us stop, and in the falling row's ``TD`` to
-        ``30u``, and nothing else in it does; the slow-ramp grid, whose edge
-        is its generator's own 200 us, keeps its committed bytes with the
-        response, rail and startup requests.
+        ``30u``, and nothing else in it does. Both slow-ramp grids use the
+        study generator's 200 us edge and keep their committed bytes, as do
+        the response, rail and startup requests.
 
         The parity off the committed slow request holds its two timings to
         the sign-off request's; this is the proof, which the bytes cannot
@@ -3773,12 +3833,16 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
         ``main()``, it would run after the normal entry point had already
         written all the study requests, and a request the edited run dropped
         would pass the file-set check and the byte comparison on the first
-        run's file."""
+        run's file.
+
+        The 1k-flavour twins (issue #1234) use the same step because each
+        startup request differs from its twin only in the deck it uses."""
         install_step = _install_above_entry_point(
             self.GENERATOR, f"{self.STEP} = {self.PATCHED!r}"
         )
         documents = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, install_step, self.PAIR
+            self, self.GENERATOR, self.DIRECTORY, install_step,
+            self.PAIR + tuple(map(_1k_twin, self.PAIR)),
         )
         for name, (before, after) in documents.items():
             with self.subTest(request=name):
@@ -3860,7 +3924,8 @@ class StartupRampsShareOneStop(unittest.TestCase):
             "    return _unstretched(netlist, step, from_s, to_s, meas, extra)",
         )
         documents = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, stretch_stop, (self.SLOW,)
+            self, self.GENERATOR, self.DIRECTORY, stretch_stop,
+            (self.SLOW, _1k_twin(self.SLOW)),
         )
         before, after = documents[self.SLOW]
         with self.subTest(request=self.SLOW):
@@ -3913,12 +3978,14 @@ class StartupBrownoutSandbox(unittest.TestCase):
 
         The comparison is ``_regenerate_under_edit``'s: the launcher's one
         run is the edited one, it must write exactly the requests tracked
-        beside it, and every request but the brown-out keeps its committed
-        bytes -- an edit that reaches another request fails there, naming it,
-        whichever class's edit it was.
+        beside it, and every request but the brown-out and its 1k-grid twin
+        (issue #1234, the same request with the deck swapped) keeps its
+        committed bytes -- an edit that reaches another request fails there,
+        naming it, whichever class's edit it was.
         """
         before, after = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, edit, (self.BROWNOUT,)
+            self, self.GENERATOR, self.DIRECTORY, edit,
+            (self.BROWNOUT, _1k_twin(self.BROWNOUT)),
         )[self.BROWNOUT]
         return after, before
 
@@ -4238,18 +4305,23 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
     # stop is a literal of ``main()``, not a name to rebind, so that edit
     # wraps ``_deadinit()`` as #972's slow-ramp edit wraps
     # ``_ramp_or_hold()``.
+    # The two shared endpoints move the 1k-grid twins of the runs they
+    # move as well (issue #1234): that grid is this one with the deck
+    # swapped, so the shared start and the pair's shared stop are its own.
+    # The 5 V case's stop edit matches its deck by name and is its own.
+    TWINS = tuple(map(_1k_twin, RUNS))
     SCENARIOS = (
         (
             f"the shared start moved to {PATCHED_START}",
             f"{START} = {PATCHED_START!r}",
-            RUNS,
+            RUNS + TWINS,
             PATCHED_START,
             None,
         ),
         (
             f"the pair's shared stop moved to {PATCHED_PAIR}",
             f"{PAIR_STOP} = {PATCHED_PAIR!r}",
-            PAIR,
+            PAIR + tuple(map(_1k_twin, PAIR)),
             None,
             PATCHED_PAIR,
         ),
@@ -4263,7 +4335,7 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
             + f"        to_s = {PATCHED_FIVE_VOLT!r}\n"
             + "    return _unshortened("
             + "netlist, step, to_s, graded_output, rail, **overrides)",
-            (FIVE_VOLT,),
+            (FIVE_VOLT, _1k_twin(FIVE_VOLT)),
             None,
             PATCHED_FIVE_VOLT,
         ),
@@ -4415,8 +4487,11 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
                 install = _install_above_entry_point(
                     self.GENERATOR, f"{edited} = {patched!r}"
                 )
+                # The 1k-grid holds (issue #1234) share the three timings:
+                # that grid is this one with the deck swapped.
                 documents = _regenerate_under_edit(
-                    self, self.GENERATOR, self.DIRECTORY, install, self.HOLDS
+                    self, self.GENERATOR, self.DIRECTORY, install,
+                    self.HOLDS + tuple(map(_1k_twin, self.HOLDS)),
                 )
                 for name, (before, after) in documents.items():
                     with self.subTest(request=name):
@@ -4594,8 +4669,10 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
         second falling edge: the release row of both slow ramps and the
         re-release row of the brown-out move in ``FALL=`` alone -- the
         re-release keeping its time gate -- and nothing else in the three
-        requests does; the slow ramps' ``assert_v`` crossing keeps its row;
-        every other study request keeps its committed bytes.
+        requests does. The slow ramps' ``assert_v`` crossing keeps its row.
+        The same changes apply to the 1k-flavour twins (issue #1234), which use
+        the same requests with their decks swapped. Every other study request
+        keeps its committed bytes.
 
         The edge is typed inside the shared builder, so there is no module
         name to rebind the way the step and stop edits do: the edit is
@@ -4614,12 +4691,15 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
                 source.replace(self.COMMITTED_EDGE, self.PATCHED_EDGE, 1)
             )
 
+        # The 1k-grid twins of the three (issue #1234) move with them: that
+        # grid is the committed one with the deck swapped.
         documents = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, take_second_edge, self.CARRYING
+            self, self.GENERATOR, self.DIRECTORY, take_second_edge,
+            self.CARRYING + tuple(map(_1k_twin, self.CARRYING)),
         )
         for name, (before, after) in documents.items():
             with self.subTest(request=name):
-                if name == self.BROWNOUT:
+                if name in (self.BROWNOUT, _1k_twin(self.BROWNOUT)):
                     crossing = self.RERELEASE
                 else:
                     crossing = self.RELEASE
@@ -4693,6 +4773,8 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         "uvlo-reference-study/klt/request-bandgap-pdk-r-bigpair-trip.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-bigpair-trip-mc0.json",
         "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-slow.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip-slow.json",
     )
     TRIP_REQUESTS = frozenset((SIGNOFF_TRIP, *STUDY_TRIPS))
     RESPONSE_REQUEST = "uvlo-trip-verification/klt/request-response.json"
@@ -4703,14 +4785,20 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         "uvlo-reference-study/klt/request-bandgap-pdk-r-response.json",
     )
     RESPONSE_REQUESTS = frozenset((RESPONSE_REQUEST, *STUDY_RESPONSES))
-    # The four study stimuli that carry the report-only ``t_alive``
+    # The eight study stimuli that carry the report-only ``t_alive``
     # crossing: the 1 ns ramp, as its extra row, and the three dead-init
-    # runs.
+    # runs, on each of the two startup grids -- the committed one and the
+    # 1k-flavour candidate's (issue #1234), which is its twin with the deck
+    # swapped and carries the same rows.
     STARTUP_CARRYING = (
         "request-startup-ramp-1ns.json",
         "request-startup-deadinit-2v0.json",
         "request-startup-deadinit-2v0-nokick.json",
         "request-startup-deadinit-5v0.json",
+        "request-startup-pdk-r-1k-ramp-1ns.json",
+        "request-startup-pdk-r-1k-deadinit-2v0.json",
+        "request-startup-pdk-r-1k-deadinit-2v0-nokick.json",
+        "request-startup-pdk-r-1k-deadinit-5v0.json",
     )
     # The edits are the issues' own: the falling-trip row's name,
     # falling_trip_v -> falling_v; the startup ``t_alive`` row's,
@@ -5003,12 +5091,15 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             "2 V deck",
         )
         committed = _tracked_requests()[self.DIRECTORY]
-        kept = [rel for rel in committed if rel != three_volt]
+        # The 3 V hold's 1k-grid twin (issue #1234) is that request with its
+        # deck swapped, so it is not written either.
+        missing = (three_volt, f"{self.DIRECTORY}/{_1k_twin(self.THREE_VOLT)}")
+        kept = [rel for rel in committed if rel not in missing]
         self.assertEqual(
             written,
             kept,
             f"{self.GENERATOR} does not write exactly the committed requests "
-            f"other than {self.THREE_VOLT}: "
+            f"other than {self.THREE_VOLT} and its 1k-grid twin: "
             f"{sorted(set(written) - set(kept))} written but not committed; "
             f"{sorted(set(kept) - set(written))} committed but no longer "
             "written",
@@ -5021,6 +5112,164 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         # The deck is stated once, so the substitution replaced the request's
         # own deck and no second typed copy of it stayed behind.
         self.assertEqual(occurrences, [1])
+
+
+class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(unittest.TestCase):
+    """The buildable-flavour re-measurement changes one thing, read off the
+    committed files (issue #1234).
+
+    ``uvlo-reference-study/uvlo_bandgap_ref_pdk_r_1k.spice`` is the
+    PDK-resistor candidate with ``Rdet`` and ``Rfb`` moved from the 2k
+    high-sheet model to the 1k one the installed gf180mcuD build has, and
+    the study compares its grids with the 2k candidate's. A second edit to
+    the variant, a deck that carried more than the DUT include, or a 1k
+    startup request that was not its committed twin with the deck swapped
+    would make that comparison a comparison of two things. The byte
+    comparison above pins each file to what the generator writes today;
+    this reads the parity off the committed files, so it survives a
+    deliberate re-pin.
+    """
+
+    STUDY = STARTUP_KLT.parent
+    BASELINE = "uvlo_bandgap_ref_pdk_r.spice"
+    VARIANT = "uvlo_bandgap_ref_pdk_r_1k.spice"
+    CONTROL = "uvlo_bandgap_ref_pdk_r_1k_nokick.spice"
+    KICK = "XMKICK"
+    RESIZED = ("XRdet", "XRfb")
+    BASELINE_FLAVOUR = "ppolyf_u_2k_6p0"
+    VARIANT_FLAVOUR = "ppolyf_u_1k_6p0"
+    TRIPS = (
+        ("body-bandgap-pdk-r-trip.spice", "body-bandgap-pdk-r-1k-trip.spice"),
+        (
+            "body-bandgap-pdk-r-trip-slow.spice",
+            "body-bandgap-pdk-r-1k-trip-slow.spice",
+        ),
+    )
+
+    @classmethod
+    def _dut_lines(cls, name: str) -> list[str]:
+        # Below the header: from the commented ``.subckt`` card on.
+        lines = (cls.STUDY / name).read_text().splitlines()
+        (start,) = [
+            index for index, line in enumerate(lines) if line.startswith("*.subckt uvlo ")
+        ]
+        return lines[start:]
+
+    @classmethod
+    def _cards(cls, path: pathlib.Path) -> list[str]:
+        return [
+            line for line in path.read_text().splitlines() if line and not line.startswith("*")
+        ]
+
+    def _over_variant(self, baseline: str, twin: str, dut: str, base_dut: str) -> None:
+        """``twin`` is ``baseline`` -- two deck names under ``STARTUP_KLT`` --
+        with its DUT include of ``base_dut`` swapped for ``dut``, and every
+        line it adds above the baseline is a comment."""
+        include = f'.include "../{base_dut}"'
+        self.assertEqual(self._cards(STARTUP_KLT / baseline).count(include), 1, baseline)
+        base_lines = (STARTUP_KLT / baseline).read_text().splitlines()
+        twin_lines = (STARTUP_KLT / twin).read_text().splitlines()
+        self.assertEqual(
+            twin_lines[-len(base_lines):],
+            [
+                f'.include "../{dut}"' if line == include else line
+                for line in base_lines
+            ],
+            twin,
+        )
+        added = twin_lines[: len(twin_lines) - len(base_lines)]
+        self.assertTrue(added, twin)
+        self.assertTrue(
+            all(line.startswith("*") for line in added),
+            f"{twin}: the lines it adds above {baseline} are not all comments",
+        )
+
+    def test_the_variant_differs_in_the_two_megaohm_resistors_alone(self) -> None:
+        """Below their headers the variant is the baseline with exactly the
+        ``XRdet`` and ``XRfb`` lines changed -- the 2k model for the 1k one
+        at the same width and a re-solved length -- and nothing else."""
+        baseline = self._dut_lines(self.BASELINE)
+        variant = self._dut_lines(self.VARIANT)
+        self.assertEqual(len(variant), len(baseline))
+        changed = [(old, new) for old, new in zip(baseline, variant) if old != new]
+        self.assertEqual([old.split()[0] for old, _ in changed], list(self.RESIZED))
+        length = re.compile(r" r_length=(\S+) ")
+        for old, new in changed:
+            with self.subTest(device=old.split()[0]):
+                self.assertEqual(old.count(self.BASELINE_FLAVOUR), 1)
+                self.assertEqual(new.count(self.VARIANT_FLAVOUR), 1)
+                self.assertNotIn(self.VARIANT_FLAVOUR, old)
+                self.assertNotIn(self.BASELINE_FLAVOUR, new)
+                # The device and the length are the edit; with both
+                # blanked the two lines are one card.
+                self.assertEqual(
+                    length.sub(" r_length=<l> ", new).replace(
+                        self.VARIANT_FLAVOUR, self.BASELINE_FLAVOUR
+                    ),
+                    length.sub(" r_length=<l> ", old),
+                    f"{old.split()[0]}: something other than the device and length moved",
+                )
+                (old_length,), (new_length,) = length.findall(old), length.findall(new)
+                self.assertGreater(
+                    float(new_length.removesuffix("u")),
+                    float(old_length.removesuffix("u")),
+                    "the length was not re-solved for the lower sheet resistance",
+                )
+                self.assertIn(" r_width=1u", new)
+
+    def test_the_negative_control_is_the_variant_without_the_kicker(self) -> None:
+        """The 1k grid's control DUT is the 1k variant with the ``XMKICK``
+        instance (and its continuation) deleted, as the committed control's
+        is the committed candidate's."""
+        variant = self._dut_lines(self.VARIANT)
+        control = self._dut_lines(self.CONTROL)
+        (kick,) = [i for i, line in enumerate(variant) if line.startswith(self.KICK)]
+        self.assertTrue(variant[kick + 1].startswith("+"), "the kicker has no continuation")
+        self.assertEqual(control, variant[:kick] + variant[kick + 2 :])
+        self.assertFalse(any(line.startswith(self.KICK) for line in control))
+
+    def test_the_trip_decks_are_the_candidates_decks_over_the_variant(self) -> None:
+        """Both of the variant's trip decks are the PDK-resistor candidate's
+        -- the graded 20 us one and the 200 us one -- with the DUT include
+        swapped and nothing else."""
+        for baseline, twin in self.TRIPS:
+            with self.subTest(deck=twin):
+                self._over_variant(baseline, twin, self.VARIANT, self.BASELINE)
+
+    def test_the_startup_grid_is_the_committed_grid_over_the_variant(self) -> None:
+        """Twelve 1k startup requests, one per committed stimulus, each its
+        twin parsed-equal but for ``netlist``, and each netlist the twin's
+        deck with the candidate's infix; each deck is the twin's deck with
+        the DUT include swapped -- the control's for the control's nokick DUT
+        -- and nothing else."""
+        twins = {
+            path.name: path
+            for path in _tracked_startup_requests(STARTUP_1K_INFIX)
+        }
+        self.assertEqual(len(twins), 12)
+        self.assertEqual(
+            sorted(twins), sorted(map(_1k_twin, (p.name for p in _tracked_startup_requests())))
+        )
+        for name, path in sorted(twins.items()):
+            committed_name = name.replace(
+                _startup_prefix(STARTUP_1K_INFIX), _startup_prefix("")
+            )
+            committed = json.loads((STARTUP_KLT / committed_name).read_text())
+            netlist = committed["netlist"].replace(
+                "body-startup-", f"body-startup-{STARTUP_1K_INFIX}-"
+            )
+            with self.subTest(request=name):
+                self.assertEqual(
+                    _parse_request(path.read_text()),
+                    _parse_request(json.dumps({**committed, "netlist": netlist})),
+                )
+            nokick = "nokick" in committed_name
+            self._over_variant(
+                committed["netlist"],
+                netlist,
+                self.CONTROL if nokick else self.VARIANT,
+                "uvlo_bandgap_ref_nokick.spice" if nokick else "uvlo_bandgap_ref.spice",
+            )
 
 
 class UvloRecordProseRendersTheRatifiedTargets(SyntheticUvloRecord):
@@ -7627,6 +7876,12 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # of the harness default used by the surrounding studies.
     FIXED_POINTS = {
         "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": (
+            ["tt"],
+            27.0,
+        ),
+        # The 1k-flavour candidate's control (issue #1234): the committed
+        # control with the deck swapped, its single point included.
+        "uvlo-reference-study/klt/request-startup-pdk-r-1k-deadinit-2v0-nokick.json": (
             ["tt"],
             27.0,
         ),
