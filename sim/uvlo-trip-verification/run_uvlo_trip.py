@@ -104,7 +104,7 @@ HYST_TYP = 0.3
 # hand-typed copy of the same ratified figures (issue #454). The copy that
 # reaches append-only evidence is this one, so it is the copy that has to read
 # the block. Rendered by its own function -- not inline in build_record() -- so
-# sim/test_gen_requests.py can pin it against the committed record
+# sim/test_gen_requests_uvlo.py can pin it against the committed record
 # byte-for-byte without composing a whole record, and can change a target and
 # render again to see the paragraph follow it (issue #829).
 def _dr0001_targets_prose() -> str:
