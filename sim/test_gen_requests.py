@@ -72,12 +72,13 @@ from unittest import mock
 SIM = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM))
 
+import gen_requests_testlib  # noqa: E402
 from gen_requests_testlib import (  # noqa: E402
     CORE_KLT,
-    GENERATED_BODIES,
     SCHEMATIC_BENCH_INPUTS,
     SCRIPT_INPUTS,
     SCRIPTS,
+    _generated_bodies,
     _mirror_attribution,
     _mirror_generators,
     _run_in_sandbox,
@@ -183,7 +184,10 @@ class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
         renders, the twelve startup decks included, is staged, and each one
         the byte comparison reads back was written by the run from the
         hand-kept source decks. A rendered body added to the script's
-        inputs would let a generator that only copied it pass."""
+        inputs would let a generator that only copied it pass. The bodies
+        are the index's (``_generated_bodies``, issue #1336) and the two
+        sources are named apart from ``SCRIPT_INPUTS``, so a rendered deck
+        added there is still one of the bodies and fails here."""
         tmp = _stage_generator(self, self.STARTUP)
         staged = [
             rel for rel in _written_files(tmp) if not rel.startswith("harness/")
@@ -192,7 +196,7 @@ class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
             staged, sorted((self.STARTUP, *SCRIPT_INPUTS[self.STARTUP]))
         )
         self.assertEqual(
-            [rel for rel in GENERATED_BODIES[self.STARTUP] if rel in staged],
+            [rel for rel in _generated_bodies(self.STARTUP) if rel in staged],
             [],
             "a body the generator renders is staged as its own input",
         )
@@ -213,14 +217,20 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     (issue #1331; ``_tracked_campaigns``, ``_written_campaigns``): exactly
     the ones the index tracks in its directory, wherever in the sandbox
     they land, each byte for byte from a sandbox that held none of them
-    before the run. ``GENERATED_BODIES`` names the circuit bodies a
-    generator renders, pinned like the requests. The PEX generator's
-    sandbox holds no item-5 CLI: the schematic request builder and PEX
-    probe filter it needs are ``harness/klt_drive.py``'s.
+    before the run. The circuit bodies a generator renders are pinned like
+    the requests: ``GENERATED_BODIES`` names them, and the study's are the
+    ``body-*.spice`` files the index tracks beside its generator less its
+    two source decks (issue #1336; ``_generated_bodies``), so a deck
+    retired from the generator and left committed fails as not written.
+    The PEX generator's sandbox holds no item-5 CLI: the schematic request
+    builder and PEX probe filter it needs are ``harness/klt_drive.py``'s.
 
-    The other two tests read the committed tree alone, against typed-out
-    axes and the schematic manifest's bounds.
+    The other tests read the committed tree alone -- against a patched
+    index, typed-out axes and the schematic manifest's bounds.
     """
+
+    #: The study's generator, whose bodies are the index's (issue #1336).
+    STARTUP = "uvlo-reference-study/klt/gen_startup_requests.py"
 
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
@@ -298,7 +308,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         "evidence measured against the old request must be re-run "
                         "and re-cited.",
                     )
-                for rel in GENERATED_BODIES.get(script_rel, ()):
+                for rel in _generated_bodies(script_rel):
                     produced = tmp / rel
                     committed = SIM / rel
                     self.assertTrue(
@@ -316,6 +326,46 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         "deliberate and the evidence measured against the old body "
                         "must be re-run and re-cited.",
                     )
+
+    def test_a_body_tracked_beside_the_study_s_generator_is_one_it_must_render(
+        self,
+    ) -> None:
+        """The study's generator is held to the ``body-*.spice`` files the
+        index tracks directly beside it, its two source decks excepted
+        (issue #1336). A list of its outputs typed beside ``SCRIPTS`` could
+        not see a deck retired from the generator and left committed: the
+        byte comparison skipped it for want of a list entry. Read off the
+        index, it is a body the generator did not write. The index is
+        patched to carry such a deck under a name no committed file has;
+        it is among the bodies, the two hand-kept sources -- read by the
+        generator, not rendered -- are not, and nothing outside the
+        directory's ``body-*.spice`` is."""
+        directory = f"{pathlib.Path(self.STARTUP).parent.as_posix()}/"
+        retired = f"{directory}body-retired-variant.spice"
+        tracked = gen_requests_testlib._tracked_paths
+        self.assertNotIn(
+            retired,
+            tracked(),
+            f"{retired} is committed; this test needs an unused name",
+        )
+        with mock.patch.object(
+            gen_requests_testlib, "_tracked_paths", lambda: [*tracked(), retired]
+        ):
+            bodies = _generated_bodies(self.STARTUP)
+        self.assertIn(
+            retired,
+            bodies,
+            "a body the index tracks beside the generator is not held to it",
+        )
+        for source in ("body-bandgap-trip.spice", "body-bandgap-response.spice"):
+            self.assertNotIn(f"{directory}{source}", bodies)
+        self.assertTrue(
+            all(
+                rel.startswith(f"{directory}body-") and rel.endswith(".spice")
+                for rel in bodies
+            ),
+            sorted(bodies),
+        )
 
     def test_pex_requests_carry_the_unsharded_matrix(self) -> None:
         pex = CORE_KLT / "pex"
