@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T14:09:01Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T15:20:37Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -28,13 +28,12 @@ _None._
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
-- **#1317**: Measure the UVLO reference's mismatch at the mirror lengths between 2 um and 20 um
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#1344**: Remove stale output totals from the UVLO reference-study generator guide
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -50,8 +49,7 @@ Issues currently being built (`loom:building`).
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
-- **#1317**: Measure the UVLO reference's mismatch at the mirror lengths between 2 um and 20 um
-- **#1336**: Remove the hand-maintained UVLO circuit-deck list from generator tests
+- **#1342**: Trim the superseded-implementation history from the klt_drive.py and klt_uvlo.py module docstrings
 
 ## PRs Awaiting Review
 
@@ -65,6 +63,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 - **#1238**: docs(spec): record HV-device withstand ledger, closing §7's question — closes #1194 *(held: champion ratification hold)*
 - **#1259**: docs(spec): draft record for the unmet UVLO guaranteed-off window — closes #1257 *(held: champion ratification hold)*
+- **#1343**: docs(sim): trim history from klt_drive and klt_uvlo module docstrings — closes #1342
 
 ## Proposed
 
@@ -72,8 +71,6 @@ Issues carrying `loom:curated`.
 
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core *(curated)*
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample *(curated)*
-- **#1317**: Measure the UVLO reference's mismatch at the mirror lengths between 2 um and 20 um *(curated)*
-- **#1330**: Keep the startup grid rename test independent of generator comments *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -92,13 +89,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 2 |
 | Very important | 0 |
-| Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 6 |
+| Important | 5 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 2 |
-| Curated | 4 |
+| Approved PRs awaiting merge | 3 |
+| Curated | 2 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
