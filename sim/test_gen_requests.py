@@ -111,6 +111,10 @@ SCRIPT_INPUTS = {
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         SCHEMATIC_BENCH_INPUTS
     ),
+    "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py": (
+        *SCHEMATIC_BENCH_INPUTS,
+        "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
+    ),
     "uvlo-trip-verification/klt/gen_requests.py": (),
     "uvlo-reference-study/klt/gen_startup_requests.py": (
         "uvlo-reference-study/klt/body-bandgap-pdk-r-trip.spice",
@@ -154,6 +158,15 @@ GENERATED_BODIES = {
     ),
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
+    ),
+    "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py": tuple(
+        f"gate-driver-core-drive-with-uvlo/klt/rail-history/body-{name}.spice"
+        for name in (
+            "from-zero",
+            "from-stretch",
+            "slow-from-zero",
+            "slow-from-stretch",
+        )
     ),
     # The IN pull-down study (issue #1209) renders every circuit body from
     # one template: the three controller sequences per DUT variant differ only

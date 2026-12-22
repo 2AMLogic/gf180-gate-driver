@@ -1,5 +1,5 @@
 {
-  "netlist": "body-leg-from-stretch.spice",
+  "netlist": "extracted/body-slow-from-zero.spice",
   "engine": "ngspice",
   "models": {
     "pdk": "gf180mcuD",
@@ -20,19 +20,14 @@
       }
     ],
     "temperature_c": [
-      -40.0,
       27.0
     ],
     "supply_v": {
       "vsup_logic": [
-        2.97,
-        3.3,
-        3.63
+        2.97
       ],
       "vsup_drv": [
-        4.5,
-        5.0,
-        5.5
+        4.5
       ]
     }
   },
@@ -42,7 +37,7 @@
   },
   "analysis": {
     "kind": "tran",
-    "args": "0.1n 1200n 500n"
+    "args": "0.1n 12700n 12000n"
   },
   "measurements": [
     {
@@ -82,30 +77,31 @@
     {
       "name": "uvlo_lockout_at_in_high",
       "unit": "V",
-      "spice": ".meas tran uvlo_lockout_at_in_high FIND v(x3.lockout) AT=700n"
+      "spice": ".meas tran uvlo_lockout_at_in_high FIND v(xdut.x3_lockout) AT=12200n"
     },
     {
       "name": "uvlo_vout_at_in_high_v",
       "unit": "V",
-      "spice": ".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=700n"
+      "spice": ".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=12200n"
     },
     {
       "name": "uvlo_vdrv_at_in_high_v",
       "unit": "V",
-      "spice": ".meas tran uvlo_vdrv_at_in_high_v FIND v(VDD_DRV) AT=700n"
+      "spice": ".meas tran uvlo_vdrv_at_in_high_v FIND v(VDD_DRV) AT=12200n"
     },
     {
       "name": "uvlo_lockout_before_in_v",
       "unit": "V",
-      "spice": ".meas tran uvlo_lockout_before_in_v FIND v(x3.lockout) AT=510n"
+      "spice": ".meas tran uvlo_lockout_before_in_v FIND v(xdut.x3_lockout) AT=12010n"
     }
   ],
   "options": {
-    "timeout_s": 600,
+    "timeout_s": 3000,
     "keep_artifacts": false,
     "ngspice_init": [
       "set measureprec=10",
       "set numdgt=10"
     ]
-  }
+  },
+  "netlist_source": "extracted"
 }

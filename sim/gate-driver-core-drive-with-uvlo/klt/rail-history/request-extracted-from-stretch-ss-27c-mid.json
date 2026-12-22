@@ -37,7 +37,7 @@
   },
   "analysis": {
     "kind": "tran",
-    "args": "0.1n 1200n 500n"
+    "args": "0.1n 4700n 4000n"
   },
   "measurements": [
     {
@@ -77,22 +77,22 @@
     {
       "name": "uvlo_lockout_at_in_high",
       "unit": "V",
-      "spice": ".meas tran uvlo_lockout_at_in_high FIND v(xdut.x3_lockout) AT=700n"
+      "spice": ".meas tran uvlo_lockout_at_in_high FIND v(xdut.x3_lockout) AT=4200n"
     },
     {
       "name": "uvlo_vout_at_in_high_v",
       "unit": "V",
-      "spice": ".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=700n"
+      "spice": ".meas tran uvlo_vout_at_in_high_v FIND v(OUT) AT=4200n"
     },
     {
       "name": "uvlo_vdrv_at_in_high_v",
       "unit": "V",
-      "spice": ".meas tran uvlo_vdrv_at_in_high_v FIND v(VDD_DRV) AT=700n"
+      "spice": ".meas tran uvlo_vdrv_at_in_high_v FIND v(VDD_DRV) AT=4200n"
     },
     {
       "name": "uvlo_lockout_before_in_v",
       "unit": "V",
-      "spice": ".meas tran uvlo_lockout_before_in_v FIND v(xdut.x3_lockout) AT=510n"
+      "spice": ".meas tran uvlo_lockout_before_in_v FIND v(xdut.x3_lockout) AT=4010n"
     }
   ],
   "options": {
