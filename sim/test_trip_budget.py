@@ -92,14 +92,12 @@ def _trip(report, name):
 
 
 @contextlib.contextmanager
-def _edited_reference(module, edit):
+def _edited_reference(module, edit, *, include_campaign=True):
     """The tabulator's reference envelopes, with ``edit`` applied to the trip one.
 
-    A temporary directory holds both pinned reports under the names the
-    tabulator pins, and the tabulator's ``ENVELOPES`` points there for the
-    duration. The trip report is a private copy mutated by ``edit``. The
-    campaign is never edited and the tabulator only reads it, so its name is
-    a link to the committed file rather than a re-encoded copy of it.
+    The tabulator's ``ENVELOPES`` points to a temporary directory holding
+    a private copy of the trip report mutated by ``edit``. When included,
+    the campaign is a link to the committed file.
     """
     with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
         module, "ENVELOPES", pathlib.Path(tmp)
@@ -108,7 +106,8 @@ def _edited_reference(module, edit):
         report = json.loads((ENVELOPES / trip).read_text())
         edit(report)
         (pathlib.Path(tmp) / trip).write_text(json.dumps(report))
-        (pathlib.Path(tmp) / campaign).symlink_to(ENVELOPES / campaign)
+        if include_campaign:
+            (pathlib.Path(tmp) / campaign).symlink_to(ENVELOPES / campaign)
         yield
 
 
@@ -222,17 +221,17 @@ class IncompleteWindowsAreRefused(unittest.TestCase):
     )
 
     def test_a_trip_without_finite_min_and_max_stops_the_replay(self) -> None:
-        """Each incomplete window is refused before any table is produced.
-
-        One sandbox edit per subtest on the rising trip. A placement graded
-        against a window the evidence never recorded -- half a pair, NaN, a
-        string -- must not reach a sizing factor.
-        """
+        """Each incomplete window raises the window error before opening the campaign."""
         module = _load_tabulator()
         for label, edit in self.EDITS:
-            with self.subTest(edit=label), _edited_reference(module, edit):
-                with self.assertRaises(ValueError):
-                    module.budget(PROBE)
+            with (
+                self.subTest(edit=label),
+                _edited_reference(module, edit, include_campaign=False),
+                self.assertRaisesRegex(
+                    ValueError, f"{RISING}: expected finite min/max limits"
+                ),
+            ):
+                module.budget(PROBE)
 
 
 if __name__ == "__main__":
