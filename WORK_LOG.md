@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1267**: feat(signoff): bind the input rows of item 5 to graded evidence
+- **Issue #1260** (closed): Grade input transfer evidence and scope the measured receiver hysteresis shortfall
 - **PR #1297**: fix(layout): widen the P+ poly resistor units to the PRES.1 minimum and regenerate the core
 - **PR #1281**: refactor(sim): derive UVLO mismatch campaigns from the shared trip request
 - **PR #1295**: refactor: derive 1k UVLO decks from rendered trip and startup bodies
