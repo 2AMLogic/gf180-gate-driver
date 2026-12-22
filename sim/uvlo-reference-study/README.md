@@ -62,6 +62,22 @@ Both requests carry the same ramp (`tran 10n 40u`, a 0 -> 6 V -> 0 V triangle at
 20 us per edge), the same 5 process x 3 temperature points, and the same
 ratified bounds: falling trip 3.3-3.9 V, rising trip 3.6-4.2 V.
 
+**New sample sets are committed compressed (issue #1371).** A seeded
+campaign's sample set -- the `klt sim` report that holds one entry per
+sample, the `-mc.json` and `-mc-control.json` envelopes -- is 25-27 MB as
+indented JSON and about 1.4 MB gzip-compressed. From the next campaign on,
+write each one with `klt sim --report-out <name>.json.gz` and commit that
+file as the tool wrote it. It is the same envelope, and `klt yield`,
+`klt signoff` and `klt sim --check` read it directly; a plain report
+compressed by hand afterwards is not the tool's bytes. `klt yield-campaign`
+writes its sample set as plain `sample-set.json` and has no option for the
+compressed form (as of klt `0.10.11.dev433`), so such a campaign dispatches
+its nominal and control requests with `klt sim`, as studies 5 and 6 did.
+`klt/mirror_budget.py` and `klt/trip_budget.py` open either form, through
+`read_report` in `sim/harness/klt_report.py`. The ten sample sets committed
+before this stay plain, and each "Reproduce" block below records how its
+own evidence was made.
+
 ---
 
 # Study 1: stacked-diode reference (issue #412)
