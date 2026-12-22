@@ -299,8 +299,7 @@ def run_drc(
     ``engine``, ``pdk``, ``deck_vars`` and ``repeat`` select the PDK's own
     runset (module docstring); their defaults are the curated run. A native
     engine is captured by :func:`_run_single_invocation`; the curated run
-    keeps ``klt_report.run_klt_report``, which the deck negative control
-    stubs.
+    keeps ``klt_report.run_klt_report``.
 
     Raises :class:`klt_report.KltRunError` when ``klt drc`` exits outside its
     success contract (0 clean, 3 violations; a native engine adds 4), when a
