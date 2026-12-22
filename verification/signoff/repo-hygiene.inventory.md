@@ -39,7 +39,7 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:21f03cbe7b7b7da712ec08ab999f7d1a81c0395e12ee049b6a3ab63edf16c5e6` |
+| `sim/README.md` | `sha256:07d6d22fbacc9854f41d63e037f1ffa0a0a2a800370197fc4900401c5a518c9f` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:b03184a52d8e596216b460ca38fdac26410eeccda1c9423bd0ad97a759538752` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
@@ -2314,3 +2314,38 @@ The item-7 discussion identifies the December and original PEX baselines.
 No simulation was run for this correction. The reproduction table pins the
 updated `layout/README.md`, and the envelope is re-attested with the CI-pinned
 klt (`33df0b12`).
+
+## Re-audit for issue #1260 (2026-12-22)
+
+The `input-transfer-characteristic` row of `sim/README.md`'s facet table
+now names the bench's third request, `request-hysteresis-typical.json`,
+alongside `request-hysteresis.json` and `request-levels.json`, and says
+that the typical request is one corner and runs on the local engine. Its
+spec-claim cell states that the levels and typical hysteresis envelopes
+are the T1 item-5 `input_levels` and `input_hysteresis` evidence. The
+facet count stays at eighteen at this pre-merge audit (the #1196 merge
+follow-up below brings it to nineteen). The reproduction link resolves to
+`sim/input-transfer-characteristic/klt/README.md`, whose Reproduce section
+carries the local command the row describes. The file hashes to
+`1e44c8aa...`, replacing `735fd077...` from the #1248 re-audit above.
+
+No other entry of the inventory changed: `README.md`, `LICENSE`,
+`spec/gate-driver.md`, `design/README.md`, `sim/harness/README.md`,
+`layout/README.md`, `design/gate-driver-characterization.md` and the
+canonical `jobs.signoff` keep their rows under this re-audit
+(`layout/README.md`'s row reflects the #1270 and #1204 re-audits above).
+The item 10 envelope was
+regenerated with the CI-pinned grader (`33df0b12`) over this tree and this
+inventory. The audit ran the three checks declared in the attestation
+inventory.
+
+### Merge follow-up for #1260 and #1196 (2026-12-22)
+
+After merging `origin/main` at `a32a864d`, the facet table contains nineteen
+entries. It retains #1196's guaranteed-off UVLO row (including the superseding
+record) and #1260's input-transfer row with the typical-only hysteresis
+request. Both reproduction links resolve, and all five named requests exist
+and appear in the linked READMEs. The PDK resolution paragraph includes both
+facets. The combined `sim/README.md` hashes to `07d6d22f...`, and the
+reproduction table pins that hash. The item-10 envelope is regenerated with
+the CI-pinned grader (`33df0b12`) over the combined inventory and staged tree.

@@ -10,15 +10,16 @@ output and leaves both switching thresholds unknown. The receiver is a plain
 latch (`design/netlist/gate_driver_core.spice`), so its effective hysteresis
 has to be read at the output, loaded, with the UVLO clamp watched.
 
-Two requests, each with its own verdict, over the same complete block into
-the 1 nF reference load. An external source drives `IN` throughout; the
-undriven pin after its driver disconnects is #1209, not this.
+Two properties, three requests, each with its own verdict, over the same
+complete block into the 1 nF reference load. An external source drives `IN`
+throughout; the undriven pin after its driver disconnects is #1209, not this.
 
 | File | What |
 |---|---|
-| `gen_requests.py` | Emits both requests and the levels body (deterministic). The rail points come from the harness's own rails: the levels request sweeps the tied nominal-rail grid of the item-5 requests (`harness/klt_drive.nominal_supply_v`), the hysteresis request holds both rails at nominal over the harness's process and temperature axes. The process axis and the `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py) (issue #441). |
+| `gen_requests.py` | Emits all three requests and the levels body (deterministic). The rail points come from the harness's own rails: the levels request sweeps the tied nominal-rail grid of the item-5 requests (`harness/klt_drive.nominal_supply_v`), both hysteresis requests hold the rails at nominal over the harness's process and temperature axes. The process axis and the `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py) (issue #441). |
 | `body-hysteresis.spice`, `body-levels.spice`, `design.ngspice` | Circuit bodies (both `.include` `design/netlist/gate_driver_core.spice`) and the PDK `design.ngspice` they need. `body-levels.spice` is rendered by the generator from the plateau table its request's `FIND ... AT=` sample times come from; `body-hysteresis.spice` is static because its waveform is the request's own. |
-| `request-hysteresis.json` | 15 process x temperature points at 3.30 / 5.00 V; three `analysis_steps`, one per ramp rate. Graded: the 1 ms widths at `IN_DRV` and at `OUT` >= 0.33 V. Reported: the 10 us and 100 us widths, every threshold, the clamp. |
+| `request-hysteresis.json` | 15 process x temperature points at 3.30 / 5.00 V; three `analysis_steps`, one per ramp rate. Graded: the 1 ms widths at `IN_DRV` and at `OUT` >= 0.33 V. Reported: the 10 us and 100 us widths, every threshold, the clamp. The committed characterisation (issue #1210). |
+| `request-hysteresis-typical.json` | The same three steps, rows and limit at the typical point alone: `tt` / 27 C at 3.30 / 5.00 V, one corner. The two 1 ms widths carry the limit and the `input_hysteresis` spec-row tag. This is the envelope T1 item 5 cites for that row (issue #1260); the fifteen-point request above is not cited, see "Typical scope" below. |
 | `request-levels.json` | 45 points (5 process x 3 temperatures x 3 tied rail points); one transient, eight plateaux. Graded: `IN_DRV` reads high at 0.7 x `VDD_LOGIC` and low at 0.3 x it, each from both approaches. Reported: `OUT`, the full-swing references, the clamp. |
 | `envelopes/` | Committed `klt sim` reports (append-only), cited by `../records/`. |
 
@@ -46,6 +47,18 @@ The typical target is a nominal-supply figure, so the request holds both rails
 at 3.30 / 5.00 V and sweeps the harness's process and temperature axes: the
 `tt` / 27 C row is the typical verdict, and the other fourteen show the band is
 not a corner artefact. The widths are graded at every corner for that reason.
+
+**Typical scope.** Decision record 0001 Decision 2 states the band as a
+typical value only, and a `klt sim` limit applies to every corner of its
+request ([`verification/signoff/README.md`](../../../verification/signoff/README.md),
+"Ratified exceptions are encoded by sharding"). Citing the fifteen-point
+envelope for the item-5 `input_hysteresis` row would grade the 330 mV bound at
+corners where the ratified text states nothing, and fail a receiver that meets
+the band at typical and not there. The row therefore cites
+`request-hysteresis-typical.json`: the characterisation's own steps, rows and
+limit, held at `tt` / 27 C / 3.30 / 5.00 V alone, its two graded rows tagged
+`input_hysteresis`. The fifteen-point envelope stays committed as
+characterisation and is not cited.
 
 **Levels.** `IN` steps (1 ns edges) through 0, 0.7, 1.0, 0.7, 0, 0.3, 1.0, 0.3
 of `VDD_LOGIC`, each level held 5 us. At both 0.7 and 0.3, the stimulus
@@ -81,8 +94,11 @@ time of a flat 1 ns interval.
 
 [`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs the generator
 in a temporary mirror of `sim/` holding the harness package and this script
-alone and checks that it reproduces the two committed requests and the
-rendered body byte for byte (issues #424, #1057).
+alone and checks that it reproduces the three committed requests and the
+rendered body byte for byte (issues #424, #1057). It also holds the typical
+request to the characterisation: the same steps and the same reported rows,
+the two quasi-static widths at the same limit, the typical point and nothing
+else; and an edited band moves both requests' limits together (issue #1260).
 
 Reproduce (batch fleet; `--hosts 5` shards each request into five jobs, and
 `--wait-for-capacity` waits out a full fleet instead of failing):
@@ -94,6 +110,15 @@ for n in hysteresis levels; do   # one at a time: klt locks its outdir
   klt sim --backend batch --hosts 5 --wait-for-capacity 600 \
     --report-out envelopes/<date>-<sha>-klt-sim-input-$n.json --format json request-$n.json
 done
+```
+
+The typical request is one corner, so it runs where it is submitted (a
+single-unit run stays on the local engine; pass `--backend local` to say so):
+
+```bash
+klt sim --backend local \
+  --report-out envelopes/<date>-<sha>-klt-sim-input-hysteresis-typical.json \
+  --format json request-hysteresis-typical.json
 ```
 
 ## Result
@@ -118,6 +143,15 @@ Recorded 2026-12-21 from `363345bd` on ngspice-47, gf180mcuD at open_pdks
   (`lockout` = 4.5 V) and `OUT` sits at 0.05-0.07 of `VDD_DRV` while `IN_DRV`
   still reads correctly -- the already-open low-line lockout of decision
   records 0018 and 0022, not an input property.
+- **Typical row, graded at the typical point: FAIL.** Recorded 2026-12-22
+  from `abc6b26f` on ngspice-47, gf180mcuD at open_pdks `f6eeac7d`:
+  `envelopes/20261222-abc6b26f-klt-sim-input-hysteresis-typical.json`,
+  cited in [`../records/20261222-004646-abc6b26f.md`](../records/20261222-004646-abc6b26f.md)
+  and by the item-5 `input_hysteresis` row. At `tt` / 27 C / 3.30 / 5.00 V the
+  quasi-static width is -0.011 mV at `IN_DRV` and +0.013 mV at `OUT` against
+  0.33 V;
+  all 42 of its readings equal the characterisation envelope's own `tt` / 27 C
+  row at the envelope's precision.
 
 Across both 1 ms ramp directions and all fifteen nominal-supply corners, the
 input threshold measured at the `IN_DRV` transition ranges from 1.4275 V to
