@@ -2186,7 +2186,7 @@ spread is not measured here; issue #1214 measures it.
 
 `uvlo_bandgap_ref_pdk_r_bigpair.spice` is `uvlo_bandgap_ref_pdk_r.spice` with
 exactly two device lines changed — `XMAMP1` and `XMAMP2` — which
-`sim/test_gen_requests.py` holds it to
+`sim/test_gen_requests_uvlo.py` holds it to
 (`test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone`):
 
 | | Study 3 (baseline) | This variant |

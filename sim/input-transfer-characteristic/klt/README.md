@@ -95,10 +95,12 @@ time of a flat 1 ns interval.
 [`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs the generator
 in a temporary mirror of `sim/` holding the harness package and this script
 alone and checks that it reproduces the three committed requests and the
-rendered body byte for byte (issues #424, #1057). It also holds the typical
-request to the characterisation: the same steps and the same reported rows,
-the two quasi-static widths at the same limit, the typical point and nothing
-else; and an edited band moves both requests' limits together (issue #1260).
+rendered body byte for byte (issues #424, #1057).
+[`sim/test_gen_requests_drive.py`](../../test_gen_requests_drive.py) also
+holds the typical request to the characterisation: the same steps and the same
+reported rows, the two quasi-static widths at the same limit, the typical
+point and nothing else; and an edited band moves both requests' limits
+together (issue #1260).
 
 Reproduce (batch fleet; `--hosts 5` shards each request into five jobs, and
 `--wait-for-capacity` waits out a full fleet instead of failing):

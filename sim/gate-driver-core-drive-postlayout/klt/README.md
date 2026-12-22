@@ -26,8 +26,8 @@ none, so unlike the schematic item-5 shards
 (`../../gate-driver-core-drive-with-uvlo/klt/`) the stretch sink bound is 1 A
 even at ss/sf 125 C and the nominal source bound is 0.5 A even at
 ss / -40 C / low line — the same un-sharded policy as the PEX requests
-(signoff item 7). `sim/test_gen_requests.py` pins both the committed bytes
-and the manifest equality.
+(signoff item 7). `sim/test_gen_requests.py` pins the committed bytes, and
+`sim/test_gen_requests_drive.py` the manifest equality.
 
 Method differences from the harness bench, in the way signoff Item 5 records
 them for the schematic facet (`verification/signoff/README.md` § "Item 5"):
