@@ -119,6 +119,7 @@ from harness.klt_uvlo import trip  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V  # noqa: E402
 from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
+from harness.uvlo_mismatch import PELGROM, model_sigma  # noqa: E402
 from harness.uvlo_transient import RESPONSE_STOP_S  # noqa: E402
 
 # Ratified falling-trip window floor, DR-0001 Decision 4 (3.3-3.9 V): the
@@ -659,12 +660,6 @@ _PDK_R_RESPONSE_HEADER = """\
 *
 """
 
-# Installed sm141064.ngspice, .lib fets_mm: par_vth [V um], par_k [um],
-# par_l / par_w [um]. All candidate instances have par=1 and nf=1.
-PELGROM = {
-    "nfet_06v0": (0.01155, 0, 0.4, -0.5),
-    "pfet_06v0": (0.01051, 0.00517, 0.3, -0.4),
-}
 RATIOS = {"Rsb": "Rsa/Rsb", "Rp": "Rsa/Rp", "R2": "R1/R2"}
 
 
@@ -1081,21 +1076,21 @@ def mismatch_probes():
             continue
         if line.startswith("XM"):
             device, _, _, _, _, model, geometry = line.split(maxsplit=6)
-            vth, beta, dl, dw = PELGROM[model]
             size = re.match(r"L=([.\d]+)u W=([.\d]+)u nf=1\b", geometry)
             if not size:
                 raise ValueError(f"{device}: expected single-finger L/W geometry in µm")
             length, width = map(float, size.groups())
-            factor = 0.7071 / sqrt((length - dl) * (width - dw))
             line = line.replace(f" {model} ", f" probe_{model} ")
-            threshold = select(Probe(device[1:], "delvto", 0.001, vth * factor))
+            vth_sigma = model_sigma(model, length, width, "delvto")
+            threshold = select(Probe(device[1:], "delvto", 0.001, vth_sigma))
             if device == "XMP1":
                 threshold += "+mirror_delta/2"
             elif device == "XMP2":
                 threshold += "-mirror_delta/2"
             line += f" dv='{threshold}'"
-            if beta:
-                mobility = select(Probe(device[1:], "mulu0", 0.001, beta * factor))
+            mobility_sigma = model_sigma(model, length, width, "mulu0")
+            if mobility_sigma:
+                mobility = select(Probe(device[1:], "mulu0", 0.001, mobility_sigma))
                 line += f" du='{mobility}'"
         elif line.startswith("XR"):
             device = line.split()[0][1:]
