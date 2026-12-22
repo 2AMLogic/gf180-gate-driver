@@ -1,0 +1,112 @@
+{
+  "netlist": "absent-fast.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      27
+    ],
+    "supply_v": {
+      "vtarget": [
+        5
+      ]
+    }
+  },
+  "batch": {
+    "runner_version_check": "warn",
+    "capacity_wait_s": 1800,
+    "max_units_per_job": 15
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "100n 0.002 0 100n"
+  },
+  "measurements": [
+    {
+      "name": "out_peak_v",
+      "unit": "V",
+      "spice": ".meas tran out_peak_v MAX v(out) FROM=0 TO=0.002"
+    },
+    {
+      "name": "out_peak_at_s",
+      "unit": "s",
+      "spice": ".meas tran out_peak_at_s MAX_AT v(out) FROM=0 TO=0.002"
+    },
+    {
+      "name": "out_crossings",
+      "crossings": {
+        "signal": "v(out)",
+        "level": 0.5,
+        "edge": "either",
+        "from": 0,
+        "to": 0.002
+      }
+    },
+    {
+      "name": "out_end_v",
+      "unit": "V",
+      "spice": ".meas tran out_end_v FIND v(out) AT=0.002"
+    },
+    {
+      "name": "in_drv_end_v",
+      "unit": "V",
+      "spice": ".meas tran in_drv_end_v FIND v(in_drv) AT=0.002"
+    },
+    {
+      "name": "nca_end_v",
+      "unit": "V",
+      "spice": ".meas tran nca_end_v FIND v(x1.nca) AT=0.002"
+    },
+    {
+      "name": "ncb_end_v",
+      "unit": "V",
+      "spice": ".meas tran ncb_end_v FIND v(x1.ncb) AT=0.002"
+    },
+    {
+      "name": "lockout_end_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_end_v FIND v(x3.lockout) AT=0.002"
+    },
+    {
+      "name": "logic_end_v",
+      "unit": "V",
+      "spice": ".meas tran logic_end_v FIND v(vdd_logic) AT=0.002"
+    },
+    {
+      "name": "drive_end_v",
+      "unit": "V",
+      "spice": ".meas tran drive_end_v FIND v(vdd_drv) AT=0.002"
+    },
+    {
+      "name": "input_end_v",
+      "unit": "V",
+      "spice": ".meas tran input_end_v FIND v(in) AT=0.002"
+    }
+  ],
+  "options": {
+    "timeout_s": 120,
+    "keep_artifacts": false,
+    "ngspice_init": [
+      "set measureprec=10",
+      "set numdgt=10",
+      "set num_threads=1"
+    ]
+  },
+  "backend": "batch"
+}

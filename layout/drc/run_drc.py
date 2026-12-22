@@ -32,9 +32,11 @@ produced from a specific pinned ``klt`` install without touching the
 The default run is the curated deck, and the default invocation is exactly
 ``klt drc <gds> --deck <deck>``: the committed verdict and the deck negative
 control depend on it. ``--engine both`` runs the curated deck and the PDK's
-native DRC runset on the same stream and emits JSON and text from that run;
-``--engine klayout`` runs the native runset alone (and is the only engine
-``--repeat N`` applies to). Either one:
+native DRC runset on the same stream; ``--engine klayout`` runs the native
+runset alone (and is the only engine ``--repeat N`` applies to). Both are one
+``klt drc`` invocation per record (``--format text -o <scratch.json>``), so
+the committed JSON and the stored text twin are the same run -- with
+``--repeat N``, N runset runs, not 2N. Either one:
 
 * needs ``--pdk <variant>`` -- the PDK whose runset ran is named by the
   command, never inherited from ``$PDK``;
@@ -92,9 +94,9 @@ ENGINES = ("curated", "klayout", "both")
 CURATED = "curated"
 
 #: ``klt drc``'s success contract per engine. 0 clean and 3 violations are
-#: successful runs everywhere. A native run adds 4: it is how ``klt`` reports
-#: a native deck that finished with nothing it can call a verdict (zero
-#: findings and no independent category assertion -- ``coverage_unknown``).
+#: successful runs everywhere. Native runs also accept 4 for diagnostics:
+#: ``coverage_unknown`` means rule execution could not be established, and
+#: ``not_checked`` records known zero checked work.
 CURATED_OK_CODES = (0, 3)
 NATIVE_OK_CODES = (0, 3, 4)
 
@@ -246,11 +248,20 @@ def summary_lines(engine: str, payload: dict) -> list[str]:
     return lines
 
 
-def _run_crosscheck(argv: Sequence[str]) -> klt_report.KltReport:
-    """Capture the JSON file and text stdout from one klt cross-check."""
+def _run_single_invocation(argv: Sequence[str]) -> klt_report.KltReport:
+    """Capture the JSON file and text stdout from one native ``klt drc`` run.
+
+    ``--format text`` goes to stdout while ``-o`` writes the same run's
+    envelope, so the committed JSON and the stored text twin are one
+    measurement. :func:`klt_report.run_klt_report` would run the runset twice
+    and check each leg on its own, which lets a JSON leg of ``3`` (violations)
+    pair with a text leg that exited with ``4``. That text could report
+    ``coverage_unknown`` (rule execution could not be established) or
+    ``not_checked`` (known zero checked work).
+    """
     try:
         with tempfile.TemporaryDirectory(prefix="klt-drc-") as output_dir:
-            json_path = Path(output_dir) / "crosscheck.json"
+            json_path = Path(output_dir) / "native.json"
             proc = klt_report.run_klt(
                 REPO_ROOT, [*argv, "--format", "text", "-o", str(json_path)],
                 ok_codes=NATIVE_OK_CODES,
@@ -286,14 +297,17 @@ def run_drc(
     subdirectory (default: the GDS stem), the deck, and whether the JSON
     envelope is stored rather than committed (``--store-envelope``).
     ``engine``, ``pdk``, ``deck_vars`` and ``repeat`` select the PDK's own
-    runset (module docstring); their defaults are the curated run.
+    runset (module docstring); their defaults are the curated run. A native
+    engine is captured by :func:`_run_single_invocation`; the curated run
+    keeps ``klt_report.run_klt_report``, which the deck negative control
+    stubs.
 
     Raises :class:`klt_report.KltRunError` when ``klt drc`` exits outside its
-    success contract (0 clean, 3 violations; a native engine adds 4), or when
-    an ``--engine both`` run cannot produce both formats or comes back without
-    a native report. A report that cannot be stored exits ``EXIT_NOT_STORED``
-    before the summary or the return, so nothing is summarized or graded
-    that was not stored
+    success contract (0 clean, 3 violations; a native engine adds 4), when a
+    native run cannot produce both formats from its one invocation, or when
+    an ``--engine both`` run comes back without a native report. A report
+    that cannot be stored exits ``EXIT_NOT_STORED`` before the summary or the
+    return, so nothing is summarized or graded that was not stored
     (``signoff_store``, fail closed).
     """
     fixture = fixture or gds_path.stem
@@ -310,12 +324,10 @@ def run_drc(
         klt, gds_rel, deck=deck, engine=engine, pdk=pdk,
         deck_vars=deck_vars, repeat=repeat,
     )
-    if engine == "both":
-        report = _run_crosscheck(argv)
+    if native:
+        report = _run_single_invocation(argv)
     else:
-        report = klt_report.run_klt_report(
-            REPO_ROOT, argv, ok_codes=NATIVE_OK_CODES if native else CURATED_OK_CODES,
-        )
+        report = klt_report.run_klt_report(REPO_ROOT, argv, ok_codes=CURATED_OK_CODES)
     payload = report.payload
 
     # `klt drc --engine both` still answers (status not_checked, exit 4) when

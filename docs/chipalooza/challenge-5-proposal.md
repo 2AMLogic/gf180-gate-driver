@@ -234,13 +234,17 @@ input), `OUT` (dedicated pad), and the proposed `UVLO_N` (digital test
 output); none require the Challenge's shared analog mux lines, which this
 block does not use.
 
-1. **Bring-up / DC sanity.** Apply `VDD_LOGIC` (3.3 V from the digital
-   rail) and `VDD_DRV` (from the analog rail, initially at its 5.0 V nominal
-   point). Tie `GND_LOGIC` and `GND_DRV` together at a single star point
-   close to the device, per decision record 0001 Decision 1's explicit
-   testbench requirement — do not leave them floating relative to each
-   other. Confirm `OUT` sits low with `IN` low and no `uvlo`-forced lockout
-   asserted (`UVLO_N` released) at nominal supply.
+1. **Bring-up / DC sanity.** Tie `GND_LOGIC` and `GND_DRV` together at a
+   single star point close to the device, per decision record 0001 Decision 1.
+   Hold `IN` low, establish `VDD_LOGIC` at 3.3 V from the digital rail,
+   then ramp `VDD_DRV` from the analog rail to its
+   nominal 5.0 V. Confirm `OUT` sits low with `IN` low and no `uvlo`-forced
+   lockout asserted (`UVLO_N` released). In the tt / 27 °C schematic
+   simulation, a 100 µs drive ramp with the logic rail at zero drove
+   `OUT` to 5.000 V. Establishing
+   logic first kept the peak to 3.03 mV. Loss of logic power with the drive
+   rail still valid also allowed `OUT` to rise with `IN` low.
+   [Rail-sequencing measurements](../../sim/gate-driver-logic-rail/records/20261221-195400-bb208aa9.md)
 2. **Functional / polarity check.** Toggle `IN` at a low, non-switching-
    stress rate into a bench 1 nF (or a representative discrete power
    MOSFET/IGBT) gate load, and confirm `OUT` tracks `IN` non-inverting

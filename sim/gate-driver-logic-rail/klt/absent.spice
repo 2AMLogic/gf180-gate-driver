@@ -1,0 +1,5 @@
+* Logic-rail sequence: absent
+.include "common.spice"
+venvelope fraction 0 PWL(0 0 100u 1)
+vlogic VDD_LOGIC 0 0
+vin IN GND_LOGIC 0
