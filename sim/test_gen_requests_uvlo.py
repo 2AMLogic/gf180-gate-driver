@@ -50,7 +50,6 @@ from gen_requests_testlib import (  # noqa: E402
     _PWL_RE,
     _RAMP_RE,
     _WINDOW,
-    GENERATED_CAMPAIGNS,
     GUARANTEED_OFF_BELOW_WINDOW,
     GUARANTEED_OFF_KLT,
     GUARANTEED_OFF_RELEASED_CONTROL,
@@ -75,6 +74,7 @@ from gen_requests_testlib import (  # noqa: E402
     _run_generator,
     _run_in_sandbox,
     _stage_generator,
+    _tracked_campaigns,
     _tracked_files,
     _tracked_requests,
     _twins,
@@ -1335,12 +1335,13 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             uuid.uuid4().hex for _ in range(3)
         )
         tracked = _tracked_requests()
+        campaigns = _tracked_campaigns()
         owned = {
             rel
             for script in self.GENERATORS
             for rel in (
                 *tracked[pathlib.Path(script).parent.as_posix()],
-                *GENERATED_CAMPAIGNS.get(script, ()),
+                *campaigns.get(pathlib.Path(script).parent.as_posix(), ()),
             )
         }
         self.assertLessEqual(
@@ -1363,7 +1364,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 )
                 written = _written_requests(tmp, directory)
                 self.assertEqual(written, tracked[directory])
-                for rel in (*written, *GENERATED_CAMPAIGNS.get(script, ())):
+                for rel in (*written, *campaigns.get(directory, ())):
                     options = json.loads((tmp / rel).read_text())["options"]
                     with self.subTest(request=rel):
                         self.assertEqual(

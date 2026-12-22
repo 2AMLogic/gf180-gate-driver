@@ -37,7 +37,6 @@ sys.path.insert(0, str(SIM))
 from gen_requests_testlib import (  # noqa: E402
     _WINDOW,
     GENERATED_BODIES,
-    GENERATED_CAMPAIGNS,
     SCRIPT_INPUTS,
     STARTUP_1K_INFIX,
     STARTUP_BELOW_WINDOW_REQUESTS,
@@ -61,6 +60,7 @@ from gen_requests_testlib import (  # noqa: E402
     _run_in_sandbox,
     _stage_generator,
     _startup_prefix,
+    _tracked_campaigns,
     _tracked_requests,
     _tracked_startup_requests,
     _twins,
@@ -1678,7 +1678,7 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         pinned = {
             *GENERATED_BODIES[self.GENERATOR],
             *_tracked_requests()[self.DIRECTORY],
-            *GENERATED_CAMPAIGNS[self.GENERATOR],
+            *_tracked_campaigns()[self.DIRECTORY],
         }
         gone = {f"{self.DIRECTORY}/{name}" for name in old}
         moved = {f"{self.DIRECTORY}/{name}" for name in renamed}
