@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T05:29:11Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T07:23:01Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -29,13 +29,12 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
-- **#1260**: Grade input transfer evidence and scope the measured receiver hysteresis shortfall
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1219**: Measure the UVLO reference's mismatch with its core current mirror resized
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -49,16 +48,17 @@ Issues currently being built (`loom:building`).
 
 - **#1194**: Record the HV-device withstand ledger and close spec §7's open ceiling question in a decision record
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
+- **#1219**: Measure the UVLO reference's mismatch with its core current mirror resized
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
-- **#1260**: Grade input transfer evidence and scope the measured receiver hysteresis shortfall
-- **#1299**: Exercise the harness Python 3.9 floor in CI
+- **#1307**: Write the UVLO mismatch budget deck after generator validation
+- **#1309**: Point the four non-README sources at the request-generator module that now holds each check
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#1267**: feat(signoff): bind the input rows of item 5 to graded evidence
+- **#1311**: docs: point request-generator references to the tests that own each check
 
 ## Approved (Awaiting Merge)
 
@@ -74,15 +74,13 @@ Issues carrying `loom:curated`.
 
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core *(curated)*
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample *(curated)*
-- **#1260**: Grade input transfer evidence and scope the measured receiver hysteresis shortfall *(curated)*
-- **#1299**: Exercise the harness Python 3.9 floor in CI *(curated)*
+- **#1309**: Point the four non-README sources at the request-generator module that now holds each check *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
 - **#854**: Run layout provenance regression tests once in CI *(hermit)* *(held)*
 - **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)* *(held)*
-- **#1266**: Split sim/test_gen_requests.py (9,379 lines) into per-area test modules *(hermit)* *(held)*
 - **#1284**: Retire the standalone UVLO trip runner in favour of the klt sim requests *(hermit)* *(held)*
 
 ## Epics
@@ -95,13 +93,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 3 |
 | Very important | 1 |
-| Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 6 |
+| Important | 5 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 7 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 3 |
-| Curated | 4 |
-| Architect / Hermit proposals | 5 |
+| Curated | 3 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1306**: test(sim): split request-generator self-tests into per-area modules
+- **PR #1303**: test: run request-generator tests on the Python 3.9 floor in CI
+- **PR #1304**: refactor(sim): declare each UVLO startup deck with its request call
+- **Issue #1266** (closed): Split sim/test_gen_requests.py (9,379 lines) into per-area test modules
+- **Issue #1299** (closed): Exercise the harness Python 3.9 floor in CI
+- **Issue #1301** (closed): Declare each UVLO startup deck and request together
 - **PR #1267**: feat(signoff): bind the input rows of item 5 to graded evidence
 - **Issue #1260** (closed): Grade input transfer evidence and scope the measured receiver hysteresis shortfall
 - **PR #1297**: fix(layout): widen the P+ poly resistor units to the PRES.1 minimum and regenerate the core
