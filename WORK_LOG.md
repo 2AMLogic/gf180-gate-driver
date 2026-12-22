@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1285**: docs(chipalooza): restate brief's peak-current and taper-node rows
+- **PR #1269**: feat(sim): re-measure UVLO reference in the buildable 1k poly flavour
+- **Issue #1217** (closed): Chipalooza brief: peak-current and taper-node rows still cite the superseded August Challenge-rail record
+- **Issue #1234** (closed): Re-measure the UVLO reference candidate with the high-sheet resistor gf180mcuD can build
 - **PR #1198**: test(layout): share one entry-point sandbox across the runner suites
 - **PR #1271**: fix(layout): grow Dualgate past DNWELL and move the P+ guard ring clear of it
 - **Issue #1187** (closed): Share one entry-point sandbox across the ERC, LVS and PEX runner tests
