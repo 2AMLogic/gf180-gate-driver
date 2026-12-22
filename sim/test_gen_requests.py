@@ -78,6 +78,7 @@ CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
 UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
 UVLO_RECORDS = SIM / "uvlo-trip-verification" / "records"
 STARTUP_KLT = SIM / "uvlo-reference-study" / "klt"
+GUARANTEED_OFF_KLT = SIM / "gate-driver-core-uvlo-guaranteed-off" / "klt"
 
 # The schematic bench's files the two item-7 generators reach, relative to
 # sim/: its manifest, which builds the PEX requests and the attribution
@@ -117,6 +118,7 @@ SCRIPT_INPUTS = {
         "uvlo-reference-study/klt/body-bandgap-response.spice",
         "uvlo-reference-study/uvlo_bandgap_ref_pdk_r.spice",
     ),
+    "gate-driver-core-uvlo-guaranteed-off/klt/gen_requests.py": (),
     "gate-driver-core-drive-postlayout/klt/gen_requests.py": (
         "gate-driver-core-drive-postlayout/testbench/tb.json",
     ),
@@ -906,7 +908,34 @@ def _load_startup_generator():
     )
 
 
+def _load_guaranteed_off_generator():
+    """Fresh on every call, each bound from whatever the shared UVLO modules
+    hold at that moment."""
+    return _load_by_path(
+        GUARANTEED_OFF_KLT / "gen_requests.py", "guaranteed_off_gen_for_test"
+    )
+
+
 _WINDOW = re.compile(r"FROM=\S+ TO=\S+")
+
+# The guaranteed-off probe's two committed requests (issue #1196), and the
+# two places its deck states its supply history: vsup_drv's PWL (the first
+# plateau's end, the ramp's end as the deck spells it, the stop) and t_ramp
+# (the ramp rate in V/s, the shortest ramp). The windows and samples of both
+# requests are read back against them.
+GUARANTEED_OFF_BELOW_WINDOW = "request-guaranteed-off-below-window.json"
+GUARANTEED_OFF_RELEASED_CONTROL = "request-guaranteed-off-released-control.json"
+_PWL_RE = re.compile(
+    r"pwl\(0 \{v_start\} (\S+) \{v_start\} (\S+) \{v_hold\} (\S+) \{v_hold\}\)"
+)
+_RAMP_RE = re.compile(r"\.param t_ramp=\{max\(abs\(v_hold-v_start\)/(\S+), (\S+)\)\}")
+_AT_RE = re.compile(r"AT=(\S+)")
+
+
+def _at_suffix(literal: str) -> float:
+    """One of the guaranteed-off deck's SPICE literals at its suffix's scale:
+    a time in seconds (``19u``, ``10n``) or a rate in V/s (``300k``)."""
+    return float(literal[:-1]) * {"n": 1e-9, "u": 1e-6, "k": 1e3}[literal[-1]]
 
 # The startup stimuli that grade the below-window output state: the two
 # stuck rails below the window, the 2.0 V dead-init case and its MKICK-deleted
@@ -5983,6 +6012,268 @@ class UvloPrintOrderIsSharedWithTheLogParser(unittest.TestCase):
         )
 
 
+class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
+    """The guaranteed-off probe is one bench whose cases, grades and windows agree.
+
+    ``gate-driver-core-uvlo-guaranteed-off/klt/gen_requests.py`` emits two
+    requests over one deck, ``body-guaranteed-off.spice``: the current full
+    schematic at fast/fast, 125 C with 3.30 V logic, IN held high and the 1 nF
+    reference load, the drive rail's supply history as a ``corners.params``
+    case axis -- ``v_start``, the settled level a case opens at, and
+    ``v_hold``, the level it is then ramped to and held. The below-window
+    request holds decision record 0001 Decision 4's guaranteed-off claim
+    (lockout asserted, OUT low) on every case parked under the 3.3 V window
+    floor; the released control holds the opposite state at 5.0 V. ``klt``
+    limits are min/max and apply to every corner of a request, which is why
+    the two grades are two requests and not one.
+
+    The byte comparison holds both requests to their committed bytes; this
+    reads what the two documents and the deck say, so a deliberate re-pin
+    cannot move a case, a grade or a window on its own.
+    """
+
+    # What stands today, in ``corners.params`` row order: (v_start, v_hold).
+    BELOW_WINDOW_CASES = [(2.0, 2.0), (2.0, 3.2), (5.0, 3.2)]
+    RELEASED_CONTROL_CASES = [(5.0, 5.0)]
+    # The settled-window rows a request's grade is written on.
+    STATE_ROWS = (
+        "lockout_hold_min",
+        "lockout_hold_max",
+        "out_hold_min",
+        "out_hold_max",
+    )
+    # The ramp crossings of the lockout level, reported alone.
+    CROSSINGS = (("release_v", "FALL=1"), ("assert_v", "RISE=1"))
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.levels = _load_harness_uvlo_levels()
+        cls.limits = _load_harness_uvlo_limits()
+        cls.transient = _load_harness_uvlo_transient()
+        cls.gen = _load_guaranteed_off_generator()
+        cls.committed = {
+            name: json.loads((GUARANTEED_OFF_KLT / name).read_text())
+            for name in (
+                GUARANTEED_OFF_BELOW_WINDOW,
+                GUARANTEED_OFF_RELEASED_CONTROL,
+            )
+        }
+        cls.deck = (GUARANTEED_OFF_KLT / "body-guaranteed-off.spice").read_text()
+
+    def _cases(self, name: str) -> list[tuple[float, float]]:
+        params = self.committed[name]["corners"]["params"]
+        return list(zip(params["v_start"], params["v_hold"]))
+
+    def test_the_probe_hold_is_under_the_floor_and_reached_from_both_sides(
+        self,
+    ) -> None:
+        """The below-window request parks under the 3.3 V floor only, and
+        reaches its probe level from the known locked state and from the
+        known released state; the released control is the 5.0 V state alone.
+        Both name one process and one temperature -- the corner with the
+        lowest measured standalone thresholds -- and carry no ``supply_v``:
+        the drive rail is the quantity under test."""
+        for name, cases in (
+            (GUARANTEED_OFF_BELOW_WINDOW, self.BELOW_WINDOW_CASES),
+            (GUARANTEED_OFF_RELEASED_CONTROL, self.RELEASED_CONTROL_CASES),
+        ):
+            corners = self.committed[name]["corners"]
+            self.assertEqual(self._cases(name), cases, name)
+            self.assertEqual([entry["name"] for entry in corners["process"]], ["ff"], name)
+            self.assertEqual(corners["temperature_c"], [125.0], name)
+            self.assertNotIn("supply_v", corners, name)
+        floor = self.limits.FALLING_RANGE[0]
+        below = self._cases(GUARANTEED_OFF_BELOW_WINDOW)
+        for _, hold in below:
+            self.assertLess(hold, floor, hold)
+        probe = max(hold for _, hold in below)
+        starts = sorted({start for start, hold in below if hold == probe})
+        self.assertEqual(len(starts), 2, "the probe level is approached from one side only")
+        self.assertLess(starts[0], probe)
+        self.assertGreater(starts[1], probe)
+        flat = [
+            case
+            for name in self.committed
+            for case in self._cases(name)
+            if case[0] == case[1]
+        ]
+        for start in starts:
+            self.assertIn((start, start), flat)
+
+    def test_the_two_requests_are_one_bench_with_opposite_grades(self) -> None:
+        """Both requests run the same deck, corner, analysis and rows; only
+        the four settled-window state rows differ, each carrying the grade of
+        its side of the guaranteed-off claim at the ratified levels, on the
+        ``uvlo`` row."""
+        below = self.committed[GUARANTEED_OFF_BELOW_WINDOW]
+        released = self.committed[GUARANTEED_OFF_RELEASED_CONTROL]
+        for field in ("netlist", "engine", "models", "batch", "analysis", "options"):
+            self.assertEqual(below[field], released[field], field)
+        self.assertEqual(below["netlist"], "body-guaranteed-off.spice")
+        for axis in ("process", "temperature_c"):
+            self.assertEqual(below["corners"][axis], released["corners"][axis], axis)
+        rows = {}
+        for name, request in self.committed.items():
+            names = [row["name"] for row in request["measurements"]]
+            self.assertEqual(len(names), len(set(names)), name)
+            rows[name] = {row["name"]: row for row in request["measurements"]}
+        self.assertEqual(
+            list(rows[GUARANTEED_OFF_BELOW_WINDOW]),
+            list(rows[GUARANTEED_OFF_RELEASED_CONTROL]),
+        )
+
+        grades = {
+            GUARANTEED_OFF_BELOW_WINDOW: {
+                "lockout_hold_min": {"min": self.levels.LOCKOUT_LEVEL_V},
+                "out_hold_max": {"max": self.levels.OUT_LOW_V},
+            },
+            GUARANTEED_OFF_RELEASED_CONTROL: {
+                "lockout_hold_max": {"max": self.levels.LOCKOUT_LEVEL_V},
+                "out_hold_min": {"min": 0.9 * 5.0},
+            },
+        }
+        for name in self.committed:
+            for row in self.STATE_ROWS:
+                expected = grades[name].get(row)
+                with self.subTest(request=name, row=row):
+                    self.assertEqual(rows[name][row].get("limits"), expected)
+                    self.assertEqual(
+                        rows[name][row].get("spec_row"), "uvlo" if expected else None
+                    )
+        others = [
+            name for name in rows[GUARANTEED_OFF_BELOW_WINDOW] if name not in self.STATE_ROWS
+        ]
+        self.assertEqual(
+            {name: rows[GUARANTEED_OFF_BELOW_WINDOW][name] for name in others},
+            {name: rows[GUARANTEED_OFF_RELEASED_CONTROL][name] for name in others},
+        )
+
+    def test_a_case_without_a_ramp_crossing_reports_it_as_data(self) -> None:
+        """The two lockout-level crossings are reported, never graded, and a
+        case whose ramp never crosses the level is ``not_reached`` data: a
+        control parked on one level, or a hold that keeps the clamp's state,
+        must not turn its corner into an error."""
+        level = f"v(x3.lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
+        for name, request in self.committed.items():
+            rows = {row["name"]: row for row in request["measurements"]}
+            for crossing, edge in self.CROSSINGS:
+                row = rows[crossing]
+                with self.subTest(request=name, row=crossing):
+                    self.assertEqual(
+                        row["spice"],
+                        f".meas tran {crossing} FIND v(VDD_DRV) WHEN {level} {edge}",
+                    )
+                    self.assertNotIn("limits", row)
+                    self.assertEqual(row["on_unreached"], "null")
+            self.assertEqual(
+                [name for name, row in rows.items() if "on_unreached" in row],
+                [crossing for crossing, _ in self.CROSSINGS],
+                name,
+            )
+
+    def test_every_window_lies_inside_a_plateau_of_the_decks_own_stimulus(self) -> None:
+        """The deck states its supply history once, in ``vsup_drv``'s PWL and
+        ``t_ramp``; the requests read their windows off times that lie inside
+        it: the start window and sample inside the first plateau, the settled
+        window and the hold samples after the latest ramp end and before the
+        stop. The transient runs at the shared step out to the deck's stop."""
+        pwl, ramp = _PWL_RE.search(self.deck), _RAMP_RE.search(self.deck)
+        self.assertIsNotNone(pwl, "the deck's vsup_drv PWL")
+        self.assertIsNotNone(ramp, "the deck's t_ramp")
+        plateau_end = _at_suffix(pwl.group(1))
+        stop = _at_suffix(pwl.group(3))
+        self.assertEqual(pwl.group(2), f"{{{pwl.group(1)}+t_ramp}}")
+        spans = [
+            abs(hold - start)
+            for cases in (self.BELOW_WINDOW_CASES, self.RELEASED_CONTROL_CASES)
+            for start, hold in cases
+        ]
+        latest_ramp_end = plateau_end + max(
+            max(spans) / _at_suffix(ramp.group(1)), _at_suffix(ramp.group(2))
+        )
+        self.assertLess(latest_ramp_end, stop)
+        args = self.committed[GUARANTEED_OFF_BELOW_WINDOW]["analysis"]["args"].split()
+        self.assertEqual(
+            (_at_suffix(args[0]), _at_suffix(args[1])), (self.transient.TRIP_STEP_S, stop)
+        )
+        for name, request in self.committed.items():
+            for row in request["measurements"]:
+                opening = row["name"].endswith("_start_pp")
+                for window in _WINDOW.findall(row["spice"]):
+                    start, end = (
+                        _at_suffix(token)
+                        for token in window.removeprefix("FROM=").split(" TO=")
+                    )
+                    with self.subTest(request=name, row=row["name"], window=window):
+                        self.assertGreaterEqual(start, 0 if opening else latest_ramp_end)
+                        self.assertLessEqual(end, plateau_end if opening else stop)
+                for sample in _AT_RE.findall(row["spice"]):
+                    at = _at_suffix(sample)
+                    with self.subTest(request=name, row=row["name"], at=sample):
+                        if row["name"].endswith("_start_v"):
+                            self.assertLess(at, plateau_end)
+                        else:
+                            self.assertGreaterEqual(at, latest_ramp_end)
+                            self.assertLessEqual(at, stop)
+
+    def test_the_grades_follow_the_shared_levels_and_the_floor_gates_the_cases(
+        self,
+    ) -> None:
+        """Loaded with the shared levels at 1.2 V / 0.4 V, the generator
+        writes them into the graded state rows and the crossing thresholds
+        and nothing else. With the window floor moved under the probe level
+        it refuses the below-window request, naming the case parked above the
+        floor; with the floor raised it still writes the committed bytes."""
+
+        def by_name(request: dict) -> dict[str, dict]:
+            return {row["name"]: row for row in request["measurements"]}
+
+        built = (self.gen.below_window(), self.gen.released_control())
+        for request, name in zip(built, self.committed):
+            self.assertEqual(request, self.committed[name], name)
+
+        moved_limits = {
+            GUARANTEED_OFF_BELOW_WINDOW: {
+                "lockout_hold_min": {"min": 1.2},
+                "out_hold_max": {"max": 0.4},
+            },
+            GUARANTEED_OFF_RELEASED_CONTROL: {"lockout_hold_max": {"max": 1.2}},
+        }
+        committed_level = f"v(x3.lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
+        with mock.patch.multiple(self.levels, LOCKOUT_LEVEL_V=1.2, OUT_LOW_V=0.4):
+            moved = _load_guaranteed_off_generator()
+            rewritten = (moved.below_window(), moved.released_control())
+        for name, before, after in zip(self.committed, built, rewritten):
+            was_rows, now_rows = by_name(before), by_name(after)
+            for row, was in was_rows.items():
+                now = now_rows[row]
+                with self.subTest(request=name, row=row):
+                    if row in dict(self.CROSSINGS):
+                        self.assertEqual(
+                            now["spice"],
+                            was["spice"].replace(committed_level, "v(x3.lockout)=1.2"),
+                        )
+                    elif row in moved_limits[name]:
+                        self.assertEqual(now, {**was, "limits": moved_limits[name][row]})
+                    else:
+                        self.assertEqual(now, was)
+
+        with mock.patch.object(self.limits, "FALLING_RANGE", (3.0, 3.9)):
+            gated = _load_guaranteed_off_generator()
+            with self.assertRaises(SystemExit) as refused:
+                gated.below_window()
+            self.assertIn("3.2", str(refused.exception))
+            self.assertEqual(
+                gated.released_control(),
+                self.committed[GUARANTEED_OFF_RELEASED_CONTROL],
+            )
+        with mock.patch.object(self.limits, "FALLING_RANGE", (3.5, 3.9)):
+            self.assertEqual(
+                _load_guaranteed_off_generator().below_window(),
+                self.committed[GUARANTEED_OFF_BELOW_WINDOW],
+            )
+
+
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     """The post-layout drive requests carry their tb.json checks.
 
@@ -7674,14 +7965,20 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # One more temperature than the committed default, between two of its own.
     TEMPERATURES = [-40.0, 27.0, 85.0, 125.0]
 
-    # The one generator directory, relative to sim/, whose requests name their
+    # The generator directories, relative to sim/, whose requests name their
     # corners and must not move: the item-5 schematic shards, whose builder
     # (``harness.klt_drive.schematic_request``) the attribution point builds
-    # on with its own selection. Their committed bytes are the expectation.
-    # Everything else takes the default -- the PEX generator nested under the
-    # same klt/ since #731, and the oxide-safety generator since #755 moved it
-    # onto ``klt_drive``.
-    NAMES_ITS_CORNERS = frozenset({"gate-driver-core-drive-with-uvlo/klt"})
+    # on with its own selection, and the guaranteed-off probe, which names
+    # its one process and temperature (issue #1196). Their committed bytes
+    # are the expectation. Everything else takes the default -- the PEX
+    # generator nested under the same klt/ since #731, and the oxide-safety
+    # generator since #755 moved it onto ``klt_drive``.
+    NAMES_ITS_CORNERS = frozenset(
+        {
+            "gate-driver-core-drive-with-uvlo/klt",
+            "gate-driver-core-uvlo-guaranteed-off/klt",
+        }
+    )
     # These controls and sweeps pin process and temperature independently
     # of the harness default used by the surrounding studies.
     FIXED_POINTS = {
