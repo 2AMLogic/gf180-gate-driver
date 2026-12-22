@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "status": "error",
+  "request_count": 12,
+  "max_in_flight": 4,
+  "submitted": 12,
+  "refused": 1,
+  "refused_codes": [],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-startup-pdk-r-1k-ramp-slow.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-4aa442d105ce",
+      "job_ids": [
+        "klt-sim-4aa442d105ce"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-ramp-slow/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-4aa442d105ce",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-startup-pdk-r-1k-ramp-harness.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": "klt-sim-cc8a2098f157",
+      "job_ids": [
+        "klt-sim-cc8a2098f157"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-ramp-harness/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-cc8a2098f157",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "request": "request-startup-pdk-r-1k-ramp-fast.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-7c18cd08e447",
+      "job_ids": [
+        "klt-sim-7c18cd08e447"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-ramp-fast/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-7c18cd08e447",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "request": "request-startup-pdk-r-1k-ramp-vfast.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-f790abec6d24",
+      "job_ids": [
+        "klt-sim-f790abec6d24"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-ramp-vfast/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-f790abec6d24",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "request": "request-startup-pdk-r-1k-ramp-1ns.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-db1b57e897f9",
+      "job_ids": [
+        "klt-sim-db1b57e897f9"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-ramp-1ns/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-db1b57e897f9",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "request": "request-startup-pdk-r-1k-hold-2v0.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-950df8029114",
+      "job_ids": [
+        "klt-sim-950df8029114"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-hold-2v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-950df8029114",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "request": "request-startup-pdk-r-1k-hold-3v0.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-62577e069182",
+      "job_ids": [
+        "klt-sim-62577e069182"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-hold-3v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-62577e069182",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "request": "request-startup-pdk-r-1k-hold-5v0.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-bea440e285ea",
+      "job_ids": [
+        "klt-sim-bea440e285ea"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-hold-5v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-bea440e285ea",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "request": "request-startup-pdk-r-1k-brownout.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-f32244c47eb8",
+      "job_ids": [
+        "klt-sim-f32244c47eb8"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-brownout/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-f32244c47eb8",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "request": "request-startup-pdk-r-1k-deadinit-2v0.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-71d48ae25256",
+      "job_ids": [
+        "klt-sim-71d48ae25256"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-deadinit-2v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-71d48ae25256",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "request": "request-startup-pdk-r-1k-deadinit-5v0.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-254d59a47e29",
+      "job_ids": [
+        "klt-sim-254d59a47e29"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-deadinit-5v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-254d59a47e29",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "request": "request-startup-pdk-r-1k-deadinit-2v0-nokick.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-8885466f8911",
+      "job_ids": [
+        "klt-sim-8885466f8911"
+      ],
+      "report": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-startup/request-startup-pdk-r-1k-deadinit-2v0-nokick/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-8885466f8911",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}
