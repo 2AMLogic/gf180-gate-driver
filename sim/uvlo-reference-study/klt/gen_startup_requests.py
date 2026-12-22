@@ -30,7 +30,7 @@ in ../README.md ("Gate 3: startup path"), one request each:
   through `options.initial_conditions` (klt issue #3881), never by editing
   the DUT;
 * the negative control: the MKICK-deleted DUT
-  (../../uvlo_bandgap_ref_nokick.spice), dead-initialised at 2.0 V, at the
+  (../uvlo_bandgap_ref_nokick.spice), dead-initialised at 2.0 V, at the
   single deterministic point tt/27 C that 0024 measured by hand. It carries
   the SAME measurements and limits as the MKICK-present dead-init request so
   the committed checks demonstrably detect the known-bad circuit.
