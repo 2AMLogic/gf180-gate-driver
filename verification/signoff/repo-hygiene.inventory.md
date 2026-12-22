@@ -39,7 +39,7 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:735fd0772813b310ff8d6d3a270c8c3ae24874fff8458e807c54cdd5597f3521` |
+| `sim/README.md` | `sha256:21f03cbe7b7b7da712ec08ab999f7d1a81c0395e12ee049b6a3ab63edf16c5e6` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:a285ae2983903afe77d78bd3a70f329a89eec67c5c971858514eb1133f78d576` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
@@ -2216,6 +2216,42 @@ grids used the earlier #362 GDS (`15fa5b64…`).
 The merged layout README also contains #1270's extraction promotion
 procedure. Its hash in the reproduction table covers both changes.
 
+## Re-audit for issue #1196 (2026-12-21)
+
+`sim/README.md` adds the full-driver UVLO guaranteed-off probe as the
+seventeenth facet. I followed its link to the facet README and checked
+both repository-root `klt sim` commands against the committed below-window
+and released-control requests. The linked record (`20261221-202342-efc46870`)
+names both result envelopes and reports the released output at 3.20 V
+from both supply directions at fast/fast, 125 °C. This audit used the
+committed evidence. The reproduction table above pins the updated index.
+
+After merging `origin/main` at `2d880f82`, which carries the #1202 re-audit
+above, the table keeps this branch's `sim/README.md` row and `main`'s
+`sim/harness/README.md` row. Both hashes match the merged files, and the
+envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
+combined inventory.
+
+After merging `origin/main` at `2a7117e1`, which carries the #1210 re-audit
+above, `sim/README.md` holds both the `input-transfer-characteristic` row and
+the `gate-driver-core-uvlo-guaranteed-off` row. The merge resolution moves the
+entry count from seventeen to eighteen and names the guaranteed-off facet in
+the PDK resolution paragraph as `klt sim`-driven. The reproduction table pins
+the merged file, and the envelope was re-attested with the CI-pinned klt
+(`33df0b12`) over the combined inventory.
+
+PR #1246 review superseded the guaranteed-off record with
+`20261222-025859-274de936`, a correction of its interpretation over the same
+two envelopes. The `sim/README.md` facet row now names that record and the one
+it supersedes. No simulation was run. The reproduction table pins the updated
+index, and the envelope was re-attested with the CI-pinned klt (`33df0b12`).
+
+After merging `origin/main` at `0a785469`, `sim/README.md` holds both the
+`input-pulldown-study` row and the `gate-driver-core-uvlo-guaranteed-off` row.
+The merge resolution moves the entry count from eighteen to nineteen. The
+reproduction table pins the merged file, and the envelope was re-attested with
+the CI-pinned klt (`33df0b12`) over the combined inventory.
+
 ## Re-audit for issue #1206 (2026-12-22)
 
 At the issue-#1206 branch head (on top of `origin/main` at `0bbf3853`), one
@@ -2261,3 +2297,9 @@ four November #485 grids keep their #362 GDS (`15fa5b64…`). The
 `8a9c4382...` to `a285ae29...`, matching `sha256sum layout/README.md` at this
 head. The envelope's member rows were re-attested with the CI-pinned klt
 (`33df0b12`). The other listed files are unchanged.
+
+After merging `origin/main` at `4dcd734d` (which carries the #1196 re-audit
+above), the table keeps this branch's
+`layout/README.md` row and `main`'s `sim/README.md` row, `layout/README.md`
+itself being unchanged by the merge, and the envelope was re-attested with the
+CI-pinned klt (`33df0b12`) over the combined inventory.
