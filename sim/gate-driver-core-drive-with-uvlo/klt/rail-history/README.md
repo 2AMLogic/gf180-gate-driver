@@ -55,13 +55,17 @@ The extracted requests name `extracted/body-*.spice`, which only
 `--extracted` stages; the staged directory is not committed.
 
 Reproduce (2026-12-22; the generator ran at `bd7f8ee` for the schematic set
-and `2d70082` for the extracted set):
+and `2d70082` for the extracted set). The extracted leg takes the December
+GDS, which main no longer carries as `layout/gate_driver_core.gds`, so it is
+read out of git first:
 
 ```bash
 G=sim/gate-driver-core-drive-with-uvlo/klt
 python3 $G/rail-history/gen_rail_history_requests.py
 run_dir=sim/.work/rail-history
-klt extract layout/gate_driver_core.gds --deck gf180mcu --top gate_driver_core \
+mkdir -p "$run_dir/extracted"
+git show bd7f8ee:layout/gate_driver_core.gds > "$run_dir/gate_driver_core-15fa5b64.gds"
+klt extract "$run_dir/gate_driver_core-15fa5b64.gds" --deck gf180mcu --top gate_driver_core \
   --pdk gf180mcuD --pins GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC \
   --tie-declared-pins --parasitics -o "$run_dir/extracted/dut.spice" --format json \
   > "$run_dir/extraction.json"
@@ -126,11 +130,15 @@ per envelope, `batch_ngspice_init_unverified`.
 `1d442503…`. Extracted: the staged body (from 0 V `7e045320…`) and the
 extracted DUT `b42a2a24…`.
 
-**The extraction is not the December netlist byte for byte.** It is the
-same GDS (`layout/gate_driver_core.gds`, `15fa5b645815…`) extracted here
-with KLayout 0.30.14 and `klt` 0.10.11, where the item-7 report used KLayout
-0.30.13 and `klt` 0.10.1.dev157: 2,044 devices and 295 nets as in December,
-sha256 `b42a2a24…` against December's `ef036a66…`.
+**Which extraction.** The extracted leg is the GDS the December item-7
+report extracted (`15fa5b645815…`, `layout/gate_driver_core.gds` as of
+`bd7f8ee`), read here with KLayout 0.30.14 and `klt` 0.10.11 where that
+report used KLayout 0.30.13 and `klt` 0.10.1.dev157: 2,044 devices and 295
+nets as in December, sha256 `b42a2a24…` against December's `ef036a66…`, so
+not the December netlist byte for byte. Main has since carried the
+regenerated GDS `03ec0da6…` (#1198), whose own item-7 report reads the same
+flat-rail state and values at the four points above; its rail history is
+not measured here.
 
 ## Tables
 
@@ -354,7 +362,8 @@ Extracted, 10 µs ramp from 0 V against the 2 µs:
 One ramp shape on the grid (2 µs, 2 µs held), with the rate controls above
 at four points on the schematic and two on the extracted leg; the nominal
 grid only (the Challenge-rail grid has seven points between their trips and
-the stretch grid none); ideal rails and the bench's 1 mΩ ground tie; and
-one extraction, taken with newer tools than the item-7 report's. Which state
+the stretch grid none); ideal rails and the bench's 1 mΩ ground tie; and one
+extraction of the December GDS, taken with newer tools than the item-7
+report's and not repeated on the regenerated layout. Which state
 items 5 and 7 should grade, and any amendment to decision records 0018 or
 0022, are operator decisions this measurement informs and does not make.

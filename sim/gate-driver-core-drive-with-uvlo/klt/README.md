@@ -106,8 +106,9 @@ crossing and 0.2681 V / 0.2867 V at OUT; from 6.0 V all 45 points match the
 committed flat-rail rows. A 100 µs ramp gives the same readings as the 2 µs
 one at all four rate-control points.
 
-On the December extraction at `ss`, 27 °C, 2.97 / 4.50 V the two legs agree
-once the history is the same: both locked from 0 V, and the extracted leg's
+On the December extraction (GDS `15fa5b64…`, not the regenerated
+`03ec0da6…` main now carries) at `ss`, 27 °C, 2.97 / 4.50 V the two legs
+agree once the history is the same: both locked from 0 V, and the extracted leg's
 0 V readings (OUT 0.2781 V, 0.4254 / 0.4945 A) are its flat-rail readings
 in the item-7 report, so that corner's six failing item-7 rows are the
 present UVLO's lockout after a power-up. At `ss`, −40 °C, 3.30 / 5.00 V the
