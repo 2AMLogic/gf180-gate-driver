@@ -707,7 +707,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9",
+        "content_hash": "sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b",
         "input_verified": null,
         "exit_status": 0,
         "attestation": {

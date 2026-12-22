@@ -1,0 +1,5 @@
+* Logic-rail sequence: collapse-high
+.include "common.spice"
+venvelope fraction 0 1
+vlogic VDD_LOGIC 0 PWL(0 3.3 100u 3.3 200u 0)
+vin IN GND_LOGIC 3.3

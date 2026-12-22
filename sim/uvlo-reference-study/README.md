@@ -13,6 +13,7 @@ Two candidates have been measured, both against the DR-0018 baseline:
 | `Vbe`/`dVbe` core | #457 (this study) | substrate PNPs `pnp_05p00x05p00`: junction `Vbe` + PTAT `dVbe` | **positive** — 15 of 15 corners, falling-trip spread 91 mV |
 | same, adoption gates 3 + 4 | #556 (this study) | — | **gate 3 satisfied** (startup grid 165/165 units pass, `MKICK`-deleted control detected as failing); **gate 4 costed** (the 50 MOhm `Rfb` dominates; high-sheet flavour proposal below) |
 | same, lockout response time | #1202 (this study, record 0030) | — | ideal-resistor candidate **passes 15 of 15** (58-161 ns against the ratified 500 ns); PDK-resistor variant **fails the three `ss` corners** (547-560 ns) — the divider tap sets the delay; recorded as a condition on adoption |
+| same, loop-amplifier input-pair area | #1183 (study 4) | — | **negative** — input pair enlarged 25x in area: per-corner trip sigma falls about 2 %, all 15 corners still fail both 3-sigma windows; paired draws differ by 71.5-76.4 mV (falling trip, per corner) |
 
 Read the two sections below in that order; the second is the follow-up record
 0023's Consequences section asks for ("a reference with weaker
@@ -23,15 +24,19 @@ process/temperature dependence").
 | `uvlo_stacked_ref.spice` | #412 candidate. Flat fragment like `design/netlist/uvlo.spice`. |
 | `uvlo_bandgap_ref.spice` | #457 candidate. Same shape; `Vbe`/`dVbe` reference. |
 | `uvlo_bandgap_ref_pdk_r.spice` | #555 variant of the #457 candidate: every ideal `R` replaced by a PDK poly-resistor device (DR-0024 gate 2). |
+| `uvlo_bandgap_ref_pdk_r_bigpair.spice` | #1183 variant of the #555 PDK-resistor candidate: the loop amplifier's input pair enlarged from 10u x 2u to 50u x 10u per device, nothing else changed. |
 | `uvlo_bandgap_ref_nokick.spice` | #556 gate-3 negative control: the #457 candidate with exactly `XMKICK` deleted. |
 | `klt/request-trip.json`, `klt/body-trip.spice` | #412 trip request/body. |
 | `klt/request-bandgap-trip.json`, `klt/body-bandgap-trip.spice` | #457 trip request/body. Copies of the #412 pair; only the `netlist` key and the DUT `.include` differ. |
 | `klt/request-bandgap-pdk-r-trip.json`, `klt/body-bandgap-pdk-r-trip.spice` | #555 gate-2 trip request/body. Copies of the #457 pair; only the `netlist` key and the DUT `.include` differ. |
+| `klt/request-bandgap-pdk-r-trip-slow.json`, `klt/body-bandgap-pdk-r-trip-slow.spice` | #1201 slow-ramp trip request/body: the #555 pair with the triangle at 200 us per edge. The request is the shared `trip()` at that edge — only the `netlist` key, the transient stop (`10n 400u`) and the falling search's `TD=200u` differ from the #555 request's. |
 | `klt/request-bandgap-response.json`, `klt/body-bandgap-response.spice` | #1202 response request/body for the #457 candidate. The request is the sign-off `request-response.json` plus five appended rows; the body is the sign-off `body-response.spice` with only the DUT `.include` changed. |
 | `klt/request-bandgap-pdk-r-response.json`, `klt/body-bandgap-pdk-r-response.spice` | #1202 response request/body for the #555 PDK-resistor variant. Same as the pair above; only the `netlist` key and the DUT `.include` differ. |
 | `klt/campaign-bandgap-pdk-r.json` | #555 gate-1 `klt yield-campaign` spec (seeded mismatch campaign + negative control). |
 | `klt/request-bandgap-pdk-r-trip-mc0.json` | #555 determinism-control request (`mismatch_scale: 0`). |
-| `klt/gen_startup_requests.py` | #556 gate-3 generator: writes the twelve `request-startup-*.json` over `sim/harness/klt_uvlo.py` (the issue #441 pattern — no third copy of the scaffolding; since #750 the UVLO corner envelope both generators build on, imported directly), and since #624 the four trip requests above too — each one that module's `trip()` over the candidate's body, the same builder `uvlo-trip-verification/klt/gen_requests.py` emits its own `request-trip.json` with, imported rather than re-typed or loaded by path; the #1214 device-budget and mirror requests share an instrumented trip body; and since #1202 the two response requests, each that module's `response()` (the builder the sign-off `request-response.json` is emitted with) plus the appended rows. The self-test in `sim/test_gen_requests.py` pins all twenty requests byte-for-byte. |
+| `klt/request-bandgap-pdk-r-bigpair-trip.json`, `klt/request-bandgap-pdk-r-bigpair-trip-mc0.json`, `klt/body-bandgap-pdk-r-bigpair-trip.spice` | #1183 trip request, determinism control and body. The #555 requests and body; only the `netlist` key and the DUT `.include` differ. |
+| `klt/campaign-bandgap-pdk-r-bigpair.json` | #1183 `klt yield-campaign` spec. The #555 campaign spec; only the `netlist` key differs (same draws, seeds, limits and negative control). |
+| `klt/gen_startup_requests.py` | Generates 23 requests using `sim/harness/klt_uvlo.py`: twelve #556 startup cases, four earlier trip requests, the #1201 slow-ramp grid, two #1183 enlarged-pair trip requests, the #1214 device-budget and mirror diagnostics, and two #1202 response requests. The trip and response cases use the same builders as sign-off. The response cases append the study measurements. `sim/test_gen_requests.py` checks all 23 byte-for-byte. |
 | `klt/body-startup-*.spice`, `klt/request-startup-*.json` | #556 gate-3 startup grid: twelve stimulus request/body pairs (five ramp rates, three stuck rails, brown-out, two dead-init points, one negative control). |
 | `klt/design.ngspice` | DR-0018 PDK globals, shared unchanged by all four studies. |
 | `envelopes/20261106-453297f-klt-sim-uvlo-stacked-ref-trip.json` | #412 committed `klt sim` report (batch backend, 3 shards). |
@@ -42,9 +47,15 @@ process/temperature dependence").
 | `envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc-control.json` | #555 known-bad control campaign `klt sim` report (`mismatch_scale: 2.5`). |
 | `envelopes/20261120-e1cfcba-klt-yield-uvlo-bandgap-pdk-r-mc.json` | #555 `klt yield` report over the nominal + control campaigns. |
 | `envelopes/20261121-0160c0d-klt-sim-uvlo-bandgap-startup.json` (+ `20261121-0160c0d-uvlo-bandgap-startup/`) | #556 gate-3 committed `klt sim --batch-set` evidence: one aggregate envelope over twelve member reports (batch backend, 12 jobs, all done exit 0 — the negative-control member's job exit 3 is its graded FAIL, by design). |
+| `envelopes/20261221-2bb4316-klt-sim-uvlo-bandgap-pdk-r-trip-ramp-rates.json` (+ `20261221-2bb4316-uvlo-bandgap-pdk-r-trip-ramp-rates/`) | #1201 committed `klt sim --batch-set` evidence: one aggregate envelope over two member reports, the #555 candidate's 15-corner trip grid at the 20 us harness ramp (re-run) and at 200 us per edge (batch backend, 2 jobs, both done exit 0). |
 | `envelopes/20261221-59d082a-klt-sim-uvlo-baseline-response-control.json` | #1202 control: the sign-off `request-response.json` re-run on the present UVLO (batch backend, 3 shards). |
 | `envelopes/20261221-59d082a-klt-sim-uvlo-bandgap-response.json` | #1202 committed `klt sim` report, #457 candidate (batch backend, 3 shards). |
 | `envelopes/20261221-59d082a-klt-sim-uvlo-bandgap-pdk-r-response.json` | #1202 committed `klt sim` report, #555 PDK-resistor variant (batch backend, 3 shards; one shard's exit 3 is the graded FAIL of the `ss` corners). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip.json` | #1183 nominal trip sweep of the enlarged-pair variant (batch backend, 3 shards). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip-mc0.json` | #1183 determinism-control `klt sim` MC report (`mismatch_scale: 0`). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc.json` | #1183 seeded mismatch campaign `klt sim` report (batch backend, 4 shards; 15,000 samples on study 3's seeds). |
+| `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc-control.json` | #1183 known-bad control campaign `klt sim` report (`mismatch_scale: 2.5`). |
+| `envelopes/20261221-bbe0897-klt-yield-uvlo-bandgap-pdk-r-bigpair-mc.json` | #1183 `klt yield` report over the nominal + control campaigns. |
 
 Both requests carry the same ramp (`tran 10n 40u`, a 0 -> 6 V -> 0 V triangle at
 20 us per edge), the same 5 process x 3 temperature points, and the same
@@ -1242,7 +1253,7 @@ grid has not been re-run with `Rfb` and `Rdet` drawn as the 1k device
 
 ```bash
 cd sim/uvlo-reference-study/klt
-python3 gen_startup_requests.py        # regenerates the twelve requests, plus the four trip and two response requests
+python3 gen_startup_requests.py        # regenerates the twelve startup, nine trip and two response requests
 klt sim --backend batch --wait-for-capacity 600 --max-in-flight 4 \
   --batch-set request-startup-ramp-slow.json request-startup-ramp-harness.json \
   request-startup-ramp-fast.json request-startup-ramp-vfast.json \
@@ -1265,6 +1276,245 @@ tables re-derive from the PDK GDS, `klt gen mos_array`, and the committed
 layout provenance as cited inline.
 
 ---
+
+# Trip placement at two ramp rates (issue #1201)
+
+Decision record 0025's sizing target — input-referred loop-amplifier offset
+sigma <= 2.8 mV, about 0.098 V of trip sigma by the record's own
+35 mV-per-mV conversion — assumes each trip sits mid-window with 0.30 V
+either side. The committed gate-2 trips do not sit there: with the resistor
+spread live they are 3.471-3.506 V (falling) and 3.933-4.138 V (rising) on
+the 20 us harness ramp, and the study had already shown that ramp is not
+slow enough for the transition the trip measurement probes (0.245 V of
+hysteresis left with `Rfb` effectively removed in study 2; 0.09-0.11 V of
+release-level shift between the 20 us and 200 us ramps on the ideal-resistor
+candidate in the gate-3 table).
+This section measures the PDK-resistor variant's 15-corner nominal trip grid
+(mismatch off) at 200 us per edge — the startup grid's slow-ramp rate —
+beside the 20 us grid, and states, for each corner and rate, the margin each
+trip leaves to each window edge and to the 4.50 V low-line rail, and the
+trip sigma that margin allows at three sigma. Schematic-only study evidence:
+no resistor value, trip window or graded request changes here, and retuning
+the candidate, choosing the graded ramp rate and adopting the reference stay
+separate decisions.
+
+## Result
+
+Both grids ran as one `klt sim --batch-set` (two batch jobs, both
+`done`/exit 0, 15 of 15 corners passing each). The 20 us member reproduces
+the committed gate-2 envelope's trips **exactly** — all 30 values agree to
+the ten printed digits — on klt `0.10.10` against the `0.9.3` that produced
+it, so what follows compares the committed trips with the slow ones, not two
+tool versions.
+
+At 200 us the falling trip rises by 0.157-0.228 V and the rising trip falls
+by 0.159-0.285 V at every corner; the hysteresis falls from 0.428-0.661 V to
+0.112-0.172 V. The trips stay inside both ratified windows at all 15 corners
+(falling 3.651-3.708 V, rising 3.774-3.881 V, 0 fail, 0 error).
+
+### Placement: 20 us against 200 us
+
+| Corner | Falling 20 us (V) | Falling 200 us (V) | Shift (V) | Rising 20 us (V) | Rising 200 us (V) | Shift (V) | Width 20 us (V) | Width 200 us (V) | Midpoint 20 us (V) | Midpoint 200 us (V) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.487 | 3.675 | +0.188 | 4.006 | 3.807 | -0.199 | 0.519 | 0.132 | 3.747 | 3.741 |
+| `tt/27C` | 3.489 | 3.680 | +0.191 | 4.012 | 3.817 | -0.195 | 0.523 | 0.138 | 3.750 | 3.748 |
+| `tt/125C` | 3.478 | 3.673 | +0.195 | 4.014 | 3.818 | -0.195 | 0.535 | 0.145 | 3.746 | 3.746 |
+| `ff/-40C` | 3.506 | 3.662 | +0.157 | 3.933 | 3.774 | -0.159 | 0.428 | 0.112 | 3.720 | 3.718 |
+| `ff/27C` | 3.506 | 3.663 | +0.157 | 3.939 | 3.780 | -0.159 | 0.434 | 0.117 | 3.722 | 3.722 |
+| `ff/125C` | 3.495 | 3.651 | +0.157 | 3.936 | 3.776 | -0.160 | 0.442 | 0.125 | 3.716 | 3.714 |
+| `ss/-40C` | 3.477 | 3.695 | +0.218 | 4.137 | 3.853 | -0.285 | 0.661 | 0.158 | 3.807 | 3.774 |
+| `ss/27C` | 3.484 | 3.706 | +0.222 | 4.111 | 3.870 | -0.241 | 0.627 | 0.164 | 3.797 | 3.788 |
+| `ss/125C` | 3.480 | 3.708 | +0.228 | 4.102 | 3.881 | -0.221 | 0.622 | 0.172 | 3.791 | 3.795 |
+| `fs/-40C` | 3.481 | 3.671 | +0.190 | 3.988 | 3.801 | -0.187 | 0.507 | 0.130 | 3.735 | 3.736 |
+| `fs/27C` | 3.481 | 3.675 | +0.193 | 3.995 | 3.810 | -0.185 | 0.514 | 0.136 | 3.738 | 3.742 |
+| `fs/125C` | 3.471 | 3.667 | +0.196 | 3.996 | 3.810 | -0.186 | 0.525 | 0.143 | 3.733 | 3.738 |
+| `sf/-40C` | 3.494 | 3.680 | +0.186 | 4.028 | 3.815 | -0.213 | 0.533 | 0.134 | 3.761 | 3.748 |
+| `sf/27C` | 3.497 | 3.686 | +0.189 | 4.032 | 3.826 | -0.206 | 0.535 | 0.140 | 3.764 | 3.756 |
+| `sf/125C` | 3.488 | 3.681 | +0.193 | 4.035 | 3.829 | -0.206 | 0.547 | 0.148 | 3.761 | 3.755 |
+
+- **The width narrows by 0.316-0.503 V across the 15 corners.** The midpoint of the
+  two trips moves by at most 34 mV between the rates (`ss/-40C`; every other
+  corner by 14 mV or less), 3.716-3.807 V at 20 us against 3.714-3.795 V at
+  200 us, while the width falls from 0.428-0.661 V to 0.112-0.172 V.
+- **The off-centre placement at 20 us disappears entirely, and nothing of it
+  remains in its original direction.** On the 20 us ramp the falling trip
+  sits 0.094-0.129 V below the 3.6 V centre of its window and the rising
+  trip 0.033-0.237 V above the 3.9 V centre of its. On the 200 us ramp the
+  slow rate has added 0.191 V to the falling trip and taken 0.200 V from the
+  rising trip on average: 0.112 V and 0.118 V of that (the means) is the
+  20 us placement, and the rest carries each trip through its centre.
+- **What remains is a smaller placement of the opposite sign.** At 200 us
+  the falling trip sits 0.051-0.108 V above its centre and the rising trip
+  0.019-0.126 V below its — on average +0.078 V and -0.082 V, which is half
+  of the 0.16 V by which the slow-rate hysteresis (mean 0.140 V) is narrower
+  than the 0.30 V that centres both trips. The ideal-resistor candidate's
+  release level moves 0.09-0.11 V between the same two rates (the gate-3
+  table). This variant's rising trip moves 0.159-0.285 V. Parasitic
+  capacitance on the 20 MOhm and 50 MOhm resistors is one possible
+  contributor. Both PDK-resistor runs used the same devices, so the rate
+  comparison does not isolate their capacitance.
+- **Both grids exceed the nominal static width.** The divider model below
+  gives 0.071 V of hysteresis at an assumed tap threshold of 1.20 V. The
+  measured width exceeds that estimate by 0.04-0.10 V at 200 us and
+  0.36-0.59 V at 20 us. Each difference includes any departure of the
+  corner's static width from the nominal model as well as any ramp effect.
+  Neither run measures the corner's static width.
+
+### Margins, and the trip sigma each allows
+
+Each edge column gives **margin (V) / allowed trip sigma (mV)**. A trip at
+three sigma reaches that edge when sigma equals one third of the margin.
+The allowances use the full-precision trips from the reports. Bold marks
+the limiting allowance for each trip at that corner. The 20 us table also
+gives the measured trip sigma from the gate-1 mismatch campaign
+(`envelopes/20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-mc.json`).
+Both trip-placement grids ran with mismatch off.
+
+**20 us (gate-2 replay)**
+
+| Corner | Falling (V) | To 3.3 V | To 3.9 V | Rising (V) | To 3.6 V | To 4.2 V | To 4.50 V rail | Measured sigma, fall / rise (V) |
+|---|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.487 | 0.187 / **62.47** | 0.413 / 137.53 | 4.006 | 0.406 / 135.35 | 0.194 / **64.65** | 0.494 / 164.65 | 0.513 / 0.542 |
+| `tt/27C` | 3.489 | 0.189 / **62.88** | 0.411 / 137.12 | 4.012 | 0.412 / 137.36 | 0.188 / **62.64** | 0.488 / 162.64 | 0.505 / 0.540 |
+| `tt/125C` | 3.478 | 0.178 / **59.49** | 0.422 / 140.51 | 4.014 | 0.414 / 137.85 | 0.186 / **62.15** | 0.486 / 162.15 | 0.512 / 0.547 |
+| `ff/-40C` | 3.506 | 0.206 / **68.60** | 0.394 / 131.40 | 3.933 | 0.333 / 111.11 | 0.267 / **88.89** | 0.567 / 188.89 | 0.503 / 0.537 |
+| `ff/27C` | 3.506 | 0.206 / **68.55** | 0.394 / 131.45 | 3.939 | 0.339 / 113.05 | 0.261 / **86.95** | 0.561 / 186.95 | 0.471 / 0.501 |
+| `ff/125C` | 3.495 | 0.195 / **64.91** | 0.405 / 135.09 | 3.936 | 0.336 / 112.15 | 0.264 / **87.85** | 0.564 / 187.85 | 0.489 / 0.518 |
+| `ss/-40C` | 3.477 | 0.177 / **58.95** | 0.423 / 141.05 | 4.137 | 0.537 / 179.16 | 0.063 / **20.84** | 0.363 / 120.84 | 0.515 / 0.534 |
+| `ss/27C` | 3.484 | 0.184 / **61.25** | 0.416 / 138.75 | 4.111 | 0.511 / 170.19 | 0.089 / **29.81** | 0.389 / 129.81 | 0.511 / 0.521 |
+| `ss/125C` | 3.480 | 0.180 / **59.99** | 0.420 / 140.01 | 4.102 | 0.502 / 167.43 | 0.098 / **32.57** | 0.398 / 132.57 | 0.524 / 0.570 |
+| `fs/-40C` | 3.481 | 0.181 / **60.37** | 0.419 / 139.63 | 3.988 | 0.388 / 129.43 | 0.212 / **70.57** | 0.512 / 170.57 | 0.501 / 0.552 |
+| `fs/27C` | 3.481 | 0.181 / **60.47** | 0.419 / 139.53 | 3.995 | 0.395 / 131.79 | 0.205 / **68.21** | 0.505 / 168.21 | 0.510 / 0.543 |
+| `fs/125C` | 3.471 | 0.171 / **56.99** | 0.429 / 143.01 | 3.996 | 0.396 / 131.99 | 0.204 / **68.01** | 0.504 / 168.01 | 0.476 / 0.507 |
+| `sf/-40C` | 3.494 | 0.194 / **64.72** | 0.406 / 135.28 | 4.028 | 0.428 / 142.54 | 0.172 / **57.46** | 0.472 / 157.46 | 0.520 / 0.547 |
+| `sf/27C` | 3.497 | 0.197 / **65.59** | 0.403 / 134.41 | 4.032 | 0.432 / 143.95 | 0.168 / **56.05** | 0.468 / 156.05 | 0.531 / 0.553 |
+| `sf/125C` | 3.488 | 0.188 / **62.60** | 0.412 / 137.40 | 4.035 | 0.435 / 144.85 | 0.165 / **55.15** | 0.465 / 155.15 | 0.509 / 0.557 |
+
+**200 us**
+
+| Corner | Falling (V) | To 3.3 V | To 3.9 V | Rising (V) | To 3.6 V | To 4.2 V | To 4.50 V rail |
+|---|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.675 | 0.375 / 125.09 | 0.225 / **74.91** | 3.807 | 0.207 / **69.05** | 0.393 / 130.95 | 0.693 / 230.95 |
+| `tt/27C` | 3.680 | 0.380 / 126.54 | 0.220 / **73.46** | 3.817 | 0.217 / **72.38** | 0.383 / 127.62 | 0.683 / 227.62 |
+| `tt/125C` | 3.673 | 0.373 / 124.41 | 0.227 / **75.59** | 3.818 | 0.218 / **72.72** | 0.382 / 127.28 | 0.682 / 227.28 |
+| `ff/-40C` | 3.662 | 0.362 / 120.81 | 0.238 / **79.19** | 3.774 | 0.174 / **58.14** | 0.426 / 141.86 | 0.726 / 241.86 |
+| `ff/27C` | 3.663 | 0.363 / 121.04 | 0.237 / **78.96** | 3.780 | 0.180 / **60.14** | 0.420 / 139.86 | 0.720 / 239.86 |
+| `ff/125C` | 3.651 | 0.351 / 117.16 | 0.249 / **82.84** | 3.776 | 0.176 / **58.77** | 0.424 / 141.23 | 0.724 / 241.23 |
+| `ss/-40C` | 3.695 | 0.395 / 131.61 | 0.205 / **68.39** | 3.853 | 0.253 / **84.18** | 0.347 / 115.82 | 0.647 / 215.82 |
+| `ss/27C` | 3.706 | 0.406 / 135.27 | 0.194 / **64.73** | 3.870 | 0.270 / **89.98** | 0.330 / 110.02 | 0.630 / 210.02 |
+| `ss/125C` | 3.708 | 0.408 / 136.13 | 0.192 / **63.87** | 3.881 | 0.281 / **93.62** | 0.319 / 106.38 | 0.619 / 206.38 |
+| `fs/-40C` | 3.671 | 0.371 / 123.61 | 0.229 / **76.39** | 3.801 | 0.201 / **67.02** | 0.399 / 132.98 | 0.699 / 232.98 |
+| `fs/27C` | 3.675 | 0.375 / 124.86 | 0.225 / **75.14** | 3.810 | 0.210 / **70.06** | 0.390 / 129.94 | 0.690 / 229.94 |
+| `fs/125C` | 3.667 | 0.367 / 122.18 | 0.233 / **77.82** | 3.810 | 0.210 / **70.00** | 0.390 / 130.00 | 0.690 / 230.00 |
+| `sf/-40C` | 3.680 | 0.380 / 126.81 | 0.220 / **73.19** | 3.815 | 0.215 / **71.58** | 0.385 / 128.42 | 0.685 / 228.42 |
+| `sf/27C` | 3.686 | 0.386 / 128.63 | 0.214 / **71.37** | 3.826 | 0.226 / **75.39** | 0.374 / 124.61 | 0.674 / 224.61 |
+| `sf/125C` | 3.681 | 0.381 / 127.10 | 0.219 / **72.90** | 3.829 | 0.229 / **76.30** | 0.371 / 123.70 | 0.671 / 223.70 |
+
+- **The binding edge flips on both trips.** At 20 us the falling trip is
+  limited by the 3.3 V floor (0.171 V at `fs/125C`) and the rising trip by
+  the 4.2 V ceiling (0.063 V at `ss/-40C`); at 200 us the falling trip is
+  limited by the 3.9 V ceiling (0.192 V at `ss/125C`) and the rising trip by
+  the 3.6 V floor (0.174 V at `ff/-40C`).
+- **The rising trip's margin to the 4.50 V low-line rail grows from
+  0.363-0.567 V to 0.619-0.726 V**; at 20 us DR-0018 Finding 2's floor was
+  cleared by 0.363 V at the worst corner, at 200 us by 0.619 V.
+
+### The measured budget beside DR-0025's centred target
+
+| Rate | Trip | Binding corner and edge | Smallest margin | Trip sigma allowed (margin / 3) | Input-referred, at 35 mV per mV | Trip sigma measured at that corner (20 us MC) | Measured / allowed |
+|---|---|---|---|---|---|---|---|
+| 20 us | falling | `fs/125C`, to 3.3 V | 0.171 V | 57 mV | 1.63 mV | 0.476 V | 8.4 |
+| 20 us | rising | `ss/-40C`, to 4.2 V | 0.063 V | 21 mV | 0.60 mV | 0.534 V | 25.6 |
+| 200 us | falling | `ss/125C`, to 3.9 V | 0.192 V | 64 mV | 1.82 mV | 0.524 V | 8.2 |
+| 200 us | rising | `ff/-40C`, to 3.6 V | 0.174 V | 58 mV | 1.66 mV | 0.537 V | 9.2 |
+| DR-0025 target | either | centred, 0.30 V either side | 0.300 V | 100 mV | 2.86 mV (the record's 2.8 mV, 0.098 V) | — | — |
+
+- **The 2.8 mV target is necessary and not sufficient, at either rate.**
+  Its 0.098 V of trip sigma is 0.294 V at three sigma, and no corner's
+  smallest margin reaches 0.294 V on either trip at either rate (the
+  largest are 0.267 V at 20 us and 0.281 V at 200 us, both rising): at the
+  target's sigma, 0 of 15 corners fit either window on either ramp.
+- **What the placement alone allows.** At 20 us the nominal rising trip
+  leaves room for 0.60 mV of input-referred offset sigma at its binding
+  corner — 4.7x tighter than the target — and the falling trip for
+  1.63 mV. At 200 us the two allowances nearly meet, 1.66 mV (rising) and
+  1.82 mV (falling): the slow ramp recovers a factor of 2.8 on the rising
+  trip's allowance (21 -> 58 mV of trip sigma) and 1.1 on the falling
+  trip's (57 -> 64 mV). Later sizing or offset-cancellation results —
+  #1183's — should be read against these per-corner allowances, not against
+  the 2.8 mV a centred trip would allow; a candidate is not inside the
+  windows at three sigma until its input-referred sigma is below 0.60 mV at
+  the binding corner if the 20 us ramp is graded, or below 1.66 mV if the
+  200 us ramp is.
+- **The measured sigma is the 20 us campaign's.** The 200 us rows pair the
+  slow placement's allowance with the 20 us sigma at the same corner because
+  that is the only measured sigma; whether the sigma itself moves with the
+  ramp rate is not measured here (mismatch is off on the slow grid).
+
+## Reading: the ratio that sets each trip
+
+The divider is `R1` from `VDD_DRV` to the tap, `R2` from the tap to ground,
+and `Rfb` from `uvlo_ok` to the tap; the comparator decides at the tap level
+`Vth`. The state the output is already in decides what `Rfb` shunts, so the
+two trips are set by the same three resistors seen two ways:
+
+- **Falling trip** — measured on the way down with the UVLO released
+  (`uvlo_ok` high), so `Rfb` shunts `R1`:
+  `VDD_fall = Vth / (R2 / (R1|Rfb + R2))`, gain 0.3233 at the nominal values.
+- **Rising trip** — measured on the way up from lockout (`uvlo_ok` low), so
+  `Rfb` shunts `R2`:
+  `VDD_rise = Vth / ((R2|Rfb) / (R1 + R2|Rfb))`, gain 0.3172.
+
+So at the slow rate the ratio that sets **each** trip is `R1:R2`, through
+the divider gain `R2/(R1+R2)` = 0.319 that fixes where the midpoint falls,
+and the ratio that sets **how far apart** the two trips sit is `Rfb` against
+`R1|R2` (306 kOhm), which fixes the width. First order, at the nominal
+values and `Vth` = 1.20 V: 1 % on `R1` moves the midpoint +25 mV and 1 % on
+`R2` -25 mV, the width by about 1 mV either way; `Rfb` 10 % lower moves the
+width +7.8 mV and the midpoint -1.3 mV; and +10 mV on `Vth` moves both trips
++31 mV together.
+
+Multiplying each 200 us supply trip by its nominal divider gain gives two
+**model estimates** of the tap threshold. At `tt/27C` they are 1.1896 V
+(falling) and 1.2108 V (rising), with a mean of 1.2002 V. Across all
+corners these per-corner means span 1.189-1.215 V. For comparison, the
+ideal-resistor candidate's 5 V operating point at `tt/27C` gave
+`Vref = 1.2264 V`. The 11-37 mV difference compares reconstructed means
+at the trips with a reference from a different circuit and supply point.
+The reports record supply trips and hysteresis. Assigning any part of that
+difference to comparator offset would require an independent offset measurement.
+
+At 200 us the measured width is 0.112-0.172 V against the 0.30 V between
+window centres, while the midpoint stays within 45 mV of 3.75 V at every
+corner. With `R1:R2` fixed, the nominal static model widens hysteresis
+roughly in proportion to `1/Rfb`. At `Vth` = 1.20 V it predicts about
+11.5 MOhm for a 0.30 V width. A retuned variant would need a trip
+measurement at the chosen grading rate to test that prediction.
+
+## Reproduce
+
+Run from the repository root with `KLT_BATCH_PROVISION_SCRIPT` set to the
+path of `infra/aws/batch-fleet-provision.sh` in your `2am` checkout. The
+aggregate report and both member reports will be under `$replay_dir`.
+
+```bash
+cd sim/uvlo-reference-study/klt
+python3 gen_startup_requests.py
+replay_dir=$(mktemp -d)
+klt sim --backend batch --wait-for-capacity 600 --max-in-flight 2 \
+  --batch-set request-bandgap-pdk-r-trip.json request-bandgap-pdk-r-trip-slow.json \
+  -o "$replay_dir/members" --format json > "$replay_dir/trip-ramp-rates.json"
+```
+
+The committed envelopes were produced with klt `0.10.10.dev239+gd9d962590e15`
+against runner `0.10.0` (`runner_compatibility: match`), ngspice `47`, PDK
+`gf180mcuD` / `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`
+(`models_lib_sha256 f6f4a96e…` — the same install the gate-2 envelope
+records), on two `c6i.4xlarge` spot shards: `klt-sim-2e80886c47dc` for the
+20 us grid (12 s) and `klt-sim-6308abc46a6b` for the 200 us grid (19 s), both
+`state=done exit_code=0`. The slow deck is
+`netlist_sha256 a2289790…`; the 20 us member ran the gate-2 deck
+(`7825c440…`, the committed envelope's own hash) unchanged.
 
 # Lockout response time (issue #1202)
 
@@ -1450,7 +1700,7 @@ edit to `sim/harness/README.md`. All sign-off items keep their previous grades.
 
 ```bash
 cd sim/uvlo-reference-study/klt
-python3 gen_startup_requests.py        # regenerates the two response requests with the other sixteen
+python3 gen_startup_requests.py        # regenerates the two response requests with the other twenty-one
 klt sim --backend batch --hosts 3 --portable-paths \
   --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-response.json \
   --format json request-bandgap-response.json
@@ -1484,3 +1734,353 @@ report the requested `ngspice_init` contents but not that ngspice applied
 them); the two candidates' envelopes also carry `dc_homotopy_recovery` info
 diagnostics on 6 and 8 corners (the operating point was found by stepping),
 and the control carries none.
+
+---
+
+# Study 4: loop-amplifier input-pair area (issue #1183)
+
+Study 3 measured a per-corner trip sigma of 0.47-0.57 V on the PDK-resistor
+candidate and decision record 0025 read it as about 15 mV of input-referred
+loop-amplifier offset, to be brought to about 2.8 mV by a "larger input pair,
+or chopping/auto-zero". This study tests the first of those directly: one
+larger, matched input pair, nothing else changed, on the same ramp, model
+sections, limits, draws and seeds as study 3. Evidence only — `design/`,
+`layout/`, `verification/signoff/` and `spec/` are untouched, no ratified
+bound moved, and adoption or a change to the signoff grade would need its own
+decision.
+
+**Result: negative — input-pair area is not the lever.** With the pair's
+drawn area up 25x and its modelled offset sigma down 5.4x, the mismatch-off
+circuit still passes 15 of 15 corners, and under the same 15,000 draws as
+study 3 the per-corner trip sigma falls by about 2 % (falling 0.464-0.519 V
+from 0.471-0.531 V; rising 0.497-0.556 V from 0.501-0.570 V). **All 15
+corners still fail both ratified 3-sigma windows**, the worst rising mean +
+3 sigma is 5.826 V, 1.33 V past the 4.50 V low-line floor, and 33 of 15,000
+draws never release inside the 6 V ramp (30 before). The two campaigns are
+the same draws on two circuits; draw by draw the falling trips differ by
+71.5-76.4 mV (standard deviation, per corner). That difference is measured,
+but it is not split by device here: attributing a share of the trip variance
+to the pair would need the trip sensitivity to stay unchanged across the
+geometry change, which these runs do not test. Which devices carry the
+spread is not measured here; issue #1214 measures it.
+
+## Variant
+
+`uvlo_bandgap_ref_pdk_r_bigpair.spice` is `uvlo_bandgap_ref_pdk_r.spice` with
+exactly two device lines changed — `XMAMP1` and `XMAMP2` — which
+`sim/test_gen_requests.py` holds it to
+(`test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone`):
+
+| | Study 3 (baseline) | This variant |
+|---|---|---|
+| `MAMP1`, `MAMP2` (`nfet_06v0`), W x L per device | 10 um x 2 um | **50 um x 10 um** |
+| W/L | 5 | 5 (kept) |
+| Drawn gate area per device | 20 um2 | 500 um2 (25x) |
+| Drawn gate area, pair | 40 um2 | 1000 um2 — **960 um2 added** |
+| Modelled `sigma(vth)` per device | 1.992 mV | 0.371 mV |
+| Modelled sigma of the pair's `vth` difference | 2.818 mV | 0.525 mV (5.37x lower) |
+| `Rsa`/`Rp`, `R1`/`R2`, every other device | — | unchanged |
+
+The sigma rows are the deck's own formula, not a measurement: `fets_mm` draws
+each `nfet_06v0` threshold from `agauss(0, 0.7071 * par_vth / sqrt((l - par_l)
+* (w - par_w)), 1)` with `par_vth` = 11.55 mV um, `par_l` = 0.4 um, `par_w` =
+-0.5 um, and no current-factor term (`par_k` = 0, DR-0017). The size was
+chosen so the pair's own modelled sigma falls by the ratio record 0025's
+guide asks of the whole input-referred offset (15 mV -> 2.8 mV is 5.36x):
+the most the guide could ask of this pair alone. 50 um x 10 um is inside the
+`nfet_06v0.0` model bin (l 0.7-50 um, w 0.3-100 um), so no bin boundary is
+crossed. The 960 um2 is drawn gate only; diffusion, spacing and any guard
+ring are not estimated. For scale, gate 4 above costs everything in the
+candidate except the two megaohm resistors at about 4.9k um2.
+
+## Nominal trip sweep (15 corners, mismatch off)
+
+`envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip.json`,
+batch backend, 3 shards, all `done`/`exit 0`; `status: pass`, 15 passed, 0
+failed, 0 errored. Study 3's gate-2 values sit beside it:
+
+| Corner | Falling (V) | Rising (V) | Hysteresis (V) | 10u x 2u falling / rising (V) | Status |
+|---|---|---|---|---|---|
+| `tt/-40C` | 3.494 | 3.999 | 0.505 | 3.487 / 4.006 | pass |
+| `tt/27C` | 3.495 | 4.009 | 0.514 | 3.489 / 4.012 | pass |
+| `tt/125C` | 3.485 | 4.012 | 0.527 | 3.478 / 4.014 | pass |
+| `ff/-40C` | 3.508 | 3.933 | 0.425 | 3.506 / 3.933 | pass |
+| `ff/27C` | 3.508 | 3.939 | 0.431 | 3.506 / 3.939 | pass |
+| `ff/125C` | 3.497 | 3.937 | 0.440 | 3.495 / 3.936 | pass |
+| `ss/-40C` | 3.493 | **4.107** | 0.614 | 3.477 / 4.137 | pass |
+| `ss/27C` | 3.499 | 4.099 | 0.600 | 3.484 / 4.111 | pass |
+| `ss/125C` | 3.495 | 4.106 | 0.611 | 3.480 / 4.102 | pass |
+| `fs/-40C` | 3.487 | 3.980 | 0.493 | 3.481 / 3.988 | pass |
+| `fs/27C` | 3.487 | 3.989 | 0.502 | 3.481 / 3.995 | pass |
+| `fs/125C` | 3.476 | 3.991 | 0.515 | 3.471 / 3.996 | pass |
+| `sf/-40C` | 3.502 | 4.021 | 0.519 | 3.494 / 4.028 | pass |
+| `sf/27C` | 3.504 | 4.031 | 0.527 | 3.497 / 4.032 | pass |
+| `sf/125C` | 3.495 | 4.036 | 0.540 | 3.488 / 4.035 | pass |
+
+- Falling in 3.3-3.9 V: **15 of 15**; rising in 3.6-4.2 V: **15 of 15**.
+- Falling-trip spread 3.476-3.508 V (31 mV; baseline 3.471-3.506 V, 35 mV).
+- Worst-case rising trip **4.107 V (`ss/-40C`)**: 0.393 V under the 4.50 V
+  low-line floor and 0.093 V under the ratified 4.2 V ceiling (baseline
+  4.137 V: 0.363 V and 0.063 V).
+- Hysteresis 0.425-0.614 V (baseline 0.428-0.661 V).
+- The largest move from the baseline is 30.5 mV (`ss/-40C` rising); falling
+  trips move up by 2-16 mV. The variant has a different channel length and
+  25x the gate capacitance on `nvref` and `nvb`; the shift is reported, not
+  decomposed.
+
+With mismatch off, enlarging the pair is harmless: the variant is a
+15-of-15 circuit, as the baseline is.
+
+## Seeded mismatch campaign (`klt yield-campaign`, batch backend)
+
+Campaign spec `klt/campaign-bandgap-pdk-r-bigpair.json` is study 3's spec with
+the `netlist` key changed and nothing else: `monte_carlo: {n: 1000, seed:
+20261120, vary: "mismatch", seed_scope: "point", mismatch_scale: 1, k_sigma:
+3, window_scope: "per_corner"}` over the same 15 corners, the same limits, and
+`negative_control: {monte_carlo: {mismatch_scale: 2.5, seed: 20261121}}`.
+Seeds are derived per point, so **all 15,000 samples carry the `mismatch_seed`
+study 3's sample carried at the same corner and index**, and all 15,000
+control samples carry the study-3 control's: the two studies are the same
+draws on two circuits, and the comparison below is paired. Envelopes
+`20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc.json` (nominal),
+`...-bigpair-mc-control.json` (control) and
+`20261221-bbe0897-klt-yield-uvlo-bandgap-pdk-r-bigpair-mc.json` (yield).
+
+**Result: both windows still fail at every corner.** Per-corner statistics
+from `measurements[].monte_carlo.by_corner[]`, with study 3's sigma beside
+each:
+
+| Corner | falling mean ± sigma (V) | falling 3-sigma interval | 10u x 2u falling sigma (V) | rising mean ± sigma (V) | rising 3-sigma interval | 10u x 2u rising sigma (V) |
+|---|---|---|---|---|---|---|
+| `tt/-40C` | 3.578 ± 0.503 | [2.068, 5.088] fail | 0.513 | 4.097 ± 0.546 | [2.460, 5.734] fail | 0.542 |
+| `tt/27C` | 3.537 ± 0.496 | [2.049, 5.026] fail | 0.505 | 4.056 ± 0.532 | [2.461, 5.651] fail | 0.540 |
+| `tt/125C` | 3.545 ± 0.502 | [2.038, 5.052] fail | 0.512 | 4.076 ± 0.532 | [2.479, 5.673] fail | 0.547 |
+| `ff/-40C` | 3.565 ± 0.495 | [2.080, 5.049] fail | 0.503 | 3.988 ± 0.534 | [2.385, 5.592] fail | 0.537 |
+| `ff/27C` | 3.547 ± 0.464 | [2.155, 4.938] fail | 0.471 | 3.976 ± 0.497 | [2.483, 5.468] fail | 0.501 |
+| `ff/125C` | 3.546 ± 0.478 | [2.113, 4.978] fail | 0.489 | 3.982 ± 0.513 | [2.442, 5.521] fail | 0.518 |
+| `ss/-40C` | 3.566 ± 0.503 | [2.055, 5.076] fail | 0.515 | 4.223 ± 0.534 | [2.620, **5.826**] fail | 0.534 |
+| `ss/27C` | 3.548 ± 0.503 | [2.039, 5.057] fail | 0.511 | 4.186 ± 0.516 | [2.639, 5.733] fail | 0.521 |
+| `ss/125C` | 3.555 ± 0.515 | [2.010, 5.100] fail | 0.524 | 4.183 ± 0.544 | [2.551, 5.816] fail | 0.570 |
+| `fs/-40C` | 3.557 ± 0.486 | [2.097, 5.016] fail | 0.501 | 4.045 ± 0.556 | [2.379, 5.712] fail | 0.552 |
+| `fs/27C` | 3.556 ± 0.498 | [2.061, 5.051] fail | 0.510 | 4.062 ± 0.538 | [2.447, 5.676] fail | 0.543 |
+| `fs/125C` | 3.502 ± 0.469 | [2.095, 4.910] fail | 0.476 | 4.019 ± 0.497 | [2.527, 5.510] fail | 0.507 |
+| `sf/-40C` | 3.574 ± 0.506 | [2.055, 5.093] fail | 0.520 | 4.111 ± 0.547 | [2.470, 5.752] fail | 0.547 |
+| `sf/27C` | 3.556 ± 0.519 | [1.998, 5.113] fail | 0.531 | 4.091 ± 0.556 | [2.425, 5.758] fail | 0.553 |
+| `sf/125C` | 3.511 ± 0.497 | [2.019, 5.004] fail | 0.509 | 4.049 ± 0.537 | [2.436, 5.661] fail | 0.557 |
+
+- **All 15 corners fail both 3-sigma intervals** against 3.3-3.9 V falling
+  and 3.6-4.2 V rising (`failing_corners` lists all 15 for both trip
+  measurements). The narrowest falling interval is 2.78 V wide (`ff/27C`)
+  against a 0.6 V window.
+- **Sigma moved by about 2 %.** Falling 0.464-0.519 V against the baseline's
+  0.471-0.531 V: 0.972-0.986 of it per corner, mean 0.980. Rising
+  0.497-0.556 V against 0.501-0.570 V: 0.954-1.007, mean 0.989. Record 0025's
+  guide needed about 5.4x.
+- **That 2 % is resolved, because the draws are paired.** One corner's sigma
+  from 1,000 independent draws is only good to about 2 %, but these are the
+  same draws. Draw by draw, the falling trip of the variant differs from the
+  baseline's by a per-corner standard deviation of 71.5-76.4 mV, with the
+  paired falling trips correlated at 0.989 over all corners. Read as one
+  deviate per device on a pair whose offset sigma fell by 2.293 mV (the two
+  netlists declare the same devices in the same order), that is 31-33 mV of
+  trip per millivolt of input-pair offset; study 3's hand figure is about
+  35 mV per mV. **The 71.5-76.4 mV is the measurement; what follows is a
+  first-order estimate, conditional on assumptions the shared seeds do not
+  test**: that the geometry change leaves the trip's sensitivity to the pair
+  and to every other mismatch source unchanged, and that the pair's deviates
+  are the same draws in both campaigns. The nominal sweeps show the circuit
+  response does change with mismatch off (at `ss/-40C` the rising trip moves
+  from 4.137474 V to 4.106996 V); a constant shift drops out of a variance,
+  but these runs do not show it stays constant as other devices vary. Under
+  those assumptions the 10 um x 2 um pair's 2.818 mV would be worth 88-94 mV
+  of falling-trip sigma, roughly 3 % of the baseline's variance, and the
+  enlarged pair's 0.525 mV about 17 mV, roughly 0.1 %. That predicts a sigma
+  ratio of 0.982-0.986 per corner against the 0.972-0.986 measured. The
+  rising trips, never-released draws left out, give 28-38 mV per mV under
+  the same assumptions. If the pair's deviates were instead independent
+  between the two campaigns, the same differences would mean about 26 mV per
+  mV. These figures are estimates, not a measured share of the variance.
+- **Worst rising margin to 4.50 V: -1.326 V.** The largest rising mean +
+  3 sigma is 5.826 V at `ss/-40C` (4.223 + 3 x 0.534), 1.326 V past the
+  low-line floor. The baseline's largest on the same statistic is 5.879 V at
+  `ss/125C` (study 3's text quotes 5.848 V at `ss/-40C`, the corner with the
+  highest mean; its table has both). Counting draws instead of assuming a
+  Gaussian tail: 2,983 of 15,000 (19.9 %) release above 4.50 V or not at all
+  (baseline 3,061, 20.4 %); the worst corner is `ss/125C` at 267 of 1,000.
+- **Draws without a crossing: 33 of 15,000** (baseline 30). Each has no
+  `falling_trip_v` and is graded `error` with a `measurement` diagnostic
+  ("the target was never reached inside the analysis window"), counted, not
+  dropped. Per corner: `ss/-40C` 8, `fs/-40C` 6, `sf/-40C` 3; two each at
+  `tt/-40C`, `ff/125C`, `ss/27C`, `ss/125C`, `sf/27C`, `sf/125C`; one each at
+  `tt/27C`, `ff/-40C`, `ff/27C`, `fs/27C`; none at `tt/125C`, `fs/125C`. All
+  33 are the same event: the lockout never releases inside the 6 V ramp. No
+  draw lacks a `rising_trip_v`, but for these 33 the value reported
+  (1.477-1.493 V) is the still-asserted lockout node following the supply
+  back down through the 1.5 V measurement level, not a release. The rising
+  statistics above are the envelope's and include those values, as study 3's
+  include its 30; leaving them out moves the largest rising mean + 3 sigma to
+  5.782 V (`ss/125C`). Two further draws release above 5.99 V.
+- **Pooled yield against the ratified windows:** falling **44.2 %**
+  (Clopper-Pearson 95 % CI 43.4-45.0 %; baseline 43.1 %), rising **45.9 %**
+  (CI 45.1-46.7 %; baseline 45.4 %). Falling is 6,617 of the 14,967 draws
+  with a value (44.1 % of all 15,000); rising is 6,883 of 15,000. Both
+  windows at once: 4,448 of 15,000 (29.7 %; baseline 4,222, 28.1 %), the
+  envelope's `passed` count. `sigma_to_spec` is 0.50 falling / 0.23 rising
+  (baseline 0.48 / 0.22). `sample_size.verdict` is `sufficient` on both
+  (required n 9,475 and 9,539 at a 0.01 half-width). The yield report rejects
+  normality on both (Anderson-Darling) and says to prefer the empirical
+  figures, as study 3's did.
+- The distribution is still off-centre: pooled means sit 55 mV (falling) and
+  64 mV (rising) above the mismatch-off values.
+- `hysteresis_v` is measured and skipped by `klt yield` for the reason given
+  in study 3: no ratified limits.
+
+### Controls (both recorded)
+
+- **Determinism control** (`mismatch_scale: 0`, n=4 per corner, seed
+  20261122 — `envelopes/20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip-mc0.json`):
+  `status: pass`, 60 of 60. Per-corner sigma is **exactly 0.0** on every
+  measurement at all 15 corners, and each per-corner mean reproduces the
+  nominal sweep to all ten printed digits (`tt/27C` falling 3.4946278711,
+  `ss/-40C` rising 4.1069964135 in both envelopes).
+  `environment.monte_carlo.mismatch_scale` echoes `0.0` with `mismatch_param:
+  sw_stat_mismatch`; the envelope's `mc_no_spread` warning is this control
+  reporting itself.
+- **Known-bad negative control** (`mismatch_scale: 2.5`, independently
+  seeded 20261121; no control sample shares a seed with the nominal sample at
+  its corner and index): **detected** on both windows
+  (`negative_control.verdict: detected`). Control yield 21.5 % (CI
+  20.8-22.2 %) falling and 22.1 % (CI 21.4-22.8 %) rising against the
+  nominal's 44.2 % and 45.9 %; the intervals do not overlap. Its falling
+  figure is over the 12,993 control draws with a value (18.6 % of all
+  15,000); of the 2,007 without one (13.4 %), 1,997 never release and 10
+  release but do not relock before the ramp ends. Pooled sigma goes 0.496 ->
+  0.867 V falling and 0.537 -> 1.168 V rising: less than 2.5x because the
+  extreme draws leave the ramp instead of producing values.
+
+### What the campaign did and did not perturb
+
+`environment.monte_carlo.family_mismatch` in the nominal envelope, built from
+the netlist's whole include closure (`family_mismatch_scan.not_scanned` is
+empty):
+
+- `mosfet` — `active: true`. Every `*_06v0` MOS is perturbed per instance.
+  `nfet_06v0` carries threshold mismatch only (`par_k` = 0). `pfet_06v0`
+  carries threshold mismatch **and a current-factor term** (`par_k` =
+  0.00517, DR-0017's table), so the leg mirror, the amp load and the
+  comparator load vary in both. Study 3's sentence that both flavours are
+  threshold-only is right for the n-channel devices alone.
+- `bipolar` — `active: true`. The `pnp_05p00x05p00` pair is perturbed per
+  instance.
+- `resistor` — **`active: false`**. `mis_r` is hardcoded to 0 and the Pelgrom
+  sigma ships commented out (klayout-tools #355). No resistor mismatch was
+  sampled.
+- `capacitor` — **`active: false`**. The MIM models reference only global
+  terms (klayout-tools #2898). `XCC` saw only its `mimcap_*` corner.
+
+So the campaign covers MOS and BJT mismatch and **does not cover resistor or
+MIM mismatch**. `Rsa`/`Rsb`, `Rsa`/`Rp` (the PTAT gain) and `R1`/`R2` (the
+divider gain) are matched ratios with no mismatch term in the deck. None of
+that is in any number above, and adding it can only widen the spread.
+`fs`/`sf` also still select `bjt_typical`, so BJT process spread is
+exercised at 9 of the 15 points (study 2, unchanged).
+
+## Reading
+
+**The sizing question is answered: no.** Twenty-five times the input-pair
+area, sized to give the pair the whole 5.4x reduction record 0025's guide
+asks for, leaves both ratified windows failing at all 15 corners with the
+trip sigma 2 % lower. The sizing result stands on those runs alone. As a
+first-order estimate only, conditional on the sensitivity assumptions in
+the results above, the pair's share of the trip variance was small.
+
+**For the choice between further sizing and offset cancellation, this says
+where the spread is not.** Record 0025 read the trip sigma as about 15 mV of
+input-referred loop-amplifier offset, to be brought to about 2.8 mV. The
+input pair's own modelled offset sigma was 2.8 mV before this change and is
+0.5 mV after it, and the trip sigma moved 2 %. This experiment does not
+bound what cancelling the input pair's offset could remove: that would need
+the trip sensitivity to be unchanged by the geometry change, which it does
+not test. Chopping or auto-zeroing would also cancel the amplifier's mirror
+load, and this experiment does not measure that pair's share or any other
+device's: it changed one pair. Issue #1214 measures the trip sigma per
+device, and that measurement, not this one, says where a design iteration
+has to act. No chopped or auto-zeroed amplifier is simulated here.
+
+What this study does not do:
+
+- It moves no ratified window and proposes no adoption. The candidate still
+  fails DR-0024's gate 1, essentially as it did before.
+- It changes no signoff grade and no file under `spec/`. Record 0025's
+  measured result stands and is reproduced; whether its pointer at the loop
+  amplifier should be amended is a separate decision.
+- It does not attribute the remaining spread to devices, and it does not
+  measure resistor or MIM mismatch (not modelled) or layout effects.
+
+## Reproduce
+
+```bash
+cd sim/uvlo-reference-study/klt
+python3 gen_startup_requests.py   # regenerates the two #1183 requests with the other twenty
+# nominal 15-corner sweep of the enlarged-pair variant
+klt sim --backend batch --hosts 3 --wait-for-capacity 600 \
+  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip.json \
+  --format json request-bandgap-pdk-r-bigpair-trip.json
+# determinism control (mismatch_scale 0)
+klt sim --backend batch --hosts 1 --wait-for-capacity 600 \
+  --report-out ../envelopes/<date>-<sha>-klt-sim-uvlo-bandgap-pdk-r-bigpair-trip-mc0.json \
+  --format json request-bandgap-pdk-r-bigpair-trip-mc0.json
+# seeded mismatch campaign + 2.5x control + yield analysis; the capacity
+# wait is `batch.capacity_wait_s` in the spec. Needs the klt_yield_native
+# extension, hence the throwaway uvx environment.
+uvx --from "klayout-tools[yield]" klt yield-campaign -o .klt/yield-campaign-bigpair \
+  --backend batch --hosts 4 --format json campaign-bandgap-pdk-r-bigpair.json \
+  > ../envelopes/<date>-<sha>-klt-yield-uvlo-bandgap-pdk-r-bigpair-mc.json
+# then copy .klt/yield-campaign-bigpair/sample-set.json and control/sample-set.json
+# to ../envelopes/ as ...-bigpair-mc.json and ...-bigpair-mc-control.json
+```
+
+The nominal sweep and the determinism control were produced with
+klt `0.10.10.dev239+gd9d962590e15` against runner `0.10.0`
+(`runner_compatibility: match`), ngspice `47`, PDK `gf180mcuD` / `open_pdks
+f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (`models_lib_sha256 f6f4a96e…`):
+three `m6i.4xlarge` batch-fleet shards for the sweep and one job for the
+control, all `done`/`exit 0`. The campaign and its control were dispatched
+by `klt yield-campaign` from released klt `0.10.9` against the same runner,
+four shards each (`m7i.4xlarge` and `c6i.4xlarge`; `c7i.4xlarge`), each
+campaign's 15,000 units done in under five minutes. Those shards report
+`failed`/`exit 4`: the units-failed exit
+code of a campaign whose windows fail and whose never-released draws are
+graded `error`, not an infrastructure fault. Every unit is in the committed
+sample sets.
+
+Three things about those envelopes a reader should know:
+
+- **The campaign client ran under a launcher that memoizes one lookup.**
+  `klt sim` resolves the PDK once per Monte Carlo sample per model section
+  while it prepares a request (klayout-tools #10187). Unmodified, the client
+  spent 28 CPU-minutes (58 minutes of wall time on a shared host) preparing
+  the 15,000-sample request and had not submitted it when it was stopped.
+  The committed campaign was therefore started with `uvx --from
+  "klayout-tools[yield]" python <launcher> yield-campaign ...`, where the
+  launcher replaces `klayout_tools.pdk.find_pdk` with a per-process cache
+  keyed on its arguments and `$PDK`/`$PDK_ROOT` and then calls the unmodified
+  `klt` entry point; nothing on disk was changed. Two checks that it changes
+  nothing else: a 60-sample dry run of this request (`n: 4`) prints
+  byte-identical output (including every sample's seeds) with and without
+  it, and all 30,000 committed seeds equal study 3's, which an unpatched klt
+  `0.9.2` dispatched. The plain command above gives the same sample set, after a
+  client preparation that was not seen to finish in 58 minutes here.
+- **The yield report's `campaign` block holds absolute paths** of the
+  worktree it was run in, because the command was given absolute paths. The
+  spec is `klt/campaign-bandgap-pdk-r-bigpair.json`; the two sample sets it
+  names are the two committed `-mc` envelopes, byte for byte.
+- **Every envelope carries `batch_ngspice_init_unverified`**: the runner does
+  not confirm that `options.ngspice_init` (`set measureprec=10`, `set
+  numdgt=10`) was applied. The ten-digit values in every envelope, and the
+  determinism control's ten-digit agreement with the nominal sweep, show
+  that it was.
+
+`seed_scope: "point"` makes the draws split-stable, so re-running the
+committed spec reproduces the same sample set under klt's SHA-256 seed
+contract.

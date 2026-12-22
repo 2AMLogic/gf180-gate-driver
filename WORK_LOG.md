@@ -11,8 +11,43 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #1230**: feat(sim): measure UVLO trip mismatch with a 25x larger input pair
+- **PR #1244**: feat(sim): measure the gate driver behind per-pin package inductance
+- **PR #1261**: docs: move signoff item 9 dirty-tree caveat to superseded records
+- **PR #1242**: test(sim): measure gate-driver logic-rail sequencing at nominal PVT
+- **PR #1258**: fix(drc): capture klayout engine reports from one run
+- **Issue #1183** (closed): Measure how input-pair area affects UVLO reference mismatch
+- **Issue #1224** (closed): Measure the driver with package inductance on the supply, ground and output pins
+- **Issue #1249** (closed): Correct the item 9 dirty-tree statement in verification/signoff/README.md, which the primary post-layout record contradicts
+- **Issue #1253** (closed): run_drc.py --engine klayout runs the native runset twice per record, and the two runs can disagree
+
 ### 2026-12-21
 
+- **PR #1220**: feat(sim): add a 200 us UVLO trip grid and record the sigma budget
+- **PR #1243**: test(sim): add input transfer-characteristic bench and verdicts
+- **PR #1218**: docs(chipalooza): restate timing rows from a rail-relative re-run of the 45 Challenge rail points
+- **PR #1181**: docs: refresh the roadmap to 2026-12-21
+- **PR #1256**: refactor(sim): derive lockout-hold operands from the last windows
+- **PR #1231**: test(sim): measure UVLO reference candidates' lockout response time
+- **Issue #1201** (closed): Measure the UVLO reference candidate's trip placement and the mismatch it leaves room for
+- **Issue #1210** (closed): Measure input switching thresholds against the 330 mV hysteresis target
+- **Issue #1197** (closed): Recheck Chipalooza timing at the 45 Challenge rail points using rail-relative crossings
+- **Issue #1254** (closed): Use the final UVLO hold windows for the operating-point comparisons
+- **Issue #1202** (closed): Measure the UVLO reference candidate's lockout response time at the 15 corners
+- **PR #1211**: feat(layout): record and triage the PDK-native DRC runset
+- **PR #1229**: docs(sim): link post-layout klt README generator rows to the builder
+- **PR #1251**: test(sim): reuse the empty-output refusal assertion for oxide-safety bound tests
+- **PR #1221**: feat(sim): measure the UVLO trip mismatch budget per device
+- **PR #1247**: test(sim): share the JSON number parser across request comparisons
+- **PR #1237**: docs: restate three stale README statements from committed evidence
+- **Issue #1189** (closed): Triage the PDK-native DRC runset's findings on the committed layout, medium-voltage rules first
+- **Issue #1203** (closed): Point the post-layout klt README generator rows at the builder instead of restating it
+- **Issue #1241** (closed): Reuse the empty-output assertion for oxide-safety bound refusals
+- **Issue #1214** (closed): Attribute the UVLO reference candidate's trip sigma to its devices
+- **Issue #1239** (closed): Reuse the JSON number parser across request comparison tests
+- **Issue #1226** (closed): Correct three README statements that committed post-layout and layout evidence has superseded
 - **PR #1223**: feat(sim): measure drive-rail current while the UVLO clamp is asserted
 - **PR #1240**: feat(signoff): declare input and oxide gap rows for item 5
 - **PR #1216**: docs: trim the UVLO trip and startup request generator docstrings
@@ -830,11 +865,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **Issue #337** (closed): Fix _confirm_inb_alias: docstring promises an alias-equality check, body only checks key presence
 - **PR #339**: refactor(sim): reuse harness parse_dc_tables in run_uvlo_trip
 - **Issue #336** (closed): Remove duplicate _parse_tables in run_uvlo_trip.py: copy of script_helpers.parse_dc_tables
-
-### 2026-10-22
-
-- **PR #331**: refactor(layout): share one klt-not-found guard across layout scripts
-- **Issue #330** (closed): Consolidate 8 drifted copies of the klt-not-found guard in layout/ scripts
-- **PR #329**: docs: state power_array_folded is kept on purpose for future power-stage growth
-- **Issue #317** (closed): Remove unused folded power-array generator (power_array_folded.py): no consumer in repo
 

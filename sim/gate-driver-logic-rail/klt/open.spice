@@ -1,0 +1,5 @@
+* Logic-rail sequence: open
+.include "common.spice"
+venvelope fraction 0 PWL(0 0 100u 1)
+rbleed VDD_LOGIC 0 1G
+vin IN GND_LOGIC 0

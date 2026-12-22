@@ -39,10 +39,10 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:997d380b75e1ccc0b23b4702e21bfa3236be9f6a4be4b4e471e75b9295d614d2` |
+| `sim/README.md` | `sha256:735fd0772813b310ff8d6d3a270c8c3ae24874fff8458e807c54cdd5597f3521` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:d67e8032c58cc752fcbe89acdc1fb5a0cd6561a46c4ea782a56516f317bedba4` |
-| `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
+| `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
 
@@ -2035,6 +2035,65 @@ The later merge of `origin/main` at `f581b47a` brought the #1189 re-audit above
 and its `layout/README.md` row. The table keeps that row and this branch's
 `sim/harness/README.md` row, and the envelope was re-attested over both.
 
+## Re-audit for issue #1210 (2026-12-21)
+
+At the issue-#1210 branch head (with `origin/main` at `95b20f4f` merged in),
+`sim/README.md` is the only listed file this change edits. The facet table
+gains the `input-transfer-characteristic` row, the entry count below it moves
+from sixteen (as of 2026-11-14) to seventeen (as of 2026-12-21), and the PDK
+resolution paragraph names the new facet beside `uvlo-reference-study` as
+`klt sim`-driven.
+
+I read the diff. The row's link to
+`sim/input-transfer-characteristic/klt/README.md` resolves and that file has
+the "Reproduce" command block the row points to, both request files the row names exist,
+and `python3 sim/run_corners.py --list` does not list the facet, as the row
+says. No spec-table row or existing reproduction command changed, and no claim
+about what the block is changed. No simulation, netlisting or layout flow was
+run for this re-audit. The `sim/README.md` row in the reproduction table above
+moves from `997d380b...` to `1fd3d972...`, matching `sha256sum sim/README.md`
+at this head; the envelope's member rows were re-attested with the CI-pinned
+klt (`33df0b12`). No `.github/workflows/ci.yml` edit is in this PR, so no
+canonical pin moved.
+
+After merging `origin/main` at `36107bf1` (which carries the #1189 and #1202
+re-audits above), the table keeps this change's `sim/README.md` row and
+`main`'s `sim/harness/README.md` and `layout/README.md` rows, and the envelope
+was re-attested with the CI-pinned klt (`33df0b12`) over the combined
+inventory.
+
+## Re-audit for issue #1209 after the #1210 merge
+
+The merged `sim/README.md` has eighteen facets. Its table includes the
+input pull-down study from #1209 and the input transfer characteristic from
+#1210. The PDK resolution paragraph lists both as `klt sim` studies
+alongside the UVLO reference study. The reproduction links resolve to
+`sim/input-pulldown-study/README.md` and
+`sim/input-transfer-characteristic/klt/README.md`. The merged README hashes
+to `735fd077...`, replacing the branch-specific hashes `9ae53822...` from
+#1209 and `1fd3d972...` from #1210.
+
+The "Input fail-safe" subsection and Links entry in
+`design/gate-driver-characterization.md` describe the floating-pin study
+under decision record 0001 Decision 2 and link to proposed decision record
+0032. Both links resolve. The report hashes to `d8496ad8...`, matching the
+item 8 envelope and manifest pin.
+
+The item 10 envelope was regenerated with the CI-pinned grader
+(`33df0b12`) over the merged documents and this inventory. The audit ran the
+three checks declared in the attestation inventory.
+
+## Re-audit for PR #1248 (2026-12-22)
+
+The input fail-safe section of `design/gate-driver-characterization.md`
+now distinguishes the two cold low-line corners named in proposed DR-0022
+from two additional lockouts. The unmodified driven-high report measures
+4.73406 V on the clamp and 0.28673 V on OUT at `ss`, -40 C, 3.30 / 5.00 V.
+The NMOS high-to-disconnected report measures 4.49904 V on the clamp at
+hold at `ss`, 27 C, 2.97 / 4.50 V. I checked the coordinates and readings
+against the committed member reports and the four-measurement scope
+against DR-0022. The characterization report now hashes to `022a884b...`.
+
 ## Re-audit for issue #1204 (2026-12-22)
 
 At the issue-#1204 branch head (on top of `origin/main` at `c2e51b62`), one
@@ -2074,3 +2133,9 @@ not for this re-audit; no simulation was run for the re-audit itself. The
 head. The envelope's member rows were re-attested with the CI-pinned klt
 (`33df0b12`). The other listed files are unchanged.
 
+After merging `origin/main` at `564562f7` (which carries the #1210, #1209 and
+#1248 re-audits above), the table keeps this branch's `layout/README.md` row
+and `main`'s `design/gate-driver-characterization.md` and `sim/README.md`
+rows, `layout/README.md` itself being unchanged by the merge, and the
+envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
+combined inventory.

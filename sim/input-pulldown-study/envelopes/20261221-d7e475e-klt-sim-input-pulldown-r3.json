@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "status": "error",
+  "request_count": 3,
+  "max_in_flight": 3,
+  "submitted": 3,
+  "refused": 1,
+  "refused_codes": [
+    "not_launched"
+  ],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-lo-disc-candidate.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-c5bb3e0838a6",
+      "job_ids": [
+        "klt-sim-c5bb3e0838a6"
+      ],
+      "report": "../envelopes/20261221-d7e475e-input-pulldown-r3/request-lo-disc-candidate/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-c5bb3e0838a6",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-driven-candidate.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": "klt-sim-1be125efc634",
+      "job_ids": [
+        "klt-sim-1be125efc634"
+      ],
+      "report": null,
+      "error": {
+        "message": "batch job klt-sim-1be125efc634 was accepted but did not launch within 1800s (still pending) -- check it with klt sim --job-status klt-sim-1be125efc634; cancel it with klt sim --cancel klt-sim-1be125efc634, then submit the request again -- a set's --capacity-retries does this itself only when the fleet's provisioner supports queued-only withdrawal (cancel-queued, klayout-tools#10053)",
+        "code": "not_launched"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-1be125efc634",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ],
+      "expected_report": "../envelopes/20261221-d7e475e-input-pulldown-r3/request-driven-candidate/report.json"
+    },
+    {
+      "index": 2,
+      "request": "request-cin-sensitivity.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-124dee57316d",
+      "job_ids": [
+        "klt-sim-124dee57316d"
+      ],
+      "report": "../envelopes/20261221-d7e475e-input-pulldown-r3/request-cin-sensitivity/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-124dee57316d",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}
