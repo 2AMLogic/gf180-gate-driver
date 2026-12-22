@@ -13,6 +13,17 @@ a MiM plate (4 markers), and eight are die-level density rules that do not
 apply to a bare block (8 markers). None is left unresolved.** Both
 medium-voltage ids, `DV.1` and `DF.18`, are real.
 
+**Update (#1204, 2026-12-22).** `DV.1` and `DF.18` are fixed. A fresh record
+on the regenerated GDS (`sha256:03ec0da6…`, see "The fix" below) has 1,821
+markers in the same 15 remaining ids, with the same count for each, and no id
+that the record below did not already carry:
+`layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`
+(klt `0.10.11.dev49+g1eeaac579d13`, same PDK, same curated deck, same runset
+tree and KLayout binary as the record below; the curated half is `clean`).
+The rest of this note still describes the #1189 record and the GDS it
+measured (`sha256:15fa5b64…`), which stays as the classification of the other
+15 ids.
+
 Nothing in the layout, the curated deck, `spec/` or the signoff manifest
 changes here. The real violations are filed as #1204, #1205 and #1206.
 
@@ -121,8 +132,8 @@ GDS read-only with KLayout's `db` module.
 
 | Rule | Markers | Class | Rule and threshold | Measured in the layout | Follow-up |
 |---|---|---|---|---|---|
-| `DV.1` | 1 | **real** | Dualgate must enclose DNWELL by 0.5 um (DRM 7.6) | Dualgate is 2.0 um *inside* DNWELL on all four sides | #1204 |
-| `DF.18` | 3 | **real** | DNWELL to PCOMP outside Nwell and DNWELL, 2.5 um (DRM 7.5) | P+ guard ring is 1.5 um from DNWELL on three sides | #1204 |
+| `DV.1` | 1 | **real** (fixed, #1204) | Dualgate must enclose DNWELL by 0.5 um (DRM 7.6) | Dualgate was 2.0 um *inside* DNWELL on all four sides; now 0.50 um outside | #1204 |
+| `DF.18` | 3 | **real** (fixed, #1204) | DNWELL to PCOMP outside Nwell and DNWELL, 2.5 um (DRM 7.5) | P+ guard ring was 1.5 um from DNWELL on three sides; now 2.50 um | #1204 |
 | `PRES.1` | 271 | **real** | P+ poly resistor width, 0.8 um (DRM 10.1) | all 271 units are 0.42 um wide | #1205 |
 | `PRES.5` | 271 | **real** | Pplus overlap of the resistor poly, 0.3 um (DRM 10.1) | 0 um: Pplus is flush with the poly | #1205 |
 | `PRES.6` | 592 | **real** | SAB overlap of the resistor poly, 0.28 um (DRM 10.1) | 0.22 um at the sides, 0 um at the ends | #1205 |
@@ -140,7 +151,8 @@ GDS read-only with KLayout's `db` module.
 | `MT.3` | 1 | **not applicable** | top-metal density over the die, at least 30 % | 0.0012 % (Metal5 is the top metal on this stack) | none |
 
 Totals: 8 ids and 1,813 markers real, 1 id and 4 markers artifact, 8 ids and
-8 markers not applicable.
+8 markers not applicable. Of the real ids, #1204 has since fixed `DV.1` and
+`DF.18` (4 markers); the other six remain open.
 
 ## Medium-voltage rules
 
@@ -203,6 +215,42 @@ the committed GDS.
 
 The curated deck neither checks `DF.18` nor lists it as unmodeled
 (2AMLogic/klayout-tools#10165).
+
+### The fix (#1204)
+
+Both offsets are set from `DNWELL_MARGIN_UM = 4.0` in
+`layout/gen_gate_driver_core.py`: `DUALGATE_MARGIN_UM` 2.0 → 4.5 (the 0.5 um
+`DV.1` enclosure) and `GUARD_RING_MARGIN_UM` 5.5 → 6.5 (the 2.5 um `DF.18`
+space). The `guard_ring()` docstring, which said the ring cleared `DF.18`
+with margin to spare, is corrected with them. Measured on the regenerated
+GDS (`sha256:03ec0da6…`), with KLayout's `db` module as above:
+
+| | Before (`15fa5b64…`) | After (`03ec0da6…`) |
+|---|---|---|
+| Dualgate (55/0) box (um) | `(-3.23, 98.12)-(1027.44, 755.08)` | `(-5.73, 95.62)-(1029.94, 757.58)` |
+| Dualgate enclosure of DNWELL, each side | -2.00 um | 0.50 um |
+| Guard ring outer box (um) | `(-7.73, 93.62)-(1031.94, 792.98)` | `(-8.73, 92.62)-(1032.94, 792.98)` |
+| Guard ring hole (um) | `(-6.73, 94.62)-(1030.94, 791.98)` | `(-7.73, 93.62)-(1031.94, 791.98)` |
+| Ring inner edge to DNWELL, W / S / E | 1.50 um | 2.50 um |
+| Ring inner edge to DNWELL, N | 34.90 um | 34.90 um (unchanged; the north stroke sits above the jumper band) |
+
+The two edits share a 2.5 um band, so the neighbouring Dualgate rules were
+measured rather than assumed. `DV.3` (Dualgate to COMP outside Dualgate,
+0.24 um): the nearest such COMP is the ring, 2.00 um away. `DV.6`/`DV.7`/
+`DV.8` and the wrong-oxide hazard: the enlarged box reaches no 3.3 V geometry.
+Every 3.3 V COMP shape is at least 14.69 um below its south edge and every
+3.3 V Poly2 shape at least 16.98 um; no LVPWELL lies outside it, and the only
+Nwell outside it is the 3.3 V pfet's, 68 um away. The runset reports no
+marker on any `DV` id.
+
+The GDS was regenerated under the committed generator's own klt
+(`0.7.1.dev2599+geaf26f00df36`), after a no-change regeneration under that
+build first reproduced the committed bytes exactly. A per-layer XOR against
+the previous stream shows changes to Dualgate and the guard ring's COMP,
+Pplus, contacts, metal straps and via. On Contact (33/0), the north and
+south rows both shift laterally and each grows from 519 to 520 contacts.
+The south row also moves 1 µm south. The net increase is two contacts.
+Device geometry is identical in the two streams.
 
 ## Resistor rules
 
@@ -390,9 +438,10 @@ every other rule on both sides is unmapped (2AMLogic/klayout-tools#10172).
   runset ran all 177 of its decks, including the `_MV` thresholds, and only
   these 17 ids fired. `PRES.7` above shows how a rule can stay silent because
   its selection misses the geometry. No other silent rule was audited.
-- **The fixes are not designed here.** #1204 to #1206 state the measured
+- **The fixes are not all designed here.** #1204 to #1206 state the measured
   shortfall for each rule. Whether a fix disturbs another rule, LVS, or the
-  post-layout results is for those issues to establish.
+  post-layout results is for those issues to establish. #1204 has done so
+  for `DV.1` and `DF.18` ("The fix" above); #1205 and #1206 are still open.
 
 ## Tool gaps filed
 
