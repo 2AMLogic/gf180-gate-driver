@@ -12,7 +12,7 @@ name: CI
 # | every tracked `test_*.py` (`scripts/run_tests.py`) | python3+git | `test` (here) |
 # | `scripts/check_artifact_manifests.py check` (via `scripts/tests/test_check_artifact_manifests.py`) | python3+git | `test` (here) |
 # | `.loom/hooks/tests/*.sh` regression suites     | bash         | `test` (here)  |
-# | `sim/test_gen_requests.py` on the 3.9 floor    | python3+git  | `test` (here)  |
+# | `sim/test_gen_requests*.py` on the 3.9 floor   | python3+git  | `test` (here)  |
 #
 # Deliberate exclusion: actually *running* the PVT sweep needs ngspice and
 # the gf180mcu PDK, neither of which belongs on the pull_request path (a
@@ -176,9 +176,9 @@ jobs:
         # passed CI while the documented floor was already broken: at PR #1267's
         # reviewed head (5e9be020) a generator's PEP 604 annotations, evaluated
         # at definition time, raised TypeError at import on CPython 3.9.25 with
-        # every check green. This step re-runs the request-generator suite on
-        # 3.9 (issue #1299). It executes every registered generator with
-        # sys.executable, so the module bodies run on the floor interpreter;
+        # every check green. This step discovers all sim/test_gen_requests*.py
+        # modules on 3.9. The suite executes every registered generator with
+        # sys.executable, so the generator bodies run on the floor interpreter;
         # bytecode compilation alone (compileall / py_compile) succeeds for
         # that failure and would not catch it.
         #
@@ -203,7 +203,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/py39" && tar -xzf "$RUNNER_TEMP/py39.tar.gz" -C "$RUNNER_TEMP/py39"
           py39="$RUNNER_TEMP/py39/python/bin/python3.9"
           "$py39" -c 'import sys; print(sys.version); assert sys.version_info[:2] == (3, 9)'
-          "$py39" sim/test_gen_requests.py
+          "$py39" -m unittest discover -s sim -p 'test_gen_requests*.py'
 
   signoff:
     name: Signoff manifest freshness (klt signoff)
