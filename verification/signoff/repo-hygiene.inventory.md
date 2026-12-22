@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:1e44c8aa71fcdc3183e41256cd322a42b6cb06ccd7b8051bb1bcd5dc9b545a1f` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
-| `layout/README.md` | `sha256:0e102bb9c38572efaa865b4e361412414fdd6a8939928642b7a05bebc76cc8c6` |
+| `layout/README.md` | `sha256:8a9c43820ee7c81644c5cc3126e3107577b6516d5c5dd644e21ebe275ed621f5` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2146,6 +2146,76 @@ matching `sha256sum layout/README.md` at this head; the envelope's member
 rows were re-attested with the CI-pinned klt (`33df0b12`). No
 `.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
 
+## Re-audit for issue #1204 (2026-12-22)
+
+At the issue-#1204 branch head (on top of `origin/main` at `c2e51b62`), one
+listed file changed and was re-read against the findings above; the refreshed
+row is in the table:
+
+- `layout/README.md` (**read** the diff): the DRC row of the Status table and
+  the paragraph under it now cite the curated report on the #1204 GDS
+  (`20261222-000218-03bf5bb`) and the PDK-runset record on it
+  (`20261222-000141-03bf5bb.drc-both.json`, 1,821 markers in 15 rule ids),
+  and say that `DV.1` and `DF.18` are fixed. The post-layout row gains a
+  note that the committed extracted DUTs are unchanged, why (#1270), and what
+  a regeneration was measured to change. "Regenerating" gains a paragraph
+  naming the klt build the committed GDS was made with and what a newer
+  build does to the stream. The DRC and LVS sections cite the new records,
+  and "What the PDK's own runset reports" keeps its heading, now with a
+  before/after classification table.
+
+I checked each changed statement against its source. The counts (1,821
+markers, 15 rule ids, 4 / 1,809 / 4 / 8) match the `rule_counts` of the
+committed envelope `layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`,
+whose curated half is `clean` and whose native half carries neither `DV.1`
+nor `DF.18` nor any id absent from the #1189 record. The DRC and LVS records
+the text cites exist on disk and carry the GDS hash in
+`gate_driver_core.provenance.json`. Every link target in the diff resolves,
+and the in-page anchor for the unchanged heading still matches. The existing
+curated-deck statements keep their meaning: the row still says the verdict is
+the curated deck's only and not a medium-voltage signoff. No reproduction
+command, spec limit or other link target moved. `spec/` is untouched; the
+manifest's item 2, 3, 4, 7 and 11 citations move to the regenerated GDS
+(`sha256:03ec0da6…`) and its records.
+
+The DRC, LVS, ERC and PEX runs behind the new text were made for issue #1204,
+not for this re-audit; no simulation was run for the re-audit itself. The
+`layout/README.md` row in the reproduction table above moves from
+`20649677...` to `d67e8032...`, matching `sha256sum layout/README.md` at this
+head. The envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
+
+After merging `origin/main` at `564562f7` (which carries the #1210, #1209 and
+#1248 re-audits above), the table keeps this branch's `layout/README.md` row
+and `main`'s `design/gate-driver-characterization.md` and `sim/README.md`
+rows, `layout/README.md` itself being unchanged by the merge, and the
+envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
+combined inventory.
+
+### Review follow-up for #1204 (2026-12-22)
+
+The post-layout status and campaign table in `layout/README.md` identify the
+GDS for the committed DUTs and for each set of measurements. I checked the
+`000415` and `000433` extraction inputs against the #1204 GDS
+(`03ec0da6…`), regenerated both DUTs from the linked reports, and checked
+the four #485 records against their #362 GDS hash (`15fa5b64…`). The #1204
+item-7 PEX report covers its own extraction and records 403 passing rows,
+5 failures and 12 errors. The reproduction table above records the revised
+layout README hash.
+
+### Correction to the #1204 re-audit after merging #1270 (2026-12-22)
+
+The #1204 re-audit above described the post-layout row before the DUT
+refresh. The row now identifies both committed DUTs as regenerated from
+the #1204 GDS (`03ec0da6…`). Their headers cite the promoted `000415`
+no-RC and `000433` RC extraction reports. The round-trip check in
+`layout/lvs/test_mk_extracted_dut.py` verifies each report's input GDS
+hash and reproduces the committed DUT bytes. The four November #485
+grids used the earlier #362 GDS (`15fa5b64…`).
+
+The merged layout README also contains #1270's extraction promotion
+procedure. Its hash in the reproduction table covers both changes.
+
 ## Re-audit for issue #1260 (2026-12-22)
 
 The `input-transfer-characteristic` row of `sim/README.md`'s facet table
@@ -2163,8 +2233,8 @@ No other entry of the inventory changed: `README.md`, `LICENSE`,
 `spec/gate-driver.md`, `design/README.md`, `sim/harness/README.md`,
 `layout/README.md`, `design/gate-driver-characterization.md` and the
 canonical `jobs.signoff` keep their rows under this re-audit
-(`layout/README.md`'s row moved under the #1270 re-audit above, merged
-into this branch). The item 10 envelope was
+(`layout/README.md`'s row reflects the #1270 and #1204 re-audits above).
+The item 10 envelope was
 regenerated with the CI-pinned grader (`33df0b12`) over this tree and this
 inventory. The audit ran the three checks declared in the attestation
 inventory.

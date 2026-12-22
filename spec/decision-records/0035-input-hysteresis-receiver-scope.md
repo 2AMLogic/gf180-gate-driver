@@ -76,14 +76,13 @@ shall:
    §5. Section 2.3's standing choice — no thin-oxide terminal designed to
    exceed 3.63 V even momentarily — applies to the new nodes as it does to
    `inb`.
-4. **Leave `IN_DRV` independent of the drive rail and of UVLO**: the receiver
-   shall be referenced to `VDD_LOGIC` / `GND_LOGIC` alone. The UVLO clamp
-   (`x3`) acts on `OUT` only and monitors `VDD_DRV` only; `IN_DRV` is
-   upstream of it, which is why the levels verdict is read there and passes
-   at the two cold low-line corners (`ss` and `sf`, -40 C, 2.97 / 4.50 V)
-   where the clamp holds `OUT` low. A threshold that depended on a
-   `VDD_DRV`-referenced node would move with the drive rail and with the
-   lockout state, and those corners would stop being an input property.
+4. **Set the receiver thresholds in the logic domain.** Reference the
+   Schmitt thresholds and feedback to `VDD_LOGIC` / `GND_LOGIC` alone.
+   `IN_DRV` remains the drive-domain observation point for the level
+   shifter. Its high level is pulled up to `VDD_DRV` by `XMPBUF2`. The UVLO
+   clamp (`x3`) acts on `OUT` downstream of `IN_DRV`, so the levels
+   verdict can be read at `IN_DRV` even at the two cold low-line corners
+   (`ss` and `sf`, -40 C, 2.97 / 4.50 V) where the clamp holds `OUT` low.
 5. **Keep delay inside its bounds**: `propagation_delay` and `rise_fall_time`
    stay within §3 (< 50 ns nominal, < 25 ns stretch for delay). They stood at
    4.21 / 4.07 ns at `tt` / 27 C / 3.30 / 5.00 V before any change
@@ -127,12 +126,12 @@ inferred from either alone.
   and the cross-coupled pair move that one trip point and add no
   state-dependent feedback to it. The measured nil band at all fifteen
   corners is this argument's evidence.
-- **Feed the latch state back into the receiver** — rejected. It would give
-  hysteresis without a new stage, but the state lives on `VDD_DRV`-referenced
-  nodes (`nca`, `ncb`, `IN_DRV`), so the input threshold would depend on the
-  drive rail and on the UVLO state, against constraint 4, and the feedback
-  path would bring thick-oxide devices and drive-rail edges into the 3.3 V
-  domain the cascode topology of §4 exists to keep clean.
+- **Feed the latch state back into the receiver** — rejected. Direct
+  feedback from the drive-domain nodes (`nca`, `ncb`, `IN_DRV`) would make
+  the receiver thresholds depend on `VDD_DRV`, contrary to constraint 4.
+  Returning the latch state to the 3.3 V domain would require a
+  level-shifting path that also meets §4's oxide constraints. The latch and
+  `IN_DRV` are upstream of the UVLO clamp on `OUT`.
 - **Relax the band or restate it as a worst-case range** — not this record's
   to make. `CLAUDE.md` forbids relaxing a ratified spec to make a result
   pass; whether 330 mV is the right number is a spec decision for the
@@ -175,6 +174,14 @@ inferred from either alone.
     DUTs and do not move.
   - *Post-layout*: `klt pex` (item 7) and the two drive facets and the
     oxide-safety facet on the extracted DUT, no-RC and RC.
+  - *Thin-oxide probes*: update the schematic and extracted oxide-safety
+    benches to follow the Schmitt's internal nodes and the rewired gates of
+    `XMNINV`, `XMPINV` and `XMNPDA`. Measure peak absolute gate-to-source,
+    gate-to-drain and gate-to-bulk voltages for every new or rewired
+    thin-oxide device across the oxide-safety sweep. Check these against the
+    3.63 V ceiling and apply the existing overshoot allowance only to
+    `inb` at the ratified `vlogic3p63v` condition. Report `inb` separately
+    so its allowance cannot mask another excursion.
   - *Sign-off*: the manifest pins for items 1–4, 6–9 and 11, item 10's
     re-attestation, the item-5 envelopes and the tier report.
 - **Three ratified exceptions are re-verified, not assumed.** Exception 1
