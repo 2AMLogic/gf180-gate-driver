@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T16:49:35Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T18:34:50Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -49,6 +49,7 @@ Issues currently being built (`loom:building`).
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
+- **#1284**: Retire the standalone UVLO trip runner in favour of the klt sim requests
 
 ## PRs Awaiting Review
 
@@ -75,7 +76,6 @@ Issues carrying `loom:curated`.
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
 - **#854**: Run layout provenance regression tests once in CI *(hermit)* *(held)*
 - **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)* *(held)*
-- **#1284**: Retire the standalone UVLO trip runner in favour of the klt sim requests *(hermit)* *(held)*
 
 ## Epics
 
@@ -89,11 +89,11 @@ _None._
 | Very important | 0 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
 | Curated | 2 |
-| Architect / Hermit proposals | 4 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

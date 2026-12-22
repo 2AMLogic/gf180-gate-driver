@@ -13,6 +13,12 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1359**: test(sim): pin smoke report bodies to the mixed golden plus the note
+- **PR #1358**: test(sim): read the UVLO study's trip requests from one typed list
+- **PR #1355**: perf(sim): skip the campaign read when UVLO trip windows are invalid
+- **Issue #1357** (closed): Check smoke mismatch report bodies against the mixed golden plus the smoke note
+- **Issue #1356** (closed): Name the UVLO study's trip requests once in the generator tests
+- **Issue #1354** (closed): Validate UVLO trip windows before loading the Monte Carlo campaign
 - **PR #1351**: docs: correct the negative-control DUT path in the UVLO startup generator docstring
 - **PR #1349**: refactor(sim): build each UVLO candidate's requests from one deck
 - **PR #1346**: docs: describe the UVLO study generator's output families, not a file tally
