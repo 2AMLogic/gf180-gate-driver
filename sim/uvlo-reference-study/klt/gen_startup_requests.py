@@ -43,6 +43,13 @@ harness/klt_uvlo.py's response() over each Vbe/dVbe candidate's copy of the
 sign-off response body, with candidate_response() appending five reported or
 state-check rows after the unchanged graded one;
 
+plus the two seeded mismatch campaign specs (campaign-bandgap-pdk-r.json
+and campaign-bandgap-pdk-r-bigpair.json, README gate 1 and study 4):
+harness/klt_uvlo.py's trip() over each PDK-resistor candidate's trip body
+under the campaign's scheduling, Monte Carlo, negative-control and
+yield-criteria fields (campaign()), so each campaign grades the grid its
+candidate's trip request does and the two differ in the DUT alone;
+
 and, written first, the bodies that are another deck's cards under their
 own header. The five trip and response bodies that differ from the #457
 pair by the cards the README documents (issue #1273): body-trip.spice, the
@@ -400,6 +407,64 @@ def trip_mc0(netlist):
     req["batch"]["capacity_wait_s"] = MC0_CAPACITY_WAIT_S
     req["monte_carlo"] = dict(MC0)
     return req
+
+
+# The seeded mismatch campaigns' scheduling (README gate 1 and study 4,
+# issues #555 and #1183): as the reproduce commands and the committed yield
+# reports ran them -- the 600 s capacity wait, a 2400 s job timeout, four
+# batch hosts and a 300 s unit timeout, in place of the envelope's 1800 s
+# wait and 3000 s timeout.
+CAMPAIGN_CAPACITY_WAIT_S = 600
+CAMPAIGN_JOB_TIMEOUT_S = 2400
+CAMPAIGN_HOSTS = 4
+CAMPAIGN_TIMEOUT_S = 300
+
+
+def campaign(netlist):
+    """The seeded mismatch campaign over ``netlist``: the shared trip
+    request -- DUT, grid, transient and the three measurement rows with
+    their limits, the contract its candidate's trip request is graded on --
+    under the campaign's own scheduling, Monte Carlo draws, negative
+    control and yield criteria, in the committed key order.
+
+    The enlarged-pair campaign (study 4) is this over study 3's DUT with
+    nothing else changed, so the two are the same draws on two circuits
+    and the comparison the README reports is paired seed for seed; built
+    from ``trip()`` rather than typed out, a campaign cannot drift from the
+    trip request its candidate is graded on, and an edit to the shared
+    measurement rows reaches every campaign as it reaches the trip
+    requests. The draws, the 2.5x control and the criteria are the
+    committed record's: they are the inputs the cited yield reports were
+    measured against."""
+    req = trip(netlist)
+    return {
+        "netlist": req["netlist"],
+        "engine": req["engine"],
+        "models": req["models"],
+        "corners": req["corners"],
+        "batch": {
+            **req["batch"],
+            "capacity_wait_s": CAMPAIGN_CAPACITY_WAIT_S,
+            "job_timeout_s": CAMPAIGN_JOB_TIMEOUT_S,
+        },
+        "remote": {"hosts": CAMPAIGN_HOSTS},
+        "backend": "batch",
+        "analysis": req["analysis"],
+        "monte_carlo": {
+            "n": 1000, "seed": 20261120, "vary": "mismatch", "seed_scope": "point",
+            "mismatch_scale": 1, "k_sigma": 3, "window_scope": "per_corner",
+        },
+        "negative_control": {
+            "description": "2.5x per-instance mismatch sigma (mismatch_scale 2.5), "
+            "independently seeded",
+            "monte_carlo": {"mismatch_scale": 2.5, "seed": 20261121},
+        },
+        "confidence": 0.95,
+        "target_ci_halfwidth": 0.01,
+        "min_samples": 2,
+        "measurements": req["measurements"],
+        "options": {**req["options"], "timeout_s": CAMPAIGN_TIMEOUT_S},
+    }
 
 
 # The slow trip grid's edge (issue #1201): the #555 candidate's trip triangle
@@ -1119,6 +1184,13 @@ def main():
             "body-bandgap-pdk-r-1k-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
         ),
     }
+    # The seeded mismatch campaigns (README gate 1 and study 4): the trip
+    # request over each candidate's body under the campaign's fields, the
+    # two differing in the DUT alone.
+    campaigns = {
+        "campaign-bandgap-pdk-r.json": campaign(pdk_r_trip_deck),
+        "campaign-bandgap-pdk-r-bigpair.json": campaign(bigpair_trip_deck),
+    }
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.
     responses = {
@@ -1137,6 +1209,7 @@ def main():
     # twin's with the deck swapped.
     reqs.update(over_1k_candidate(reqs))
     reqs.update(trips)
+    reqs.update(campaigns)
     reqs.update(responses)
     for name, text in decks.items():
         (HERE / name).write_text(text)

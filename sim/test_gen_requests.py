@@ -216,6 +216,25 @@ GENERATED_BODIES = {
     ),
 }
 
+# The `klt sim` request documents a generator writes under a name the
+# ``request-*.json`` glob does not match, relative to sim/, by generator:
+# the study's two seeded mismatch campaigns (issues #555 and #1183) are the
+# shared trip request over each candidate's trip body with the campaign's
+# scheduling, Monte Carlo and sample-criteria fields, written as
+# ``campaign-*.json``. Inputs of cited, append-only evidence like any
+# request -- the committed yield reports were measured against these specs
+# -- and pinned like the requests and the bodies. Nothing stages them: the
+# byte comparison holds each sandbox empty of them before its generator
+# runs, so the bytes it compares were written by that run and not echoed
+# from a copy. Every ``campaign-*.json`` git tracks under ``sim/`` must be
+# named here, under the generator that owns its directory.
+GENERATED_CAMPAIGNS = {
+    "uvlo-reference-study/klt/gen_startup_requests.py": (
+        "uvlo-reference-study/klt/campaign-bandgap-pdk-r.json",
+        "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigpair.json",
+    ),
+}
+
 # What the attribution generator reaches from the repository root, relative to
 # it: its layout module and the three ``layout/common`` modules that one
 # imports, the schematic it reads and the two committed extracted DUTs its
@@ -569,6 +588,8 @@ def _run_in_sandbox(
     case: unittest.TestCase,
     script_rel: str,
     edit: Callable[[pathlib.Path], None] | None = None,
+    *,
+    absent: Iterable[str] = (),
 ) -> pathlib.Path:
     """Run one generator in a temp mirror of ``sim/``; return that tree.
 
@@ -578,8 +599,17 @@ def _run_in_sandbox(
     place to change. The mirror holds the harness and ``script_rel`` alone,
     staged by ``_stage_generator``. The test case owns cleanup and can use
     ``edit`` to change the mirrored inputs before the generator runs.
+    ``absent``, paths relative to the mirror, are held not to be there
+    before that run: a file the test is about to read back as something the
+    generator wrote must not have been staged for it.
     """
     tmp = _stage_generator(case, script_rel)
+    for rel in absent:
+        case.assertFalse(
+            (tmp / rel).exists(),
+            f"{script_rel}'s sandbox was staged with {rel}, so a byte comparison "
+            "would read a copy and not what the generator wrote",
+        )
     if edit is not None:
         edit(tmp)
 
@@ -1148,9 +1178,12 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     commits fails, so does a committed request its generator no longer
     writes, and so does a ``request-*.json`` tracked under ``sim/`` beside
     no registered generator. ``GENERATED_BODIES`` names the circuit bodies
-    a generator renders, pinned the same way. The PEX generator's sandbox
-    holds no item-5 CLI: the schematic request builder and PEX probe filter
-    it needs are ``harness/klt_drive.py``'s.
+    a generator renders, pinned the same way, and ``GENERATED_CAMPAIGNS``
+    the request documents it writes under another name -- pinned by the
+    request comparison itself, from a sandbox that held none of them before
+    the run. The PEX generator's sandbox holds no item-5 CLI: the schematic
+    request builder and PEX probe filter it needs are
+    ``harness/klt_drive.py``'s.
 
     The other two tests read the committed tree alone, against typed-out
     axes and the schematic manifest's bounds.
@@ -1158,6 +1191,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
 
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
+        campaigns = {script: GENERATED_CAMPAIGNS.get(script, ()) for script in SCRIPTS}
         owners: dict[str, str] = {}
         collisions = []
         for script in SCRIPTS:
@@ -1187,10 +1221,25 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             "(register it as a key of SCRIPT_INPUTS, beside the files it "
             "reads outside the harness), or stop committing them.",
         )
+        pinned = {rel for files in campaigns.values() for rel in files}
+        self.assertEqual(
+            sorted(
+                rel
+                for rel in _tracked_paths()
+                if pathlib.Path(rel).name.startswith("campaign-")
+                and rel.endswith(".json")
+                and rel not in pinned
+            ),
+            [],
+            "campaign-*.json files are tracked under sim/ that no GENERATED_CAMPAIGNS "
+            "entry names, so nothing pins them to their generator. Every committed "
+            "campaign spec is an input of cited sign-off evidence: name it under the "
+            "generator that writes it, or stop committing it.",
+        )
         for script_rel in SCRIPTS:
             directory = pathlib.Path(script_rel).parent.as_posix()
             with self.subTest(generator=script_rel):
-                tmp = _run_in_sandbox(self, script_rel)
+                tmp = _run_in_sandbox(self, script_rel, absent=campaigns[script_rel])
                 outputs = tracked.get(directory, [])
                 written = set(_written_requests(tmp))
                 self.assertEqual(
@@ -1203,7 +1252,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                     "unpinned input of sign-off evidence; a committed request its "
                     "generator no longer writes is one nobody can regenerate.",
                 )
-                for rel in outputs:
+                for rel in (*outputs, *campaigns[script_rel]):
                     produced = tmp / rel
                     committed = SIM / rel
                     self.assertTrue(
@@ -1459,7 +1508,11 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                 self.assertIn(expected, proc.stderr)
                 written = _written_files(tmp / self.DIRECTORY)
                 self.assertEqual(
-                    [name for name in written if name.startswith(("body-", "request-"))],
+                    [
+                        name
+                        for name in written
+                        if name.startswith(("body-", "request-", "campaign-"))
+                    ],
                     sorted((self.SOURCE, self.RESPONSE_SOURCE)),
                     "a refused generator must write nothing",
                 )
@@ -2703,10 +2756,19 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     ``StartupDeadInitPairSharesOneRequestDefinition``, not off a ``base()``
     call built here to agree with one of them.
 
+    The two seeded mismatch campaigns (issues #555 and #1183) are read the
+    same two ways: off the committed documents, each held to the study's
+    trip request over the same body under the campaign's typed fields; and
+    in a sandbox, where an edit to the shared trip builder's measurement
+    must reach both campaigns as it reaches the trip requests, leaving the
+    campaign's own fields and the difference between the two campaigns --
+    the DUT -- as committed.
+
     The shared-builder check wraps ``base``, ``trip`` and ``response`` in
     each sandbox's copy of ``harness/klt_uvlo.py`` and reads the markers off
     every request
-    the two CLIs write, which holds each request to the shared builders
+    the two CLIs write -- the campaigns among them -- which holds each
+    request to the shared builders
     without constraining import style: an identity check on the bound
     objects fails a generator that delegates through a forwarding function
     and passes one that writes the trip requests beside an unused ``trip``
@@ -2721,10 +2783,11 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     # Each UVLO generator runs in a sandbox where ``harness/klt_uvlo.py``
     # stamps markers into the generated requests. The sign-off and study trip
     # requests carry the ``trip`` marker alongside ``base``, including the
-    # slow-ramp grid, the mismatch diagnostics and the 1k-flavour candidate's
-    # trip requests (issue #1234). The sign-off and study response requests
-    # carry the ``response`` marker. The study's ``over_1k_candidate()`` helper
-    # generates the startup twins over the 1k decks.
+    # slow-ramp grid, the mismatch diagnostics, the two mismatch campaigns
+    # and the 1k-flavour candidate's trip requests (issue #1234). The sign-off
+    # and study response requests carry the ``response`` marker. The study's
+    # ``over_1k_candidate()`` helper generates the startup twins over the 1k
+    # decks.
     GENERATORS = (
         "uvlo-trip-verification/klt/gen_requests.py",
         "uvlo-reference-study/klt/gen_startup_requests.py",
@@ -2741,6 +2804,8 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             "uvlo-reference-study/klt/request-bandgap-pdk-r-bigpair-trip.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-bigpair-trip-mc0.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-trip-slow.json",
+            "uvlo-reference-study/klt/campaign-bandgap-pdk-r.json",
+            "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigpair.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip.json",
             "uvlo-reference-study/klt/request-bandgap-pdk-r-1k-trip-slow.json",
         }
@@ -2753,6 +2818,46 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         {"uvlo-trip-verification/klt/request-response.json"}
         | {f"uvlo-reference-study/klt/{name}" for name, _ in STUDY_RESPONSES}
     )
+    # The two mismatch campaigns, each beside the study's trip request over
+    # the same body, and the campaign's own fields: the scheduling its
+    # reproduce commands name, the Monte Carlo draws and negative control
+    # the README records, and the yield analysis's confidence and sample
+    # criteria. Typed here rather than read off the generator's builder, so
+    # an edit to the campaign fields and a regeneration cannot agree with
+    # each other.
+    CAMPAIGNS = (
+        ("campaign-bandgap-pdk-r.json", "request-bandgap-pdk-r-trip.json"),
+        (
+            "campaign-bandgap-pdk-r-bigpair.json",
+            "request-bandgap-pdk-r-bigpair-trip.json",
+        ),
+    )
+    CAMPAIGN_FIELDS = {
+        "remote": {"hosts": _json_number(4)},
+        "backend": "batch",
+        "monte_carlo": {
+            "n": _json_number(1000),
+            "seed": _json_number(20261120),
+            "vary": "mismatch",
+            "seed_scope": "point",
+            "mismatch_scale": _json_number(1),
+            "k_sigma": _json_number(3),
+            "window_scope": "per_corner",
+        },
+        "negative_control": {
+            "description": (
+                "2.5x per-instance mismatch sigma (mismatch_scale 2.5), "
+                "independently seeded"
+            ),
+            "monte_carlo": {
+                "mismatch_scale": _json_number("2.5"),
+                "seed": _json_number(20261121),
+            },
+        },
+        "confidence": _json_number("0.95"),
+        "target_ci_halfwidth": _json_number("0.01"),
+        "min_samples": _json_number(2),
+    }
     BASE_MARKER = "_test_shared_base"
     TRIP_MARKER = "_test_shared_trip"
     RESPONSE_MARKER = "_test_shared_response"
@@ -2827,7 +2932,10 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         owned = {
             rel
             for script in self.GENERATORS
-            for rel in tracked[pathlib.Path(script).parent.as_posix()]
+            for rel in (
+                *tracked[pathlib.Path(script).parent.as_posix()],
+                *GENERATED_CAMPAIGNS.get(script, ()),
+            )
         }
         self.assertLessEqual(
             self.TRIP_REQUESTS, owned, "a trip request named above is no generator's"
@@ -2849,7 +2957,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 )
                 written = _written_requests(tmp, directory)
                 self.assertEqual(written, tracked[directory])
-                for rel in written:
+                for rel in (*written, *GENERATED_CAMPAIGNS.get(script, ())):
                     options = json.loads((tmp / rel).read_text())["options"]
                     with self.subTest(request=rel):
                         self.assertEqual(
@@ -2973,6 +3081,88 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                     "netlist": "body-bandgap-pdk-r-1k-trip-slow.spice",
                 },
             )
+
+    def test_each_committed_campaign_is_the_trip_request_under_its_campaign_fields(
+        self,
+    ) -> None:
+        """The two mismatch campaigns are the study's trip requests under
+        the campaign's fields, read off the committed documents: each,
+        parsed, is the trip request over the same body -- the PDK, the
+        engine, the corner grid, the transient and the three measurement
+        rows with their limits -- carrying the campaign's scheduling (the
+        600 s capacity wait and 2400 s job timeout beside the envelope's
+        runner check, four hosts, the batch backend and a 300 s unit
+        timeout), its Monte Carlo draws and negative control as the README
+        records them, and the yield analysis's confidence and sample
+        criteria, all typed in ``CAMPAIGN_FIELDS``. So a campaign grades the
+        grid its candidate's trip request is graded on, which is what makes
+        study 4 study 3's campaign with the DUT changed; the two campaigns
+        differ in the DUT alone, as
+        ``test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone``
+        reads. The parsed comparisons distinguish JSON booleans from
+        numbers at every depth and accept equivalent numeric spellings.
+        """
+        for campaign, request in self.CAMPAIGNS:
+            with self.subTest(campaign=campaign):
+                trip = _parse_request((STARTUP_KLT / request).read_text())
+                self.assertEqual(
+                    _parse_request((STARTUP_KLT / campaign).read_text()),
+                    {
+                        **trip,
+                        **self.CAMPAIGN_FIELDS,
+                        "batch": {
+                            **trip["batch"],
+                            "capacity_wait_s": _json_number(600),
+                            "job_timeout_s": _json_number(2400),
+                        },
+                        "options": {**trip["options"], "timeout_s": _json_number(300)},
+                    },
+                )
+
+    def test_a_shared_trip_measurement_edit_reaches_both_campaigns(self) -> None:
+        """The falling-trip row renamed on the sandbox's shared trip
+        builder -- ``FALLING_TRIP_NAME``, the edit
+        ``UvloTripAndResponseMeasurementsCarryOneName`` applies -- and the
+        study generator run once: in each campaign the three rows are the
+        regenerated trip request's over the same body, the row's JSON name
+        is the new one and the old one is gone from the document; every
+        other field of the campaign -- its scheduling, draws, negative
+        control and criteria -- is as committed; and the two campaigns
+        still differ in ``netlist`` alone. A campaign typed out beside the
+        trip contract would have kept the old measurement here while the
+        trip requests moved.
+        """
+
+        def rename(tmp: pathlib.Path) -> None:
+            module = tmp / "harness" / "klt_uvlo.py"
+            module.write_text(
+                module.read_text() + "\nFALLING_TRIP_NAME = 'falling_v'\n"
+            )
+
+        tmp = _run_in_sandbox(
+            self, "uvlo-reference-study/klt/gen_startup_requests.py", rename
+        )
+        klt = tmp / "uvlo-reference-study" / "klt"
+        documents = []
+        for campaign, request in self.CAMPAIGNS:
+            with self.subTest(campaign=campaign):
+                committed = json.loads((STARTUP_KLT / campaign).read_text())
+                self.assertNotIn("falling_v", json.dumps(committed))
+                regenerated = json.loads((klt / campaign).read_text())
+                documents.append(regenerated)
+                trip = json.loads((klt / request).read_text())
+                self.assertEqual(regenerated["measurements"], trip["measurements"])
+                self.assertEqual(regenerated["measurements"][0]["name"], "falling_v")
+                self.assertNotIn("falling_trip_v", json.dumps(regenerated))
+                self.assertEqual(
+                    {**regenerated, "measurements": committed["measurements"]},
+                    committed,
+                )
+        baseline, variant = documents
+        self.assertEqual(
+            variant,
+            {**baseline, "netlist": "body-bandgap-pdk-r-bigpair-trip.spice"},
+        )
 
     def test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone(
         self,
