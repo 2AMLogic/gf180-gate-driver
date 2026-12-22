@@ -21,7 +21,7 @@ evidence set: raising the live falling floor by 10 mV moved 15 of 15 corner
 rows and 19 of 75 pair rows, from the same committed envelope.
 
 The checks read output, not source shape (the operator's ruling, #796), the
-way ``test_gen_requests.py`` reads what a generator binds: the shared limits
+way ``test_gen_requests_uvlo.py`` reads what a generator binds: the shared limits
 are changed in memory and the tabulator re-loaded on top of them, and the
 recorded windows are edited in a sandbox copy of the reference envelopes to
 read the placement back. The first class pins today's bytes -- the README's

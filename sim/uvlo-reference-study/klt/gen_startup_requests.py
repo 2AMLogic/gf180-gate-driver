@@ -1119,8 +1119,14 @@ MIRROR_NODES = (sqrt(5 - sqrt(10)), sqrt(3), sqrt(5 + sqrt(10)))
 
 
 def budget_requests():
+    """The #1214 device-budget and mirror requests over the instrumented
+    deck, with that deck's rendered text: ``(deck, grid, diagnostic)``.
+
+    The deck is returned rather than written here, so ``main()`` writes it
+    with the other bodies once every request is built: a DUT without the
+    matched mirror pair stops the run with nothing written, not a new
+    budget deck beside the prior run's requests."""
     probes, deck = mismatch_probes()
-    (HERE / BUDGET_BODY).write_text(deck)
     grid = trip(BUDGET_BODY)
     grid["corners"]["params"] = {"probe": list(range(-len(probes), len(probes) + 1))}
 
@@ -1137,7 +1143,7 @@ def budget_requests():
     sigma = sqrt(sum(s**2 for s in mirror_sigmas))
     positive = [sigma * z for z in MIRROR_NODES]
     corners["params"] = {"mirror_delta": [-d for d in reversed(positive)] + [0.0] + positive}
-    return grid, diagnostic
+    return deck, grid, diagnostic
 
 
 def _startup_request_name(body):
@@ -1386,7 +1392,11 @@ def main():
     pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
     bigpair_trip_deck = "body-bandgap-pdk-r-bigpair-trip.spice"
     pdk_r_1k_trip_deck = "body-bandgap-pdk-r-1k-trip.spice"
-    budget, mirror = budget_requests()
+    # The mismatch-budget body (issue #1214) is the PDK-resistor trip body
+    # instrumented; it is written with the other bodies below, after its
+    # two requests are built.
+    budget_deck, budget, mirror = budget_requests()
+    decks[BUDGET_BODY] = budget_deck
     trips = {
         "request-bandgap-pdk-r-budget.json": budget,
         "request-bandgap-pdk-r-mirror.json": mirror,

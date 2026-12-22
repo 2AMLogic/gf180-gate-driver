@@ -2269,8 +2269,8 @@ class RunnerHookSmokeTests(unittest.TestCase):
     `RunDeviceMainTests` drives `run_device_main` with its own stub hooks, so
     an unbound name inside a real runner's hook survives this suite green --
     exactly the `_fmt` NameError the review of `7389332` caught in
-    `run_uvlo_trip.py`. Loading the uvlo runner by path (the
-    `test_gen_requests.py` pattern) and calling the hook pins the progress
+    `run_uvlo_trip.py`. Loading the uvlo runner by path (as
+    `gen_requests_testlib.py` does) and calling the hook pins the progress
     line's literal bytes; the module is stdlib-only at import time, so this
     stays PDK-free like the rest of the suite.
     """
