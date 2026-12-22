@@ -506,10 +506,10 @@ that facet:
 
 Every check of the two `tb.json` manifests (20 for the drive facet, 23 with
 UVLO) is carried as a request limit at its tier-appropriate bound, and
-`sim/test_gen_requests.py` asserts both that the requests still equal the
-manifests and that the generators still reproduce the committed request
-bytes. No measurement of these two facets had to stay on the harness: none is
-derived from another `.meas` result (the batch-backend gap
+`sim/test_gen_requests_drive.py` asserts that the requests still equal the
+manifests, and `sim/test_gen_requests.py` that the generators still reproduce
+the committed request bytes. No measurement of these two facets had to stay on
+the harness: none is derived from another `.meas` result (the batch-backend gap
 [2AMLogic/klayout-tools#4902](https://github.com/2AMLogic/klayout-tools/issues/4902)),
 each is either a raw `.meas` card or a `vecmax`/`vecmin` expression over
 waveform vectors.

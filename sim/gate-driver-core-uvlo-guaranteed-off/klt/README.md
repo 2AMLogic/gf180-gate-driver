@@ -58,5 +58,7 @@ that does and does not establish.
 
 [`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs the generator
 in a temporary mirror of `sim/` and checks that it reproduces the two
-committed request files byte for byte, and holds the cases, the two grades
-and the windows to the deck and to the shared definitions.
+committed request files byte for byte, and
+[`sim/test_gen_requests_uvlo.py`](../../test_gen_requests_uvlo.py) holds the
+cases, the two grades and the windows to the deck and to the shared
+definitions.

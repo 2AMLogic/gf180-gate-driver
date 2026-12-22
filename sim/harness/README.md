@@ -613,14 +613,15 @@ target paragraph it renders into each record) and the `klt sim` generator
 trip and response requests, built by `harness/klt_uvlo.py`'s `trip()` and
 `response()`, which the reference study's generator calls over its candidates'
 bodies too). Until issue #727 each carried its own literals and
-agreed only because `sim/test_gen_requests.py` compared them. Constants only,
-with no imports, so the generator stays importable on the PDK-free CI runner;
-each range is a `(low, high)` tuple the runner unpacks into
-`script_helpers.range_verdict`, and the generator derives klt's
-`{"min", "max"}` dicts from it. **Editing a value here now fails
-`sim/test_gen_requests.py`** -- the committed requests and the newest record
-move with it -- which is the point: an amendment to DR-0001 is one edit, and it
-surfaces the graded evidence that must be re-run.
+agreed only because a request-generator test compared them
+(`sim/test_gen_requests_uvlo.py` today). Constants only, with no imports, so
+the generator stays importable on the PDK-free CI runner; each range is a
+`(low, high)` tuple the runner unpacks into `script_helpers.range_verdict`,
+and the generator derives klt's `{"min", "max"}` dicts from it. **Editing a
+value here now fails `sim/test_gen_requests.py` and
+`sim/test_gen_requests_uvlo.py`** -- the committed requests and the newest
+record move with it -- which is the point: an amendment to DR-0001 is one
+edit, and it surfaces the graded evidence that must be re-run.
 
 ## smoke-mv-inverter
 
