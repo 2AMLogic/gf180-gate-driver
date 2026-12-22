@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1343**: docs(sim): trim history from klt_drive and klt_uvlo module docstrings
+- **PR #1338**: feat(sim): measure UVLO mirror mismatch at 6 um and 8 um
+- **Issue #1342** (closed): Trim the superseded-implementation history from the klt_drive.py and klt_uvlo.py module docstrings
+- **Issue #1317** (closed): Measure the UVLO reference's mismatch at the mirror lengths between 2 um and 20 um
 - **PR #1340**: test(sim): rename a startup grid by its constant, not the script text
 - **PR #1339**: test(sim): discover UVLO study's generated bodies from the index
 - **PR #1335**: test(sim): discover campaign specs from the index in generator tests
