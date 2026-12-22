@@ -13,6 +13,11 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1198**: test(layout): share one entry-point sandbox across the runner suites
+- **PR #1271**: fix(layout): grow Dualgate past DNWELL and move the P+ guard ring clear of it
+- **Issue #1187** (closed): Share one entry-point sandbox across the ERC, LVS and PEX runner tests
+- **Issue #1277** (closed): signoff: #1204 item-10 re-audit describes a layout/README.md post-layout row that was superseded by the DUT refresh
+- **Issue #1204** (closed): layout: Dualgate does not enclose DNWELL (DV.1) and the P+ guard ring is 1.5 um from DNWELL (DF.18) in gate_driver_core
 - **PR #1276**: refactor(sim): render UVLO study's variant decks from shared sources
 - **PR #1274**: docs: add the manifest-entry step to extraction promotion
 - **Issue #1273** (closed): Generate the UVLO study's copied trip and response decks
