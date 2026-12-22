@@ -2352,9 +2352,9 @@ the CI-pinned grader (`33df0b12`) over the combined inventory and staged tree.
 
 ## Re-audit for issue #1266 (2026-12-22)
 
-At the issue-#1266 branch head (on top of `origin/main` at `945bf061`), two
-listed files changed and were re-read against the findings above; their
-refreshed rows are in the table:
+At the issue-#1266 branch head (on top of `origin/main` at `574c0e1b`, after
+merging #1301 and #1303), two listed files changed and were re-read against
+the findings above; their refreshed rows are in the table:
 
 - `sim/README.md` (**read** the diff): the post-layout drive paragraph now
   attributes the manifest-equality assertion to
@@ -2372,20 +2372,23 @@ refreshed rows are in the table:
   `sim/test_gen_requests.py` re-runs every generator and fails if any output
   moves a byte is unchanged and still holds.
 
-The change behind both is the split of `sim/test_gen_requests.py` (10,672
-lines, 57 top-level classes, 155 tests at `945bf061`) into four per-area
+The change behind both is the split of `sim/test_gen_requests.py` (10,796
+lines, 57 top-level classes, 155 tests at `574c0e1b`) into four per-area
 siblings (`sim/test_gen_requests_uvlo.py`, `..._startup.py`, `..._drive.py`
 and `..._oxide.py`) over one shared module, `sim/gen_requests_testlib.py`,
 with the byte comparison and the sandbox self-check kept in
 `sim/test_gen_requests.py`. The audit ran the result rather than reading it:
 the 155 `Class.test_method` names the five test modules load are the same
-155 the single file loaded at `945bf061` (compared as sorted lists, no
+155 the single file loaded at `574c0e1b` (compared as sorted lists, no
 duplicate); each module passes alone under `python3` on 3.12 and on 3.9.25;
 and no test module imports another `test_*.py` module (every import
 statement read, and `sys.modules` listed at run time). Every top-level block
 of the original was compared byte for byte with its new home; the only
 original lines not carried over are the eight lines of the module docstring
-paragraph that pointed at "the other classes". Both new module names resolve
+paragraph that pointed at "the other classes". #1301's edit to
+`StartupRequestsAreNamedForTheirDecks`, merged from main after the split was
+first cut, is carried in `sim/test_gen_requests_startup.py` by the same
+comparison. Both new module names resolve
 as files beside the two READMEs' mentions. No bound, reproduction command,
 spec limit or other link target moved; `spec/` is untouched.
 
@@ -2394,4 +2397,7 @@ The `sim/README.md` row in the reproduction table above moves from
 `4f716fa0...` to `af452241...`, each matching `sha256sum` at this head. The
 envelope's member rows were re-attested with the CI-pinned klt (`33df0b12`)
 over the staged tree, the attestation running the three checks declared in
-its inventory. The other listed files are unchanged.
+its inventory. The merged `ci.yml` edit (#1303, the 3.9-floor step in the
+`test` job) lies outside `jobs.signoff`: its canonical pin is unchanged, and
+only the envelope's informational raw-bytes digest of that file moves with
+the re-attestation. The other listed files are unchanged.
