@@ -113,7 +113,8 @@ SCRIPT_INPUTS = {
     ),
     "uvlo-trip-verification/klt/gen_requests.py": (),
     "uvlo-reference-study/klt/gen_startup_requests.py": (
-        "uvlo-reference-study/klt/body-bandgap-pdk-r-trip.spice",
+        "uvlo-reference-study/klt/body-bandgap-trip.spice",
+        "uvlo-reference-study/klt/body-bandgap-response.spice",
         "uvlo-reference-study/uvlo_bandgap_ref_pdk_r.spice",
     ),
     "gate-driver-core-drive-postlayout/klt/gen_requests.py": (
@@ -145,11 +146,18 @@ SCRIPTS = tuple(SCRIPT_INPUTS)
 
 # The circuit bodies a generator renders from its inputs, relative to sim/,
 # by generator: the PEX body is the schematic bench's body with its two
-# includes swapped (issue #1057). Pinned like the requests, and read off the
-# generator's committed outputs the same way: the cited item-7 report records
-# the committed body's sha256 beside its request's.
+# includes swapped (issue #1057), and the study's five trip and response
+# variants are its #457 pair's text under each deck's own header with the
+# one documented card substituted (issue #1273). Pinned like the requests,
+# and read off the generator's committed outputs the same way: the cited
+# item-7 report records the committed body's sha256 beside its request's.
 GENERATED_BODIES = {
     "uvlo-reference-study/klt/gen_startup_requests.py": (
+        "uvlo-reference-study/klt/body-trip.spice",
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-trip.spice",
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-bigpair-trip.spice",
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-trip-slow.spice",
+        "uvlo-reference-study/klt/body-bandgap-pdk-r-response.spice",
         "uvlo-reference-study/klt/body-bandgap-pdk-r-budget.spice",
     ),
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
@@ -1174,6 +1182,143 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                     }
                     expected.update(exceptions.get(path.name, {}).get(name, {}))
                     self.assertEqual(limits, expected, name)
+
+
+class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
+    """The study's variant trip and response bodies come from the #457 pair.
+
+    The byte comparison holds each rendered body to its committed bytes, and
+    ``UvloGeneratorsShareTheTripRequest`` reads the enlarged pair's body off
+    the committed files -- neither can tell a body rendered from
+    ``body-bandgap-trip.spice`` from one typed out in full beside it that
+    agrees with it today (issue #1273). So the shared load card is edited in
+    the sandbox's source deck and the bodies are read back: the edit reaches
+    every trip body -- the mismatch-budget body included, which is the
+    PDK-resistor trip body instrumented -- in that one card and nothing
+    else, each variant keeping its own DUT ``.include`` and the slow deck its
+    own triangle; the response bodies, whose source is the other deck, and
+    every request keep their committed bytes. A source deck without a card
+    the study documents is refused before any write.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    SOURCE = "body-bandgap-trip.spice"
+    RESPONSE_SOURCE = "body-bandgap-response.spice"
+    BUDGET_BODY = "body-bandgap-pdk-r-budget.spice"
+    #: The load card every trip body shares with the source deck.
+    LOAD = "rpu VDD_DRV OUT 100k"
+    EDITED_LOAD = "rpu VDD_DRV OUT 120k"
+    IDEAL_DUT = '.include "../uvlo_bandgap_ref.spice"'
+    HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
+    SLOW_RAMP = "vsup VDD_DRV 0 pwl(0 0 200u 6 400u 0)"
+    #: Each trip variant with the two cards that are its own: the DUT it
+    #: includes and the triangle it drives.
+    TRIP_VARIANTS = (
+        ("body-trip.spice", '.include "../uvlo_stacked_ref.spice"', HARNESS_RAMP),
+        (
+            "body-bandgap-pdk-r-trip.spice",
+            '.include "../uvlo_bandgap_ref_pdk_r.spice"',
+            HARNESS_RAMP,
+        ),
+        (
+            "body-bandgap-pdk-r-bigpair-trip.spice",
+            '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"',
+            HARNESS_RAMP,
+        ),
+        (
+            "body-bandgap-pdk-r-trip-slow.spice",
+            '.include "../uvlo_bandgap_ref_pdk_r.spice"',
+            SLOW_RAMP,
+        ),
+    )
+    RESPONSE_BODIES = (RESPONSE_SOURCE, "body-bandgap-pdk-r-response.spice")
+    #: The two cards the study documents a variant by, each moved in the
+    #: sandbox source deck in turn: the DUT every variant includes or
+    #: swaps, and the triangle the slow deck re-times.
+    REFUSED_EDITS = (
+        (IDEAL_DUT, '.include "../uvlo_bandgap_ref_nokick.spice"'),
+        (HARNESS_RAMP, "vsup VDD_DRV 0 pwl(0 0 30u 6 60u 0)"),
+    )
+
+    @staticmethod
+    def _cards(body: pathlib.Path) -> list[str]:
+        """The deck's cards: its lines below the comments."""
+        return [
+            line
+            for line in body.read_text().splitlines()
+            if line and not line.startswith("*")
+        ]
+
+    def test_a_shared_load_edit_reaches_every_trip_body_in_that_card_alone(
+        self,
+    ) -> None:
+        """The source deck's ``rpu`` card edited in the sandbox: every trip
+        body -- the four variants and the budget body -- is its committed
+        cards with that one card replaced, each variant still carrying its
+        own DUT ``.include`` and its own triangle; the two response bodies
+        and every request keep their committed bytes."""
+
+        def edit(tmp: pathlib.Path) -> None:
+            source = tmp / self.DIRECTORY / self.SOURCE
+            text = source.read_text()
+            self.assertEqual(text.count(self.LOAD), 1)
+            source.write_text(text.replace(self.LOAD, self.EDITED_LOAD))
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        klt = tmp / self.DIRECTORY
+        moved = (self.BUDGET_BODY,) + tuple(name for name, _, _ in self.TRIP_VARIANTS)
+        for name in moved:
+            with self.subTest(body=name):
+                committed = self._cards(STARTUP_KLT / name)
+                self.assertEqual(
+                    self._cards(klt / name),
+                    [
+                        self.EDITED_LOAD if card == self.LOAD else card
+                        for card in committed
+                    ],
+                )
+        for name, include, ramp in self.TRIP_VARIANTS:
+            with self.subTest(body=name):
+                cards = self._cards(klt / name)
+                self.assertEqual(cards.count(include), 1)
+                self.assertEqual(cards.count(ramp), 1)
+        for name in self.RESPONSE_BODIES:
+            with self.subTest(body=name):
+                self.assertEqual(
+                    (klt / name).read_bytes(), (STARTUP_KLT / name).read_bytes()
+                )
+        written = _written_requests(tmp, self.DIRECTORY)
+        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
+        for rel in written:
+            with self.subTest(request=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+
+    def test_a_source_deck_without_a_documented_card_writes_nothing(self) -> None:
+        """Each documented card moved in the sandbox source deck: the
+        generator exits non-zero naming the card it expected once, and the
+        directory holds no body and no request the run wrote."""
+        for committed, edited in self.REFUSED_EDITS:
+            with self.subTest(card=committed):
+                tmp = _stage_generator(self, self.GENERATOR)
+                source = tmp / self.DIRECTORY / self.SOURCE
+                text = source.read_text()
+                self.assertEqual(text.count(committed), 1)
+                source.write_text(text.replace(committed, edited))
+                proc = _run_generator(tmp, self.GENERATOR)
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"a source deck without {committed} must fail generation, but "
+                    f"it exited 0:\n{proc.stdout}\n{proc.stderr}",
+                )
+                self.assertIn(committed, proc.stderr)
+                written = _written_files(tmp / self.DIRECTORY)
+                self.assertEqual(
+                    [name for name in written if name.startswith(("body-", "request-"))],
+                    sorted((self.SOURCE, self.RESPONSE_SOURCE)),
+                    "a refused generator must write nothing",
+                )
 
 
 class UvloRequestsRestateTheHarnessScript(unittest.TestCase):
