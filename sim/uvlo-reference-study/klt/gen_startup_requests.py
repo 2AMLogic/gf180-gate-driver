@@ -57,7 +57,7 @@ three PDK-resistor trip decks and body-bandgap-pdk-r-response.spice, each
 rendered by VARIANT_DECKS from body-bandgap-trip.spice or
 body-bandgap-response.spice under the header it has always carried. The
 twelve startup bodies (issue #1279): each is the #457 trip body's boundary
-cards, from its .options card on, rendered by STARTUP_DECKS under the
+cards, from its .options card on, rendered by STARTUP_CASES under the
 deck's own header with its supply card in place of the triangle and, for
 the negative control, the MKICK-deleted DUT's include in place of the #457
 candidate's -- so the load and the simulator option the twelve stimuli
@@ -92,6 +92,7 @@ bytes.
 """
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from math import sqrt
 from pathlib import Path
@@ -563,7 +564,7 @@ PDK_R_INCLUDE = f'.include "../{BUDGET_CANDIDATE.name}"'
 # always carried, with the cards the README documents substituted
 # (VARIANT_DECKS), so a change to a shared card reaches every variant and
 # two variants differ in the documented cards alone; and every startup body
-# is the trip deck's cards alone under its own header (STARTUP_DECKS). The
+# is the trip deck's cards alone under its own header (STARTUP_CASES). The
 # #457 DUT every variant swaps, and the harness triangle the slow deck and
 # each startup body re-times.
 BANDGAP_TRIP_DECK = HERE / "body-bandgap-trip.spice"
@@ -734,107 +735,189 @@ class StartupDeck:
     dut: str = IDEAL_DUT
 
 
+@dataclass(frozen=True)
+class StartupCase:
+    """One stimulus of the startup grid (issue #1301): the ``deck`` its body
+    renders -- header, supply card and DUT -- beside ``build_request``, the
+    direct request-builder call that runs that body and names it once, as the
+    ``netlist`` the request hands klt. The body's file name and, through
+    ``_startup_request_name()``, the request file's both come from it, so a
+    case cannot be a deck no request runs or a request on a deck no case
+    renders. The call is deferred to the run (``startup_cases()``), so a
+    builder or timing rebound before then is the one it is built under."""
+
+    deck: StartupDeck
+    build_request: Callable[[], dict]
+
+
 # The twelve startup stimuli of the plan (../README.md "Gate 3: startup
-# path"), by case: body-startup-<case>.spice, the deck request-startup-
-# <case>.json runs. Each keeps its own header, supply card, initial
-# condition, measurement windows and corner grid -- the requests are built
-# in main() -- over the one boundary the trip envelope runs against.
-STARTUP_DECKS = {
-    "ramp-slow": StartupDeck(
-        "startup grid, power-on ramp 0 -> 6 V at 200 us per edge (slowest rate).",
-        "vsup VDD_DRV 0 pwl(0 0 200u 6 240u 6)",
-        "pwl 0 -> 6 V over 200 us, then hold 6 V to 240 us. Quasi-static end of the\n"
-        "rate axis; the release/assert crossings of `lockout` are graded on it.",
+# path"), one declaration per case: the deck its body renders beside the
+# direct request-builder call that runs it, whose ``netlist`` is the body's
+# file name -- body-startup-<case>.spice, the deck request-startup-
+# <case>.json runs -- and the one place a case's deck is named. The
+# 1k-flavour candidate's grid (issue #1234) is the same cases with
+# STARTUP_1K_INFIX in both names. Each keeps its own header, supply card,
+# initial condition, measurement windows and corner grid over the one
+# boundary the trip envelope runs against.
+STARTUP_CASES = (
+    # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
+    StartupCase(
+        StartupDeck(
+            "startup grid, power-on ramp 0 -> 6 V at 200 us per edge (slowest rate).",
+            "vsup VDD_DRV 0 pwl(0 0 200u 6 240u 6)",
+            "pwl 0 -> 6 V over 200 us, then hold 6 V to 240 us. Quasi-static end of the\n"
+            "rate axis; the release/assert crossings of `lockout` are graded on it.",
+        ),
+        lambda: _ramp_or_hold(
+            "body-startup-ramp-slow.spice", "100n", "220u", "240u", ramp_slow,
+        ),
     ),
-    "ramp-harness": StartupDeck(
-        "startup grid, power-on ramp 0 -> 6 V at 20 us per edge (harness rate).",
-        "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6)",
-        "pwl 0 -> 6 V over 20 us, then hold to 60 us -- the same edge rate the\n"
-        "trip envelopes (0024 and the DR-0018 baseline) ramp at.",
+    StartupCase(
+        StartupDeck(
+            "startup grid, power-on ramp 0 -> 6 V at 20 us per edge (harness rate).",
+            "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6)",
+            "pwl 0 -> 6 V over 20 us, then hold to 60 us -- the same edge rate the\n"
+            "trip envelopes (0024 and the DR-0018 baseline) ramp at.",
+        ),
+        lambda: _ramp_or_hold(
+            "body-startup-ramp-harness.spice", "10n", "50u", "60u", ramp_slow,
+        ),
     ),
-    "ramp-fast": StartupDeck(
-        "startup grid, power-on ramp 0 -> 6 V at 2 us per edge (fast).",
-        "vsup VDD_DRV 0 pwl(0 0 2u 6 60u 6)",
-        "pwl 0 -> 6 V over 2 us, then hold to 60 us. Fast enough that the core\n"
-        "(XCC 3.2 pF, ~2 us startup) is still settling while VDD crosses the trip\n"
-        "window; graded on the settled end state, crossings reported where they\n"
-        "exist.",
+    # Fast: no comparator can assert inside the ramp's own sub-us window
+    # crossing, so a no-crossing .meas would read as a false error; the
+    # settled end state is graded instead (plan states this per rate).
+    StartupCase(
+        StartupDeck(
+            "startup grid, power-on ramp 0 -> 6 V at 2 us per edge (fast).",
+            "vsup VDD_DRV 0 pwl(0 0 2u 6 60u 6)",
+            "pwl 0 -> 6 V over 2 us, then hold to 60 us. Fast enough that the core\n"
+            "(XCC 3.2 pF, ~2 us startup) is still settling while VDD crosses the trip\n"
+            "window; graded on the settled end state, crossings reported where they\n"
+            "exist.",
+        ),
+        lambda: _ramp_or_hold(
+            "body-startup-ramp-fast.spice", "1n", "50u", "60u", _settled,
+        ),
     ),
-    "ramp-vfast": StartupDeck(
-        "startup grid, power-on ramp 0 -> 6 V at 200 ns per edge (very fast).",
-        "vsup VDD_DRV 0 pwl(0 0 200n 6 20u 6)",
-        "pwl 0 -> 6 V over 200 ns, then hold to 20 us. No UVLO comparator can\n"
-        "assert inside a 200 ns cold ramp; graded on the settled end state only.",
+    StartupCase(
+        StartupDeck(
+            "startup grid, power-on ramp 0 -> 6 V at 200 ns per edge (very fast).",
+            "vsup VDD_DRV 0 pwl(0 0 200n 6 20u 6)",
+            "pwl 0 -> 6 V over 200 ns, then hold to 20 us. No UVLO comparator can\n"
+            "assert inside a 200 ns cold ramp; graded on the settled end state only.",
+        ),
+        lambda: _ramp_or_hold(
+            "body-startup-ramp-vfast.spice", "0.1n", "18u", "20u", _settled,
+        ),
     ),
-    "ramp-1ns": StartupDeck(
-        "startup grid, power-on step 0 -> 6 V with the 1 ns edge of\n"
-        "../../uvlo-trip-verification/klt/body-response.spice.",
-        "vsup VDD_DRV 0 pwl(0 0 500n 0 501n 6 40u 6)",
-        "pwl 0 V until 500 ns, 0 -> 6 V in 1 ns (body-response.spice's own edge\n"
-        "rate), then hold to 40 us. Graded on the settled end state only -- VDD\n"
-        "spends 1 ns below the trip window from cold, which bounds any design.\n"
-        "The 40 us hold (not 10 us) leaves the coldest corner time to finish\n"
-        "starting: a first fleet run with a 10 us window graded ff/-40C at\n"
-        "nvref = 0.62 V, still mid-startup, while the 200 ns-edge member shows the\n"
-        "same corner settled at 1.216 V by 18-20 us -- a window artifact, not a\n"
-        "start failure, and the reason this request also carries t_alive.",
+    StartupCase(
+        StartupDeck(
+            "startup grid, power-on step 0 -> 6 V with the 1 ns edge of\n"
+            "../../uvlo-trip-verification/klt/body-response.spice.",
+            "vsup VDD_DRV 0 pwl(0 0 500n 0 501n 6 40u 6)",
+            "pwl 0 V until 500 ns, 0 -> 6 V in 1 ns (body-response.spice's own edge\n"
+            "rate), then hold to 40 us. Graded on the settled end state only -- VDD\n"
+            "spends 1 ns below the trip window from cold, which bounds any design.\n"
+            "The 40 us hold (not 10 us) leaves the coldest corner time to finish\n"
+            "starting: a first fleet run with a 10 us window graded ff/-40C at\n"
+            "nvref = 0.62 V, still mid-startup, while the 200 ns-edge member shows the\n"
+            "same corner settled at 1.216 V by 18-20 us -- a window artifact, not a\n"
+            "start failure, and the reason this request also carries t_alive.",
+        ),
+        lambda: _ramp_or_hold(
+            "body-startup-ramp-1ns.spice", "0.1n", "30u", "40u", _settled,
+            [_t_alive()],
+        ),
     ),
-    "hold-2v0": StartupDeck(
-        "startup grid, power-on to a stuck 2.0 V rail (below the falling-trip\n"
-        "window, the 0024 'released at 2 V' failure level).",
-        "vsup VDD_DRV 0 pwl(0 0 20u 2 220u 2)",
-        "pwl 0 -> 2 V over 20 us, then hold 2 V to 220 us. Settled `lockout` must\n"
-        "be HIGH and OUT low: with MKICK deleted this exact level released OUT at\n"
-        "27 C in record 0024's table.",
+    # Stuck rails: the dynamic form of 0024's settled table.
+    StartupCase(
+        StartupDeck(
+            "startup grid, power-on to a stuck 2.0 V rail (below the falling-trip\n"
+            "window, the 0024 'released at 2 V' failure level).",
+            "vsup VDD_DRV 0 pwl(0 0 20u 2 220u 2)",
+            "pwl 0 -> 2 V over 20 us, then hold 2 V to 220 us. Settled `lockout` must\n"
+            "be HIGH and OUT low: with MKICK deleted this exact level released OUT at\n"
+            "27 C in record 0024's table.",
+        ),
+        lambda: _hold("body-startup-hold-2v0.spice", hold_below),
     ),
-    "hold-3v0": StartupDeck(
-        "startup grid, power-on to a stuck 3.0 V rail (inside/below the window).",
-        "vsup VDD_DRV 0 pwl(0 0 20u 3 220u 3)",
-        "pwl 0 -> 3 V over 20 us, then hold 3 V to 220 us. The middle row of\n"
-        "record 0024's 27 C table (lockout must stay HIGH).",
+    StartupCase(
+        StartupDeck(
+            "startup grid, power-on to a stuck 3.0 V rail (inside/below the window).",
+            "vsup VDD_DRV 0 pwl(0 0 20u 3 220u 3)",
+            "pwl 0 -> 3 V over 20 us, then hold 3 V to 220 us. The middle row of\n"
+            "record 0024's 27 C table (lockout must stay HIGH).",
+        ),
+        lambda: _hold("body-startup-hold-3v0.spice", hold_below),
     ),
-    "hold-5v0": StartupDeck(
-        "startup grid, power-on to a normal 5.0 V rail.",
-        "vsup VDD_DRV 0 pwl(0 0 20u 5 220u 5)",
-        "pwl 0 -> 5 V over 20 us, then hold 5 V to 220 us. 5 V is above every\n"
-        "corner's rising trip, so the settled state must be RELEASED (lockout low)\n"
-        "with the core alive -- the 0024 5 V row, now at 15 corners.",
+    StartupCase(
+        StartupDeck(
+            "startup grid, power-on to a normal 5.0 V rail.",
+            "vsup VDD_DRV 0 pwl(0 0 20u 5 220u 5)",
+            "pwl 0 -> 5 V over 20 us, then hold 5 V to 220 us. 5 V is above every\n"
+            "corner's rising trip, so the settled state must be RELEASED (lockout low)\n"
+            "with the core alive -- the 0024 5 V row, now at 15 corners.",
+        ),
+        lambda: _hold("body-startup-hold-5v0.spice", hold_5v),
     ),
-    "brownout": StartupDeck(
-        "startup grid, brown-out and re-ramp from a partially discharged rail.",
-        "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6 60.000001u 1.5 110u 1.5 130u 6 180u 6)",
-        "0 -> 6 V (20 us), hold to 60 us; 6 -> 1.5 V in 1 ns (body-response.spice's\n"
-        "edge rate -- 1.5 V is below the core's regulation headroom but not 0, the\n"
-        "partial-discharge state); hold 1.5 V to 110 us; re-ramp 1.5 -> 6 V over\n"
-        "20 us; hold to 180 us. OUT must stay low through the hold and the re-ramp\n"
-        "release must sit at/above the falling-window floor.",
+    # Brown-out and re-ramp from a partially discharged rail.
+    StartupCase(
+        StartupDeck(
+            "startup grid, brown-out and re-ramp from a partially discharged rail.",
+            "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6 60.000001u 1.5 110u 1.5 130u 6 180u 6)",
+            "0 -> 6 V (20 us), hold to 60 us; 6 -> 1.5 V in 1 ns (body-response.spice's\n"
+            "edge rate -- 1.5 V is below the core's regulation headroom but not 0, the\n"
+            "partial-discharge state); hold 1.5 V to 110 us; re-ramp 1.5 -> 6 V over\n"
+            "20 us; hold to 180 us. OUT must stay low through the hold and the re-ramp\n"
+            "release must sit at/above the falling-window floor.",
+        ),
+        lambda: _brownout("body-startup-brownout.spice", "5n", "180u"),
     ),
-    "deadinit-2v0": StartupDeck(
-        "startup grid, dead-initialised core at a fixed 2.0 V rail (.ic/uic).",
-        "vsup VDD_DRV 0 dc 2",
-        "vsup dc 2; the request's options.initial_conditions set the mirror gate\n"
-        "nfb = 2.0 V (pfets off = the zero-current state) and uic zeroes every\n"
-        "other node -- record 0024's adverse initial condition, at 15 corners.\n"
-        "The core must restart (nvref ~1.2 V) and lockout must stay HIGH.",
+    # Dead-initialised core, 0024's adverse initial condition.
+    StartupCase(
+        StartupDeck(
+            "startup grid, dead-initialised core at a fixed 2.0 V rail (.ic/uic).",
+            "vsup VDD_DRV 0 dc 2",
+            "vsup dc 2; the request's options.initial_conditions set the mirror gate\n"
+            "nfb = 2.0 V (pfets off = the zero-current state) and uic zeroes every\n"
+            "other node -- record 0024's adverse initial condition, at 15 corners.\n"
+            "The core must restart (nvref ~1.2 V) and lockout must stay HIGH.",
+        ),
+        lambda: deadinit_2v0("body-startup-deadinit-2v0.spice"),
     ),
-    "deadinit-5v0": StartupDeck(
-        "startup grid, dead-initialised core at a fixed 5.0 V rail (.ic/uic).",
-        "vsup VDD_DRV 0 dc 5",
-        "vsup dc 5; options.initial_conditions set nfb = 5.0 V and uic zeroes the\n"
-        "rest, exactly 0024's probe. The core must restart; at 5 V the settled\n"
-        "lockout state is LOW (released), which is correct -- the discriminator is\n"
-        "nvref, and the 2 V variant carries the output-state grades.",
+    StartupCase(
+        StartupDeck(
+            "startup grid, dead-initialised core at a fixed 5.0 V rail (.ic/uic).",
+            "vsup VDD_DRV 0 dc 5",
+            "vsup dc 5; options.initial_conditions set nfb = 5.0 V and uic zeroes the\n"
+            "rest, exactly 0024's probe. The core must restart; at 5 V the settled\n"
+            "lockout state is LOW (released), which is correct -- the discriminator is\n"
+            "nvref, and the 2 V variant carries the output-state grades.",
+        ),
+        lambda: _deadinit(
+            "body-startup-deadinit-5v0.spice", "10n", "200u",
+            graded_output=False, rail=5.0,
+        ),
     ),
-    "deadinit-2v0-nokick": StartupDeck(
-        "startup grid NEGATIVE CONTROL: dead-initialised, MKICK deleted, 2.0 V.",
-        "vsup VDD_DRV 0 dc 2",
-        "identical to body-startup-deadinit-2v0.spice except the DUT include: the\n"
-        "negative-control netlist whose XMKICK is deleted. This is record 0024's\n"
-        "measured unsafe case (settled nvref 0.117 V, lockout LOW at 2 V, 27 C);\n"
-        "the same checks that pass the MKICK-present grid must FAIL it.",
-        dut=NOKICK_DUT,
+    # Negative control: the 2.0 V dead-init request above -- same transient,
+    # measurements, limits and initial condition -- on the MKICK-deleted DUT,
+    # at the single deterministic point (tt/27 C) 0024 measured by hand.
+    StartupCase(
+        StartupDeck(
+            "startup grid NEGATIVE CONTROL: dead-initialised, MKICK deleted, 2.0 V.",
+            "vsup VDD_DRV 0 dc 2",
+            "identical to body-startup-deadinit-2v0.spice except the DUT include: the\n"
+            "negative-control netlist whose XMKICK is deleted. This is record 0024's\n"
+            "measured unsafe case (settled nvref 0.117 V, lockout LOW at 2 V, 27 C);\n"
+            "the same checks that pass the MKICK-present grid must FAIL it.",
+            dut=NOKICK_DUT,
+        ),
+        lambda: deadinit_2v0(
+            "body-startup-deadinit-2v0-nokick.spice",
+            process=["tt"], temps=[27.0],
+        ),
     ),
-}
+)
 
 # The boundary paragraph of every startup header: the condition each deck
 # copies from the #457 trip body, which rendering the cards from that deck
@@ -886,13 +969,12 @@ def _trip_boundary():
     return "\n".join(lines[first:])
 
 
-def render_startup_deck(case):
-    """The startup body of ``case``, a key of ``STARTUP_DECKS``: the #457
-    trip body's boundary cards under the deck's header, its supply card in
-    place of the triangle and its DUT's include in place of the #457
-    candidate's -- each where it occurred exactly once in the source, or
-    generation stops as ``render_deck`` does."""
-    deck = STARTUP_DECKS[case]
+def render_startup_deck(deck):
+    """The startup body of ``deck``, a case's ``StartupDeck``: the #457 trip
+    body's boundary cards under the deck's header, its supply card in place
+    of the triangle and its DUT's include in place of the #457 candidate's --
+    each where it occurred exactly once in the source, or generation stops as
+    ``render_deck`` does."""
     replaced = (
         (HARNESS_RAMP, deck.supply),
         (IDEAL_DUT_INCLUDE, f'.include "../{deck.dut}"'),
@@ -902,12 +984,21 @@ def render_startup_deck(case):
     )
 
 
-def startup_decks():
-    """Every startup body, by file name -- all rendered before any is
-    written, as ``variant_decks()`` does the trip and response bodies."""
+def startup_cases():
+    """Every startup case with its request built: ``(deck, request)`` pairs
+    in declaration order, built once per run. The request's own ``netlist``
+    is the file name of the body its deck renders under, so a case's deck is
+    named once, in the builder call that runs it, and the decks and the
+    requests -- the 1k twins of each included -- all follow from one list."""
+    return [(case.deck, case.build_request()) for case in STARTUP_CASES]
+
+
+def startup_decks(cases):
+    """Every startup body, by file name -- the ``netlist`` of the request
+    that runs it -- all rendered before any is written, as
+    ``variant_decks()`` does the trip and response bodies."""
     return {
-        f"body-startup-{case}.spice": render_startup_deck(case)
-        for case in STARTUP_DECKS
+        request["netlist"]: render_startup_deck(deck) for deck, request in cases
     }
 
 
@@ -1063,8 +1154,13 @@ def _startup_1k_body(source):
     return f"body-startup-{STARTUP_1K_INFIX}-{case}"
 
 
-def candidate_1k_decks(decks):
-    """Derive the 1k decks from the corresponding bodies rendered in this run."""
+def candidate_1k_decks(decks, cases):
+    """Derive the 1k decks from the corresponding bodies rendered in this run.
+
+    The startup twins are taken from the same ``cases`` as the bodies and
+    the requests (issue #1301): each source is the deck its case's request
+    runs, so a 1k body is rendered for exactly the startup decks the grid
+    names."""
 
     def twin(source, header, old_dut, dut):
         swap = (f'.include "../{old_dut}"', f'.include "../{dut}"')
@@ -1078,86 +1174,41 @@ def candidate_1k_decks(decks):
         twins[f"body-bandgap-pdk-r-1k-{case}.spice"] = twin(
             source, header, BUDGET_CANDIDATE.name, PDK_R_1K_DUT
         )
-    for case, deck in STARTUP_DECKS.items():
-        source = f"body-startup-{case}.spice"
+    for deck, request in cases:
+        source = request["netlist"]
         dut = PDK_R_1K_NOKICK_DUT if deck.dut == NOKICK_DUT else PDK_R_1K_DUT
         twins[_startup_1k_body(source)] = twin(source, _1K_STARTUP_HEADER, deck.dut, dut)
     return twins
 
 
-def over_1k_candidate(reqs):
-    """The 1k-flavour twin of every startup request in ``reqs``: the same
-    request over the deck whose case name carries ``STARTUP_1K_INFIX``.
+def over_1k_candidate(cases):
+    """The 1k-flavour twin of every startup case's request: the same request
+    over the deck whose case name carries ``STARTUP_1K_INFIX``.
 
     One transformation of the committed grid, so each 1k member is its
     ideal-resistor twin with the deck swapped -- the stimulus, grid, rows,
     limits and initial condition are the twin's and cannot drift from them
     (issue #1234: what changes is the two resistors, nothing else). The
-    requests that are not startup requests are skipped; the result is keyed
-    by ``_startup_request_name`` like the committed grid.
+    requests are taken from the same ``cases`` as the 1k decks (issue #1301),
+    so no request can name a deck the generator does not render; the result
+    is keyed by ``_startup_request_name`` like the committed grid.
     """
     twins = {}
-    for req in reqs.values():
-        if not req["netlist"].startswith("body-startup-"):
-            continue
-        twin = {**req, "netlist": _startup_1k_body(req["netlist"])}
+    for _, request in cases:
+        twin = {**request, "netlist": _startup_1k_body(request["netlist"])}
         twins[_startup_request_name(twin["netlist"])] = twin
     return twins
 
 
 def main():
-    # The rendered bodies, including their 1k twins, all rendered before the
-    # first write: a source deck without a documented card stops the run
-    # with nothing written.
+    # Each startup case's request built with its deck, and the rendered
+    # bodies including their 1k twins, all rendered before the first write:
+    # a source deck without a documented card stops the run with nothing
+    # written.
+    cases = startup_cases()
     decks = variant_decks()
-    decks.update(startup_decks())
-    decks.update(candidate_1k_decks(decks))
-    # One startup request per deck (issue #1034), each case naming its deck
-    # once and written to the file _startup_request_name() makes of the
-    # request's own ``netlist`` -- the field that tells klt which deck to
-    # run.
-    startup = [
-        # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
-        _ramp_or_hold(
-            "body-startup-ramp-slow.spice", "100n", "220u", "240u", ramp_slow,
-        ),
-        _ramp_or_hold(
-            "body-startup-ramp-harness.spice", "10n", "50u", "60u", ramp_slow,
-        ),
-        # Fast: no comparator can assert inside the ramp's own sub-us window
-        # crossing, so a no-crossing .meas would read as a false error; the
-        # settled end state is graded instead (plan states this per rate).
-        _ramp_or_hold(
-            "body-startup-ramp-fast.spice", "1n", "50u", "60u", _settled,
-        ),
-        _ramp_or_hold(
-            "body-startup-ramp-vfast.spice", "0.1n", "18u", "20u", _settled,
-        ),
-        _ramp_or_hold(
-            "body-startup-ramp-1ns.spice", "0.1n", "30u", "40u", _settled,
-            [_t_alive()],
-        ),
-        # Stuck rails: the dynamic form of 0024's settled table.
-        _hold("body-startup-hold-2v0.spice", hold_below),
-        _hold("body-startup-hold-3v0.spice", hold_below),
-        _hold("body-startup-hold-5v0.spice", hold_5v),
-        # Brown-out and re-ramp from a partially discharged rail.
-        _brownout("body-startup-brownout.spice", "5n", "180u"),
-        # Dead-initialised core, 0024's adverse initial condition.
-        deadinit_2v0("body-startup-deadinit-2v0.spice"),
-        _deadinit(
-            "body-startup-deadinit-5v0.spice", "10n", "200u",
-            graded_output=False, rail=5.0,
-        ),
-        # Negative control: the 2.0 V dead-init request above -- same
-        # transient, measurements, limits and initial condition -- on the
-        # MKICK-deleted DUT, at the single deterministic point (tt/27 C)
-        # 0024 measured by hand.
-        deadinit_2v0(
-            "body-startup-deadinit-2v0-nokick.spice",
-            process=["tt"], temps=[27.0],
-        ),
-    ]
+    decks.update(startup_decks(cases))
+    decks.update(candidate_1k_decks(decks, cases))
     # Apply the sign-off trip request to each candidate body (#412, #457,
     # #555, #1183). Each mc0 control uses its candidate's deck, so the
     # requests have explicit names. The #1201 deck has a 200 us ramp edge.
@@ -1201,13 +1252,17 @@ def main():
             "body-bandgap-pdk-r-response.spice"
         ),
     }
+    # One startup request per deck (issue #1034), each case naming its deck
+    # once -- in the builder call paired with the deck it renders -- and
+    # written to the file _startup_request_name() makes of the request's own
+    # ``netlist`` -- the field that tells klt which deck to run.
     reqs = {
-        _startup_request_name(req["netlist"]): req
-        for req in startup
+        _startup_request_name(request["netlist"]): request
+        for _, request in cases
     }
     # The same twelve over the 1k-flavour candidate (#1234), each its
     # twin's with the deck swapped.
-    reqs.update(over_1k_candidate(reqs))
+    reqs.update(over_1k_candidate(cases))
     reqs.update(trips)
     reqs.update(campaigns)
     reqs.update(responses)
