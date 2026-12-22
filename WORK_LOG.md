@@ -13,6 +13,21 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1289**: docs(sim): append study-3 correction and correct DR-0025 figures
+- **PR #1287**: feat(sim): measure the lockout state with the drive rail ramped to each grid point
+- **PR #1246**: test(sim): verify the full driver's guaranteed-off state at 3.2 V
+- **Issue #1263** (closed): Correct three study-3 statements in the UVLO reference study README that disagree with their own evidence
+- **Issue #1227** (closed): Measure the full driver's lockout state with the drive rail ramped to each grid point
+- **Issue #1196** (closed): Verify the full driver's guaranteed-off behavior just below 3.3 V
+- **PR #1285**: docs(chipalooza): restate brief's peak-current and taper-node rows
+- **PR #1269**: feat(sim): re-measure UVLO reference in the buildable 1k poly flavour
+- **Issue #1217** (closed): Chipalooza brief: peak-current and taper-node rows still cite the superseded August Challenge-rail record
+- **Issue #1234** (closed): Re-measure the UVLO reference candidate with the high-sheet resistor gf180mcuD can build
+- **PR #1198**: test(layout): share one entry-point sandbox across the runner suites
+- **PR #1271**: fix(layout): grow Dualgate past DNWELL and move the P+ guard ring clear of it
+- **Issue #1187** (closed): Share one entry-point sandbox across the ERC, LVS and PEX runner tests
+- **Issue #1277** (closed): signoff: #1204 item-10 re-audit describes a layout/README.md post-layout row that was superseded by the DUT refresh
+- **Issue #1204** (closed): layout: Dualgate does not enclose DNWELL (DV.1) and the P+ guard ring is 1.5 um from DNWELL (DF.18) in gate_driver_core
 - **PR #1276**: refactor(sim): render UVLO study's variant decks from shared sources
 - **PR #1274**: docs: add the manifest-entry step to extraction promotion
 - **Issue #1273** (closed): Generate the UVLO study's copied trip and response decks

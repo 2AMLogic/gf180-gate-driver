@@ -19,6 +19,48 @@ recommendation in Decision and Consequences. The installed 6 V PMOS also
 has current-factor mismatch (`par_k = 0.00517`). [Study evidence and
 per-corner budgets](../../sim/uvlo-reference-study/README.md#per-device-trip-mismatch-budget-1214).
 
+**Pre-ratification finding (2026-12-22, #1234) — gate 2 restated on the
+buildable flavour.** The gate-2 table below draws `Rdet` and `Rfb` in
+`ppolyf_u_2k_6p0`, which the installed gf180mcuD build cannot make: its
+LVS runner binds every named variant to `poly_res=1k`, as 0014 quotes for
+this variant's MiM option. Re-measured with both resistors in
+`ppolyf_u_1k_6p0` at the same 20 MOhm and 50 MOhm (`r_length` 19444.153u
+and 48610.635u at 1u), same requests, same ratified windows:
+
+- **On the graded 20 us ramp gate 2 is not satisfied: 9 of 15.** The
+  falling trip passes 15 of 15 (3.358–3.429 V). The rising trip fails at
+  six corners: `ss/-40C` releases at **4.623 V**, 0.423 V above the 4.2 V
+  ceiling and 0.123 V above the 4.50 V low-line rail; `sf/-40C` at 4.265 V;
+  and at `tt/125C`, `ss/27C`, `ss/125C` and `sf/125C` `lockout` never
+  asserts on the ramp at all (record 0026's gate-3 note).
+- **On the 200 us ramp it is satisfied: 15 of 15**, within 14 mV of the 2k
+  rows on every trip (falling 3.647–3.700 V, rising 3.783–3.891 V), so the
+  static placement the "15 of 15" above describes survives the flavour and
+  the 20 us failure is lag.
+- Gate 1 is unchanged: the mismatch campaign ran on the 2k device and was
+  not re-run.
+
+Before ratification, "Gate 2 (PDK resistors): satisfied" below must be read
+as a statement about a device this build does not have; the 1k rows are the
+ones a design iteration starts from. [Study evidence and per-corner
+tables](../../sim/uvlo-reference-study/README.md#the-buildable-1k-high-sheet-flavour-issue-1234).
+
+**Pre-ratification correction (2026-12-22, #1263).** Three statements in
+Decision below are restated against the committed study-3 envelopes, which
+the study's own text had misquoted: the gate-2 `ss/-40C` rising trip is
+4.137 V (4.1374740381 V; 0.063 V under the 4.2 V ceiling); the worst rising
+mean + 3 sigma is 5.879 V at `ss/125C`, with 5.848 V at `ss/-40C` the cold
+corner's own bound; and `pfet_06v0` carries current-factor mismatch
+(`par_k = 0.00517`). No bound or verdict changes. [Study-3
+correction](../../sim/uvlo-reference-study/README.md#study-3-correction-2026-12-22-issue-1263).
+
+**Pre-ratification correction (2026-12-22, #1290).** One statement in
+Decision below is restated against the committed study-3 Monte Carlo
+envelope, which gives a direct count: at `ss/-40C`, 253 of 1,000 rising
+trips fall above the 4.50 V low-line floor (25.3 %), about a quarter of
+units, not "roughly a third". No bound or verdict changes. [Study-3
+correction](../../sim/uvlo-reference-study/README.md#study-3-correction-2026-12-22-issue-1290).
+
 ## Context
 
 DR-0024's Consequences section says: "The next UVLO work is a
@@ -52,9 +94,9 @@ sections live for the first time:
 - Falling-trip spread **3.471-3.506 V (35 mV)** — tighter than 0024's
   nominal 91 mV; the load-bearing ratios (`Rsa/Rp`, `R1/R2`) track in one
   device flavor, and the absolute value shifts `Vbe` only logarithmically.
-- Worst-case rising trip **4.138 V (`ss/-40C`)** against the 4.50 V low-line
+- Worst-case rising trip **4.137 V (`ss/-40C`)** against the 4.50 V low-line
   floor: **clears it** by 0.363 V (0024: 0.512 V). Margin to the 4.2 V
-  ceiling narrows to 0.062 V at that corner.
+  ceiling narrows to 0.063 V at that corner (4.1374740381 V in the envelope).
 - Hysteresis 0.428-0.661 V (0024: 0.284-0.348 V): the devices' own
   temperature coefficients and modelled `fox_sub` parasitics against the
   20 us ramp. The 0024 "not a static property" caveat applies a fortiori.
@@ -75,16 +117,20 @@ gate-2 nominals to ten digits):
   yield` excludes errored samples from the denominator (falling n=14,970
   nominal / 12,981 control of 15,000; unconditional over the whole draw,
   43.0 % / 18.2 % — the control is detected under either convention).
-- **Worst-case rising trip including mismatch at 3 sigma: 5.848 V
-  (`ss/-40C`, mean 4.245 + 3 x 0.534)** — 1.35 V past the 4.50 V floor; even
-  at mean + 1 sigma that corner exceeds the floor, i.e. roughly a third of
-  units there stay locked out at the legitimate low-line rail: 0018 Finding
-  2's failure mode, resurrected by mismatch. Sample extremes 1.477-5.999 V;
+- **Worst-case rising trip including mismatch at 3 sigma: 5.879 V
+  (`ss/125C`, mean 4.168 + 3 x 0.570)** — 1.379 V past the 4.50 V floor. At
+  `ss/-40C`, the corner with the highest mean, the same bound is 5.848 V
+  (mean 4.245 + 3 x 0.534), 1.35 V past the floor; even at mean + 1 sigma
+  (4.779 V) that corner exceeds the floor, i.e. 253 of 1,000 units (25.3 %)
+  there stay locked out at the legitimate low-line rail: 0018 Finding 2's
+  failure mode, resurrected by mismatch. Sample extremes 1.477-5.999 V;
   the 6 V ramp ceiling clips the worst draws (30 nominal / 2,019 control
   samples errored and are counted as errored, not dropped).
 - Model coverage, quoting the envelope's `family_mismatch`: MOS and BJT
-  (`fets_mm`, `bjt_mc`) `active: true` — per DR-0017 the 6 V flavours carry
-  threshold mismatch only (`par_k = 0`); resistors and MIM capacitors
+  (`fets_mm`, `bjt_mc`) `active: true` — per DR-0017, `nfet_06v0` carries
+  threshold mismatch only (`par_k = 0`) while `pfet_06v0` carries threshold
+  and current-factor mismatch (`par_k = 0.00517`, so `mulu0` varies per
+  instance); resistors and MIM capacitors
   `active: false` (the hooks ship disabled in the vendored deck,
   klayout-tools #355 / #2898). **Unmeasured residual:** `Rsa`/`Rp` and
   `R1`/`R2` ratio matching cannot be exercised on this PDK, and adding it can
