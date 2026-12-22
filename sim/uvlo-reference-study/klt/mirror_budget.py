@@ -32,15 +32,12 @@ from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
+from harness.uvlo_mismatch import model_sigma  # noqa: E402
+
 ENVELOPES = HERE.parent / "envelopes"
 BUDGET = ENVELOPES / "20261221-2048ac5-uvlo-trip-device-budget.csv"
 
-# Installed sm141064.ngspice, .lib fets_mm: par_vth [V um], par_k [um],
-# par_l / par_w [um].
-PELGROM = {
-    "nfet_06v0": (0.01155, 0.0, 0.4, -0.5),
-    "pfet_06v0": (0.01051, 0.00517, 0.3, -0.4),
-}
 TRIPS = ("F", "R")
 # gm/Id at each PMOS length divided by its value at 2 um, for MP1 and
 # MALP1 respectively. Local .op, 5 V, tt, 27 C on the lmos deck with the
@@ -65,14 +62,6 @@ GROUPS = (
 )
 DEVICE_GROUP = {device: name for name, devices in GROUPS for device in devices}
 ORDER = ("tt", "ff", "ss", "fs", "sf")
-
-
-def model_sigma(model, length, width, term):
-    """The deck's per-instance sigma: ``0.7071 * par / sqrt((l - dl)(w - dw))``."""
-    vth, par_k, dl, dw = PELGROM[model]
-    return 0.7071 * (vth if term == "delvto" else par_k) / math.sqrt(
-        (length - dl) * (width - dw)
-    )
 
 
 def rows(budget=BUDGET):

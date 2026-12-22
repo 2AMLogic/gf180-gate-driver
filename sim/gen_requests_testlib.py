@@ -10,8 +10,8 @@ share lives in this module. Top to bottom:
 - the paths and the registry: ``SIM`` and the testbenches' ``klt/`` trees,
   and ``SCRIPT_INPUTS``, every generator relative to ``sim/`` keyed to the
   files it reads that the harness does not carry, with the ``SCRIPTS``,
-  ``GENERATED_*`` and ``*_INPUTS`` listings derived from or standing beside
-  it;
+  ``GENERATED_BODIES`` and ``*_INPUTS`` listings derived from or standing
+  beside it;
 - the tracked-tree readers (``_tracked_*``, ``_written_*``), the request
   comparison (``_parse_request``) and the sandbox staging and launching
   helpers (``_mirror_*``, ``_run_*``, ``_stage_generator``,
@@ -218,32 +218,6 @@ GENERATED_BODIES = {
     ),
 }
 
-# The `klt sim` request documents a generator writes under a name the
-# ``request-*.json`` glob does not match, relative to sim/, by generator:
-# the study's two seeded mismatch campaigns (issues #555 and #1183) are the
-# shared trip request over each candidate's trip body with the campaign's
-# scheduling, Monte Carlo and sample-criteria fields, written as
-# ``campaign-*.json``. Inputs of cited, append-only evidence like any
-# request -- the committed yield reports were measured against these specs
-# -- and pinned like the requests and the bodies. Nothing stages them: the
-# byte comparison holds each sandbox empty of them before its generator
-# runs, so the bytes it compares were written by that run and not echoed
-# from a copy. Every ``campaign-*.json`` git tracks under ``sim/`` must be
-# named here, under the generator that owns its directory.
-GENERATED_CAMPAIGNS = {
-    "uvlo-reference-study/klt/gen_startup_requests.py": (
-        "uvlo-reference-study/klt/campaign-bandgap-pdk-r.json",
-        "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigpair.json",
-        "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigmirror.json",
-        # The intermediate mirror lengths (issue #1317): the resized-mirror
-        # campaign over each length's own trip body.
-        *(
-            f"uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigmirror-lmos{length}.json"
-            for length in LMOS_CAMPAIGN_LENGTHS
-        ),
-    ),
-}
-
 # What the attribution generator reaches from the repository root, relative to
 # it: its layout module and the three ``layout/common`` modules that one
 # imports, the schematic it reads and the two committed extracted DUTs its
@@ -273,9 +247,10 @@ def _tracked_paths() -> list[str]:
     """Every path git tracks under ``sim/``, relative to ``sim/``.
 
     The one enumeration behind each tracked-fixture selector: the committed
-    requests (``_tracked_requests``) file these by directory, and the
-    standalone UVLO sweep's records and corner logs (``_tracked_files``) are
-    read straight off it.
+    requests and campaign specs (``_tracked_requests`` and
+    ``_tracked_campaigns``) file these by directory, and the standalone
+    UVLO sweep's records and corner logs (``_tracked_files``) are read
+    straight off it.
     """
     listing = subprocess.run(
         ["git", "ls-files", "-z"], cwd=SIM, capture_output=True, check=True
@@ -283,19 +258,49 @@ def _tracked_paths() -> list[str]:
     return [os.fsdecode(raw) for raw in listing.stdout.split(b"\0") if raw]
 
 
-def _tracked_requests() -> dict[str, list[str]]:
-    """The ``request-*.json`` files git tracks under ``sim/``, by directory.
+def _tracked_json(prefix: str) -> dict[str, list[str]]:
+    """The ``<prefix>*.json`` files git tracks under ``sim/``, by directory.
 
-    Keys and values are relative to ``sim/``; the values are sorted. Read from
-    the index, as ``scripts/run_tests.py`` reads its module set, so a request
-    file is pinned by being committed, not by being listed here as well.
+    The one filing behind ``_tracked_requests`` and ``_tracked_campaigns``.
+    Keys and values are relative to ``sim/``; the values are sorted; only a
+    directory with at least one is a key. Read from the index, as
+    ``scripts/run_tests.py`` reads its module set, so a file is pinned by
+    being committed, not by being listed here as well.
     """
     tracked: dict[str, list[str]] = {}
     for rel in _tracked_paths():
         path = pathlib.Path(rel)
-        if path.name.startswith("request-") and path.name.endswith(".json"):
+        if path.name.startswith(prefix) and path.name.endswith(".json"):
             tracked.setdefault(path.parent.as_posix(), []).append(rel)
     return {directory: sorted(files) for directory, files in tracked.items()}
+
+
+def _tracked_requests() -> dict[str, list[str]]:
+    """The ``request-*.json`` files git tracks under ``sim/``, by directory.
+
+    The request-only selector: the simulation requests alone, without the
+    ``campaign-*.json`` specs ``_tracked_campaigns`` files beside them, for
+    the checks that inspect the requests themselves.
+    """
+    return _tracked_json("request-")
+
+
+def _tracked_campaigns() -> dict[str, list[str]]:
+    """The ``campaign-*.json`` files git tracks under ``sim/``, by directory.
+
+    ``_tracked_requests``'s sibling (issue #1331) for the ``klt sim``
+    request documents a generator writes under a name the ``request-*.json``
+    glob does not match: the study's seeded mismatch campaigns, the shared
+    trip request over each candidate's trip body under the campaign's
+    scheduling, Monte Carlo and sample-criteria fields (issues #555, #1183
+    and #1219). Inputs of cited, append-only evidence like any request --
+    the committed yield reports were measured against these specs -- and
+    pinned the same way, off the index rather than a list typed beside the
+    generator: a campaign is committed in its generator's directory, and
+    the byte comparison holds the generator that owns that directory to
+    exactly these, from a sandbox that staged none of them.
+    """
+    return _tracked_json("campaign-")
 
 
 # The startup grids over more than one candidate (issue #1234), by the infix
@@ -424,11 +429,24 @@ def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
     ]
 
 
+def _written_json(
+    root: pathlib.Path, prefix: str, directory: str = ""
+) -> list[str]:
+    """The ``<prefix>*.json`` files under ``root/directory``, each relative
+    to ``root`` in posix form and sorted: the one glob, path form and
+    ordering behind ``_written_requests`` and ``_written_campaigns``."""
+    return sorted(
+        path.relative_to(root).as_posix()
+        for path in (root / directory).rglob(f"{prefix}*.json")
+    )
+
+
 def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
     """The ``request-*.json`` files staged under ``root``, in sorted order.
 
-    The glob, the relative path and the ordering are defined here alone, so
-    which files count as generated requests has one place to change.
+    The glob, the relative path and the ordering are ``_written_json``'s
+    alone, over the ``request-`` prefix given here, so which files count as
+    generated requests has one place to change.
     ``root`` is a staged ``sim/`` tree and ``directory``, relative to it,
     scopes the search -- the key ``_tracked_requests`` files a generator's
     committed requests under, so the same string names what is tracked and
@@ -441,10 +459,22 @@ def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
     test its generator's directory, and a refusal test the facet whose
     generator it refuses.
     """
-    return sorted(
-        path.relative_to(root).as_posix()
-        for path in (root / directory).rglob("request-*.json")
-    )
+    return _written_json(root, "request-", directory)
+
+
+def _written_campaigns(root: pathlib.Path, directory: str = "") -> list[str]:
+    """The ``campaign-*.json`` files staged under ``root``, in sorted order.
+
+    ``_written_requests``'s sibling for the request documents a generator
+    writes under a name that glob does not match (``_tracked_campaigns``):
+    the same ``root`` and ``directory``, so a caller lists a sandbox's
+    campaigns exactly as it lists its requests, and the byte comparison --
+    which scans the whole tree -- lists a campaign a generator wrote but
+    nobody committed beside the committed ones, wherever in the sandbox it
+    landed. The request-only selector stays ``_written_requests``', for the
+    checks that inspect the simulation requests themselves.
+    """
+    return _written_json(root, "campaign-", directory)
 
 
 def _written_files(directory: pathlib.Path) -> list[str]:

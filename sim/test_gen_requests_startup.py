@@ -37,7 +37,6 @@ sys.path.insert(0, str(SIM))
 from gen_requests_testlib import (  # noqa: E402
     _WINDOW,
     GENERATED_BODIES,
-    GENERATED_CAMPAIGNS,
     LMOS_CAMPAIGN_LENGTHS,
     SCRIPT_INPUTS,
     STARTUP_1K_INFIX,
@@ -48,7 +47,6 @@ from gen_requests_testlib import (  # noqa: E402
     STARTUP_LOCKOUT_SETTLED_REQUESTS,
     STARTUP_PREFIXES,
     STARTUP_RAMP_REQUESTS,
-    _1k_twin,
     _all_twins,
     _deck_cards,
     _grid_deck,
@@ -63,6 +61,7 @@ from gen_requests_testlib import (  # noqa: E402
     _run_in_sandbox,
     _stage_generator,
     _startup_prefix,
+    _tracked_campaigns,
     _tracked_requests,
     _tracked_startup_requests,
     _twins,
@@ -81,13 +80,16 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     ``UvloGeneratorsShareTheTripRequest`` reads the enlarged pair's body off
     the committed files -- neither can tell a body rendered from
     ``body-bandgap-trip.spice`` from one typed out in full beside it that
-    agrees with it today (issue #1273). So the shared load card is edited in
-    the sandbox's source deck and the bodies are read back: the edit reaches
-    every trip body -- the mismatch-budget body included, which is the
-    PDK-resistor trip body instrumented -- in that one card and nothing
-    else, each variant keeping its own DUT ``.include`` and the slow deck its
-    own triangle; the response bodies, whose source is the other deck, and
-    every request keep their committed bytes. A source deck without a card
+    agrees with it today (issue #1273). The read-back that can is the shared
+    load card edited in the sandbox's source deck: the edit must reach every
+    trip body -- the mismatch-budget body included, which is the PDK-resistor
+    trip body instrumented -- in that one card and nothing else, each variant
+    keeping its own DUT ``.include`` and the slow deck its own triangle, with
+    the response bodies, whose source is the other deck, and every request
+    keeping their committed bytes. That run reads the startup decks back
+    too, so it lives with them
+    (``StartupGeneratorRendersTheStartupDecks``, issue #1316) over the
+    variants and response bodies named here. A source deck without a card
     the study documents, or an instrumented DUT without the matched mirror
     pair the budget body's diagnostic steps, is refused before any write.
     """
@@ -101,9 +103,6 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     #: the mirror pair the #1214 diagnostic steps equal and opposite.
     INSTRUMENTED_DUT = "uvlo-reference-study/uvlo_bandgap_ref_pdk_r.spice"
     MIRROR_PAIR = ("XMP1", "XMP2")
-    #: The load card every trip body shares with the source deck.
-    LOAD = "rpu VDD_DRV OUT 100k"
-    EDITED_LOAD = "rpu VDD_DRV OUT 120k"
     IDEAL_DUT = '.include "../uvlo_bandgap_ref.spice"'
     HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
     SLOW_RAMP = "vsup VDD_DRV 0 pwl(0 0 200u 6 400u 0)"
@@ -170,50 +169,6 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         (HARNESS_RAMP, f"{HARNESS_RAMP}\n  {HARNESS_RAMP}"),
         (IDEAL_DUT, IDEAL_DUT + "\n" + IDEAL_DUT.replace(" ", "  ")),
     )
-
-    def test_a_shared_load_edit_reaches_every_trip_body_in_that_card_alone(
-        self,
-    ) -> None:
-        """The source deck's ``rpu`` card edited in the sandbox: every trip
-        body, including the 1k variants and the budget body, is its committed
-        cards with that one card replaced, each variant still carrying its
-        own DUT ``.include`` and its own triangle; the two response bodies
-        and every request keep their committed bytes."""
-
-        def edit(tmp: pathlib.Path) -> None:
-            source = tmp / self.DIRECTORY / self.SOURCE
-            text = source.read_text()
-            self.assertEqual(text.count(self.LOAD), 1)
-            source.write_text(text.replace(self.LOAD, self.EDITED_LOAD))
-
-        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
-        klt = tmp / self.DIRECTORY
-        moved = (self.BUDGET_BODY,) + tuple(name for name, _, _ in self.TRIP_VARIANTS)
-        for name in moved:
-            with self.subTest(body=name):
-                committed = _deck_cards(STARTUP_KLT / name)
-                self.assertEqual(
-                    _deck_cards(klt / name),
-                    [
-                        self.EDITED_LOAD if card == self.LOAD else card
-                        for card in committed
-                    ],
-                )
-        for name, include, ramp in self.TRIP_VARIANTS:
-            with self.subTest(body=name):
-                cards = _deck_cards(klt / name)
-                self.assertEqual(cards.count(include), 1)
-                self.assertEqual(cards.count(ramp), 1)
-        for name in self.RESPONSE_BODIES:
-            with self.subTest(body=name):
-                self.assertEqual(
-                    (klt / name).read_bytes(), (STARTUP_KLT / name).read_bytes()
-                )
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        for rel in written:
-            with self.subTest(request=rel):
-                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
 
     def test_a_missing_or_ambiguous_active_card_writes_nothing(self) -> None:
         """A refused source names the expected card and leaves every output absent."""
@@ -310,19 +265,23 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
     included -- on the old boundary.
 
     So the shared load card is edited in the sandbox's source deck and the
-    bodies are read back: the edit reaches every startup body in that one
-    card alone, each keeping its header and its own supply card, and the
-    negative control still differs from the 2.0 V dead-init case, below the
-    header, in its DUT include alone. Every request keeps its committed
-    bytes. A second run reads which bodies the generator renders: the
-    twelve stimuli on each DUT that the startup requests run, and no other.
+    bodies are read back, the trip bodies in the same run (issue #1316: one
+    sandbox for the one edit): the edit reaches every trip body -- the
+    budget body included -- in that one card alone, each variant keeping
+    its own DUT ``.include`` and its own triangle, and every startup body
+    likewise, each keeping its header and its own supply card, with the
+    negative control still differing from the 2.0 V dead-init case, below
+    the header, in its DUT include alone; the response bodies, whose source
+    is the other deck, and every request keep their committed bytes. A
+    second run reads which bodies the generator renders: the twelve
+    stimuli on each DUT that the startup requests run, and no other.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
     SOURCE = "body-bandgap-trip.spice"
-    #: The load card every startup body shares with the source deck, and
-    #: the edit each of the twelve must carry.
+    #: The load card every trip and startup body shares with the source
+    #: deck, and the edit each of them must carry.
     LOAD = "rpu VDD_DRV OUT 100k"
     EDITED_LOAD = "rpu VDD_DRV OUT 120k"
     IDEAL_DUT = '.include "../uvlo_bandgap_ref.spice"'
@@ -371,15 +330,19 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
     CASE = "body-startup-deadinit-2v0.spice"
     CONTROL = "body-startup-deadinit-2v0-nokick.spice"
 
-    def test_a_shared_load_edit_reaches_every_startup_body_in_that_card_alone(
+    def test_a_shared_load_edit_reaches_every_deck_in_that_card_alone(
         self,
     ) -> None:
-        """The source deck's ``rpu`` card edited in the sandbox: each of
-        the twelve bodies on each DUT is its committed text with that one card
-        replaced, so its header and every other card are kept and its own
-        supply card is still there once; the control's cards are still the
-        case's with the DUT include alone swapped; and every request keeps
-        its committed bytes."""
+        """The source deck's ``rpu`` card edited in the sandbox, one run for
+        every deck: every trip body, including the 1k variants and the
+        budget body, is its committed cards with that one card replaced,
+        each variant still carrying its own DUT ``.include`` and its own
+        triangle, and the two response bodies keep their committed bytes;
+        each of the twelve startup bodies on each DUT is its committed text
+        with that one card replaced, so its header and every other card are
+        kept and its own supply card is still there once; the control's
+        cards are still the case's with the DUT include alone swapped; and
+        every request keeps its committed bytes."""
 
         def edit(tmp: pathlib.Path) -> None:
             source = tmp / self.DIRECTORY / self.SOURCE
@@ -389,6 +352,29 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
 
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         klt = tmp / self.DIRECTORY
+        trip_decks = StartupGeneratorRendersTheVariantDecks
+        for name in (trip_decks.BUDGET_BODY,) + tuple(
+            name for name, _, _ in trip_decks.TRIP_VARIANTS
+        ):
+            with self.subTest(body=name):
+                committed = _deck_cards(STARTUP_KLT / name)
+                self.assertEqual(
+                    _deck_cards(klt / name),
+                    [
+                        self.EDITED_LOAD if card == self.LOAD else card
+                        for card in committed
+                    ],
+                )
+        for name, include, ramp in trip_decks.TRIP_VARIANTS:
+            with self.subTest(body=name):
+                cards = _deck_cards(klt / name)
+                self.assertEqual(cards.count(include), 1)
+                self.assertEqual(cards.count(ramp), 1)
+        for name in trip_decks.RESPONSE_BODIES:
+            with self.subTest(body=name):
+                self.assertEqual(
+                    (klt / name).read_bytes(), (STARTUP_KLT / name).read_bytes()
+                )
         for name, supply in self._supplies_on_both_grids():
             with self.subTest(body=name):
                 rendered = klt / name
@@ -1583,8 +1569,17 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
     mc0 control shares its candidate's deck by design, and the slow-ramp
     grid has its own deck (issue #1201).
 
+    The three grids derived from those cases -- the 1k-flavour candidate's,
+    the resized-mirror variant's and the mirror-length sweep's -- are each
+    one call of one derivation (issue #1326), which computes a member's
+    deck name once: the file its body is rendered under, its request's
+    ``netlist`` and, through ``_startup_request_name()``, its request's
+    file. Their decks and requests were two derivations before, each handed
+    the grid's infix on its own.
+
     The parity off the committed requests, which survives a deliberate
-    re-pin, and the rename in a sandbox, which the bytes cannot show.
+    re-pin, and the renames in a sandbox -- one case, then one grid -- which
+    the bytes cannot show.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -1613,6 +1608,16 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             "uvlo_bandgap_ref_pdk_r_bigmirror.spice",
             "uvlo_bandgap_ref_pdk_r_bigmirror_nokick.spice",
         ),
+    )
+    # The grid rename (issue #1326): a derived grid's infix, renamed once in
+    # the sandbox's script to one no committed file carries.
+    RENAMED_GRID = "renamed-grid"
+    # Each derived grid with the cases it carries: the committed twelve over
+    # a candidate, or the mirror-length sweep's graded eleven.
+    DERIVED_GRIDS = (
+        (STARTUP_1K_INFIX, 12),
+        (STARTUP_BIGMIRROR_INFIX, 12),
+        (STARTUP_LMOS_INFIX, 11),
     )
 
     def test_each_request_is_named_for_the_deck_it_runs(self) -> None:
@@ -1663,6 +1668,45 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             if name.startswith(mine)
             and not any(name.startswith(prefix) for prefix in longer)
         )
+
+    def _written_with_renames(
+        self, tmp: pathlib.Path, old: set[str], renamed: set[str], what: str
+    ) -> list[str]:
+        """The files a sandbox run wrote, relative to the sandbox and sorted,
+        held to exactly the generator's committed files with ``old`` --
+        file names in the study directory -- written as ``renamed``: the old
+        ones are not written, the renamed ones are, and every other request,
+        deck and campaign keeps its committed bytes. ``what`` names the
+        rename, for the message."""
+        staged = {
+            pathlib.Path(rel).name
+            for rel in (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
+        }
+        written = sorted(
+            f"{self.DIRECTORY}/{name}"
+            for name in _written_files(tmp / self.DIRECTORY)
+            if name not in staged
+        )
+        pinned = {
+            *GENERATED_BODIES[self.GENERATOR],
+            *_tracked_requests()[self.DIRECTORY],
+            *_tracked_campaigns()[self.DIRECTORY],
+        }
+        gone = {f"{self.DIRECTORY}/{name}" for name in old}
+        moved = {f"{self.DIRECTORY}/{name}" for name in renamed}
+        expected = (pinned - gone) | moved
+        self.assertEqual(
+            written,
+            sorted(expected),
+            f"{self.GENERATOR} does not write exactly its committed files with "
+            f"{what}: "
+            f"{sorted(set(written) - expected)} written but not expected; "
+            f"{sorted(expected - set(written))} expected but not written",
+        )
+        for rel in sorted(pinned - gone):
+            with self.subTest(kept=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+        return written
 
     def test_a_case_renamed_once_moves_its_deck_and_request_on_each_grid(
         self,
@@ -1735,34 +1779,10 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         # renamed ones are, and every other file -- the shared trip requests
         # and decks, the campaigns and the MKICK-deleted control's request
         # and deck among them -- keeps its committed bytes.
-        staged = {
-            pathlib.Path(rel).name
-            for rel in (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
-        }
-        written = sorted(
-            f"{self.DIRECTORY}/{name}"
-            for name in _written_files(klt)
-            if name not in staged
+        written = self._written_with_renames(
+            tmp, old, renamed,
+            f"{self.THREE_VOLT} and its deck renamed on each grid",
         )
-        pinned = {
-            *GENERATED_BODIES[self.GENERATOR],
-            *_tracked_requests()[self.DIRECTORY],
-            *GENERATED_CAMPAIGNS[self.GENERATOR],
-        }
-        gone = {f"{self.DIRECTORY}/{name}" for name in old}
-        moved = {f"{self.DIRECTORY}/{name}" for name in renamed}
-        expected = (pinned - gone) | moved
-        self.assertEqual(
-            written,
-            sorted(expected),
-            f"{self.GENERATOR} does not write exactly its committed files with "
-            f"{self.THREE_VOLT} and its deck renamed on each grid: "
-            f"{sorted(set(written) - expected)} written but not expected; "
-            f"{sorted(expected - set(written))} expected but not written",
-        )
-        for rel in sorted(pinned - gone):
-            with self.subTest(kept=rel):
-                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
 
         # Each grid still carries its cases -- twelve, or the sweep's
         # eleven: the committed requests with the one case renamed, no more
@@ -1794,38 +1814,127 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
                 self.assertEqual(cards.count(f'.include "../{nokick}"'), 1)
                 self.assertNotIn(f'.include "../{candidate}"', cards)
 
+    def test_a_grid_renamed_once_moves_its_decks_and_requests_together(
+        self,
+    ) -> None:
+        """The generator, run once per derived grid with that grid's infix
+        renamed to an unused one -- in the one place the script states it --
+        so the rename reaches the grid's decks and its requests alike (issue
+        #1326). Each case of the grid -- twelve, or the sweep's graded
+        eleven -- is written under the new infix: its request filed under
+        its deck's name and running the deck rendered in that run, as the
+        committed request with the deck swapped, and its deck with the
+        committed deck's bytes, a derived body's header naming its source
+        and its DUT and not its own file. The grid's old requests and decks
+        are not written, every other file keeps its committed bytes, and
+        every startup request of the run runs a deck that run wrote.
 
-class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(unittest.TestCase):
-    """The buildable-flavour re-measurement changes one thing, read off the
-    committed files (issue #1234).
+        The infix is typed once, and that is all a rename of it can show: a
+        grid whose decks and requests came from two calls handed the same
+        constant passes this as the one derivation does. On those two calls
+        it was the infix changed at the deck call alone that left every
+        request of the grid on a deck never written, the generator exiting
+        0; one call per grid leaves no second place to change, and this
+        holds what that call writes."""
+        for infix, cases in self.DERIVED_GRIDS:
+            with self.subTest(grid=infix):
+                self._assert_grid_renamed_once(infix, cases)
 
-    ``uvlo-reference-study/uvlo_bandgap_ref_pdk_r_1k.spice`` is the
-    PDK-resistor candidate with ``Rdet`` and ``Rfb`` moved from the 2k
-    high-sheet model to the 1k one the installed gf180mcuD build has, and
-    the study compares its grids with the 2k candidate's. A second edit to
-    the variant, a deck that carried more than the DUT include, or a 1k
-    startup request that was not its committed twin with the deck swapped
-    would make that comparison a comparison of two things. The byte
-    comparison above pins each file to what the generator writes today;
-    this reads the parity off the committed files, so it survives a
-    deliberate re-pin.
+    def _assert_grid_renamed_once(self, infix: str, cases: int) -> None:
+        """One sandbox run with the grid ``infix`` names renamed, held to
+        what ``test_a_grid_renamed_once_moves_its_decks_and_requests_together``
+        states for a grid of ``cases`` members."""
+        occurrences = []
+
+        def rename(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            occurrences.append(source.count(f'"{infix}"'))
+            script.write_text(
+                source.replace(f'"{infix}"', f'"{self.RENAMED_GRID}"', 1)
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, rename)
+        klt = tmp / self.DIRECTORY
+        # The infix is stated once, so the rename replaced the grid's own
+        # and no second typed copy of it stayed behind.
+        self.assertEqual(occurrences, [1])
+
+        committed = _tracked_startup_requests(infix)
+        self.assertEqual(len(committed), cases)
+        old, renamed = set(), set()
+        for path in committed:
+            case = path.name.removeprefix(_startup_prefix(infix)).removesuffix(".json")
+            old_deck = _grid_deck(f"body-startup-{case}.spice", infix)
+            new_deck = _grid_deck(f"body-startup-{case}.spice", self.RENAMED_GRID)
+            new_request = f"{_startup_prefix(self.RENAMED_GRID)}{case}.json"
+            old |= {old_deck, path.name}
+            renamed |= {new_deck, new_request}
+            with self.subTest(request=new_request):
+                # The renamed request runs the deck rendered under the new
+                # infix, and is the committed request with the deck swapped
+                # ...
+                request = _parse_request((klt / new_request).read_bytes())
+                self.assertEqual(request["netlist"], new_deck)
+                before = _parse_request(path.read_bytes())
+                self.assertEqual(before["netlist"], old_deck)
+                self.assertEqual({**request, "netlist": old_deck}, before)
+                # ... over the committed deck's own bytes.
+                self.assertEqual(
+                    (klt / new_deck).read_bytes(),
+                    (STARTUP_KLT / old_deck).read_bytes(),
+                )
+
+        # Exactly the files the generator commits, the one grid renamed:
+        # its old requests and decks are not written and the renamed ones
+        # are, and every other file -- the other grids, the trip requests
+        # and decks and the campaigns -- keeps its committed bytes.
+        written = self._written_with_renames(
+            tmp, old, renamed, f"the {infix} startup grid renamed"
+        )
+
+        # Every startup request of the run, the renamed grid's and the
+        # other three grids' alike, runs a deck that run wrote and is filed
+        # under that deck's name; the renamed grid carries its cases.
+        startup = [
+            pathlib.Path(rel).name
+            for rel in written
+            if pathlib.Path(rel).name.startswith(_startup_prefix(""))
+        ]
+        renamed_prefix = _startup_prefix(self.RENAMED_GRID)
+        self.assertEqual(
+            sum(name.startswith(renamed_prefix) for name in startup), cases
+        )
+        for name in startup:
+            with self.subTest(request=name):
+                deck = json.loads((klt / name).read_text())["netlist"]
+                self.assertIn(
+                    f"{self.DIRECTORY}/{deck}",
+                    written,
+                    f"{name} runs a deck {self.GENERATOR} did not render",
+                )
+                case = deck.removeprefix("body-").removesuffix(".spice")
+                self.assertEqual(name, f"request-{case}.json")
+
+
+class CandidateStartupGridParity:
+    """The parity a candidate's startup grid is held to, one definition for
+    the two candidate classes that read it off the committed files.
+
+    ``INFIX`` names the grid -- the infix its decks carry between
+    ``startup-`` and the stimulus -- and ``VARIANT`` and ``CONTROL`` the
+    candidate's DUT and its no-kick twin under ``STUDY``; ``KICK`` is the
+    instance the control does without. ``_dut_lines`` reads a DUT below its
+    header, and ``_over`` a deck as the deck it was written over with one
+    include swapped; the two ``test_*`` methods read a candidate's grid
+    through them, so a rule changed here moves for both candidates. What
+    the variant changes in its baseline, and the rest of what a study holds
+    its own files to, stay the class's own. A mixin, not a test case: it is
+    not a ``TestCase``, so it runs only through the classes that use it.
     """
 
     STUDY = STARTUP_KLT.parent
-    BASELINE = "uvlo_bandgap_ref_pdk_r.spice"
-    VARIANT = "uvlo_bandgap_ref_pdk_r_1k.spice"
-    CONTROL = "uvlo_bandgap_ref_pdk_r_1k_nokick.spice"
     KICK = "XMKICK"
-    RESIZED = ("XRdet", "XRfb")
-    BASELINE_FLAVOUR = "ppolyf_u_2k_6p0"
-    VARIANT_FLAVOUR = "ppolyf_u_1k_6p0"
-    TRIPS = (
-        ("body-bandgap-pdk-r-trip.spice", "body-bandgap-pdk-r-1k-trip.spice"),
-        (
-            "body-bandgap-pdk-r-trip-slow.spice",
-            "body-bandgap-pdk-r-1k-trip-slow.spice",
-        ),
-    )
 
     @classmethod
     def _dut_lines(cls, name: str) -> list[str]:
@@ -1836,18 +1945,12 @@ class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(unittest.TestCase):
         ]
         return lines[start:]
 
-    @classmethod
-    def _cards(cls, path: pathlib.Path) -> list[str]:
-        return [
-            line for line in path.read_text().splitlines() if line and not line.startswith("*")
-        ]
-
-    def _over_variant(self, baseline: str, twin: str, dut: str, base_dut: str) -> None:
+    def _over(self, baseline: str, twin: str, dut: str, base_dut: str) -> None:
         """``twin`` is ``baseline`` -- two deck names under ``STARTUP_KLT`` --
         with its DUT include of ``base_dut`` swapped for ``dut``, and every
         line it adds above the baseline is a comment."""
         include = f'.include "../{base_dut}"'
-        self.assertEqual(self._cards(STARTUP_KLT / baseline).count(include), 1, baseline)
+        self.assertEqual(_deck_cards(STARTUP_KLT / baseline).count(include), 1, baseline)
         base_lines = (STARTUP_KLT / baseline).read_text().splitlines()
         twin_lines = (STARTUP_KLT / twin).read_text().splitlines()
         self.assertEqual(
@@ -1864,6 +1967,82 @@ class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(unittest.TestCase):
             all(line.startswith("*") for line in added),
             f"{twin}: the lines it adds above {baseline} are not all comments",
         )
+
+    def test_the_negative_control_is_the_variant_without_the_kicker(self) -> None:
+        """The grid's control DUT is the variant with the ``XMKICK`` instance
+        (and its continuation) deleted, as the committed control's is the
+        committed candidate's."""
+        variant = self._dut_lines(self.VARIANT)
+        control = self._dut_lines(self.CONTROL)
+        (kick,) = [i for i, line in enumerate(variant) if line.startswith(self.KICK)]
+        self.assertTrue(variant[kick + 1].startswith("+"), "the kicker has no continuation")
+        self.assertEqual(control, variant[:kick] + variant[kick + 2 :])
+        self.assertFalse(any(line.startswith(self.KICK) for line in control))
+
+    def test_the_startup_grid_is_the_committed_grid_over_the_variant(self) -> None:
+        """Twelve startup requests over the candidate, one per committed
+        stimulus, each its twin parsed-equal but for ``netlist``, and each
+        netlist the twin's deck with the candidate's infix; each deck is the
+        twin's deck with the DUT include swapped -- the control's for the
+        control's nokick DUT -- and nothing else."""
+        twins = {path.name: path for path in _tracked_startup_requests(self.INFIX)}
+        self.assertEqual(len(twins), 12)
+        self.assertEqual(
+            sorted(twins),
+            sorted(_grid_twin(p.name, self.INFIX) for p in _tracked_startup_requests()),
+        )
+        for name, path in sorted(twins.items()):
+            committed_name = name.replace(_startup_prefix(self.INFIX), _startup_prefix(""))
+            committed = json.loads((STARTUP_KLT / committed_name).read_text())
+            netlist = _grid_deck(committed["netlist"], self.INFIX)
+            with self.subTest(request=name):
+                self.assertEqual(
+                    _parse_request(path.read_text()),
+                    _parse_request(json.dumps({**committed, "netlist": netlist})),
+                )
+            nokick = "nokick" in committed_name
+            self._over(
+                committed["netlist"],
+                netlist,
+                self.CONTROL if nokick else self.VARIANT,
+                "uvlo_bandgap_ref_nokick.spice" if nokick else "uvlo_bandgap_ref.spice",
+            )
+
+
+class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(
+    CandidateStartupGridParity, unittest.TestCase
+):
+    """The buildable-flavour re-measurement changes one thing, read off the
+    committed files (issue #1234).
+
+    ``uvlo-reference-study/uvlo_bandgap_ref_pdk_r_1k.spice`` is the
+    PDK-resistor candidate with ``Rdet`` and ``Rfb`` moved from the 2k
+    high-sheet model to the 1k one the installed gf180mcuD build has, and
+    the study compares its grids with the 2k candidate's. A second edit to
+    the variant, a deck that carried more than the DUT include, or a 1k
+    startup request that was not its committed twin with the deck swapped
+    would make that comparison a comparison of two things. The byte
+    comparison above pins each file to what the generator writes today;
+    this reads the parity off the committed files, so it survives a
+    deliberate re-pin. The kicker deletion and the startup grid are
+    ``CandidateStartupGridParity``'s; the two resistors and the trip decks
+    are its own.
+    """
+
+    INFIX = STARTUP_1K_INFIX
+    BASELINE = "uvlo_bandgap_ref_pdk_r.spice"
+    VARIANT = "uvlo_bandgap_ref_pdk_r_1k.spice"
+    CONTROL = "uvlo_bandgap_ref_pdk_r_1k_nokick.spice"
+    RESIZED = ("XRdet", "XRfb")
+    BASELINE_FLAVOUR = "ppolyf_u_2k_6p0"
+    VARIANT_FLAVOUR = "ppolyf_u_1k_6p0"
+    TRIPS = (
+        ("body-bandgap-pdk-r-trip.spice", "body-bandgap-pdk-r-1k-trip.spice"),
+        (
+            "body-bandgap-pdk-r-trip-slow.spice",
+            "body-bandgap-pdk-r-1k-trip-slow.spice",
+        ),
+    )
 
     def test_the_variant_differs_in_the_two_megaohm_resistors_alone(self) -> None:
         """Below their headers the variant is the baseline with exactly the
@@ -1898,61 +2077,18 @@ class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(unittest.TestCase):
                 )
                 self.assertIn(" r_width=1u", new)
 
-    def test_the_negative_control_is_the_variant_without_the_kicker(self) -> None:
-        """The 1k grid's control DUT is the 1k variant with the ``XMKICK``
-        instance (and its continuation) deleted, as the committed control's
-        is the committed candidate's."""
-        variant = self._dut_lines(self.VARIANT)
-        control = self._dut_lines(self.CONTROL)
-        (kick,) = [i for i, line in enumerate(variant) if line.startswith(self.KICK)]
-        self.assertTrue(variant[kick + 1].startswith("+"), "the kicker has no continuation")
-        self.assertEqual(control, variant[:kick] + variant[kick + 2 :])
-        self.assertFalse(any(line.startswith(self.KICK) for line in control))
-
     def test_the_trip_decks_are_the_candidates_decks_over_the_variant(self) -> None:
         """Both of the variant's trip decks are the PDK-resistor candidate's
         -- the graded 20 us one and the 200 us one -- with the DUT include
         swapped and nothing else."""
         for baseline, twin in self.TRIPS:
             with self.subTest(deck=twin):
-                self._over_variant(baseline, twin, self.VARIANT, self.BASELINE)
+                self._over(baseline, twin, self.VARIANT, self.BASELINE)
 
-    def test_the_startup_grid_is_the_committed_grid_over_the_variant(self) -> None:
-        """Twelve 1k startup requests, one per committed stimulus, each its
-        twin parsed-equal but for ``netlist``, and each netlist the twin's
-        deck with the candidate's infix; each deck is the twin's deck with
-        the DUT include swapped -- the control's for the control's nokick DUT
-        -- and nothing else."""
-        twins = {
-            path.name: path
-            for path in _tracked_startup_requests(STARTUP_1K_INFIX)
-        }
-        self.assertEqual(len(twins), 12)
-        self.assertEqual(
-            sorted(twins), sorted(map(_1k_twin, (p.name for p in _tracked_startup_requests())))
-        )
-        for name, path in sorted(twins.items()):
-            committed_name = name.replace(
-                _startup_prefix(STARTUP_1K_INFIX), _startup_prefix("")
-            )
-            committed = json.loads((STARTUP_KLT / committed_name).read_text())
-            netlist = committed["netlist"].replace(
-                "body-startup-", f"body-startup-{STARTUP_1K_INFIX}-"
-            )
-            with self.subTest(request=name):
-                self.assertEqual(
-                    _parse_request(path.read_text()),
-                    _parse_request(json.dumps({**committed, "netlist": netlist})),
-                )
-            nokick = "nokick" in committed_name
-            self._over_variant(
-                committed["netlist"],
-                netlist,
-                self.CONTROL if nokick else self.VARIANT,
-                "uvlo_bandgap_ref_nokick.spice" if nokick else "uvlo_bandgap_ref.spice",
-            )
 
-class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
+class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
+    CandidateStartupGridParity, unittest.TestCase
+):
     """The core-mirror sizing experiment changes one thing, read off the
     committed files (issue #1219).
 
@@ -1968,19 +2104,21 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
     candidate and 20 um the variant, and its requests are the variant's
     with that parameter as their axis. The byte comparison above pins each
     file to what the generator writes today; this reads the parity off the
-    committed files, so it survives a deliberate re-pin. The intermediate
-    mirror lengths' campaigns (issue #1317) are held the same way: each
-    length's trip body is the variant's over the parameterised DUT with the
-    length fixed by one card, and its campaign, trip request and control are
-    the variant's with the deck swapped.
+    committed files, so it survives a deliberate re-pin. The kicker
+    deletion and the startup grid are ``CandidateStartupGridParity``'s; the
+    five devices, the sweep DUT, the trip decks, the campaign and the
+    length axis are its own, as are the intermediate mirror lengths'
+    campaigns (issue #1317): each length's trip body is the variant's over
+    the parameterised DUT with the length fixed by one card, and its
+    campaign, trip request and control are the variant's with the deck
+    swapped.
     """
 
-    STUDY = STARTUP_KLT.parent
+    INFIX = STARTUP_BIGMIRROR_INFIX
     BASELINE = "uvlo_bandgap_ref_pdk_r_bigpair.spice"
     VARIANT = "uvlo_bandgap_ref_pdk_r_bigmirror.spice"
     CONTROL = "uvlo_bandgap_ref_pdk_r_bigmirror_nokick.spice"
     SWEEP_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"
-    KICK = "XMKICK"
     RESIZED = ("XMP1", "XMP2", "XMP3", "XMALP1", "XMALP2")
     BASELINE_TRIP_DECK = "body-bandgap-pdk-r-bigpair-trip.spice"
     TRIP_DECK = "body-bandgap-pdk-r-bigmirror-trip.spice"
@@ -1991,44 +2129,6 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
     # steps, and the row names the headroom request adds.
     LMOS = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
     RAILS = ("regulation_entry_v", "regulation_exit_v")
-
-    @classmethod
-    def _dut_lines(cls, name: str) -> list[str]:
-        # Below the header: from the commented ``.subckt`` card on.
-        lines = (cls.STUDY / name).read_text().splitlines()
-        (start,) = [
-            index for index, line in enumerate(lines) if line.startswith("*.subckt uvlo ")
-        ]
-        return lines[start:]
-
-    @classmethod
-    def _cards(cls, path: pathlib.Path) -> list[str]:
-        return [
-            line for line in path.read_text().splitlines() if line and not line.startswith("*")
-        ]
-
-    def _over(self, baseline: str, twin: str, dut: str, base_dut: str) -> None:
-        """``twin`` is ``baseline`` -- two deck names under ``STARTUP_KLT`` --
-        with its DUT include of ``base_dut`` swapped for ``dut``, and every
-        line it adds above the baseline is a comment."""
-        include = f'.include "../{base_dut}"'
-        self.assertEqual(self._cards(STARTUP_KLT / baseline).count(include), 1, baseline)
-        base_lines = (STARTUP_KLT / baseline).read_text().splitlines()
-        twin_lines = (STARTUP_KLT / twin).read_text().splitlines()
-        self.assertEqual(
-            twin_lines[-len(base_lines):],
-            [
-                f'.include "../{dut}"' if line == include else line
-                for line in base_lines
-            ],
-            twin,
-        )
-        added = twin_lines[: len(twin_lines) - len(base_lines)]
-        self.assertTrue(added, twin)
-        self.assertTrue(
-            all(line.startswith("*") for line in added),
-            f"{twin}: the lines it adds above {baseline} are not all comments",
-        )
 
     def test_the_variant_differs_in_the_five_resized_devices_alone(self) -> None:
         """Below their headers the variant is the enlarged-pair candidate
@@ -2062,17 +2162,6 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
         for name in ("XMP1", "XMP2", "XMP3", "XMALP1", "XMALP2"):
             self.assertIn(" L=20u W=5u ", devices[name])
 
-    def test_the_negative_control_is_the_variant_without_the_kicker(self) -> None:
-        """The variant's startup control runs the variant with the
-        ``XMKICK`` instance (and its continuation) deleted, as the committed
-        control's is the committed candidate's."""
-        variant = self._dut_lines(self.VARIANT)
-        control = self._dut_lines(self.CONTROL)
-        (kick,) = [i for i, line in enumerate(variant) if line.startswith(self.KICK)]
-        self.assertTrue(variant[kick + 1].startswith("+"), "the kicker has no continuation")
-        self.assertEqual(control, variant[:kick] + variant[kick + 2 :])
-        self.assertFalse(any(line.startswith(self.KICK) for line in control))
-
     def test_the_sweep_dut_is_the_variant_at_one_shared_length(self) -> None:
         """The sweep's DUT is the variant with its five resized devices'
         length made one parameter, defaulting to the variant's 20 um: read
@@ -2090,7 +2179,7 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
             [line.replace(parameter, " L=2u W=5u ") for line in sweep],
             self._dut_lines(self.BASELINE),
         )
-        cards = self._cards(self.STUDY / self.SWEEP_DUT)
+        cards = _deck_cards(self.STUDY / self.SWEEP_DUT)
         (declared,) = [card for card in cards if card.startswith(".param ")]
         self.assertEqual(declared, ".param lmos=20")
 
@@ -2111,10 +2200,10 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
         ):
             with self.subTest(deck=twin):
                 include = f'.include "../{base_dut}"'
-                cards = self._cards(STARTUP_KLT / baseline)
+                cards = _deck_cards(STARTUP_KLT / baseline)
                 self.assertEqual(cards.count(include), 1, baseline)
                 self.assertEqual(
-                    self._cards(STARTUP_KLT / twin),
+                    _deck_cards(STARTUP_KLT / twin),
                     [f'.include "../{dut}"' if card == include else card for card in cards],
                 )
 
@@ -2131,40 +2220,6 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
             json.loads((STARTUP_KLT / self.CAMPAIGN).read_text()),
             {**campaign, "netlist": self.TRIP_DECK},
         )
-
-    def test_the_startup_grid_is_the_committed_grid_over_the_variant(self) -> None:
-        """Twelve startup requests over the variant, one per committed
-        stimulus, each its twin parsed-equal but for ``netlist``, and each
-        netlist the twin's deck with the variant's infix; each deck is the
-        twin's deck with the DUT include swapped -- the control's for the
-        control's nokick DUT -- and nothing else."""
-        twins = {
-            path.name: path
-            for path in _tracked_startup_requests(STARTUP_BIGMIRROR_INFIX)
-        }
-        self.assertEqual(len(twins), 12)
-        self.assertEqual(
-            sorted(twins),
-            sorted(_grid_twin(p.name, STARTUP_BIGMIRROR_INFIX) for p in _tracked_startup_requests()),
-        )
-        for name, path in sorted(twins.items()):
-            committed_name = name.replace(
-                _startup_prefix(STARTUP_BIGMIRROR_INFIX), _startup_prefix("")
-            )
-            committed = json.loads((STARTUP_KLT / committed_name).read_text())
-            netlist = _grid_deck(committed["netlist"], STARTUP_BIGMIRROR_INFIX)
-            with self.subTest(request=name):
-                self.assertEqual(
-                    _parse_request(path.read_text()),
-                    _parse_request(json.dumps({**committed, "netlist": netlist})),
-                )
-            nokick = "nokick" in committed_name
-            self._over(
-                committed["netlist"],
-                netlist,
-                self.CONTROL if nokick else self.VARIANT,
-                "uvlo_bandgap_ref_nokick.spice" if nokick else "uvlo_bandgap_ref.spice",
-            )
 
     def test_the_sweep_is_the_variants_grid_with_the_length_axis(self) -> None:
         """Eleven sweep requests, the committed grid's graded members: each
@@ -2238,12 +2293,12 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
         route: a campaign carrying it would differ from the committed spec
         in more than ``netlist`` and would move the per-point seeds.
         """
-        variant_cards = self._cards(STARTUP_KLT / self.TRIP_DECK)
+        variant_cards = _deck_cards(STARTUP_KLT / self.TRIP_DECK)
         include = f'.include "../{self.VARIANT}"'
         (position,) = [i for i, card in enumerate(variant_cards) if card == include]
         (declared,) = [
             card
-            for card in self._cards(self.STUDY / self.SWEEP_DUT)
+            for card in _deck_cards(self.STUDY / self.SWEEP_DUT)
             if card.startswith(".param ")
         ]
         self.assertEqual(declared, ".param lmos=20", "the DUT's own default")
@@ -2252,7 +2307,7 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
         for length in LMOS_CAMPAIGN_LENGTHS:
             deck = f"body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice"
             with self.subTest(length=length):
-                cards = self._cards(STARTUP_KLT / deck)
+                cards = _deck_cards(STARTUP_KLT / deck)
                 self.assertEqual(
                     cards,
                     variant_cards[:position]
@@ -2284,8 +2339,6 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(unittest.TestCase):
                     ),
                     {**campaign, "netlist": deck},
                 )
-
-
 
 
 if __name__ == "__main__":
