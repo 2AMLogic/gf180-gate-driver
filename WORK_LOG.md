@@ -13,6 +13,14 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1340**: test(sim): rename a startup grid by its constant, not the script text
+- **PR #1339**: test(sim): discover UVLO study's generated bodies from the index
+- **PR #1335**: test(sim): discover campaign specs from the index in generator tests
+- **PR #1334**: test(sim): link the committed campaign in UVLO trip-budget fixture
+- **Issue #1330** (closed): Keep the startup grid rename test independent of generator comments
+- **Issue #1336** (closed): Remove the hand-maintained UVLO circuit-deck list from generator tests
+- **Issue #1331** (closed): Discover generated campaign specs from Git in the request-generator tests
+- **Issue #1332** (closed): Reuse the committed Monte Carlo file in UVLO trip-budget tests
 - **PR #1329**: test: discover all request-generator tests on Python 3.9
 - **PR #1328**: refactor(sim): derive each startup grid's decks and requests together
 - **Issue #1308** (closed): Extend the Python 3.9 floor CI step to the per-area request-generator modules
