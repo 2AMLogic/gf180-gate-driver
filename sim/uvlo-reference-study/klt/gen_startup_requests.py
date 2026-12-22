@@ -5,7 +5,7 @@ candidate. Deterministic.
 
     python3 sim/uvlo-reference-study/klt/gen_startup_requests.py
 
-Twenty-three requests: the twelve startup stimuli of the plan committed in
+Thirty-seven requests: the twelve startup stimuli of the plan committed in
 ../README.md ("Gate 3: startup path"), one request each:
 
 * five power-on ramp rates, 0 -> 6 V, from 200 us per edge down to the 1 ns

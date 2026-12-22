@@ -1571,9 +1571,8 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
         )
         self.assertEqual(rendered, sorted(name for name, _ in self.SUPPLIES))
         decks = sorted(
-            json.loads((tmp / rel).read_text())["netlist"]
-            for rel in _written_requests(tmp, self.DIRECTORY)
-            if pathlib.Path(rel).name.startswith("request-startup-")
+            json.loads((tmp / self.DIRECTORY / request.name).read_text())["netlist"]
+            for request in _tracked_startup_requests()
         )
         self.assertEqual(decks, rendered)
 
