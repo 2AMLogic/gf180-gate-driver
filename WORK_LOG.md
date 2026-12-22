@@ -13,6 +13,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1276**: refactor(sim): render UVLO study's variant decks from shared sources
+- **PR #1274**: docs: add the manifest-entry step to extraction promotion
+- **Issue #1273** (closed): Generate the UVLO study's copied trip and response decks
+- **Issue #1270** (closed): Promoting an extraction now trips the stored-evidence manifest gate
 - **PR #1268**: test: name UVLO request sets instead of counting them
 - **PR #1248**: feat(sim): measure a weak IN pull-down for the floating-pin default
 - **PR #1264**: fix: read UVLO trip budget windows from the pinned envelope
