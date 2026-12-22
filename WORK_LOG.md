@@ -13,6 +13,9 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-22
 
+- **PR #1313**: chore(loom): resync installed Loom to v0.20.164
+- **PR #1314**: feat(sim): measure the UVLO reference with its core mirror resized
+- **Issue #1219** (closed): Measure the UVLO reference's mismatch with its core current mirror resized
 - **PR #1165**: Bump Repo Skills 0.29.20 -> 0.29.29
 - **PR #1310**: refactor(sim): write the UVLO budget deck with the other bodies
 - **PR #1311**: docs: point request-generator references to the tests that own each check
