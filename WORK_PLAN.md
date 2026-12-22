@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T11:52:52Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T14:09:01Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -34,7 +34,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#1316**: Share one generator run for the UVLO reference-study load regressions
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -51,15 +51,13 @@ Issues currently being built (`loom:building`).
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
 - **#1317**: Measure the UVLO reference's mismatch at the mirror lengths between 2 um and 20 um
-- **#1318**: Share UVLO candidate startup-grid parity assertions
-- **#1319**: Share the GF180 mismatch coefficients used by both UVLO budget tools
+- **#1336**: Remove the hand-maintained UVLO circuit-deck list from generator tests
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#1321**: refactor: share the GF180 mismatch model across UVLO budget tools
-- **#1322**: test(sim): share the UVLO candidate startup-grid parity checks
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -75,6 +73,7 @@ Issues carrying `loom:curated`.
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core *(curated)*
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample *(curated)*
 - **#1317**: Measure the UVLO reference's mismatch at the mirror lengths between 2 um and 20 um *(curated)*
+- **#1330**: Keep the startup grid rename test independent of generator comments *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -94,12 +93,12 @@ _None._
 | Operator merge-risk holds | 2 |
 | Very important | 0 |
 | Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 7 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 6 |
 | Held, no other bucket | 3 |
-| PRs awaiting review | 2 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
-| Curated | 3 |
+| Curated | 4 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

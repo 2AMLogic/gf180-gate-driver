@@ -36,7 +36,6 @@ sys.path.insert(0, str(SIM))
 
 from gen_requests_testlib import (  # noqa: E402
     _WINDOW,
-    GENERATED_BODIES,
     LMOS_CAMPAIGN_LENGTHS,
     SCRIPT_INPUTS,
     STARTUP_1K_INFIX,
@@ -49,6 +48,7 @@ from gen_requests_testlib import (  # noqa: E402
     STARTUP_RAMP_REQUESTS,
     _all_twins,
     _deck_cards,
+    _generated_bodies,
     _grid_deck,
     _grid_twin,
     _install_above_entry_point,
@@ -1688,7 +1688,7 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             if name not in staged
         )
         pinned = {
-            *GENERATED_BODIES[self.GENERATOR],
+            *_generated_bodies(self.GENERATOR),
             *_tracked_requests()[self.DIRECTORY],
             *_tracked_campaigns()[self.DIRECTORY],
         }
