@@ -35,29 +35,31 @@ hooks/guard-destructive.sh
 hooks/guard-loom-workflow.sh
 hooks/guard-worktree-paths.sh
 #
-# WHY these 5 hook test suites are pinned (issue #282)
-# ---------------------------------------------------
-# Upstream's `defaults/hooks/tests/` sources each suite's hook under test from
-# `$REPO_ROOT/defaults/hooks/` — the correct layout for the Loom SOURCE repo,
-# which ships a defaults/ tree. This consumer repo does not, so those 5 suites
-# died at their setup `cp` and silently executed zero assertions (the other 11
-# suites already read `$REPO_ROOT/.loom/hooks/`). Issue #282 retargeted them to
-# `.loom/hooks/` and added an explicit `[[ ! -d defaults ]]` layout-pinning
-# assertion, mirroring the healthy-sibling pattern. Without this pin the next
-# `resync-installed.sh` would revert the suites to the defaults/-pathed
-# upstream text and they would fail at setup again.
+# WHY these 3 hook test suites are pinned (issues #282, #1374)
+# -----------------------------------------------------------
+# Each one tests a guard hook that is pinned above:
+#   test-guard-background-subagents.sh -> guard-background-subagents.sh
+#   test-guard-loom-workspace.sh       -> guard-loom-workflow.sh
+#   test-guard-worktree-paths.sh       -> guard-worktree-paths.sh
+# Loom's copies of these suites assert the behaviour of Loom's hooks, so they
+# fail against the forked hooks here. A suite stays pinned for as long as the
+# hook it tests does.
+#
+# HISTORY: issue #282 pinned five suites. Loom's copies then read the hook
+# under test from `$REPO_ROOT/defaults/hooks/`, a tree this consumer repo does
+# not have, so they died at their setup `cp` and ran zero assertions. Loom's
+# copies now read `.loom/hooks/` first and fall back to `defaults/`. Issue
+# #1374 therefore unpinned the two suites whose hooks are not pinned
+# (test-methodology-inject.sh and test-skill-router.sh); they are Loom's own
+# copies again and a resync keeps them in step with their hooks.
 #
 # SCOPE: same as the hook pins above — blocks resync overwrite and installer
 # deletion; does not survive a full reinstall.
 #
-# Remove these entries ONLY once rjwalters/loom ships a layout-aware fix
-# (defaults/-pathed suites that fall back to `.loom/` in consumer repos) and
-# this repo has resynced to it.
+# Remove an entry ONLY together with the pin on the hook it tests.
 hooks/tests/test-guard-background-subagents.sh
 hooks/tests/test-guard-loom-workspace.sh
 hooks/tests/test-guard-worktree-paths.sh
-hooks/tests/test-methodology-inject.sh
-hooks/tests/test-skill-router.sh
 #
 # Issue #617 adapts the real-checkout identity assertion for a consumer install.
 # Unpin once the upstream suite covers both source and consumer layouts.
