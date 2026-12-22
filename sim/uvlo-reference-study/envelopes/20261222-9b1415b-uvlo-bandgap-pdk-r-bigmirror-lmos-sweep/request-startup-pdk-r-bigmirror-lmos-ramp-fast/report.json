@@ -1,0 +1,6401 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/uvlo-reference-study/klt/body-startup-pdk-r-bigmirror-lmos-ramp-fast.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 150,
+  "passed": 150,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 150,
+    "sim__corner__passed_count": 150,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "7bf2fa76259e9358566ccd0ae5e6063c63a3b8b1d66c77e4ffa6c64765827754",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/uvlo-reference-study/klt/body-startup-pdk-r-bigmirror-lmos-ramp-fast.spice",
+        "scope": "repo",
+        "sha256": "7bf2fa76259e9358566ccd0ae5e6063c63a3b8b1d66c77e4ffa6c64765827754"
+      },
+      {
+        "path": "sim/uvlo-reference-study/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "path": "sim/uvlo-reference-study/uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice",
+        "scope": "repo",
+        "sha256": "4f3d259576c9bca7faa4e6c31f5800e3c7a2e715593ac99dd1e06d2a3f516bd1"
+      }
+    ],
+    "netlist_identity": "sha256:1a39864959f25510a87823620c8dd31326e64da2e1e427acf485d17e1b5cf269",
+    "remote": {
+      "capacity": "spot",
+      "fleet": [
+        {
+          "capacity": "spot",
+          "capacity_wait": {
+            "attempts": 1,
+            "requested_s": 600.0,
+            "source": "flag",
+            "waited_s": 24.693
+          },
+          "client_collected_at": "2026-12-22T06:55:48.728288Z",
+          "client_klt_version": "0.10.11.dev167+g4cfe12e830c5",
+          "client_launched_at": "2026-12-22T06:54:44.565324Z",
+          "client_status_terminal_at": "2026-12-22T06:55:47.997573Z",
+          "client_submitted_at": "2026-12-22T06:53:51.673919Z",
+          "concurrency": "1",
+          "elapsed_seconds": 52,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "m6i.4xlarge",
+          "job_id": "klt-sim-44992d0ca988",
+          "lifecycle": "spot",
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "resumed": false,
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.0",
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+          "runner_netlist_closure": [
+            {
+              "sha256": "4b56fbe89b7c6449e8ba0fbf89aee3ee514c4c50aafd2cb3e3e88eae169f9eff"
+            },
+            {
+              "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+            },
+            {
+              "sha256": "4f3d259576c9bca7faa4e6c31f5800e3c7a2e715593ac99dd1e06d2a3f516bd1"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "options.ngspice_init",
+              "corners.params"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment": {
+            "capture": "ok",
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "diagnostics": [],
+            "image_manifest": null,
+            "model_inputs": null,
+            "model_inputs_closure": null,
+            "ngspice_init": {
+              "lines": [
+                "set num_threads=1",
+                "set measureprec=10",
+                "set numdgt=10"
+              ],
+              "sha256": "sha256:7ee7416614313d927389a6ebb6273b8b1d15c79f1720238dd674fe2894c27eae",
+              "source": "request"
+            },
+            "omp_num_threads": null,
+            "pdk": {
+              "install": null,
+              "models_staged": false,
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_scope": "executed",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "store_layout": "flat",
+              "variant": "gf180mcuD"
+            },
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "simulator": {
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+              "binary_source": "PATH",
+              "requested_binary": "ngspice",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok"
+            },
+            "threads_per_worker": 1,
+            "engine_build_comparison": {
+              "status": "mismatch",
+              "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+              "digest": "mismatch"
+            }
+          },
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        {
+          "capacity": "spot",
+          "capacity_wait": {
+            "attempts": 1,
+            "requested_s": 600.0,
+            "source": "flag",
+            "waited_s": 17.727
+          },
+          "client_collected_at": "2026-12-22T06:55:42.256635Z",
+          "client_klt_version": "0.10.11.dev167+g4cfe12e830c5",
+          "client_launched_at": "2026-12-22T06:54:37.922669Z",
+          "client_status_terminal_at": "2026-12-22T06:55:41.473425Z",
+          "client_submitted_at": "2026-12-22T06:53:51.674743Z",
+          "concurrency": "1",
+          "elapsed_seconds": 52,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "m6i.4xlarge",
+          "job_id": "klt-sim-539efeea5bc0",
+          "lifecycle": "spot",
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "resumed": false,
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.0",
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+          "runner_netlist_closure": [
+            {
+              "sha256": "4b56fbe89b7c6449e8ba0fbf89aee3ee514c4c50aafd2cb3e3e88eae169f9eff"
+            },
+            {
+              "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+            },
+            {
+              "sha256": "4f3d259576c9bca7faa4e6c31f5800e3c7a2e715593ac99dd1e06d2a3f516bd1"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "options.ngspice_init",
+              "corners.params"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment": {
+            "capture": "ok",
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "diagnostics": [],
+            "image_manifest": null,
+            "model_inputs": null,
+            "model_inputs_closure": null,
+            "ngspice_init": {
+              "lines": [
+                "set num_threads=1",
+                "set measureprec=10",
+                "set numdgt=10"
+              ],
+              "sha256": "sha256:7ee7416614313d927389a6ebb6273b8b1d15c79f1720238dd674fe2894c27eae",
+              "source": "request"
+            },
+            "omp_num_threads": null,
+            "pdk": {
+              "install": null,
+              "models_staged": false,
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_scope": "executed",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "store_layout": "flat",
+              "variant": "gf180mcuD"
+            },
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "simulator": {
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+              "binary_source": "PATH",
+              "requested_binary": "ngspice",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok"
+            },
+            "threads_per_worker": 1,
+            "engine_build_comparison": {
+              "status": "mismatch",
+              "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+              "digest": "mismatch"
+            }
+          },
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        },
+        {
+          "capacity": "spot",
+          "capacity_wait": {
+            "attempts": 1,
+            "requested_s": 600.0,
+            "source": "flag",
+            "waited_s": 24.208
+          },
+          "client_collected_at": "2026-12-22T06:55:48.742862Z",
+          "client_klt_version": "0.10.11.dev167+g4cfe12e830c5",
+          "client_launched_at": "2026-12-22T06:54:44.522376Z",
+          "client_status_terminal_at": "2026-12-22T06:55:48.006095Z",
+          "client_submitted_at": "2026-12-22T06:53:51.675553Z",
+          "concurrency": "1",
+          "elapsed_seconds": 51,
+          "exit_code": "0",
+          "image_profile": "sim",
+          "instance_type": "m6i.4xlarge",
+          "job_id": "klt-sim-b8701aef2445",
+          "lifecycle": "spot",
+          "netlist_closure_verified_by": "worker",
+          "physical_cores": "8",
+          "provider": "aws-batch-fleet",
+          "region": "us-east-1",
+          "resumed": false,
+          "runner_compatibility": "match",
+          "runner_corner_section_libs": null,
+          "runner_klt_version": "0.10.0",
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+          "runner_netlist_closure": [
+            {
+              "sha256": "4b56fbe89b7c6449e8ba0fbf89aee3ee514c4c50aafd2cb3e3e88eae169f9eff"
+            },
+            {
+              "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+            },
+            {
+              "sha256": "4f3d259576c9bca7faa4e6c31f5800e3c7a2e715593ac99dd1e06d2a3f516bd1"
+            }
+          ],
+          "runner_osdi_preload": null,
+          "runner_request_features": {
+            "missing": [],
+            "required": [
+              "options.ngspice_init",
+              "corners.params"
+            ],
+            "status": "supported"
+          },
+          "spot": true,
+          "state": "done",
+          "worker_environment": {
+            "capture": "ok",
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "diagnostics": [],
+            "image_manifest": null,
+            "model_inputs": null,
+            "model_inputs_closure": null,
+            "ngspice_init": {
+              "lines": [
+                "set num_threads=1",
+                "set measureprec=10",
+                "set numdgt=10"
+              ],
+              "sha256": "sha256:7ee7416614313d927389a6ebb6273b8b1d15c79f1720238dd674fe2894c27eae",
+              "source": "request"
+            },
+            "omp_num_threads": null,
+            "pdk": {
+              "install": null,
+              "models_staged": false,
+              "root": "/opt/pdk",
+              "stamp_scheme": "sources-sha256",
+              "stamp_scope": "executed",
+              "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+              "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+              "store_layout": "flat",
+              "variant": "gf180mcuD"
+            },
+            "pdk_stamp_comparison": {
+              "status": "match"
+            },
+            "simulator": {
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+              "binary_source": "PATH",
+              "requested_binary": "ngspice",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok"
+            },
+            "threads_per_worker": 1,
+            "engine_build_comparison": {
+              "status": "mismatch",
+              "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+              "digest": "mismatch"
+            }
+          },
+          "models_lib_comparison": {
+            "status": "match"
+          }
+        }
+      ],
+      "image_profile": "sim",
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "check": "warn",
+        "effective_hosts": 3,
+        "exceeds_ceiling": true,
+        "image_profile": "sim",
+        "job_bound_s": 150120.0,
+        "job_unit_count": 50,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "max_units_per_job": 1,
+        "overhead_s": 120.0,
+        "per_unit_timeout_s": 3000,
+        "recommended_hosts": 150,
+        "split": true,
+        "unit_count": 150,
+        "warning": "batch job bound 150120s (options.timeout_s 3000s x 50 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and every unit is reported batch_job_timeout. Set request.remote.hosts to at least 150 to run one job per shard of at most 1 units, each within the ceiling"
+      },
+      "run": {
+        "declared_hosts": 1,
+        "rounds": 1,
+        "observed_rounds": 1,
+        "history_coverage": "from_start",
+        "observed_launched_jobs": 3,
+        "first_launch": "2026-12-22T06:54:37.922329+00:00",
+        "last_terminal": "2026-12-22T06:55:48.006095+00:00",
+        "completed_units": 150,
+        "total_units": 150,
+        "complete": true
+      },
+      "job_ids": [
+        "klt-sim-44992d0ca988",
+        "klt-sim-539efeea5bc0",
+        "klt-sim-b8701aef2445"
+      ],
+      "runner_compatibility": "match"
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "resume": {
+      "resumed_corners": 150,
+      "checkpoint_path": {
+        "path": "sim/uvlo-reference-study/envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-lmos-sweep/request-startup-pdk-r-bigmirror-lmos-ramp-fast/checkpoint.json",
+        "scope": "repo"
+      },
+      "checkpoint_retained": false
+    }
+  },
+  "coverage": {
+    "corners_simulated": 150,
+    "measurements_declared": 2,
+    "measurements_with_limits": 2,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"tt/novdd/-40C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[0,\"tt/novdd/-40C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[1,\"tt/novdd/-40C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[1,\"tt/novdd/-40C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[10,\"tt/novdd/27C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[10,\"tt/novdd/27C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[100,\"fs/novdd/27C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[100,\"fs/novdd/27C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[101,\"fs/novdd/27C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[101,\"fs/novdd/27C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[102,\"fs/novdd/27C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[102,\"fs/novdd/27C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[103,\"fs/novdd/27C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[103,\"fs/novdd/27C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[104,\"fs/novdd/27C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[104,\"fs/novdd/27C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[105,\"fs/novdd/27C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[105,\"fs/novdd/27C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[106,\"fs/novdd/27C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[106,\"fs/novdd/27C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[107,\"fs/novdd/27C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[107,\"fs/novdd/27C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[108,\"fs/novdd/27C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[108,\"fs/novdd/27C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[109,\"fs/novdd/27C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[109,\"fs/novdd/27C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[11,\"tt/novdd/27C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[11,\"tt/novdd/27C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[110,\"fs/novdd/125C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[110,\"fs/novdd/125C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[111,\"fs/novdd/125C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[111,\"fs/novdd/125C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[112,\"fs/novdd/125C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[112,\"fs/novdd/125C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[113,\"fs/novdd/125C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[113,\"fs/novdd/125C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[114,\"fs/novdd/125C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[114,\"fs/novdd/125C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[115,\"fs/novdd/125C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[115,\"fs/novdd/125C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[116,\"fs/novdd/125C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[116,\"fs/novdd/125C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[117,\"fs/novdd/125C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[117,\"fs/novdd/125C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[118,\"fs/novdd/125C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[118,\"fs/novdd/125C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[119,\"fs/novdd/125C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[119,\"fs/novdd/125C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[12,\"tt/novdd/27C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[12,\"tt/novdd/27C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[120,\"sf/novdd/-40C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[120,\"sf/novdd/-40C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[121,\"sf/novdd/-40C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[121,\"sf/novdd/-40C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[122,\"sf/novdd/-40C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[122,\"sf/novdd/-40C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[123,\"sf/novdd/-40C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[123,\"sf/novdd/-40C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[124,\"sf/novdd/-40C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[124,\"sf/novdd/-40C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[125,\"sf/novdd/-40C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[125,\"sf/novdd/-40C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[126,\"sf/novdd/-40C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[126,\"sf/novdd/-40C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[127,\"sf/novdd/-40C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[127,\"sf/novdd/-40C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[128,\"sf/novdd/-40C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[128,\"sf/novdd/-40C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[129,\"sf/novdd/-40C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[129,\"sf/novdd/-40C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[13,\"tt/novdd/27C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[13,\"tt/novdd/27C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[130,\"sf/novdd/27C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[130,\"sf/novdd/27C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[131,\"sf/novdd/27C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[131,\"sf/novdd/27C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[132,\"sf/novdd/27C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[132,\"sf/novdd/27C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[133,\"sf/novdd/27C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[133,\"sf/novdd/27C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[134,\"sf/novdd/27C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[134,\"sf/novdd/27C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[135,\"sf/novdd/27C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[135,\"sf/novdd/27C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[136,\"sf/novdd/27C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[136,\"sf/novdd/27C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[137,\"sf/novdd/27C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[137,\"sf/novdd/27C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[138,\"sf/novdd/27C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[138,\"sf/novdd/27C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[139,\"sf/novdd/27C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[139,\"sf/novdd/27C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[14,\"tt/novdd/27C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[14,\"tt/novdd/27C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[140,\"sf/novdd/125C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[140,\"sf/novdd/125C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[141,\"sf/novdd/125C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[141,\"sf/novdd/125C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[142,\"sf/novdd/125C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[142,\"sf/novdd/125C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[143,\"sf/novdd/125C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[143,\"sf/novdd/125C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[144,\"sf/novdd/125C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[144,\"sf/novdd/125C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[145,\"sf/novdd/125C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[145,\"sf/novdd/125C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[146,\"sf/novdd/125C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[146,\"sf/novdd/125C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[147,\"sf/novdd/125C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[147,\"sf/novdd/125C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[148,\"sf/novdd/125C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[148,\"sf/novdd/125C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[149,\"sf/novdd/125C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[149,\"sf/novdd/125C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[15,\"tt/novdd/27C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[15,\"tt/novdd/27C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[16,\"tt/novdd/27C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[16,\"tt/novdd/27C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[17,\"tt/novdd/27C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[17,\"tt/novdd/27C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[18,\"tt/novdd/27C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[18,\"tt/novdd/27C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[19,\"tt/novdd/27C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[19,\"tt/novdd/27C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[2,\"tt/novdd/-40C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[2,\"tt/novdd/-40C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[20,\"tt/novdd/125C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[20,\"tt/novdd/125C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[21,\"tt/novdd/125C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[21,\"tt/novdd/125C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[22,\"tt/novdd/125C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[22,\"tt/novdd/125C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[23,\"tt/novdd/125C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[23,\"tt/novdd/125C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[24,\"tt/novdd/125C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[24,\"tt/novdd/125C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[25,\"tt/novdd/125C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[25,\"tt/novdd/125C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[26,\"tt/novdd/125C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[26,\"tt/novdd/125C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[27,\"tt/novdd/125C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[27,\"tt/novdd/125C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[28,\"tt/novdd/125C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[28,\"tt/novdd/125C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[29,\"tt/novdd/125C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[29,\"tt/novdd/125C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[3,\"tt/novdd/-40C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[3,\"tt/novdd/-40C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[30,\"ff/novdd/-40C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[30,\"ff/novdd/-40C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[31,\"ff/novdd/-40C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[31,\"ff/novdd/-40C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[32,\"ff/novdd/-40C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[32,\"ff/novdd/-40C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[33,\"ff/novdd/-40C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[33,\"ff/novdd/-40C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[34,\"ff/novdd/-40C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[34,\"ff/novdd/-40C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[35,\"ff/novdd/-40C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[35,\"ff/novdd/-40C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[36,\"ff/novdd/-40C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[36,\"ff/novdd/-40C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[37,\"ff/novdd/-40C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[37,\"ff/novdd/-40C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[38,\"ff/novdd/-40C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[38,\"ff/novdd/-40C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[39,\"ff/novdd/-40C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[39,\"ff/novdd/-40C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[4,\"tt/novdd/-40C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[4,\"tt/novdd/-40C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[40,\"ff/novdd/27C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[40,\"ff/novdd/27C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[41,\"ff/novdd/27C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[41,\"ff/novdd/27C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[42,\"ff/novdd/27C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[42,\"ff/novdd/27C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[43,\"ff/novdd/27C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[43,\"ff/novdd/27C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[44,\"ff/novdd/27C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[44,\"ff/novdd/27C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[45,\"ff/novdd/27C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[45,\"ff/novdd/27C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[46,\"ff/novdd/27C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[46,\"ff/novdd/27C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[47,\"ff/novdd/27C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[47,\"ff/novdd/27C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[48,\"ff/novdd/27C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[48,\"ff/novdd/27C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[49,\"ff/novdd/27C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[49,\"ff/novdd/27C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[5,\"tt/novdd/-40C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[5,\"tt/novdd/-40C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[50,\"ff/novdd/125C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[50,\"ff/novdd/125C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[51,\"ff/novdd/125C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[51,\"ff/novdd/125C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[52,\"ff/novdd/125C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[52,\"ff/novdd/125C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[53,\"ff/novdd/125C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[53,\"ff/novdd/125C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[54,\"ff/novdd/125C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[54,\"ff/novdd/125C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[55,\"ff/novdd/125C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[55,\"ff/novdd/125C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[56,\"ff/novdd/125C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[56,\"ff/novdd/125C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[57,\"ff/novdd/125C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[57,\"ff/novdd/125C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[58,\"ff/novdd/125C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[58,\"ff/novdd/125C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[59,\"ff/novdd/125C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[59,\"ff/novdd/125C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[6,\"tt/novdd/-40C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[6,\"tt/novdd/-40C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[60,\"ss/novdd/-40C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[60,\"ss/novdd/-40C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[61,\"ss/novdd/-40C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[61,\"ss/novdd/-40C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[62,\"ss/novdd/-40C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[62,\"ss/novdd/-40C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[63,\"ss/novdd/-40C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[63,\"ss/novdd/-40C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[64,\"ss/novdd/-40C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[64,\"ss/novdd/-40C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[65,\"ss/novdd/-40C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[65,\"ss/novdd/-40C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[66,\"ss/novdd/-40C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[66,\"ss/novdd/-40C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[67,\"ss/novdd/-40C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[67,\"ss/novdd/-40C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[68,\"ss/novdd/-40C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[68,\"ss/novdd/-40C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[69,\"ss/novdd/-40C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[69,\"ss/novdd/-40C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[7,\"tt/novdd/-40C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[7,\"tt/novdd/-40C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[70,\"ss/novdd/27C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[70,\"ss/novdd/27C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[71,\"ss/novdd/27C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[71,\"ss/novdd/27C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[72,\"ss/novdd/27C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[72,\"ss/novdd/27C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[73,\"ss/novdd/27C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[73,\"ss/novdd/27C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[74,\"ss/novdd/27C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[74,\"ss/novdd/27C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[75,\"ss/novdd/27C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[75,\"ss/novdd/27C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[76,\"ss/novdd/27C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[76,\"ss/novdd/27C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[77,\"ss/novdd/27C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[77,\"ss/novdd/27C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[78,\"ss/novdd/27C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[78,\"ss/novdd/27C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[79,\"ss/novdd/27C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[79,\"ss/novdd/27C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[8,\"tt/novdd/-40C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[8,\"tt/novdd/-40C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[80,\"ss/novdd/125C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[80,\"ss/novdd/125C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[81,\"ss/novdd/125C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[81,\"ss/novdd/125C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[82,\"ss/novdd/125C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[82,\"ss/novdd/125C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[83,\"ss/novdd/125C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[83,\"ss/novdd/125C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[84,\"ss/novdd/125C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[84,\"ss/novdd/125C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[85,\"ss/novdd/125C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[85,\"ss/novdd/125C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[86,\"ss/novdd/125C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[86,\"ss/novdd/125C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[87,\"ss/novdd/125C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[87,\"ss/novdd/125C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[88,\"ss/novdd/125C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[88,\"ss/novdd/125C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[89,\"ss/novdd/125C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[89,\"ss/novdd/125C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[9,\"tt/novdd/-40C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[9,\"tt/novdd/-40C/params:lmos=20\",\"nvref_settled\",\"min\"]",
+      "limit:[90,\"fs/novdd/-40C/params:lmos=2\",\"lockout_settled\",\"max\"]",
+      "limit:[90,\"fs/novdd/-40C/params:lmos=2\",\"nvref_settled\",\"min\"]",
+      "limit:[91,\"fs/novdd/-40C/params:lmos=4\",\"lockout_settled\",\"max\"]",
+      "limit:[91,\"fs/novdd/-40C/params:lmos=4\",\"nvref_settled\",\"min\"]",
+      "limit:[92,\"fs/novdd/-40C/params:lmos=6\",\"lockout_settled\",\"max\"]",
+      "limit:[92,\"fs/novdd/-40C/params:lmos=6\",\"nvref_settled\",\"min\"]",
+      "limit:[93,\"fs/novdd/-40C/params:lmos=8\",\"lockout_settled\",\"max\"]",
+      "limit:[93,\"fs/novdd/-40C/params:lmos=8\",\"nvref_settled\",\"min\"]",
+      "limit:[94,\"fs/novdd/-40C/params:lmos=10\",\"lockout_settled\",\"max\"]",
+      "limit:[94,\"fs/novdd/-40C/params:lmos=10\",\"nvref_settled\",\"min\"]",
+      "limit:[95,\"fs/novdd/-40C/params:lmos=12\",\"lockout_settled\",\"max\"]",
+      "limit:[95,\"fs/novdd/-40C/params:lmos=12\",\"nvref_settled\",\"min\"]",
+      "limit:[96,\"fs/novdd/-40C/params:lmos=14\",\"lockout_settled\",\"max\"]",
+      "limit:[96,\"fs/novdd/-40C/params:lmos=14\",\"nvref_settled\",\"min\"]",
+      "limit:[97,\"fs/novdd/-40C/params:lmos=16\",\"lockout_settled\",\"max\"]",
+      "limit:[97,\"fs/novdd/-40C/params:lmos=16\",\"nvref_settled\",\"min\"]",
+      "limit:[98,\"fs/novdd/-40C/params:lmos=18\",\"lockout_settled\",\"max\"]",
+      "limit:[98,\"fs/novdd/-40C/params:lmos=18\",\"nvref_settled\",\"min\"]",
+      "limit:[99,\"fs/novdd/-40C/params:lmos=20\",\"lockout_settled\",\"max\"]",
+      "limit:[99,\"fs/novdd/-40C/params:lmos=20\",\"nvref_settled\",\"min\"]"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev167+g4cfe12e830c5",
+    "klt_git_commit": "4cfe12e830c570c17c35c632891122477fd91ecf",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@4cfe12e830c570c17c35c632891122477fd91ecf",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:56Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:7bf2fa76259e9358566ccd0ae5e6063c63a3b8b1d66c77e4ffa6c64765827754",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "nvref_settled",
+      "unit": "V",
+      "limits": {
+        "min": 1.1
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "sf/novdd/-40C/params:lmos=20",
+        "value": 1.214127378,
+        "margin": 0.11412737799999984
+      },
+      "min": {
+        "corner_id": "sf/novdd/-40C/params:lmos=20",
+        "value": 1.214127378
+      },
+      "max": {
+        "corner_id": "ss/novdd/125C/params:lmos=2",
+        "value": 1.2347052346
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "lockout_settled",
+      "unit": "V",
+      "limits": {
+        "max": 1.5
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:lmos=2",
+        "value": 3.6280513641e-08,
+        "margin": 1.4999999637194863
+      },
+      "min": {
+        "corner_id": "fs/novdd/-40C/params:lmos=18",
+        "value": 2.1234686342e-09
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:lmos=2",
+        "value": 3.6280513641e-08
+      },
+      "spec_row": "uvlo"
+    }
+  ],
+  "corners": [
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1196155190999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2196155191
+        },
+        {
+          "margin": 1.499999997688562,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.3114380088e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "tt",
+      "runtime_s": 5.878,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11864467179999982,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2186446718
+        },
+        {
+          "margin": 1.4999999976964673,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.3035327221e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "tt",
+      "runtime_s": 5.825,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11789567609999985,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2178956761
+        },
+        {
+          "margin": 1.4999999977008995,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.2991004518e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "tt",
+      "runtime_s": 5.825,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11728317339999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2172831734
+        },
+        {
+          "margin": 1.4999999977050722,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.2949279103e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "tt",
+      "runtime_s": 5.826,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11676284289999983,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2167628429
+        },
+        {
+          "margin": 1.4999999977064793,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.2935207518e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "tt",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11630887429999981,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2163088743
+        },
+        {
+          "margin": 1.4999999976997334,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.3002666922e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "tt",
+      "runtime_s": 5.826,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11590482019999993,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2159048202
+        },
+        {
+          "margin": 1.499999997700034,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.2999660582e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "tt",
+      "runtime_s": 5.826,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11553948169999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2155394817
+        },
+        {
+          "margin": 1.4999999976982827,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.3017172149e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "tt",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11520514139999993,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2152051414
+        },
+        {
+          "margin": 1.4999999976974852,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.302514807e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "tt",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/-40C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11489590909999992,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2148959091
+        },
+        {
+          "margin": 1.4999999977062457,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.2937544073e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "tt",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12495227079999993,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2249522708
+        },
+        {
+          "margin": 1.49999999695566,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.0443399842e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "tt",
+      "runtime_s": 5.876,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12369010229999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2236901023
+        },
+        {
+          "margin": 1.4999999969600288,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.0399711227e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "tt",
+      "runtime_s": 5.725,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12277054929999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2227705493
+        },
+        {
+          "margin": 1.499999996958159,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.0418409125e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "tt",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12205003349999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2220500335
+        },
+        {
+          "margin": 1.499999996959567,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.0404330496e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "tt",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12145750169999991,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2214575017
+        },
+        {
+          "margin": 1.4999999969611617,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.0388382669e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "tt",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1209524998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2209524998
+        },
+        {
+          "margin": 1.4999999969629865,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.0370135489e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "tt",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12051034379999992,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2205103438
+        },
+        {
+          "margin": 1.4999999969630065,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.0369935334e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "tt",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12011474359999985,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2201147436
+        },
+        {
+          "margin": 1.4999999969630027,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.0369972351e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "tt",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11975462689999983,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2197546269
+        },
+        {
+          "margin": 1.4999999969630131,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.036986882e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "tt",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/27C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11942204150000002,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2194220415
+        },
+        {
+          "margin": 1.4999999969630105,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.0369896272e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "tt",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12784548159999987,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2278454816
+        },
+        {
+          "margin": 1.4999999928564425,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435574513e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "tt",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12622101259999985,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2262210126
+        },
+        {
+          "margin": 1.499999992856429,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435709806e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "tt",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12515048659999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2251504866
+        },
+        {
+          "margin": 1.4999999928564292,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435708427e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "tt",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12437614109999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2243761411
+        },
+        {
+          "margin": 1.4999999928564296,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435705037e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "tt",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12377157049999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2237715705
+        },
+        {
+          "margin": 1.4999999928564298,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435702536e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "tt",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12326953029999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2232695303
+        },
+        {
+          "margin": 1.4999999928564303,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435698159e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "tt",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12283148089999996,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2228314809
+        },
+        {
+          "margin": 1.4999999928564303,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435697992e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "tt",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12243428540000001,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2224342854
+        },
+        {
+          "margin": 1.4999999928564303,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435697066e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "tt",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12206318439999997,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2220631844
+        },
+        {
+          "margin": 1.4999999928564305,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435695925e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "tt",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "tt/novdd/125C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12170861749999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2217086175
+        },
+        {
+          "margin": 1.4999999928564307,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 7.1435692563e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "tt",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11900905859999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2190090586
+        },
+        {
+          "margin": 1.4999999978751413,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1248586527e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11796929349999985,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2179692935
+        },
+        {
+          "margin": 1.4999999978672365,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1327635755e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "ff",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1171847197,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2171847197
+        },
+        {
+          "margin": 1.499999997866867,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1331330017e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "ff",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11655220970000002,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2165522097
+        },
+        {
+          "margin": 1.4999999978681395,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1318603597e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11602014729999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2160201473
+        },
+        {
+          "margin": 1.499999997869625,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.130375018e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11555902359999992,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2155590236
+        },
+        {
+          "margin": 1.4999999978711158,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1288842367e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "ff",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11515063079999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2151506308
+        },
+        {
+          "margin": 1.4999999978715062,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1284937673e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11478278099999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.214782781
+        },
+        {
+          "margin": 1.4999999978745469,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1254530548e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11444694899999996,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.214446949
+        },
+        {
+          "margin": 1.4999999978750111,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1249888364e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "ff",
+      "runtime_s": 5.673,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/-40C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11413690399999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.214136904
+        },
+        {
+          "margin": 1.4999999978764442,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1235556831e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12376795809999996,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2237679581
+        },
+        {
+          "margin": 1.4999999971790887,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.8209112099e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "ff",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12242916729999997,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2224291673
+        },
+        {
+          "margin": 1.4999999971840834,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.8159166894e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1214830726999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2214830727
+        },
+        {
+          "margin": 1.4999999971898164,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.8101837251e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12075586679999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2207558668
+        },
+        {
+          "margin": 1.499999997189779,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.810220995e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "ff",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12016485579999991,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2201648558
+        },
+        {
+          "margin": 1.4999999971898168,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.8101832102e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "ff",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11966504749999984,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2196650475
+        },
+        {
+          "margin": 1.499999997189804,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.8101960286e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "ff",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11922919349999983,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2192291935
+        },
+        {
+          "margin": 1.499999997189807,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.8101929967e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11883999109999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2188399911
+        },
+        {
+          "margin": 1.4999999971897844,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.810215661e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "ff",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11848553740000001,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2184855374
+        },
+        {
+          "margin": 1.499999997189807,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.8101930134e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "ff",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/27C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1181575628,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2181575628
+        },
+        {
+          "margin": 1.499999997189813,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.8101869508e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "ff",
+      "runtime_s": 5.722,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12592816529999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2259281653
+        },
+        {
+          "margin": 1.4999999637194863,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.6280513641e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "ff",
+      "runtime_s": 5.827,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12423814049999993,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2242381405
+        },
+        {
+          "margin": 1.499999963719496,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.6280503897e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "ff",
+      "runtime_s": 5.826,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12318526879999991,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2231852688
+        },
+        {
+          "margin": 1.4999999637195018,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.6280498161e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "ff",
+      "runtime_s": 5.826,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1224472124,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2224472124
+        },
+        {
+          "margin": 1.4999999637195054,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.6280494568e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "ff",
+      "runtime_s": 5.825,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12187887539999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2218788754
+        },
+        {
+          "margin": 1.4999999637195085,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.628049149e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "ff",
+      "runtime_s": 5.825,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12140707009999985,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2214070701
+        },
+        {
+          "margin": 1.4999999637195107,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.62804893e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "ff",
+      "runtime_s": 5.826,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12099171409999987,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2209917141
+        },
+        {
+          "margin": 1.4999999637195127,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.6280487305e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "ff",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12060929399999987,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.220609294
+        },
+        {
+          "margin": 1.4999999637195145,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.628048552e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "ff",
+      "runtime_s": 5.828,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12024550999999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.22024551
+        },
+        {
+          "margin": 1.4999999637195163,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.6280483771e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "ff",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ff/novdd/125C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11989140239999996,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2198914024
+        },
+        {
+          "margin": 1.4999999637195178,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.6280482156e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "ff",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1228902074,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2228902074
+        },
+        {
+          "margin": 1.4999999974380813,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5619186904e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "ss",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12197705079999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2219770508
+        },
+        {
+          "margin": 1.499999997428389,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5716109405e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "ss",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12125948759999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2212594876
+        },
+        {
+          "margin": 1.4999999974386926,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5613074558e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "ss",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12066515659999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2206651566
+        },
+        {
+          "margin": 1.4999999974389524,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5610475878e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "ss",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1201557553999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2201557554
+        },
+        {
+          "margin": 1.4999999974358342,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5641658722e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "ss",
+      "runtime_s": 5.776,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11970842939999993,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2197084294
+        },
+        {
+          "margin": 1.4999999974346698,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5653302393e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "ss",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11930824589999989,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2193082459
+        },
+        {
+          "margin": 1.4999999974316607,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5683392832e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "ss",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1189450205,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2189450205
+        },
+        {
+          "margin": 1.4999999974357336,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5642664135e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "ss",
+      "runtime_s": 5.725,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11861153089999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2186115309
+        },
+        {
+          "margin": 1.4999999974356646,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5643353762e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "ss",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/-40C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11830239509999996,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2183023951
+        },
+        {
+          "margin": 1.4999999974320677,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.567932309e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "ss",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12969620669999982,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2296962067
+        },
+        {
+          "margin": 1.4999999965681914,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.4318086412e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "ss",
+      "runtime_s": 5.777,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12850659509999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2285065951
+        },
+        {
+          "margin": 1.4999999965687398,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.431260217e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "ss",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12761718889999996,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2276171889
+        },
+        {
+          "margin": 1.4999999965689546,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.431045339e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "ss",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12690835069999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2269083507
+        },
+        {
+          "margin": 1.499999996568783,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.431216978e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "ss",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12631848289999992,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2263184829
+        },
+        {
+          "margin": 1.49999999656943,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.4305700166e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "ss",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1258117378999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2258117379
+        },
+        {
+          "margin": 1.4999999965704878,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.4295122998e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "ss",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1253653308,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2253653308
+        },
+        {
+          "margin": 1.4999999965695239,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.4304760649e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "ss",
+      "runtime_s": 5.823,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12496452289999982,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2249645229
+        },
+        {
+          "margin": 1.4999999965728243,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.427175736e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "ss",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12459874929999981,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2245987493
+        },
+        {
+          "margin": 1.4999999965737743,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.4262256524e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "ss",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/27C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12426064749999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2242606475
+        },
+        {
+          "margin": 1.499999996574456,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.4255439732e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "ss",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.13470523459999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2347052346
+        },
+        {
+          "margin": 1.49999999449745,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.502549877e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "ss",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.13316686649999987,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2331668665
+        },
+        {
+          "margin": 1.4999999945027078,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.4972922724e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "ss",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.13210576809999997,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2321057681
+        },
+        {
+          "margin": 1.499999994502697,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.4973029498e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "ss",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.13131539839999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2313153984
+        },
+        {
+          "margin": 1.4999999945026972,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.4973029109e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "ss",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.13068752659999983,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2306875266
+        },
+        {
+          "margin": 1.4999999945026972,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.4973027426e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "ss",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1301617906999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2301617907
+        },
+        {
+          "margin": 1.4999999945026972,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.4973028178e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "ss",
+      "runtime_s": 5.726,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12970241959999984,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2297024196
+        },
+        {
+          "margin": 1.4999999945026972,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.4973028632e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "ss",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12928727319999989,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2292872732
+        },
+        {
+          "margin": 1.4999999945026972,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.4973028052e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "ss",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12890197049999985,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2289019705
+        },
+        {
+          "margin": 1.4999999945026972,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.4973028785e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "ss",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "ss/novdd/125C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12853704539999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2285370454
+        },
+        {
+          "margin": 1.4999999945026972,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 5.4973027872e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "ss",
+      "runtime_s": 5.725,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11993295599999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.219932956
+        },
+        {
+          "margin": 1.4999999978757463,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1242536267e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "fs",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11905286749999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2190528675
+        },
+        {
+          "margin": 1.4999999978655238,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1344761283e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "fs",
+      "runtime_s": 5.725,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11836715669999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2183671567
+        },
+        {
+          "margin": 1.4999999978756904,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1243095345e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "fs",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11780114869999991,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2178011487
+        },
+        {
+          "margin": 1.4999999978731071,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1268928584e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "fs",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11731584699999997,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.217315847
+        },
+        {
+          "margin": 1.499999997873463,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1265368976e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "fs",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11688840719999982,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2168884072
+        },
+        {
+          "margin": 1.4999999978733287,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1266713493e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "fs",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11650437209999986,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2165043721
+        },
+        {
+          "margin": 1.4999999978748249,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.125175148e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "fs",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11615392049999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2161539205
+        },
+        {
+          "margin": 1.499999997876286,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.123714164e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "fs",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11583032289999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2158303229
+        },
+        {
+          "margin": 1.4999999978765313,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1234686342e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "fs",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/-40C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11552850139999982,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2155285014
+        },
+        {
+          "margin": 1.4999999978759846,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1240153478e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "fs",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12544823360000001,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2254482336
+        },
+        {
+          "margin": 1.4999999971964184,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.803581589e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "fs",
+      "runtime_s": 5.776,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1243226033,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2243226033
+        },
+        {
+          "margin": 1.4999999972042155,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.7957845382e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "fs",
+      "runtime_s": 5.778,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12348675469999981,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2234867547
+        },
+        {
+          "margin": 1.49999999719663,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.8033699849e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "fs",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12281935539999989,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2228193554
+        },
+        {
+          "margin": 1.4999999972009659,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.7990341451e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "fs",
+      "runtime_s": 5.776,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12225943039999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2222594304
+        },
+        {
+          "margin": 1.4999999972050875,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.7949124929e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "fs",
+      "runtime_s": 5.826,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12177276599999987,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.221772766
+        },
+        {
+          "margin": 1.4999999972050884,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.7949115461e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "fs",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12133836759999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2213383676
+        },
+        {
+          "margin": 1.4999999972050904,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.7949096186e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "fs",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12094264779999997,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2209426478
+        },
+        {
+          "margin": 1.4999999972051081,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.7948919633e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "fs",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12057618250000002,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2205761825
+        },
+        {
+          "margin": 1.4999999972051086,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.794891536e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "fs",
+      "runtime_s": 5.725,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/27C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12023249049999984,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2202324905
+        },
+        {
+          "margin": 1.4999999972051112,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.7948888753e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "fs",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1286817109999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.228681711
+        },
+        {
+          "margin": 1.49999999535338,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.6466199426e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "fs",
+      "runtime_s": 5.827,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12725925419999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2272592542
+        },
+        {
+          "margin": 1.4999999953533802,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.6466198612e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "fs",
+      "runtime_s": 5.776,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12628231319999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2262823132
+        },
+        {
+          "margin": 1.4999999953533802,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.646619743e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "fs",
+      "runtime_s": 5.827,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1255407330999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2255407331
+        },
+        {
+          "margin": 1.4999999953533802,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.6466197255e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "fs",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12493196169999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2249319617
+        },
+        {
+          "margin": 1.4999999953533802,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.6466197664e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "fs",
+      "runtime_s": 5.824,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12440215479999983,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2244021548
+        },
+        {
+          "margin": 1.4999999953533802,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.646619654e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "fs",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12392132199999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.223921322
+        },
+        {
+          "margin": 1.4999999953533802,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.6466196716e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "fs",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12347158579999995,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2234715858
+        },
+        {
+          "margin": 1.4999999953533805,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.6466195896e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "fs",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12304199799999993,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.223041998
+        },
+        {
+          "margin": 1.4999999953533805,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.6466196158e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "fs",
+      "runtime_s": 5.824,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "fs/novdd/125C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12262557149999997,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2226255715
+        },
+        {
+          "margin": 1.4999999953533805,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 4.6466195481e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "fs",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11926552089999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2192655209
+        },
+        {
+          "margin": 1.4999999974655152,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5344848118e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "sf",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11818778629999982,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2181877863
+        },
+        {
+          "margin": 1.4999999974553635,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5446364533e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "sf",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1173610947999999,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2173610948
+        },
+        {
+          "margin": 1.4999999974662084,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5337916386e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "sf",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11668889789999981,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2166888979
+        },
+        {
+          "margin": 1.4999999974534894,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5465104984e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "sf",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11612152889999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2161215289
+        },
+        {
+          "margin": 1.4999999974626466,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5373533521e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "sf",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11562998409999992,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2156299841
+        },
+        {
+          "margin": 1.4999999974657656,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5342344611e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "sf",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1151955885,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2151955885
+        },
+        {
+          "margin": 1.4999999974563565,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.543643484e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "sf",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11480591269999985,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2148059127
+        },
+        {
+          "margin": 1.4999999974627751,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5372248988e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "sf",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1144520241,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2144520241
+        },
+        {
+          "margin": 1.4999999974571259,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5428741312e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "sf",
+      "runtime_s": 5.824,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/-40C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11412737799999984,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.214127378
+        },
+        {
+          "margin": 1.4999999974652438,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.5347561719e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "sf",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": -40.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12440281819999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2244028182
+        },
+        {
+          "margin": 1.4999999965993942,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.400605805e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "sf",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12297269369999997,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2229726937
+        },
+        {
+          "margin": 1.4999999966095316,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.3904683962e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "sf",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12194232309999986,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2219423231
+        },
+        {
+          "margin": 1.499999996605951,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.3940490673e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "sf",
+      "runtime_s": 5.824,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12114521249999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2211452125
+        },
+        {
+          "margin": 1.4999999966102149,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.3897851404e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "sf",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12049923579999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2204992358
+        },
+        {
+          "margin": 1.4999999966107456,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.3892545071e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "sf",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11995769859999994,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2199576986
+        },
+        {
+          "margin": 1.4999999966117834,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.3882165138e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "sf",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11949174289999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2194917429
+        },
+        {
+          "margin": 1.4999999966129065,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.3870935356e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "sf",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11908242829999982,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2190824283
+        },
+        {
+          "margin": 1.4999999966129287,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.3870713728e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "sf",
+      "runtime_s": 5.724,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.11871640319999988,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2187164032
+        },
+        {
+          "margin": 1.499999996612929,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.387071013e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "sf",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/27C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1183843323,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2183843323
+        },
+        {
+          "margin": 1.4999999966129265,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 3.3870734041e-09
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "sf",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 27.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=2",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1269209271999998,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2269209272
+        },
+        {
+          "margin": 1.4999999787199207,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1280079349e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 2
+      },
+      "process": "sf",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=4",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12502806079999984,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2250280608
+        },
+        {
+          "margin": 1.4999999787250013,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1274998609e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 4
+      },
+      "process": "sf",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=6",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12381023689999981,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2238102369
+        },
+        {
+          "margin": 1.499999978725005,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1274995184e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 6
+      },
+      "process": "sf",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=8",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12296007999999992,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.22296008
+        },
+        {
+          "margin": 1.4999999787250076,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1274992406e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 8
+      },
+      "process": "sf",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=10",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12232592989999991,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2223259299
+        },
+        {
+          "margin": 1.4999999787250093,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1274990721e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 10
+      },
+      "process": "sf",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=12",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12182550380000001,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2218255038
+        },
+        {
+          "margin": 1.4999999787250111,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1274988812e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 12
+      },
+      "process": "sf",
+      "runtime_s": 5.723,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=14",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12141095299999982,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.221410953
+        },
+        {
+          "margin": 1.4999999787250125,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1274987648e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 14
+      },
+      "process": "sf",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=16",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12105249679999996,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2210524968
+        },
+        {
+          "margin": 1.4999999787250133,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1274986559e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 16
+      },
+      "process": "sf",
+      "runtime_s": 5.774,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=18",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.12073094909999993,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2207309491
+        },
+        {
+          "margin": 1.4999999787250144,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1274985618e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 18
+      },
+      "process": "sf",
+      "runtime_s": 5.773,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    },
+    {
+      "artifacts": {
+        "deck": null,
+        "log": null,
+        "raw": null,
+        "waveform": null
+      },
+      "corner_id": "sf/novdd/125C/params:lmos=20",
+      "diagnostics": [],
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "margin": 0.1204333943,
+          "name": "nvref_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 1.2204333943
+        },
+        {
+          "margin": 1.4999999787250153,
+          "name": "lockout_settled",
+          "status": "pass",
+          "unit": "V",
+          "value": 2.1274984754e-08
+        }
+      ],
+      "monte_carlo": null,
+      "params": {
+        "lmos": 20
+      },
+      "process": "sf",
+      "runtime_s": 5.775,
+      "status": "pass",
+      "supply_v": {},
+      "temperature_c": 125.0
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-44992d0ca988",
+          "fleet_index": 0,
+          "request_identity": "digest_reported"
+        },
+        {
+          "job_id": "klt-sim-539efeea5bc0",
+          "fleet_index": 1,
+          "request_identity": "digest_reported"
+        },
+        {
+          "job_id": "klt-sim-b8701aef2445",
+          "fleet_index": 2,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ]
+}
