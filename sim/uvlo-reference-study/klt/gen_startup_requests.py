@@ -1430,13 +1430,10 @@ def main():
         decks.update(bodies)
         reqs.update(requests)
     # Apply the sign-off trip request to each candidate body (#412, #457,
-    # #555, #1183, #1219). Each mc0 control uses its candidate's deck, so the
-    # requests have explicit names. The #1201 deck and the #1219 sweep's
-    # headroom deck have a 200 us ramp edge.
+    # #555, #1183, #1219). The #1201 deck and the #1219 sweep's headroom
+    # deck have a 200 us ramp edge.
     # The 1k-flavour candidate (#1234) has the PDK-resistor candidate's two
     # decks -- the graded 20 us ramp and the 200 us one -- with its own DUT.
-    pdk_r_trip_deck = "body-bandgap-pdk-r-trip.spice"
-    bigpair_trip_deck = "body-bandgap-pdk-r-bigpair-trip.spice"
     pdk_r_1k_trip_deck = "body-bandgap-pdk-r-1k-trip.spice"
     # The mismatch-budget body (issue #1214) is the PDK-resistor trip body
     # instrumented; it is written with the other bodies below, after its
@@ -1448,10 +1445,6 @@ def main():
         "request-bandgap-pdk-r-mirror.json": mirror,
         "request-trip.json": trip(),
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
-        "request-bandgap-pdk-r-trip.json": trip(pdk_r_trip_deck),
-        "request-bandgap-pdk-r-trip-mc0.json": trip_mc0(pdk_r_trip_deck),
-        "request-bandgap-pdk-r-bigpair-trip.json": trip(bigpair_trip_deck),
-        "request-bandgap-pdk-r-bigpair-trip-mc0.json": trip_mc0(bigpair_trip_deck),
         "request-bandgap-pdk-r-trip-slow.json": trip(
             "body-bandgap-pdk-r-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
         ),
@@ -1459,41 +1452,31 @@ def main():
         "request-bandgap-pdk-r-1k-trip-slow.json": trip(
             "body-bandgap-pdk-r-1k-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
         ),
-        # The resized-mirror variant (issue #1219): its trip request and
-        # determinism control, the committed ones over its trip body.
-        "request-bandgap-pdk-r-bigmirror-trip.json": trip(BIGMIRROR_TRIP_DECK),
-        "request-bandgap-pdk-r-bigmirror-trip-mc0.json": trip_mc0(
-            BIGMIRROR_TRIP_DECK
-        ),
         # The mirror-length sweep's headroom request (issue #1219): the
         # slow trip request above over the sweep's own slow deck.
         "request-bandgap-pdk-r-bigmirror-headroom.json": headroom_request(),
     }
-    # The intermediate mirror lengths' trip requests and determinism
-    # controls (issue #1317): the committed pair over each length's own
-    # body, as every candidate's control uses its candidate's deck.
-    for length in LMOS_CAMPAIGN_LENGTHS:
-        deck = lmos_trip_deck(length)
-        trips[f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip.json"] = trip(deck)
-        trips[f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip-mc0.json"] = (
-            trip_mc0(deck)
-        )
-    # The seeded mismatch campaigns (README gate 1 and study 4): the trip
-    # request over each candidate's body under the campaign's fields, the
-    # candidates differing in the DUT alone; at the intermediate mirror
-    # lengths (issue #1317), the variant's campaign over each length's own
-    # body, the same draws on the circuit at that length.
-    campaigns = {
-        "campaign-bandgap-pdk-r.json": campaign(pdk_r_trip_deck),
-        "campaign-bandgap-pdk-r-bigpair.json": campaign(bigpair_trip_deck),
-        "campaign-bandgap-pdk-r-bigmirror.json": campaign(BIGMIRROR_TRIP_DECK),
-        **{
-            f"campaign-bandgap-pdk-r-bigmirror-lmos{length}.json": campaign(
-                lmos_trip_deck(length)
-            )
-            for length in LMOS_CAMPAIGN_LENGTHS
-        },
-    }
+    # The candidates a seeded mismatch campaign runs on (README gate 1,
+    # studies 4 and 5, issue #1317): the PDK-resistor candidate, its
+    # enlarged-input-pair variant, the resized-mirror variant and that
+    # variant at each intermediate mirror length. Each trip body is named
+    # once and passed to its candidate's trip request, mc0 determinism
+    # control and campaign, so the three cannot select different decks; the
+    # campaigns differ in the DUT alone, the same draws on each circuit.
+    # Three files share a deck, so each is named for its operation:
+    # ``body-<candidate>-trip.spice`` gives ``request-<candidate>-trip.json``,
+    # ``request-<candidate>-trip-mc0.json`` and ``campaign-<candidate>.json``.
+    campaigns = {}
+    for deck in (
+        PDK_R_TRIP_DECK,
+        "body-bandgap-pdk-r-bigpair-trip.spice",
+        BIGMIRROR_TRIP_DECK,
+        *(lmos_trip_deck(length) for length in LMOS_CAMPAIGN_LENGTHS),
+    ):
+        candidate = deck.removeprefix("body-").removesuffix("-trip.spice")
+        trips[f"request-{candidate}-trip.json"] = trip(deck)
+        trips[f"request-{candidate}-trip-mc0.json"] = trip_mc0(deck)
+        campaigns[f"campaign-{candidate}.json"] = campaign(deck)
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.
     responses = {
