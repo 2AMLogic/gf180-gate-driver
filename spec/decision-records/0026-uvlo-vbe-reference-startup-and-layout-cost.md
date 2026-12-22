@@ -31,15 +31,18 @@ committed request with the deck swapped — give:
   magnitude longer than above.
 - **At 20 us, the trip grids' own rate, gate 3 is not satisfied.** `lockout`
   asserts at **2.930–4.438 V** at the eleven corners that cross (committed:
-  1.507–1.548 V), so the output reads released from the pre-assert level
-  through the 3.3 V floor at every one of them; and at `tt/125C`,
-  `ss/27C`, `ss/125C` and `sf/125C` `lockout` never rises through 1.5 V —
-  both crossings report no value, which klt records as error. The settled
-  state is correct in all four; the error is the release below the floor.
+  1.507–1.548 V), and the output reads released from the pre-assert level up
+  to that point. At **eight** of them that is above 3.3 V, so the release
+  spans the floor; at the three `ff` corners assertion comes first, at
+  3.141 V (−40 °C), 2.935 V (27 °C) and 2.930 V (125 °C). All eleven later
+  release at 3.985 V or higher. At the other **four** (`tt/125C`, `ss/27C`,
+  `ss/125C`, `sf/125C`) `lockout` never rises through 1.5 V — both crossings
+  report no value, which klt records as error. The settled state is correct
+  in all four; the error is the release below the floor.
 - **The plan's item 1 does not see the first of these.** It grades the
   first *falling* crossing of `lockout`, which at those eleven corners is
   the later release at or above 3.98 V; the reported `assert_v` is what
-  shows the earlier release. Whether a release lasting a few microseconds
+  shows how late the assertion was. Whether a release lasting a few microseconds
   of a 20 us power-up is the persisting wrongful release the plan grades is
   for ratification to say.
 

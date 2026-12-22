@@ -1611,10 +1611,14 @@ corners on the graded ramp, all on the rising trip; the falling trip passes
 | `sf/125C` | 3.488 | 3.3954 | 0.095 | 0.505 | 4.035 | **1.487** (a) | — | — | — (a) | **fail** |
 
 (a) Not a release level. `rising_trip_v` is the first falling crossing of
-`lockout` through 1.5 V; at these four corners `lockout` never rises through
-1.5 V on the ramp, and the crossing the row finds is the pre-assert one as
-the rail comes up (see the 20 us startup member below, where the same four
-corners report no crossing at all). The startup grid grades the condition.
+`lockout` through 1.5 V anywhere on the 0 -> 6 -> 0 V triangle. At these four
+corners `lockout` never rises through 1.5 V while the rail comes up (the
+20 us startup member below runs the same rising edge and reports no crossing
+at all), so the crossing the row finds is on the power-down, after the 20 us
+peak. A local single-corner replay of this deck at `tt/125C` (one ngspice
+run, not fleet evidence) puts it at 35.05 us with the rail at 1.4848 V, and
+`lockout` no higher than 0.20 V on the rising edge. The rows still fail the
+rising-trip check. The startup grid grades the condition.
 
 Counts against the ratified windows (3.3-3.9 V falling, 3.6-4.2 V rising,
 unchanged):
@@ -1624,9 +1628,14 @@ unchanged):
   35 to 71 mV; the smallest margin is 0.058 V to the 3.3 V floor (`ss/-40C`).
 - Rising in window: **9 of 15**. Two corners release late: `ss/-40C` at
   **4.623 V**, 0.423 V above the 4.2 V ceiling and **0.123 V above the
-  4.50 V low-line rail** — the rail would not release this corner — and
-  `sf/-40C` at 4.265 V, 0.065 V above the ceiling. Four corners never
-  assert (a). 0 error.
+  4.50 V low-line rail**, and `sf/-40C` at 4.265 V, 0.065 V above the
+  ceiling. These are crossings on a ramp to 6 V: the -0.123 V margin does not
+  show that a rail held at 4.50 V stays locked out. A local single-corner
+  probe (one ngspice run, not fleet evidence; the 20 us startup deck at
+  `ss/-40C` with the supply changed to `pwl(0 0 15u 4.5 60u 4.5)`, the same
+  0.3 V/us slew) has `lockout` assert at 14.794 us and release at 15.428 us,
+  during the hold, with `OUT` at 4.4996 V at 59 us. Four corners do not
+  assert on the rising edge (a). 0 error.
 - Where both trips are valid, hysteresis is 0.585-1.265 V (2k:
   0.428-0.661 V).
 
@@ -1666,7 +1675,7 @@ the 200 us ramp, and the two flavours agree within 14 mV on every trip.
   the 2k grid's 0.192 and 0.174 V. Margin to the 4.50 V rail 0.609-0.717 V.
 
 So the static placement is, as the issue put it, barely moved by the
-flavour: a rail held at 4.50 V releases at every corner. What the 1k
+flavour: on the 200 us ramp every corner releases below 4.50 V. What the 1k
 flavour loses is on the 20 us ramp, and the startup grid says what that is.
 
 ## Result: the startup grid on the 1k flavour
@@ -1707,13 +1716,16 @@ the same requests but for the deck.
   pass; release 3.783-3.891 V, the 200 us rising trips to the digit;
   assert 1.501-1.669 V (committed: 1.501-1.613 V), so the pre-assert
   interval ends far below the window as before.
-- **At 20 us `lockout` asserts inside or above the window.** At the 11
-  corners that produce a crossing, `assert_v` is **2.930-4.438 V** against
-  the committed grid's 1.507-1.548 V: the output reads released from the
-  pre-assert level up to that point, which spans the 3.3 V floor at every
-  one of the 11. The release that follows is the 20 us rising trip above
-  (4.009-4.623 V), so all 11 pass this member's release grade (>= 3.3 V);
-  two of them, `ss/-40C` and `sf/-40C`, are above the 4.2 V ceiling of the
+- **At 20 us `lockout` asserts late.** At the 11 corners that produce a
+  crossing, `assert_v` is **2.930-4.438 V** against the committed grid's
+  1.507-1.548 V, and the output reads released from the pre-assert level up
+  to that point. At **eight** of them the assertion is above 3.3 V, so that
+  interval spans the floor. At the other **three**, all `ff`, it ends below
+  the floor: 3.141 V (-40 C), 2.935 V (27 C) and 2.930 V (125 C). A local
+  single-corner replay at `ff/27C` (one ngspice run, not fleet evidence)
+  reads `lockout` 3.296 V and `OUT` -10.4 uV as the rising rail passes 3.3 V.
+  The release that follows is the 20 us rising trip above (3.985-4.623 V),
+  so all 11 pass this member's release grade (>= 3.3 V); two of them, `ss/-40C` and `sf/-40C`, are above the 4.2 V ceiling of the
   trip window.
 - **At 4 corners `lockout` never rises through 1.5 V at all** — `tt/125C`,
   `ss/27C`, `ss/125C`, `sf/125C`: both `release_v` and `assert_v` report no
@@ -1756,13 +1768,16 @@ known-bad circuit on this DUT too.
 
 - **Gate 2 does not hold for the buildable flavour on the graded ramp.**
   The committed "15 of 15" was measured on a device this PDK build cannot
-  make; the circuit it can make passes 9 of 15, with `ss/-40C` releasing
-  above the 4.50 V low-line rail. On the 200 us ramp it passes 15 of 15
+  make; the circuit it can make passes 9 of 15, with the `ss/-40C` release
+  crossing above the 4.50 V low-line rail on that ramp (not evidence of a
+  persistent lockout on a held rail; see the trip results). On the 200 us ramp it passes 15 of 15
   within 14 mV of the 2k rows, which is the issue's "lag, not placement"
   finding confirmed on the full grid.
 - **Gate 3 does not hold for the buildable flavour at 20 us either.** On
   the trip grids' own ramp rate the output is released while the rail is
-  below the 3.3 V floor — at every corner, and without a crossing at four.
+  below the 3.3 V floor. Of the 15 corners, eight assert only above 3.3 V,
+  three (`ff`) assert late but below it (2.930-3.141 V), and four never
+  assert on the rising edge.
   The committed gate-3 criterion's release grade does not see this when a
   later assert-release pair exists: it finds the first *falling* crossing
   and passes all 11 of those corners; the reported `assert_v` is what shows
