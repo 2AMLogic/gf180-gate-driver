@@ -12,6 +12,47 @@
   belong to the sibling issue #555 / record 0025 (PR #564, open at the time
   of writing) and are only referenced, not re-measured here.
 
+**Pre-ratification finding (2026-12-22, #1234) — gate 3 restated on the
+buildable flavour.** Every member of this record's startup grid includes
+the ideal-resistor candidate `uvlo_bandgap_ref.spice`; the gate-2 candidate
+the proposal would adopt draws its two megaohm resistors in a high-sheet
+flavour the installed gf180mcuD build cannot make (record 0025's note). Run
+on that candidate with `Rdet` and `Rfb` in the build's `ppolyf_u_1k_6p0` at
+the same ohms, the same twelve requests — generator output, each the
+committed request with the deck swapped — give:
+
+- **161 pass, 0 fail, 4 error of the 165 `MKICK`-present units; the
+  control fails its three graded checks as designed** (`nvref` 0.116 V,
+  `lockout` 2.5e-6 V, `OUT` 1.9998 V).
+- **At 200 us, as committed:** 15 of 15, release 3.783–3.891 V, assert
+  1.501–1.669 V. Stuck rails, brown-out and the dead-initialised runs all
+  pass at 15 of 15, with the same settled readings; the dead-initialised
+  restart takes 7.1–17.5 us at 2.0 V and 2.8–6.2 us at 5.0 V, an order of
+  magnitude longer than above.
+- **At 20 us, the trip grids' own rate, gate 3 is not satisfied.** `lockout`
+  asserts at **2.930–4.438 V** at the eleven corners that cross (committed:
+  1.507–1.548 V), so the output reads released from the pre-assert level
+  through the 3.3 V floor at every one of them; and at `tt/125C`,
+  `ss/27C`, `ss/125C` and `sf/125C` `lockout` never rises through 1.5 V —
+  both crossings report no value, which klt records as error. The settled
+  state is correct in all four; the error is the release below the floor.
+- **The plan's item 1 does not see the first of these.** It grades the
+  first *falling* crossing of `lockout`, which at those eleven corners is
+  the later release at or above 3.98 V; the reported `assert_v` is what
+  shows the earlier release. Whether a release lasting a few microseconds
+  of a 20 us power-up is the persisting wrongful release the plan grades is
+  for ratification to say.
+
+The mechanism is consistent with the `ndet` RC — `Rdet`'s modelled
+parasitic doubles with the flavour and the delay appears only where a
+stimulus outruns it — but the committed grid's DUT is the ideal-resistor
+candidate, so the PDK-device effect and the flavour's doubling are not
+separated here. Before ratification, "Gate 3 (startup path): satisfied"
+below must be read as a statement about the ideal-resistor candidate, and
+any adoption must carry a release grade that sees an early release on the
+chosen ramp. [Study evidence and per-corner
+tables](../../sim/uvlo-reference-study/README.md#the-buildable-1k-high-sheet-flavour-issue-1234).
+
 ## Context
 
 Record 0024 measured a `Vbe`/`dVbe` UVLO reference candidate that passes 15
@@ -121,7 +162,9 @@ The 6 V probe extracted as `ppolyf_u_1k_6p0`. Its missing Pplus heads
 prevented the native runset from selecting the high-sheet bodies. The base
 probes also retain implant and SAB violations. The estimate therefore
 describes the generated geometry. Physical qualification of either fold
-remains open, and the trip grid has not been re-run with the 1k device.
+remains open, and the trip grid had not been re-run with the 1k device when
+this correction was written; it has been since, and the 1k rows are in the
+2026-12-22 notes of this record and of record 0025 (#1234).
 Gate 1 (mismatch) remains the blocker to adoption. See the
 [area comparison and probe evidence](../../sim/uvlo-reference-study/README.md#gate-4-correction-at-runset-widths-2026-12-21).
 
