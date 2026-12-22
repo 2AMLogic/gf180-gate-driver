@@ -95,19 +95,20 @@ def _trip(report, name):
 def _edited_reference(module, edit):
     """The tabulator's reference envelopes, with ``edit`` applied to the trip one.
 
-    Both pinned reports are copied into a temporary directory under the names
-    the tabulator pins, the trip copy mutated by ``edit``, and the
-    tabulator's ``ENVELOPES`` pointed there for the duration.
+    A temporary directory holds both pinned reports under the names the
+    tabulator pins, and the tabulator's ``ENVELOPES`` points there for the
+    duration. The trip report is a private copy mutated by ``edit``. The
+    campaign is never edited and the tabulator only reads it, so its name is
+    a link to the committed file rather than a re-encoded copy of it.
     """
     with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
         module, "ENVELOPES", pathlib.Path(tmp)
     ):
-        for stem in ("trip", "mc"):
-            name = f"{module.REFERENCE}{stem}.json"
-            report = json.loads((ENVELOPES / name).read_text())
-            if stem == "trip":
-                edit(report)
-            (pathlib.Path(tmp) / name).write_text(json.dumps(report))
+        trip, campaign = (f"{module.REFERENCE}{stem}.json" for stem in ("trip", "mc"))
+        report = json.loads((ENVELOPES / trip).read_text())
+        edit(report)
+        (pathlib.Path(tmp) / trip).write_text(json.dumps(report))
+        (pathlib.Path(tmp) / campaign).symlink_to(ENVELOPES / campaign)
         yield
 
 
