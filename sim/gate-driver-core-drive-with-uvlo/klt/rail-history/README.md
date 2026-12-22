@@ -57,13 +57,17 @@ The extracted requests name `extracted/body-*.spice`, which only
 Reproduce (2026-12-22; the generator ran at `bd7f8ee` for the schematic set
 and `2d70082` for the extracted set). The extracted leg takes the December
 GDS, which main no longer carries as `layout/gate_driver_core.gds`, so it is
-read out of git first:
+read out of git first. A replay writes its reports into a new directory
+under `sim/.work/` and renders the tables from there; the committed envelopes
+under `../envelopes/` are not written (`python3 tables.py` alone renders
+those):
 
 ```bash
 G=sim/gate-driver-core-drive-with-uvlo/klt
 python3 $G/rail-history/gen_rail_history_requests.py
-run_dir=sim/.work/rail-history
-mkdir -p "$run_dir/extracted"
+run_dir=$PWD/sim/.work/rail-history/$(date -u +%Y%m%dT%H%M%SZ)
+reports=$run_dir/reports
+mkdir -p "$run_dir/extracted" "$reports"
 git show bd7f8ee:layout/gate_driver_core.gds > "$run_dir/gate_driver_core-15fa5b64.gds"
 klt extract "$run_dir/gate_driver_core-15fa5b64.gds" --deck gf180mcu --top gate_driver_core \
   --pdk gf180mcuD --pins GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC \
@@ -73,21 +77,21 @@ python3 $G/rail-history/gen_rail_history_requests.py --extracted "$run_dir/extra
 cd $G/rail-history
 for r in from-zero from-stretch; do
   klt sim request-$r.json --backend batch --wait-for-capacity 600 --hosts 15 \
-    -o "$OLDPWD/$run_dir/run-$r" --format json \
-    --report-out ../envelopes/20261222-bd7f8ee-klt-sim-rail-history-$r.json
+    -o "$run_dir/run-$r" --format json \
+    --report-out "$reports/replay-klt-sim-rail-history-$r.json"
 done
 for r in slow-from-zero slow-from-stretch; do
   klt sim request-$r.json --backend batch --wait-for-capacity 600 --hosts 4 \
-    -o "$OLDPWD/$run_dir/run-$r" --format json \
-    --report-out ../envelopes/20261222-bd7f8ee-klt-sim-rail-history-$r.json
+    -o "$run_dir/run-$r" --format json \
+    --report-out "$reports/replay-klt-sim-rail-history-$r.json"
 done
 for r in request-extracted-*.json; do
   s=${r#request-}; s=${s%.json}
   klt sim "$r" --backend batch --wait-for-capacity 600 \
-    -o "$OLDPWD/$run_dir/run-$s" --format json \
-    --report-out "../envelopes/20261222-2d70082-klt-sim-rail-history-$s.json"
+    -o "$run_dir/run-$s" --format json \
+    --report-out "$reports/replay-klt-sim-rail-history-$s.json"
 done
-python3 tables.py
+python3 tables.py --envelopes "$reports"
 ```
 
 `from-stretch` lost one of its fifteen shards to an AWS `CreateFleet`
@@ -284,21 +288,21 @@ December extraction, the same approach as the grid, with the schematic grid's ro
 
 Schematic, 100 µs ramp against the grid's 2 µs:
 
-| Point | Approach | lockout before IN (V) | lockout (V) | OUT (V) | slower ramp: lockout before IN (V) | slower ramp: lockout (V) | slower ramp: OUT (V) |
-|---|---|---|---|---|---|---|---|
-| `ss`, -40 °C, 2.970 / 4.500 V | from 0 V | 4.5000 | 4.5000 | 0.2404 | 4.5000 | 4.5000 | 0.2404 |
-| `ss`, -40 °C, 2.970 / 4.500 V | from 6.0 V | 4.5000 | 4.5000 | 0.2404 | 4.5000 | 4.5000 | 0.2404 |
-| `ss`, 27 °C, 2.970 / 4.500 V | from 0 V | 4.4989 | 4.4991 | 0.2681 | 4.4989 | 4.4991 | 0.2681 |
-| `ss`, 27 °C, 2.970 / 4.500 V | from 6.0 V | 0.0454 | 0.0456 | 4.5000 | 0.0454 | 0.0456 | 4.5000 |
-| `ss`, -40 °C, 3.300 / 5.000 V | from 0 V | 4.7281 | 4.7342 | 0.2867 | 4.7281 | 4.7342 | 0.2867 |
-| `ss`, -40 °C, 3.300 / 5.000 V | from 6.0 V | 0.0000 | 0.0000 | 5.0000 | 0.0000 | 0.0000 | 5.0000 |
-| `ss`, 27 °C, 3.300 / 5.000 V | from 0 V | 0.0000 | 0.0000 | 5.0000 | 0.0000 | 0.0000 | 5.0000 |
-| `ss`, 27 °C, 3.300 / 5.000 V | from 6.0 V | 0.0000 | 0.0000 | 5.0000 | 0.0000 | 0.0000 | 5.0000 |
+| Point | Approach | lockout before IN (V) | lockout (V) | OUT (V) | source / sink (A) | slower ramp: lockout before IN (V) | slower ramp: lockout (V) | slower ramp: OUT (V) | slower ramp: source / sink (A) |
+|---|---|---|---|---|---|---|---|---|---|
+| `ss`, -40 °C, 2.970 / 4.500 V | from 0 V | 4.5000 | 4.5000 | 0.2404 | 0.4965 / 0.5915 | 4.5000 | 4.5000 | 0.2404 | 0.4941 / 0.5966 |
+| `ss`, -40 °C, 2.970 / 4.500 V | from 6.0 V | 4.5000 | 4.5000 | 0.2404 | 0.4949 / 0.5952 | 4.5000 | 4.5000 | 0.2404 | 0.4966 / 0.5915 |
+| `ss`, 27 °C, 2.970 / 4.500 V | from 0 V | 4.4989 | 4.4991 | 0.2681 | 0.4321 / 0.5148 | 4.4989 | 4.4991 | 0.2681 | 0.4313 / 0.5148 |
+| `ss`, 27 °C, 2.970 / 4.500 V | from 6.0 V | 0.0454 | 0.0456 | 4.5000 | 0.6954 / 0.6665 | 0.0454 | 0.0456 | 4.5000 | 0.6953 / 0.6665 |
+| `ss`, -40 °C, 3.300 / 5.000 V | from 0 V | 4.7281 | 4.7342 | 0.2867 | 0.6004 / 0.7387 | 4.7281 | 4.7342 | 0.2867 | 0.6006 / 0.7379 |
+| `ss`, -40 °C, 3.300 / 5.000 V | from 6.0 V | 0.0000 | 0.0000 | 5.0000 | 0.9908 / 0.8572 | 0.0000 | 0.0000 | 5.0000 | 0.9908 / 0.8572 |
+| `ss`, 27 °C, 3.300 / 5.000 V | from 0 V | 0.0000 | 0.0000 | 5.0000 | 0.8529 / 0.7752 | 0.0000 | 0.0000 | 5.0000 | 0.8530 / 0.7751 |
+| `ss`, 27 °C, 3.300 / 5.000 V | from 6.0 V | 0.0000 | 0.0000 | 5.0000 | 0.8530 / 0.7751 | 0.0000 | 0.0000 | 5.0000 | 0.8530 / 0.7751 |
 
 Extracted, 10 µs ramp from 0 V against the 2 µs:
 
-- `ss`, 27 °C, 2.970 / 4.500 V: lockout before IN 4.2320 → 4.2647 V, lockout 4.4061 → 4.4226 V, OUT 0.2781 → 0.2772 V (2 µs → 10 µs)
-- `ss`, -40 °C, 3.300 / 5.000 V: lockout before IN 0.4191 → 0.4460 V, lockout 0.1349 → 0.1547 V, OUT 5.0000 → 5.0000 V (2 µs → 10 µs)
+- `ss`, 27 °C, 2.970 / 4.500 V: lockout before IN 4.2320 → 4.2647 V, lockout 4.4061 → 4.4226 V, OUT 0.2781 → 0.2772 V, source / sink 0.4254 / 0.4945 → 0.4246 / 0.4935 A, rise / fall / tPDLH / tPDHL Absent / Absent / Absent / Absent → Absent / Absent / Absent / Absent ns (2 µs → 10 µs)
+- `ss`, -40 °C, 3.300 / 5.000 V: lockout before IN 0.4191 → 0.4460 V, lockout 0.1349 → 0.1547 V, OUT 5.0000 → 5.0000 V, source / sink 0.9913 / 0.8566 → 0.9898 / 0.8566 A, rise / fall / tPDLH / tPDHL 5.393 / 5.139 / 14.823 / 11.433 → 5.496 / 5.139 / 14.826 / 11.433 ns (2 µs → 10 µs)
 
 ## Reading the tables
 
@@ -322,12 +326,18 @@ Extracted, 10 µs ramp from 0 V against the 2 µs:
   `ss`, 27 °C at 4.50 V lockout 4.4991 V, OUT 0.2681 V, 0.4321 / 0.5148 A;
   `ss`, −40 °C at 5.00 V lockout 4.7342 V, OUT 0.2867 V, 0.6004 / 0.7387 A.
   No crossing is reached at either.
-- **Rate.** A 100 µs ramp gives the same state and the same lockout, OUT,
-  peaks and crossings as the 2 µs one at all four rate-control points from
-  both approaches, to the four digits printed. On the extracted leg the
-  10 µs ramp from 0 V keeps both states: clamp gate 4.2647 V before IN and
-  4.4226 V with IN high, OUT 0.2772 V at `ss`, 27 °C, and 0.4460 V then
-  0.1547 V, OUT 5.0000 V at `ss`, −40 °C.
+- **Rate.** A 100 µs ramp gives the same state as the 2 µs one at all four
+  rate-control points from both approaches; over those eight pairs lockout
+  and OUT agree to 1 µV and the crossings, where reached, to under 1 ps.
+  The peak currents do not agree to the printed digits: the largest
+  difference is 2.4 mA on source and 5.1 mA on sink, both at `ss`, −40 °C,
+  2.97 / 4.50 V (from 0 V the sink peak is 0.5915 A at 2 µs and 0.5966 A at
+  100 µs). On the extracted leg the 10 µs ramp from 0 V keeps both states:
+  clamp gate 4.2647 V before IN and 4.4226 V with IN high, OUT 0.2772 V at
+  `ss`, 27 °C, and 0.4460 V then 0.1547 V, OUT 5.0000 V at `ss`, −40 °C. Its
+  readings move more than the schematic's: the clamp gate by up to 33 mV,
+  the peaks by up to 1.5 mA, and at `ss`, −40 °C the rise time from 5.393 to
+  5.496 ns.
 - **The extracted leg settles more slowly than the schematic.** At the two
   between-trips points its clamp gate is still in an RC tail when IN moves:
   after the 0 V approach it reads 4.2320 V 10 ns before IN and 4.4061 V with

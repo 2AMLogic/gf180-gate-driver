@@ -9,11 +9,17 @@ file names, so a table cannot drift from the evidence it restates:
 
     python3 sim/gate-driver-core-drive-with-uvlo/klt/rail-history/tables.py
 
+``--envelopes DIR`` reads the rail-history envelopes from DIR instead (a
+replay); the flat-rail and item-7 values still come from the committed files.
+Each section first checks its envelopes against the corners its requests ask
+for, and says what is missing instead of counting over what happens to exist.
+
 A lockout node above ``LOCKED_V`` is read as the clamp asserted. The node
 sits within 60 mV of one rail or the other wherever it has settled, so the
 level only separates the two states.
 """
 
+import argparse
 import json
 import re
 from pathlib import Path
@@ -37,9 +43,9 @@ SOURCE, SINK = "ipeak_source_a", "ipeak_sink_a"
 APPROACH = {"from-zero": "from 0 V", "from-stretch": "from 6.0 V"}
 
 
-def latest(stem):
+def latest(stem, envelopes=ENVELOPES):
     """The newest envelope of one rail-history request; None before it exists."""
-    found = sorted(ENVELOPES.glob(f"*-{RAIL_HISTORY}{stem}.json"))
+    found = sorted(envelopes.glob(f"*-{RAIL_HISTORY}{stem}.json"))
     return found[-1] if found else None
 
 
@@ -50,6 +56,42 @@ def read(path):
         corner["corner_id"]: {m["name"]: m["value"] for m in corner["measurements"]}
         for corner in report["corners"]
     }
+
+
+def load(stem, envelopes):
+    """One rail-history envelope's rows; empty when there is no envelope."""
+    path = latest(stem, envelopes)
+    return read(path) if path else {}
+
+
+def expected(stem):
+    """The corner ids one committed request asks for, supplies tied by index."""
+    corners = json.loads((HERE / f"request-{stem}.json").read_text())["corners"]
+    supplies = corners["supply_v"]
+    return [
+        f"{process['name']}/vsup_drv={drive:.3f}_vsup_logic={logic:.3f}V/{temp:.0f}C"
+        for process in corners["process"]
+        for drive, logic in zip(supplies["vsup_drv"], supplies["vsup_logic"])
+        for temp in corners["temperature_c"]
+    ]
+
+
+def measured(rows, corner_id):
+    return rows.get(corner_id, {}).get(LOCKOUT) is not None
+
+
+def point_name(corner_id):
+    point, rail = label(corner_id)
+    return f"{point}, {rail} V"
+
+
+def coverage(wanted):
+    """Print every run with no lockout reading; ``wanted`` is (name, rows, ids)."""
+    for name, rows, ids in wanted:
+        missing = [point_name(c) for c in ids if not measured(rows, c)]
+        if missing:
+            print(f"**Missing coverage** ({name}): no lockout reading for "
+                  f"{len(missing)} of {len(ids)} points: {'; '.join(missing)}.\n")
 
 
 def jobs(stem):
@@ -116,7 +158,7 @@ def flat_december():
     return rows
 
 
-def grid_table(flat, zero, stretch, drive):
+def grid_table(flat, points, zero, stretch, drive):
     """The 45-point schematic grid: state columns, or drive and timing columns."""
     head = ["Point", "Rail (V)"]
     for stem, title in (("flat", "Flat rail"), ("zero", "From 0 V"), ("stretch", "From 6.0 V")):
@@ -129,7 +171,7 @@ def grid_table(flat, zero, stretch, drive):
             head.insert(len(head) - 2, f"{title}: lockout before IN (V)")
     print("| " + " | ".join(head) + " |")
     print("|---|" + "---|" * (len(head) - 1))
-    for corner_id in zero:
+    for corner_id in points:
         point, rail = label(corner_id)
         cells = [point, rail]
         for stem, rows in (("flat", flat), ("zero", zero), ("stretch", stretch)):
@@ -178,8 +220,9 @@ def leg_table(flat, legs, points, drive):
 
 
 def rate_table(main, slow, points):
-    head = ["Point", "Approach", "lockout before IN (V)", "lockout (V)", "OUT (V)",
-            "slower ramp: lockout before IN (V)", "slower ramp: lockout (V)", "slower ramp: OUT (V)"]
+    head = ["Point", "Approach", "lockout before IN (V)", "lockout (V)", "OUT (V)", "source / sink (A)",
+            "slower ramp: lockout before IN (V)", "slower ramp: lockout (V)", "slower ramp: OUT (V)",
+            "slower ramp: source / sink (A)"]
     print("| " + " | ".join(head) + " |")
     print("|---|" + "---|" * (len(head) - 1))
     for corner_id in points:
@@ -189,67 +232,85 @@ def rate_table(main, slow, points):
             if row is None or rate is None:
                 continue
             cells = [f"{point}, {rail} V", APPROACH[stem]]
-            cells += [volts(r.get(name)) for r in (row, rate) for name in (BEFORE, LOCKOUT, OUT)]
+            for r in (row, rate):
+                cells += [volts(r.get(name)) for name in (BEFORE, LOCKOUT, OUT)]
+                cells.append(pair(r, SOURCE, SINK, amps))
             print("| " + " | ".join(cells) + " |")
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--envelopes", type=Path, default=ENVELOPES,
+                        help="directory holding the rail-history envelopes (default: the committed ones)")
+    envelopes = parser.parse_args().envelopes
     flat = flat_schematic()
     december = flat_december()
-    zero_path, stretch_path = latest("from-zero"), latest("from-stretch")
-    zero = read(zero_path) if zero_path else {}
-    stretch = read(stretch_path) if stretch_path else {}
-    disagree = [c for c in zero if c in stretch and locked(zero[c]) != locked(stretch[c])]
+    grid = expected("from-zero")
+    zero, stretch = load("from-zero", envelopes), load("from-stretch", envelopes)
+    compared = [c for c in grid if measured(zero, c) and measured(stretch, c)]
+    disagree = [c for c in compared if locked(zero[c]) != locked(stretch[c])]
 
     print("## Schematic grid: state\n")
     print("Nominal 45-point grid, lockout read before IN moves and 180 ns after IN rises. ")
-    print(f"Points whose state depends on the approach: **{len(disagree)}**"
-          + (" of 45: " + "; ".join(f"{label(c)[0]}, {label(c)[1]} V" for c in disagree) if disagree else "") + ".\n")
-    grid_table(flat, zero, stretch, drive=False)
+    of = f"{len(grid)}" if len(compared) == len(grid) else (
+        f"the {len(compared)} points with both approaches (**incomplete**: the grid has {len(grid)})")
+    print(f"Points whose state depends on the approach: **{len(disagree)}** of {of}"
+          + (": " + "; ".join(point_name(c) for c in disagree) if disagree else "") + ".\n")
+    coverage([("from 0 V", zero, grid), ("from 6.0 V", stretch, grid)])
+    grid_table(flat, grid, zero, stretch, drive=False)
     print("\n## Schematic grid: drive and timing\n")
     print("Peak load current and crossings over the graded 700 ns window; the flat-rail columns are the item-5 envelopes the sign-off manifest cites.\n")
-    grid_table(flat, zero, stretch, drive=True)
+    coverage([("from 0 V", zero, grid), ("from 6.0 V", stretch, grid)])
+    grid_table(flat, grid, zero, stretch, drive=True)
 
     legs = {
         "schematic-from-zero": zero,
         "schematic-from-stretch": stretch,
     }
     points = []
+    wanted = []
     for stem in ("from-zero", "from-stretch"):
+        leg = legs.setdefault(f"extracted-{stem}", {})
+        ids = []
         for name in ("ss-27c-low", "ss-27c-mid", "ss-m40c-mid", "ss-m40c-high"):
-            path = latest(f"extracted-{stem}-{name}")
-            if path is None:
-                continue
-            for corner_id, row in read(path).items():
-                legs.setdefault(f"extracted-{stem}", {})[corner_id] = row
-                if corner_id not in points:
-                    points.append(corner_id)
+            request = f"extracted-{stem}-{name}"
+            leg.update(load(request, envelopes))
+            ids += expected(request)
+        wanted.append((f"extracted, {APPROACH[stem]}", leg, ids))
+        points += [c for c in ids if c not in points]
     print("\n## Extracted leg: state\n")
     print("December extraction, the same approach as the grid, with the schematic grid's row beside it.\n")
-    if points:
-        leg_table(december, legs, points, drive=False)
+    coverage(wanted)
+    leg_table(december, legs, points, drive=False)
     print("\n## Extracted leg: drive and timing\n")
-    if points:
-        leg_table(december, legs, points, drive=True)
+    coverage(wanted)
+    leg_table(december, legs, points, drive=True)
 
     print("\n## Rate controls\n")
-    slow_zero, slow_stretch = latest("slow-from-zero"), latest("slow-from-stretch")
-    rate_points = [c for c in zero if "ss/" in c and (c in read(slow_zero) if slow_zero else False)] if slow_zero else []
+    main_rows = {"from-zero": zero, "from-stretch": stretch}
+    slow = {stem: load(f"slow-{stem}", envelopes) for stem in main_rows}
+    slow_ids = expected("slow-from-zero")
+    rate_points = [c for c in grid if c in slow_ids]
     print("Schematic, 100 µs ramp against the grid's 2 µs:\n")
-    if slow_zero and slow_stretch:
-        rate_table({"from-zero": zero, "from-stretch": stretch},
-                   {"from-zero": read(slow_zero), "from-stretch": read(slow_stretch)}, rate_points)
+    coverage([(f"{ramp}, {APPROACH[stem]}", rows[stem], rate_points)
+              for stem in main_rows for ramp, rows in (("2 µs", main_rows), ("100 µs", slow))])
+    rate_table(main_rows, slow, rate_points)
     print("\nExtracted, 10 µs ramp from 0 V against the 2 µs:\n")
     for name in ("ss-27c-low", "ss-m40c-mid"):
-        path = latest(f"extracted-slow-from-zero-{name}")
-        if path is None or f"extracted-from-zero" not in legs:
-            continue
-        for corner_id, row in read(path).items():
-            was = legs["extracted-from-zero"].get(corner_id, {})
-            print(f"- {label(corner_id)[0]}, {label(corner_id)[1]} V: lockout before IN "
+        request = f"extracted-slow-from-zero-{name}"
+        rows = load(request, envelopes)
+        ids = expected(request)
+        coverage([("2 µs, from 0 V", legs["extracted-from-zero"], ids), ("10 µs, from 0 V", rows, ids)])
+        for corner_id in ids:
+            was, row = legs["extracted-from-zero"].get(corner_id), rows.get(corner_id)
+            if was is None or row is None:
+                continue
+            print(f"- {point_name(corner_id)}: lockout before IN "
                   f"{volts(was.get(BEFORE))} → {volts(row.get(BEFORE))} V, lockout "
                   f"{volts(was.get(LOCKOUT))} → {volts(row.get(LOCKOUT))} V, OUT "
-                  f"{volts(was.get(OUT))} → {volts(row.get(OUT))} V (2 µs → 10 µs)")
+                  f"{volts(was.get(OUT))} → {volts(row.get(OUT))} V, source / sink "
+                  f"{pair(was, SOURCE, SINK, amps)} → {pair(row, SOURCE, SINK, amps)} A, "
+                  f"rise / fall / tPDLH / tPDHL {timing(was)} → {timing(row)} ns (2 µs → 10 µs)")
 
 
 if __name__ == "__main__":

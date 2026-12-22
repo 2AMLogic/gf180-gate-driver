@@ -103,8 +103,9 @@ DUT: **2 of 45 points change state with the approach**, the two the
 standalone trip table predicts (`ss`, 27 °C at 2.97 / 4.50 V and `ss`,
 −40 °C at 3.30 / 5.00 V). A power-up from 0 V leaves both locked, with no
 crossing and 0.2681 V / 0.2867 V at OUT; from 6.0 V all 45 points match the
-committed flat-rail rows. A 100 µs ramp gives the same readings as the 2 µs
-one at all four rate-control points.
+committed flat-rail rows. A 100 µs ramp gives the same states, lockout, OUT
+and crossings as the 2 µs one at all four rate-control points; the peak
+currents differ by up to 2.4 mA on source and 5.1 mA on sink.
 
 On the December extraction (GDS `15fa5b64…`, not the regenerated
 `03ec0da6…` main now carries) at `ss`, 27 °C, 2.97 / 4.50 V the two legs
