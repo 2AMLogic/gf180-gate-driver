@@ -39,7 +39,7 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:a8b60c55f1083808a490a8083f0f4081cfabfa4e95e848312249a3d5072ca1bb` |
+| `sim/README.md` | `sha256:7f993475c0488a8c2f9ab0990260ae75ff12b3a5ff4213f250f553264c318fba` |
 | `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
 | `layout/README.md` | `sha256:2064967712f61d0206c105fd20ec4d06c4693fa5552c2b63b5a971f2b605c443` |
 | `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
@@ -2085,3 +2085,9 @@ entry count from seventeen to eighteen and names the guaranteed-off facet in
 the PDK resolution paragraph as `klt sim`-driven. The reproduction table pins
 the merged file, and the envelope was re-attested with the CI-pinned klt
 (`33df0b12`) over the combined inventory.
+
+PR #1246 review superseded the guaranteed-off record with
+`20261222-025859-274de936`, a correction of its interpretation over the same
+two envelopes. The `sim/README.md` facet row now names that record and the one
+it supersedes. No simulation was run. The reproduction table pins the updated
+index, and the envelope was re-attested with the CI-pinned klt (`33df0b12`).

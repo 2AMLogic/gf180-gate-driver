@@ -47,7 +47,8 @@ committed run that is the expected outcome, not a tool failure. The committed
 envelopes name the `<date>-<sha>` of the tree they ran on (`efc46870`);
 `klt sim --check envelopes/<file>` re-verifies each closure as `intact`.
 
-Result and caveats: `../records/20261221-202342-efc46870.md`. In one line: at
+Result and caveats: `../records/20261222-025859-274de936.md`
+(it supersedes the interpretation in `20261221-202342-efc46870.md`). In one line: at
 fast/fast, 125 °C the assembled driver is **not** locked out at
 `VDD_DRV` = 3.20 V -- approached from 2.00 V or from 5.00 V, the clamp is
 released and OUT sits at the rail -- while 2.00 V stays locked and 5.00 V
