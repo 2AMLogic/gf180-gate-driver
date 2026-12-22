@@ -1292,6 +1292,10 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     REFUSED_EDITS = (
         (IDEAL_DUT, '.include "../uvlo_bandgap_ref_nokick.spice"'),
         (HARNESS_RAMP, "vsup VDD_DRV 0 pwl(0 0 30u 6 60u 0)"),
+        (HARNESS_RAMP, f"* {HARNESS_RAMP}\nvsup VDD_DRV 0 pwl(0 0 30u 6 60u 0)"),
+        (IDEAL_DUT, f"* {IDEAL_DUT}"),
+        (HARNESS_RAMP, f"{HARNESS_RAMP}\n  {HARNESS_RAMP}"),
+        (IDEAL_DUT, IDEAL_DUT + "\n" + IDEAL_DUT.replace(" ", "  ")),
     )
 
     def test_a_shared_load_edit_reaches_every_trip_body_in_that_card_alone(
@@ -1338,12 +1342,10 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
             with self.subTest(request=rel):
                 self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
 
-    def test_a_source_deck_without_a_documented_card_writes_nothing(self) -> None:
-        """Each documented card moved in the sandbox source deck: the
-        generator exits non-zero naming the card it expected once, and the
-        directory holds no body and no request the run wrote."""
+    def test_a_missing_or_ambiguous_active_card_writes_nothing(self) -> None:
+        """A refused source names the expected card and leaves every output absent."""
         for committed, edited in self.REFUSED_EDITS:
-            with self.subTest(card=committed):
+            with self.subTest(card=committed, edit=edited):
                 tmp = _stage_generator(self, self.GENERATOR)
                 source = tmp / self.DIRECTORY / self.SOURCE
                 text = source.read_text()
@@ -1489,6 +1491,31 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
         for rel in written:
             with self.subTest(request=rel):
                 self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+
+    def test_negative_control_substitutes_only_the_active_cards(self) -> None:
+        ramp = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
+
+        def annotate(card: str, active: str) -> str:
+            return (
+                f"* {card}\n  {active}  ; copied from {card}"
+                ' for .include "../uvlo_bandgap_ref_pdk_r.spice"'
+            )
+
+        def edit(tmp: pathlib.Path) -> None:
+            source = tmp / self.DIRECTORY / self.SOURCE
+            text = source.read_text()
+            for card in (self.IDEAL_DUT, ramp):
+                text = text.replace(card, annotate(card, card.replace(" ", "  ", 1)))
+            source.write_text(text)
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        expected = (STARTUP_KLT / self.CONTROL).read_text()
+        for card, active in (
+            (self.IDEAL_DUT, self.NOKICK_DUT),
+            (ramp, "vsup VDD_DRV 0 dc 2"),
+        ):
+            expected = expected.replace(f"\n{active}\n", f"\n{annotate(card, active)}\n")
+        self.assertEqual((tmp / self.DIRECTORY / self.CONTROL).read_text(), expected)
 
     def test_the_bodies_rendered_are_the_decks_the_startup_requests_run(self) -> None:
         """A sandbox run of the unedited generator: the startup bodies it

@@ -607,14 +607,17 @@ def _shared_deck(source):
 
 
 def _substituted(text, replaced, source):
-    """``text`` with each ``(committed, variant)`` pair of ``replaced``
-    swapped in where it occurred -- the committed card exactly once, or
-    ``source`` no longer carries the card the comparison is defined against
-    and generation stops."""
+    """Replace each expected one-line SPICE card once, keeping surrounding text."""
     for committed, variant in replaced:
-        if text.count(committed) != 1:
-            raise ValueError(f"expected one {committed} in {source}")
-        text = text.replace(committed, variant)
+        # Match the card's tokens from the start of a line to its end or
+        # inline comment. Spaces and tabs between tokens cannot cross lines.
+        card = r"[ \t]+".join(re.escape(token) for token in committed.split())
+        pattern = rf"^([ \t]*){card}(?=[ \t]*(?:$|;|//|\$))"
+        text, count = re.subn(
+            pattern, lambda match: match[1] + variant, text, flags=re.MULTILINE
+        )
+        if count != 1:
+            raise ValueError(f"expected one active {committed} in {source}, found {count}")
     return text
 
 
@@ -892,12 +895,9 @@ def mismatch_probes():
     # inlined: the same text the generator writes to PDK_R_TRIP_DECK, so the
     # standalone trip_budget.py replay needs only the source deck.
     source = render_deck(PDK_R_TRIP_DECK)
-    include = PDK_R_INCLUDE
-    if source.count(include) != 1:
-        raise ValueError(f"expected one {include} in {PDK_R_TRIP_DECK}")
-    circuit = [line for line in source.splitlines() if not line.startswith("*")]
-    deck = "\n".join(circuit).replace(include, "\n".join(body)).lstrip()
-    return probes, deck + "\n"
+    circuit = "\n".join(line for line in source.splitlines() if not line.startswith("*"))
+    deck = _substituted(circuit, ((PDK_R_INCLUDE, "\n".join(body)),), PDK_R_TRIP_DECK)
+    return probes, deck.lstrip() + "\n"
 
 
 MIRROR_NODES = (sqrt(5 - sqrt(10)), sqrt(3), sqrt(5 + sqrt(10)))
@@ -953,8 +953,6 @@ def main():
     # with nothing written.
     decks = variant_decks()
     decks.update(startup_decks())
-    for name, text in decks.items():
-        (HERE / name).write_text(text)
     # One startup request per deck (issue #1034), each case naming its deck
     # once and written to the file _startup_request_name() makes of the
     # request's own ``netlist`` -- the field that tells klt which deck to
@@ -1036,6 +1034,8 @@ def main():
     }
     reqs.update(trips)
     reqs.update(responses)
+    for name, text in decks.items():
+        (HERE / name).write_text(text)
     for name, req in reqs.items():
         write_request(HERE / name, req)
 
