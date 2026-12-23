@@ -5,13 +5,13 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T19:50:46Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T18:48:51Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#1238**: docs(spec): record HV-device withstand ledger, closing §7's question *(held: champion ratification hold)*
-- **#1259**: docs(spec): draft record for the unmet UVLO guaranteed-off window *(held: champion ratification hold)*
+- **#1368**: test: shorten filler target names in the git-clean guard suite *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -55,14 +55,14 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#1368**: test: shorten filler target names in the git-clean guard suite
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#1238**: docs(spec): record HV-device withstand ledger, closing §7's question — closes #1194 *(held: champion ratification hold)*
-- **#1259**: docs(spec): draft record for the unmet UVLO guaranteed-off window — closes #1257 *(held: champion ratification hold)*
+- **#1368**: test: shorten filler target names in the git-clean guard suite — closes #1366 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -76,6 +76,7 @@ Issues carrying `loom:curated`.
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
 - **#854**: Run layout provenance regression tests once in CI *(hermit)* *(held)*
 - **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)* *(held)*
+- **#1380**: Drop build-count and write-order checks from the post-layout request generator tests *(hermit)* *(held)*
 
 ## Epics
 
@@ -91,9 +92,9 @@ _None._
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 3 |
-| PRs awaiting review | 1 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
 | Curated | 2 |
-| Architect / Hermit proposals | 3 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

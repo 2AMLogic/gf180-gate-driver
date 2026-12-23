@@ -11,8 +11,21 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #1379**: fix(sim): derive the UVLO slow trip ramp from its request edge
+- **PR #1377**: refactor(sim): name each UVLO mirror variant's netlist once
+- **Issue #1378** (closed): Derive the UVLO slow-trip SPICE ramp from its measurement edge
+- **Issue #1376** (closed): Use one netlist filename per mirror variant in UVLO trip and startup decks
+
 ### 2026-12-22
 
+- **PR #1375**: chore(loom): unpin skill-router and methodology-inject hook suites
+- **PR #1373**: feat(sim): read gzip-compressed klt sim sample sets in budget tools
+- **PR #1372**: test(drc): consolidate runner and deck control tests on one harness
+- **Issue #1374** (closed): Return the skill-router and methodology-inject hook suites to Loom's copies
+- **Issue #1371** (closed): Commit new Monte Carlo sample sets as the compressed reports klt sim writes
+- **Issue #1370** (closed): Test the DRC runner and its deck control through one harness
 - **PR #1365**: docs(layout): describe per-unit resistor cards in LVS transform 7
 - **PR #1363**: docs(sim): describe the UVLO trip record's runner in the past tense
 - **PR #1361**: refactor(sim): retire the standalone UVLO trip runner
@@ -948,13 +961,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **Issue #346** (closed): Remove dead device_write_record helper in sim/harness/report.py
 - **Issue #333** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
 - **PR #334**: feat(sim): store new sim evidence in the artifact store, commit manifests only
-
-### 2026-10-23
-
-- **PR #341**: refactor(sim): share first_crossing and range_verdict across experiment scripts
-- **Issue #340** (closed): Consolidate duplicated crossing/interpolation helpers across sim experiment scripts
-- **PR #338**: fix(sim): make inb alias check compare vinb_max_v to raw mq6
-- **Issue #337** (closed): Fix _confirm_inb_alias: docstring promises an alias-equality check, body only checks key presence
-- **PR #339**: refactor(sim): reuse harness parse_dc_tables in run_uvlo_trip
-- **Issue #336** (closed): Remove duplicate _parse_tables in run_uvlo_trip.py: copy of script_helpers.parse_dc_tables
 
