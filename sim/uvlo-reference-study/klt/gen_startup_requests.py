@@ -582,16 +582,19 @@ PDK_R_INCLUDE = f'.include "../{BUDGET_CANDIDATE.name}"'
 # two variants differ in the documented cards alone; and every startup body
 # is the trip deck's cards alone under its own header (STARTUP_CASES). The
 # #457 DUT every variant swaps, and the harness triangle the slow deck and
-# each startup body re-times.
+# each startup body re-times. The two mirror variants' DUTs are named here
+# once, for their trip decks and their startup grids alike.
 BANDGAP_TRIP_DECK = HERE / "body-bandgap-trip.spice"
 BANDGAP_RESPONSE_DECK = HERE / "body-bandgap-response.spice"
 IDEAL_DUT = "uvlo_bandgap_ref.spice"
 IDEAL_DUT_INCLUDE = f'.include "../{IDEAL_DUT}"'
 STACKED_INCLUDE = '.include "../uvlo_stacked_ref.spice"'
 BIGPAIR_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"'
-BIGMIRROR_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigmirror.spice"'
+BIGMIRROR_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror.spice"
+BIGMIRROR_INCLUDE = f'.include "../{BIGMIRROR_DUT}"'
 BIGMIRROR_TRIP_DECK = "body-bandgap-pdk-r-bigmirror-trip.spice"
-LMOS_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"'
+LMOS_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"
+LMOS_INCLUDE = f'.include "../{LMOS_DUT}"'
 LMOS_SLOW_DECK = "body-bandgap-pdk-r-bigmirror-lmos-trip-slow.spice"
 HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
 SLOW_RAMP = "vsup VDD_DRV 0 pwl(0 0 200u 6 400u 0)"
@@ -616,10 +619,10 @@ _BIGPAIR_HEADER = """\
 * Original header follows.
 *
 """
-_BIGMIRROR_HEADER = """\
+_BIGMIRROR_HEADER = f"""\
 * uvlo-reference-study (issue #1219, core-mirror sizing experiment): copy of
 * body-bandgap-pdk-r-bigpair-trip.spice; ONLY the DUT .include differs (the
-* resized-mirror variant ../uvlo_bandgap_ref_pdk_r_bigmirror.spice).
+* resized-mirror variant ../{BIGMIRROR_DUT}).
 * Original header follows.
 *
 """
@@ -641,11 +644,11 @@ _SLOW_HEADER = """\
 # deck's cards over the length-parameterised copy of the variant, so the
 # regulation-exit rails are read on the quasi-static 200 us down-ramp at
 # every length the sweep names, 2 um (the enlarged-pair candidate) included.
-_LMOS_SLOW_HEADER = """\
+_LMOS_SLOW_HEADER = f"""\
 * uvlo-reference-study (issue #1219, mirror-length sweep): copy of
 * body-bandgap-pdk-r-trip-slow.spice; ONLY the DUT .include differs (the
 * length-parameterised copy of the resized-mirror variant
-* ../uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice). The request over this
+* ../{LMOS_DUT}). The request over this
 * deck (request-bandgap-pdk-r-bigmirror-headroom.json) is the #1201 slow
 * trip request at ten mirror lengths with two reported rows added: the rail
 * at which nvref crosses the gate-3 core-alive floor of 1.1 V on each edge.
@@ -678,7 +681,7 @@ _LMOS_LENGTH_HEADER = """\
 * uvlo-reference-study (issue #1317, mismatch at the intermediate mirror
 * lengths): copy of body-bandgap-pdk-r-bigmirror-trip.spice; the DUT
 * .include names the length-parameterised copy of the resized-mirror variant
-* (../uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice) and the .param card after
+* (../{dut}) and the .param card after
 * it fixes lmos at {length}, the deck's last definition of it -- the one
 * ngspice applies -- so this deck is the variant with its five resized
 * devices at {length} um and nothing else. The determinism control over this
@@ -757,7 +760,7 @@ VARIANT_DECKS = {
     **{
         lmos_trip_deck(length): VariantDeck(
             BANDGAP_TRIP_DECK,
-            _LMOS_LENGTH_HEADER.format(length=length),
+            _LMOS_LENGTH_HEADER.format(dut=LMOS_DUT, length=length),
             ((IDEAL_DUT_INCLUDE, f"{LMOS_INCLUDE}\n.param lmos={length}"),),
         )
         for length in LMOS_CAMPAIGN_LENGTHS
@@ -1313,7 +1316,6 @@ def candidate_1k_trip_decks(decks):
 # twelve over the PDK-resistor candidate with the #1183 input pair and its
 # core mirror and amplifier load lengthened, and its MKICK-deleted control.
 STARTUP_BIGMIRROR_INFIX = "pdk-r-bigmirror"
-BIGMIRROR_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror.spice"
 BIGMIRROR_NOKICK_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror_nokick.spice"
 _BIGMIRROR_STARTUP_HEADER = """\
 * startup grid, resized-mirror candidate (issue #1219): copy of
@@ -1334,7 +1336,6 @@ _BIGMIRROR_STARTUP_HEADER = """\
 # grid's eleven graded members at each length over the same parameterised
 # DUT, to find the longest that keeps the grid passing. The negative control
 # is not swept: the variant's own grid carries it once.
-LMOS_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"
 LMOS_VALUES = (2, 4, 6, 8, 10, 12, 14, 16, 18, 20)
 LMOS_PARAMS = {"lmos": list(LMOS_VALUES)}
 STARTUP_LMOS_INFIX = "pdk-r-bigmirror-lmos"
