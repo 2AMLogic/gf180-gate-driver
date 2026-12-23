@@ -1,7 +1,7 @@
 # 0033: UVLO guaranteed-off window — the 3.3 V requirement is retained and recorded as unmet; `OUT` is evidenced forced low only at 2.00 V
 
 - **Status**: proposed
-- **Date**: 2026-12-21
+- **Date**: 2026-12-21 (revised 2026-12-23, before ratification)
 - **Decided by**: Builder agent, issue #1257 (draft — **awaiting operator
   ratification**)
 - **Supersedes**, on ratification: decision record 0018's confirmation of the
@@ -41,20 +41,28 @@ Nothing was simulated for it.
 
 Records: `sim/gate-driver-core-drive-with-uvlo/records/20260826-013206-6299c36.md`
 (first row) and
-`sim/gate-driver-core-uvlo-guaranteed-off/records/20261221-202342-efc46870.md`
-(other three). On the rising ramp the lockout node falls through 1.5 V at
-`VDD_DRV` = 2.506 V; no assert crossing occurs between 5.00 V and 3.20 V.
+`sim/gate-driver-core-uvlo-guaranteed-off/records/20261222-025859-274de936.md`
+(other three). On the tested rising ramp the lockout node falls through 1.5 V
+at `VDD_DRV` = 2.506 V; no assert crossing occurs between 5.00 V and 3.20 V.
 Both approaches end in the same state 0.69 V above that release point,
-outside the 0.27 V hysteresis band, so the released state does not depend on
-how the rail arrived.
+outside the standalone 0.27 V hysteresis band, so the released state does not
+depend on how the rail arrived. The 2.506 V crossing is where the clamp
+released on that ramp. It is not a level below which lockout is guaranteed: a
+comparator with hysteresis can hold either state below its rising trip,
+depending on history. At this corner the boundary below which lockout holds
+whatever the history is undetermined.
 
 Provenance. The fifteen-point 2.00 V record is a harness record taken against
 a dirty working tree at `6299c36`, the one record 0018 already cites, on
-ngspice-46. The clean-tree control reproduces it at `ff_125c` only, on
+ngspice-46. It says of itself that it is "not citable as a clean-tree
+result". The clean-tree control reproduces it at `ff_125c` only, on
 ngspice-47, so the two compare at locked-or-released precision (`sim/README.md`,
-"Decision record: simulator-version comparability"). The 3.20 V record is
-clean-tree at `efc46870` on PR #1246's branch, open at drafting; it is
-evidence on `main` only once that PR lands.
+"Decision record: simulator-version comparability"). The other fourteen
+corners have no clean-tree record at 2.00 V. The 3.20 V record is on `main`
+(PR #1246, merged). It supersedes `20261221-202342-efc46870` in
+interpretation only: no simulation was re-run, and its envelopes, measured
+values and grades are those of the superseded record, taken on a clean tree
+at `efc46870` on ngspice-47.
 
 **Standalone `uvlo` cell, not the assembled driver** (decision record 0018
 Finding 1). Six corners have a falling trip below 3.3 V: `ff_125c` 2.2307,
@@ -67,10 +75,10 @@ not below it, the Challenge #5 rail record
 `VDD_LOGIC` 2.97 V, dirty tree) reads `OUT` following `IN` at five of those
 six, all but `ff_-40c`, and locked at the other ten.
 
-**Not measured**: the assembled driver at any voltage between 2.00 V and
-3.20 V; below 3.3 V at the other fourteen corners; its assert point on a
-falling rail, at any corner; any point below 2.00 V; any extracted-netlist
-point below 3.3 V; `VDD_LOGIC` other than 3.30 V at 3.20 V.
+**Not measured**: a settled hold of the assembled driver anywhere between
+2.00 V and 3.20 V; below 3.3 V at the other fourteen corners; its assert
+point on a falling rail, at any corner; any point below 2.00 V; any
+extracted-netlist point below 3.3 V; `VDD_LOGIC` other than 3.30 V at 3.20 V.
 
 ## Decision (proposed)
 
@@ -81,13 +89,19 @@ point below 3.3 V; `VDD_LOGIC` other than 3.30 V at 3.20 V.
    out at every corner. This record does not narrow it.
 2. **Status: not met, an open deviation.** One counterexample decides a
    universal claim. The deviation: at `ff_125c` the block is released at
-   3.20 V and, on a rising rail, from 2.506 V. It stays open until a netlist
-   passes the check under "What closes it". It is not a bounded exception.
+   3.20 V, whether the rail arrived from 2.00 V or from 5.00 V. On the tested
+   rising ramp it releases at 2.506 V, which is a crossing on that ramp and
+   not a boundary below which lockout holds. The deviation stays open until a
+   netlist passes the check under "What closes it". It is not a bounded
+   exception.
 3. **Superseded.** On ratification the confirmation in each statement below
    is replaced, for the guaranteed-off claim only, by "not met: open
-   deviation, see decision record 0033". The 2.00 V evidence itself stands,
-   lockout at that one voltage at all fifteen points. What is withdrawn is the
-   step from one voltage to a window.
+   deviation, see decision record 0033". The 2.00 V evidence is not
+   withdrawn: lockout at that one voltage at all fifteen points. It is
+   dirty-tree evidence on ngspice-46, from a record that calls itself "not
+   citable as a clean-tree result", and a clean-tree run reproduces it at one
+   of the fifteen, `ff_125c`. What is withdrawn is the step from one voltage
+   to a window.
 
    | Statement | Location |
    |---|---|
@@ -104,29 +118,48 @@ point below 3.3 V; `VDD_LOGIC` other than 3.30 V at 3.20 V.
 
 **Guidance for a board designer on a falling drive rail.** With `IN` high,
 the assembled driver is evidenced to force `OUT` low at a tested bias point of
-2.00 V, at every process × temperature point. That point is a fixed rail, not
-a falling one. That a rail falling to 2.00 V also ends locked out is an
+2.00 V, at every process × temperature point. That evidence is the dirty-tree
+record cited above, "not citable as a clean-tree result"; a clean-tree run
+reproduces the lock at 2.00 V at `ff_125c` only. The point is a fixed rail,
+not a falling one. That a rail falling to 2.00 V also ends locked out is an
 inference from the standalone falling trips, the lowest of which is 2.2307 V;
-it has not been measured in the assembled driver. Between 2.00 V and 3.3 V the
-driver is not guaranteed to hold the switch off: at `ff_125c` it follows `IN`
-from 2.506 V on a rising rail, and the standalone table puts five more corners'
-falling trips below 3.3 V. Once the rail falls through a corner's assert point
-the clamp engages in under 240 ns (record 0018 Finding 4, standalone). If the
-switch must be off below 3.3 V, do not rely on UVLO alone: drive `IN` low or
-disable it by another path. This is what today's evidence supports, not the
-requirement, and it changes if the deviation closes.
+it has not been measured in the assembled driver. Below 2.00 V nothing has
+been measured in the assembled driver. Between 2.00 V and 3.3 V the driver is
+not guaranteed to hold the switch off: at `ff_125c` it is released at 3.20 V
+whichever way the rail arrived, it releases at 2.506 V on the tested rising
+ramp, and the standalone table puts five more corners' falling trips below
+3.3 V. A rail falling from above can stay released below 2.506 V; the
+standalone falling trip at that corner is 2.2307 V. Once the rail falls
+through a corner's assert point the clamp engages in under 240 ns (record
+0018 Finding 4, standalone). If the switch must be off below 3.3 V, do not
+rely on UVLO alone: drive `IN` low or disable it by another path. This is
+what today's evidence supports, not the requirement, and it changes if the
+deviation closes.
 
-**What closes it.** The adopted netlist, assembled driver, locked out up to the
-3.3 V bound at all fifteen corners, on both supply histories: a ramp from
-2.00 V up to 3.30 V and a ramp from 5.00 V down to 3.30 V, `VDD_LOGIC` 3.30 V,
-`IN` high. In both, lockout node ≥ 1.5 V and `OUT` ≤ 0.5 V at the 3.30 V hold;
-on the rising ramp no release crossing occurs on the way. The falling ramp
-shows a falling trip of at least 3.3 V; the rising ramp shows that the block
-is not released below it. The request
+**What closes it.** The adopted netlist, assembled driver, holding `OUT` low
+over the whole retained window, from 0 V up to the 3.3 V bound, at all fifteen
+corners, `VDD_LOGIC` 3.30 V, `IN` high. It takes three supply histories:
+
+- A ramp from 2.00 V up to 3.30 V and a ramp from 5.00 V down to 3.30 V. In
+  both, lockout node ≥ 1.5 V and `OUT` ≤ 0.5 V at the 3.30 V hold; on the
+  rising ramp no release crossing occurs on the way. The falling ramp shows a
+  falling trip of at least 3.3 V; the rising ramp shows that the block is not
+  released below it.
+- A dead start: the rail at 0 V with every internal node discharged, a ramp up
+  to 3.30 V, then a ramp back down to 0 V. `OUT` ≤ 0.5 V at every sample. This
+  leg is graded on `OUT` alone: the lockout node cannot exceed the rail, so
+  it cannot reach its 1.5 V level while the rail is below 1.5 V. The window
+  has no lower bound, and the two ramps above say nothing below 2.00 V. There
+  the divider, the `Vt` reference and the comparator, all supplied from
+  `VDD_DRV`, lose bias as the rail falls; what `OUT` does then has not been
+  simulated.
+
+The request
 `sim/gate-driver-core-uvlo-guaranteed-off/klt/request-guaranteed-off-below-window.json`
-supplies the testbench, ramp rate and limits, but it holds at 3.20 V, so
-passing it as written does not close the deviation: its hold level has to move
-to 3.30 V and its corners to all fifteen.
+supplies the testbench, ramp rate and limits for the first two ramps, but it
+holds at 3.20 V, so passing it as written does not close the deviation: its
+hold level has to move to 3.30 V and its corners to all fifteen. It has no
+dead-start case; that leg has to be added.
 
 ## Alternatives considered
 
@@ -141,6 +174,23 @@ to 3.30 V and its corners to all fifteen.
   the designer cannot know which row applies, so a per-corner table is a
   characterization, not a guarantee. Below 3.3 V it would also rest on
   standalone thresholds alone.
+- **State the guarantee against the part's own release level** — not
+  proposed. `2AMLogic/sky130-gate-driver`'s target spec
+  (`spec/target-spec.md` at `e99c991b`, itself `Status: proposed`) writes the
+  analogous row that way: "`OUT` < 0.2 V while `VDDH` is below the release
+  level" (UVL.5), with hysteresis capped "so that `V_UVLO,F` ≥ 3.25 V"
+  (UVL.2). That form gives a board designer a rail voltage only through the
+  bound on the threshold, and the threshold bound is what this block misses:
+  its falling trips measure 2.2307–4.7370 V, standalone. Against those the
+  relative form guarantees nothing above 2.2307 V, which is the narrowing
+  declined above, on standalone evidence. The absolute form is also the
+  ratified one (0001 Decision 4). A reference revision with a bounded falling
+  trip can take the relative form as its target; that is its own spec
+  decision.
+- **Bound the window below** — not proposed. 0001 Decision 4 gives the window
+  no lower bound, and adding one narrows it. No assembled-driver point below
+  2.00 V exists to set one from. The dead-start leg under "What closes it" is
+  the measurement that would supply one; the operator may then take a bound.
 - **Keep "confirmed" and read 3.20 V as within tolerance** — rejected: it is
   100 mV under the bound and the block is fully released with `OUT` at the
   rail, the state the requirement forbids.
@@ -156,8 +206,6 @@ to 3.30 V and its corners to all fifteen.
   this record's Status and amends `spec/gate-driver.md` §5's UVLO row.
   Records 0001 and 0018 are not rewritten (record 0020's precedent); that
   row is where a reader learns they are superseded in part.
-- Ratify after PR #1246 lands. The 3.20 V record and the request named under
-  "What closes it" are on that PR's branch, not yet on `main`.
 - The retained 3.3 V window is an acceptance criterion for any UVLO reference
   revision, beside 0018's trip ranges and false trip. Record 0024's
   `Vbe`/`dVbe` candidate puts every corner's falling trip at 3.550–3.641 V,
@@ -167,12 +215,15 @@ to 3.30 V and its corners to all fifteen.
   through the standalone trip bounds, which already fail at 11 of 15 corners,
   the six above among them.
 - `docs/chipalooza/challenge-5-proposal.md` §4's guaranteed-off row reads
-  "MET, with margin" on `main`. PR #1246 restates it as unmet as a universal
-  window and defers the bound to this record.
+  "UNMET as a universal window" on `main` since PR #1246, and its §6 item 6
+  leaves the 3.3 V bound to a spec decision. This record is that decision and
+  keeps the bound, so the row's verdict stands.
 - Bad consequence: a board designed against "confirmed down to 2.0 V" was
-  told `OUT` is held low from 3.3 V down. At hot/fast corners that holds only
-  below the corner's assert point, which is 2.506 V at `ff_125c` on a rising
-  rail and is unmeasured on a falling one (standalone: 2.2307 V).
-- The band between 2.00 V and 3.20 V, and the other fourteen corners below
-  3.3 V, stay unmeasured. This record names no missing point as required; a
-  specific one needs its own scope.
+  told `OUT` is held low from 3.3 V down. At hot/fast corners it is not. At
+  `ff_125c` the block is released at 3.20 V. 2.506 V is its release point on
+  the tested rising ramp, not an assert point and not a level below which
+  `OUT` is held low. Its assert point on a falling rail is unmeasured in the
+  assembled driver (standalone falling trip: 2.2307 V).
+- Settled holds between 2.00 V and 3.20 V, every point below 2.00 V and the
+  other fourteen corners below 3.3 V stay unmeasured. This record names no
+  missing point as required; a specific one needs its own scope.
