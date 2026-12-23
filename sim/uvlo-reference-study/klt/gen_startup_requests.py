@@ -489,9 +489,10 @@ def campaign(netlist):
 # committed gate-2 trips were measured on the 20 us harness ramp, which the
 # study shows is not slow enough for the lockout transition it probes; this
 # is the same triangle, DUT and graded windows at a rate ten times slower,
-# so the two envelopes differ in the ramp rate alone. One number: the deck's
-# vsup card states the stimulus, and the request takes its falling search's
-# start and its window from this, through trip()'s ``edge_s``.
+# so the two envelopes differ in the ramp rate alone. One number: the slow
+# decks' vsup card (SLOW_RAMP) takes the triangle's peak and its return to
+# zero from this, and the request its falling search's start and its window,
+# through trip()'s ``edge_s``.
 SLOW_TRIP_EDGE_S = 200e-6
 
 
@@ -594,7 +595,10 @@ BIGMIRROR_TRIP_DECK = "body-bandgap-pdk-r-bigmirror-trip.spice"
 LMOS_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"'
 LMOS_SLOW_DECK = "body-bandgap-pdk-r-bigmirror-lmos-trip-slow.spice"
 HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
-SLOW_RAMP = "vsup VDD_DRV 0 pwl(0 0 200u 6 400u 0)"
+SLOW_RAMP = (
+    f"vsup VDD_DRV 0 pwl(0 0 {SLOW_TRIP_EDGE_S * 1e6:g}u 6 "
+    f"{2 * SLOW_TRIP_EDGE_S * 1e6:g}u 0)"
+)
 
 # Each variant deck's own header, as committed: the study's preamble, the
 # cards it documents, and the bare ``*`` the original header follows.
