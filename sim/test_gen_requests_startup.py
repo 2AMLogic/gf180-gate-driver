@@ -249,6 +249,94 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         )
 
 
+class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
+    """Each slow trip deck ramps on the edge its request is timed to.
+
+    The three #1201 slow-triangle requests start their falling search at the
+    triangle's peak and stop their transient at its return to zero, both
+    taken from the study's one slow edge through ``trip()``; the supply card
+    of the deck each names states the same two times (issue #1378). The byte
+    comparison and ``StartupGeneratorRendersTheVariantDecks`` hold both to
+    the committed 200 us, so a card typed apart from the edge passes them
+    and stays behind when the edge moves: the request then opens its search
+    and closes its window on a ramp the simulated circuit does not see.
+
+    So the edge is edited in the sandbox and each request is read back
+    against the supply card of the deck it names. The edit is applied by
+    value -- the one ``200e-6`` in the sandbox script, wherever the script
+    states it.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    # The edit is the issue's own: the slow edge, 200 us -> 250 us.
+    COMMITTED_EDGE = "200e-6"
+    PATCHED_EDGE = "250e-6"
+    COMMITTED_RAMP = StartupGeneratorRendersTheVariantDecks.SLOW_RAMP
+    PATCHED_RAMP = "vsup VDD_DRV 0 pwl(0 0 250u 6 500u 0)"
+    #: The requests timed to the slow edge.
+    SLOW_REQUESTS = (
+        "request-bandgap-pdk-r-1k-trip-slow.json",
+        "request-bandgap-pdk-r-bigmirror-headroom.json",
+        "request-bandgap-pdk-r-trip-slow.json",
+    )
+    #: The triangle's peak and its return to zero, off a deck's supply card.
+    TRIANGLE = re.compile(r"vsup VDD_DRV 0 pwl\(0 0 (\S+) 6 (\S+) 0\)")
+
+    def test_an_edge_edit_moves_each_request_and_its_deck_together(self) -> None:
+        """The generator, run once with the slow edge at 250 us: each slow
+        request's falling search starts at the peak on its own deck's supply
+        card and its transient stops at that card's return to zero; the
+        three decks move in that card alone, and every other body, request
+        and campaign spec keeps its committed bytes."""
+        staged = []
+
+        def lengthen_edge(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            self.assertEqual(source.count(self.COMMITTED_EDGE), 1)
+            script.write_text(source.replace(self.COMMITTED_EDGE, self.PATCHED_EDGE))
+            staged.append(tmp)
+
+        documents = _regenerate_under_edit(
+            self, self.GENERATOR, self.DIRECTORY, lengthen_edge, self.SLOW_REQUESTS
+        )
+        (tmp,) = staged
+        slow_decks = set()
+        for name, (before, after) in documents.items():
+            with self.subTest(request=name):
+                self.assertEqual(after["netlist"], before["netlist"])
+                slow_decks.add(after["netlist"])
+                (triangle,) = [
+                    match.groups()
+                    for card in _deck_cards(tmp / self.DIRECTORY / after["netlist"])
+                    if (match := self.TRIANGLE.fullmatch(card))
+                ]
+                (falling,) = [
+                    row["spice"]
+                    for row in after["measurements"]
+                    if row["name"] == "falling_trip_v"
+                ]
+                (delay,) = re.findall(r"TD=(\S+)", falling)
+                stop = after["analysis"]["args"].split()[1]
+                self.assertEqual(
+                    (delay, stop),
+                    triangle,
+                    f"{name} is not timed to the ramp {after['netlist']} drives",
+                )
+        self.assertEqual(len(slow_decks), len(self.SLOW_REQUESTS))
+        for rel in _generated_bodies(self.GENERATOR):
+            with self.subTest(body=rel):
+                expected = (SIM / rel).read_text()
+                if pathlib.Path(rel).name in slow_decks:
+                    self.assertEqual(expected.count(self.COMMITTED_RAMP), 1)
+                    expected = expected.replace(self.COMMITTED_RAMP, self.PATCHED_RAMP)
+                self.assertEqual((tmp / rel).read_text(), expected)
+        for rel in _tracked_campaigns()[self.DIRECTORY]:
+            with self.subTest(campaign=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+
+
 class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
     """The study's twelve startup bodies come from the #457 trip boundary.
 
