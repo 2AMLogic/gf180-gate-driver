@@ -13,6 +13,29 @@ a MiM plate (4 markers), and eight are die-level density rules that do not
 apply to a bare block (8 markers). None is left unresolved.** Both
 medium-voltage ids, `DV.1` and `DF.18`, are real.
 
+**Update (#1204, 2026-12-22).** `DV.1` and `DF.18` are fixed. A fresh record
+on the regenerated GDS (`sha256:03ec0da6…`, see "The fix" below) has 1,821
+markers in the same 15 remaining ids, with the same count for each, and no id
+that the record below did not already carry:
+`layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`
+(klt `0.10.11.dev49+g1eeaac579d13`, same PDK, same curated deck, same runset
+tree and KLayout binary as the record below; the curated half is `clean`).
+The rest of this note still describes the #1189 record and the GDS it
+measured (`sha256:15fa5b64…`), which stays as the classification of the other
+15 ids.
+
+**Update (#1205, 2026-12-22).** `PRES.1`, `PRES.5`, `PRES.6` and `PP.9` are
+fixed, and `PRES.7`, which the record below only anticipated, is evaluated
+and met. A fresh record on the regenerated GDS (`sha256:6f68d08e…`, see "The
+fix (#1205)" below) has 415 markers in 10 ids:
+`layout/drc/reports/gate_driver_core/20261222-030103-814ebc0.drc-both.json`
+(klt `0.10.11.dev116+g72919b52fe22`, same PDK, runset tree and standalone
+KLayout 0.30.12 as the records above; the curated half is `clean`). The ten
+ids are the fifteen of the #1204 record minus the four resistor ids and
+`DBU`, each with the count it had before. `DBU` clears because every klt from
+0.9 writes this PDK at 0.001 um, so the regenerated stream is at 0.001 um;
+`DF.9` is unchanged at 403 (#1206).
+
 Nothing in the layout, the curated deck, `spec/` or the signoff manifest
 changes here. The real violations are filed as #1204, #1205 and #1206.
 
@@ -121,14 +144,14 @@ GDS read-only with KLayout's `db` module.
 
 | Rule | Markers | Class | Rule and threshold | Measured in the layout | Follow-up |
 |---|---|---|---|---|---|
-| `DV.1` | 1 | **real** | Dualgate must enclose DNWELL by 0.5 um (DRM 7.6) | Dualgate is 2.0 um *inside* DNWELL on all four sides | #1204 |
-| `DF.18` | 3 | **real** | DNWELL to PCOMP outside Nwell and DNWELL, 2.5 um (DRM 7.5) | P+ guard ring is 1.5 um from DNWELL on three sides | #1204 |
-| `PRES.1` | 271 | **real** | P+ poly resistor width, 0.8 um (DRM 10.1) | all 271 units are 0.42 um wide | #1205 |
-| `PRES.5` | 271 | **real** | Pplus overlap of the resistor poly, 0.3 um (DRM 10.1) | 0 um: Pplus is flush with the poly | #1205 |
-| `PRES.6` | 592 | **real** | SAB overlap of the resistor poly, 0.28 um (DRM 10.1) | 0.22 um at the sides, 0 um at the ends | #1205 |
-| `PP.9` | 271 | **real** | Pplus overlap of unsalicided Poly2, 0.18 um (DRM 7.9) | 0 um, same geometry as `PRES.5` | #1205 |
+| `DV.1` | 1 | **real** (fixed, #1204) | Dualgate must enclose DNWELL by 0.5 um (DRM 7.6) | Dualgate was 2.0 um *inside* DNWELL on all four sides; now 0.50 um outside | #1204 |
+| `DF.18` | 3 | **real** (fixed, #1204) | DNWELL to PCOMP outside Nwell and DNWELL, 2.5 um (DRM 7.5) | P+ guard ring was 1.5 um from DNWELL on three sides; now 2.50 um | #1204 |
+| `PRES.1` | 271 | **real** (fixed, #1205) | P+ poly resistor width, 0.8 um (DRM 10.1) | all 271 units were 0.42 um wide; now 0.84 um | #1205 |
+| `PRES.5` | 271 | **real** (fixed, #1205) | Pplus overlap of the resistor poly, 0.3 um (DRM 10.1) | was 0 um, Pplus flush with the poly; now 0.30 um on every side, heads included | #1205 |
+| `PRES.6` | 592 | **real** (fixed, #1205) | SAB overlap of the resistor poly, 0.28 um (DRM 10.1) | was 0.22 um at the sides and 0 um at the ends; now 0.28 um at the sides, no marker | #1205 |
+| `PP.9` | 271 | **real** (fixed, #1205) | Pplus overlap of unsalicided Poly2, 0.18 um (DRM 7.9) | was 0 um, same geometry as `PRES.5`; now 0.30 um | #1205 |
 | `DF.9` | 403 | **real** | COMP area, 0.2025 um^2 (DRM 7.5) | 403 tap pads of 0.42 x 0.42 um, 0.1764 um^2 | #1206 |
-| `DBU` | 1 | **real** | stream database unit must be exactly 0.001 um | stream dbu is 0.0005 um | #1206 |
+| `DBU` | 1 | **real** (cleared by the #1205 regeneration) | stream database unit must be exactly 0.001 um | the stream was at 0.0005 um; the #1205 GDS is at 0.001 um | #1206 |
 | `MIMTM.1` | 4 | **artifact** | MiM bottom plate to bottom-plate metal, 1.2 um | no Metal4 spacing under 1.2 um exists; the markers measure to a clip line inside one continuous plate | none |
 | `DCF.1b` | 1 | **not applicable** | COMP density over the die, at least 25 % | 1.77 % of the block's bounding box | none |
 | `PL.8` | 1 | **not applicable** | Poly2 density over the die, at least 14 % | 1.60 % | none |
@@ -140,7 +163,10 @@ GDS read-only with KLayout's `db` module.
 | `MT.3` | 1 | **not applicable** | top-metal density over the die, at least 30 % | 0.0012 % (Metal5 is the top metal on this stack) | none |
 
 Totals: 8 ids and 1,813 markers real, 1 id and 4 markers artifact, 8 ids and
-8 markers not applicable.
+8 markers not applicable. Of the real ids, #1204 has since fixed `DV.1` and
+`DF.18` (4 markers) and #1205 `PRES.1`, `PRES.5`, `PRES.6` and `PP.9` (1,405
+markers), and the #1205 regeneration also cleared `DBU` (1 marker); `DF.9`
+(403 markers) remains open under #1206.
 
 ## Medium-voltage rules
 
@@ -204,6 +230,42 @@ the committed GDS.
 The curated deck neither checks `DF.18` nor lists it as unmodeled
 (2AMLogic/klayout-tools#10165).
 
+### The fix (#1204)
+
+Both offsets are set from `DNWELL_MARGIN_UM = 4.0` in
+`layout/gen_gate_driver_core.py`: `DUALGATE_MARGIN_UM` 2.0 → 4.5 (the 0.5 um
+`DV.1` enclosure) and `GUARD_RING_MARGIN_UM` 5.5 → 6.5 (the 2.5 um `DF.18`
+space). The `guard_ring()` docstring, which said the ring cleared `DF.18`
+with margin to spare, is corrected with them. Measured on the regenerated
+GDS (`sha256:03ec0da6…`), with KLayout's `db` module as above:
+
+| | Before (`15fa5b64…`) | After (`03ec0da6…`) |
+|---|---|---|
+| Dualgate (55/0) box (um) | `(-3.23, 98.12)-(1027.44, 755.08)` | `(-5.73, 95.62)-(1029.94, 757.58)` |
+| Dualgate enclosure of DNWELL, each side | -2.00 um | 0.50 um |
+| Guard ring outer box (um) | `(-7.73, 93.62)-(1031.94, 792.98)` | `(-8.73, 92.62)-(1032.94, 792.98)` |
+| Guard ring hole (um) | `(-6.73, 94.62)-(1030.94, 791.98)` | `(-7.73, 93.62)-(1031.94, 791.98)` |
+| Ring inner edge to DNWELL, W / S / E | 1.50 um | 2.50 um |
+| Ring inner edge to DNWELL, N | 34.90 um | 34.90 um (unchanged; the north stroke sits above the jumper band) |
+
+The two edits share a 2.5 um band, so the neighbouring Dualgate rules were
+measured rather than assumed. `DV.3` (Dualgate to COMP outside Dualgate,
+0.24 um): the nearest such COMP is the ring, 2.00 um away. `DV.6`/`DV.7`/
+`DV.8` and the wrong-oxide hazard: the enlarged box reaches no 3.3 V geometry.
+Every 3.3 V COMP shape is at least 14.69 um below its south edge and every
+3.3 V Poly2 shape at least 16.98 um; no LVPWELL lies outside it, and the only
+Nwell outside it is the 3.3 V pfet's, 68 um away. The runset reports no
+marker on any `DV` id.
+
+The GDS was regenerated under the committed generator's own klt
+(`0.7.1.dev2599+geaf26f00df36`), after a no-change regeneration under that
+build first reproduced the committed bytes exactly. A per-layer XOR against
+the previous stream shows changes to Dualgate and the guard ring's COMP,
+Pplus, contacts, metal straps and via. On Contact (33/0), the north and
+south rows both shift laterally and each grows from 519 to 520 contacts.
+The south row also moves 1 µm south. The net increase is two contacts.
+Device geometry is identical in the two streams.
+
 ## Resistor rules
 
 The runset (`pres.rb`) recognises a P+ poly resistor as Poly2 under Pplus
@@ -245,6 +307,45 @@ separates the two parts of the problem:
 The width is this repository's choice. The Pplus and SAB overlaps are the
 generator's geometry at any width (2AMLogic/klayout-tools#10168).
 
+### The fix (#1205)
+
+Two things changed. This repository moved `RES_WIDTH_UM` from 0.42 to 0.84 um
+in `layout/gen_gate_driver_core.py`, and the GDS was regenerated under klt
+`0.10.11.dev116+g72919b52fe22`, the first build whose `res_array` carries the
+upstream fix (2AMLogic/klayout-tools#10230, merge `60cb480630d7`): Pplus over
+the whole unit, heads included, and the SAB widened to the `PRES.*` numbers.
+0.84 um is above the 0.8 um minimum, exactly twice the old width, and keeps
+`R * W / 350` a whole number of um for all four values, so every chain keeps
+one round-number unit length and the LVS reference and the drawn geometry
+agree exactly. Measured on the regenerated GDS (`sha256:6f68d08e…`) with
+KLayout's `db` module as above, on one `x3_R2` unit:
+
+| | Before (`03ec0da6…`) | After (`6f68d08e…`) |
+|---|---|---|
+| Unit count, per `res_array` cell | 271 (12 / 16 / 3 / 240) | 542 (24 / 32 / 6 / 480) |
+| Unit body length | 255 at 80.0 um, 16 at 66.0 um | 510 at 80.0 um, 32 at 66.0 um |
+| `PRES.1` resistor width | 0.42 um | 0.84 um |
+| `PRES.5` Pplus overlap of poly, W / S / E / N | 0 / 0 / 0 / 0 um (body only) | 0.30 / 0.30 / 0.30 / 0.30 um |
+| `PP.9` Pplus overlap of the SAB-covered poly | 0 um | 0.30 um across the width |
+| `PRES.6` SAB overlap past the body, sides | 0.22 um | 0.28 um |
+| `PRES.7` SAB to contact, drawn | 0.15 um (not evaluated: heads unimplanted) | 0.22 um (evaluated, no marker) |
+| Contact head length | 0.52 um | 0.66 um |
+| Unit pitch / row pitch | 81.54 / 0.82 um | 81.82 / 1.24 um |
+| Stream dbu | 0.0005 um | 0.001 um |
+
+The runset log of the new record shows every `PRES.*` and `PP.*` rule
+executed, so the absent markers are met rules, not skipped decks.
+
+The drawn resistance of each of Rref, R1, R2 and Rfb is unchanged (800 k, 880
+k, 200 k and 16 M ohm): `resistor_ohms()` is the exact inverse of the sizing,
+and `klt lvs` matches 2315 of 2315 devices against the reference that
+`make_reference.py` derives from the same pair of functions. The resistor
+column grows from 47 to 103 um tall, and the block from 1774.46 to
+1777.00 um wide; nothing else in the floorplan moved. A per-layer comparison
+of the interconnect cell against the #1204 stream shows differences only at
+x >= 1031 um: the series jumpers, the eight end stubs and landings, and the
+eight Metal3 escape lanes, whose y follow the new block heights.
+
 These are the same 271 units issue #358 triaged for the SAB rules. That
 triage and its fix (#362) worked from the curated deck, which checks none of
 the four rules above and lists none of them as unmodeled.
@@ -279,7 +380,9 @@ are on even database units, so every coordinate is exactly representable at
 This is classed real rather than artifact because the marker describes the
 committed file, not this run: any flow that applies the PDK's runset rejects
 the stream as committed. The cause is a tool version, and the remedy is
-regeneration (#1206).
+regeneration (#1206). The #1205 regeneration cleared it as a side effect:
+klt `0.10.11.dev116` writes this PDK at 0.001 um, and the #1205 record has no
+`DBU` marker.
 
 ## `MIMTM.1`: a clip line read as a plate edge
 
@@ -390,9 +493,10 @@ every other rule on both sides is unmapped (2AMLogic/klayout-tools#10172).
   runset ran all 177 of its decks, including the `_MV` thresholds, and only
   these 17 ids fired. `PRES.7` above shows how a rule can stay silent because
   its selection misses the geometry. No other silent rule was audited.
-- **The fixes are not designed here.** #1204 to #1206 state the measured
+- **The fixes are not all designed here.** #1204 to #1206 state the measured
   shortfall for each rule. Whether a fix disturbs another rule, LVS, or the
-  post-layout results is for those issues to establish.
+  post-layout results is for those issues to establish. #1204 has done so
+  for `DV.1` and `DF.18` ("The fix" above); #1205 and #1206 are still open.
 
 ## Tool gaps filed
 

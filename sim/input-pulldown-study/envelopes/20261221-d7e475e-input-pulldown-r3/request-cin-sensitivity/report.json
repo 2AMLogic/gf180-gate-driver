@@ -1,0 +1,1754 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/input-pulldown-study/klt/body-hi-disc-candidate.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 9,
+  "passed": 9,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 9,
+    "sim__corner__passed_count": 9,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "07bccfc1fbafd22c45031b8241c508e8e744f3c4f12dbee475ea7117b3725757",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/input-pulldown-study/klt/body-hi-disc-candidate.spice",
+        "scope": "repo",
+        "sha256": "07bccfc1fbafd22c45031b8241c508e8e744f3c4f12dbee475ea7117b3725757"
+      },
+      {
+        "path": "sim/input-pulldown-study/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "path": "design/netlist/gate_driver_core.spice",
+        "scope": "repo",
+        "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:7e4f0778e927d25a547976e948b3791ac31cb04001433a7c2ee321d9b97c153c",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-124dee57316d",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 17,
+      "client_submitted_at": "2026-12-21T19:26:12.831782Z",
+      "client_launched_at": "2026-12-21T19:26:43.678013Z",
+      "client_status_terminal_at": "2026-12-21T19:27:17.434658Z",
+      "client_collected_at": "2026-12-21T19:27:18.448645Z",
+      "capacity_wait": {
+        "requested_s": 1800.0,
+        "source": "flag",
+        "waited_s": 0.0,
+        "attempts": 0
+      },
+      "runner_netlist_closure": [
+        {
+          "sha256": "e3281de5a20e2f090b38c39caf1288264c2120f0dcdb5f2b3c63222b3a8f3198"
+        },
+        {
+          "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+        },
+        {
+          "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "options.ngspice_init",
+          "corners.params"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "gf180mcuD",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set measureprec=10",
+            "set numdgt=10"
+          ],
+          "sha256": "sha256:7ee7416614313d927389a6ebb6273b8b1d15c79f1720238dd674fe2894c27eae"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 9,
+        "job_unit_count": 9,
+        "per_unit_timeout_s": 60,
+        "overhead_s": 120.0,
+        "job_bound_s": 660.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 58,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "timeout_preflight_warning": "options.timeout_s (60s) looks implausible for a tran analysis with ~2.02e+04 timepoints (5n step, 101u window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 404s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 9,
+    "measurements_declared": 9,
+    "measurements_with_limits": 2,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"in_n_at_end\",\"max\"]",
+      "limit:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"out_at_end\",\"max\"]",
+      "limit:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"in_n_at_end\",\"max\"]",
+      "limit:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"out_at_end\",\"max\"]",
+      "limit:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"in_n_at_end\",\"max\"]",
+      "limit:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"out_at_end\",\"max\"]",
+      "limit:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"in_n_at_end\",\"max\"]",
+      "limit:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"out_at_end\",\"max\"]",
+      "limit:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"in_n_at_end\",\"max\"]",
+      "limit:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"out_at_end\",\"max\"]",
+      "limit:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"in_n_at_end\",\"max\"]",
+      "limit:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"out_at_end\",\"max\"]",
+      "limit:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"in_n_at_end\",\"max\"]",
+      "limit:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"out_at_end\",\"max\"]",
+      "limit:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"in_n_at_end\",\"max\"]",
+      "limit:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"out_at_end\",\"max\"]",
+      "limit:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"in_n_at_end\",\"max\"]",
+      "limit:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"out_at_end\",\"max\"]",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"i_drv_hold_a\"]/observation",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"in_cross_vil_s\"]/observation",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"in_v_at_hold\"]/observation",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"lockout_at_hold\"]/observation",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"out_cross_s\"]/observation",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"out_n_at_hold\"]/observation",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"out_off_s\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"i_drv_hold_a\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"in_cross_vil_s\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"in_v_at_hold\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"lockout_at_hold\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"out_cross_s\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"out_n_at_hold\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"out_off_s\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"i_drv_hold_a\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"in_cross_vil_s\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"in_v_at_hold\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"lockout_at_hold\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"out_cross_s\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"out_n_at_hold\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"out_off_s\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"i_drv_hold_a\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"in_cross_vil_s\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"in_v_at_hold\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"lockout_at_hold\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"out_cross_s\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"out_n_at_hold\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"out_off_s\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"i_drv_hold_a\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"in_cross_vil_s\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"in_v_at_hold\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"lockout_at_hold\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"out_cross_s\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"out_n_at_hold\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"out_off_s\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"i_drv_hold_a\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"in_cross_vil_s\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"in_v_at_hold\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"lockout_at_hold\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"out_cross_s\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"out_n_at_hold\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"out_off_s\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"i_drv_hold_a\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"in_cross_vil_s\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"in_v_at_hold\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"lockout_at_hold\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"out_cross_s\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"out_n_at_hold\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"out_off_s\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"i_drv_hold_a\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"in_cross_vil_s\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"in_v_at_hold\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"lockout_at_hold\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"out_cross_s\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"out_n_at_hold\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"out_off_s\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"i_drv_hold_a\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"in_cross_vil_s\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"in_v_at_hold\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"lockout_at_hold\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"out_cross_s\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"out_n_at_hold\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"out_off_s\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"i_drv_hold_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"in_cross_vil_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"in_v_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"lockout_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"out_cross_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"out_n_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13\",\"out_off_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"i_drv_hold_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"in_cross_vil_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"in_v_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"lockout_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"out_cross_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"out_n_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12\",\"out_off_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"i_drv_hold_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"in_cross_vil_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"in_v_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"lockout_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"out_cross_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"out_n_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11\",\"out_off_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"i_drv_hold_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"in_cross_vil_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"in_v_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"lockout_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"out_cross_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"out_n_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13\",\"out_off_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"i_drv_hold_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"in_cross_vil_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"in_v_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"lockout_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"out_cross_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"out_n_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12\",\"out_off_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"i_drv_hold_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"in_cross_vil_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"in_v_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"lockout_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"out_cross_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"out_n_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11\",\"out_off_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"i_drv_hold_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"in_cross_vil_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"in_v_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"lockout_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"out_cross_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"out_n_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13\",\"out_off_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"i_drv_hold_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"in_cross_vil_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"in_v_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"lockout_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"out_cross_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"out_n_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12\",\"out_off_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"i_drv_hold_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"in_cross_vil_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"in_v_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"lockout_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"out_cross_s\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"out_n_at_hold\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11\",\"out_off_s\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "klt_git_commit": "ee6e74a21e78c4a4903c4823cc376e0f5fd8fba7",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@ee6e74a21e78c4a4903c4823cc376e0f5fd8fba7",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:25Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:07bccfc1fbafd22c45031b8241c508e8e744f3c4f12dbee475ea7117b3725757",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "in_n_at_end",
+      "unit": "ratio",
+      "limits": {
+        "max": 0.3
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11",
+        "value": 5.3889927624e-05,
+        "margin": 0.299946110072376
+      },
+      "min": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13",
+        "value": 1.9339059911e-07
+      },
+      "max": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11",
+        "value": 5.3889927624e-05
+      },
+      "spec_row": "in_low"
+    },
+    {
+      "name": "out_at_end",
+      "unit": "V",
+      "limits": {
+        "max": 0.5
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11",
+        "value": 2.3338910833e-06,
+        "margin": 0.4999976661089167
+      },
+      "min": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12",
+        "value": -5.2532417636e-06
+      },
+      "max": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11",
+        "value": 2.3338910833e-06
+      },
+      "spec_row": "out_off"
+    },
+    {
+      "name": "in_cross_vil_s",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+        "value": 1.3389109266e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13",
+        "value": 1.3323783054e-06
+      },
+      "max": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11",
+        "value": 1.3137817288e-05
+      }
+    },
+    {
+      "name": "out_cross_s",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+        "value": 1.2107201166e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13",
+        "value": 1.2042316245e-06
+      },
+      "max": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11",
+        "value": 8.6553238606e-06
+      }
+    },
+    {
+      "name": "out_off_s",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+        "value": 1.2135928162e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13",
+        "value": 1.2068386631e-06
+      },
+      "max": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11",
+        "value": 8.6582011856e-06
+      }
+    },
+    {
+      "name": "i_drv_hold_a",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+        "value": 2.9699989899e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+        "value": 2.9699989899e-06
+      },
+      "max": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11",
+        "value": 3.6299987659e-06
+      }
+    },
+    {
+      "name": "in_v_at_hold",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+        "value": 2.96999703,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+        "value": 2.96999703
+      },
+      "max": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13",
+        "value": 3.62999637
+      }
+    },
+    {
+      "name": "out_n_at_hold",
+      "unit": "ratio",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+        "value": 0.99999999838,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12",
+        "value": 0.99999999837
+      },
+      "max": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13",
+        "value": 0.99999999858
+      }
+    },
+    {
+      "name": "lockout_at_hold",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+        "value": 1.8109767485e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12",
+        "value": 1.810946884e-08
+      },
+      "max": {
+        "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13",
+        "value": 2.3395688858e-08
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-13",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 27.0,
+      "params": {
+        "cin": 2e-13
+      },
+      "status": "pass",
+      "runtime_s": 2.173,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_at_end",
+          "value": 2.863619295e-07,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999997136380705
+        },
+        {
+          "name": "out_at_end",
+          "value": -8.0554202929e-07,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.5000008055420293
+        },
+        {
+          "name": "in_cross_vil_s",
+          "value": 1.3389109266e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_cross_s",
+          "value": 1.2107201166e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_off_s",
+          "value": 1.2135928162e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_drv_hold_a",
+          "value": 2.9699989899e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_v_at_hold",
+          "value": 2.96999703,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_n_at_hold",
+          "value": 0.99999999838,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_hold",
+          "value": 1.8109767485e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ],
+          "effective_levels_v": [
+            2.97,
+            2.97,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=2e-12",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 27.0,
+      "params": {
+        "cin": 2e-12
+      },
+      "status": "pass",
+      "runtime_s": 2.12,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_at_end",
+          "value": 3.0171630088e-07,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999996982836991
+        },
+        {
+          "name": "out_at_end",
+          "value": -6.2516298379e-07,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.5000006251629838
+        },
+        {
+          "name": "in_cross_vil_s",
+          "value": 3.5060516463e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_cross_s",
+          "value": 2.5787184494e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_off_s",
+          "value": 2.5815996696e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_drv_hold_a",
+          "value": 2.9699989907e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_v_at_hold",
+          "value": 2.96999703,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_n_at_hold",
+          "value": 0.99999999837,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_hold",
+          "value": 1.810946884e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ],
+          "effective_levels_v": [
+            2.97,
+            2.97,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C/params:cin=1e-11",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 27.0,
+      "params": {
+        "cin": 1e-11
+      },
+      "status": "pass",
+      "runtime_s": 2.221,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_at_end",
+          "value": 5.3889927624e-05,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.299946110072376
+        },
+        {
+          "name": "out_at_end",
+          "value": -9.6146211003e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.500000096146211
+        },
+        {
+          "name": "in_cross_vil_s",
+          "value": 1.3137817288e-05,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_cross_s",
+          "value": 8.6553238606e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_off_s",
+          "value": 8.6582011856e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_drv_hold_a",
+          "value": 2.9699989902e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_v_at_hold",
+          "value": 2.96999703,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_n_at_hold",
+          "value": 0.99999999838,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_hold",
+          "value": 1.811021064e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ],
+          "effective_levels_v": [
+            2.97,
+            2.97,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-13",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 27.0,
+      "params": {
+        "cin": 2e-13
+      },
+      "status": "pass",
+      "runtime_s": 2.12,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_at_end",
+          "value": 2.0942252038e-07,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999997905774796
+        },
+        {
+          "name": "out_at_end",
+          "value": -9.1824055437e-07,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.5000009182405544
+        },
+        {
+          "name": "in_cross_vil_s",
+          "value": 1.3348325852e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_cross_s",
+          "value": 1.20749777e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_off_s",
+          "value": 1.2102202546e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_drv_hold_a",
+          "value": 3.2999988777e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_v_at_hold",
+          "value": 3.2999967,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_n_at_hold",
+          "value": 0.9999999985,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_hold",
+          "value": 2.0693676058e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ],
+          "effective_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=2e-12",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 27.0,
+      "params": {
+        "cin": 2e-12
+      },
+      "status": "pass",
+      "runtime_s": 2.12,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_at_end",
+          "value": 2.4857291519e-07,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999997514270848
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.0853364671e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999989146635329
+        },
+        {
+          "name": "in_cross_vil_s",
+          "value": 3.5021476131e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_cross_s",
+          "value": 2.5553010633e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_off_s",
+          "value": 2.5580328771e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_drv_hold_a",
+          "value": 3.2999988782e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_v_at_hold",
+          "value": 3.2999967,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_n_at_hold",
+          "value": 0.9999999985,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_hold",
+          "value": 2.069431163e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ],
+          "effective_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C/params:cin=1e-11",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 27.0,
+      "params": {
+        "cin": 1e-11
+      },
+      "status": "pass",
+      "runtime_s": 2.271,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_at_end",
+          "value": 5.3829832359e-05,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29994617016764097
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.007558717e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.499998992441283
+        },
+        {
+          "name": "in_cross_vil_s",
+          "value": 1.3133953937e-05,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_cross_s",
+          "value": 8.5422842293e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_off_s",
+          "value": 8.5450125694e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_drv_hold_a",
+          "value": 3.2999988777e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_v_at_hold",
+          "value": 3.2999967,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_n_at_hold",
+          "value": 0.99999999849,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_hold",
+          "value": 2.0693494556e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ],
+          "effective_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-13",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 27.0,
+      "params": {
+        "cin": 2e-13
+      },
+      "status": "pass",
+      "runtime_s": 2.122,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_at_end",
+          "value": 1.9339059911e-07,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999998066094009
+        },
+        {
+          "name": "out_at_end",
+          "value": -1.5509118535e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.5000015509118535
+        },
+        {
+          "name": "in_cross_vil_s",
+          "value": 1.3323783054e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_cross_s",
+          "value": 1.2042316245e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_off_s",
+          "value": 1.2068386631e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_drv_hold_a",
+          "value": 3.6299987656e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_v_at_hold",
+          "value": 3.62999637,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_n_at_hold",
+          "value": 0.99999999858,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_hold",
+          "value": 2.3395688858e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ],
+          "effective_levels_v": [
+            3.63,
+            3.63,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=2e-12",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 27.0,
+      "params": {
+        "cin": 2e-12
+      },
+      "status": "pass",
+      "runtime_s": 2.12,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_at_end",
+          "value": 2.7569179356e-07,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999972430820643
+        },
+        {
+          "name": "out_at_end",
+          "value": -5.2532417636e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.5000052532417636
+        },
+        {
+          "name": "in_cross_vil_s",
+          "value": 3.499518878e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_cross_s",
+          "value": 2.5312065711e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_off_s",
+          "value": 2.5338244823e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_drv_hold_a",
+          "value": 3.6299987651e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_v_at_hold",
+          "value": 3.62999637,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_n_at_hold",
+          "value": 0.99999999858,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_hold",
+          "value": 2.3395237413e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ],
+          "effective_levels_v": [
+            3.63,
+            3.63,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C/params:cin=1e-11",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 27.0,
+      "params": {
+        "cin": 1e-11
+      },
+      "status": "pass",
+      "runtime_s": 2.118,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_at_end",
+          "value": 5.3861130036e-05,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29994613886996396
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.3338910833e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999976661089167
+        },
+        {
+          "name": "in_cross_vil_s",
+          "value": 1.3131287408e-05,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_cross_s",
+          "value": 8.4256457231e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_off_s",
+          "value": 8.4282633546e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_drv_hold_a",
+          "value": 3.6299987659e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "in_v_at_hold",
+          "value": 3.62999637,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_n_at_hold",
+          "value": 0.99999999858,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_hold",
+          "value": 2.3394718694e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            3.3,
+            3.3,
+            0.0
+          ],
+          "effective_levels_v": [
+            3.63,
+            3.63,
+            0.0
+          ]
+        }
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-124dee57316d",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ],
+  "not_reached": 0
+}

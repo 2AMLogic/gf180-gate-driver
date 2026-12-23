@@ -118,7 +118,7 @@ Audit findings for table A:
 | `sim/smoke-mv-inverter/` | `sim/smoke-mv-inverter/testbench/tb.json` `sha256:3281867142387840cd9b10590319212fc7d95a5014916f133e687e8030808a56` | `python3 sim/run_corners.py smoke-mv-inverter` (harness self-test, not a design claim) |
 | `sim/device-mv-fet/` | `sim/device-mv-fet/testbench/tb.json` `sha256:1e64b7ee190330a3b81d73eb2845be5cbb64ce4f7eba4c3d3181fc356bdb75ed`, `sim/device-mv-fet/run_device_mv_fet.py` | `sim/device-mv-fet/run_device_mv_fet.py` |
 | `sim/low-side-power-switch/` | `sim/low-side-power-switch/testbench/tb.json` `sha256:2505bfdb288c795af2a9e7730c8ae6567ef82091c59c0255600a9e24e1b4cc07`, `sim/low-side-power-switch/run_low_side_power_switch.py` | `sim/low-side-power-switch/run_low_side_power_switch.py` |
-| `sim/uvlo-trip-verification/` | `sim/uvlo-trip-verification/testbench/tb.json` `sha256:555693500f568a2144f2ea915abd6d59aca7275cdb4055d3ae853cb66fd6429d`, `sim/uvlo-trip-verification/run_uvlo_trip.py` | `sim/uvlo-trip-verification/run_uvlo_trip.py` |
+| `sim/uvlo-trip-verification/` | `sim/uvlo-trip-verification/testbench/tb.json` `sha256:e88ce1e4c067c46ea1465f107b76338a8e2cabd488913e8b8c64f5356eb689e9`; `klt sim` requests `sim/uvlo-trip-verification/klt/request-trip.json`, `sim/uvlo-trip-verification/klt/request-response.json`, `sim/uvlo-trip-verification/klt/request-rail-nominal.json` and `sim/uvlo-trip-verification/klt/request-rail-stretch.json`, rendered by `sim/uvlo-trip-verification/klt/gen_requests.py` (the standalone runner was retired, see the issue #1284 re-audit below) | `python3 sim/uvlo-trip-verification/klt/gen_requests.py`, then `klt sim` on each request from `sim/uvlo-trip-verification/klt/` (batch fleet; command lines in `sim/uvlo-trip-verification/klt/README.md`) |
 | `sim/gate-driver-indrv-mismatch/` | `sim/gate-driver-indrv-mismatch/run_indrv_mismatch.py` (reuses the `gate-driver-core-drive` testbench) | `sim/gate-driver-indrv-mismatch/run_indrv_mismatch.py [--smoke]` |
 | `sim/level-shifter-inb-mismatch/` | `sim/level-shifter-inb-mismatch/run_inb_mismatch.py` (reuses the `level-shifter-oxide-safety` testbench) | `sim/level-shifter-inb-mismatch/run_inb_mismatch.py [--smoke]` |
 | `sim/low-side-power-switch-ronw-mismatch/` | `sim/low-side-power-switch-ronw-mismatch/run_ronw_mismatch.py` (reuses the `low-side-power-switch` testbench) | `sim/low-side-power-switch-ronw-mismatch/run_ronw_mismatch.py [--smoke]` |
@@ -126,7 +126,9 @@ Audit findings for table A:
 
 Dedicated runners take the PDK from the environment
 (`PDK_ROOT=... PDK=gf180mcuD`, or `source sim/env.sh`) per their own module
-docstrings. No runner in this table was executed in this audit.
+docstrings; the `uvlo-trip-verification` row's `klt sim` requests resolve it
+through `klt`'s own PDK search instead. No runner in this table was executed
+in this audit.
 
 `sim/README.md`'s "Facets in this repo" table lists all sixteen experiment
 directories under `sim/` (as of 2026-11-14), including `uvlo-reference-study`,
@@ -167,3 +169,95 @@ top of `origin/main` at `cbf0cd4`) and updated where they had gone stale:
   `python3 sim/run_corners.py --list` exits 0. No simulation was run for
   this audit beyond the facet re-run recorded above, which happened for
   the change itself.
+
+## Re-audit for issue #1284 (2026-12-22)
+
+One row of table B changed. The standalone runner of
+`sim/uvlo-trip-verification/` (`run_uvlo_trip.py`, which that row named as
+both runner and invocation) was retired by operator ruling on issue #1284
+and deleted; the row now names the `klt sim` generator under that
+experiment's `klt/` and the four requests it renders, which are the one way
+to reproduce the UVLO trip and response rows from here on. The audit
+findings above were re-read against the issue #1284 branch
+(`feature/issue-1284`, on top of `origin/main` at `3f37bb06`):
+
+- `sim/uvlo-trip-verification/testbench/tb.json` is byte-identical (its pin
+  above still holds), as is every other hashed file in the tables; no row
+  hash moved. The generator and the four requests are named as existing
+  files and are not `sha256:`-pinned here, as the dedicated runners are not.
+  The request bytes are held elsewhere: `sim/test_gen_requests.py` re-runs
+  the generator in a temporary mirror of `sim/` and fails if a request moves
+  a byte.
+- This row is not a like-for-like replacement, and should not be read as
+  one. The retired runner timed lockout response from each corner's own
+  measured falling trip; the response request times from a fixed 3.6 V
+  crossing (about 1 ns apart over the 1 ns step edge, against the 500 ns
+  limit; `verification/signoff/README.md`, "Item 5"). Both report hysteresis
+  without grading it. The runner wrote a harness markdown record with corner
+  logs and a netlist snapshot, where a request produces a `klt sim`
+  envelope: a new record in the harness format can no longer be produced
+  for this experiment.
+- The record the runner produced
+  (`sim/uvlo-trip-verification/records/20260826-013053-6299c36.md`), its
+  corner logs and its netlist snapshot are untouched. Reproducing that
+  record means checking out the commit that made it.
+- `tb.json`'s own prose and the header comment of
+  `sim/uvlo-trip-verification/testbench/uvlo_trip_tb.spice` still name the
+  retired script as what produces the authoritative record, and the header
+  comments of the request bodies under `klt/` still name it as the deck
+  they restate. All are left byte-identical: `tb.json` is pinned above, and
+  the bodies are pinned by the committed `klt sim` envelopes. Read them as
+  describing how record `20260826-013053-6299c36` was produced.
+- Executed in this re-audit:
+  `python3 sim/uvlo-trip-verification/klt/gen_requests.py` (exit 0, the four
+  committed requests byte-identical afterwards),
+  `python3 sim/run_corners.py --list` (exit 0, `uvlo-trip-verification`
+  listed), `python3 sim/check_records.py --require-append-only` (exit 0) and
+  `python3 sim/test_gen_requests.py` (pass). No `klt sim` request and no
+  other simulation was run for this audit.
+
+## Re-audit for issue #1362 (2026-12-22)
+
+One row hash of table B moved; no row gained or lost a file. Issue #1362
+reworded the prose that the issue #1284 re-audit above left naming the
+retired runner as if it still existed: four string fields of
+`sim/uvlo-trip-verification/testbench/tb.json` (`description`, `claim`,
+`subset_reason` and `checks.vref_v.description`) and the header comment of
+`sim/uvlo-trip-verification/testbench/uvlo_trip_tb.spice`. Both files now
+say that record `20260826-013053-6299c36` was produced by the standalone
+runner `run_uvlo_trip.py`, which issue #1284 retired, and name the `klt sim`
+requests under that experiment's `klt/` as the current route to the trip
+and response rows. The audit findings above were re-read against the issue
+#1362 branch (`feature/issue-1362`, on top of `origin/main` at `a980dc98`):
+
+- The `tb.json` pin in the `sim/uvlo-trip-verification/` row of table B is
+  the file's new sha256. Until this re-audit that row read
+  `sha256:555693500f568a2144f2ea915abd6d59aca7275cdb4055d3ae853cb66fd6429d`,
+  the pin the issue #1284 re-audit says still held. Every other hashed file
+  in the tables is byte-identical and no other row hash moved.
+- The edit is prose only. Parsed as JSON, the old and the new `tb.json`
+  carry the same keys in the same order and differ in those four strings
+  alone, so `netlist`, `dut`, `rails`, `temperatures_c`, `corners`,
+  `analyses`, `measure` and the `vref_v` bounds are unchanged and the
+  generic op-point subset the manifest declares is the same run. In the
+  fragment only `*` comment lines differ. Its sha256 is not pinned here or
+  anywhere else in the tree.
+- This supersedes part of one bullet of the issue #1284 re-audit, which is
+  left as written: `tb.json` and the fragment header no longer name the
+  retired script as what produces the record. The header comments of the
+  request bodies under `klt/` still name it as the deck they restate, and
+  stay byte-identical because committed `klt sim` envelopes pin them; that
+  bullet's reading still applies to those.
+- The record (`sim/uvlo-trip-verification/records/20260826-013053-6299c36.md`),
+  its corner logs, its netlist snapshot and everything under that
+  experiment's `klt/` are untouched.
+- Executed in this re-audit: `python3 sim/run_corners.py --list` (exit 0;
+  the `uvlo-trip-verification` line prints the reworded description),
+  `python3 sim/check_records.py --require-append-only` (exit 0), and one
+  point of the manifest's own op-point subset as a check that the edited
+  fragment still loads (`python3 sim/run_corners.py uvlo-trip-verification
+  --corner-set tt --temps 27 -j 1 --no-write` with a `--subset-reason`:
+  1 of 1 point, status PASS, nothing recorded; ngspice-47, open_pdks
+  `f6eeac7d`). That point is a sanity range on a raw bias, not a trip
+  measurement. No `klt sim` request and no other simulation was run for
+  this audit.

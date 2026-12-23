@@ -18,21 +18,9 @@ request in both, so neither defines them:
   caller parsed from the ``testbench/tb.json`` beside the directory it is
   handed, so each facet's own manifest grades its own set.
 
-Until issue #760 the with-UVLO generator reached the writer by loading the
-plain drive generator from its sibling testbench's ``klt/`` by file path
-(issue #584; the ``gen_requests`` basename is shared with the other
-generators, so ``import`` was not an option), so moving the plain script, or
-changing what it imports at import time, broke with-UVLO regeneration. Both
-CLIs import the writer directly and pass their own directory; neither loads
-the other. The with-UVLO CLI appends :func:`uvlo_probes` as its extra
-measurements, graded by its own manifest.
-
-Until issue #793 the writer loaded that manifest itself. The with-UVLO CLI
-had already read the file once for its probes, so one invocation read it
-twice, and a manifest saved in between wrote four requests that each mixed
-two revisions of the testbench. The writer now takes the parsed manifest as
-its argument: each CLI loads its own once (:func:`manifest`) and passes that
-one object on, the with-UVLO CLI to :func:`uvlo_probes` as well.
+Both CLIs import the writer directly (issue #760) and pass their own
+directory; neither loads the other. The with-UVLO CLI appends
+:func:`uvlo_probes` as its extra measurements, graded by its own manifest.
 
 The schematic drive bench, ``gate-driver-core-drive-with-uvlo/klt/``, stands
 on one builder the same way (issue #778): :func:`schematic_request` -- the six
@@ -43,31 +31,11 @@ caller makes and the manifest's own ``tran`` command -- and
 DUT cannot resolve. ``gen_requests.py`` passes the builder the seven item-5
 shard selections with their ratified DR-0016 / DR-0020 overrides;
 ``pex/gen_pex_requests.py`` and ``gen_attribution_requests.py`` import the
-builder and the filter from here and pass the same schematic manifest. Until
-#778 both imported the item-5 CLI itself as a module to reach its builder (the
-PEX generator by putting the CLI's directory on ``sys.path``), so a change to
-the item-5 CLI's signature or imports broke item-7 regeneration (issue #424).
+builder and the filter from here and pass the same schematic manifest.
 
-Until issue #784 :func:`uvlo_probes` typed its three FIND commands out at
-200 ns and took the lockout node from each caller, while both with-UVLO
-manifests carried those commands as the ``meas tran`` FIND lines ``measure``
-aliases the probes to -- the lines the harness renders into every local
-deck. The helper now reads each probe's command through its manifest alias
-and re-labels it with the fleet measurement name, so a request samples
-where the local sweep samples.
-
-Until issue #1020 :func:`measurements` typed the 16 voltage extrema -- the
-maximum and minimum of OUT, IN, IN_DRV and the five taper nodes -- out
-here, node by node, while both post-layout manifests carried the same
-waveforms as the ``measure`` expressions the local harness evaluates, so a
-manifest that corrected a probe left every request measuring the old node
-under the same measurement name and bound, and no comparison could see it.
-:func:`voltage_extrema` now reads each row's expression through the calling
-facet's ``measure`` map and translates the ``maximum(v(node))`` /
-``minimum(v(node))`` of one node to KLT's ``vecmax`` / ``vecmin``; a row
-whose expression is missing, under the other reduction, or of any other
-shape fails generation, naming the row. The drive timing cards are not read
-this way: they time rail-normalised monitors by the schematic method
+The drive timing cards are not read from the manifest the way the voltage
+extrema (:func:`voltage_extrema`) and the UVLO probes (:func:`uvlo_probes`)
+are: they time rail-normalised monitors by the schematic method
 (:func:`drive_measurement_rows`), not the manifests' swing-relative
 ``meas tran`` lines.
 

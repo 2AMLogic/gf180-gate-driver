@@ -139,8 +139,11 @@ corner, and once required manually aborting the run. A slow transient
 triangle-wave ramp of `VDD_DRV` (0 V → 6 V over 20 µs, then back down over
 another 20 µs — many orders of magnitude slower than the comparator's own
 bandwidth, so quasi-static in every sense that matters for a trip-voltage
-measurement) sidesteps this entirely and is what
-`sim/uvlo-trip-verification/run_uvlo_trip.py` uses — see that script's
-module docstring for the full account, and
+measurement) sidesteps this entirely. It is the stimulus of the trip request
+in `sim/uvlo-trip-verification/klt/` (`body-trip.spice`), and was that of
+the standalone runner behind record
+`sim/uvlo-trip-verification/records/20260826-013053-6299c36.md`, since
+retired in favour of the requests; that record's extraction-method entry
+gives the same reasoning. See
 `spec/decision-records/0018-uvlo-comparator-pvt-measurement.md` for the
 measured PVT results this tuning produced.

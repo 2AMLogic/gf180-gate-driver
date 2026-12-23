@@ -31,9 +31,10 @@ campaign whose execution layer is a bare device-level deck instead (issue
 
 One thing here is not Monte Carlo at all: `run_device_main` (issue #450), the
 command-line driver shared by the *device-characterization* runners
-(`sim/device-mv-fet`, `sim/low-side-power-switch`,
-`sim/uvlo-trip-verification`). It lives beside `run_mismatch_main` for the
-same reason that one does -- a runner's driver is evidence plumbing, and this
+(`sim/device-mv-fet`, `sim/low-side-power-switch`; the standalone UVLO trip
+runner sat on it too until issue #1284 retired it in favour of the `klt sim`
+requests). It lives beside `run_mismatch_main` for the same reason that one
+does -- a runner's driver is evidence plumbing, and this
 module is where the layout `sim/README.md` ratifies has exactly one
 implementation -- so what this file really holds is "the run shape of a
 recorded experiment", of which the mismatch campaign is one shape and a
@@ -836,7 +837,6 @@ def run_device_main(
     summarize: Callable[[Any], Sequence[str]],
     corner_key: Callable[[Any], str] = lambda corner: corner,
     progress_detail: Callable[[str, dict], str] = lambda cid, extracted: "ok",
-    deck_bytes: bytes | None = None,
 ) -> int:
     """The `main()` shared by the device-characterization runners.
 
@@ -853,26 +853,21 @@ def run_device_main(
       record was written in, so it is the order kept here.
     * `run_point(pdk, corner, temp_c) -> (corner_id, log, extracted)` -- runs
       one grid point and parses it. A runner that drives *several* decks per
-      point concatenates their logs inside its own `run_point`
-      (`run_uvlo_trip.py` does) rather than teaching the driver about it; the
-      `log` it returns is the bytes that land in the corner log.
+      point concatenates their logs inside its own `run_point` rather than
+      teaching the driver about it (the retired UVLO trip runner did, for
+      its hysteresis and response decks); the `log` it returns is the bytes
+      that land in the corner log.
     * `corner_key(corner)` -- the corner's name, used both as the `results`
       key and as the log banner's `corner` field. The default suits a runner
       whose axis is already a `.LIB` section name; a runner iterating
       :class:`corners.Corner` objects passes `lambda c: c.name`.
     * `progress_detail(corner_id, extracted)` -- the text after `<cid>: ` on
-      a progress line; the default is the bare `ok` two of the three print.
+      a progress line; the default is the bare `ok` both current runners
+      print.
     * `build_record_body(record, stamp, pdk, ngspice, results)` -- the
       runner's own record markdown, plus whatever summary object it wants
       handed back to `summarize`.
     * `summarize(summary)` -- the closing lines printed after the manifest.
-    * `deck_bytes` -- what `deck` held when the runner read it *before* its
-      first corner, for a runner that renders its decks from that one read
-      (`run_uvlo_trip.py`, issue #983). Frozen as the netlist snapshot in
-      place of re-reading the live path after the grid, so the snapshot is
-      the file every deck was rendered from. `None` (the default) copies
-      `deck` once the grid is over, as before. Either way only `deck`'s
-      basename reaches the log headers.
 
     A dirty input tree is disclosed for **every** recorded run via
     :func:`start_run` (issue #483). Before #450 only
@@ -904,9 +899,7 @@ def run_device_main(
             results[(name, temp)] = extracted
             print(f"  {cid}: {progress_detail(cid, extracted)}")
 
-    report.write_device_netlist_snapshot(
-        stage / report.SNAPSHOT_DIR, run.record, deck, deck_bytes=deck_bytes
-    )
+    report.write_device_netlist_snapshot(stage / report.SNAPSHOT_DIR, run.record, deck)
     body, summary = build_record_body(run.record, run.stamp, pdk, ngspice, results)
     path, manifest = commit_run(
         stage=stage, repo_root=repo_root, here=here, record=run.record, body=body,

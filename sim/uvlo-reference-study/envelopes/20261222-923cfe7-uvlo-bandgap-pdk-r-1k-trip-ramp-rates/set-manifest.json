@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-bandgap-pdk-r-1k-trip.json",
+      "dir": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-trip-ramp-rates/request-bandgap-pdk-r-1k-trip",
+      "status": "fail",
+      "job_id": "klt-sim-39c3b448bf79",
+      "job_ids": [
+        "klt-sim-39c3b448bf79"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 1,
+      "request": "request-bandgap-pdk-r-1k-trip-slow.json",
+      "dir": "../envelopes/20261222-923cfe7-uvlo-bandgap-pdk-r-1k-trip-ramp-rates/request-bandgap-pdk-r-1k-trip-slow",
+      "status": "pass",
+      "job_id": "klt-sim-22febd1a375e",
+      "job_ids": [
+        "klt-sim-22febd1a375e"
+      ],
+      "attempts": 1
+    }
+  ]
+}

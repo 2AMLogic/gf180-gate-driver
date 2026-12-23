@@ -33,7 +33,6 @@ import ast
 import contextlib
 import csv
 import datetime as _dt
-import importlib.util
 import io
 import re
 import sys
@@ -777,9 +776,33 @@ class RecordBodyGoldenTests(unittest.TestCase):
     shared helper plus a format override. They are rendered with the committed
     reference record present at every point, so they are exactly the "same text
     as today" case the refactor had to preserve.
+
+    A ``--smoke`` body has no golden file of its own (issue #1357). All
+    ``--smoke`` does to a record body is append ``SMOKE_NOTE``, so the smoke
+    render is pinned to the same scenario's golden followed by that note. If a
+    runner's smoke body ever differs anywhere else, these tests fail on the
+    difference and that runner needs a smoke golden of its own again.
     """
 
     GOLDEN_DIR = SIM_DIR / "testdata" / "mismatch_record_body"
+
+    #: What `--smoke` appends to a record body: a blank line and the
+    #: disclaimer. Spelled out here, not read from `campaign.trailer_lines`,
+    #: so that rewording or dropping the note there fails these tests.
+    SMOKE_NOTE = (
+        "\n> **NOTE**: produced by a `--smoke` run {dash} a deliberately thin "
+        "sample set for pipeline debugging, not evidence.\n"
+    )
+    #: The dash each runner passes to `campaign.trailer_lines`.
+    SMOKE_NOTE_DASH = {"indrv": "—", "inb": "--", "taper": "--", "ronw": "--"}
+
+    def pinned_body(self, key: str, scenario: str, smoke: bool) -> str:
+        """The bytes runner `key`'s `scenario` render must equal: the
+        scenario's golden, followed under `--smoke` by the smoke note."""
+        body = (self.GOLDEN_DIR / f"{key}-{scenario}.md").read_text()
+        if smoke:
+            body += self.SMOKE_NOTE.format(dash=self.SMOKE_NOTE_DASH[key])
+        return body
 
     def test_every_runner_scenario_matches_its_golden(self):
         for key in fixture.RUNNERS:
@@ -787,11 +810,10 @@ class RecordBodyGoldenTests(unittest.TestCase):
                 for smoke in (False, True):
                     if smoke and scenario != "mixed":
                         continue
-                    name = f"{key}-{scenario}{'-smoke' if smoke else ''}.md"
-                    with self.subTest(golden=name):
+                    with self.subTest(golden=f"{key}-{scenario}.md", smoke=smoke):
                         self.assertEqual(
                             fixture.render(key, scenario, smoke),
-                            (self.GOLDEN_DIR / name).read_text(),
+                            self.pinned_body(key, scenario, smoke),
                         )
 
     def test_ronw_runner_scenarios_match_their_goldens(self):
@@ -801,11 +823,10 @@ class RecordBodyGoldenTests(unittest.TestCase):
             ("error", False),
             ("mixed", True),
         ):
-            name = f"ronw-{scenario}{'-smoke' if smoke else ''}.md"
-            with self.subTest(golden=name):
+            with self.subTest(golden=f"ronw-{scenario}.md", smoke=smoke):
                 self.assertEqual(
                     fixture.render_ronw(scenario, smoke),
-                    (self.GOLDEN_DIR / name).read_text(),
+                    self.pinned_body("ronw", scenario, smoke),
                 )
 
     def test_ronw_body_states_the_per_family_mismatch_coverage(self):
@@ -2212,8 +2233,9 @@ class DeviceCornerIdTests(unittest.TestCase):
     fractional temperature `27p5c`, but `evidence_lint.parse_corner_id`,
     which checks every raw corner-log filename, accepts only a decimal point
     there -- so a device runner sweeping one staged a log the linter rejects,
-    and `run_uvlo_trip.py` carried two hand-built copies of the rule. The
-    helper's temperature field is now the evidence grammar's own, which
+    and the standalone UVLO trip runner (retired by issue #1284) carried two
+    hand-built copies of the rule. The helper's temperature field is now the
+    evidence grammar's own, which
     `PvtPoint.corner_id` already spelled that way; integer temperatures,
     every committed log among them, are unchanged.
     """
@@ -2261,306 +2283,6 @@ class DeviceCornerIdTests(unittest.TestCase):
         self.assertIsNone(
             parse_corner_id(corners_mod.device_corner_id("typical", 27.5, "nwell2p97v"))
         )
-
-
-class RunnerHookSmokeTests(unittest.TestCase):
-    """A real runner's `_progress_detail` -- the hook no stub ever reaches.
-
-    `RunDeviceMainTests` drives `run_device_main` with its own stub hooks, so
-    an unbound name inside a real runner's hook survives this suite green --
-    exactly the `_fmt` NameError the review of `7389332` caught in
-    `run_uvlo_trip.py`. Loading the uvlo runner by path (the
-    `test_gen_requests.py` pattern) and calling the hook pins the progress
-    line's literal bytes; the module is stdlib-only at import time, so this
-    stays PDK-free like the rest of the suite.
-    """
-
-    def test_uvlo_progress_line_pins_trip_points_hysteresis_and_response(self):
-        spec = importlib.util.spec_from_file_location(
-            "run_uvlo_trip_for_hook_test",
-            Path(__file__).resolve().parent / "uvlo-trip-verification" / "run_uvlo_trip.py",
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        self.assertEqual(
-            module._progress_detail(
-                "sf_27c_nosupply",
-                {
-                    "hysteresis": {
-                        "falling_v": 4.1372,
-                        "rising_v": 4.4809,
-                        "hysteresis_v": 0.3437,
-                    },
-                    "response": {"response_s": 150.8e-9},
-                },
-            ),
-            "falling=4.1372 rising=4.4809 hyst=0.3437 response=150.8ns",
-        )
-
-
-class _UvloScratchSweepCase(_PatchedEnvCase):
-    """Shared fixture: the real UVLO runner's `main()` over a scratch DUT.
-
-    `UvloRunnerFreezesOneDutTests` (#983) and
-    `UvloCornerIdsComeFromTheSharedFormatterTests` (#998) each stand the
-    runner's real `main()` on the real `campaign.run_device_main` -- grid
-    loop, corner-log writer and snapshot writer -- stopped at the boundary
-    `_PatchedEnvCase` already stubs (PDK/ngspice discovery, git provenance,
-    the record-id mint, the evidence store). The simulator is a fake that
-    reads each staged deck before "running" it and, once `edit_after_leg`
-    decks are staged, edits the DUT the way a concurrent netlist edit would;
-    the two extractors are stubbed too, so every corner measures the same
-    trips. `_sweep` returns the run's exit code, its console output and the
-    decks the fake simulator was handed; the staged corner logs are under
-    `self.stage / "corners" / <record>` and the record body in
-    `self.committed`, as for every `_PatchedEnvCase`.
-
-    Loaded by path the way `RunnerHookSmokeTests` loads it: stdlib-only at
-    import, so this stays PDK-free like the rest of the suite. A fixture,
-    not a test: no `test_*` method is defined here.
-    """
-
-    MANIFEST = Path("sim/.evidence/manifests/fake-uvlo/uvlo.json")
-    DUT_AT_START = (
-        "* scratch uvlo.spice as the sweep found it\n"
-        ".subckt uvlo VDD_DRV GND_DRV OUT\n"
-        "r1 VDD_DRV OUT 1k\n"
-        ".ends uvlo\n"
-    )
-    DUT_EDITED = (
-        "* scratch uvlo.spice, edited while the sweep ran\n"
-        ".subckt uvlo VDD_DRV GND_DRV OUT\n"
-        "r1 VDD_DRV OUT 2k\n"
-        ".ends uvlo\n"
-    )
-
-    def setUp(self):
-        super().setUp()
-        self.here = self.root / "sim" / "uvlo-trip-verification"
-        (self.here / "records").mkdir(parents=True)
-        self.stage = self.root / "stage"
-        self.stage.mkdir()
-        self.dut = self.root / "design" / "netlist" / "uvlo.spice"
-        self.dut.parent.mkdir(parents=True)
-        self.dut.write_text(self.DUT_AT_START, encoding="utf-8")
-        spec = importlib.util.spec_from_file_location(
-            "run_uvlo_trip_for_freeze_test",
-            SIM_DIR / "uvlo-trip-verification" / "run_uvlo_trip.py",
-        )
-        self.runner = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.runner)
-        self._patch((
-            (campaign.harness_pdk, "find_pdk", lambda: _PDK),
-            (campaign.harness_pdk, "REPO_ROOT", self.root),
-            (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
-            (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
-            (campaign.evidence_store, "stage_dir", lambda *a, **k: self.stage),
-            (campaign.evidence_store, "commit_run_or_exit", self._record_commit),
-            (campaign.report, "git_provenance", self._fake_git),
-            (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
-            (self.runner, "HERE", self.here),
-            (self.runner, "DUT", self.dut),
-        ))
-
-    def _sweep(self, edit_after_leg=None):
-        """The runner's `main()` over the scratch DUT, the simulator faked.
-
-        Returns the run's exit code, its console output and the decks the
-        fake simulator was handed, `(tag, deck text)` in grid order. Once
-        `edit_after_leg` decks are staged the fake edits the DUT source.
-        """
-        staged = []
-
-        def fake_run_ngspice(work, deck_name, label):
-            staged.append(
-                (Path(deck_name).stem, (work / deck_name).read_text(encoding="utf-8"))
-            )
-            if edit_after_leg == len(staged):
-                self.dut.write_text(self.DUT_EDITED, encoding="utf-8")
-            return ""
-
-        def trips(log):
-            return {"rising_v": 3.9, "falling_v": 3.6, "hysteresis_v": 0.3}
-
-        def response(log, falling_v):
-            return {"response_s": 150e-9, "note": ""}
-
-        self._patch((
-            (self.runner, "_run_ngspice", fake_run_ngspice),
-            (self.runner, "extract_hysteresis", trips),
-            (self.runner, "extract_response", response),
-        ))
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            code = self.runner.main()
-        return SimpleNamespace(code=code, out=buf.getvalue(), staged=staged)
-
-    def _points(self):
-        return len(self.runner.SECTIONS) * len(self.runner.TEMPS)
-
-    def _snapshot(self):
-        return (self.stage / "netlist-snapshots" / f"{self.RECORD}.spice").read_bytes()
-
-    @staticmethod
-    def _cards(decks, prefix):
-        """The distinct lines opening with ``prefix`` across ``decks``."""
-        lines = (line for deck in decks for line in deck.splitlines())
-        return {line for line in lines if line.startswith(prefix)}
-
-
-class UvloRunnerFreezesOneDutTests(_UvloScratchSweepCase):
-    """`run_uvlo_trip.py` stages every deck, and its snapshot, from one read.
-
-    Issue #983: the runner rendered its hysteresis and response deck bodies
-    at each of the grid's corners, and every render reread the live
-    `design/netlist/uvlo.spice`; `campaign.run_device_main` then copied that
-    same live file into the record's netlist snapshot after the grid had
-    finished. An edit to the netlist during the sweep could put one circuit
-    in a corner's hysteresis leg, another in its response leg, and a third
-    in the snapshot that is supposed to identify both -- and nothing in the
-    evidence would say so.
-
-    What stands: every deck the sweep stages and the snapshot it freezes
-    carries the DUT the sweep started from. The deck a leg stages, not the
-    number it measures, is what is under test, which is why `_sweep` stubs
-    the two extractors.
-    """
-
-    def test_an_edit_after_the_first_leg_reaches_no_deck_nor_the_snapshot(self):
-        run = self._sweep(edit_after_leg=1)
-        self.assertEqual(run.code, 0, run.out)
-        # The edit really did land mid-sweep, after one leg was staged.
-        self.assertEqual(self.dut.read_text(encoding="utf-8"), self.DUT_EDITED)
-        self.assertEqual(
-            [tag for tag, _ in run.staged], ["hysteresis", "response"] * self._points()
-        )
-        for leg, (tag, deck) in enumerate(run.staged, start=1):
-            with self.subTest(leg=leg, tag=tag):
-                self.assertIn(self.DUT_AT_START, deck)
-                self.assertNotIn(self.DUT_EDITED, deck)
-        self.assertEqual(self._snapshot(), self.DUT_AT_START.encode("utf-8"))
-
-    def test_an_unedited_dut_reaches_every_deck_the_corner_logs_and_the_snapshot(self):
-        run = self._sweep()
-        self.assertEqual(run.code, 0, run.out)
-
-        with self.subTest(output="decks"):
-            self.assertEqual(len(run.staged), 2 * self._points())
-        for tag, deck in run.staged:
-            with self.subTest(output="decks", tag=tag):
-                self.assertEqual(deck.count(self.DUT_AT_START), 1)
-
-        with self.subTest(output="snapshot"):
-            self.assertEqual(self._snapshot(), self.dut.read_bytes())
-
-        with self.subTest(output="logs"):
-            logs = sorted((self.stage / "corners" / self.RECORD).glob("*.log"))
-            self.assertEqual(len(logs), self._points())
-        for log in logs:
-            with self.subTest(output="logs", log=log.name):
-                text = log.read_text(encoding="utf-8")
-                self.assertIn("* testbench : uvlo.spice\n", text)
-
-        for tag in ("hysteresis", "response"):
-            decks = [deck for tag_, deck in run.staged if tag_ == tag]
-            with self.subTest(output="shim", tag=tag):
-                self.assertEqual(len(set(decks)), self._points())
-                temps = self._cards(decks, ".temp ")
-                self.assertEqual(len(temps), len(self.runner.TEMPS))
-                libs = self._cards(decks, ".lib ")
-                self.assertEqual(len(libs), len(self.runner.SECTIONS))
-
-
-class UvloCornerIdsComeFromTheSharedFormatterTests(_UvloScratchSweepCase):
-    """The sweep's corner-log ids and Markdown row labels are one rule's.
-
-    Issue #998. `run_uvlo_trip.py` kept two hand-built copies of the
-    corner-id rule in sync -- `_run_point`'s, which names the log file and
-    the progress line through `campaign.run_device_main`, and
-    `build_record`'s, the per-corner table's row label -- and could not take
-    them from `corners.device_corner_id`, whose `27p5c` spelling of a
-    fractional temperature `evidence_lint.parse_corner_id` rejects on a raw
-    log filename. The helper now keeps the decimal point the evidence
-    grammar and the PVT formatter already use, and the sweep takes both ids
-    from it, as the FET, low-side switch and Ron·W runners do.
-
-    What stands: the default grid still stages the committed record's
-    fifteen log names; a fractional temperature -- one negative, one
-    positive -- stages logs the evidence parser accepts; at either kind of
-    temperature the log name, the progress line and the Markdown row are
-    spelled the same; and both ids are the shared formatter's, asked for the
-    sweep's own `(section, temperature)`.
-    """
-
-    #: The committed record's raw per-corner logs -- append-only evidence,
-    #: so the fifteen names the default grid keeps staging.
-    COMMITTED_LOGS = SIM_DIR / "uvlo-trip-verification" / "corners" / "20260826-013053-6299c36"
-
-    FRACTIONAL_TEMPS = [-27.5, 27.5, 125.0]
-
-    def _log_names(self):
-        """The staged corner logs' filenames, sorted."""
-        corners = self.stage / "corners" / self.RECORD
-        return sorted(path.name for path in corners.glob("*.log"))
-
-    def _sweep_fractional(self):
-        self._patch(((self.runner, "TEMPS", self.FRACTIONAL_TEMPS),))
-        run = self._sweep()
-        self.assertEqual(run.code, 0, run.out)
-        return run
-
-    def test_the_default_grid_stages_the_log_names_of_the_committed_record(self):
-        run = self._sweep()
-        self.assertEqual(run.code, 0, run.out)
-        committed = sorted(path.name for path in self.COMMITTED_LOGS.glob("*.log"))
-        self.assertEqual(len(committed), 15)
-        self.assertEqual(self._log_names(), committed)
-
-    def test_a_fractional_temperature_stages_logs_the_evidence_parser_accepts(self):
-        self._sweep_fractional()
-        names = self._log_names()
-        self.assertIn("typical_-27.5c_nosupply.log", names)
-        self.assertIn("typical_27.5c_nosupply.log", names)
-        self.assertEqual(
-            len(names), len(self.runner.SECTIONS) * len(self.FRACTIONAL_TEMPS)
-        )
-        for name in names:
-            with self.subTest(log=name):
-                self.assertIsNone(parse_corner_id(name[: -len(".log")]))
-
-    def test_each_log_name_labels_its_progress_line_and_markdown_row(self):
-        run = self._sweep_fractional()
-        self.assertEqual(len(self.committed), 1)
-        body = self.committed[0]["record_text"]
-        for name in self._log_names():
-            cid = name[: -len(".log")]
-            with self.subTest(corner=cid):
-                self.assertIn(
-                    f"  {cid}: falling=3.6000 rising=3.9000 hyst=0.3000 "
-                    "response=150.0ns\n",
-                    run.out,
-                )
-                self.assertEqual(body.count(f"| `{cid}` |"), 1)
-
-    def test_the_log_id_and_the_row_label_both_come_from_the_shared_formatter(self):
-        calls = []
-        shared = self.runner.device_corner_id
-
-        def spy(section, temp_c, supply="nosupply"):
-            calls.append((section, temp_c, supply))
-            return shared(section, temp_c, supply)
-
-        self._patch(((self.runner, "device_corner_id", spy),))
-        run = self._sweep()
-        self.assertEqual(run.code, 0, run.out)
-        # One call names the log (hence the progress line), one the row.
-        expected = [
-            (section, temp, "nosupply")
-            for section in self.runner.SECTIONS
-            for temp in self.runner.TEMPS
-            for _ in range(2)
-        ]
-        self.assertEqual(sorted(calls), sorted(expected))
 
 
 class CliDisclosureTests(_PatchedEnvCase):

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-hi-disc-unmodified.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r5/request-hi-disc-unmodified",
+      "status": "fail",
+      "job_id": "klt-sim-5caccc6bdae7",
+      "job_ids": [
+        "klt-sim-5caccc6bdae7"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 1,
+      "request": "request-driven-unmodified.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r5/request-driven-unmodified",
+      "status": "error",
+      "job_id": "klt-sim-d0ab9f05fdaf",
+      "job_ids": [
+        "klt-sim-d0ab9f05fdaf"
+      ],
+      "attempts": 1
+    }
+  ]
+}

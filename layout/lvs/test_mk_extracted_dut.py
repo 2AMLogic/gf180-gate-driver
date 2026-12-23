@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Tests for the committed extracted DUTs and ``mk_extracted_dut.py``'s transforms.
 
-Each committed DUT is checked against the extraction report in its regenerate
-header. The transform tests use pinned reports and synthetic extracts. Both
-run with the Python standard library on the PDK-free runner.
+Each committed DUT must match its extraction report, and the report must
+name the committed GDS by hash. The transform tests use pinned reports and
+synthetic extracts. Both run with the standard library on the PDK-free runner.
 
 The merged-ground tests pin a transform whose *wrong* form still
 produces a plausible-looking, simulatable netlist: since issue #132 the
@@ -29,6 +29,7 @@ quietly change what the evidence means.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 import re
@@ -67,7 +68,7 @@ def _cards(lines: list[str]) -> list[list[str]]:
 
 
 class CommittedDutSyncTest(unittest.TestCase):
-    def assert_dut_in_sync(self, dut: Path) -> str:
+    def assert_dut_in_sync(self, dut: Path) -> Path:
         header = re.search(
             r"^\* regenerate +: .* --extract (\S+)( --combine)? -o \S+$",
             dut.read_text(),
@@ -86,12 +87,16 @@ class CommittedDutSyncTest(unittest.TestCase):
             stderr=subprocess.STDOUT,
         )
         self.assertEqual(result.returncode, 0, result.stdout)
-        return result.stdout.strip()
+        return mk.REPO_ROOT / report
 
     def test_committed_duts_match_their_reports(self) -> None:
+        layout = mk.REPO_ROOT / "layout/gate_driver_core.gds"
+        layout_hash = "sha256:" + hashlib.sha256(layout.read_bytes()).hexdigest()
         for name in ("gate_driver_core.extracted.spice", "gate_driver_core.extracted-rc.spice"):
             with self.subTest(dut=name):
-                print(self.assert_dut_in_sync(Path(__file__).with_name(name).resolve()))
+                report = self.assert_dut_in_sync(Path(__file__).with_name(name).resolve())
+                source = json.loads(report.read_text())["provenance"]["input"]
+                self.assertEqual(source["content_hash"], layout_hash, str(report))
 
     def test_detects_device_and_header_edits(self) -> None:
         # The generator records its output path relative to the repository.

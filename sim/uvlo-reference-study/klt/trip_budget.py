@@ -3,14 +3,13 @@
 import argparse
 import csv
 import hashlib
-import json
 import math
 import sys
 from collections import defaultdict
 
 from gen_startup_requests import HERE, mismatch_probes
+from harness.klt_report import read_report
 from harness.klt_uvlo import FALLING_TRIP_NAME, RISING_TRIP_NAME
-from harness.uvlo_limits import FALLING_RANGE, RISING_RANGE
 
 ENVELOPES = HERE.parent / "envelopes"
 REFERENCE = "20261120-e1cfcba-klt-sim-uvlo-bandgap-pdk-r-"
@@ -27,8 +26,7 @@ CENTRED = 0.098  # DR-0025 equivalent trip sigma in V
 
 
 def read(path):
-    with open(path) as f:
-        report = json.load(f)
+    report = read_report(path)
     if report["environment"]["models_lib_sha256"] != MODEL_HASH:
         raise ValueError(f"{path}: model differs from the fets_mm coefficient source")
     return report
@@ -52,6 +50,19 @@ def reduction(pair, floor, limits):
     return max(factors)
 
 
+def trip_windows(nominal):
+    """(low, high) window each trip was graded against, in TRIPS order."""
+    limits = {m["name"]: m.get("limits") for m in nominal["measurements"]}
+    windows = []
+    for name in TRIPS:
+        limit = limits.get(name) or {}
+        pair = tuple(limit.get(k) for k in ("min", "max"))
+        if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in pair):
+            raise ValueError(f"{name}: expected finite min/max limits")
+        windows.append(pair)
+    return windows
+
+
 def budget(path):
     probes, deck = mismatch_probes()
     grid = read(path)
@@ -63,12 +74,12 @@ def budget(path):
     ):
         raise ValueError("probe envelope and generated deck differ")
     nominal = read(ENVELOPES / (REFERENCE + "trip.json"))
-    campaign = read(ENVELOPES / (REFERENCE + "mc.json"))
+    windows = trip_windows(nominal)
     mc = {
         m["name"]: {
             row["corner_id"]: row["stddev"] for row in m["monte_carlo"]["by_corner"]
         }
-        for m in campaign["measurements"]
+        for m in read(ENVELOPES / (REFERENCE + "mc.json"))["measurements"]
         if m["name"] in TRIPS
     }
     points = defaultdict(dict)
@@ -94,7 +105,7 @@ def budget(path):
         key = (corner["process"], corner["temperature_c"])
         placed = [
             min(v - lo, hi - v) / 3
-            for v, (lo, hi) in zip(control, (FALLING_RANGE, RISING_RANGE))
+            for v, (lo, hi) in zip(control, windows)
         ]
         terms = []
         for index, probe in enumerate(probes, 1):

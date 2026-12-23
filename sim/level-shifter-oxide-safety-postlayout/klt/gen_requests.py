@@ -77,13 +77,14 @@ generators per issue #441), and the sweep grid -- the process set, the
 temperatures, the tied nominal rail points and the 6 V stretch extra -- is
 the harness's own, read through sim/harness/klt_drive.py (issue #731; this
 generator joined in #755) so a grid change is made in
-sim/harness/corners.py alone. sim/test_gen_requests.py pins that this script
-still reproduces its committed request bytes, that the effective limits
-still equal the tb.json checks, that a harness grid edit, a manifest
-transient edit, an edit of the five timing and sample commands or of either
-ratio's `let` quotient moves the requests, that a quotient the request
-cannot restate is refused before a write, and that the committed envelopes
-cover the 60-point grid exactly once per DUT.
+sim/harness/corners.py alone. sim/test_gen_requests.py checks that this
+script reproduces its committed request bytes. sim/test_gen_requests_drive.py
+checks that both requests follow edits to the harness grid.
+sim/test_gen_requests_oxide.py checks the effective limits against tb.json
+and verifies that edits to the manifest's transient command, five timing and
+sample commands, or either ratio's `let` quotient reach the requests. It
+also checks that the generator rejects an unsupported quotient before writing
+and that the committed envelopes cover the 60-point grid exactly once per DUT.
 """
 import json
 import re

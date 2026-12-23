@@ -7,11 +7,14 @@
 * ntail, ncompp, ncompn, lockout, uvlo_ok) is directly probeable here, not
 * just the three external pins (VDD_DRV, GND_DRV, OUT).
 *
-* This fragment alone is NOT what produces the authoritative trip-voltage/
-* hysteresis/response-time record -- that needs a slow transient triangle-
-* wave ramp of VDD_DRV per (process, temperature) point, which
-* run_uvlo_trip.py composes directly rather than through this static op
-* fragment (see that script's module docstring and tb.json's
+* This fragment alone is NOT what produced the authoritative harness trip-
+* voltage/hysteresis/response-time record (20260826-013053-6299c36 under
+* ../records/) -- that needed a slow transient triangle-wave ramp of VDD_DRV
+* per (process, temperature) point, which the standalone runner
+* run_uvlo_trip.py composed directly rather than through this static op
+* fragment. Issue #1284 retired and deleted that runner. The current route
+* to the trip and response rows is the klt sim requests under
+* sim/uvlo-trip-verification/klt/ (see klt/README.md there and tb.json's
 * "description"/"subset_reason").
 *
 * rpu/cload emulate the minimal external boundary condition on OUT (a weak

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Test suite for .loom/hooks/skill-router.sh (issue #3609)
+# Test suite for defaults/hooks/skill-router.sh (issue #3609)
 #
-# Usage: ./.loom/hooks/tests/test-skill-router.sh
+# Usage: ./defaults/hooks/tests/test-skill-router.sh
 #
 # Covers the #3609 rework of the UserPromptSubmit routing hook:
 #   - non-matching / short / slash prompts emit NO additionalContext
@@ -9,22 +9,32 @@
 #   - the agent table is deduped per session (via session_id), appearing at
 #     most once; a missing session_id degrades gracefully
 #   - the two report example mis-routes ("...builders...", "open an issue
-#     with rjwalters/loom") no longer route
+#     with 2AMLogic/loom") no longer route
 #   - the hook never exits non-zero and never emits invalid JSON
 #
-# The hook + routing config under test are the locally-vendored copies at
-# .loom/hooks/ and .loom/config/ (this installed consumer repo ships no
-# defaults/ tree -- the vendored copies are the deployed source of truth
-# here), copied into an isolated temp tree so the hook's MAIN_ROOT resolves
-# there (git-common-dir fails outside a repo, so the BASH_SOURCE fallback
-# locates our temp root). Exit code 0 = all tests pass, 1 = failures detected.
+# The hook + routing config under test are the canonical sources at
+# defaults/ (the version-controlled source of truth), copied into an isolated
+# temp tree so the hook's MAIN_ROOT resolves there (git-common-dir fails
+# outside a repo, so the BASH_SOURCE fallback locates our temp root).
+# Exit code 0 = all tests pass, 1 = failures detected.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+REPO_ROOT="$(CDPATH='' cd -- "$SCRIPT_DIR/../../.." && pwd)"
+# Prefer the installed hook/config (a Loom-installed consumer repo has no
+# defaults/ directory at all); fall back to defaults/ for Loom's own source
+# tree. See issue #6496. DEFAULTS_HOOK/DEFAULTS_CONFIG stay strictly the
+# defaults/ paths -- they back the config-hygiene assertions below (which
+# intentionally police the committed defaults/ source, not whichever copy
+# happens to be installed) and the "defaults/ vs .loom/ sync" diff, which
+# must remain a real cross-copy diff, not a self-diff.
 SRC_HOOK="$REPO_ROOT/.loom/hooks/skill-router.sh"
+[[ -r "$SRC_HOOK" ]] || SRC_HOOK="$REPO_ROOT/defaults/hooks/skill-router.sh"
 SRC_CONFIG="$REPO_ROOT/.loom/config/skill-routes.json"
+[[ -r "$SRC_CONFIG" ]] || SRC_CONFIG="$REPO_ROOT/defaults/config/skill-routes.json"
+DEFAULTS_HOOK="$REPO_ROOT/defaults/hooks/skill-router.sh"
+DEFAULTS_CONFIG="$REPO_ROOT/defaults/config/skill-routes.json"
 
 PASS=0
 FAIL=0
@@ -154,8 +164,8 @@ ctx=$(context_of "$out")
 assert_no_output "report example 'builders...' -> no route" "$out"
 
 reset_markers
-out=$(run_hook "please open an issue with rjwalters/loom about this")
-assert_no_output "report example 'open an issue with rjwalters/loom' -> no route" "$out"
+out=$(run_hook "please open an issue with 2AMLogic/loom about this")
+assert_no_output "report example 'open an issue with 2AMLogic/loom' -> no route" "$out"
 
 # --- Anti-route suppression: explicit declines near a route keyword (#5327) --
 # A prompt matching a route pattern (e.g. "fix") while explicitly declining
@@ -270,35 +280,46 @@ for probe in "the weather is quite nice today" "please implement the new feature
     fi
 done
 
-# --- Config hygiene ---------------------------------------------------------
-if jq empty "$SRC_CONFIG" 2>/dev/null; then
-    pass "defaults config is valid JSON"
+# --- Config hygiene (policing the committed defaults/ source; skipped in a
+# bare consumer layout where defaults/ does not exist) -----------------------
+if [[ ! -f "$DEFAULTS_CONFIG" ]]; then
+    echo "SKIP: defaults/config/skill-routes.json not present (bare consumer layout) -- config-hygiene checks not applicable"
 else
-    fail "defaults config is valid JSON"
+    if jq empty "$DEFAULTS_CONFIG" 2>/dev/null; then
+        pass "defaults config is valid JSON"
+    else
+        fail "defaults config is valid JSON"
+    fi
+
+    if grep -q "shepherd" "$DEFAULTS_CONFIG"; then
+        fail "dead shepherd route removed from defaults config"
+    else
+        pass "dead shepherd route removed from defaults config"
+    fi
+
+    if grep -Eq '"/(shepherd|architect|judge|doctor|hermit|builder|curator|guide|auditor|loom)"' "$DEFAULTS_CONFIG"; then
+        fail "no un-namespaced /<role> agents in defaults config"
+    else
+        pass "all agents are namespaced /loom:<role> in defaults config"
+    fi
 fi
 
-if grep -q "shepherd" "$SRC_CONFIG"; then
-    fail "dead shepherd route removed from vendored config"
+# --- defaults/ vs .loom/ sync (both hook and config) ------------------------
+DEPLOY_HOOK="$REPO_ROOT/.loom/hooks/skill-router.sh"
+DEPLOY_CONFIG="$REPO_ROOT/.loom/config/skill-routes.json"
+if [[ ! -f "$DEFAULTS_HOOK" ]]; then
+    echo "SKIP: defaults/hooks/skill-router.sh not present (bare consumer layout) -- sync check not applicable"
+elif [[ -f "$DEPLOY_HOOK" ]] && diff -q "$DEFAULTS_HOOK" "$DEPLOY_HOOK" >/dev/null 2>&1; then
+    pass ".loom/ hook byte-identical to defaults/"
 else
-    pass "dead shepherd route removed from vendored config"
+    fail ".loom/ hook byte-identical to defaults/"
 fi
-
-if grep -Eq '"/(shepherd|architect|judge|doctor|hermit|builder|curator|guide|auditor|loom)"' "$SRC_CONFIG"; then
-    fail "no un-namespaced /<role> agents in vendored config"
+if [[ ! -f "$DEFAULTS_CONFIG" ]]; then
+    echo "SKIP: defaults/config/skill-routes.json not present (bare consumer layout) -- sync check not applicable"
+elif [[ -f "$DEPLOY_CONFIG" ]] && diff -q "$DEFAULTS_CONFIG" "$DEPLOY_CONFIG" >/dev/null 2>&1; then
+    pass ".loom/ config byte-identical to defaults/"
 else
-    pass "all agents are namespaced /loom:<role> in vendored config"
-fi
-
-# --- consumer-repo layout pin ------------------------------------------------
-# This repo ships no defaults/ tree (installed consumer repo, not the Loom
-# source repo), so the defaults/-vs-.loom/ byte-comparisons are vacuous here --
-# SRC_HOOK/SRC_CONFIG already ARE the deployed .loom/ copies. Confirm the
-# layout expectation instead; vendored-copy self-consistency is covered by the
-# functional cases above, which all exercise the .loom/ files directly.
-if [[ ! -d "$REPO_ROOT/defaults" ]]; then
-    pass "no defaults/ tree in this repo -- .loom/ vendored copies are the sole source (as expected)"
-else
-    fail "unexpected defaults/ tree found -- re-check whether this suite should diff against it"
+    fail ".loom/ config byte-identical to defaults/"
 fi
 
 echo "=== $PASS/$TOTAL passed ==="

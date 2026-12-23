@@ -119,3 +119,5 @@ layout/renders/
 
 # Repo Skills Codex-side machine-local install metadata (never committed)
 .agents/skills/repo/.install-local.json
+# klt/rail-history: the staged December extraction (gen_rail_history_requests.py --extracted); regenerable, 1 MB
+sim/gate-driver-core-drive-with-uvlo/klt/rail-history/extracted/

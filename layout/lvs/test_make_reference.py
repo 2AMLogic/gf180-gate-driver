@@ -42,12 +42,12 @@ class MakeReferenceTest(unittest.TestCase):
         self.assertEqual(self.info["devices"], 35)
         self.assertEqual(self.info["passives"], 4)
         self.assertEqual(self.info["resistors"], 4)
-        # 271 drawn resistor units (12+16+3+240 for Rref/R1/R2/Rfb -- see
+        # 542 drawn resistor units (24+32+6+480 for Rref/R1/R2/Rfb -- see
         # resistor_array_params()), not 4 -- each netlist R element is folded
         # into a series chain of unit devices, all of which must appear in
         # the reference (transform 7).
         self.assertEqual(
-            self.info["counts"], {"nfet": 1105, "pfet": 664, "cap": 4, "res": 271}
+            self.info["counts"], {"nfet": 1105, "pfet": 664, "cap": 4, "res": 542}
         )
 
     def test_nfet_bodies_all_tie_to_the_global_substrate_identity(self) -> None:
@@ -266,13 +266,13 @@ class MakeReferenceTest(unittest.TestCase):
         a real ``klt lvs`` run to be the one spelling that pairs a bare-``R``
         reference card with ``klt extract``'s own 3-terminal ``ppolyf_u``
         device (this module's docstring, transform 7). One card per *drawn*
-        series unit (271: 12+16+3+240 for Rref/R1/R2/Rfb), not one per
+        series unit (542: 24+32+6+480 for Rref/R1/R2/Rfb), not one per
         netlist ``R`` element -- a lumped single-device reference does not
         match the folded layout (confirmed against a real ``klt lvs`` run:
         0/1777 devices matched)."""
         pattern = re.compile(r"^R\S+ \S+ \S+ \S+ ppolyf_u R=[\d.e+-]+$")
         lines = self._res_lines()
-        self.assertEqual(len(lines), 271)
+        self.assertEqual(len(lines), 542)
         for line in lines:
             self.assertRegex(line, pattern)
 
