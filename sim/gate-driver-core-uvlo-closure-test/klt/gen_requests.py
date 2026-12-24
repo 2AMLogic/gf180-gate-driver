@@ -52,8 +52,8 @@ Decks and requests:
 trip legs and the control are separate requests over shared rows. Every
 request runs the fifteen process x temperature points (`harness/corners.py`)
 and `VDD_LOGIC` at its own +/-10 % points with `IN` tied to it; the 3.3 V
-window floor, the lockout level, OUT's low proxy, the trip ramp's step and
-the response target are the shared definitions, not re-typed.
+window floor, the lockout level, OUT's low proxy and the trip ramp's step
+are the shared definitions, not re-typed.
 sim/test_gen_requests_closure.py holds the committed bytes to this file.
 """
 from __future__ import annotations
@@ -68,7 +68,7 @@ from harness.klt_drive import DEFAULT_RAILS  # noqa: E402
 from harness.klt_request import envelope, measurement, process_entries  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
-from harness.uvlo_limits import FALLING_RANGE, RESPONSE_MAX_S  # noqa: E402
+from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 from harness.uvlo_transient import TRIP_STEP_S  # noqa: E402
 
 STAIRCASE = "body-closure-staircase.spice"
@@ -204,7 +204,6 @@ def staircase_times() -> dict[str, float | tuple[float, float]]:
 def staircase_deck(control: bool = False) -> str:
     """The staircase deck; the control's carries the one card that holds `XMPD` off."""
     points = _staircase_pwl()
-    times = staircase_times()
     pwl = " ".join(f"{_time(t)} {v:.2f}" for t, v in points)
     control_note = (
         "* NEGATIVE CONTROL: the last card forces x3.lockout, the gate of the\n"
