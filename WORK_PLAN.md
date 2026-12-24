@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T09:19:17Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T14:04:52Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -23,16 +23,18 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#370**: Track the gap to T1 sim-validated / bronze (graded: 9 of 11, items 5 and 7 open)
-- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(held)*
+- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
+- **#1387**: Define the closure test for the UVLO guaranteed-off window
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner
+- **#1387**: Define the closure test for the UVLO guaranteed-off window
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -65,10 +67,11 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 Issues carrying `loom:curated`.
 
-- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(curated)* *(held)*
+- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(curated)*
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core *(curated)*
 - **#1213**: Measure what OUT does when the logic rail is absent or collapses while the drive rail is valid *(curated)* *(held)*
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample *(curated)*
+- **#1387**: Define the closure test for the UVLO guaranteed-off window *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -87,13 +90,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 5 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Important | 6 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
 | In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 4 |
+| Curated | 5 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
