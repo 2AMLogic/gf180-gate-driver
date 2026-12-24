@@ -182,7 +182,7 @@ not adopted by it. The two ways to take it:
 | Disconnected `OUT` as the control | The control holds `XMPD` off with every device connected. The demonstration: `I(XMPD)` at most 0.27 µA over both windows at both corners, against 0.483 A for the DUT at the `tt`, 27 °C edge. |
 
 **The demonstration, and what the test reads today.** The committed run at
-`40e3da57` (`sim/gate-driver-core-uvlo-closure-test/klt/records/20261224-161000-40e3da57.md`,
+`40e3da57` (`sim/gate-driver-core-uvlo-closure-test/records/20261224-161000-40e3da57.md`,
 four single-unit `klt sim` envelopes): the control fails both graded rows at
 `ff`, 125 °C and `tt`, 27 °C; the DUT passes both limits from 0.70 V to
 3.30 V at `tt`, 27 °C and fails below; and at `ff`, 125 °C the DUT reads as
