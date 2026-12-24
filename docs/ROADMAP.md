@@ -99,9 +99,12 @@ The committed T1 grade remains 9 of 11.
 - **Item 7. Measure the clamp state at 27 C.** The December PEX report shows
   low extracted OUT at nominal `ss`, 2.97 V / 4.5 V. The replay pairs the
   schematic with the same extraction at low line and at a passing control.
-  Four diagnostic requests passed dry runs with mapped clamp probes. The live
-  replay awaits a host with batch submit access, so the clamp state remains
-  unknown. [Clamp investigation #1184](https://github.com/2AMLogic/gf180-gate-driver/issues/1184)
+  On 2026-12-24 the replay reproduced the December reading digit for digit:
+  the low-line extracted run, on the batch fleet, measured the clamp gate at
+  4.39 V, and local single-unit runs of the schematic leg and both controls
+  read the clamp released, which confirms the probe. The three batch
+  counterparts are still owed while fleet capacity is short.
+  [Clamp investigation #1184](https://github.com/2AMLogic/gf180-gate-driver/issues/1184)
   and [probe preparation PR #1192](https://github.com/2AMLogic/gf180-gate-driver/pull/1192).
 
 ## Next
@@ -193,9 +196,10 @@ The committed T1 grade remains 9 of 11.
    Applying 0020's cold source-current exception would be a separate decision.
 4. At nominal `ss`, 2.97 V / 4.5 V, 27 C, the December PEX report measured
    0.2789 V on extracted OUT at 200 ns against 4.5000 V on the schematic.
-   It did not sample the clamp. If the live replay in #1184 reproduces the
-   discrepancy, does the measured clamp state call for a UVLO change or a
-   separate investigation of the extracted circuit?
+   It did not sample the clamp. The #1184 replay reproduced that reading and
+   measured the clamp gate at 4.39 V, with the probe confirmed at the passing
+   control. Does the asserted clamp call for a UVLO change or a separate
+   investigation of the extracted circuit?
 5. Should facet (b) test-structure work start while the item-5 sizing study
    (#1183) and item-7 clamp investigation (#1184) are open, or wait until
    facet (a) reaches T1?

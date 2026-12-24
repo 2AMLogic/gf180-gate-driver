@@ -18,7 +18,7 @@ sign-off grader can read it. The harness records in `../records/` are untouched.
 | `request-stretch-main.json` | tt/ff/fs x 3 temperatures at 3.3/6.0 V = 9 corners, stretch bounds (>= 1 A, < 25 ns). |
 | `request-stretch-slow-cold-mid.json` | ss/sf x {-40, 27} C at 3.3/6.0 V = 4 corners, stretch bounds. |
 | `request-stretch-hot-slow.json` | ss/sf x 125 C at 3.3/6.0 V = 2 corners. **Decision record 0016:** `ipeak_sink_a` >= 0.85 A (§3 stretch: 1 A). Every other limit is the stretch bound. |
-| `envelopes/` | Committed `klt sim` reports (append-only), cited by `verification/signoff/manifest.json` item 5. The `20261027-*` pair is the superseded un-sharded run (#367); it is kept as evidence but no longer cited. The `20261221-*-lockout-hold-*` pair is the issue #1208 drive-rail measurement and the `20261222-*-rail-history-*` set the issue #1227 rail-history measurement; neither is cited. |
+| `envelopes/` | Committed `klt sim` reports (append-only), cited by `verification/signoff/manifest.json` item 5. The `20261027-*` pair is the superseded un-sharded run (#367); it is kept as evidence but no longer cited. The `20261221-*-lockout-hold-*` pair is the issue #1208 drive-rail measurement, the `20261222-*-rail-history-*` set the issue #1227 rail-history measurement and the `20261224-*-lockout-replay-*` envelope the issue #1184 clamp replay; none is cited. |
 
 `measurements[].limits` is min/max only and applies to every corner of a request,
 so a corner-scoped ratified bound is expressed by giving those corners their own
