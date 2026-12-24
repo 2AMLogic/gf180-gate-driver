@@ -189,8 +189,8 @@ survives the excursion: ngspice enforces no gate limit and the deck carries
 no rating parameter (§1), so simulation cannot answer that. None of the
 three invokes the DRM's duty-cycle TDDB allowance, and §2.3 declines it.
 
-The three facet (a) bounds (40 mV, 175 mV and 10 mV) remain with the
-operator for any decision about accepting internal oxide stress. For a
+The operator's ruling on the three facet (a) bounds (40 mV, 175 mV and
+10 mV) and on the facet (b) flyback excursion is recorded in §4. For a
 catalog comparison, the ST ULN2064B specifies a maximum clamp-diode
 forward drop of 1.75 V at 1 A. The comparable quantity here is the
 simulated 0.8687–1.0418 V drop above the cell rail. The output-pin specification
@@ -202,6 +202,20 @@ Simulation evidence the ledger cites, all committed and unchanged:
 `sim/gate-driver-core-drive/` (and `-postlayout/`, `-with-uvlo/`,
 `-with-uvlo-postlayout/`), `sim/device-mv-fet/`,
 `sim/low-side-power-switch/`.
+
+### 4. Operator ruling on the gate-stress exceptions (2026-12-23)
+
+@rjwalters ruled on 2026-12-23, in attended `/fleet:decide` round
+`20261223-r49` (`r48-p10`), at head
+`3b7defbcfb80494baa9101fbc42cec18d6c73252`
+([ruling](https://github.com/2AMLogic/gf180-gate-driver/pull/1238#issuecomment-8016359259)):
+
+- The three existing gate-stress exceptions (40 mV, 175 mV and 10 mV) carry
+  forward unchanged as simulation-only claims with no lifetime rating.
+- The new 41.8 mV flyback excursion (facet (b) §6 item 4) is **not
+  accepted**. It stays pending transient waveforms.
+
+This ruling does not change the status of this record.
 
 ### Reproduce
 

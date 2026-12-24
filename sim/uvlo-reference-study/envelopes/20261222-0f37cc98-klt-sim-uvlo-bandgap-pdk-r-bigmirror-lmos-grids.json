@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "status": "fail",
+  "request_count": 4,
+  "max_in_flight": 4,
+  "submitted": 4,
+  "refused": 0,
+  "refused_codes": [],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-bandgap-pdk-r-bigmirror-lmos6-trip.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-523a061d74c7",
+      "job_ids": [
+        "klt-sim-523a061d74c7"
+      ],
+      "report": "../envelopes/20261222-0f37cc98-uvlo-bandgap-pdk-r-bigmirror-lmos-grids/request-bandgap-pdk-r-bigmirror-lmos6-trip/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-523a061d74c7",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-bandgap-pdk-r-bigmirror-lmos6-trip-mc0.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-b755b09624dc",
+      "job_ids": [
+        "klt-sim-b755b09624dc"
+      ],
+      "report": "../envelopes/20261222-0f37cc98-uvlo-bandgap-pdk-r-bigmirror-lmos-grids/request-bandgap-pdk-r-bigmirror-lmos6-trip-mc0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-b755b09624dc",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "request": "request-bandgap-pdk-r-bigmirror-lmos8-trip.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-4627eb365b65",
+      "job_ids": [
+        "klt-sim-4627eb365b65"
+      ],
+      "report": "../envelopes/20261222-0f37cc98-uvlo-bandgap-pdk-r-bigmirror-lmos-grids/request-bandgap-pdk-r-bigmirror-lmos8-trip/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-4627eb365b65",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "request": "request-bandgap-pdk-r-bigmirror-lmos8-trip-mc0.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-b8e53e09f735",
+      "job_ids": [
+        "klt-sim-b8e53e09f735"
+      ],
+      "report": "../envelopes/20261222-0f37cc98-uvlo-bandgap-pdk-r-bigmirror-lmos-grids/request-bandgap-pdk-r-bigmirror-lmos8-trip-mc0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-b8e53e09f735",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}

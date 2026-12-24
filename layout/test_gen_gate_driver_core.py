@@ -96,6 +96,8 @@ from gen_gate_driver_core import (  # noqa: E402  (path set above)
     GUARD_RING_STROKE_COUNT,
     GUARD_RING_WIDTH_UM,
     L_COMP,
+    L_DNWELL,
+    L_DUALGATE,
     L_METAL1,
     L_NPLUS,
     L_PPLUS,
@@ -109,9 +111,12 @@ from gen_gate_driver_core import (  # noqa: E402  (path set above)
     Interconnect,
     Passive,
     Resistor,
+    RES_SHEET_RHO_OHM_SQ,
+    RES_WIDTH_UM,
     _device_from_tokens,
     _generator_dep_modules,
     _resistor_from_tokens,
+    native_tap_pads,
     parse_netlist_full,
     resistor_array_params,
     resistor_ohms,
@@ -120,6 +125,14 @@ from gen_gate_driver_core import (  # noqa: E402  (path set above)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lvs"))
 
 from make_reference import mim_capacitance_f  # noqa: E402  (path set above)
+
+# gf180mcu DRM thresholds the curated klt deck does not check, read from the
+# PDK's own runset (dualgate.rb / comp.rb); MediumVoltageWellRuleTest pins
+# the drawn markers against them (#1204).
+DV1_DUALGATE_ENCLOSURE_UM = 0.5  # DRM 7.6: min. Dualgate enclose DNWELL
+DV3_DUALGATE_TO_COMP_UM = 0.24  # DRM 7.6: min. Dualgate space to COMP outside Dualgate
+DF18_DNWELL_TO_PCOMP_UM = 2.5  # DRM 7.5: min. DNWELL space to PCOMP outside Nwell and DNWELL
+PRES1_MIN_WIDTH_UM = 0.8  # DRM 10.1: min. P+ poly resistor width (the PDK runset's PRES.1)
 
 
 def _device_line(params: str) -> list[str]:
@@ -401,11 +414,27 @@ class ResistorDeviceTest(unittest.TestCase):
             self.assertAlmostEqual(resistor_ohms(num, length_um), value_ohm, delta=value_ohm * 1e-9)
 
     def test_resistor_array_params_folds_a_large_value_into_multiple_rows(self):
-        # Rfb=16 Mohm would be a single ~19.2mm strip undrawn -- must fold.
+        # Rfb=16 Mohm would be a single ~38.4mm strip undrawn -- must fold.
         num, rows, length_um = resistor_array_params(16_000_000.0)
         self.assertGreater(num, 1)
         self.assertGreater(rows, 1)
         self.assertLessEqual(length_um, 80.0 + 1e-9)
+
+    def test_unit_width_meets_pres1_and_keeps_every_unit_length_whole(self):
+        """``RES_WIDTH_UM`` is this repository's own choice (#1205).
+
+        PRES.1 (DRM 10.1) wants a P+ poly resistor at least 0.8 um wide, and
+        ``R * W / 350`` has to be a whole number of um for every committed
+        value so :func:`resistor_array_params` takes its integer-divisor path:
+        that is what gives one chain the same, round-number unit length, and
+        its comment records the real LVS mismatch the other path produced.
+        """
+        self.assertGreaterEqual(RES_WIDTH_UM, PRES1_MIN_WIDTH_UM)
+        for value_ohm in (800000.0, 880000.0, 200000.0, 16000000.0):
+            total_um = value_ohm * RES_WIDTH_UM / RES_SHEET_RHO_OHM_SQ
+            self.assertAlmostEqual(total_um, round(total_um), delta=1e-6)
+            _num, _rows, length_um = resistor_array_params(value_ohm)
+            self.assertAlmostEqual(length_um, round(length_um), delta=1e-9)
 
     def test_zero_or_negative_value_raises(self):
         with self.assertRaises(GenError):
@@ -1038,6 +1067,61 @@ class NativeTapRoutingTest(unittest.TestCase):
         Interconnect._via_stack(obj, 5.0, 20.0)
         self.assertEqual(len(obj.shapes), 4)  # two landings + two vias, no bridge
 
+    #: ``klt components`` over one real ``mos_array`` cell's Metal1 (34/0):
+    #: the two S/D straps, the gate pad and one corner tap pad.
+    COMPONENTS = {
+        "components": [
+            {
+                "bbox_um": {"left": 0.0, "bottom": 0.0, "right": 18.34, "top": 10.82},
+                "conductors": [{"name": "m1", "shape_count": 17}],
+            },
+            {
+                "bbox_um": {"left": 8.96, "bottom": 12.04, "right": 9.38, "top": 12.46},
+                "conductors": [{"name": "m1", "shape_count": 1}],
+            },
+            {
+                "bbox_um": {"left": -0.86, "bottom": -1.07, "right": -0.44, "top": -0.65},
+                "conductors": [{"name": "m1", "shape_count": 1}],
+            },
+        ]
+    }
+    TAP_PAD = (-0.86, -1.07, -0.44, -0.65)
+
+    def _native_tap_pads(self, ports):
+        report = {"gds_path": "cell.gds", "ports": ports}
+        with mock.patch(
+            "gen_gate_driver_core.klt_report.run_klt_json", return_value=self.COMPONENTS
+        ) as run:
+            pads = native_tap_pads(report)
+        run.assert_called_once()
+        return pads
+
+    def test_unported_metal1_components_are_the_tap_pads(self):
+        """Older klt reports only S/D/G: a component carrying none is a tap."""
+        ports = [
+            {"name": "U0_S", "x_um": 0.21, "y_um": 0.21},
+            {"name": "U0_D", "x_um": 18.13, "y_um": 11.43},
+            {"name": "U0_G", "x_um": 9.17, "y_um": 12.25},
+        ]
+        self.assertEqual(self._native_tap_pads(ports), [self.TAP_PAD])
+
+    def test_reported_tap_pad_ports_do_not_hide_the_tap_pads(self):
+        """klt >= 0.9 reports each corner pad as a ``TAP_PAD<k>`` port
+        (klayout-tools #4143). Treating every reported port as a signal port
+        returned no pads at all, so the straps were dropped and the gate and
+        S/D routes ran straight over the cells' own body taps (#1205)."""
+        ports = [
+            {"name": "U0_S", "x_um": 0.21, "y_um": 0.21},
+            {"name": "U0_G", "x_um": 9.17, "y_um": 12.25},
+            {"name": "TAP_PAD0", "net": None, "x_um": -0.65, "y_um": -0.86, "width_um": 0.42},
+        ]
+        self.assertEqual(self._native_tap_pads(ports), [self.TAP_PAD])
+
+    def test_no_gds_path_needs_no_components_run(self):
+        with mock.patch("gen_gate_driver_core.klt_report.run_klt_json") as run:
+            self.assertEqual(native_tap_pads({"ports": []}), [])
+        run.assert_not_called()
+
 
 class MimReferenceCapacitanceTest(unittest.TestCase):
     """``make_reference.mim_capacitance_f`` restates the deck's two-term model.
@@ -1152,6 +1236,111 @@ class GuardRingStrokeCountTest(unittest.TestCase):
         ]
         Interconnect.guard_ring(obj)
         self.assertEqual(obj.shapes, [])
+
+
+class MediumVoltageWellRuleTest(unittest.TestCase):
+    """``DV.1`` and ``DF.18`` hold on the drawn markers (#1204).
+
+    The curated klt deck checks neither rule -- it lists ``DV.1`` as
+    unmodeled and does not mention ``DF.18`` at all -- so an offset edit
+    that broke either would still produce a `clean` curated verdict. The
+    PDK's own runset flagged both on the committed GDS: Dualgate sat *inside*
+    ``DNWELL_DRV`` where ``DV.1`` needs it 0.5 um outside, and the P+ guard
+    ring's inner edge sat 1.5 um from ``DNWELL_DRV`` where ``DF.18`` needs
+    2.5 um. These pin the relationships on the geometry the two methods
+    draw, not on the constants alone.
+    """
+
+    @staticmethod
+    def _markers():
+        """``DNWELL_DRV`` + ``DUALGATE_DRV`` + the ring over one MV nfet strip."""
+        obj = Interconnect.__new__(Interconnect)
+        obj.shapes = []
+        obj._landings = {}
+        obj.substrate_net = "GND_LOGIC"
+        obj.left_rail_x = {"GND_LOGIC": -10.0}
+        obj.jumper_y = {}
+        obj.north_edge_y = 0.0
+        mv = type("D", (), {"is_mv": True, "flavor": "nfet", "name": "M"})()
+        obj.placements = [
+            type("P", (), {"device": mv, "x0": 0.0, "y0": 0.0, "x1": 20.0, "y1": 10.0})()
+        ]
+        Interconnect.voltage_domain_markers(obj)
+        Interconnect.guard_ring(obj)
+        return obj.shapes
+
+    def test_dualgate_encloses_dnwell_by_the_dv1_minimum_on_every_side(self):
+        """Dualgate extends at least 0.5 um past ``DNWELL_DRV`` on all four sides."""
+        shapes = self._markers()
+        dnwell = _named_rect(shapes, L_DNWELL, "DNWELL_DRV")
+        dualgate = _named_rect(shapes, L_DUALGATE, "DUALGATE_DRV")
+        enclosure = {
+            "west": dnwell[0] - dualgate[0],
+            "south": dnwell[1] - dualgate[1],
+            "east": dualgate[2] - dnwell[2],
+            "north": dualgate[3] - dnwell[3],
+        }
+        for side, value in enclosure.items():
+            self.assertGreaterEqual(
+                value,
+                DV1_DUALGATE_ENCLOSURE_UM,
+                f"{side}: Dualgate encloses DNWELL_DRV by {value} um",
+            )
+
+    def test_guard_ring_comp_is_df18_clear_of_dnwell(self):
+        """Every stroke's Comp sits at least 2.5 um from ``DNWELL_DRV`` (DF.18)."""
+        shapes = self._markers()
+        dnwell = _named_rect(shapes, L_DNWELL, "DNWELL_DRV")
+        strokes = _ring_comp_strokes(shapes)
+        self.assertEqual(len(strokes), GUARD_RING_STROKE_COUNT)
+        for stroke in strokes:
+            gap = _rect_separation(stroke, dnwell)
+            self.assertGreaterEqual(
+                gap,
+                DF18_DNWELL_TO_PCOMP_UM,
+                f"stroke {stroke} is {gap} um from DNWELL_DRV",
+            )
+
+    def test_guard_ring_comp_is_dv3_clear_of_dualgate(self):
+        """The ring is COMP outside Dualgate, at least 0.24 um away (DV.3)."""
+        shapes = self._markers()
+        dualgate = _named_rect(shapes, L_DUALGATE, "DUALGATE_DRV")
+        strokes = _ring_comp_strokes(shapes)
+        self.assertEqual(len(strokes), GUARD_RING_STROKE_COUNT)
+        for stroke in strokes:
+            gap = _rect_separation(stroke, dualgate)
+            self.assertGreaterEqual(
+                gap,
+                DV3_DUALGATE_TO_COMP_UM,
+                f"stroke {stroke} is {gap} um from DUALGATE_DRV",
+            )
+
+
+def _named_rect(shapes, layer, name):
+    """The one ``rect_um`` drawn on ``layer`` under ``name``."""
+    found = [
+        tuple(s["rect_um"])
+        for s in shapes
+        if s["layer"] == list(layer) and s.get("name") == name
+    ]
+    assert len(found) == 1, (layer, name, found)
+    return found[0]
+
+
+def _ring_comp_strokes(shapes):
+    """The ring's Comp strokes as ``rect_um`` tuples."""
+    return [
+        tuple(s["rect_um"])
+        for s in shapes
+        if s["layer"] == list(L_COMP) and s.get("name") == "GUARD_RING_DRV"
+    ]
+
+
+def _rect_separation(a, b):
+    """Gap between two axis-aligned boxes; 0 when they overlap (any axis)."""
+    dx = max(b[0] - a[2], a[0] - b[2], 0.0)
+    dy = max(b[1] - a[3], a[1] - b[3], 0.0)
+    return max(dx, dy)
 
 
 class GeneratorDepModulesTest(unittest.TestCase):

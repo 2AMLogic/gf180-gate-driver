@@ -28,7 +28,7 @@ harness and evidence formats valid.
 
 | requirement | artifact | sha256 |
 |---|---|---|
-| README: what the block is, spec table, reproduction | `README.md` | `sha256:1d25403375a95a7753077058e24e0ea2b5f2f29a759298861ea26b6e96796435` |
+| README: what the block is, spec table, reproduction | `README.md` | `sha256:3bd6d773852fbd6db872dcee4e3f876f2016b0e306a60b3cdc47ac0186136291` |
 | License (Apache-2.0) | `LICENSE` | `sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
 | Authoritative spec (source of the README's table) | `spec/gate-driver.md` | `sha256:03d00d0640a642726be215248a5e95c43893c8d7fd8160d5e2706d6cb8a4a756` |
 | CI (lint + evidence-record checks, harness self-test, signoff freshness) | `.github/workflows/ci.yml` | canonical YAML of `jobs.signoff` only (`sha256-canonical-yaml-v1`, `select: "jobs.signoff"`; no raw byte pin since issue #511 — comments and edits outside the signoff job are not drift, see the #511 re-audit below) |
@@ -39,10 +39,10 @@ re-audit of the links):
 | document | sha256 |
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
-| `sim/README.md` | `sha256:1fd3d972c0639a52b683688204c418c4c1cc7d4b4464e9e3ed3c815627d54479` |
-| `sim/harness/README.md` | `sha256:4f716fa051503ffcdd756fb6c8ecdcfe882f258a4052161dc37cc5dcb1fd0bf3` |
-| `layout/README.md` | `sha256:72ec6f4b69da5352d4ffbbfcdb7efccbe62849f4a66e2edab5a0fe0fca0b21bd` |
-| `design/gate-driver-characterization.md` | `sha256:5d81f38130f27256012ac3c066cdf904b23fc644016e992a3c75bd4882d510c9` |
+| `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
+| `sim/harness/README.md` | `sha256:ae2872198840bdc6eee8f8efbd6138ef42f5a4464714c3a499ae20b54d480249` |
+| `layout/README.md` | `sha256:65ef9c78482661e6ab0bc109cdcdc940a2e1db2aa58240861ac5f59c0a792389` |
+| `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
 
@@ -2117,3 +2117,420 @@ all kept as written. The `sim/README.md` row comes from main. The
 compared every raw-byte row of the reproduction table with `sha256sum` on the
 merged tree. Item 10 is re-attested over the combined inventory with CI's
 pinned klt (`33df0b12`).
+
+## Re-audit for issue #1209 after the #1210 merge
+
+The merged `sim/README.md` has eighteen facets. Its table includes the
+input pull-down study from #1209 and the input transfer characteristic from
+#1210. The PDK resolution paragraph lists both as `klt sim` studies
+alongside the UVLO reference study. The reproduction links resolve to
+`sim/input-pulldown-study/README.md` and
+`sim/input-transfer-characteristic/klt/README.md`. The merged README hashes
+to `735fd077...`, replacing the branch-specific hashes `9ae53822...` from
+#1209 and `1fd3d972...` from #1210.
+
+The "Input fail-safe" subsection and Links entry in
+`design/gate-driver-characterization.md` describe the floating-pin study
+under decision record 0001 Decision 2 and link to proposed decision record
+0032. Both links resolve. The report hashes to `d8496ad8...`, matching the
+item 8 envelope and manifest pin.
+
+The item 10 envelope was regenerated with the CI-pinned grader
+(`33df0b12`) over the merged documents and this inventory. The audit ran the
+three checks declared in the attestation inventory.
+
+## Re-audit for PR #1248 (2026-12-22)
+
+The input fail-safe section of `design/gate-driver-characterization.md`
+now distinguishes the two cold low-line corners named in proposed DR-0022
+from two additional lockouts. The unmodified driven-high report measures
+4.73406 V on the clamp and 0.28673 V on OUT at `ss`, -40 C, 3.30 / 5.00 V.
+The NMOS high-to-disconnected report measures 4.49904 V on the clamp at
+hold at `ss`, 27 C, 2.97 / 4.50 V. I checked the coordinates and readings
+against the committed member reports and the four-measurement scope
+against DR-0022. The characterization report now hashes to `022a884b...`.
+
+## Re-audit for issue #1270 (2026-12-22)
+
+At the issue-#1270 branch head (on top of `origin/main` at `8e5207e7`), one
+listed file changed and was re-read against the findings above; its hash is
+refreshed in the table:
+
+- `layout/README.md` (**read** the diff): two edits, no removal. In the
+  "Stored vs committed signoff outputs (#348)" table, the per-run extraction
+  row is split so the two extraction JSONs (`<id>.extract.json`,
+  `<id>.pex-extract.json`) are listed apart from `<id>.extracted.spice`:
+  "store until promoted", with the "why" column saying a promotion moves the
+  file to git and removes its manifest entry. The "Promoting an extraction"
+  paragraph becomes a three-step procedure -- put the staged file, or a
+  `klt artifact get ... -o` fetch of it, at its manifest `name`,
+  remove its entry from the run's manifest (deleting the manifest when
+  nothing remains), and commit the copy, the manifest and the citing consumer
+  together -- and states that the removal has to precede the manifest
+  reaching `main`, because manifests are append-only evidence (#437). A
+  batch-routed PEX run's manifest keeps its `.pex-extract.spice` entry. The
+  `klt artifact get` sentence above the procedure gains its required
+  `-o <path>`.
+
+I checked each statement against its source. The gate
+(`scripts/check_artifact_manifests.py`, `check()` and
+`manifest_problems()`) fails an entry whose `name` is a tracked path and
+fails a manifest with no entries. The precedent `1b588c86` dropped the
+`extract.json` entry from the 20261114 LVS manifest and deleted the
+20261114 PEX manifest, whose only entry was the committed JSON, on its
+branch before either manifest reached `main`.
+`sim/harness/evidence_lint.py`'s `check_append_only` diffs
+`manifests/artifacts/*.manifest.json` against the merge base with
+`--diff-filter=MD`, so an entry removed from a manifest that is still only
+on the branch is not a modification, while one removed from a manifest
+`main` already carries is. Both runners list the extraction JSON in every
+run's manifest, and `run_pex_extract.py` stages nothing else on a local run;
+on a batch-routed run it also stores the collected `.pex-extract.spice`. The
+fetch form in step 1 was run against the 20261024 PEX manifest, writing to a
+scratch path, and verified the digest.
+
+**Executed**, in a throwaway clone that was deleted afterwards: a committed
+copy beside its manifest entry fails the gate with the two messages issue
+#1270 reports; removing the entry and deleting the emptied manifest passes
+it; an emptied manifest left in place fails with "has no entries"; and the
+same removal applied to a manifest the base already carries is reported by
+`check_append_only`. The reproduction commands, the Status sections, the
+spec limits and every link target are untouched. No simulation, netlisting
+or layout flow was run for this re-audit. The `layout/README.md` row in the
+reproduction table above moves from `20649677...` to `0e102bb9...`,
+matching `sha256sum layout/README.md` at this head; the envelope's member
+rows were re-attested with the CI-pinned klt (`33df0b12`). No
+`.github/workflows/ci.yml` edit is in this PR, so no canonical pin moved.
+
+## Re-audit for issue #1204 (2026-12-22)
+
+At the issue-#1204 branch head (on top of `origin/main` at `c2e51b62`), one
+listed file changed and was re-read against the findings above; the refreshed
+row is in the table:
+
+- `layout/README.md` (**read** the diff): the DRC row of the Status table and
+  the paragraph under it now cite the curated report on the #1204 GDS
+  (`20261222-000218-03bf5bb`) and the PDK-runset record on it
+  (`20261222-000141-03bf5bb.drc-both.json`, 1,821 markers in 15 rule ids),
+  and say that `DV.1` and `DF.18` are fixed. The post-layout row gains a
+  note that the committed extracted DUTs are unchanged, why (#1270), and what
+  a regeneration was measured to change. "Regenerating" gains a paragraph
+  naming the klt build the committed GDS was made with and what a newer
+  build does to the stream. The DRC and LVS sections cite the new records,
+  and "What the PDK's own runset reports" keeps its heading, now with a
+  before/after classification table.
+
+I checked each changed statement against its source. The counts (1,821
+markers, 15 rule ids, 4 / 1,809 / 4 / 8) match the `rule_counts` of the
+committed envelope `layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`,
+whose curated half is `clean` and whose native half carries neither `DV.1`
+nor `DF.18` nor any id absent from the #1189 record. The DRC and LVS records
+the text cites exist on disk and carry the GDS hash in
+`gate_driver_core.provenance.json`. Every link target in the diff resolves,
+and the in-page anchor for the unchanged heading still matches. The existing
+curated-deck statements keep their meaning: the row still says the verdict is
+the curated deck's only and not a medium-voltage signoff. No reproduction
+command, spec limit or other link target moved. `spec/` is untouched; the
+manifest's item 2, 3, 4, 7 and 11 citations move to the regenerated GDS
+(`sha256:03ec0da6…`) and its records.
+
+The DRC, LVS, ERC and PEX runs behind the new text were made for issue #1204,
+not for this re-audit; no simulation was run for the re-audit itself. The
+`layout/README.md` row in the reproduction table above moves from
+`20649677...` to `d67e8032...`, matching `sha256sum layout/README.md` at this
+head. The envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
+
+After merging `origin/main` at `564562f7` (which carries the #1210, #1209 and
+#1248 re-audits above), the table keeps this branch's `layout/README.md` row
+and `main`'s `design/gate-driver-characterization.md` and `sim/README.md`
+rows, `layout/README.md` itself being unchanged by the merge, and the
+envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
+combined inventory.
+
+### Review follow-up for #1204 (2026-12-22)
+
+The post-layout status and campaign table in `layout/README.md` identify the
+GDS for the committed DUTs and for each set of measurements. I checked the
+`000415` and `000433` extraction inputs against the #1204 GDS
+(`03ec0da6…`), regenerated both DUTs from the linked reports, and checked
+the four #485 records against their #362 GDS hash (`15fa5b64…`). The #1204
+item-7 PEX report covers its own extraction and records 403 passing rows,
+5 failures and 12 errors. The reproduction table above records the revised
+layout README hash.
+
+### Correction to the #1204 re-audit after merging #1270 (2026-12-22)
+
+The #1204 re-audit above described the post-layout row before the DUT
+refresh. The row now identifies both committed DUTs as regenerated from
+the #1204 GDS (`03ec0da6…`). Their headers cite the promoted `000415`
+no-RC and `000433` RC extraction reports. The round-trip check in
+`layout/lvs/test_mk_extracted_dut.py` verifies each report's input GDS
+hash and reproduces the committed DUT bytes. The four November #485
+grids used the earlier #362 GDS (`15fa5b64…`).
+
+The merged layout README also contains #1270's extraction promotion
+procedure. Its hash in the reproduction table covers both changes.
+
+## Re-audit for issue #1196 (2026-12-21)
+
+`sim/README.md` adds the full-driver UVLO guaranteed-off probe as the
+seventeenth facet. I followed its link to the facet README and checked
+both repository-root `klt sim` commands against the committed below-window
+and released-control requests. The linked record (`20261221-202342-efc46870`)
+names both result envelopes and reports the released output at 3.20 V
+from both supply directions at fast/fast, 125 °C. This audit used the
+committed evidence. The reproduction table above pins the updated index.
+
+After merging `origin/main` at `2d880f82`, which carries the #1202 re-audit
+above, the table keeps this branch's `sim/README.md` row and `main`'s
+`sim/harness/README.md` row. Both hashes match the merged files, and the
+envelope was re-attested with the CI-pinned klt (`33df0b12`) over the
+combined inventory.
+
+After merging `origin/main` at `2a7117e1`, which carries the #1210 re-audit
+above, `sim/README.md` holds both the `input-transfer-characteristic` row and
+the `gate-driver-core-uvlo-guaranteed-off` row. The merge resolution moves the
+entry count from seventeen to eighteen and names the guaranteed-off facet in
+the PDK resolution paragraph as `klt sim`-driven. The reproduction table pins
+the merged file, and the envelope was re-attested with the CI-pinned klt
+(`33df0b12`) over the combined inventory.
+
+PR #1246 review superseded the guaranteed-off record with
+`20261222-025859-274de936`, a correction of its interpretation over the same
+two envelopes. The `sim/README.md` facet row now names that record and the one
+it supersedes. No simulation was run. The reproduction table pins the updated
+index, and the envelope was re-attested with the CI-pinned klt (`33df0b12`).
+
+After merging `origin/main` at `0a785469`, `sim/README.md` holds both the
+`input-pulldown-study` row and the `gate-driver-core-uvlo-guaranteed-off` row.
+The merge resolution moves the entry count from eighteen to nineteen. The
+reproduction table pins the merged file, and the envelope was re-attested with
+the CI-pinned klt (`33df0b12`) over the combined inventory.
+
+## Re-audit for issue #1205 (2026-12-22)
+
+At the issue-#1205 branch head (on top of `origin/main` at `30f13e8a`), one
+listed file changed and was re-read against the findings above; the refreshed
+row is in the table:
+
+- `layout/README.md` (**read** the diff): the Status table's device-count,
+  resistor-network, DRC, LVS and post-layout rows carry the regenerated
+  layout's facts (542 `ppolyf_u` units at 0.84 µm, 2315/2315 devices and
+  566/566 nets, the curated DRC record on the #1205 GDS, 415 runset markers
+  in 10 ids). "Regenerating" names the klt build the committed GDS is now made
+  with (`0.10.11.dev116`, the first whose `res_array` draws the P+ poly
+  units' Pplus and SAB to the runset's rules), what that build's `TAP_PAD`
+  ports did to the first regeneration, and why `klt lvs` still runs under the
+  0.9.2 build. "Resistor network" states the unit width and its two reasons;
+  "Reproducibility" records the layer-by-layer comparison against the #1204
+  stream; the DRC, LVS, ERC and post-layout sections cite the new records.
+
+I checked each changed statement against its source. The curated DRC, LVS,
+ERC, PEX and `klt sim` records the text cites exist on disk and name the
+committed GDS (`sha256:6f68d08e…`, matching `gate_driver_core.provenance.json`)
+in their own provenance or netlist closure. The counts (415 markers, 10 rule
+ids, 0 / 1,405 / 1 / 403 / 4 / 8 in the classification table; 2315 devices,
+566 nets; 409 / 3 / 8 and 48 / 10 / 2, 55 / 2 / 3, 26 / 4 / 15) match the
+`rule_counts` of `20261222-030103-814ebc0.drc-both.json`, the `counts` of
+`20261222-030221-814ebc0.lvs.json`, the PEX report, and the three new records'
+own tables. Every link target in the diff resolves, and the in-page anchor for
+the unchanged "What the PDK's own runset reports" heading still matches. The
+existing curated-deck statements keep their meaning: the DRC row still says the
+verdict is the curated deck's only and not a medium-voltage signoff. The
+post-layout text reports the RC DUT's one new UVLO-locked corner and the PEX
+report's one newly released corner as measured, with #590 owning them; no
+bound, reproduction command, spec limit or other link target moved. `spec/`
+is untouched; the manifest's item 2, 3, 4, 7 and 11 citations move to the
+regenerated GDS (`sha256:6f68d08e…`) and its records.
+
+The DRC, LVS, ERC, PEX and `klt sim` runs behind the new text were made for
+issue #1205, not for this re-audit; no simulation was run for the re-audit
+itself. The `layout/README.md` row in the reproduction table above moves from
+`8a9c4382...` to `a24b3868...`, matching `sha256sum layout/README.md` at this
+head. The envelope's member rows were re-attested with the CI-pinned klt
+(`33df0b12`). The other listed files are unchanged.
+
+After merging `origin/main` at `44a0d3dc` (which carries the #1196 re-audit
+above and moves the `sim/README.md` row), the table keeps this branch's
+`layout/README.md` row beside main's `sim/README.md` row, `layout/README.md`
+itself being unchanged by the merge, and the envelope was re-attested with
+the CI-pinned klt (`33df0b12`) over the combined inventory.
+
+
+## Re-audit for PR #1297 review (2026-12-22)
+
+The layout reproduction text now cites the three superseding fleet records.
+All six existing envelopes pin repository netlist inputs that match the Git
+blobs at `0af433d9`, including the regenerated resistor DUTs. The records
+correct the submission provenance and the Challenge #5 timing margins. The
+layout text also records the shared drive measurement coverage, the doubled
+resistor width and the separate measured clamp and OUT values on each DUT.
+The item-7 discussion identifies the December and original PEX baselines.
+No simulation was run for this correction. The reproduction table pins the
+updated `layout/README.md`, and the envelope is re-attested with the CI-pinned
+klt (`33df0b12`).
+
+## Re-audit for issue #1260 (2026-12-22)
+
+The `input-transfer-characteristic` row of `sim/README.md`'s facet table
+now names the bench's third request, `request-hysteresis-typical.json`,
+alongside `request-hysteresis.json` and `request-levels.json`, and says
+that the typical request is one corner and runs on the local engine. Its
+spec-claim cell states that the levels and typical hysteresis envelopes
+are the T1 item-5 `input_levels` and `input_hysteresis` evidence. The
+facet count stays at eighteen at this pre-merge audit (the #1196 merge
+follow-up below brings it to nineteen). The reproduction link resolves to
+`sim/input-transfer-characteristic/klt/README.md`, whose Reproduce section
+carries the local command the row describes. The file hashes to
+`1e44c8aa...`, replacing `735fd077...` from the #1248 re-audit above.
+
+No other entry of the inventory changed: `README.md`, `LICENSE`,
+`spec/gate-driver.md`, `design/README.md`, `sim/harness/README.md`,
+`layout/README.md`, `design/gate-driver-characterization.md` and the
+canonical `jobs.signoff` keep their rows under this re-audit
+(`layout/README.md`'s row reflects the #1270 and #1204 re-audits above).
+The item 10 envelope was
+regenerated with the CI-pinned grader (`33df0b12`) over this tree and this
+inventory. The audit ran the three checks declared in the attestation
+inventory.
+
+### Merge follow-up for #1260 and #1196 (2026-12-22)
+
+After merging `origin/main` at `a32a864d`, the facet table contains nineteen
+entries. It retains #1196's guaranteed-off UVLO row (including the superseding
+record) and #1260's input-transfer row with the typical-only hysteresis
+request. Both reproduction links resolve, and all five named requests exist
+and appear in the linked READMEs. The PDK resolution paragraph includes both
+facets. The combined `sim/README.md` hashes to `07d6d22f...`, and the
+reproduction table pins that hash. The item-10 envelope is regenerated with
+the CI-pinned grader (`33df0b12`) over the combined inventory and staged tree.
+
+## Re-audit for issue #1266 (2026-12-22)
+
+At the issue-#1266 branch head (on top of `origin/main` at `574c0e1b`, after
+merging #1301 and #1303), two listed files changed and were re-read against
+the findings above; their refreshed rows are in the table:
+
+- `sim/README.md` (**read** the diff): the post-layout drive paragraph now
+  attributes the manifest-equality assertion to
+  `sim/test_gen_requests_drive.py` and the byte-for-byte reproduction of the
+  committed requests to `sim/test_gen_requests.py`, where before it named
+  the one file for both. Nothing else in the file moved: the facet table, the
+  PDK resolution paragraph, every reproduction command and every other link
+  target are as the #1260 merge follow-up above left them.
+- `sim/harness/README.md` (**read** the diff): the UVLO grading-limits
+  paragraph (`harness/uvlo_limits.py`) now names
+  `sim/test_gen_requests_uvlo.py` for the test that compares the runner's
+  and the generators' limits and for the failure an edit to a value now
+  raises, beside `sim/test_gen_requests.py` for the committed requests it
+  moves. The `klt_request.py` section's statement that
+  `sim/test_gen_requests.py` re-runs every generator and fails if any output
+  moves a byte is unchanged and still holds.
+
+The change behind both is the split of `sim/test_gen_requests.py` (10,796
+lines, 57 top-level classes, 155 tests at `574c0e1b`) into four per-area
+siblings (`sim/test_gen_requests_uvlo.py`, `..._startup.py`, `..._drive.py`
+and `..._oxide.py`) over one shared module, `sim/gen_requests_testlib.py`,
+with the byte comparison and the sandbox self-check kept in
+`sim/test_gen_requests.py`. The audit ran the result rather than reading it:
+the 155 `Class.test_method` names the five test modules load are the same
+155 the single file loaded at `574c0e1b` (compared as sorted lists, no
+duplicate); each module passes alone under `python3` on 3.12 and on 3.9.25;
+and no test module imports another `test_*.py` module (every import
+statement read, and `sys.modules` listed at run time). Every top-level block
+of the original was compared byte for byte with its new home; the only
+original lines not carried over are the eight lines of the module docstring
+paragraph that pointed at "the other classes". #1301's edit to
+`StartupRequestsAreNamedForTheirDecks`, merged from main after the split was
+first cut, is carried in `sim/test_gen_requests_startup.py` by the same
+comparison. Both new module names resolve
+as files beside the two READMEs' mentions. No bound, reproduction command,
+spec limit or other link target moved; `spec/` is untouched.
+
+The `sim/README.md` row in the reproduction table above moves from
+`07d6d22f...` to `cf8e793d...` and the `sim/harness/README.md` row from
+`4f716fa0...` to `af452241...`, each matching `sha256sum` at this head. The
+envelope's member rows were re-attested with the CI-pinned klt (`33df0b12`)
+over the staged tree, the attestation running the three checks declared in
+its inventory. The merged `ci.yml` edit (#1303, the 3.9-floor step in the
+`test` job) lies outside `jobs.signoff`: its canonical pin is unchanged, and
+only the envelope's informational raw-bytes digest of that file moves with
+the re-attestation. The other listed files are unchanged.
+
+## Re-audit for issue #1284 (2026-12-22)
+
+At the issue-#1284 branch head (on top of `origin/main` at `3f37bb06`),
+three listed files changed and were re-read against the findings above;
+their refreshed rows are in the tables:
+
+- `README.md` (**read** the diff): step 6 of the reproduction list no longer
+  names a UVLO trip script among the dedicated campaigns. It lists
+  `sim/device-mv-fet`, `sim/low-side-power-switch` and the `*-mismatch`
+  campaigns, and one added sentence says the standalone UVLO trip and
+  response rows are reproduced as `klt sim` requests from
+  `sim/uvlo-trip-verification/klt/`. The what-the-block-is paragraphs, the
+  spec table and every other reproduction step are untouched, and the three
+  links of step 6 (`sim/README.md`, `sim/harness/README.md`,
+  `verification/signoff/testbenches.inventory.md`) resolve as before.
+- `sim/README.md` (**read** the diff): the `uvlo-trip-verification` row of
+  the facet table now gives the `klt sim` route (the trip and response
+  requests, the two rail requests, the generator that renders them, and a
+  link to that directory's README for the command lines) in place of the
+  dedicated script, says which record the retired runner produced and that
+  reproducing it means checking out the commit that made it, and keeps the
+  note that `run_corners.py` runs only a discovery subset. The PDK
+  resolution paragraph adds this facet's trip and response requests to the
+  ones that resolve the PDK through `klt`'s own search. The table still has
+  nineteen rows, and no other row, command or link target moved.
+- `sim/harness/README.md` (**read** the diff): the device-runner section
+  names two families (`sim/device-*`, `sim/low-side-power-switch`) where it
+  named three, lists two optional keywords of `campaign.run_device_main`
+  where it listed three (`deck_bytes` is removed from the driver, and from
+  `report.write_device_netlist_snapshot`, having had no caller but the
+  retired runner), and describes the retired runner's two-deck corner log in
+  the past tense beside the committed logs it explains. The UVLO
+  grading-limits section says the `klt sim` generators are what grade
+  against `harness/uvlo_limits.py` and that the standalone runner was a
+  second path until this issue.
+
+The change behind all three is the retirement of the standalone UVLO trip
+runner (`run_uvlo_trip.py` under `sim/uvlo-trip-verification/`), approved by
+operator ruling on issue #1284: the script is deleted and the `klt sim`
+requests under that experiment's `klt/` are the one way to reproduce the
+UVLO trip and response rows. That is a change to how a result is
+reproduced, so the reproduction finding was re-checked rather than assumed:
+every path the new text names exists (the four `request-*.json`, the
+generator `klt/gen_requests.py` and the `klt/` README beside them, record
+`20260826-013053-6299c36` and its `corners/` directory), the new link in the
+facet table resolves, and the README it points at carries the full command
+lines. The route is not a like-for-like replacement, and the item-9
+inventory (`verification/signoff/testbenches.inventory.md`, re-audited for
+the same issue) says how it differs. The harness record, its corner logs and
+its netlist snapshot are untouched, and the append-only check
+(`python3 sim/check_records.py --require-append-only`) exits 0 against the
+merge base. No bound, spec limit or grading limit moved; `spec/` is
+untouched, and no simulation was run.
+
+The `README.md` row in the artifact table above moves from `1d254033...` to
+`3bd6d773...`. In the reproduction table the `sim/README.md` row moves from
+`cf8e793d...` to `db6808aa...` and the `sim/harness/README.md` row from
+`af452241...` to `ae287219...`. Each matches `sha256sum` at this head. The
+envelope's member rows were re-attested with the CI-pinned klt (`33df0b12`)
+over the staged tree, the attestation running the three checks declared in
+its inventory. This branch does not touch `ci.yml`. An edit merged since the
+#1266 re-audit (#1308, to the 3.9-floor step in the `test` job) lies outside
+`jobs.signoff`: the canonical pin is unchanged, and only the envelope's
+informational raw-bytes digest of that file moves with the re-attestation.
+The other listed files are unchanged.
+
+## Re-audit after merging main at `6a04c623` into PR #1238 (2026-12-24)
+
+This merge keeps the audit sections of both sides as written. In the
+reproduction table the `sim/README.md`, `sim/harness/README.md` and
+`design/gate-driver-characterization.md` rows come from main, and the
+`spec/gate-driver.md` row comes from this branch. Both sides changed
+`layout/README.md`: the merged file keeps main's text and this branch's core
+netlist counts (31 thick-oxide and four thin-oxide MOS instances), and hashes
+to `65ef9c78...`. The reproduction table pins that hash. Item 10 is re-attested
+over the combined inventory with CI's pinned klt (`33df0b12`).

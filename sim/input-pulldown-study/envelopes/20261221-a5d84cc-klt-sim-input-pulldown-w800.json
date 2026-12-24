@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "status": "fail",
+  "request_count": 4,
+  "max_in_flight": 4,
+  "submitted": 4,
+  "refused": 0,
+  "refused_codes": [],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-hi-disc-candidate.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-741de4019d0a",
+      "job_ids": [
+        "klt-sim-741de4019d0a"
+      ],
+      "report": "../envelopes/20261221-a5d84cc-input-pulldown-w800/request-hi-disc-candidate/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-741de4019d0a",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-lo-disc-candidate.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-a2e12718c0d0",
+      "job_ids": [
+        "klt-sim-a2e12718c0d0"
+      ],
+      "report": "../envelopes/20261221-a5d84cc-input-pulldown-w800/request-lo-disc-candidate/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-a2e12718c0d0",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "request": "request-driven-candidate.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-19d162f90ecd",
+      "job_ids": [
+        "klt-sim-19d162f90ecd"
+      ],
+      "report": "../envelopes/20261221-a5d84cc-input-pulldown-w800/request-driven-candidate/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-19d162f90ecd",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "request": "request-cin-sensitivity.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-c75c561651a6",
+      "job_ids": [
+        "klt-sim-c75c561651a6"
+      ],
+      "report": "../envelopes/20261221-a5d84cc-input-pulldown-w800/request-cin-sensitivity/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-c75c561651a6",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}

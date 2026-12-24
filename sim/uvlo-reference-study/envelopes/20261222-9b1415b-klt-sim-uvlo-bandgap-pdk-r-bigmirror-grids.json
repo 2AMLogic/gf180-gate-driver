@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "status": "fail",
+  "request_count": 15,
+  "max_in_flight": 4,
+  "submitted": 15,
+  "refused": 0,
+  "refused_codes": [],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-bandgap-pdk-r-bigmirror-trip.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-ef8f9b3a5205",
+      "job_ids": [
+        "klt-sim-ef8f9b3a5205"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-bandgap-pdk-r-bigmirror-trip/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-ef8f9b3a5205",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-bandgap-pdk-r-bigmirror-trip-mc0.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-8fdbe0a75275",
+      "job_ids": [
+        "klt-sim-8fdbe0a75275"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-bandgap-pdk-r-bigmirror-trip-mc0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-8fdbe0a75275",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "request": "request-bandgap-pdk-r-bigmirror-headroom.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-eec01c095f72",
+      "job_ids": [
+        "klt-sim-eec01c095f72"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-bandgap-pdk-r-bigmirror-headroom/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-eec01c095f72",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "request": "request-startup-pdk-r-bigmirror-ramp-slow.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-ab33591ff795",
+      "job_ids": [
+        "klt-sim-ab33591ff795"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-ramp-slow/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-ab33591ff795",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "request": "request-startup-pdk-r-bigmirror-ramp-harness.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-e1de60e488ca",
+      "job_ids": [
+        "klt-sim-e1de60e488ca"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-ramp-harness/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-e1de60e488ca",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "request": "request-startup-pdk-r-bigmirror-ramp-fast.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-519128a2a5c9",
+      "job_ids": [
+        "klt-sim-519128a2a5c9"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-ramp-fast/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-519128a2a5c9",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "request": "request-startup-pdk-r-bigmirror-ramp-vfast.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-4f53fa626659",
+      "job_ids": [
+        "klt-sim-4f53fa626659"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-ramp-vfast/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-4f53fa626659",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "request": "request-startup-pdk-r-bigmirror-ramp-1ns.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-72eb3a7a65fc",
+      "job_ids": [
+        "klt-sim-72eb3a7a65fc"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-ramp-1ns/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-72eb3a7a65fc",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "request": "request-startup-pdk-r-bigmirror-hold-2v0.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-3e29897cb0ac",
+      "job_ids": [
+        "klt-sim-3e29897cb0ac"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-hold-2v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-3e29897cb0ac",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "request": "request-startup-pdk-r-bigmirror-hold-3v0.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-fb7549bcf114",
+      "job_ids": [
+        "klt-sim-fb7549bcf114"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-hold-3v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-ba631dcf70c4",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-fb7549bcf114",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ],
+      "capacity_retries": 1
+    },
+    {
+      "index": 10,
+      "request": "request-startup-pdk-r-bigmirror-hold-5v0.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-3a0d0fe0c81d",
+      "job_ids": [
+        "klt-sim-3a0d0fe0c81d"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-hold-5v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-3a0d0fe0c81d",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "request": "request-startup-pdk-r-bigmirror-brownout.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-1c2b9c4f09b5",
+      "job_ids": [
+        "klt-sim-1c2b9c4f09b5"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-brownout/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-1c2b9c4f09b5",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "request": "request-startup-pdk-r-bigmirror-deadinit-2v0.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-00907131d1d6",
+      "job_ids": [
+        "klt-sim-00907131d1d6"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-deadinit-2v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-00907131d1d6",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "request": "request-startup-pdk-r-bigmirror-deadinit-5v0.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-dc5480f159b9",
+      "job_ids": [
+        "klt-sim-dc5480f159b9"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-deadinit-5v0/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-dc5480f159b9",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "request": "request-startup-pdk-r-bigmirror-deadinit-2v0-nokick.json",
+      "status": "fail",
+      "exit_code": 3,
+      "job_id": "klt-sim-2362b1a56ee9",
+      "job_ids": [
+        "klt-sim-2362b1a56ee9"
+      ],
+      "report": "../envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-deadinit-2v0-nokick/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-2362b1a56ee9",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}

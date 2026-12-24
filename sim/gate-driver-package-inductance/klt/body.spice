@@ -1,0 +1,65 @@
+* gate-driver-package-inductance -- `klt sim` circuit BODY (issue #1224).
+*
+* The assembled schematic block WITH the UVLO (design/netlist/gate_driver_core.spice,
+* .include'd so its sha256 lands in the report's environment.netlist_closure) and
+* the 1 nF reference load, fed through a per-pin package model instead of ideal
+* rails. DUT, IN pulse shape (0 -> VDD_LOGIC, 20n delay, 1n edges, 300n high,
+* 700n period) and load are the T1 item-5 bench's
+* (sim/gate-driver-core-drive-with-uvlo/klt/body.spice); what differs is
+* everything between the board-side sources and the die.
+*
+* Package model: one series R + L on each of the five supply, ground and output
+* pins -- RPKG ohms, LPKG henries per pin, top-level .param swept by the
+* request's corners.params axis (alterparam + reset). LPKG = RPKG = 0 is the
+* zero-inductance control and is electrically the item-5 bench. The board-side
+* sources are ideal and referenced to board ground (node 0); there is no
+* decoupling on the die. IN carries no package model and is referenced to board
+* ground, as a bench pattern generator drives it. The two grounds are the two
+* separate pins decision record 0001 Decision 1 chose; body-shared-gnd.spice
+* bonds both to one package pin for the comparison.
+*
+* No models/.lib/.temp/.control/.end -- klt owns those.
+*
+* Harness-wide transient tolerance (sim/harness/runner.py DEFAULT_TRAN_RELTOL).
+* Carried here, not in options.ngspice_options: the batch fleet's runner drops
+* that request field and klt then fails the finished job (the item-5 body's
+* convention).
+.options reltol=1e-4
+
+.param lpkg=0 rpkg=0
+
+.include "design.ngspice"
+.include "../../../design/netlist/gate_driver_core.spice"
+
+* board side: ideal sources on board ground, swept TIED by index through the
+* request's corners.supply_v (the harness's tied two-rail grid)
+vsup_logic brd_vlogic 0 dc 3.3
+vsup_drv   brd_vdrv   0 dc 5.0
+
+* package: series L then R from each board node to its die pin
+lpkg_vlogic brd_vlogic p_vlogic {lpkg}
+rpkg_vlogic p_vlogic   VDD_LOGIC {rpkg}
+lpkg_drv    brd_vdrv   p_vdrv   {lpkg}
+rpkg_drv    p_vdrv     VDD_DRV  {rpkg}
+lpkg_glogic 0          p_glogic {lpkg}
+rpkg_glogic p_glogic   GND_LOGIC {rpkg}
+lpkg_gdrv   0          p_gdrv   {lpkg}
+rpkg_gdrv   p_gdrv     GND_DRV  {rpkg}
+lpkg_out    OUT        p_out    {lpkg}
+rpkg_out    p_out      brd_out  {rpkg}
+
+* IN: board-referenced unit pulse scaled by the board logic rail
+vpls pls 0 pulse(0 1 20n 1n 1n 300n 700n)
+bin IN 0 V='v(brd_vlogic)*v(pls)'
+
+* 1 nF reference load at the BOARD side of the OUT pin, on board ground
+vimeas brd_out outcap
+cload outcap 0 1n
+
+* measurement-only monitors; nothing in the DUT reads them. Rail-normalised
+* copies of the board-side IN and OUT give the drive rows literal thresholds;
+* thref is the OUT-switching threshold of the transition counts (half the
+* board-side drive rail).
+bvin_n  vin_n  0 V='v(IN)/v(brd_vlogic)'
+bvout_n vout_n 0 V='v(brd_out)/v(brd_vdrv)'
+bthref thref  0 V='0.5*v(brd_vdrv)'

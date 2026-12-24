@@ -1,0 +1,411 @@
+{
+  "samples": ".klt/yield-campaign-bigmirror-lmos6/derived-sample-set.json",
+  "limits": null,
+  "source": {
+    "kind": "sample-set",
+    "netlist": null,
+    "monte_carlo": null,
+    "provenance": {
+      "seed": 20261120,
+      "draws_per_population": 1000
+    },
+    "sample_count": 30000,
+    "native": {
+      "module": "klt_yield_native",
+      "version": "0.1.0"
+    }
+  },
+  "schema_version": 1,
+  "confidence": 0.95,
+  "target_ci_halfwidth": 0.01,
+  "min_samples": 2,
+  "status": "reported",
+  "measurement_count": 2,
+  "measurements": [
+    {
+      "name": "falling_trip_v",
+      "unit": "V",
+      "n": 15000,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "min": 3.3,
+        "max": 3.9
+      },
+      "source_corners": [
+        "tt/novdd/-40C",
+        "tt/novdd/27C",
+        "tt/novdd/125C",
+        "ff/novdd/-40C",
+        "ff/novdd/27C",
+        "ff/novdd/125C",
+        "ss/novdd/-40C",
+        "ss/novdd/27C",
+        "ss/novdd/125C",
+        "fs/novdd/-40C",
+        "fs/novdd/27C",
+        "fs/novdd/125C",
+        "sf/novdd/-40C",
+        "sf/novdd/27C",
+        "sf/novdd/125C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 3.5120317512096784,
+        "stddev": 0.15271920459414373,
+        "min": 2.9745836313,
+        "max": 4.1486726267,
+        "median": 3.50745245465,
+        "skewness": 0.19668761779334926,
+        "excess_kurtosis": 0.031489430101884874,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 6.992316609076727,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "rejected"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 0.9155333333333333,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9109687433884153,
+            "high": 0.9199359938771283
+          },
+          "n": 15000
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9119525341618219,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9083665173206527,
+            "high": 0.9155385510029911
+          },
+          "n": 15000
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": 0.6547964957370834,
+        "cpk": 0.46279215892364867,
+        "cpk_confidence_interval": {
+          "low": 0.45531672606907075,
+          "high": 0.4702675917782266
+        },
+        "sigma_to_spec": 1.3883764767709459,
+        "sigma_to_spec_confidence_interval": {
+          "low": 1.3659501782072123,
+          "high": 1.4108027753346797
+        },
+        "limiting_side": "lower"
+      },
+      "sample_size": {
+        "n": 15000,
+        "observed_ci_halfwidth": 0.004483625244356526,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 2971,
+        "required_n_for_target": null,
+        "verdict": "sufficient",
+        "method": "normal-approximation",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "2.5x per-instance mismatch sigma (mismatch_scale 2.5), independently seeded",
+        "n": 14997,
+        "errored": 3,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.5393078615723145,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.5312899897911234,
+              "high": 0.5473104786141771
+            },
+            "n": 14997
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 0.547559148092474,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.5424423184847733,
+              "high": 0.5526759777001746
+            },
+            "n": 14997
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 0.9155333333333333,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "reported",
+      "warnings": [
+        "measurement 'falling_trip_v': the sample set is not consistent with a normal distribution (Anderson-Darling A2* = 6.9923 > 0.787); treat the parametric yield estimate and Cpk as indicative only and prefer the empirical estimate",
+        "measurement 'falling_trip_v': samples were pooled across 15 originating corners; each corner is its own population, so the pooled estimate is a worst-case envelope rather than a distribution anyone sampled"
+      ],
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "rising_trip_v",
+      "unit": "V",
+      "n": 15000,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "min": 3.6,
+        "max": 4.2
+      },
+      "source_corners": [
+        "tt/novdd/-40C",
+        "tt/novdd/27C",
+        "tt/novdd/125C",
+        "ff/novdd/-40C",
+        "ff/novdd/27C",
+        "ff/novdd/125C",
+        "ss/novdd/-40C",
+        "ss/novdd/27C",
+        "ss/novdd/125C",
+        "fs/novdd/-40C",
+        "fs/novdd/27C",
+        "fs/novdd/125C",
+        "sf/novdd/-40C",
+        "sf/novdd/27C",
+        "sf/novdd/125C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 4.014095045641723,
+        "stddev": 0.1685218529783616,
+        "min": 3.4659334655,
+        "max": 4.7488839017,
+        "median": 4.0101715448499995,
+        "skewness": 0.19290222755200226,
+        "excess_kurtosis": -0.06339377945875224,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 6.525823437810137,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "rejected"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 0.8597333333333333,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.8540729698070517,
+            "high": 0.8652537849674311
+          },
+          "n": 15000
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.8580182065659893,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.8534821784866419,
+            "high": 0.8625542346453366
+          },
+          "n": 15000
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": 0.5933948519592894,
+        "cpk": 0.36771680956642855,
+        "cpk_confidence_interval": {
+          "low": 0.36095141353073834,
+          "high": 0.37448220560211876
+        },
+        "sigma_to_spec": 1.1031504286992857,
+        "sigma_to_spec_confidence_interval": {
+          "low": 1.082854240592215,
+          "high": 1.1234466168063562
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 15000,
+        "observed_ci_halfwidth": 0.0055904075801896935,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 4633,
+        "required_n_for_target": null,
+        "verdict": "sufficient",
+        "method": "normal-approximation",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "2.5x per-instance mismatch sigma (mismatch_scale 2.5), independently seeded",
+        "n": 15000,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.5778,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.5698481460586662,
+              "high": 0.5857216655620265
+            },
+            "n": 15000
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 0.5115458756288668,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.5065736819822223,
+              "high": 0.5165180692755112
+            },
+            "n": 15000
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 0.8597333333333333,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "reported",
+      "warnings": [
+        "measurement 'rising_trip_v': the sample set is not consistent with a normal distribution (Anderson-Darling A2* = 6.5258 > 0.787); treat the parametric yield estimate and Cpk as indicative only and prefer the empirical estimate",
+        "measurement 'rising_trip_v': samples were pooled across 15 originating corners; each corner is its own population, so the pooled estimate is a worst-case envelope rather than a distribution anyone sampled"
+      ],
+      "spec_row": "uvlo"
+    }
+  ],
+  "warnings": [
+    "measurement 'hysteresis_v' declares no spec limits and was skipped; supply limits via --limits to include it",
+    "no measurement declared a target_yield, so no yield claim was checked -- the estimates below are reported, never failed"
+  ],
+  "campaign": {
+    "spec": "campaign-bandgap-pdk-r-bigmirror-lmos6.json",
+    "seed": 20261120,
+    "seed_source": "spec",
+    "requested_samples": 1000,
+    "vary": "mismatch",
+    "backend": "batch",
+    "hosts": 4,
+    "sim_status": "fail",
+    "corner_count": 15000,
+    "sim_report_path": ".klt/yield-campaign-bigmirror-lmos6/sample-set.json",
+    "request_path": ".klt/yield-campaign-bigmirror-lmos6/sim-request.json",
+    "negative_control": {
+      "seed": 20261121,
+      "seed_source": "spec",
+      "description": "2.5x per-instance mismatch sigma (mismatch_scale 2.5), independently seeded",
+      "overrides": {
+        "mismatch_scale": 2.5,
+        "seed": 20261121
+      },
+      "sim_status": "error",
+      "derivation": [
+        {
+          "name": "falling_trip_v",
+          "negative_control": {
+            "source_corners": [
+              "tt/novdd/-40C",
+              "tt/novdd/27C",
+              "tt/novdd/125C",
+              "ff/novdd/-40C",
+              "ff/novdd/27C",
+              "ff/novdd/125C",
+              "ss/novdd/-40C",
+              "ss/novdd/27C",
+              "ss/novdd/125C",
+              "fs/novdd/-40C",
+              "fs/novdd/27C",
+              "fs/novdd/125C",
+              "sf/novdd/-40C",
+              "sf/novdd/27C",
+              "sf/novdd/125C"
+            ],
+            "errored": 3,
+            "inconclusive": 0,
+            "errored_reported": 3
+          }
+        },
+        {
+          "name": "rising_trip_v",
+          "negative_control": {
+            "source_corners": [
+              "tt/novdd/-40C",
+              "tt/novdd/27C",
+              "tt/novdd/125C",
+              "ff/novdd/-40C",
+              "ff/novdd/27C",
+              "ff/novdd/125C",
+              "ss/novdd/-40C",
+              "ss/novdd/27C",
+              "ss/novdd/125C",
+              "fs/novdd/-40C",
+              "fs/novdd/27C",
+              "fs/novdd/125C",
+              "sf/novdd/-40C",
+              "sf/novdd/27C",
+              "sf/novdd/125C"
+            ],
+            "errored": 0,
+            "inconclusive": 0,
+            "errored_reported": 0
+          }
+        },
+        {
+          "name": "hysteresis_v",
+          "negative_control": {
+            "source_corners": [
+              "tt/novdd/-40C",
+              "tt/novdd/27C",
+              "tt/novdd/125C",
+              "ff/novdd/-40C",
+              "ff/novdd/27C",
+              "ff/novdd/125C",
+              "ss/novdd/-40C",
+              "ss/novdd/27C",
+              "ss/novdd/125C",
+              "fs/novdd/-40C",
+              "fs/novdd/27C",
+              "fs/novdd/125C",
+              "sf/novdd/-40C",
+              "sf/novdd/27C",
+              "sf/novdd/125C"
+            ],
+            "errored": 3,
+            "inconclusive": 0,
+            "errored_reported": 3
+          }
+        }
+      ],
+      "sim_report_path": ".klt/yield-campaign-bigmirror-lmos6/control/sample-set.json",
+      "request_path": ".klt/yield-campaign-bigmirror-lmos6/control/sim-request.json",
+      "sample_set_path": ".klt/yield-campaign-bigmirror-lmos6/derived-sample-set.json"
+    }
+  }
+}

@@ -20,13 +20,14 @@ defines them:
   ``limits`` dicts (issue #727);
 * :func:`trip` -- the hysteresis-ramp request, crossed at
   ``uvlo_levels.LOCKOUT_LEVEL_V`` (issue #744). The request gets its default
-  ``tran`` step and stop from ``uvlo_transient.trip_tran_args``, the same
-  formatter the standalone hysteresis deck uses (issues #768, #1006), and
-  the default edge -- the ramp's peak, where its falling-crossing search
-  starts -- from ``uvlo_transient.TRIP_EDGE_S``; a caller's ``edge_s`` moves
-  both with the one number (issue #1201).
+  ``tran`` step and stop from ``uvlo_transient.trip_tran_args`` (issues
+  #768, #1006), and the default edge -- the ramp's peak, where its
+  falling-crossing search starts -- from ``uvlo_transient.TRIP_EDGE_S``; a
+  caller's ``edge_s`` moves both with the one number (issue #1201).
   :func:`klt_request.measurement` uses each row's name for both JSON and SPICE
-  (issue #1016);
+  (issue #1016). The reference-study generator builds each seeded mismatch
+  campaign on the request it returns, under the campaign's own fields
+  (issues #555, #1183);
 * :func:`response` -- the lockout response-time request: the one graded
   delay, timed from VDD_DRV falling through :data:`RESPONSE_TRIG_V` to OUT
   reaching ``uvlo_levels.OUT_LOW_V``, against ``uvlo_limits.RESPONSE_MAX_S``
@@ -37,12 +38,7 @@ defines them:
   with the target left to the caller: a delay a study reports beside the
   graded one starts at the same trigger.
 
-Until issue #750 the study reached these by loading the sign-off script from
-its sibling testbench's ``klt/`` by file path (the ``gen_requests`` basename
-is shared with the other generators, so ``import`` was not an option) and
-re-implemented the corner assembly to add its overrides to it, so moving the
-sign-off script or changing what it imports at import time broke study
-regeneration. Both generators import this module directly; neither loads the
+Both generators import this module directly (issue #750); neither loads the
 other.
 
 Stdlib-only and import-cheap on the same terms as ``klt_request.py``: the
@@ -70,10 +66,10 @@ from .uvlo_transient import response_tran_args
 from .uvlo_transient import trip_tran_args
 
 # The harness's default temperature axis (issue #745), not a re-typed copy:
-# the same definition uvlo-trip-verification/run_uvlo_trip.py sweeps, so the
-# standalone and sign-off paths exercise one grid. A list because the
-# committed requests carry it as a JSON array and the tests compare the two
-# directly.
+# the same definition every `run_corners.py` testbench sweeps by default, so
+# the sign-off and study requests exercise the harness's grid. A list because
+# the committed requests carry it as a JSON array and the tests compare the
+# two directly.
 TEMPS = list(DEFAULT_TEMPERATURES_C)
 
 # DR-0001 Decision 4 corner ranges, as the graded `limits` dicts of the trip
@@ -95,11 +91,12 @@ RESPONSE_NAME = "response_s"
 
 # Response time is timed from VDD_DRV crossing the ratified typical falling
 # trip (DR-0001 Decision 4, uvlo_limits.py's FALLING_TYP, issue #809) to OUT
-# reaching the shared OUT-low proxy. The standalone runner times from each
-# corner's own measured trip; over the 1 ns step edge the two differ by at
-# most ~1 ns against a 500 ns bound, so the trigger choice is the request
-# side's own, stated here rather than in uvlo_levels.py, while its numeric
-# value is shared with run_uvlo_trip.py through uvlo_limits.py.
+# reaching the shared OUT-low proxy. The harness record
+# (uvlo-trip-verification/records/20260826-013053-6299c36.md) timed from each
+# corner's own measured trip instead; over the 1 ns step edge the two differ
+# by at most ~1 ns against a 500 ns bound. The fixed trigger is the request's
+# own choice, stated here rather than in uvlo_levels.py; its numeric value is
+# uvlo_limits.py's.
 RESPONSE_TRIG_V = FALLING_TYP
 
 
@@ -156,11 +153,10 @@ def trip(
     default; the reference-study generator passes each earlier candidate's
     body (issue #624). ``uvlo_transient.trip_tran_args`` renders the
     ``tran`` step and stop (issues #768, #1006): the default window for the
-    default ramp, the later stop for one that outlasts it. The standalone
-    hysteresis deck uses the same step and extends the stop only if its
-    triangle ends after the default window. :func:`klt_request.measurement`
-    uses each row's name for both JSON and SPICE (issue #1016). The hysteresis
-    expression uses the names of the rising and falling trip rows.
+    default ramp, the later stop for one that outlasts it.
+    :func:`klt_request.measurement` uses each row's name for both JSON and
+    SPICE (issue #1016). The hysteresis expression uses the names of the
+    rising and falling trip rows.
 
     ``edge_s`` is the deck's triangle edge, in seconds: the ramp's peak,
     where the falling-crossing row starts its search (``TD``), and half its
@@ -230,8 +226,7 @@ def response(netlist: str = "body-response.spice") -> dict[str, Any]:
     sign-off UVLO DUT by default; the reference-study generator passes each
     ``Vbe``/``dVbe`` candidate's body (issue #1202), as it does for
     :func:`trip`. ``uvlo_transient.response_tran_args`` renders the ``tran``
-    step and stop (issue #768), the same arguments the standalone response
-    deck runs.
+    step and stop (issue #768).
     """
     meas = [
         response_delay(

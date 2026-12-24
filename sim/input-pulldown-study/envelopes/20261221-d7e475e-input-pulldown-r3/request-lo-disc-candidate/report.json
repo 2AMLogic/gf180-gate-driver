@@ -1,0 +1,4637 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/input-pulldown-study/klt/body-lo-disc-candidate.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 45,
+  "passed": 45,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 45,
+    "sim__corner__passed_count": 45,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "ee7efed69b16d2d768906c824971eeb8e22f0184ee732eacb1efd9ec1a765fd9",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/input-pulldown-study/klt/body-lo-disc-candidate.spice",
+        "scope": "repo",
+        "sha256": "ee7efed69b16d2d768906c824971eeb8e22f0184ee732eacb1efd9ec1a765fd9"
+      },
+      {
+        "path": "sim/input-pulldown-study/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "path": "design/netlist/gate_driver_core.spice",
+        "scope": "repo",
+        "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:f0379457c75420af6a3c0920c451a19a61866344f34606f4b57575ddba2ae528",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-c5bb3e0838a6",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 30,
+      "client_submitted_at": "2026-12-21T19:26:12.592682Z",
+      "client_launched_at": "2026-12-21T19:26:44.890643Z",
+      "client_status_terminal_at": "2026-12-21T19:27:51.155701Z",
+      "client_collected_at": "2026-12-21T19:27:52.352139Z",
+      "capacity_wait": {
+        "requested_s": 1800.0,
+        "source": "flag",
+        "waited_s": 0.0,
+        "attempts": 0
+      },
+      "runner_netlist_closure": [
+        {
+          "sha256": "108b7f7611fdcc155f68232fd4a7bcfbdb38e76d03ee6cb8cf760153393644fd"
+        },
+        {
+          "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+        },
+        {
+          "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.10.dev246+gee6e74a21e78",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "options.ngspice_init"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "gf180mcuD",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set measureprec=10",
+            "set numdgt=10"
+          ],
+          "sha256": "sha256:7ee7416614313d927389a6ebb6273b8b1d15c79f1720238dd674fe2894c27eae"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 45,
+        "job_unit_count": 45,
+        "per_unit_timeout_s": 60,
+        "overhead_s": 120.0,
+        "job_bound_s": 2820.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 58,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "timeout_preflight_warning": "options.timeout_s (60s) looks implausible for a tran analysis with ~2.02e+04 timepoints (5n step, 101u window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 404s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 45,
+    "measurements_declared": 5,
+    "measurements_with_limits": 2,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[10,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[10,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[11,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[11,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[12,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[12,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[13,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[13,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[14,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[14,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[15,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[15,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[16,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[16,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[17,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[17,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[18,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[18,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[19,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[19,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[20,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[20,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[21,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[21,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[22,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[22,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[23,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[23,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[24,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[24,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[25,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[25,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[26,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[26,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[27,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[27,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[28,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[28,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[29,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[29,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[30,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[30,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[31,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[31,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[32,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[32,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[33,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[33,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[34,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[34,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[35,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[35,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[36,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[36,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[37,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[37,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[38,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[38,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[39,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[39,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[40,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[40,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[41,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[41,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[42,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[42,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[43,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[43,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[44,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[44,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_max_after\",\"max\"]",
+      "limit:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_max_after\",\"max\"]",
+      "limit:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_max_after\",\"max\"]",
+      "limit:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_max_after\",\"max\"]",
+      "limit:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_max_after\",\"max\"]",
+      "limit:[9,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_max_after\",\"max\"]",
+      "limit:[9,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_max_after\",\"max\"]",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/observation",
+      "measurement:[10,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[10,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[10,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/observation",
+      "measurement:[11,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[11,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[11,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/observation",
+      "measurement:[12,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[12,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[12,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[13,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[13,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[13,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/observation",
+      "measurement:[14,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[14,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[14,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/observation",
+      "measurement:[15,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[15,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[15,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[16,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[16,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[16,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/observation",
+      "measurement:[17,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[17,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[17,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/observation",
+      "measurement:[18,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[18,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[18,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[19,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[19,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[19,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/observation",
+      "measurement:[20,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[20,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[20,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/observation",
+      "measurement:[21,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[21,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[21,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[22,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[22,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[22,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/observation",
+      "measurement:[23,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[23,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[23,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/observation",
+      "measurement:[24,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[24,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[24,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[25,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[25,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[25,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/observation",
+      "measurement:[26,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[26,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[26,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/observation",
+      "measurement:[27,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[27,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[27,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[28,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[28,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[28,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/observation",
+      "measurement:[29,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[29,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[29,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[30,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[30,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[30,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[31,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[31,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[31,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/observation",
+      "measurement:[32,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[32,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[32,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/observation",
+      "measurement:[33,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[33,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[33,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[34,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[34,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[34,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/observation",
+      "measurement:[35,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[35,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[35,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/observation",
+      "measurement:[36,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[36,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[36,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[37,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[37,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[37,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/observation",
+      "measurement:[38,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[38,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[38,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/observation",
+      "measurement:[39,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[39,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[39,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/observation",
+      "measurement:[40,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[40,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[40,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/observation",
+      "measurement:[41,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[41,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[41,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/observation",
+      "measurement:[42,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[42,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[42,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[43,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[43,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[43,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/observation",
+      "measurement:[44,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[44,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[44,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/observation",
+      "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/observation",
+      "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/observation",
+      "measurement:[9,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/observation",
+      "measurement:[9,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/observation",
+      "measurement:[9,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[20,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[20,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[20,\"ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[21,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[21,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[21,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[22,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[22,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[22,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[23,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[23,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[23,\"ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[24,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[24,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[24,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[25,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[25,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[25,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[26,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[26,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[26,\"ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[27,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[27,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[27,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[28,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[28,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[28,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[29,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[29,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[29,\"fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[30,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[30,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[30,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[31,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[31,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[31,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[32,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[32,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[32,\"fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[33,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[33,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[33,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[34,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[34,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[34,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[35,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[35,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[35,\"fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[36,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[36,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[36,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[37,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[37,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[37,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[38,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[38,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[38,\"sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[39,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[39,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[39,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[40,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[40,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[40,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[41,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[41,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[41,\"sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[42,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[42,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[42,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[43,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[43,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[43,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[44,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[44,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[44,\"sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"in_n_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"lockout_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C\",\"out_at_end\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.10.dev246+gee6e74a21e78",
+    "klt_git_commit": "ee6e74a21e78c4a4903c4823cc376e0f5fd8fba7",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@ee6e74a21e78c4a4903c4823cc376e0f5fd8fba7",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:25Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:ee7efed69b16d2d768906c824971eeb8e22f0184ee732eacb1efd9ec1a765fd9",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "in_n_max_after",
+      "unit": "ratio",
+      "limits": {
+        "max": 0.3
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C",
+        "value": 1.2107494584e-09,
+        "margin": 0.29999999878925054
+      },
+      "min": {
+        "corner_id": "ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C",
+        "value": 7.988425041e-10
+      },
+      "max": {
+        "corner_id": "ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C",
+        "value": 1.2107494584e-09
+      },
+      "spec_row": "in_low"
+    },
+    {
+      "name": "out_max_after",
+      "unit": "V",
+      "limits": {
+        "max": 0.5
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C",
+        "value": 7.5923972114e-08,
+        "margin": 0.4999999240760279
+      },
+      "min": {
+        "corner_id": "ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+        "value": 1.0783766575e-08
+      },
+      "max": {
+        "corner_id": "ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C",
+        "value": 7.5923972114e-08
+      },
+      "spec_row": "out_off"
+    },
+    {
+      "name": "in_n_at_end",
+      "unit": "ratio",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+        "value": 1.0090158634e-09,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C",
+        "value": 7.9854065315e-10
+      },
+      "max": {
+        "corner_id": "ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C",
+        "value": 1.2107475671e-09
+      }
+    },
+    {
+      "name": "out_at_end",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+        "value": 1.6685715017e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+        "value": 1.0783761809e-08
+      },
+      "max": {
+        "corner_id": "ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C",
+        "value": 7.5923885048e-08
+      }
+    },
+    {
+      "name": "lockout_at_end",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+        "value": 1.6419527895e-08,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+        "value": 1.6419527895e-08
+      },
+      "max": {
+        "corner_id": "sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+        "value": 4.4999999975
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.475,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0090169505e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999899098306
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.6685734625e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999833142654
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0090158634e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.6685715017e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.6419527895e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.422,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0000008371e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999899999913
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.8461131747e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999998153886827
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9999691545e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.8461091117e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.8107659608e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.423,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 9.9813520627e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999990018648
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.3807316052e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999997619268394
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9813458597e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.3807284409e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.3110895862e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.374,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0090175171e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999899098245
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.925018398e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.499999980749816
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0090167571e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.9250167595e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.8968080822e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.472,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0000018879e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999989999981
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.1063805628e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999997893619436
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9999953612e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.1063778759e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.069118428e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 9.9813485864e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999900186514
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.6546024725e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999734539753
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9813062017e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.6545989827e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.5698057009e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0090171316e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999899098284
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.1910960224e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999780890398
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0090158768e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.1910945889e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.1614873318e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.421,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0000013023e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999989999987
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.3784930677e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999762150693
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9999817592e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.3784909229e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.3392335878e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "tt/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C",
+      "process": "tt",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 9.9867259934e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999990013274
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.9487863423e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999997051213657
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9819569187e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.9487819862e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.8570820951e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+      "process": "ff",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 8.0728679855e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999991927132
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.7683074603e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999823169254
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 8.0728489486e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.768306809e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.7427509938e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C",
+      "process": "ff",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.372,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 8.0006562871e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999919993436
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.938532e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999998061468
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 8.0006329716e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.9385314141e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.905050751e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ff/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C",
+      "process": "ff",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.372,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 7.9907778395e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999992009222
+        },
+        {
+          "name": "out_max_after",
+          "value": 5.0899726416e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999994910027357
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 7.9869560361e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 5.0899701645e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 4.6915443689e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C",
+      "process": "ff",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.372,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 8.0728584276e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999919271414
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.0316245773e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999796837542
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 8.0728434129e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.0316237418e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.0047123425e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C",
+      "process": "ff",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.373,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 8.0006737101e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999919993264
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.2091546215e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999779084538
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 8.0006565836e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.2091534825e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.1737181978e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ff/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C",
+      "process": "ff",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.373,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 7.988425041e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999992011575
+        },
+        {
+          "name": "out_max_after",
+          "value": 5.5482210417e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999994451778956
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 7.9854065315e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 5.5482180779e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 5.1160439097e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C",
+      "process": "ff",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.373,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 8.0728512073e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999919271486
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.3093988188e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999997690601183
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 8.0728278098e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.3093977902e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.2809734544e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C",
+      "process": "ff",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.37,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 8.0006674318e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999919993325
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.495065297e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.499999975049347
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 8.0006459902e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.4950634355e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.4574573643e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ff/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C",
+      "process": "ff",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.42,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 7.9909446461e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999920090553
+        },
+        {
+          "name": "out_max_after",
+          "value": 6.0991511235e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999993900848877
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 7.9881953718e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 6.0991488018e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 5.6301524081e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+      "process": "ss",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.2107491277e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999987892509
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.0783766575e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999892162334
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.2107464679e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.0783761809e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 4.4999999968,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C",
+      "process": "ss",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.1999367876e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999880006323
+        },
+        {
+          "name": "out_max_after",
+          "value": 7.5923972114e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999240760279
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.1999306281e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 7.5923885048e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 0.045405148025,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ss/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C",
+      "process": "ss",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.1977074617e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999988022925
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.137539939e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999786246006
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.1977012403e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.1375368234e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.0938632013e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C",
+      "process": "ss",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.372,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.2107494584e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999878925054
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.8626425053e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999998137357493
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.2107466955e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.8626406357e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.8362474666e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C",
+      "process": "ss",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.373,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.1999376051e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999988000624
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.0625902696e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999793740973
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.1999349301e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.0625879771e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.0223887092e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ss/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C",
+      "process": "ss",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.372,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.197706347e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999880229367
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.4095389397e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999759046106
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.1977018969e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.4095348577e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.3473954997e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C",
+      "process": "ss",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.372,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.2107487036e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999878925127
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.1420345116e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999785796549
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.2107475671e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.1420322442e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.1103544971e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C",
+      "process": "ss",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.1999368661e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999988000631
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.3351934054e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999997664806595
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.1999343274e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.3351917153e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.2926222304e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "ss/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C",
+      "process": "ss",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.374,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.1977054491e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999880229455
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.6826811126e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999731731889
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.1977040146e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.6826780354e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.614474832e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+      "process": "fs",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.373,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0090169012e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999899098306
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.7389650641e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999998261034934
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0090159526e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.7389627235e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.7136394252e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C",
+      "process": "fs",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0000009049e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999989999991
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.9067479098e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999809325209
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.999971464e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.9067450902e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.8736725519e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "fs/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C",
+      "process": "fs",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 9.9846566157e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999900153435
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.2257972396e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999777420276
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9824937792e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.2257944673e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.1699791612e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C",
+      "process": "fs",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.373,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0090190093e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999899098095
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.9981472142e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999998001852786
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0090162975e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.9981453109e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.9715231117e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C",
+      "process": "fs",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.372,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0000008115e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999989999992
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.1719636427e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999782803636
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9999759e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.1719616575e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.1370372146e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "fs/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C",
+      "process": "fs",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.423,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 9.9846700247e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.299999999001533
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.500306265e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999749969373
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9815267728e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.5003050301e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.4415321831e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C",
+      "process": "fs",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.373,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0090197607e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999899098023
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.268466807e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999773153319
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0090160587e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.2684653424e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.2403902834e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C",
+      "process": "fs",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.373,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0000021819e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999989999978
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.449235253e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999997550764747
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0000007549e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.4492329986e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.412249109e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "fs/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C",
+      "process": "fs",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.373,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 9.990209499e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.299999999000979
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.7892587902e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999721074121
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.980870578e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.7892566241e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.7272914256e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/-40C",
+      "process": "sf",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0090171432e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999899098284
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.2383950183e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999876160498
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0090142763e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.2383943192e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 4.4999999975,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/27C",
+      "process": "sf",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.000000463e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999989999995
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.8077164802e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999819228352
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9999946365e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.8077153093e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.7750935106e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "sf/vdrv=2.970_vsup_drv=4.500_vsup_logic=2.970V/125C",
+      "process": "sf",
+      "supply_v": {
+        "vsup_logic": 2.97,
+        "vsup_drv": 4.5,
+        "vdrv": 2.97
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.422,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 9.9813369741e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999990018663
+        },
+        {
+          "name": "out_max_after",
+          "value": 3.6467852874e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999996353214715
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9813274798e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 3.646783589e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 3.9620394313e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 2.97,
+          "nominal_peak_v": 3.3,
+          "scale": 0.9000000000000001,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            2.97
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/-40C",
+      "process": "sf",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.371,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0090178401e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999989909822
+        },
+        {
+          "name": "out_max_after",
+          "value": 1.8884315598e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999811156844
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0090160886e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 1.8884310513e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 1.8583747912e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/27C",
+      "process": "sf",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.32,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0000007146e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999989999993
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.0812789607e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999791872104
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0000002671e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.0812778499e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.040925635e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "sf/vdrv=3.300_vsup_drv=5.000_vsup_logic=3.300V/125C",
+      "process": "sf",
+      "supply_v": {
+        "vsup_logic": 3.3,
+        "vsup_drv": 5.0,
+        "vdrv": 3.3
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.321,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 9.9813484711e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.29999999900186514
+        },
+        {
+          "name": "out_max_after",
+          "value": 3.9731979264e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999996026802074
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9813400989e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 3.9731952502e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 3.8523432651e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.3,
+          "nominal_peak_v": 3.3,
+          "scale": 1.0,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/-40C",
+      "process": "sf",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 2.321,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0090180052e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.299999998990982
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.1587080715e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.49999997841291927
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 1.0090158717e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.1587067377e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.1268488208e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/27C",
+      "process": "sf",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 2.321,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 1.0000009941e-09,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.299999998999999
+        },
+        {
+          "name": "out_max_after",
+          "value": 2.3541294402e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999764587056
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9999885233e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 2.3541271766e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 2.31146227e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    },
+    {
+      "corner_id": "sf/vdrv=3.630_vsup_drv=5.500_vsup_logic=3.630V/125C",
+      "process": "sf",
+      "supply_v": {
+        "vsup_logic": 3.63,
+        "vsup_drv": 5.5,
+        "vdrv": 3.63
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 2.321,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "in_n_max_after",
+          "value": 9.9813507136e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": 0.2999999990018649
+        },
+        {
+          "name": "out_max_after",
+          "value": 4.3490608609e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.4999999565093914
+        },
+        {
+          "name": "in_n_at_end",
+          "value": 9.9813425442e-10,
+          "unit": "ratio",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_end",
+          "value": 4.3490583207e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_at_end",
+          "value": 4.1151191286e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "supply_waveforms": {
+        "vdrv": {
+          "waveform": "pwl",
+          "rule": "scale-peak-to-supply",
+          "supply_v": 3.63,
+          "nominal_peak_v": 3.3,
+          "scale": 1.1,
+          "nominal_levels_v": [
+            0.0,
+            0.0,
+            3.3
+          ],
+          "effective_levels_v": [
+            0.0,
+            0.0,
+            3.63
+          ]
+        }
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-c5bb3e0838a6",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ]
+}

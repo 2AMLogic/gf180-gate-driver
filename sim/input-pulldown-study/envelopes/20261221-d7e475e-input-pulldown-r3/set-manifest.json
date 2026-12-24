@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-lo-disc-candidate.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r3/request-lo-disc-candidate",
+      "status": "pass",
+      "job_id": "klt-sim-c5bb3e0838a6",
+      "job_ids": [
+        "klt-sim-c5bb3e0838a6"
+      ],
+      "attempts": 1
+    },
+    {
+      "index": 1,
+      "request": "request-driven-candidate.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r3/request-driven-candidate",
+      "status": "error",
+      "job_id": "klt-sim-1be125efc634",
+      "job_ids": [
+        "klt-sim-1be125efc634"
+      ],
+      "attempts": 1,
+      "error_code": "not_launched"
+    },
+    {
+      "index": 2,
+      "request": "request-cin-sensitivity.json",
+      "dir": "../envelopes/20261221-d7e475e-input-pulldown-r3/request-cin-sensitivity",
+      "status": "pass",
+      "job_id": "klt-sim-124dee57316d",
+      "job_ids": [
+        "klt-sim-124dee57316d"
+      ],
+      "attempts": 1
+    }
+  ]
+}
