@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T16:41:59Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T23:15:41Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -48,6 +48,7 @@ Issues currently being built (`loom:building`).
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
+- **#1392**: Remove four unread names, including an unused response-time import in the UVLO closure-test generator
 
 ## PRs Awaiting Review
 
@@ -89,7 +90,7 @@ _None._
 | Very important | 0 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
