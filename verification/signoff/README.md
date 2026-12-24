@@ -629,11 +629,71 @@ done
 ```
 
 All four requests passed `klt sim --backend batch --dry-run` with one corner
-apiece. Live replay is pending on a host with the `batch-runner-submit`
-profile. Compare each envelope's sampled lockout, OUT and VDD_DRV, both peak
+apiece. Compare each envelope's sampled lockout, OUT and VDD_DRV, both peak
 currents and all four crossing results against the table. A missing crossing
 requires a measurement diagnostic from a completed transient. An upload or
 worker failure leaves the measurement unknown.
+
+The pinned tools go in a throwaway environment, never the host `klt`:
+
+```bash
+uv venv .venv --python 3.13 &&
+  uv pip install --python .venv/bin/python "klayout==0.30.13" \
+    "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71"
+PATH="$PWD/.venv/bin:$PATH" klt --version   # 0.10.1.dev157+g08a0865f98be
+```
+
+**Live replay (2026-12-24).** The runs below were made from host `loom-crew-4`
+with the tools named above (built from a local clone of the same commit). The
+GDS hashed to `15fa5b64…` and the regenerated extraction to `ef036a66…`, so
+each probe reads the netlist the December report simulated. Client `klt
+0.10.1.dev157+g08a0865f98be`, `ngspice-47`, PDK `gf180mcuD` at `open_pdks
+f6eeac7…` and `sm141064.ngspice` `sha256:f6f4a96e…`. The batch job ran on
+fleet runner `0.10.0` (`runner_compatibility: "match"`,
+`models_lib_comparison: "match"`, closure verified by the worker). The
+envelopes are committed unmodified under
+`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/` as
+`20261224-6a04c623-klt-sim-lockout-replay-<leg>-<point>.json`. The three
+`-local` files are single-unit runs of the same requests with
+`--backend local` on the host `ngspice`, made after the fleet refused their
+launches.
+
+| Logic / drive (V) | DUT | Run | Lockout (V) | OUT (V) | VDD_DRV (V) | Peak source / sink (A) | Rise | Fall | tPDLH | tPDHL |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2.97 / 4.50 | Schematic | local | 0.0456 | 4.5000 | 4.5000 | 0.6963 / 0.6622 | 6.755 | 6.182 | 5.763 | 5.434 |
+| 2.97 / 4.50 | Extracted | batch `klt-sim-5e50fe3b12f8` | 4.3916 | 0.2789 | 4.5000 | 0.4138 / 0.4772 | Absent | Absent | Absent | Absent |
+| 3.30 / 5.00 | Schematic | local | -0.0000014 | 5.0000 | 5.0000 | 0.8530 / 0.7751 | 6.180 | 5.826 | 5.277 | 5.072 |
+| 3.30 / 5.00 | Extracted | local | -0.0000022 | 5.0000 | 5.0000 | 0.8469 / 0.7714 | 6.192 | 5.875 | 16.850 | 12.946 |
+
+**The December discrepancy reproduces, and the extracted clamp is asserted.**
+At low line the extracted OUT is `0.27892731316 V`, the source peak
+`0.41382406206 A` and the sink peak `0.47720428583 A`. Each equals the
+December report's value digit for digit. Lockout is `4.3915916188 V` at 200 ns
+with VDD_DRV at `4.5 V`, so the UVLO clamp, not the output stage, holds OUT
+low. The schematic leg at the same point reads lockout `0.0456 V` and OUT
+`4.4999995929 V`; its four crossings and both peaks also equal the December
+values digit for digit. All four extracted crossings are absent from a
+transient that completed (ngspice exit 0, 43 s); each reports
+`out of interval`, "the analysis completed but the target was never reached
+inside the analysis window". The same corner logs `dc_homotopy_recovery`: the
+operating point was recovered through dynamic gmin stepping.
+
+**The controls confirm the probe (local runs).** At the passing control point the
+schematic gate reads `-1.3542314993e-06 V` and the extracted hub
+`-2.2308897363e-06 V`, with OUT at the drive rail on both legs. Every
+crossing, peak and OUT value equals the December control row digit for digit.
+The clamp probe therefore reads low when the clamp is released, on the
+schematic gate and on the extracted hub alike.
+
+**Still owed.** Only the low-line extracted run above is batch evidence. The
+schematic low-line run and both controls were refused at launch with
+`batch_no_capacity` while the fleet held 160 to 416 vCPU in admission
+reservations against a 224 vCPU budget
+([2AMLogic/2am#10172](https://github.com/2AMLogic/2am/issues/10172)), so they
+ran as local single units instead. Their batch runs, with job IDs and
+worker-side provenance, remain open on issue #1184. This replay attributes
+the December `0.2789 V` on that extraction; it does not grade the current
+layout, whose item-7 leg reads 4.5000 V here.
 
 #### Sink-current attribution (issue #557, 2026-12-04)
 
