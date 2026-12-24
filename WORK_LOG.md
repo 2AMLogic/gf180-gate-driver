@@ -13,6 +13,7 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-24
 
+- **PR #1384**: chore(loom): resync installed Loom to v0.20.176
 - **PR #1383**: test(sim): record the UVLO clamp replay on the December extraction
 - **PR #1368**: test: shorten filler target names in the git-clean guard suite
 - **Issue #1366** (closed): Build the git-clean guard suite's long target lists from short names
