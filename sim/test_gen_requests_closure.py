@@ -248,16 +248,16 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
             ".meas tran lockout_hold_min_v MIN v(x3.lockout) FROM=30u TO=59u",
         )
 
-    def test_the_demo_requests_are_the_staircase_at_four_corners(self) -> None:
+    def test_the_demo_requests_are_the_staircase_at_the_recorded_corner(self) -> None:
         for name, netlist in ((DEMO_DUT, "body-closure-staircase.spice"), (DEMO_CONTROL, "body-closure-staircase-control.spice")):
             request = self.requests[name]
             self.assertEqual(request["netlist"], netlist)
             self.assertEqual(request["measurements"], self.requests[STAIRCASE]["measurements"])
             self.assertEqual(request["analysis"], self.requests[STAIRCASE]["analysis"])
             self.assertEqual(
-                [entry["name"] for entry in request["corners"]["process"]], ["tt", "ff"]
+                [entry["name"] for entry in request["corners"]["process"]], ["ff"]
             )
-            self.assertEqual(request["corners"]["temperature_c"], [27.0, 125.0])
+            self.assertEqual(request["corners"]["temperature_c"], [125.0])
             self.assertEqual(request["corners"]["params"], {"v_logic": [3.3]})
 
 

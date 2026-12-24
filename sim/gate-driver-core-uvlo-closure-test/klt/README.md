@@ -28,16 +28,23 @@ Two things separate this bench from the probe beside it:
 | `request-closure-staircase.json`, `request-closure-staircase-control.json` | The staircase and its control: 15 process × temperature points × 3 logic rails, the same rows and limits in both. |
 | `request-closure-trip-falling.json` | `5.00 → 3.30 V`: released at the settled start, lockout rising through 1.5 V at `VDD_DRV` ≥ 3.30 V on the way down, clamp current and `OUT` low at the hold. |
 | `request-closure-trip-rising.json` | `2.00 → 3.30 V`: locked at the settled start, no release crossing below 3.30 V, clamp current and `OUT` low from the start through the hold. |
-| `request-closure-demo-dut.json`, `request-closure-demo-control.json` | The staircase and its control at `tt` and `ff`, 27 °C and 125 °C, `VDD_LOGIC` 3.30 V: the committed demonstration. |
+| `request-closure-demo-dut.json`, `request-closure-demo-control.json` | The staircase and its control at `ff`, 125 °C, `VDD_LOGIC` 3.30 V, one unit each: the committed demonstration. |
 | `envelopes/` | Committed `klt sim` reports (append-only). |
 | `records/` | Summary records (append-only). |
 
-Reproduce from the repository root (batch fleet):
+Reproduce from the repository root. The demonstration pair is one unit per
+request and runs on the local engine; the four grid requests go to the batch
+fleet:
 
 ```bash
 python3 sim/gate-driver-core-uvlo-closure-test/klt/gen_requests.py
 klt_dir=sim/gate-driver-core-uvlo-closure-test/klt
 for name in demo-dut demo-control; do
+  klt sim "$klt_dir/request-closure-$name.json" --backend local \
+    -o "sim/.work/closure-run/$name" --format json \
+    --report-out "$klt_dir/envelopes/<date>-<sha>-klt-sim-closure-$name.json"
+done
+for name in staircase staircase-control trip-falling trip-rising; do
   klt sim "$klt_dir/request-closure-$name.json" --backend batch --wait-for-capacity 600 \
     -o "sim/.work/closure-run/$name" --format json \
     --report-out "$klt_dir/envelopes/<date>-<sha>-klt-sim-closure-$name.json"

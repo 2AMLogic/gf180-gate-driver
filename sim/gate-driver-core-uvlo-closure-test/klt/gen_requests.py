@@ -44,8 +44,8 @@ Decks and requests:
   down to 3.30 V (a missing assert crossing fails), and locked at a settled
   2.00 V with no release on the way up to 3.30 V.
 * `request-closure-demo-dut.json`, `request-closure-demo-control.json` -- the
-  staircase and its control at the four corners the committed demonstration
-  record ran (`tt` and `ff` at 27 C and 125 C, `VDD_LOGIC` 3.30 V).
+  staircase and its control at the corner the committed demonstration record
+  ran (`ff` / 125 C, `VDD_LOGIC` 3.30 V), one unit each.
 
 `klt sim` limits are min/max and apply to every corner of a request, so the
 trip legs and the control are separate requests over shared rows. Every
@@ -125,10 +125,11 @@ TRIP_STOP_S = 60e-6
 # of the rail: the level the item-5 timing rows read as reached.
 OUT_HIGH_FRAC = 0.9
 
-# The demonstration record's grid: the nominal point and the corner of the
-# recorded counterexample, fast/fast at 125 C, at both temperatures.
-DEMO_PROCESSES = ("tt", "ff")
-DEMO_TEMPERATURES_C = (27.0, 125.0)
+# The demonstration record's corner: fast/fast at 125 C, where the window
+# is recorded as broken (the 3.20 V release). One unit per request, so each
+# runs on the local engine when the batch fleet has no capacity.
+DEMO_PROCESSES = ("ff",)
+DEMO_TEMPERATURES_C = (125.0,)
 
 LOCKOUT = "v(x3.lockout)"
 XMPD_I = "@m.x3.xmpd.m0[id]"

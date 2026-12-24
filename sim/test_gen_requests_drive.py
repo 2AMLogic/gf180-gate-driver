@@ -1878,15 +1878,15 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             27.0,
         ),
         # The guaranteed-off closure test's demonstration pair (issue #1387)
-        # names its two processes and two temperatures; its grid requests
+        # names its one process and one temperature; its grid requests
         # follow the default.
         "gate-driver-core-uvlo-closure-test/klt/request-closure-demo-dut.json": (
-            ["tt", "ff"],
-            [27.0, 125.0],
+            ["ff"],
+            125.0,
         ),
         "gate-driver-core-uvlo-closure-test/klt/request-closure-demo-control.json": (
-            ["tt", "ff"],
-            [27.0, 125.0],
+            ["ff"],
+            125.0,
         ),
         "gate-driver-logic-rail/klt/request-absent-fast.json": (["tt"], 27.0),
         "gate-driver-logic-rail/klt/request-absent-slow.json": (["tt"], 27.0),

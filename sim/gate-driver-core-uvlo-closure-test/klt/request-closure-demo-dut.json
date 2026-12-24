@@ -8,17 +8,6 @@
   "corners": {
     "process": [
       {
-        "name": "tt",
-        "sections": [
-          "typical",
-          "res_typical",
-          "bjt_typical",
-          "diode_typical",
-          "moscap_typical",
-          "mimcap_typical"
-        ]
-      },
-      {
         "name": "ff",
         "sections": [
           "ff",
@@ -31,7 +20,6 @@
       }
     ],
     "temperature_c": [
-      27.0,
       125.0
     ],
     "params": {
