@@ -29,7 +29,6 @@ draws) that decision record 0017 ratifies.
 
 from __future__ import annotations
 
-import ast
 import contextlib
 import csv
 import datetime as _dt

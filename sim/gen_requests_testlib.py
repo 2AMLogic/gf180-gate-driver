@@ -323,12 +323,6 @@ def _grid_twin(name: str, infix: str) -> str:
     return _startup_prefix(infix) + name.removeprefix(prefix)
 
 
-def _1k_twin(name: str) -> str:
-    """The 1k-flavour twin of a committed startup request's name: the same
-    request over the grid whose decks carry ``STARTUP_1K_INFIX``."""
-    return _grid_twin(name, STARTUP_1K_INFIX)
-
-
 def _twins(name: str, grid: Callable[[str, str], str] = _grid_twin) -> tuple[str, ...]:
     """A committed startup request's twins over every grid, by request name
     (``grid`` = ``_grid_twin``) or by deck name (``_grid_deck``): both
