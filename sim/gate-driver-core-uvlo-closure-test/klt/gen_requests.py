@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Render the decks and emit the `klt sim` requests of the UVLO guaranteed-off
+closure test (decision record 0036, issue #1387). Deterministic.
+
+    python3 sim/gate-driver-core-uvlo-closure-test/klt/gen_requests.py
+
+The test holds decision record 0001 Decision 5 on the assembled driver
+(`design/netlist/gate_driver_core.spice`, `x3` = uvlo included) over decision
+record 0001 Decision 4's guaranteed-off window, `VDD_DRV` < 3.3 V: OUT is
+actively held low, whatever `IN`, at every corner. Two things separate it
+from the probe bench beside it (`gate-driver-core-uvlo-guaranteed-off`):
+
+* **OUT carries a stimulus.** A 100 kOhm resistor to a 5.0 V source that
+  does not collapse with `VDD_DRV`, beside the 1 nF reference load. A
+  pull-down that is missing lets OUT rise; the discharged 1 nF alone does not.
+* **The graded quantity is the clamp itself.** The drain current of `XMPD`
+  (`@m.x3.xmpd[id]`), the OUT pull-down, read at every instant of each graded
+  window, not only OUT's voltage: `XMP6` has its body at `VDD_DRV`, so its
+  drain junction can hold a connected but undriven OUT near a low rail and
+  pass a voltage limit there. The limit is the current the pull-up delivers
+  into OUT at the low proxy (`harness/uvlo_levels.py` OUT_LOW_V): 45 uA.
+
+Decks and requests:
+
+* `body-closure-staircase.spice`, `request-closure-staircase.json` -- the
+  quasi-static staircase. Every drive-domain node opens at a 0 V rail with the
+  pull-up live (a dead start); the rail climbs 0 -> 3.30 V in 100 mV steps,
+  1 V/ms with a 500 us dwell on every step, holds 1 ms at the 3.30 V bound and
+  descends the same way to 0 V. Both directions are graded on `XMPD`'s
+  current and OUT's voltage at every instant, so a static rail is held at 33
+  levels and a pull-down lost over any band is seen while the rail crosses
+  it. `v_low_up` / `v_low_down` report the rail at which the clamp stops
+  sinking the limit current: where a run fails only below one rail, that is
+  the interval left open.
+* `body-closure-staircase-control.spice`,
+  `request-closure-staircase-control.json` -- the negative control: the same
+  deck with one card added, a 0 V source on `x3.lockout`, which holds `XMPD`
+  off and leaves every other device connected. It has to fail the same limits
+  at every corner: a driver with a floating output must not pass.
+* `body-closure-trip.spice`, `request-closure-trip-falling.json`,
+  `request-closure-trip-rising.json` -- the two trip legs at the standalone
+  trip sweep's 0.3 V/us, each its own transient opening at the DC operating
+  point of its `v_start`: released at a settled 5.00 V and asserted on the way
+  down to 3.30 V (a missing assert crossing fails), and locked at a settled
+  2.00 V with no release on the way up to 3.30 V.
+* `request-closure-demo-dut.json`, `request-closure-demo-control.json` -- the
+  staircase and its control at the four corners the committed demonstration
+  record ran (`tt` and `ff` at 27 C and 125 C, `VDD_LOGIC` 3.30 V).
+
+`klt sim` limits are min/max and apply to every corner of a request, so the
+trip legs and the control are separate requests over shared rows. Every
+request runs the fifteen process x temperature points (`harness/corners.py`)
+and `VDD_LOGIC` at its own +/-10 % points with `IN` tied to it; the 3.3 V
+window floor, the lockout level, OUT's low proxy, the trip ramp's step and
+the response target are the shared definitions, not re-typed.
+sim/test_gen_requests_closure.py holds the committed bytes to this file.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
+from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
+from harness.klt_drive import DEFAULT_RAILS  # noqa: E402
+from harness.klt_request import envelope, measurement, process_entries  # noqa: E402
+from harness.klt_request import write_request  # noqa: E402
+from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
+from harness.uvlo_limits import FALLING_RANGE, RESPONSE_MAX_S  # noqa: E402
+from harness.uvlo_transient import TRIP_STEP_S  # noqa: E402
+
+STAIRCASE = "body-closure-staircase.spice"
+STAIRCASE_CONTROL = "body-closure-staircase-control.spice"
+TRIP = "body-closure-trip.spice"
+
+# The window's edge, decision record 0001 Decision 4: the staircase turns
+# around on it and the trip legs park on it. At the bound and not under it:
+# marginally the stricter claim.
+WINDOW_EDGE_V = FALLING_RANGE[0]
+
+# The logic rail's own points, read off the harness rail: nominal and +/-10 %.
+_VLOGIC = next(rail for rail in DEFAULT_RAILS if rail.name == "vlogic")
+LOGIC_RAILS_V = tuple(
+    round(_VLOGIC.nominal_v * (1.0 + sign * _VLOGIC.tolerance), 6)
+    for sign in (-1.0, 0.0, 1.0)
+)
+
+# The stimulus on OUT: a resistor from a fixed source beside the 1 nF load.
+# 100 kOhm is the pull-up the standalone `uvlo` benches put on OUT; the source
+# is the nominal drive rail, held while `VDD_DRV` collapses. The pull-down has
+# to sink the current that resistor delivers into OUT at OUT's low proxy.
+PULLUP_SOURCE_V = 5.0
+PULLUP_OHMS = 100e3
+IPD_MIN_A = (PULLUP_SOURCE_V - OUT_LOW_V) / PULLUP_OHMS
+
+# The staircase: the rail moves in STEP_V increments at RATE_V_PER_S and
+# dwells DWELL_S on every level, with END_HOLD_S at each 0 V end and on the
+# 3.30 V bound. 500 us is five time constants of the stimulus into the 1 nF
+# load, so an undriven OUT has settled at every dwell.
+STEP_V = 0.10
+RATE_V_PER_S = 1e3
+DWELL_S = 500e-6
+END_HOLD_S = 1e-3
+# The 0 V start is read settled this far in; a node static to within this is
+# settled.
+SETTLE_S = 500e-6
+SETTLED_PP_MAX_V = 1e-3
+SETTLED_PP_MAX_A = 1e-6
+
+# The trip legs: the settled levels a leg opens at and the level it is ramped
+# to and held, (v_start, v_hold) rows; the ramp is the standalone trip sweep's
+# 0.3 V/us, stretched to 1 us when the two levels are equal.
+FALLING_CASES = ((5.0, WINDOW_EDGE_V),)
+RISING_CASES = ((2.0, WINDOW_EDGE_V),)
+TRIP_RATE_V_PER_S = 300e3
+# The deck's own timing: the first plateau to 20 us, the latest ramp end at
+# 26 us, the stop at 60 us.
+START_WINDOW_S = (10e-6, 19e-6)
+START_SAMPLE_S = 19e-6
+HOLD_WINDOW_S = (30e-6, 59e-6)
+HOLD_SAMPLE_S = 59e-6
+TRIP_STOP_S = 60e-6
+# OUT with IN high and the clamp released at the 5.00 V start, as a fraction
+# of the rail: the level the item-5 timing rows read as reached.
+OUT_HIGH_FRAC = 0.9
+
+# The demonstration record's grid: the nominal point and the corner of the
+# recorded counterexample, fast/fast at 125 C, at both temperatures.
+DEMO_PROCESSES = ("tt", "ff")
+DEMO_TEMPERATURES_C = (27.0, 125.0)
+
+LOCKOUT = "v(x3.lockout)"
+XMPD_I = "@m.x3.xmpd.m0[id]"
+#: How the control holds the clamp off: one card, a 0 V source on `x3.lockout`.
+CONTROL_CARD = "vclamphold x3.lockout GND_DRV 0 dc 0"
+
+
+def _time(seconds: float) -> str:
+    """Seconds as one plain SPICE number: `u` below a millisecond, else `m`."""
+    if seconds < 1e-3:
+        return f"{seconds * 1e6:g}u"
+    return f"{seconds * 1e3:g}m"
+
+
+def _at(expr: str, seconds: float) -> str:
+    return f"FIND {expr} AT={_time(seconds)}"
+
+
+def _over(window: tuple[float, float]) -> str:
+    return f"FROM={_time(window[0])} TO={_time(window[1])}"
+
+
+def _levels() -> list[float]:
+    """The staircase's levels from the 0 V floor to the window edge, ascending."""
+    count = round(WINDOW_EDGE_V / STEP_V)
+    if abs(count * STEP_V - WINDOW_EDGE_V) > 1e-9:
+        raise SystemExit(f"{STEP_V:g} V does not divide the {WINDOW_EDGE_V:g} V window edge")
+    return [round(index * STEP_V, 6) for index in range(count + 1)]
+
+
+def _staircase_pwl() -> list[tuple[float, float]]:
+    """The rail's (time, volts) points: 0 V, up the steps, the edge, down, 0 V."""
+    step_s = STEP_V / RATE_V_PER_S
+    points = [(0.0, 0.0), (END_HOLD_S, 0.0)]
+    now = END_HOLD_S
+    for level in _levels()[1:]:
+        now += step_s
+        points.append((now, level))
+        now += DWELL_S
+        points.append((now, level))
+    now += END_HOLD_S - DWELL_S
+    points.append((now, WINDOW_EDGE_V))
+    for level in reversed(_levels()[:-1]):
+        now += step_s
+        points.append((now, level))
+        now += DWELL_S
+        points.append((now, level))
+    now += END_HOLD_S - DWELL_S
+    points.append((now, 0.0))
+    return points
+
+
+def staircase_times() -> dict[str, float | tuple[float, float]]:
+    """The times the requests read: both graded windows and the edge's end."""
+    points = _staircase_pwl()
+    # The last climbing dwell opens two points per level after the 0 V hold.
+    edge_start = points[2 * len(_levels()) - 2][0]
+    edge_end = points[2 * len(_levels())][0]
+    return {
+        "up": (SETTLE_S, edge_end),
+        "down": (edge_end, points[-1][0]),
+        "edge_end": edge_end,
+        "edge_start": edge_start,
+        "stop": points[-1][0],
+    }
+
+
+def staircase_deck(control: bool = False) -> str:
+    """The staircase deck; the control's carries the one card that holds `XMPD` off."""
+    points = _staircase_pwl()
+    times = staircase_times()
+    pwl = " ".join(f"{_time(t)} {v:.2f}" for t, v in points)
+    control_note = (
+        "* NEGATIVE CONTROL: the last card forces x3.lockout, the gate of the\n"
+        "* OUT pull-down XMPD, to 0 V. XMPD is held off and every other device\n"
+        "* stays connected: a driver whose output floats while its rail is in\n"
+        "* the guaranteed-off window. It must fail the request's graded rows at\n"
+        "* every corner.\n" + CONTROL_CARD + "\n"
+        if control
+        else ""
+    )
+    return f"""* gate-driver-core-uvlo-closure-test -- `klt sim` circuit BODY of the
+* quasi-static staircase leg of the UVLO guaranteed-off closure test (decision
+* record 0036, issue #1387). Rendered by gen_requests.py; do not edit.
+*
+* Same DUT as ../../gate-driver-core-uvlo-guaranteed-off/klt/body-guaranteed-off.spice:
+* the live fragment design/netlist/gate_driver_core.spice, .include'd so its
+* sha256 lands in the report's environment.netlist_closure. x1 level_shifter,
+* x2 output_stage and x3 uvlo sit flat at deck level, so the clamp is read at
+* v(x3.lockout) and at the drain current of its pull-down, @m.x3.xmpd[id].
+* No models/.lib/.temp/.control/.end -- klt owns those.
+*
+* VDD_LOGIC and IN are the request's case axis (corners.params v_logic): the
+* logic rail's own -10 %, nominal and +10 % points, IN tied to the rail.
+*
+* The drive rail is the quantity under test, so it is not a corners.supply_v
+* target. Every drive-domain node opens at a 0 V rail (a dead start). The rail
+* then climbs to {WINDOW_EDGE_V:.2f} V in {STEP_V * 1e3:.0f} mV steps at {RATE_V_PER_S * 1e-3:g} V/ms,
+* dwelling {DWELL_S * 1e6:g} us on every step, holds {END_HOLD_S * 1e3:g} ms on the {WINDOW_EDGE_V:.2f} V bound and
+* descends the same way to 0 V, where it holds {END_HOLD_S * 1e3:g} ms.
+*
+* OUT carries a stimulus beside the 1 nF reference load (spec Sec.3): rpull,
+* {PULLUP_OHMS * 1e-3:g} kOhm to vpull, a fixed {PULLUP_SOURCE_V:.1f} V source that does not collapse with VDD_DRV.
+* A pull-down that is missing lets OUT rise; the discharged 1 nF alone does not.
+* The request grades the pull-down's own current and OUT's voltage.
+*
+* GND_LOGIC and GND_DRV are two pins but one electrical node by design intent
+* (decision record 0001, Decision 1), tied as every sibling bench ties them.
+*
+* Harness-wide transient tolerance (sim/harness/runner.py DEFAULT_TRAN_RELTOL),
+* carried here and not in options.ngspice_options: the batch fleet's runner
+* drops that request field.
+.options reltol=1e-4
+
+.include "design.ngspice"
+.include "../../../design/netlist/gate_driver_core.spice"
+
+* The request's rows read XMPD's drain current; ngspice keeps a device
+* current through a transient only when the deck saves it.
+.save @m.x3.xmpd.m0[id]
+
+.param v_logic=3.3
+
+vsup_drv VDD_DRV 0 pwl({pwl})
+vsup_logic VDD_LOGIC 0 dc {{v_logic}}
+vgnd_logic GND_LOGIC 0 dc 0
+rgndtie GND_LOGIC GND_DRV 1m
+
+vin IN GND_LOGIC dc {{v_logic}}
+
+* 1 nF reference load (spec Sec.3)
+vimeas OUT outcap
+cload outcap GND_DRV 1n
+
+* The stimulus on OUT
+vpull outpull 0 dc {PULLUP_SOURCE_V:.1f}
+rpull outpull OUT {PULLUP_OHMS / 1e3:g}k
+{control_note}"""
+
+
+def _corners(params: dict[str, list[float]], process=None, temperatures=None) -> dict:
+    return {
+        "process": process_entries(process),
+        "temperature_c": list(temperatures if temperatures is not None else DEFAULT_TEMPERATURES_C),
+        "params": params,
+    }
+
+
+def _staircase_measurements() -> list[dict]:
+    times = staircase_times()
+    up, down = times["up"], times["down"]
+    edge_end = times["edge_end"]
+    limit = {"min": IPD_MIN_A}
+    low = {"max": OUT_LOW_V}
+    edge = {"min": round(WINDOW_EDGE_V - 1e-2, 6), "max": round(WINDOW_EDGE_V + 1e-2, 6)}
+    settled_v = {"max": SETTLED_PP_MAX_V}
+    settled_a = {"max": SETTLED_PP_MAX_A}
+    return [
+        measurement("vlogic_at_edge_v", _at("v(VDD_LOGIC)", edge_end), "V"),
+        measurement("vin_at_edge_v", _at("v(IN)", edge_end), "V"),
+        measurement("vdrv_at_edge_v", _at("v(VDD_DRV)", edge_end), "V", dict(edge)),
+        measurement(
+            "ipd_min_up_a", f"MIN {XMPD_I} {_over(up)}", "A", dict(limit), "uvlo"
+        ),
+        measurement(
+            "ipd_min_down_a", f"MIN {XMPD_I} {_over(down)}", "A", dict(limit), "uvlo"
+        ),
+        measurement("out_max_up_v", f"MAX v(OUT) {_over(up)}", "V", dict(low), "uvlo"),
+        measurement("out_max_down_v", f"MAX v(OUT) {_over(down)}", "V", dict(low), "uvlo"),
+        measurement(
+            "v_low_up_v",
+            f"FIND v(VDD_DRV) WHEN {XMPD_I}={IPD_MIN_A * 1e6:g}u RISE=1",
+            "V",
+            on_unreached="null",
+        ),
+        measurement(
+            "v_low_down_v",
+            f"FIND v(VDD_DRV) WHEN {XMPD_I}={IPD_MIN_A * 1e6:g}u FALL=1",
+            "V",
+            on_unreached="null",
+        ),
+        measurement("lockout_min_up_v", f"MIN {LOCKOUT} {_over(up)}", "V"),
+        measurement("lockout_min_down_v", f"MIN {LOCKOUT} {_over(down)}", "V"),
+        measurement("out_at_dead_start_v", _at("v(OUT)", SETTLE_S), "V"),
+        measurement("ipd_at_dead_start_a", _at(XMPD_I, SETTLE_S), "A"),
+        measurement("out_at_edge_up_v", _at("v(OUT)", edge_end), "V"),
+        measurement("ipd_at_edge_up_a", _at(XMPD_I, edge_end), "A"),
+        measurement(
+            "out_pp_on_edge_v",
+            f"PP v(OUT) FROM={_time(times['edge_start'] + SETTLE_S)} TO={_time(edge_end)}",
+            "V",
+            dict(settled_v),
+        ),
+        measurement(
+            "ipd_pp_on_edge_a",
+            f"PP {XMPD_I} FROM={_time(times['edge_start'] + SETTLE_S)} TO={_time(edge_end)}",
+            "A",
+            dict(settled_a),
+        ),
+    ]
+
+
+def _staircase_request(netlist: str, corners: dict) -> dict:
+    times = staircase_times()
+    analysis = {"kind": "tran", "args": f"1u {_time(times['stop'])}"}
+    return envelope(netlist, corners, analysis, _staircase_measurements())
+
+
+def staircase() -> dict:
+    return _staircase_request(
+        STAIRCASE, _corners({"v_logic": list(LOGIC_RAILS_V)})
+    )
+
+
+def staircase_control() -> dict:
+    return _staircase_request(
+        STAIRCASE_CONTROL, _corners({"v_logic": list(LOGIC_RAILS_V)})
+    )
+
+
+def demo(netlist: str) -> dict:
+    """The staircase over `netlist` at the demonstration record's corners."""
+    return _staircase_request(
+        netlist,
+        _corners(
+            {"v_logic": [round(_VLOGIC.nominal_v, 6)]}, DEMO_PROCESSES, DEMO_TEMPERATURES_C
+        ),
+    )
+
+
+def _trip_measurements(grade: dict[str, tuple[dict, str]]) -> list[dict]:
+    level = f"{LOCKOUT}={LOCKOUT_LEVEL_V:g}"
+    limit = {"min": IPD_MIN_A}
+    low = {"max": OUT_LOW_V}
+    settled = {"max": SETTLED_PP_MAX_V}
+
+    def window_rows(tag: str, span: tuple[float, float]) -> list[dict]:
+        lockout_limits, spec_row = grade["lockout"]
+        return [
+            measurement(f"ipd_{tag}_min_a", f"MIN {XMPD_I} {_over(span)}", "A", dict(limit), spec_row),
+            measurement(f"out_{tag}_max_v", f"MAX v(OUT) {_over(span)}", "V", dict(low), spec_row),
+            measurement(f"lockout_{tag}_min_v", f"MIN {LOCKOUT} {_over(span)}", "V", dict(lockout_limits), spec_row),
+        ]
+
+    return [
+        measurement("vlogic_at_hold_v", _at("v(VDD_LOGIC)", HOLD_SAMPLE_S), "V"),
+        measurement("vin_at_hold_v", _at("v(IN)", HOLD_SAMPLE_S), "V"),
+        measurement("vdrv_start_v", _at("v(VDD_DRV)", START_SAMPLE_S), "V"),
+        measurement("lockout_start_v", _at(LOCKOUT, START_SAMPLE_S), "V", dict(grade["lockout_start"])),
+        measurement("out_start_v", _at("v(OUT)", START_SAMPLE_S), "V", dict(grade["out_start"])),
+        measurement("ipd_start_a", _at(XMPD_I, START_SAMPLE_S), "A", grade["ipd_start"]),
+        measurement("crossing_v", f"FIND v(VDD_DRV) WHEN {level} {grade['edge']}", "V", dict(grade["crossing"]), "uvlo", on_unreached=grade.get("unreached")),
+        measurement("lockout_start_pp", f"PP {LOCKOUT} {_over(START_WINDOW_S)}", "V", dict(settled)),
+        measurement("out_start_pp", f"PP v(OUT) {_over(START_WINDOW_S)}", "V", dict(settled)),
+        *window_rows("hold", HOLD_WINDOW_S),
+        measurement("vdrv_hold_v", _at("v(VDD_DRV)", HOLD_SAMPLE_S), "V"),
+        measurement("lockout_hold_v", _at(LOCKOUT, HOLD_SAMPLE_S), "V"),
+        measurement("out_hold_v", _at("v(OUT)", HOLD_SAMPLE_S), "V"),
+    ]
+
+
+def _trip_request(cases: tuple[tuple[float, float], ...], grade: dict) -> dict:
+    params = {
+        "v_start": [start for start, _ in cases for _ in LOGIC_RAILS_V],
+        "v_hold": [hold for _, hold in cases for _ in LOGIC_RAILS_V],
+        "v_logic": [rail for _ in cases for rail in LOGIC_RAILS_V],
+    }
+    analysis = {"kind": "tran", "args": f"{TRIP_STEP_S * 1e9:g}n {_time(TRIP_STOP_S)}"}
+    return envelope(TRIP, _corners(params), analysis, _trip_measurements(grade))
+
+
+def trip_falling() -> dict:
+    """Released at the settled start, asserted at or above the edge, locked at the hold."""
+    return _trip_request(
+        FALLING_CASES,
+        {
+            "lockout": ({"min": LOCKOUT_LEVEL_V}, "uvlo"),
+            "lockout_start": {"max": LOCKOUT_LEVEL_V},
+            "out_start": {"min": OUT_HIGH_FRAC * FALLING_CASES[0][0]},
+            "ipd_start": None,
+            "edge": "RISE=1",
+            "crossing": {"min": WINDOW_EDGE_V},
+            "unreached": "null",
+        },
+    )
+
+
+def trip_rising() -> dict:
+    """Locked at the settled start, no release below the edge, locked at the hold."""
+    return _trip_request(
+        RISING_CASES,
+        {
+            "lockout": ({"min": LOCKOUT_LEVEL_V}, "uvlo"),
+            "lockout_start": {"min": LOCKOUT_LEVEL_V},
+            "out_start": {"max": OUT_LOW_V},
+            "ipd_start": {"min": IPD_MIN_A},
+            "edge": "FALL=1",
+            "crossing": {"min": WINDOW_EDGE_V},
+            "unreached": "null",
+        },
+    )
+
+
+FILES = {
+    "request-closure-staircase.json": staircase,
+    "request-closure-staircase-control.json": staircase_control,
+    "request-closure-trip-falling.json": trip_falling,
+    "request-closure-trip-rising.json": trip_rising,
+    "request-closure-demo-dut.json": lambda: demo(STAIRCASE),
+    "request-closure-demo-control.json": lambda: demo(STAIRCASE_CONTROL),
+}
+DECKS = {STAIRCASE: lambda: staircase_deck(), STAIRCASE_CONTROL: lambda: staircase_deck(True)}
+
+
+def main() -> None:
+    for name, render in DECKS.items():
+        (HERE / name).write_text(render())
+    for name, build in FILES.items():
+        write_request(HERE / name, build())
+
+
+if __name__ == "__main__":
+    main()

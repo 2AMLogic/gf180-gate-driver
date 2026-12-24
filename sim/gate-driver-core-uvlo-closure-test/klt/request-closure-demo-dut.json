@@ -1,0 +1,174 @@
+{
+  "netlist": "body-closure-staircase.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "res_ff",
+          "bjt_ff",
+          "diode_ff",
+          "moscap_ff",
+          "mimcap_ff"
+        ]
+      }
+    ],
+    "temperature_c": [
+      27.0,
+      125.0
+    ],
+    "params": {
+      "v_logic": [
+        3.3
+      ]
+    }
+  },
+  "batch": {
+    "runner_version_check": "warn",
+    "capacity_wait_s": 1800
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "1u 41.6m"
+  },
+  "measurements": [
+    {
+      "name": "vlogic_at_edge_v",
+      "unit": "V",
+      "spice": ".meas tran vlogic_at_edge_v FIND v(VDD_LOGIC) AT=21.3m"
+    },
+    {
+      "name": "vin_at_edge_v",
+      "unit": "V",
+      "spice": ".meas tran vin_at_edge_v FIND v(IN) AT=21.3m"
+    },
+    {
+      "name": "vdrv_at_edge_v",
+      "unit": "V",
+      "spice": ".meas tran vdrv_at_edge_v FIND v(VDD_DRV) AT=21.3m",
+      "limits": {
+        "min": 3.29,
+        "max": 3.31
+      }
+    },
+    {
+      "name": "ipd_min_up_a",
+      "unit": "A",
+      "spec_row": "uvlo",
+      "spice": ".meas tran ipd_min_up_a MIN @m.x3.xmpd.m0[id] FROM=500u TO=21.3m",
+      "limits": {
+        "min": 4.5e-05
+      }
+    },
+    {
+      "name": "ipd_min_down_a",
+      "unit": "A",
+      "spec_row": "uvlo",
+      "spice": ".meas tran ipd_min_down_a MIN @m.x3.xmpd.m0[id] FROM=21.3m TO=41.6m",
+      "limits": {
+        "min": 4.5e-05
+      }
+    },
+    {
+      "name": "out_max_up_v",
+      "unit": "V",
+      "spec_row": "uvlo",
+      "spice": ".meas tran out_max_up_v MAX v(OUT) FROM=500u TO=21.3m",
+      "limits": {
+        "max": 0.5
+      }
+    },
+    {
+      "name": "out_max_down_v",
+      "unit": "V",
+      "spec_row": "uvlo",
+      "spice": ".meas tran out_max_down_v MAX v(OUT) FROM=21.3m TO=41.6m",
+      "limits": {
+        "max": 0.5
+      }
+    },
+    {
+      "name": "v_low_up_v",
+      "unit": "V",
+      "spice": ".meas tran v_low_up_v FIND v(VDD_DRV) WHEN @m.x3.xmpd.m0[id]=45u RISE=1",
+      "on_unreached": "null"
+    },
+    {
+      "name": "v_low_down_v",
+      "unit": "V",
+      "spice": ".meas tran v_low_down_v FIND v(VDD_DRV) WHEN @m.x3.xmpd.m0[id]=45u FALL=1",
+      "on_unreached": "null"
+    },
+    {
+      "name": "lockout_min_up_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_min_up_v MIN v(x3.lockout) FROM=500u TO=21.3m"
+    },
+    {
+      "name": "lockout_min_down_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_min_down_v MIN v(x3.lockout) FROM=21.3m TO=41.6m"
+    },
+    {
+      "name": "out_at_dead_start_v",
+      "unit": "V",
+      "spice": ".meas tran out_at_dead_start_v FIND v(OUT) AT=500u"
+    },
+    {
+      "name": "ipd_at_dead_start_a",
+      "unit": "A",
+      "spice": ".meas tran ipd_at_dead_start_a FIND @m.x3.xmpd.m0[id] AT=500u"
+    },
+    {
+      "name": "out_at_edge_up_v",
+      "unit": "V",
+      "spice": ".meas tran out_at_edge_up_v FIND v(OUT) AT=21.3m"
+    },
+    {
+      "name": "ipd_at_edge_up_a",
+      "unit": "A",
+      "spice": ".meas tran ipd_at_edge_up_a FIND @m.x3.xmpd.m0[id] AT=21.3m"
+    },
+    {
+      "name": "out_pp_on_edge_v",
+      "unit": "V",
+      "spice": ".meas tran out_pp_on_edge_v PP v(OUT) FROM=20.8m TO=21.3m",
+      "limits": {
+        "max": 0.001
+      }
+    },
+    {
+      "name": "ipd_pp_on_edge_a",
+      "unit": "A",
+      "spice": ".meas tran ipd_pp_on_edge_a PP @m.x3.xmpd.m0[id] FROM=20.8m TO=21.3m",
+      "limits": {
+        "max": 1e-06
+      }
+    }
+  ],
+  "options": {
+    "timeout_s": 3000,
+    "keep_artifacts": false,
+    "ngspice_init": [
+      "set measureprec=10",
+      "set numdgt=10"
+    ]
+  }
+}
