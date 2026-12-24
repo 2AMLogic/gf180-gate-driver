@@ -1,0 +1,62 @@
+* gate-driver-core-uvlo-closure-test -- `klt sim` circuit BODY of the
+* quasi-static staircase leg of the UVLO guaranteed-off closure test (decision
+* record 0036, issue #1387). Rendered by gen_requests.py; do not edit.
+*
+* Same DUT as ../../gate-driver-core-uvlo-guaranteed-off/klt/body-guaranteed-off.spice:
+* the live fragment design/netlist/gate_driver_core.spice, .include'd so its
+* sha256 lands in the report's environment.netlist_closure. x1 level_shifter,
+* x2 output_stage and x3 uvlo sit flat at deck level, so the clamp is read at
+* v(x3.lockout) and at the drain current of its pull-down, @m.x3.xmpd[id].
+* No models/.lib/.temp/.control/.end -- klt owns those.
+*
+* VDD_LOGIC and IN are the request's case axis (corners.params v_logic): the
+* logic rail's own -10 %, nominal and +10 % points, IN tied to the rail.
+*
+* The drive rail is the quantity under test, so it is not a corners.supply_v
+* target. Every drive-domain node opens at a 0 V rail (a dead start). The rail
+* then climbs to 3.30 V in 100 mV steps at 1 V/ms,
+* dwelling 500 us on every step, holds 1 ms on the 3.30 V bound and
+* descends the same way to 0 V, where it holds 1 ms.
+*
+* OUT carries a stimulus beside the 1 nF reference load (spec Sec.3): rpull,
+* 100 kOhm to vpull, a fixed 5.0 V source that does not collapse with VDD_DRV.
+* A pull-down that is missing lets OUT rise; the discharged 1 nF alone does not.
+* The request grades the pull-down's own current and OUT's voltage.
+*
+* GND_LOGIC and GND_DRV are two pins but one electrical node by design intent
+* (decision record 0001, Decision 1), tied as every sibling bench ties them.
+*
+* Harness-wide transient tolerance (sim/harness/runner.py DEFAULT_TRAN_RELTOL),
+* carried here and not in options.ngspice_options: the batch fleet's runner
+* drops that request field.
+.options reltol=1e-4
+
+.include "design.ngspice"
+.include "../../../design/netlist/gate_driver_core.spice"
+
+* The request's rows read XMPD's drain current; ngspice keeps a device
+* current through a transient only when the deck saves it.
+.save @m.x3.xmpd.m0[id]
+
+.param v_logic=3.3
+
+vsup_drv VDD_DRV 0 pwl(0u 0.00 1m 0.00 1.1m 0.10 1.6m 0.10 1.7m 0.20 2.2m 0.20 2.3m 0.30 2.8m 0.30 2.9m 0.40 3.4m 0.40 3.5m 0.50 4m 0.50 4.1m 0.60 4.6m 0.60 4.7m 0.70 5.2m 0.70 5.3m 0.80 5.8m 0.80 5.9m 0.90 6.4m 0.90 6.5m 1.00 7m 1.00 7.1m 1.10 7.6m 1.10 7.7m 1.20 8.2m 1.20 8.3m 1.30 8.8m 1.30 8.9m 1.40 9.4m 1.40 9.5m 1.50 10m 1.50 10.1m 1.60 10.6m 1.60 10.7m 1.70 11.2m 1.70 11.3m 1.80 11.8m 1.80 11.9m 1.90 12.4m 1.90 12.5m 2.00 13m 2.00 13.1m 2.10 13.6m 2.10 13.7m 2.20 14.2m 2.20 14.3m 2.30 14.8m 2.30 14.9m 2.40 15.4m 2.40 15.5m 2.50 16m 2.50 16.1m 2.60 16.6m 2.60 16.7m 2.70 17.2m 2.70 17.3m 2.80 17.8m 2.80 17.9m 2.90 18.4m 2.90 18.5m 3.00 19m 3.00 19.1m 3.10 19.6m 3.10 19.7m 3.20 20.2m 3.20 20.3m 3.30 20.8m 3.30 21.3m 3.30 21.4m 3.20 21.9m 3.20 22m 3.10 22.5m 3.10 22.6m 3.00 23.1m 3.00 23.2m 2.90 23.7m 2.90 23.8m 2.80 24.3m 2.80 24.4m 2.70 24.9m 2.70 25m 2.60 25.5m 2.60 25.6m 2.50 26.1m 2.50 26.2m 2.40 26.7m 2.40 26.8m 2.30 27.3m 2.30 27.4m 2.20 27.9m 2.20 28m 2.10 28.5m 2.10 28.6m 2.00 29.1m 2.00 29.2m 1.90 29.7m 1.90 29.8m 1.80 30.3m 1.80 30.4m 1.70 30.9m 1.70 31m 1.60 31.5m 1.60 31.6m 1.50 32.1m 1.50 32.2m 1.40 32.7m 1.40 32.8m 1.30 33.3m 1.30 33.4m 1.20 33.9m 1.20 34m 1.10 34.5m 1.10 34.6m 1.00 35.1m 1.00 35.2m 0.90 35.7m 0.90 35.8m 0.80 36.3m 0.80 36.4m 0.70 36.9m 0.70 37m 0.60 37.5m 0.60 37.6m 0.50 38.1m 0.50 38.2m 0.40 38.7m 0.40 38.8m 0.30 39.3m 0.30 39.4m 0.20 39.9m 0.20 40m 0.10 40.5m 0.10 40.6m 0.00 41.1m 0.00 41.6m 0.00)
+vsup_logic VDD_LOGIC 0 dc {v_logic}
+vgnd_logic GND_LOGIC 0 dc 0
+rgndtie GND_LOGIC GND_DRV 1m
+
+vin IN GND_LOGIC dc {v_logic}
+
+* 1 nF reference load (spec Sec.3)
+vimeas OUT outcap
+cload outcap GND_DRV 1n
+
+* The stimulus on OUT
+vpull outpull 0 dc 5.0
+rpull outpull OUT 100k
+* NEGATIVE CONTROL: the last card forces x3.lockout, the gate of the
+* OUT pull-down XMPD, to 0 V. XMPD is held off and every other device
+* stays connected: a driver whose output floats while its rail is in
+* the guaranteed-off window. It must fail the request's graded rows at
+* every corner.
+vclamphold x3.lockout GND_DRV 0 dc 0
