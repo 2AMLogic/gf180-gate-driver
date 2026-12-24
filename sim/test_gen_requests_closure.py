@@ -45,8 +45,20 @@ STAIRCASE = "request-closure-staircase.json"
 CONTROL = "request-closure-staircase-control.json"
 FALLING = "request-closure-trip-falling.json"
 RISING = "request-closure-trip-rising.json"
-DEMO_DUT = "request-closure-demo-dut.json"
-DEMO_CONTROL = "request-closure-demo-control.json"
+DEMO = {
+    "request-closure-demo-ff125c-dut.json": ("ff", 125.0, "body-closure-staircase.spice"),
+    "request-closure-demo-ff125c-control.json": (
+        "ff",
+        125.0,
+        "body-closure-staircase-control.spice",
+    ),
+    "request-closure-demo-tt27c-dut.json": ("tt", 27.0, "body-closure-staircase.spice"),
+    "request-closure-demo-tt27c-control.json": (
+        "tt",
+        27.0,
+        "body-closure-staircase-control.spice",
+    ),
+}
 GRADED = (
     "ipd_min_up_a",
     "ipd_min_down_a",
@@ -73,7 +85,7 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         cls.drive = _load_harness_klt_drive()
         cls.requests = {
             name: json.loads((CLOSURE_KLT / name).read_text())
-            for name in (STAIRCASE, CONTROL, FALLING, RISING, DEMO_DUT, DEMO_CONTROL)
+            for name in (STAIRCASE, CONTROL, FALLING, RISING, *DEMO)
         }
         cls.decks = {
             name: (CLOSURE_KLT / name).read_text()
@@ -248,18 +260,22 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
             ".meas tran lockout_hold_min_v MIN v(x3.lockout) FROM=30u TO=59u",
         )
 
-    def test_the_demo_requests_are_the_staircase_at_the_recorded_corner(self) -> None:
-        for name, netlist in ((DEMO_DUT, "body-closure-staircase.spice"), (DEMO_CONTROL, "body-closure-staircase-control.spice")):
+    def test_the_demo_requests_are_the_staircase_and_its_control_at_one_corner(self) -> None:
+        """Each is one unit -- the DUT and the control at the same corner over
+        the same rows -- so a reader compares the clamp current of the two."""
+        for name, (process, temperature, netlist) in DEMO.items():
             request = self.requests[name]
-            self.assertEqual(request["netlist"], netlist)
-            self.assertEqual(request["measurements"], self.requests[STAIRCASE]["measurements"])
-            self.assertEqual(request["analysis"], self.requests[STAIRCASE]["analysis"])
-            self.assertEqual(
-                [entry["name"] for entry in request["corners"]["process"]], ["ff"]
-            )
-            self.assertEqual(request["corners"]["temperature_c"], [125.0])
-            self.assertEqual(request["corners"]["params"], {"v_logic": [3.3]})
-
+            with self.subTest(request=name):
+                self.assertEqual(request["netlist"], netlist)
+                self.assertEqual(
+                    request["measurements"], self.requests[STAIRCASE]["measurements"]
+                )
+                self.assertEqual(request["analysis"], self.requests[STAIRCASE]["analysis"])
+                self.assertEqual(
+                    [entry["name"] for entry in request["corners"]["process"]], [process]
+                )
+                self.assertEqual(request["corners"]["temperature_c"], [temperature])
+                self.assertEqual(request["corners"]["params"], {"v_logic": [3.3]})
 
 if __name__ == "__main__":
     unittest.main()

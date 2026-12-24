@@ -43,9 +43,10 @@ Decks and requests:
   point of its `v_start`: released at a settled 5.00 V and asserted on the way
   down to 3.30 V (a missing assert crossing fails), and locked at a settled
   2.00 V with no release on the way up to 3.30 V.
-* `request-closure-demo-dut.json`, `request-closure-demo-control.json` -- the
-  staircase and its control at the corner the committed demonstration record
-  ran (`ff` / 125 C, `VDD_LOGIC` 3.30 V), one unit each.
+* `request-closure-demo-<corner>-dut.json`,
+  `request-closure-demo-<corner>-control.json` -- the staircase and its
+  control at the corners the committed demonstration record ran (`ff` / 125 C
+  and `tt` / 27 C, `VDD_LOGIC` 3.30 V), one unit each.
 
 `klt sim` limits are min/max and apply to every corner of a request, so the
 trip legs and the control are separate requests over shared rows. Every
@@ -125,11 +126,14 @@ TRIP_STOP_S = 60e-6
 # of the rail: the level the item-5 timing rows read as reached.
 OUT_HIGH_FRAC = 0.9
 
-# The demonstration record's corner: fast/fast at 125 C, where the window
-# is recorded as broken (the 3.20 V release). One unit per request, so each
-# runs on the local engine when the batch fleet has no capacity.
-DEMO_PROCESSES = ("ff",)
-DEMO_TEMPERATURES_C = (125.0,)
+# The demonstration record's corners: fast/fast at 125 C, where the window
+# is recorded as broken (the 3.20 V release), and the nominal point. One unit
+# per request, so each runs on the local engine when the batch fleet has no
+# capacity: (stem, process, temperature).
+DEMO = (
+    ("demo-ff125c", "ff", 125.0),
+    ("demo-tt27c", "tt", 27.0),
+)
 
 LOCKOUT = "v(x3.lockout)"
 XMPD_I = "@m.x3.xmpd.m0[id]"
@@ -350,13 +354,12 @@ def staircase_control() -> dict:
     )
 
 
-def demo(netlist: str) -> dict:
-    """The staircase over `netlist` at the demonstration record's corners."""
+def demo(stem: str, netlist: str) -> dict:
+    """The staircase over `netlist` at one of the demonstration record's corners."""
+    _, process, temperature = next(point for point in DEMO if point[0] == stem)
     return _staircase_request(
         netlist,
-        _corners(
-            {"v_logic": [round(_VLOGIC.nominal_v, 6)]}, DEMO_PROCESSES, DEMO_TEMPERATURES_C
-        ),
+        _corners({"v_logic": [round(_VLOGIC.nominal_v, 6)]}, [process], [temperature]),
     )
 
 
@@ -438,8 +441,16 @@ FILES = {
     "request-closure-staircase-control.json": staircase_control,
     "request-closure-trip-falling.json": trip_falling,
     "request-closure-trip-rising.json": trip_rising,
-    "request-closure-demo-dut.json": lambda: demo(STAIRCASE),
-    "request-closure-demo-control.json": lambda: demo(STAIRCASE_CONTROL),
+    **{
+        f"request-closure-{stem}-dut.json": (lambda stem=stem: demo(stem, STAIRCASE))
+        for stem, _, _ in DEMO
+    },
+    **{
+        f"request-closure-{stem}-control.json": (
+            lambda stem=stem: demo(stem, STAIRCASE_CONTROL)
+        )
+        for stem, _, _ in DEMO
+    },
 }
 DECKS = {STAIRCASE: lambda: staircase_deck(), STAIRCASE_CONTROL: lambda: staircase_deck(True)}
 
