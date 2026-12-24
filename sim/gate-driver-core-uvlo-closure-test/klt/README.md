@@ -51,9 +51,10 @@ for name in staircase staircase-control trip-falling trip-rising; do
 done
 ```
 
-The demonstration requests exit 3: the control fails the graded rows at every
-corner, which is the result it exists for, and on today's netlist the DUT
-fails them too, below the rail at which its pull-down takes over. Result and
+The demonstration requests exit 3: the control fails the graded rows at both
+corners, which is the result it exists for, and on today's netlist the DUT
+fails them too: below the rail at which its pull-down takes over at `tt`,
+27 °C, and from the clamp's release at 2.448 V upward at `ff`, 125 °C. Result and
 what it establishes: `../records/`.
 
 [`sim/test_gen_requests_closure.py`](../../test_gen_requests_closure.py)
