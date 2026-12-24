@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-24
 
+- **PR #1394**: sim: remove four unread names, including the closure test's response-time import
+- **Issue #1392** (closed): Remove four unread names, including an unused response-time import in the UVLO closure-test generator
 - **PR #1390**: docs(spec): define the closure test for the UVLO guaranteed-off window (record 0036, proposed)
 - **Issue #1387** (closed): Define the closure test for the UVLO guaranteed-off window
 - **PR #1384**: chore(loom): resync installed Loom to v0.20.176
