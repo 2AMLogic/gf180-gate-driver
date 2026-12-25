@@ -110,11 +110,11 @@ SETTLED_PP_MAX_V = 1e-3
 SETTLED_PP_MAX_A = 1e-6
 
 # The trip legs: the settled levels a leg opens at and the level it is ramped
-# to and held, (v_start, v_hold) rows; the ramp is the standalone trip sweep's
+# to and held, (v_start, v_hold) rows. The ramp's rate is set in the deck,
+# `body-closure-trip.spice` (`t_ramp`), not here: the standalone trip sweep's
 # 0.3 V/us, stretched to 1 us when the two levels are equal.
 FALLING_CASES = ((5.0, WINDOW_EDGE_V),)
 RISING_CASES = ((2.0, WINDOW_EDGE_V),)
-TRIP_RATE_V_PER_S = 300e3
 # The deck's own timing: the first plateau to 20 us, the latest ramp end at
 # 26 us, the stop at 60 us.
 START_WINDOW_S = (10e-6, 19e-6)
