@@ -256,12 +256,17 @@ block does not use.
    Hold `IN` low, establish `VDD_LOGIC` at 3.3 V from the digital rail,
    then ramp `VDD_DRV` from the analog rail to its
    nominal 5.0 V. Confirm `OUT` sits low with `IN` low and no `uvlo`-forced
-   lockout asserted (`UVLO_N` released). In the tt / 27 °C schematic
-   simulation, a 100 µs drive ramp with the logic rail at zero drove
-   `OUT` to 5.000 V. Establishing
-   logic first kept the peak to 3.03 mV. Loss of logic power with the drive
-   rail still valid also allowed `OUT` to rise with `IN` low.
-   [Rail-sequencing measurements](../../sim/gate-driver-logic-rail/records/20261221-195400-bb208aa9.md)
+   lockout asserted (`UVLO_N` released). The order matters: in the
+   schematic simulation across the 45-point process, temperature and
+   drive-rail grid, a 100 µs drive ramp with the logic rail at zero
+   changed the level-shifter's state at 39 points and drove `OUT` to the
+   drive rail at 35 of them (12 of 15 at −40 °C, 14 of 15 at 27 °C, 9 of
+   15 at 125 °C); at the other four the UVLO clamp alone held it down.
+   Establishing logic first kept the peak to 4.03 mV at every point. Loss
+   of logic power with the drive rail still valid also let `OUT` rise
+   with `IN` low, at 23 of 45 points within 100 ms.
+   [Rail-sequencing measurements, nominal point](../../sim/gate-driver-logic-rail/records/20261221-195400-bb208aa9.md)
+   and [the 45-point grid](../../sim/gate-driver-logic-rail/records/20261225-232539-75c88ca8.md)
 2. **Functional / polarity check.** Toggle `IN` at a low, non-switching-
    stress rate into a bench 1 nF (or a representative discrete power
    MOSFET/IGBT) gate load, and confirm `OUT` tracks `IN` non-inverting

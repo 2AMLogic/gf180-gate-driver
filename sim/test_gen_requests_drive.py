@@ -1847,6 +1847,12 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         "gate-driver-logic-rail/klt/request-absent-fast.json": (["tt"], 27.0),
         "gate-driver-logic-rail/klt/request-absent-slow.json": (["tt"], 27.0),
         "gate-driver-logic-rail/klt/request-open.json": (["tt"], 27.0),
+        # The collapse sequence's 1 s hold (issue #1213) re-runs the
+        # processes and temperatures at which the undriven latch node drifted.
+        "gate-driver-logic-rail/klt/request-collapse-low-hold.json": (
+            ["ff", "sf", "ss"],
+            [27.0, 125.0],
+        ),
         # The rail-history rate controls and extracted leg (issue #1227) run
         # at slow/slow alone; their grid requests follow the default.
         "gate-driver-core-drive-with-uvlo/klt/rail-history/request-slow-from-zero.json": (
