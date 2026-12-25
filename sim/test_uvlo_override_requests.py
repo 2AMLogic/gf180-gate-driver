@@ -87,6 +87,7 @@ class OverrideStudyGenerator(unittest.TestCase):
         cls.root = pathlib.Path(cls._tmp.name)
         mirror(cls.root)
         cls.out = cls.root / "out"
+        # This run also holds the committed dut-gated.spice to the committed design (check_gated_dut).
         run = generate(cls.root / "sim", cls.out)
         assert run.returncode == 0, run.stderr
         cls.requests = {
@@ -128,12 +129,6 @@ class OverrideStudyGenerator(unittest.TestCase):
             ]
         )
         self.assertEqual(Counter(body), Counter(committed) - removed + added)
-
-    def test_the_committed_variant_matches_the_committed_design(self) -> None:
-        self.assertEqual(
-            (SIM / STUDY / "dut-gated.spice").read_bytes(),
-            (self.root / "sim" / STUDY / "dut-gated.spice").read_bytes(),
-        )
 
     def test_each_body_includes_its_arm_dut_and_the_switch_deck(self) -> None:
         for path in sorted(self.out.glob("body-*.spice")):
