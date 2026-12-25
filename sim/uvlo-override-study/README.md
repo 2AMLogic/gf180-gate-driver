@@ -32,14 +32,15 @@ released, only the `IN_DRV` one conducts, so stage 1's rise is unchanged. The
 two series nfets are each twice the committed nfet's width, the width at
 which two equal series devices match its 2.0 µm of DC pull-down; the upper
 device's body-effect loss is accepted and measured below. `MPD` at `m=8`
-is a hold-off, not a clamp. Its job is to sink the output stage's off-state
-leakage so `OUT` stays under the 0.5 V OUT-low proxy
-(`sim/harness/uvlo_levels.py`), and to bleed the 1 nF load to that proxy
-inside the 500 ns response budget (`sim/harness/uvlo_limits.py`) should the
-chain fail to discharge it. The committed clamp measured 0.29 Ω at `m=800`
-and `ss`/−40 °C (issue #1208), so `m=8` is about 29 Ω there and the bleed
-from 5 V to 0.5 V about 29 ns × ln 10 = 67 ns. The hold bench measures the
-leakage; the ramp-down measures the bleed.
+is a hold-off, not a clamp. It was chosen for two jobs: sink the output
+stage's off-state leakage so `OUT` stays under the 0.5 V OUT-low proxy
+(`sim/harness/uvlo_levels.py`), and bleed the 1 nF load to that proxy inside
+the 500 ns response budget (`sim/harness/uvlo_limits.py`) should the chain
+fail to discharge it. The second was first estimated from the committed
+clamp's 0.29 Ω at `m=800` (issue #1208), measured with 4.5 V of gate drive
+and 0.240 V at the drain. **That estimate does not hold at low rails**: the
+stand-alone `mpd-bleed` bench (item 5) shows `m=8` misses the budget at low
+gate drive.
 
 ## Benches
 
@@ -48,6 +49,7 @@ leakage; the ramp-down measures the bleed.
 | `hold-*-{vdrv1p0,vdrv2p0,vdrv3p0,vdrv4p0,lowline}` | The issue #1208 lockout-hold bench, imported unchanged from `gate-driver-core-drive-with-uvlo/klt/gen_lockout_hold_requests.py`: the IN-low and IN-high operating points and a 5 µs IN-high hold | 5 processes × 3 temperatures at each of 1.0, 2.0, 3.0, 4.0 V drive (3.3 V logic) and the item-5 low line, 2.97 / 4.50 V | Drive-rail current and power, load current, `OUT`, `lockout`, `uvlo_ok`; window averages and peaks |
 | `ramp-*-{lowline,full}` | `VDD_DRV` ramped 0 → 4.5 → 0 V and 0 → 5.5 → 0 V with the logic rail present and `IN` high from t = 0, at 2 µs and 20 µs per edge (two steps of one request) | `ss`, `tt`, `ff` × 3 temperatures | `OUT` peak and level where the rail crosses 4.0 V / 4.5 V rising and falling, drive current there, ramp-up energy, the release instant, the time `OUT` is above 0.5 V, and the lockout-to-`OUT`-low delay on the way down |
 | `response-*` | `VDD_DRV` raised over 1 µs, held to 2 µs, then stepped 6.0 → 1.8 V (the sign-off response levels) and 5.5 → 4.5 V (the low line) in 1 ns, `IN` high, 1 nF charged | 15 process × temperature corners | Response time from the rail crossing 3.6 V (deep) or 5.0 V (low line) to `OUT` below 0.5 V, against 500 ns; `OUT`, `lockout` and `uvlo_ok` before and after; the `uvlo_ok` falling instant; peak and final drive current |
+| `mpd-bleed` | The variant's `XMPD` card alone, source and body grounded, gate held at the locked level, 1 nF precharged to 5.0 V (UIC) | 15 process × temperature corners at each of 1.0, 1.8, 2.0, 2.5, 3.0, 4.0, 4.5 V of gate drive | Time for `OUT` to fall below 0.5 V, against 500 ns; `OUT` at 500 ns and at 20 µs |
 | `drive-*-<item-5 shard>` | The item-5 bench (`sim/gate-driver-core-drive-with-uvlo/klt/`): the 300 ns `IN` pulse into 1 nF, through `harness.klt_drive.schematic_request` so the §3 rows and bounds are the sign-off ones | The seven item-5 shards, 60 corners, both arms | The six §3 rows, the two UVLO probes, and ungraded extrema of `uvlo_ok` and `n1s` |
 
 Mismatch is off, rails are ideal, and the transient tolerance is the harness
@@ -70,6 +72,8 @@ klt sim --batch-set request-*.json --backend batch --wait-for-capacity 600 \
 
 Envelopes are under `klt/envelopes/` (append-only), generated at `827fd779`:
 one per request plus each `--batch-set` aggregate, which carries the job ids.
+The `mpd-bleed` bench was added after review and its one envelope is dated
+2026-12-25, at the commit its file name carries.
 A fleet launch failure (EC2 describe-instances throttling, S3 reads) refused
 several members of the first two sets; the refusals are recorded in
 `aggregate-b` and `aggregate-c`, and the refused requests were resubmitted
@@ -87,14 +91,15 @@ The committed arm reproduces issue #1208: at `ss`, −40 °C, 2.97 / 4.50 V with
 there: 0.82818332 A, 0.240425 V), with `lockout` at the rail.
 
 Operating point with `IN` high at the 15 corners, by drive rail. "Locked" is
-`lockout` within 1 mV of the rail; ranges span the locked corners:
+`lockout` within 1 mV of the rail; ranges span the locked points only, 49 of
+the 75 in each arm:
 
 | Drive rail | Locked corners | Committed: drive current | Committed: `OUT` | Gated: drive current | Gated: `OUT` |
 |---|---:|---:|---:|---:|---:|
-| 1.0 V | 15 | 67 µA – 22.1 mA | 0.45 – 77 mV | 1.15 – 1.77 µA | 4 – 70 nV |
-| 2.0 V | 15 | 93.8 – 231 mA | 54 – 175 mV | 3.2 – 5.2 µA | 5 – 39 nV |
-| 3.0 V | 12 | 248 – 586 mA | 114 – 280 mV | 5.4 – 6.8 µA | 7.6 – 26 nV |
-| 4.0 V | 6 | 466 – 937 mA | 208 – 333 mV | 7.5 – 75.1 µA | 8 – 80 nV |
+| 1.0 V | 15 | 67 µA – 22.1 mA | 0.30 – 77 mV | 1.15 – 1.77 µA | 4 – 71 nV |
+| 2.0 V | 15 | 85 – 231 mA | 54 – 175 mV | 3.2 – 5.2 µA | 5 – 39 nV |
+| 3.0 V | 12 | 248 – 586 mA | 115 – 280 mV | 5.4 – 8.5 µA | 7.6 – 26 nV |
+| 4.0 V | 5 | 559 – 937 mA | 208 – 333 mV | 7.7 – 10.5 µA | 10 – 13 nV |
 | 4.5 V (2.97 V logic) | 2 | 0.828 – 1.147 A | 0.240 – 0.334 V | 10.2 – 11.8 µA | 13 – 14 nV |
 
 - **Worst locked-state current, committed: 1.147 A at `sf`, −40 °C,
@@ -102,26 +107,31 @@ Operating point with `IN` high at the 15 corners, by drive rail. "Locked" is
   −40 °C point issue #1208 named is 0.828 A. At 4.0 V `tt`/−40 °C and
   `sf`/27 °C are locked too; at 3.0 V so are twelve corners, so the
   contention is a property of every locked point, not of the low line alone.
-- **Worst locked-state current, gated: 75.1 µA at `ss`, 125 °C, 4.0 V**,
-  where `lockout` sits at 3.872 V, 0.13 V below that corner's falling trip;
-  the figure equals that corner's `IN`-low current, so it is the UVLO's own
-  quiescent current. Every other locked point reads 1.2 – 10.3 µA, equal to
-  its `IN`-low current to four digits.
+- **Worst locked-state current, gated: 11.8 µA at `sf`, −40 °C, 4.5 V.**
+  Each of the 49 locked points reads within 0.04 % of its `IN`-low current.
+- **One low-`OUT` point outside that definition: `ss`, 125 °C, 4.0 V**, where
+  `lockout` sits at 3.87 V, 0.13 V below that corner's falling trip, while
+  `uvlo_ok` is near ground (19 µV gated) and `OUT` is low (80 nV). The gated
+  arm draws **75.1 µA** there, equal to its `IN`-low current, so it is the
+  UVLO's own quiescent current. The committed arm at the same point draws
+  466 mA with `OUT` at 0.274 V: it is in contention there too.
 - **Worst locked `OUT`, gated:** 2.5 µV over the whole hold transient
   (`sf`, −40 °C, 4.5 V), against 0.334 V committed. The gated transient's
   peak drive-rail current is 2.8 mA and its peak load current 18 µA, against
   1.19 A and 0.69 A.
-- **The hold-off device sinks the leakage it has to.** With `IN` high and
-  locked, the gated arm's `OUT` is below 0.1 µV at 149 of 150 points, so the
-  output stage's off-state leakage through `MPD` at `m=8` is under 3 nA
-  everywhere. The bleed path was not exercised by a rail collapse fast
-  enough to strand charge on the load: at every ramp-down the chain
-  discharged the load first (bench 3).
-- **Released points agree.** Where both arms release, their `IN`-high
-  current and `OUT` match to within 0.05 % (10 – 75 µA, `OUT` at the rail):
-  the NAND adds no static current. At `ss`/27 °C and 4.5 V both operating
-  points landed released: the rail lies between that corner's falling
-  (4.35 V) and rising (4.73 V) trips, so the state there depends on history.
+- **The held output stays low.** With `IN` high the gated `OUT` is below
+  0.1 µV at all 49 locked points and at the `ss`/125 °C point above. This
+  does not bound the output stage's off-state leakage: `MN6` is on in
+  parallel with `MPD`, so `OUT` alone cannot attribute the sinking to either.
+  Nor was the bleed duty exercised in the full block (bench 3).
+- **Released points mostly agree, with leakage-scale differences.** Where
+  both arms release, `OUT` is at the rail in both and the `IN`-high current
+  differs by up to **6.87 %** (`ff`, 125 °C, 3.0 V: 11.79 µA committed,
+  10.98 µA gated). The larger differences are all at 125 °C and are under
+  1.2 µA. The 3 % tolerance of item 4 applies to the §3 drive rows, not to
+  these quiescent currents. At `ss`/27 °C and 4.5 V both operating points
+  landed released: the rail lies between that corner's falling (4.35 V) and
+  rising (4.73 V) trips, so the state there depends on history.
 
 ### 2. Ramps
 
@@ -133,8 +143,11 @@ Operating point with `IN` high at the 15 corners, by drive rail. "Locked" is
 | `ss` −40 °C, 20 µs | 4.5 V | 0.242 V | 0.828 A | 12 µV | 13 µA |
 | `ss` 27 °C, 2 µs | 4.5 V | 0.270 V | 0.706 A | 16 µV | 41 µA |
 | `tt` −40 °C, 2 µs | 4.5 V | 0.876 V | **1.007 A** | 4.497 V (released) | 4.6 mA |
-| `tt` −40 °C, 20 µs | 4.5 V | 0.0003 V (released) | 0.29 mA | 4.497 V | 0.22 mA |
-| the six released corners | 4.5 V | 4.49 V | 0.3 – 2.8 mA | 4.49 V | 0.3 – 3.0 mA |
+| `tt` −40 °C, 20 µs | 4.5 V | 4.500 V (released) | 0.29 mA | 4.500 V (released) | 0.22 mA |
+| the other 12 corner and rate points (released) | 4.5 V | 4.485 – 4.500 V | 0.29 – 6.1 mA | 4.493 – 4.500 V | 0.22 – 3.7 mA |
+
+Across all 18 full-ramp readings the committed current at the 4.5 V crossing
+spans 0.29 mA to 1.007 A.
 
 - At `ss`/−40 °C the ramp-up energy from the drive rail is **2.91 µJ
   (2 µs) and 24.6 µJ (20 µs) committed against 30 nJ and 30 nJ gated**.
@@ -184,7 +197,7 @@ crossing the trigger to `OUT` below 0.5 V:
 | `tt` 125 °C | 157.7 ns | 75.3 ns | not locked | aborted |
 | `ff` −40 °C | 129.4 ns | 76.9 ns | not locked | aborted |
 | `ff` 27 °C | 123.4 ns | 69.9 ns | not locked | not locked |
-| `ff` 125 °C | 122.5 ns | aborted | not locked | aborted |
+| `ff` 125 °C | 122.5 ns | aborted | not locked | not locked |
 | `ss` −40 °C | 240.8 ns | 119.3 ns | 91.1 ns | 51.4 ns |
 | `ss` 27 °C | 233.9 ns | 106.2 ns | not locked | aborted |
 | `ss` 125 °C | 225.7 ns | 93.2 ns | not locked | not locked |
@@ -193,30 +206,38 @@ crossing the trigger to `OUT` below 0.5 V:
 | `fs` 125 °C | 160.3 ns | 73.6 ns | not locked | not locked |
 | `sf` −40 °C | 177.7 ns | 99.2 ns | 155.4 ns | aborted |
 | `sf` 27 °C | 171.1 ns | 88.8 ns | not locked | not locked |
-| `sf` 125 °C | 165.0 ns | aborted | not locked | aborted |
+| `sf` 125 °C | 165.0 ns | aborted | not locked | not locked |
+
+"Aborted" and "not locked" are per step: a corner whose deep step aborted can
+still have completed its low-line step (`ff` and `sf`, 125 °C, end that step
+with `OUT` at 4.500 V, released).
 
 - Where the gated arm completes, it is **faster** than the committed arm
   (70 – 119 ns against 123 – 241 ns on the deep step; 51 ns against 91 ns
-  on the one low-line point that completed), and its final `OUT` is
-  1 – 150 nV against 41 – 155 mV. The deep step leaves the rail at 1.8 V,
-  where the chain and the hold-off device both work at 1.8 V of gate drive.
-- The response time is the UVLO's: `uvlo_ok` falls 94 – 174 ns after the
-  step in both arms, and the chain adds 10 – 40 ns. Both arms clear 500 ns
-  at every point that produced a value.
-- **The gated arm aborted at 8 of 15 corners** (`timestep too small`, nodes
-  `vimeas#branch` and `vsup_drv#branch`), none of them at the step: three
-  during the deep step's power-on (1.20 – 1.90 µs, after the 1 µs ramp has
-  reached 6 V) and five during the low-line step's power-on at 5.5 V. The
+  on the one low-line point that completed locked at `ss`/−40 °C), and its
+  final `OUT` is under 150 nV in magnitude against 41 – 155 mV. The deep step
+  leaves the rail at 1.8 V, where the chain and `MPD` both work at 1.8 V of
+  gate drive. These times include `MN6`, so they **do not** show that `MPD`
+  alone meets the budget (item 5: it does not).
+- Most of the difference is in `uvlo_ok` itself. On completed deep steps it
+  crosses 2.5 V 60 – 101 ns after step onset in the gated arm against
+  94 – 174 ns in the committed arm; `OUT` then follows in about 8 – 22 ns
+  gated and 25 – 76 ns committed. Why `uvlo_ok` moves sooner was not
+  isolated. Both arms clear 500 ns at every point that produced a value.
+- **The gated arm aborted 8 of its 30 response steps** (`timestep too small`,
+  nodes `vimeas#branch` and `vsup_drv#branch`), none of them at the step:
+  three during the deep step's power-on (1.20 – 1.90 µs, after the 1 µs ramp
+  has reached 6 V) and five during the low-line step's power-on at 5.5 V. The
   committed arm completed all 30. The ramp bench shows the same thing at
   two points (`tt`/−40 °C at 21.6 µs and `tt`/125 °C at 24.8 µs, both in the
   slow step's 5.5 V plateau with `OUT` high) and two more on the 4.5 V ramp
-  (`tt`/125 °C at 22.3 µs and `ff`/27 °C at 6.5 µs). Over the three benches
-  the gated arm aborted 12 of 33 units and the committed arm none. The
-  cause was not isolated here: it is either the solver on a high-gain chain fed by a slowly
-  settling `uvlo_ok`, or a real crowbar through `MP6` and `MN6` while that
-  input sits between the rails, and the committed design has no equivalent
-  exposure because an intermediate `lockout` only changes how hard `MPD`
-  pulls. **This must be resolved before the mechanism is adopted.**
+  (`tt`/125 °C at 22.3 µs and `ff`/27 °C at 6.5 µs). The study counts these as
+  12 of 33 gated ramp and response units against none committed. The cause
+  was not isolated here: it is either the solver on a high-gain chain fed by
+  a slowly settling `uvlo_ok`, or a real crowbar through `MP6` and `MN6` while
+  that input sits between the rails, and the committed design has no
+  equivalent exposure because an intermediate `lockout` only changes how hard
+  `MPD` pulls. **This must be resolved before the mechanism is adopted.**
 
 ### 4. Released state: the §3 rows
 
@@ -257,17 +278,7 @@ stage does not have. Both are findings for the oxide record, not bounds.
 
 ### 5. Hold-off device
 
-Sized at `m=8` by the criterion above. Measured: with `IN` high and locked
-the gated `OUT` is below 0.1 µV at every point but the one 0.13 V below its
-trip, so `MPD` at `m=8` sinks the output stage's off-state leakage with
-five orders of magnitude to spare against the 0.5 V proxy; and the bleed
-duty never arose, because the chain discharged the load at every ramp-down
-and step before the rail fell far enough to matter. A device five times
-smaller would still hold `OUT` under 1 mV at the measured leakage; `m=8`
-keeps the 67 ns bleed inside the 500 ns budget with 7× margin. Sizing it
-back up to win against `MP6` would reintroduce the contention this
-mechanism exists to remove.
-
+@@ITEM5@@
 ### 6. Area
 
 From `layout/gate_driver_core.provenance.json` (`placement`):
@@ -279,14 +290,15 @@ device area, removed. The longest strip that remains is `x2_XMP6` at
 those, and the outline (1,774 × 813 µm) would need re-planning around them,
 since the Metal3 resistor escape the 800-finger fold forced
 (`layout/README.md`, "Resistor network") exists because of `MPD`'s width.
-The NAND adds three small devices at the output stage's input, under
-110 µm² at the committed first-stage geometry, and `uvlo_ok` gains a route
+The NAND adds two transistors and resizes one at the output stage's input,
+under 110 µm² at the committed first-stage geometry, and `uvlo_ok` gains a route
 to the output stage. None of this is laid out.
 
 ## What this does not cover
 
 The schematic DUT only; no extraction, no mismatch, no package or supply
-impedance, no self-heating. The gated arm's aborts are unexplained (bench
+impedance, no self-heating. `MPD`'s stand-alone bleed assumes an ideal
+asserted gate, not the `lockout` net. The gated arm's aborts are unexplained (bench
 3). The NAND's sizing was not optimised and its body-effect loss appears
 only as the §3 differences above. One committed ramp point
 (`ff`/125 °C) graded `inconclusive` on its lockout-to-`OUT` delay because

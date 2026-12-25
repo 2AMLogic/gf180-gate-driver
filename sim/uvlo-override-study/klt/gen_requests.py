@@ -337,7 +337,7 @@ cload outcap GND_DRV 1n
 # rails of the lockout-hold bench, 1.8 V the deep response step's end.
 BLEED_GATE_V = [1.0, 1.8, 2.0, 2.5, 3.0, 4.0, 4.5]
 BLEED_FROM_V = 5.0
-BLEED_STOP_NS = 20000
+BLEED_STOP_NS = 2000
 
 BLEED_BODY = """{note}
 * The gated variant's XMPD card alone (source and body grounded) with its

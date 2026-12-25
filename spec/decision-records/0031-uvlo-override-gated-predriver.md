@@ -34,12 +34,14 @@ parallel pfets) and sets `MPD` to `m=8`.
 | Quantity | Committed | Gated |
 |---|---|---|
 | Locked, `IN` high, `ss` −40 °C, 2.97 / 4.50 V: drive current, `OUT` | 0.828 A, 0.240 V | 10.2 µA, 13 nV |
-| Worst locked drive current over 15 corners × 5 rails | 1.147 A (`sf` −40 °C, 4.5 V) | 75.1 µA (`ss` 125 °C, 4.0 V: the UVLO's own current 0.13 V below its trip) |
+| Worst drive current over the 49 locked points (`lockout` within 1 mV of the rail) | 1.147 A (`sf` −40 °C, 4.5 V) | 11.8 µA (same corner) |
+| `ss` 125 °C, 4.0 V, outside that definition (`lockout` 3.87 V, `OUT` low) | 0.466 A, 0.274 V | 75.1 µA, 80 nV (the UVLO's own current) |
 | Worst locked `OUT` | 0.334 V | 2.5 µV |
 | Ramp 0 → 4.5 V, `IN` high, `ss` −40 °C: `OUT` peak, 2 µs / 20 µs per edge | 1.546 V / 1.263 V | 5.2 mV / 3.8 mV |
 | Same ramp: energy drawn, 2 µs / 20 µs | 1.77 µJ / 17.7 µJ | 0.13 nJ / 0.36 nJ |
-| Ramp 0 → 5.5 V, `IN` high, at the 4.5 V crossing | 0.706 – 1.007 A | 13 µA – 4.6 mA |
+| Ramp 0 → 5.5 V, `IN` high, at the 4.5 V crossing, 18 readings | 0.29 mA – 1.007 A | 13 µA – 4.6 mA |
 | Response, 6.0 → 1.8 V step, 15 corners | 123 – 241 ns, all 15 complete | 70 – 119 ns at the 12 that complete; **3 abort** |
+@@ROW@@
 | Released §3 rows, 58 corners | reference | within 2.6 % on every row |
 | Transient units that aborted | 0 of 33 ramp and response units | 12 of 33 (ramps 4, response 8), all in a released hold after a ramp |
 | `MPD` placement box | 15,315 µm², 1,026 µm strip | about 155 µm², 10 µm strip |
@@ -55,7 +57,8 @@ The full tables, the rail points and the corners behind each range are in
   locked point with `IN` high is a contention point and the locked state
   depends on a resistor ratio between two devices.
 - **The variant relies on the chain.** `uvlo_ok` gates the first stage; five
-  inverters must deliver the decision to `MN6`. The study found two things
+  inverters must deliver the decision to `MN6`. The `m=8` residual pull-down
+  is not an independent backup at low rails (below). The study found two things
   the committed design does not have: the series node `n1s` undershoots to
   −140 mV at the 6 V rail, the `uvlo_ok` gate peaks 12 mV further above the
   6.0 V ceiling there than the committed node does (6.014 V), and the gated
@@ -74,18 +77,22 @@ superseded for the UVLO re-spin by: **`OUT` is forced low by gating the
 pre-driver with `uvlo_ok`, so that the output stage's own pull-down holds
 `OUT` low in lockout; a residual pull-down holds `OUT` against the output
 stage's off-state leakage and bleeds the load if the chain does not.**
+@@QUAL@@
 Decision 5's choice itself — `OUT` forced low, not high-impedance, not
 tracking `IN` — stands; only the mechanism changes, and its wording would
 need amending because "dominant over" would no longer describe the design.
 
 **Recommendation: adopt the gated mechanism for the re-spin, conditional on
-the aborts.** The measured case is one-sided on every quantity the issue
+the aborts and on the residual pull-down.** The measured case is one-sided on
+the full-block quantities the issue
 named — contention current, `OUT` level, area, response time — and the
 released state is unchanged within 3 %. The condition is not optional: the
 mechanism cannot be adopted until the ramp and response aborts are
 reproduced under a converged solver setting and explained, and the chain is
 shown to hold `OUT` low in every locked state the clamp covers today,
-including rails too low for the comparator.
+including rails too low for the comparator. The `m=8` size is not part of the
+recommendation: the re-spin must either size `MPD` to meet the bleed budget
+over the rail range it claims, or state that range and the failing rails.
 
 ## Consequence for decision record 0020
 
@@ -110,14 +117,15 @@ Until then 0020 stands unchanged.
 - **Keep `MPD` at a size that still wins against `MP6`.** Reintroduces the
   contention the mechanism removes; the hold-off criterion in the study
   sizes the device for the job it has left and no more.
-- **A NOR of `IN_DRV` and `lockout` instead of the NAND.** Same logic with
-  the series devices on the pull-up side, where the committed first stage
-  is weakest; not measured.
+- **A NOR of `IN_DRV` and `lockout` in place of the first inverter.** Not
+  equivalent: with `lockout` high the NOR output is low, and the five
+  inverters behind it drive `OUT` **high**. It would need an added inversion;
+  not measured.
 
 ## Consequences
 
 - If adopted: the UVLO re-spin's schematic and layout drop a 1,026 µm strip
-  for a 10 µm one, add three small devices and one route at the output
+  for a 10 µm one, add two transistors, resize one, and add one route at the output
   stage's input, and re-plan the block outline around `MP6`'s 568 µm. Every
   locked-corner figure in `spec/gate-driver.md` §3 and §5 and in decision
   records 0018, 0020 and 0022 that describes contention must be re-measured
