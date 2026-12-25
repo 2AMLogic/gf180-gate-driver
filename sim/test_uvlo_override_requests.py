@@ -137,6 +137,8 @@ class OverrideStudyGenerator(unittest.TestCase):
 
     def test_each_body_includes_its_arm_dut_and_the_switch_deck(self) -> None:
         for path in sorted(self.out.glob("body-*.spice")):
+            if path.stem == "body-mpd-bleed":
+                continue  # one card and no DUT include: tested below
             arm = path.stem.rsplit("-", 1)[1]
             included = [
                 (self.out / target.strip('"')).resolve()
@@ -153,6 +155,21 @@ class OverrideStudyGenerator(unittest.TestCase):
                         else self.root / DUT
                     ).resolve(),
                 )
+
+    def test_the_bleed_bench_is_the_variants_hold_off_card_alone(self) -> None:
+        body = (self.out / "body-mpd-bleed.spice").read_text()
+        devices = [card for card in cards(body) if card.startswith("X")]
+        variant = (self.root / "sim" / STUDY / "dut-gated.spice").read_text()
+        self.assertEqual(len(devices), 1)
+        self.assertTrue(devices[0].startswith("XMPD OUT lockout GND_DRV GND_DRV nfet_06v0 "))
+        at = body.index(devices[0])
+        card = "\n".join(body[at:].split("\n")[:2])
+        self.assertTrue(card.endswith(" m=8"))
+        self.assertIn(card, variant)
+        request = self.requests["request-mpd-bleed.json"]
+        self.assertEqual(request["netlist"], "body-mpd-bleed.spice")
+        self.assertEqual(len(corners(request)), 15)
+        self.assertIn(1.8, request["corners"]["supply_v"]["vgate"])
 
     def test_the_hold_bench_runs_on_both_arms_over_the_fifteen_corners(self) -> None:
         grid = {(process, temperature) for process in ("tt", "ff", "ss", "fs", "sf") for temperature in (-40.0, 27.0, 125.0)}

@@ -41,6 +41,10 @@ The benches:
   response bench's levels, locked at every corner) and 5.5 -> 4.5 V (the low
   line, locked only where the corner's own falling trip sits above 4.5 V),
   at the 15 corners.
+* ``mpd-bleed`` -- the variant's XMPD card alone, its gate held at a rail
+  level of BLEED_GATE_V, discharging the 1 nF load from BLEED_FROM_V, at
+  the 15 corners: the fallback duty with MN6 taken away, which no full-block
+  bench can isolate.
 * ``drive`` -- the item-5 Sec.3 shards through harness.klt_drive
   .schematic_request, with the new gate nodes' extrema appended, so the
   released-state rows of the two arms compare point by point.
@@ -92,12 +96,11 @@ UVLO_OK = {"committed": "x3.uvlo_ok", "gated": "uvlo_ok"}
 # of the upper one is accepted and shows up in the drive comparison.
 SERIES_N_W = "4.0u"
 PARALLEL_P_W = "4.4u"
-# The hold-off pull-down. In the variant it no longer fights MP6: its job
-# is to sink the output stage's off-state leakage and, should the chain
-# fail to discharge the 1 nF load, to bleed it to the OUT-low proxy inside
-# the response budget. The committed clamp measured 0.29 ohm at m=800 and
-# ss/-40C (issue #1208), so m=8 is about 29 ohm there and the bleed from
-# 5 V to 0.5 V about 29 ns x ln(10) = 67 ns against 500 ns.
+# The hold-off pull-down. In the variant it no longer fights MP6. It was
+# chosen to hold OUT under the OUT-low proxy against the output stage's
+# off-state leakage and, should the chain fail to discharge the 1 nF load,
+# to bleed it there inside the response budget. The second duty is not met
+# at low gate drive: the mpd-bleed bench measures where (README, item 5).
 HOLD_OFF_M = 8
 
 NOTE = (
@@ -329,6 +332,41 @@ vimeas OUT outcap
 cload outcap GND_DRV 1n
 """
 
+# The stand-alone bleed: the load starts at BLEED_FROM_V and XMPD's gate is
+# the locked `lockout` level, which follows the rail. 1.0 - 4.5 V are the
+# rails of the lockout-hold bench, 1.8 V the deep response step's end.
+BLEED_GATE_V = [1.0, 1.8, 2.0, 2.5, 3.0, 4.0, 4.5]
+BLEED_FROM_V = 5.0
+BLEED_STOP_NS = 20000
+
+BLEED_BODY = """{note}
+* The gated variant's XMPD card alone (source and body grounded) with its
+* gate at the locked level and the 1 nF load precharged (UIC): no output
+* stage, so MN6 cannot help.
+.options reltol=1e-4
+
+.include "{switch}"
+
+vgnd_drv   GND_DRV 0          dc 0
+vgate      lockout 0          dc 4.5
+cload      OUT GND_DRV        1n
+.ic v(OUT)={start:g}
+
+{card}
+"""
+
+
+def bleed_body(out):
+    """The stand-alone body, its device card cut from the rendered variant."""
+    lines = gated_dut().split("\n")
+    at = next(i for i, line in enumerate(lines) if line.startswith("XMPD "))
+    return BLEED_BODY.format(
+        note=NOTE,
+        switch=os.path.relpath(CORE_KLT / "design.ngspice", out),
+        start=BLEED_FROM_V,
+        card="\n".join(lines[at : at + 2]),
+    )
+
 
 def bodies(out, files):
     """Render every body for ``out`` into ``files``; return {arm: {bench: name}}."""
@@ -524,6 +562,33 @@ def response_request(body, arm):
     )
 
 
+def bleed_request(body):
+    step = {
+        "name": "bleed",
+        "analysis": {"kind": "tran", "args": f"0.1n {BLEED_STOP_NS}n uic"},
+        "measurements": [
+            dict(
+                spice("t_out_low_s", "s", f"WHEN v(OUT)={OUT_LOW_V:g} FALL=1", on_unreached="null"),
+                limits={"max": RESPONSE_MAX_S},
+            ),
+            spice("vout_at_budget_v", "V", f"FIND v(OUT) AT={RESPONSE_MAX_S * 1e9:g}n"),
+            spice("vout_end_v", "V", f"FIND v(OUT) AT={BLEED_STOP_NS}n"),
+        ],
+    }
+    return _split(
+        steps_envelope(
+            body,
+            {
+                "process": process_entries(PROCESSES),
+                "temperature_c": list(TEMPS),
+                "supply_v": {"vgate": list(BLEED_GATE_V)},
+            },
+            [step],
+            [],
+        )
+    )
+
+
 def oxide_rows(arm):
     """Extrema of the UVLO_OK gate and, in the variant, the series node.
 
@@ -567,7 +632,8 @@ def generate(out, refresh_dut=False):
     check_gated_dut()
     files = {}
     names = bodies(out, files)
-    requests = {}
+    files["body-mpd-bleed.spice"] = bleed_body(out)
+    requests = {"request-mpd-bleed.json": bleed_request("body-mpd-bleed.spice")}
     for stem, logic, drive in HOLD_RAILS:
         for arm in ARMS:
             requests[f"request-hold-{arm}-{stem}.json"] = hold_request(names[arm]["hold"], arm, logic, drive)
