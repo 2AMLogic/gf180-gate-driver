@@ -11,6 +11,11 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #1238**: docs(spec): record HV-device withstand ledger, closing §7's question
+- **Issue #1194** (closed): Record the HV-device withstand ledger and close spec §7's open ceiling question in a decision record
+
 ### 2026-12-24
 
 - **PR #1394**: sim: remove four unread names, including the closure test's response-time import
