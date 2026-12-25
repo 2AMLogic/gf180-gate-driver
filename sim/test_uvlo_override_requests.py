@@ -168,7 +168,7 @@ class OverrideStudyGenerator(unittest.TestCase):
         self.assertIn(card, variant)
         request = self.requests["request-mpd-bleed.json"]
         self.assertEqual(request["netlist"], "body-mpd-bleed.spice")
-        self.assertEqual(len(corners(request)), 15)
+        self.assertEqual(len(request["corners"]["process"]) * len(request["corners"]["temperature_c"]), 15)
         self.assertIn(1.8, request["corners"]["supply_v"]["vgate"])
 
     def test_the_hold_bench_runs_on_both_arms_over_the_fifteen_corners(self) -> None:
