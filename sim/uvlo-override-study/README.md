@@ -39,7 +39,7 @@ the 500 ns response budget (`sim/harness/uvlo_limits.py`) should the chain
 fail to discharge it. The second was first estimated from the committed
 clamp's 0.29 Ω at `m=800` (issue #1208), measured with 4.5 V of gate drive
 and 0.240 V at the drain. **That estimate does not hold at low rails**: the
-stand-alone `mpd-bleed` bench (item 5) shows `m=8` misses the budget at low
+stand-alone `mpd-bleed` bench (item 5) shows `m=8` misses the budget at 1.8 V of
 gate drive.
 
 ## Benches
@@ -49,7 +49,7 @@ gate drive.
 | `hold-*-{vdrv1p0,vdrv2p0,vdrv3p0,vdrv4p0,lowline}` | The issue #1208 lockout-hold bench, imported unchanged from `gate-driver-core-drive-with-uvlo/klt/gen_lockout_hold_requests.py`: the IN-low and IN-high operating points and a 5 µs IN-high hold | 5 processes × 3 temperatures at each of 1.0, 2.0, 3.0, 4.0 V drive (3.3 V logic) and the item-5 low line, 2.97 / 4.50 V | Drive-rail current and power, load current, `OUT`, `lockout`, `uvlo_ok`; window averages and peaks |
 | `ramp-*-{lowline,full}` | `VDD_DRV` ramped 0 → 4.5 → 0 V and 0 → 5.5 → 0 V with the logic rail present and `IN` high from t = 0, at 2 µs and 20 µs per edge (two steps of one request) | `ss`, `tt`, `ff` × 3 temperatures | `OUT` peak and level where the rail crosses 4.0 V / 4.5 V rising and falling, drive current there, ramp-up energy, the release instant, the time `OUT` is above 0.5 V, and the lockout-to-`OUT`-low delay on the way down |
 | `response-*` | `VDD_DRV` raised over 1 µs, held to 2 µs, then stepped 6.0 → 1.8 V (the sign-off response levels) and 5.5 → 4.5 V (the low line) in 1 ns, `IN` high, 1 nF charged | 15 process × temperature corners | Response time from the rail crossing 3.6 V (deep) or 5.0 V (low line) to `OUT` below 0.5 V, against 500 ns; `OUT`, `lockout` and `uvlo_ok` before and after; the `uvlo_ok` falling instant; peak and final drive current |
-| `mpd-bleed` | The variant's `XMPD` card alone, source and body grounded, gate held at the locked level, 1 nF precharged to 5.0 V (UIC) | 15 process × temperature corners at each of 1.0, 1.8, 2.0, 2.5, 3.0, 4.0, 4.5 V of gate drive | Time for `OUT` to fall below 0.5 V, against 500 ns; `OUT` at 500 ns and at 20 µs |
+| `mpd-bleed` | The variant's `XMPD` card alone, source and body grounded, gate held at the locked level, 1 nF precharged to 5.0 V (UIC) | Requested: 15 process × temperature corners (run: `ss`/−40 °C at 1.8 and 4.5 V only) at each of 1.0, 1.8, 2.0, 2.5, 3.0, 4.0, 4.5 V of gate drive | Time for `OUT` to fall below 0.5 V, against 500 ns; `OUT` at 500 ns and at 20 µs |
 | `drive-*-<item-5 shard>` | The item-5 bench (`sim/gate-driver-core-drive-with-uvlo/klt/`): the 300 ns `IN` pulse into 1 nF, through `harness.klt_drive.schematic_request` so the §3 rows and bounds are the sign-off ones | The seven item-5 shards, 60 corners, both arms | The six §3 rows, the two UVLO probes, and ungraded extrema of `uvlo_ok` and `n1s` |
 
 Mismatch is off, rails are ideal, and the transient tolerance is the harness
@@ -72,8 +72,8 @@ klt sim --batch-set request-*.json --backend batch --wait-for-capacity 600 \
 
 Envelopes are under `klt/envelopes/` (append-only), generated at `827fd779`:
 one per request plus each `--batch-set` aggregate, which carries the job ids.
-The `mpd-bleed` bench was added after review and its one envelope is dated
-2026-12-25, at the commit its file name carries.
+The `mpd-bleed` bench was added after review; its two single-corner envelopes
+are dated 2026-12-25, at the commit their file names carry.
 A fleet launch failure (EC2 describe-instances throttling, S3 reads) refused
 several members of the first two sets; the refusals are recorded in
 `aggregate-b` and `aggregate-c`, and the refused requests were resubmitted
@@ -278,7 +278,28 @@ stage does not have. Both are findings for the oxide record, not bounds.
 
 ### 5. Hold-off device
 
-@@ITEM5@@
+`MPD` at `m=8`, **which does not meet the bleed duty at 1.8 V of gate
+drive**. The `XMPD` card alone at `ss`, −40 °C, source and body grounded,
+1 nF precharged to 5.0 V, ideal gate:
+
+| Gate drive | `OUT` below 0.5 V | `OUT` at 500 ns | Against 500 ns |
+|---:|---:|---:|---|
+| 4.5 V | 179 ns | 2.1 µV | meets |
+| 1.8 V | **1.152 µs** | 2.96 V | **fails** |
+
+These are two single-corner local runs
+(`klt/envelopes/20261225-a2c54cdb-klt-sim-mpd-bleed-ss-cold-{1p8,4p5}.json`),
+narrowed from the generated `request-mpd-bleed.json` to one corner and one
+gate level (and a 60 s unit timeout). **The full sweep (15 corners × 7 gate
+levels) was not run**: the fleet refused it at its instance cap. So no rail
+range is claimed for `MPD` alone: the pass at 4.5 V holds for this corner
+only, the failure at 1.8 V stands, and the crossover between them, the other
+corners and the rails below 1.8 V are unmeasured. Meeting 500 ns at 1.8 V
+would take roughly 2.3 times the width (about `m=19`, scaled from the time,
+not simulated). The variant and every other envelope here stay at `m=8`.
+Sizing `MPD` up to win against `MP6` would reintroduce the contention this
+mechanism exists to remove; sizing for the bleed alone is far smaller.
+
 ### 6. Area
 
 From `layout/gate_driver_core.provenance.json` (`placement`):

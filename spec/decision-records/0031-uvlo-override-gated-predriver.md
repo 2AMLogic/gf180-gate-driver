@@ -41,7 +41,7 @@ parallel pfets) and sets `MPD` to `m=8`.
 | Same ramp: energy drawn, 2 µs / 20 µs | 1.77 µJ / 17.7 µJ | 0.13 nJ / 0.36 nJ |
 | Ramp 0 → 5.5 V, `IN` high, at the 4.5 V crossing, 18 readings | 0.29 mA – 1.007 A | 13 µA – 4.6 mA |
 | Response, 6.0 → 1.8 V step, 15 corners | 123 – 241 ns, all 15 complete | 70 – 119 ns at the 12 that complete; **3 abort** |
-@@ROW@@
+| `MPD` alone, 1 nF from 5 V to 0.5 V, `ss` −40 °C, gate 4.5 V / 1.8 V (`m=8`) | not measured | 179 ns / **1.152 µs** against 500 ns |
 | Released §3 rows, 58 corners | reference | within 2.6 % on every row |
 | Transient units that aborted | 0 of 33 ramp and response units | 12 of 33 (ramps 4, response 8), all in a released hold after a ramp |
 | `MPD` placement box | 15,315 µm², 1,026 µm strip | about 155 µm², 10 µm strip |
@@ -77,7 +77,9 @@ superseded for the UVLO re-spin by: **`OUT` is forced low by gating the
 pre-driver with `uvlo_ok`, so that the output stage's own pull-down holds
 `OUT` low in lockout; a residual pull-down holds `OUT` against the output
 stage's off-state leakage and bleeds the load if the chain does not.**
-@@QUAL@@
+At `m=8` the second clause is met at 4.5 V of gate drive and **not met at
+1.8 V** (`ss`, −40 °C; the study's item 5). Other corners and rails are
+unmeasured.
 Decision 5's choice itself — `OUT` forced low, not high-impedance, not
 tracking `IN` — stands; only the mechanism changes, and its wording would
 need amending because "dominant over" would no longer describe the design.
