@@ -5,12 +5,12 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T23:15:41Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T01:49:32Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#1238**: docs(spec): record HV-device withstand ledger, closing §7's question *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -23,7 +23,7 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#370**: Track the gap to T1 sim-validated / bronze (graded: 9 of 11, items 5 and 7 open)
-- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(held)*
+- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
@@ -32,7 +32,9 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner
+- **#1213**: Measure what OUT does when the logic rail is absent or collapses while the drive rail is valid
+- **#1396**: Drop the unread trip-ramp-rate constant from the UVLO closure-test generator
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -44,11 +46,9 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1194**: Record the HV-device withstand ledger and close spec §7's open ceiling question in a decision record
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
 - **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
-- **#1392**: Remove four unread names, including an unused response-time import in the UVLO closure-test generator
 
 ## PRs Awaiting Review
 
@@ -60,15 +60,15 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#1238**: docs(spec): record HV-device withstand ledger, closing §7's question — closes #1194 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(curated)* *(held)*
+- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(curated)*
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core *(curated)*
-- **#1213**: Measure what OUT does when the logic rail is absent or collapses while the drive rail is valid *(curated)* *(held)*
+- **#1213**: Measure what OUT does when the logic rail is absent or collapses while the drive rail is valid *(curated)*
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample *(curated)*
 
 ## Proposed (Architect / Hermit)
@@ -86,14 +86,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 5 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 5 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 3 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 4 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
