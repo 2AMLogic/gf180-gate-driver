@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-25
 
+- **PR #1398**: sim: drop the unread trip-ramp-rate constant from the closure-test generator
+- **Issue #1396** (closed): Drop the unread trip-ramp-rate constant from the UVLO closure-test generator
 - **PR #1238**: docs(spec): record HV-device withstand ledger, closing §7's question
 - **Issue #1194** (closed): Record the HV-device withstand ledger and close spec §7's open ceiling question in a decision record
 
