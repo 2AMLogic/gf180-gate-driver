@@ -96,14 +96,14 @@ The committed T1 grade remains 9 of 11.
   whether changing the input pair alone improves the trip windows.
   [Decision record 0025](../spec/decision-records/0025-uvlo-pdk-resistor-and-mismatch-gates.md)
   and [sizing study #1183](https://github.com/2AMLogic/gf180-gate-driver/issues/1183).
-- **Item 7. Measure the clamp state at 27 C.** The December PEX report shows
+- **Item 7. Clamp state at 27 C (measured).** The December PEX report shows
   low extracted OUT at nominal `ss`, 2.97 V / 4.5 V. The replay pairs the
   schematic with the same extraction at low line and at a passing control.
-  On 2026-12-24 the replay reproduced the December reading digit for digit:
-  the low-line extracted run, on the batch fleet, measured the clamp gate at
-  4.39 V, and local single-unit runs of the schematic leg and both controls
-  read the clamp released, which confirms the probe. The three batch
-  counterparts are still owed while fleet capacity is short.
+  The replay reproduced the December reading digit for digit: the low-line
+  extracted run measured the clamp gate at 4.39 V, and the schematic leg and
+  both controls read the clamp released, which confirms the probe. All four
+  runs have batch evidence (2026-12-24 and 2026-12-25). What the asserted
+  clamp calls for is open question 4.
   [Clamp investigation #1184](https://github.com/2AMLogic/gf180-gate-driver/issues/1184)
   and [probe preparation PR #1192](https://github.com/2AMLogic/gf180-gate-driver/pull/1192).
 
@@ -201,5 +201,5 @@ The committed T1 grade remains 9 of 11.
    control. Does the asserted clamp call for a UVLO change or a separate
    investigation of the extracted circuit?
 5. Should facet (b) test-structure work start while the item-5 sizing study
-   (#1183) and item-7 clamp investigation (#1184) are open, or wait until
-   facet (a) reaches T1?
+   (#1183) is open, or wait until facet (a)
+   reaches T1?
