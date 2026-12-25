@@ -13,6 +13,7 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-25
 
+- **PR #1401**: sim: record batch evidence for the remaining UVLO clamp replay legs (#1184)
 - **PR #1400**: sim: drop build-count and write-order checks from the request generator tests
 - **Issue #1380** (closed): Drop build-count and write-order checks from the post-layout request generator tests
 - **PR #1398**: sim: drop the unread trip-ramp-rate constant from the closure-test generator
