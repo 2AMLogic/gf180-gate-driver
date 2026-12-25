@@ -575,18 +575,21 @@ def bleed_request(body):
             spice("vout_end_v", "V", f"FIND v(OUT) AT={BLEED_STOP_NS}n"),
         ],
     }
-    return _split(
-        steps_envelope(
-            body,
-            {
-                "process": process_entries(PROCESSES),
-                "temperature_c": list(TEMPS),
-                "supply_v": {"vgate": list(BLEED_GATE_V)},
-            },
-            [step],
-            [],
-        )
+    req = steps_envelope(
+        body,
+        {
+            "process": process_entries(PROCESSES),
+            "temperature_c": list(TEMPS),
+            "supply_v": {"vgate": list(BLEED_GATE_V)},
+        },
+        [step],
+        [],
     )
+    # 105 one-device units run in seconds each, so they go as one fleet job:
+    # 105 x 30 s + 120 s = 3270 s, under the 3600 s whole-job ceiling.
+    req["options"]["timeout_s"] = 30
+    req["batch"]["max_units_per_job"] = len(PROCESSES) * len(TEMPS) * len(BLEED_GATE_V)
+    return req
 
 
 def oxide_rows(arm):
