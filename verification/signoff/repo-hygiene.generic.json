@@ -56,7 +56,7 @@
         "role": "hygiene",
         "path": "layout/README.md",
         "passed": true,
-        "content_hash": "sha256:b03184a52d8e596216b460ca38fdac26410eeccda1c9423bd0ad97a759538752"
+        "content_hash": "sha256:65ef9c78482661e6ab0bc109cdcdc940a2e1db2aa58240861ac5f59c0a792389"
       },
       {
         "check": "present",
@@ -77,14 +77,14 @@
         "role": "hygiene",
         "path": "spec/gate-driver.md",
         "passed": true,
-        "content_hash": "sha256:fdc793507cb5d283b2a17b5519570a450016ed65af6b687851ebfaa44e84410c"
+        "content_hash": "sha256:03d00d0640a642726be215248a5e95c43893c8d7fd8160d5e2706d6cb8a4a756"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "verification/signoff/repo-hygiene.inventory.md",
         "passed": true,
-        "content_hash": "sha256:e36c4d01a26e6f2ba355aecf8907a68ef4c8d1e5475dc647923822c28bff2524"
+        "content_hash": "sha256:5989c156586a736f5219df067a9837c0983e72cf4b2048e5408afcccebbaac49"
       },
       {
         "check": "command",
