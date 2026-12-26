@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T15:36:09Z (snapshot; compare against live labels)_
+_Generated: 2026-12-26T15:58:27Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -23,9 +23,7 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#370**: Track the gap to T1 sim-validated / bronze (graded: 9 of 11, items 5 and 7 open)
-- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(held)*
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
 
 ## Ready
@@ -45,14 +43,13 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#1298**: fix(layout): meet DF.9 on every tap pad and write the GDS at 0.001 um
 
 ## Approved (Awaiting Merge)
 
@@ -64,9 +61,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 Issues carrying `loom:curated`.
 
-- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(curated)* *(held)*
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core *(curated)*
-- **#1213**: Measure what OUT does when the logic rail is absent or collapses while the drive rail is valid *(curated)* *(held)*
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample *(curated)*
 
 ## Proposed (Architect / Hermit)
@@ -74,6 +69,8 @@ Issues carrying `loom:curated`.
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
 - **#854**: Run layout provenance regression tests once in CI *(hermit)* *(held)*
 - **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)* *(held)*
+- **#1408**: Call the shared corner-log writer directly in mismatch campaigns *(hermit)* *(held)*
+- **#1431**: Build UVLO startup case pairs without a callback table *(hermit)* *(held)*
 
 ## Epics
 
@@ -85,13 +82,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 5 |
+| Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 4 |
-| Architect / Hermit proposals | 3 |
+| Curated | 2 |
+| Architect / Hermit proposals | 5 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
