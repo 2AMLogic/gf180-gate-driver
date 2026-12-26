@@ -1013,40 +1013,8 @@ def _load_harness(name: str):
     return importlib.import_module(f"harness.{name}")
 
 
-def _load_harness_uvlo_limits():
-    return _load_harness("uvlo_limits")
-
-
-def _load_harness_corners():
-    return _load_harness("corners")
-
-
 def _load_uvlo_trip_generator():
     return _load_by_path(UVLO_KLT / "gen_requests.py", "uvlo_trip_gen_for_test")
-
-
-def _load_harness_uvlo_levels():
-    """The module ``UvloMeasurementLevelsHaveOneDefinition`` replaces the
-    levels on before re-loading the entry points."""
-    return _load_harness("uvlo_levels")
-
-
-def _load_harness_uvlo_transient():
-    """Load the shared timing module used by the request builders."""
-    return _load_harness("uvlo_transient")
-
-
-def _load_harness_klt_uvlo():
-    """The generators bind ``trip`` / ``response`` / ``base`` from this
-    object, which
-    ``UvloMeasurementLevelsHaveOneDefinition`` re-loads under its patched
-    levels before the generators that import it."""
-    return _load_harness("klt_uvlo")
-
-
-def _load_harness_klt_drive():
-    """Load the shared drive module used to build expected requests."""
-    return _load_harness("klt_drive")
 
 
 def _load_startup_generator():
