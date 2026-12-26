@@ -65,16 +65,15 @@ def crossing_spec(request):
                 if m["name"] == "out_crossings")
 
 
-def excursion(request, corner):
+def excursion(rows, spec):
     """(start s, stop s, duration s, open-ended) of the peak's excursion."""
-    rows, _ = rows_of(request, corner)
-    spec = crossing_spec(request)
     start, stop, duration = peak_interval(rows, spec)
     open_ended = start is not None and (stop >= spec["to"] or start <= spec["from"])
     return start, stop, duration, open_ended
 
 
 def sequence_summary(request, report):
+    spec = crossing_spec(request)
     corners = sorted(report["corners"], key=corner_key)
     statuses, missing, durations, open_ends, clamped = {}, [], [], 0, []
     worst = None
@@ -82,7 +81,7 @@ def sequence_summary(request, report):
         rows, miss = rows_of(request, corner)
         statuses[corner["status"]] = statuses.get(corner["status"], 0) + 1
         missing += [f"{corner['corner_id']}:{m}" for m in miss]
-        start, stop, duration, open_ended = excursion(request, corner)
+        start, stop, duration, open_ended = excursion(rows, spec)
         open_ends += open_ended
         if start is not None:
             durations.append(duration)
@@ -95,8 +94,7 @@ def sequence_summary(request, report):
                 open_ends=open_ends, clamped=clamped, worst=worst)
 
 
-def summary_row(request, report, case):
-    s = sequence_summary(request, report)
+def summary_row(s, report, case):
     peak, corner, rows, duration, open_ended = s["worst"]
     remote = report["environment"].get("remote") or {}
     if s["durations"]:
@@ -141,6 +139,7 @@ def drift_node(request):
 
 def points_table(request, report):
     node = drift_node(request)
+    spec = crossing_spec(request)
     head = ["Corner", "Status", "Peak OUT (V)", "Peak at (ms)", "Duration (ms)", "Open-ended"]
     columns = []
     for label, text in (("before", "before"),):
@@ -160,7 +159,7 @@ def points_table(request, report):
              "|---|---|---:|---:|---:|:-:|" + "---:|" * len(columns)]
     for corner in sorted(report["corners"], key=corner_key):
         rows, _ = rows_of(request, corner)
-        start, stop, duration, open_ended = excursion(request, corner)
+        start, stop, duration, open_ended = excursion(rows, spec)
         cells = [volts(rows[name]["value"]) if name.startswith("lockout") else f"{rows[name]['value']:.4f}"
                  for name, _ in columns]
         lines.append(f"| `{corner['corner_id']}` | {corner['status']} | {rows['out_peak_v']['value']:.4f} | "
@@ -191,9 +190,13 @@ def main():
     print("| Sequence | Points | Pass/fail/error/inconclusive | Points above 0.5 V | Worst peak (V) | "
           "Worst corner | Peak at (ms) | Excursion duration (ms) | Open-ended | Job |")
     print("|---|---:|---|---:|---:|---|---:|---:|---:|---|")
+    summaries = {}
     for case, (request, report) in loaded.items():
-        print(f"| `{case}` | not run | | | | | | | | |" if report is None
-              else summary_row(request, report, case))
+        if report is None:
+            print(f"| `{case}` | not run | | | | | | | | |")
+            continue
+        summaries[case] = sequence_summary(request, report)
+        print(summary_row(summaries[case], report, case))
     for section, flag in (("details", args.details), ("points", args.points)):
         if not flag:
             continue
@@ -205,7 +208,7 @@ def main():
                 print(f"\n### {case}\n")
                 print(points_table(request, report))
                 continue
-            s = sequence_summary(request, report)
+            s = summaries[case]
             remote = report["environment"].get("remote") or {}
             diag = report["diagnostic_counts"]
             print(f"\n### {case}\n")
