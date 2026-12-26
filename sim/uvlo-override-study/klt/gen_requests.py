@@ -45,9 +45,10 @@ The benches:
   level of BLEED_GATE_V, discharging the 1 nF load from BLEED_FROM_V, at
   the 15 corners: the fallback duty with MN6 taken away, which no full-block
   bench can isolate.
-* ``drive`` -- the item-5 Sec.3 shards through harness.klt_drive
-  .schematic_request, with the new gate nodes' extrema appended, so the
-  released-state rows of the two arms compare point by point.
+* ``drive`` -- the item-5 Sec.3 shards, taken from the signoff CLI's own
+  definition (``harness.klt_drive.item5_shard_requests``, issue #1416) with
+  the new gate nodes' extrema appended, so the released-state rows of the
+  two arms compare point by point.
 
 Deterministic. Stdlib plus the harness package; no ``klt``, no PDK, no
 ngspice.
@@ -63,7 +64,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parents[1]  # sim/, for the harness package
 sys.path.insert(0, str(SIM))
-from harness.klt_drive import manifest, schematic_request  # noqa: E402
+from harness.klt_drive import item5_shard_requests, manifest  # noqa: E402
 from harness.klt_request import process_entries, steps_envelope, write_request  # noqa: E402
 from harness.schematic_deck import include_target, source_includes  # noqa: E402
 from harness.uvlo_limits import FALLING_TYP, RESPONSE_MAX_S  # noqa: E402
@@ -150,19 +151,6 @@ RESPONSE_STEPS = (
 # the circuit reach the released state the way it would on a supply.
 STARTUP_NS, STEP_AT_NS, STEP_EDGE_NS, RESPONSE_STOP_NS = 1000, 2000, 1, 3500
 PROBE_BEFORE_NS, PROBE_AFTER_NS = 1900, 3400
-
-# The item-5 shards of gate-driver-core-drive-with-uvlo/klt/gen_requests.py,
-# restated: the seven corner selections with their DR-0016 / DR-0020 bounds.
-LO, MID, HI = [2.97, 4.5], [3.3, 5.0], [3.63, 5.5]
-DRIVE_SHARDS = (
-    ("nominal", "main", ["tt", "ff", "fs", "sf"], TEMPS, [LO, MID, HI], None),
-    ("nominal", "ss-warm-hot", ["ss"], [27.0, 125.0], [LO, MID, HI], None),
-    ("nominal", "ss-cold-mid-high", ["ss"], [-40.0], [MID, HI], None),
-    ("nominal", "ss-cold-low", ["ss"], [-40.0], [LO], {"ipeak_source_a": {"min": 0.45}}),
-    ("stretch", "main", ["tt", "ff", "fs"], TEMPS, [[3.3, 6.0]], None),
-    ("stretch", "slow-cold-mid", ["ss", "sf"], [-40.0, 27.0], [[3.3, 6.0]], None),
-    ("stretch", "hot-slow", ["ss", "sf"], [125.0], [[3.3, 6.0]], {"ipeak_sink_a": {"min": 0.85}}),
-)
 
 IDRV = lockout_hold.IDRV
 PDRV = lockout_hold.PDRV
@@ -610,21 +598,18 @@ def oxide_rows(arm):
 
 
 def drive_requests(tb, body_by_arm):
+    """The item-5 shards on each arm: the signoff CLI's own seven, not a copy.
+
+    One call of ``item5_shard_requests`` per arm, so each arm's requests are
+    built afresh and the deck, the oxide probes and the batch split this
+    lays on them touch that arm alone (issue #1416).
+    """
     reqs = {}
-    for tier, shard, processes, temps, points, overrides in DRIVE_SHARDS:
-        for arm in ARMS:
-            req = schematic_request(
-                tb,
-                processes,
-                temps,
-                [point[0] for point in points],
-                [point[1] for point in points],
-                tier,
-                overrides=overrides,
-            )
+    for arm in ARMS:
+        for stem, req in item5_shard_requests(tb):
             req["netlist"] = body_by_arm[arm]
             req["measurements"] += oxide_rows(arm)
-            reqs[f"request-drive-{arm}-{tier}-{shard}.json"] = _split(req)
+            reqs[f"request-drive-{arm}-{stem}.json"] = _split(req)
     return reqs
 
 
