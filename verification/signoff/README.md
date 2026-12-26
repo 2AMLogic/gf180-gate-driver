@@ -477,8 +477,13 @@ absent crossings stay explicit timing errors, DR-0020 applies only to
 `manifest.json` cites
 `pex-report-gate_driver_core-6f68d08edaa4-klt0.10.1.dev157-g08a0865f98be.json`
 (append-only; named for the GDS content hash prefix,
-`layout/gate_driver_core.gds` sha256 `6f68d08edaa4…`, the same GDS items 3 and
-4 cite, and the klt build that produced it). The December report on the #362
+`layout/gate_driver_core.gds` sha256 `6f68d08edaa4…`, and the klt build that
+produced it). **That citation is stale:** it names the #1205 GDS, while items
+2, 3, 4 and 11 cite the #1206 GDS (`0e52847f9498…`), so
+`check_tier_report.py` fails until item 7 is re-run on the #1206 GDS.
+`pex-report-gate_driver_core-716bee57629d-klt0.10.1.dev157-g08a0865f98be.json`
+was made on an intermediate #1206 GDS (`716bee57…`) that was superseded before
+merge; it is kept as append-only evidence and is not the item-7 citation. The December report on the #362
 GDS (`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`),
 the #1204 report on its GDS
 (`pex-report-gate_driver_core-03ec0da6f175-klt0.10.1.dev157-g08a0865f98be.json`),
