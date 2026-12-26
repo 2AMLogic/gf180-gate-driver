@@ -25,8 +25,13 @@ rise of `x1.ncb` switched the level-shifter buffer high at 27 points.
 At 23, `OUT` crossed 0.5 V **28.7067–69.9416 ms after the logic rail
 reached zero** and stayed high through the 100 ms hold. At four, the
 UVLO clamp kept `OUT` below 0.5 V. At the other 18, `IN_DRV` stayed
-low through the hold. These were all 15 points at 125 °C and the three
-`ff` points at 27 °C, where `x1.ncb` was still rising.
+low through the hold: all 15 points at 125 °C and the three `ff`
+points at 27 °C. A 1 s hold at `ff`, `sf` and `ss` at 27 and 125 °C
+resolved what the 100 ms grid left open at those 18 points. The five
+`sf` and `ss` points at 27 °C that crossed stayed at the drive rail to
+1 s, and the nine points at 125 °C stayed low. The three `ff` points
+at 27 °C settled without switching: `x1.ncb` stopped at 1.07 to 1.43 V.
+No point changed state after 100 ms.
 
 With `IN` held high, `IN_DRV` stayed at the rail through collapse at
 all 45 points. `OUT` stayed at the rail at 42. At −40 °C, lockout was
@@ -36,8 +41,9 @@ asserted before and after collapse at `ss` / 4.5 V, `ss` / 5.0 V and
 When logic returned after a drive-first start, the 35 outputs that
 were high at 1 ms fell below 0.5 V 27.35–40.20 µs into the logic
 ramp. All 45 ended low.
-[Nominal point](../../sim/gate-driver-logic-rail/records/20261221-195400-bb208aa9.md)
-and [corrected 45-point grid findings](../../sim/gate-driver-logic-rail/records/20261226-001740-2b04d494.md).
+[Nominal point](../../sim/gate-driver-logic-rail/records/20261221-195400-bb208aa9.md),
+[corrected 45-point grid findings](../../sim/gate-driver-logic-rail/records/20261226-001740-2b04d494.md)
+and [the 1 s hold](../../sim/gate-driver-logic-rail/records/20261226-085808-a4a251c4.md).
 
 Both level-shifter cascode gates are tied to `VDD_LOGIC`. Loss of that
 rail removes their active pull-down paths. For each of the four grid
@@ -50,8 +56,9 @@ after collapse, `x1.nca` remained at 5.000 V while `x1.ncb` rose to
 
 The undriven latch node climbs fastest at −40 °C and hardly at all at
 125 °C in this deck. This temperature dependence differs from that of
-junction leakage alone. The switching delays depend on the leakage
-models. Silicon startup state and brownout timing remain unmeasured.
+junction leakage alone. The switching delays and the level the
+undriven node settles at depend on the leakage models. Silicon startup
+state and brownout timing remain unmeasured.
 
 ## Responses for consideration
 

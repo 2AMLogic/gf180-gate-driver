@@ -34,7 +34,9 @@ start and end of the fall and after 0.1, 1 and 10 ms at zero, the hold
 case again after 100 ms. Compare the latch voltages across those decades.
 The 100 ms hold spans the delayed change seen at the nominal corner;
 `collapse-low-hold` extends it by one decade. Extend the observation
-again if late drift still leaves the off-state outcome unresolved.
+again if late drift still leaves the off-state outcome unresolved. After
+the 1 s hold no point of `collapse-low` is unresolved; the `tt` and `fs`
+points at 125 °C, which it did not run, showed no drift at 100 ms.
 
 The excursion window is 0–2 ms for startups and 0.1–100.2 ms for collapse
 (1000.2 ms for the hold case), so time spent high before the collapse
@@ -81,8 +83,14 @@ committed envelopes.
   cases at tt / 27 °C / 5.0 V, run locally.
 - [20261226-001740-2b04d494](records/20261226-001740-2b04d494.md) gives the corrected
   interpretation of the 228-point grid. The [original fleet record](records/20261225-232539-75c88ca8.md)
-  contains the per-point tables and job receipts. The fleet refused all six
-  submissions of the separate 1 s hold, `collapse-low-hold`.
+  contains the per-point tables and job receipts, and names `collapse-low-hold`
+  as not run.
+- [20261226-085808-a4a251c4](records/20261226-085808-a4a251c4.md): the 1 s hold,
+  `collapse-low-hold`, 18 points on the batch fleet. The three `ff` points at
+  27 °C settle without switching (`x1.ncb` stops at 1.07 to 1.43 V), the nine
+  125 °C points stay low, and the points that switched within 100 ms stay at
+  the drive rail. No point changes state after 100 ms, and the run agrees
+  with the grid at every shared sample.
 
 For a one-corner bench check, generate the same eight requests restricted
 to tt / 27 °C / 5 V. For example, reproduce the drive-first result with
