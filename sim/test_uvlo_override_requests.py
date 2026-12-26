@@ -13,7 +13,6 @@ import json
 import pathlib
 from collections import Counter
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,6 +25,7 @@ DUT = pathlib.Path("design/netlist/gate_driver_core.spice")
 ARMS = ("committed", "gated")
 
 sys.path.insert(0, str(SIM))
+from gen_requests_testlib import run_output_generator  # noqa: E402
 from harness.schematic_deck import cards, include_target  # noqa: E402
 
 # What the generator reads outside the harness, relative to sim/.
@@ -51,14 +51,6 @@ def mirror(root: pathlib.Path) -> None:
     dest = root / DUT
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(SIM.parent / DUT, dest)
-
-
-def generate(sim: pathlib.Path, out: pathlib.Path) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, "--", str(sim / SCRIPT), str(out)],
-        capture_output=True,
-        text=True,
-    )
 
 
 def corners(request: dict) -> set[tuple]:
@@ -88,7 +80,7 @@ class OverrideStudyGenerator(unittest.TestCase):
         mirror(cls.root)
         cls.out = cls.root / "out"
         # This run also holds the committed dut-gated.spice to the committed design (check_gated_dut).
-        run = generate(cls.root / "sim", cls.out)
+        run = run_output_generator(cls.root / "sim", SCRIPT, cls.out)
         assert run.returncode == 0, run.stderr
         cls.requests = {
             path.name: json.loads(path.read_text())
@@ -229,7 +221,8 @@ class OverrideStudyGenerator(unittest.TestCase):
 
     def test_requests_do_not_depend_on_the_output_directory(self) -> None:
         other = self.root / "nested" / "elsewhere"
-        self.assertEqual(generate(self.root / "sim", other).returncode, 0)
+        run = run_output_generator(self.root / "sim", SCRIPT, other)
+        self.assertEqual(run.returncode, 0)
         for name in self.requests:
             self.assertEqual((other / name).read_bytes(), (self.out / name).read_bytes(), name)
 
@@ -240,7 +233,7 @@ class OverrideStudyGenerator(unittest.TestCase):
             (stale / "sim" / STUDY / "dut-gated.spice").read_text().replace("m=8", "m=9")
         )
         out = stale / "out"
-        run = generate(stale / "sim", out)
+        run = run_output_generator(stale / "sim", SCRIPT, out)
         self.assertEqual(run.returncode, 1)
         self.assertIn("does not match", run.stderr)
         self.assertFalse(out.exists())
@@ -250,7 +243,7 @@ class OverrideStudyGenerator(unittest.TestCase):
         mirror(moved)
         (moved / DUT).write_text((moved / DUT).read_text().replace("W=2.0u", "W=2.2u"))
         out = moved / "out"
-        run = generate(moved / "sim", out)
+        run = run_output_generator(moved / "sim", SCRIPT, out)
         self.assertEqual(run.returncode, 1)
         self.assertIn("XMN1", run.stderr)
         self.assertFalse(out.exists())
