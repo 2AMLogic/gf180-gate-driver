@@ -2225,6 +2225,194 @@ class RunDeviceMainTests(_PatchedEnvCase):
         self.assertEqual(self._run().code, 0)
 
 
+class MismatchSelectionTests(_PatchedEnvCase):
+    """One indexed point list feeds the printed counts and the dispatch.
+
+    Issue #1415. `run_mismatch_main` and the ronw runner's own `main()` each
+    built a set of selected indices, walked the grid a second time for the
+    count they printed, and consulted the set a third time on dispatch --
+    three traversals a future selection change had to keep in agreement. Each
+    now filters the enumerated full grid once into ``(index, point)`` pairs:
+    the length of that one list is every printed count, and iterating it is
+    the dispatch. The index is the point's position in the *full* grid --
+    `sample_seed` derives every recorded seed from it -- so a `--smoke` subset
+    keeps the numbering the full run would have used rather than being
+    re-enumerated after filtering.
+
+    PDK-free and ngspice-free like the rest of this suite. The outside world
+    is stubbed exactly as `RunEnvelopeTests` stubs it, and the two per-point
+    campaign drivers are replaced by a recorder that runs nothing: it notes
+    the ``(index, corner id, n_samples)`` it was handed and reports one
+    converged result per leg to `progress`, so the printed totals are driven
+    the way a real run's are.
+    """
+
+    #: Appears twice in the synthetic grid below, at indices 1 and 4.
+    SMOKE = "ss_125c_vdrv5p00v"
+    #: Each real runner's smoke point, by its position in the runner's own
+    #: 5-corner x 3-temperature grid (corner outer, temperature inner).
+    REAL_SMOKE_POINT = (("indrv", 8), ("inb", 8), ("taper", 6), ("ronw", 8))
+
+    def setUp(self):
+        super().setUp()
+        self.dispatched = []
+        self._patch((
+            (campaign.harness_pdk, "find_pdk", lambda: _PDK),
+            (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
+            (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
+            (campaign.report, "git_provenance", self._fake_git),
+            (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
+            (campaign.tb_mod, "load", lambda path: _TB),
+        ))
+
+    def _record_point(self, point, index, n_samples, progress, outcome_cls):
+        self.dispatched.append((index, point.corner_id, n_samples))
+        # The `vinb_max_v` alias and the raw `mq6` line it must equal: what
+        # the inb runner's `check_result` reads back from every converged run.
+        result = PointResult(
+            point=point, status="ok", measurements={"vinb_max_v": 5.0}, seconds=0.0,
+            message="", output="mq6 = 5.0\n",
+        )
+        for _ in range(n_samples + 3):
+            progress(result)
+        controls = [(MismatchSample(sample=CONTROL_SAMPLE, seed=s), result) for s in (1, 2)]
+        samples = [(MismatchSample(sample=s, seed=s), result) for s in range(1, n_samples + 1)]
+        return outcome_cls(point, result, controls, samples)
+
+    def _stub_campaign_drivers(self):
+        def run_point_campaign(
+            tb, pdk, point, index, n_samples, workdir, jobs, progress,
+            *, base_seed, outcome_cls=campaign.PointOutcome, **kwargs,
+        ):
+            return self._record_point(point, index, n_samples, progress, outcome_cls)
+
+        def run_device_point_campaign(
+            point, index, n_samples, jobs, progress, run_sample,
+            *, base_seed, outcome_cls=campaign.PointOutcome, **kwargs,
+        ):
+            return self._record_point(point, index, n_samples, progress, outcome_cls)
+
+        self._patch((
+            (campaign, "run_point_campaign", run_point_campaign),
+            (campaign, "run_device_point_campaign", run_device_point_campaign),
+        ))
+
+    @staticmethod
+    def _grid():
+        return [
+            PvtPoint(corner=CORNERS[name], temp_c=temp, supplies={"vdrv": 5.0})
+            for name, temp in (
+                ("tt", 27.0), ("ss", 125.0), ("ff", -40.0), ("fs", 27.0), ("ss", 125.0),
+            )
+        ]
+
+    def _mismatch_main(self, grid, *argv):
+        self._stub_campaign_drivers()
+        here = self.root / "sim" / "fake-mismatch"
+        (here / "records").mkdir(parents=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = campaign.run_mismatch_main(
+                list(argv), description="fake mismatch campaign",
+                here=here, repo_root=self.root, sim_dir=self.root / "sim",
+                source_experiment="fake-experiment", default_samples=5,
+                base_seed=_BASE_SEED, outcome_cls=campaign.PointOutcome,
+                build_points=lambda: grid,
+                build_record_body=lambda *a, **k: ("# body\n", "PASS"),
+                smoke_corner_id=self.SMOKE,
+                progress_detail=lambda result: "detail",
+                corner_width=len("ff_-40c_vdrv5p00v"),
+                worst_sample=lambda outcome: None,
+            )
+        return SimpleNamespace(code=code, out=buf.getvalue(), dispatched=self.dispatched)
+
+    @staticmethod
+    def _points_header(count, n_samples):
+        return (
+            f"points     : {count} PVT x ({n_samples} draws + 1 baseline "
+            f"+ 2 controls) = {count * (n_samples + 3)} runs\n"
+        )
+
+    # -- `run_mismatch_main` over a synthetic grid -------------------------
+
+    def test_a_full_run_dispatches_every_indexed_point_in_grid_order(self):
+        run = self._mismatch_main(self._grid(), "-n", "7", "--no-write")
+        self.assertEqual(run.dispatched, [
+            (0, "tt_27c_vdrv5p00v", 7), (1, "ss_125c_vdrv5p00v", 7),
+            (2, "ff_-40c_vdrv5p00v", 7), (3, "fs_27c_vdrv5p00v", 7),
+            (4, "ss_125c_vdrv5p00v", 7),
+        ])
+        self.assertEqual(run.code, 0)
+        self.assertIn(self._points_header(5, 7), run.out)
+        self.assertIn("completed 50/50 runs", run.out)
+        self.assertIn("[   50/50] ok     ss_125c_vdrv5p00v detail\n", run.out)
+
+    def test_a_smoke_run_keeps_the_selected_points_full_grid_indices(self):
+        run = self._mismatch_main(self._grid(), "-n", "7", "--smoke", "--no-write")
+        self.assertEqual(run.dispatched, [(1, "ss_125c_vdrv5p00v", 3), (4, "ss_125c_vdrv5p00v", 3)])
+        self.assertEqual(run.code, 0)
+        self.assertIn(self._points_header(2, 3), run.out)
+        self.assertIn("completed 12/12 runs", run.out)
+        self.assertIn("[   12/12] ok     ss_125c_vdrv5p00v detail\n", run.out)
+
+    def test_a_smoke_corner_absent_from_the_grid_runs_nothing(self):
+        run = self._mismatch_main(self._grid()[:1], "--smoke", "--no-write")
+        self.assertEqual(run.dispatched, [])
+        self.assertEqual(run.code, 0)
+        self.assertIn(self._points_header(0, 3), run.out)
+        self.assertIn("completed 0/0 runs", run.out)
+
+    # -- the four runners, over their own grids ----------------------------
+
+    @staticmethod
+    def _load(key):
+        return fixture.load_ronw() if key == "ronw" else fixture.load_runner(key)
+
+    @staticmethod
+    def _point_id(module, index):
+        if hasattr(module, "build_points"):
+            return module.build_points()[index].corner_id
+        return module.DevicePoint(*module.GRID[index]).corner_id
+
+    def _drive(self, module, *argv):
+        body = ("# body\n", "PASS", ()) if hasattr(module, "FLATTEN_NAMES") else ("# body\n", "PASS")
+        self._patch(((module, "build_record_body", lambda *a, **k: body),))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = module.main(list(argv))
+        return SimpleNamespace(code=code, out=buf.getvalue(), dispatched=self.dispatched)
+
+    def test_every_runner_dispatches_the_full_grid_in_order(self):
+        self._stub_campaign_drivers()
+        for key in ("indrv", "inb", "taper", "ronw"):
+            with self.subTest(runner=key):
+                self.dispatched.clear()
+                module = self._load(key)
+                n = module.DEFAULT_SAMPLES
+                run = self._drive(module, "--no-write")
+                self.assertEqual(run.code, 0)
+                self.assertEqual(
+                    run.dispatched,
+                    [(i, self._point_id(module, i), n) for i in range(15)],
+                )
+                self.assertIn(self._points_header(15, n), run.out)
+                if key != "ronw":
+                    self.assertIn(f"completed {15 * (n + 3)}/{15 * (n + 3)} runs", run.out)
+
+    def test_a_smoke_run_reports_six_runs_at_each_selected_point(self):
+        self._stub_campaign_drivers()
+        for key, index in self.REAL_SMOKE_POINT:
+            with self.subTest(runner=key):
+                self.dispatched.clear()
+                module = self._load(key)
+                run = self._drive(module, "--no-write", "--smoke")
+                self.assertEqual(run.code, 0)
+                self.assertEqual(run.dispatched, [(index, self._point_id(module, index), 3)])
+                self.assertIn(self._points_header(1, 3), run.out)
+                if key != "ronw":
+                    self.assertIn("completed 6/6 runs", run.out)
+
+
 class DeviceCornerIdTests(unittest.TestCase):
     """`corners.device_corner_id` mints ids the evidence linter accepts.
 
