@@ -28,8 +28,12 @@ drive rows at a tier's bounds with the caller's overrides laid on top, then the
 two UVLO probes the schematic netlist samples, over a corner selection the
 caller makes and the manifest's own ``tran`` command -- and
 :func:`pex_measurements`, which drops the hierarchical probe a flat extracted
-DUT cannot resolve. ``gen_requests.py`` passes the builder the seven item-5
-shard selections with their ratified DR-0016 / DR-0020 overrides;
+DUT cannot resolve. :func:`item5_shard_requests` -- the seven item-5 shard
+selections with their ratified DR-0016 / DR-0020 overrides, each a freshly
+built :func:`schematic_request` under its request stem (issue #1416) -- is
+what both ``gen_requests.py`` and the UVLO override study's generator
+(``uvlo-override-study/klt/gen_requests.py``) iterate, so the study's drive
+bench cannot drift from the signoff shards it compares its arms on.
 ``pex/gen_pex_requests.py`` and ``gen_attribution_requests.py`` import the
 builder and the filter from here and pass the same schematic manifest.
 
@@ -93,9 +97,10 @@ def nominal_supply_v():
     """The tied nominal-rail `supply_v` of the unsharded requests.
 
     A function, not a module constant: the item-5 shards and the attribution
-    controls import this module for :func:`schematic_request` only, and must
-    not compute a grid they do not use (an empty opt-in stretch list would
-    then fail them at import).
+    controls import this module for the schematic builder only
+    (:func:`schematic_request`, and :func:`item5_shard_requests` over it), and
+    must not compute a grid they do not use (an empty opt-in stretch list
+    would then fail them at import).
     """
     return supply_v(tied_supply_grid(DEFAULT_RAILS))
 
@@ -308,15 +313,16 @@ def schematic_measurements(tb, tier, overrides=None):
 def schematic_request(tb, processes, temps, vlogic, vdrv, tier, *, overrides=None):
     """One `klt sim` request of the schematic drive bench, over ``body.spice``.
 
-    The builder of the seven item-5 shards and, through it, of the item-7 PEX
-    pair and the attribution controls (issue #778). The caller selects the
-    corners -- ``processes``, ``temps`` and the tied rail points as the two
-    parallel lists ``vlogic`` / ``vdrv`` -- because each stands on a grid of
-    its own: the shards partition the 45 + 15 corners, the PEX pair runs the
-    unsharded matrices, the controls one point. Everything else comes from
-    ``tb``, the schematic bench's manifest, whoever the caller is: the bounds
-    (:func:`schematic_measurements`), the probe rows and the transient command
-    (:func:`transient_analysis`).
+    The builder of the seven item-5 shards (:func:`item5_shard_requests`)
+    and, through it, of the item-7 PEX pair and the attribution controls
+    (issue #778). The caller selects the corners -- ``processes``, ``temps``
+    and the tied rail points as the two parallel lists ``vlogic`` / ``vdrv``
+    -- because each stands on a grid of its own: the shards partition the
+    45 + 15 corners, the PEX pair runs the unsharded matrices, the controls
+    one point. Everything else comes from ``tb``, the schematic bench's
+    manifest, whoever the caller is: the bounds
+    (:func:`schematic_measurements`), the probe rows and the transient
+    command (:func:`transient_analysis`).
     """
     return envelope(
         "body.spice",
@@ -337,6 +343,110 @@ def pex_measurements(probes):
     a probe whose ``spice`` names one is dropped, the rest keep their order.
     """
     return [probe for probe in probes if "x3." not in probe.get("spice", "")]
+
+
+# The seven item-5 shards (issues #367, #376), in the order the signoff CLI
+# writes them: (tier, shard, processes, temperatures in C, tied rail points
+# as (logic V, drive V), overrides). A request's `measurements[].limits` hold
+# at every one of its corners, so each ratified corner-scoped exception takes
+# a shard of its own carrying that bound -- DR-0020's ipeak_source_a floor at
+# ss / -40 C on the low line, DR-0016's ipeak_sink_a floor at ss and sf /
+# 125 C on the 6 V stretch rail -- while every other corner keeps its
+# spec/gate-driver.md Sec.3 bound; the union is exactly the 45 nominal + 15
+# stretch corners. One definition for the signoff CLI and the UVLO override
+# study's drive bench (issue #1416), which compares its two arms on these
+# shards, so a corner or an override cannot move in one and not the other.
+# Typed out rather than taken from PROCESSES / TEMPS_C and the harness rail
+# grid above: the shards name their corners, do not follow a change to the
+# unsharded default grid, and must not compute the opt-in stretch points.
+_ITEM5_SHARDS = (
+    (
+        "nominal",
+        "main",
+        ("tt", "ff", "fs", "sf"),
+        (-40.0, 27.0, 125.0),
+        ((2.97, 4.5), (3.3, 5.0), (3.63, 5.5)),
+        None,
+    ),
+    (
+        "nominal",
+        "ss-warm-hot",
+        ("ss",),
+        (27.0, 125.0),
+        ((2.97, 4.5), (3.3, 5.0), (3.63, 5.5)),
+        None,
+    ),
+    (
+        "nominal",
+        "ss-cold-mid-high",
+        ("ss",),
+        (-40.0,),
+        ((3.3, 5.0), (3.63, 5.5)),
+        None,
+    ),
+    (
+        "nominal",
+        "ss-cold-low",
+        ("ss",),
+        (-40.0,),
+        ((2.97, 4.5),),
+        {"ipeak_source_a": {"min": 0.45}},  # DR-0020
+    ),
+    (
+        "stretch",
+        "main",
+        ("tt", "ff", "fs"),
+        (-40.0, 27.0, 125.0),
+        ((3.3, 6.0),),
+        None,
+    ),
+    (
+        "stretch",
+        "slow-cold-mid",
+        ("ss", "sf"),
+        (-40.0, 27.0),
+        ((3.3, 6.0),),
+        None,
+    ),
+    (
+        "stretch",
+        "hot-slow",
+        ("ss", "sf"),
+        (125.0,),
+        ((3.3, 6.0),),
+        {"ipeak_sink_a": {"min": 0.85}},  # DR-0016
+    ),
+)
+
+
+def item5_shard_requests(tb):
+    """The seven item-5 shards as ``(request stem, request)``, in file order.
+
+    Each stem is ``{tier}-{shard}``, the suffix of the signoff CLI's
+    ``request-{stem}.json``; each request is :func:`schematic_request` over
+    the shard's row of :data:`_ITEM5_SHARDS`, so it carries what every
+    schematic drive request does from ``tb`` -- the tier's bounds under the
+    row's overrides, the two probe rows and the transient command. Built on
+    every call, never shared: a caller may edit the request it is handed --
+    the netlist, the rows, the options, the batch split -- and no other
+    caller, nor a later call, sees the edit. The override study stands each
+    arm's deck on a call of its own that way (issue #1416).
+    """
+    return [
+        (
+            f"{tier}-{shard}",
+            schematic_request(
+                tb,
+                list(processes),
+                list(temps),
+                [logic for logic, _ in points],
+                [drive for _, drive in points],
+                tier,
+                overrides=overrides,
+            ),
+        )
+        for tier, shard, processes, temps, points, overrides in _ITEM5_SHARDS
+    ]
 
 
 # The post-layout drive manifests' voltage extrema (issue #1020): OUT, IN,
