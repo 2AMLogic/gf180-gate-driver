@@ -36,10 +36,6 @@ def volts(v):
     return f"{v:.4f}" if abs(v) >= 1e-3 else f"{v * 1e6:.1f} µV"
 
 
-def sequence_of(case):
-    return case[: -len("-hold")] if case.endswith("-hold") else case
-
-
 def corner_key(c):
     return c["process"], c["supply_v"]["vtarget"], c["temperature_c"]
 
