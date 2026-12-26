@@ -83,6 +83,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_gate_driver_core  # noqa: E402  (path set above)
 import check_layout_provenance  # noqa: E402  (path set above)
+import gen_gate_driver_core  # noqa: E402  (path set above)
 from check_gate_driver_core import (  # noqa: E402  (path set above)
     devices_verdict,
     expected_devices,
@@ -103,6 +104,7 @@ from gen_gate_driver_core import (  # noqa: E402  (path set above)
     L_PPLUS,
     LANDING_UM,
     METAL1_SPACE_UM,
+    NATIVE_TAP_COMP_UM,
     NETLIST_PATH,
     TAP_COMP_UM,
     TAP_IMPLANT_ENCLOSURE_UM,
@@ -132,6 +134,7 @@ from make_reference import mim_capacitance_f  # noqa: E402  (path set above)
 DV1_DUALGATE_ENCLOSURE_UM = 0.5  # DRM 7.6: min. Dualgate enclose DNWELL
 DV3_DUALGATE_TO_COMP_UM = 0.24  # DRM 7.6: min. Dualgate space to COMP outside Dualgate
 DF18_DNWELL_TO_PCOMP_UM = 2.5  # DRM 7.5: min. DNWELL space to PCOMP outside Nwell and DNWELL
+DF9_MIN_COMP_AREA_UM2 = 0.2025  # DRM 7.5: min. COMP area
 PRES1_MIN_WIDTH_UM = 0.8  # DRM 10.1: min. P+ poly resistor width (the PDK runset's PRES.1)
 
 
@@ -1023,6 +1026,148 @@ class TapImplantEnclosureTest(unittest.TestCase):
     def test_enclosure_meets_the_deck_minimum(self):
         self.assertGreaterEqual(TAP_IMPLANT_ENCLOSURE_UM, 0.16)
 
+    def test_tap_comp_meets_the_df9_minimum_area(self):
+        """The pad itself clears DF.9 (DRM 7.5, 0.2025 um^2), not just the contact rules."""
+        self.assertGreaterEqual(TAP_COMP_UM**2, DF9_MIN_COMP_AREA_UM2)
+
+
+class NativeTapPadAreaTest(unittest.TestCase):
+    """Every ``klt gen mos_array`` tap pad clears DF.9 (#1206).
+
+    ``klt gen mos_array`` draws each of its own body-tap pads as 0.42 x 0.42 um
+    COMP -- 0.1764 um^2, under the 0.2025 um^2 minimum COMP area of DF.9
+    (2AMLogic/klayout-tools#10166, open). The curated deck does not check
+    DF.9; the PDK's own runset flagged all 368 of them. The generator
+    supplements each pad from the interconnect cell: a concentric COMP square
+    that meets the minimum, and the NP.3/PP.3 implant enclosure around it.
+    """
+
+    # A cell-local pad as `klt gen mos_array` draws it (klt 0.7.1.dev2599):
+    # Metal1 pad, COMP pad and a 0.22 um contact all share this 0.42 um square.
+    PAD = (-0.86, -1.07, -0.44, -0.65)
+
+    @staticmethod
+    def _supplement(flavor, pads):
+        obj = Interconnect.__new__(Interconnect)
+        obj.shapes = []
+        device = type("D", (), {"flavor": flavor, "name": "M"})()
+        obj.placements = [type("P", (), {"device": device, "native_tap_pads": pads})()]
+        Interconnect.supplement_native_taps(obj)
+        return obj.shapes
+
+    def _pad_shapes(self, flavor):
+        shapes = self._supplement(flavor, [self.PAD])
+        comp = [tuple(s["rect_um"]) for s in shapes if s["layer"] == list(L_COMP)]
+        self.assertEqual(len(comp), 1)
+        return comp[0], shapes
+
+    def test_supplement_comp_meets_the_df9_minimum_area(self):
+        for flavor in ("nfet", "pfet"):
+            with self.subTest(flavor=flavor):
+                comp, _ = self._pad_shapes(flavor)
+                area = (comp[2] - comp[0]) * (comp[3] - comp[1])
+                self.assertGreaterEqual(area, DF9_MIN_COMP_AREA_UM2)
+                self.assertEqual(comp[2] - comp[0], NATIVE_TAP_COMP_UM)
+
+    def test_supplement_comp_is_concentric_with_and_covers_the_generated_pad(self):
+        comp, _ = self._pad_shapes("nfet")
+        x0, y0, x1, y1 = self.PAD
+        self.assertAlmostEqual((comp[0] + comp[2]) / 2, (x0 + x1) / 2, places=9)
+        self.assertAlmostEqual((comp[1] + comp[3]) / 2, (y0 + y1) / 2, places=9)
+        self.assertLessEqual(comp[0], x0)
+        self.assertLessEqual(comp[1], y0)
+        self.assertGreaterEqual(comp[2], x1)
+        self.assertGreaterEqual(comp[3], y1)
+
+    def test_supplement_implant_encloses_comp_by_the_deck_minimum(self):
+        """One implant rectangle, on the body the tap ties, 0.16 um past the COMP."""
+        for flavor, implant in (("nfet", L_PPLUS), ("pfet", L_NPLUS)):
+            with self.subTest(flavor=flavor):
+                comp, shapes = self._pad_shapes(flavor)
+                drawn = [s for s in shapes if s["layer"] in (list(L_NPLUS), list(L_PPLUS))]
+                self.assertEqual(len(drawn), 1)
+                self.assertEqual(drawn[0]["layer"], list(implant))
+                imp = drawn[0]["rect_um"]
+                for side, value in enumerate(
+                    (comp[0] - imp[0], comp[1] - imp[1], imp[2] - comp[2], imp[3] - comp[3])
+                ):
+                    self.assertAlmostEqual(value, TAP_IMPLANT_ENCLOSURE_UM, places=9, msg=side)
+
+    def test_every_pad_of_every_placement_is_supplemented(self):
+        second = (1.72, 7.07, 2.14, 7.49)
+        shapes = self._supplement("nfet", [self.PAD, second])
+        comps = [tuple(s["rect_um"]) for s in shapes if s["layer"] == list(L_COMP)]
+        self.assertEqual(len(comps), 2)
+        center = lambda c: (round((c[0] + c[2]) / 2, 9), round((c[1] + c[3]) / 2, 9))  # noqa: E731
+        self.assertEqual(
+            sorted(center(c) for c in comps), sorted([center(self.PAD), center(second)])
+        )
+
+    @staticmethod
+    def _components(*boxes):
+        """A `klt components` response over Metal1 and COMP with one pad per ``boxes``."""
+        def component(name, box):
+            return {
+                "bbox_um": {"left": box[0], "bottom": box[1], "right": box[2], "top": box[3]},
+                "conductors": [{"name": name, "layer": [34, 0] if name == "m1" else [22, 0]}],
+            }
+        return {
+            "components": [
+                item for box in boxes for item in (component("m1", box), component("comp", box))
+            ]
+        }
+
+    def test_native_tap_pads_is_the_isolated_metal1_pad_over_a_comp_pad(self):
+        source = (0.0, 0.0, 0.42, 5.0)  # an S/D port pad: Metal1 over COMP too
+        response = self._components(self.PAD, source)
+        response["components"].append(
+            {"bbox_um": {"left": 0.0, "bottom": 0.0, "right": 1.28, "top": 5.0},
+             "conductors": [{"name": "comp", "layer": [22, 0]}]}
+        )
+        report = {
+            "gds_path": "m.gds",
+            "ports": [{"name": "U0_S", "x_um": 0.21, "y_um": 2.5}],
+        }
+        with mock.patch.object(
+            gen_gate_driver_core.klt_report, "run_klt_json", return_value=response
+        ) as run:
+            pads = native_tap_pads(report)
+        self.assertEqual(pads, [self.PAD])
+        argv = run.call_args.args[0]
+        self.assertEqual(argv[:2], ["components", "m.gds"])
+        self.assertEqual(
+            json.loads(argv[argv.index("--conductors") + 1]),
+            [{"name": "m1", "layer": list(L_METAL1)}, {"name": "comp", "layer": list(L_COMP)}],
+        )
+
+    def test_native_tap_pads_refuses_a_metal1_pad_with_no_comp_pad_under_it(self):
+        """A pad unlike the one the supplement is drawn against is a tool change, not a tap."""
+        response = self._components((0.0, 0.0, 0.42, 5.0))
+        response["components"].insert(
+            0,
+            {"bbox_um": {"left": self.PAD[0], "bottom": self.PAD[1], "right": self.PAD[2], "top": self.PAD[3]},
+             "conductors": [{"name": "m1", "layer": [34, 0]}]},
+        )
+        report = {"gds_path": "m.gds", "ports": [{"name": "U0_S", "x_um": 0.21, "y_um": 2.5}]}
+        with mock.patch.object(
+            gen_gate_driver_core.klt_report, "run_klt_json", return_value=response
+        ):
+            with self.assertRaisesRegex(GenError, "10166"):
+                native_tap_pads(report)
+
+    def test_native_tap_pads_refuses_a_comp_pad_that_is_not_the_metal1_pad(self):
+        shifted = (self.PAD[0] + 0.02, self.PAD[1], self.PAD[2] + 0.02, self.PAD[3])
+        response = self._components(self.PAD)
+        for comp in response["components"]:
+            if comp["conductors"][0]["name"] == "comp":
+                comp["bbox_um"] = {"left": shifted[0], "bottom": shifted[1], "right": shifted[2], "top": shifted[3]}
+        report = {"gds_path": "m.gds", "ports": []}
+        with mock.patch.object(
+            gen_gate_driver_core.klt_report, "run_klt_json", return_value=response
+        ):
+            with self.assertRaisesRegex(GenError, "concentric"):
+                native_tap_pads(report)
+
 
 class NativeTapRoutingTest(unittest.TestCase):
     """The cell's own body-tap pads are never crossed or left too close (#362)."""
@@ -1083,6 +1228,10 @@ class NativeTapRoutingTest(unittest.TestCase):
                 "bbox_um": {"left": -0.86, "bottom": -1.07, "right": -0.44, "top": -0.65},
                 "conductors": [{"name": "m1", "shape_count": 1}],
             },
+            {
+                "bbox_um": {"left": -0.86, "bottom": -1.07, "right": -0.44, "top": -0.65},
+                "conductors": [{"name": "comp", "shape_count": 1}],
+            },
         ]
     }
     TAP_PAD = (-0.86, -1.07, -0.44, -0.65)
@@ -1116,6 +1265,22 @@ class NativeTapRoutingTest(unittest.TestCase):
             {"name": "TAP_PAD0", "net": None, "x_um": -0.65, "y_um": -0.86, "width_um": 0.42},
         ]
         self.assertEqual(self._native_tap_pads(ports), [self.TAP_PAD])
+
+    def test_ported_tap_pad_with_no_comp_under_it_is_refused(self):
+        """The ``TAP_PAD<k>`` path goes through the same COMP check (#1206)."""
+        response = {"components": self.COMPONENTS["components"][:-1]}
+        ports = [
+            {"name": "U0_S", "x_um": 0.21, "y_um": 0.21},
+            {"name": "U0_D", "x_um": 18.13, "y_um": 10.61},
+            {"name": "U0_G", "x_um": 9.17, "y_um": 12.25},
+            {"name": "TAP_PAD0", "net": None, "x_um": -0.65, "y_um": -0.86, "width_um": 0.42},
+        ]
+        report = {"gds_path": "cell.gds", "ports": ports}
+        with mock.patch(
+            "gen_gate_driver_core.klt_report.run_klt_json", return_value=response
+        ):
+            with self.assertRaisesRegex(GenError, "10166"):
+                native_tap_pads(report)
 
     def test_no_gds_path_needs_no_components_run(self):
         with mock.patch("gen_gate_driver_core.klt_report.run_klt_json") as run:

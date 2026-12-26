@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
 | `sim/harness/README.md` | `sha256:ae2872198840bdc6eee8f8efbd6138ef42f5a4464714c3a499ae20b54d480249` |
-| `layout/README.md` | `sha256:65ef9c78482661e6ab0bc109cdcdc940a2e1db2aa58240861ac5f59c0a792389` |
+| `layout/README.md` | `sha256:41556ddae06be401ba3cefda9c0b3bd7ae1a483395fd27b86810fa3a0992dfd6` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2534,3 +2534,19 @@ reproduction table the `sim/README.md`, `sim/harness/README.md` and
 netlist counts (31 thick-oxide and four thin-oxide MOS instances), and hashes
 to `65ef9c78...`. The reproduction table pins that hash. Item 10 is re-attested
 over the combined inventory with CI's pinned klt (`33df0b12`).
+
+## Re-audit for #1206 (tap pads meet DF.9, 2026-12-26)
+
+`layout/README.md` is the one listed file this change edits. **Read** the
+diff: the status table, the DRC, runset, LVS, ERC and post-layout sections cite
+the records made on the #1206 GDS, "Regenerating" states the tap-pad size and
+the new refusal, and the post-layout text says the PVT grids were not re-run
+and still name the #1205 DUTs. No reproduction command, spec limit or grading
+limit changed; `spec/` and `ci.yml` are untouched. The `layout/README.md` row
+moves from `65ef9c78...` to `a833304e...`, matching `sha256sum` at this head. Item 10
+is re-attested with the CI-pinned klt (`33df0b12`) over the staged tree.
+
+After review, the post-layout row of `layout/README.md` now attributes the four
+drive-with-UVLO grid counts to the #1205 DUTs. No other listed file changed. The
+`layout/README.md` row moves from `a833304e...` to `41556dda...`, and item 10 is
+re-attested with the CI-pinned klt (`33df0b12`) over the staged tree.

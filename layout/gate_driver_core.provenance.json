@@ -2,7 +2,7 @@
   "top_cell": "gate_driver_core",
   "layout": {
     "path": "layout/gate_driver_core.gds",
-    "sha256": "6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85",
+    "sha256": "0e52847f9498c52962f3f16a76b5f174eb4a72fd9cf5d1e2224cf59bdeb2b912",
     "bbox_um": {
       "x0": -44.800000000000004,
       "y0": -2.0,
@@ -269,7 +269,7 @@
   },
   "generator": {
     "path": "layout/gen_gate_driver_core.py",
-    "sha256": "8cd7f10e1c06dffb387c90254681e85dbd31bc0f944347f7c58819aad07c9d5a"
+    "sha256": "0d671173b9e88ba710e02eefc903c4c0cef727e58b71422e008e3f6419a91a9e"
   },
   "generator_deps": [
     {
@@ -298,8 +298,8 @@
     "note": "the klayout build and the extraction deck's content hash are recorded in gate_driver_core.checks.json (klt extract's own provenance block)"
   },
   "git": {
-    "commit": "30f13e8aa3bc4e800fd9f989109cb785a7c5c773",
-    "describe": "30f13e8a-dirty"
+    "commit": "c8ecb55ecee524c13720d03cc6ad9b2927fc6cf3",
+    "describe": "c8ecb55e-dirty"
   },
   "placement": [
     {
