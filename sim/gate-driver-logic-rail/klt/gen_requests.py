@@ -17,15 +17,20 @@ NODES = {
 }
 GRID = ("absent", "collapse-low", "collapse-high", "late-rise", "control")
 SENSITIVITY = ("absent-fast", "absent-slow", "open")
+HOLD = {"collapse-low": (["ff", "sf", "ss"], [27, 125], [4.5, 5, 5.5])}
+HOLD_CASES = tuple(f"{sequence}-hold" for sequence in HOLD)
+HOLD_STOP_S = 1.0002
 
 
 def request(case, *, nominal=False):
-    collapse = case.startswith("collapse-")
+    hold = case in HOLD_CASES
+    sequence = case[: -len("-hold")] if hold else case
+    collapse = sequence.startswith("collapse-")
     start = 100e-6 if collapse else 0
-    stop = 0.1002 if collapse else 0.002
+    stop = (HOLD_STOP_S if hold else 0.1002) if collapse else 0.002
     step = "2u" if collapse else "100n"
     window = f"FROM={start:g} TO={stop:g}"
-    control_limit = {"max": OUT_LOW_V} if case == "control" else None
+    control_limit = {"max": OUT_LOW_V} if sequence == "control" else None
     rows = [
         measurement("out_peak_v", f"MAX v(out) {window}", "V", control_limit),
         measurement("out_peak_at_s", f"MAX_AT v(out) {window}", "s"),
@@ -41,22 +46,30 @@ def request(case, *, nominal=False):
         # decades after the logic rail reaches zero at 200 us.
         samples.update(before=100e-6, zero=200e-6, hold_100us=300e-6,
                        hold_1ms=1.2e-3, hold_10ms=10.2e-3)
-    if case == "late-rise":
+    if hold:
+        samples["hold_100ms"] = 100.2e-3
+    if sequence == "late-rise":
         samples.update(before=1e-3, logic_valid=1.1e-3)
     for label, at in samples.items():
         for name, node in NODES.items():
             rows.append(measurement(f"{name}_{label}_v", f"FIND v({node}) AT={at:g}", "V"))
 
-    single = nominal or case in SENSITIVITY
+    if hold:
+        processes, temperatures, rails = HOLD[sequence]
+    else:
+        single = nominal or sequence in SENSITIVITY
+        processes = ["tt"] if single else None
+        temperatures = [27] if single else list(DEFAULT_TEMPERATURES_C)
+        rails = [5] if single else [4.5, 5, 5.5]
     corners = {
-        "process": process_entries(["tt"] if single else None),
-        "temperature_c": [27] if single else list(DEFAULT_TEMPERATURES_C),
-        "supply_v": {"vtarget": [5] if single else [4.5, 5, 5.5]},
+        "process": process_entries(processes),
+        "temperature_c": temperatures,
+        "supply_v": {"vtarget": rails},
     }
-    result = envelope(f"{case}.spice", corners,
+    result = envelope(f"{sequence}.spice", corners,
                       {"kind": "tran", "args": f"{step} {stop:g} 0 {step}"}, rows)
     result["backend"] = "batch"
-    result["options"]["timeout_s"] = 120
+    result["options"]["timeout_s"] = 180 if hold else 120
     result["options"]["ngspice_init"].append("set num_threads=1")
     result["batch"]["max_units_per_job"] = 15
     return result
@@ -69,7 +82,7 @@ if __name__ == "__main__":
     nominal = parser.parse_args().nominal
     directory = HERE / ".klt" if nominal else HERE
     directory.mkdir(exist_ok=True)
-    for case in GRID + SENSITIVITY:
+    for case in GRID + SENSITIVITY + (() if nominal else HOLD_CASES):
         req = request(case, nominal=nominal)
         if nominal:
             req["netlist"] = "../" + req["netlist"]

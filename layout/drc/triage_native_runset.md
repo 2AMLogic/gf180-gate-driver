@@ -20,17 +20,21 @@ that the record below did not already carry:
 `layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`
 (klt `0.10.11.dev49+g1eeaac579d13`, same PDK, same curated deck, same runset
 tree and KLayout binary as the record below; the curated half is `clean`).
+The rest of this note still describes the #1189 record and the GDS it
+measured (`sha256:15fa5b64…`), which stays as the classification of the other
+15 ids.
 
-**Update (#1206, 2026-12-22).** `DF.9` and `DBU` are fixed too. A fresh
-record on the regenerated GDS (`sha256:716bee57…`, see "The fix (#1206)" under
-each id below) has **1,417 markers in the same 13 remaining ids**, with the
-same count for each, and no id that the #1204 record did not already carry:
-`layout/drc/reports/gate_driver_core/20261222-034143-7c35df1.drc-both.json`
-(klt `0.10.11.dev103+gaeafef23df22`, same PDK, same curated deck, same runset
-tree and KLayout application as the records above; the curated half is
-`clean`). The rest of this note still describes the #1189 record and the GDS
-it measured (`sha256:15fa5b64…`), which stays as the classification of the
-other 13 ids.
+**Update (#1205, 2026-12-22).** `PRES.1`, `PRES.5`, `PRES.6` and `PP.9` are
+fixed, and `PRES.7`, which the record below only anticipated, is evaluated
+and met. A fresh record on the regenerated GDS (`sha256:6f68d08e…`, see "The
+fix (#1205)" below) has 415 markers in 10 ids:
+`layout/drc/reports/gate_driver_core/20261222-030103-814ebc0.drc-both.json`
+(klt `0.10.11.dev116+g72919b52fe22`, same PDK, runset tree and standalone
+KLayout 0.30.12 as the records above; the curated half is `clean`). The ten
+ids are the fifteen of the #1204 record minus the four resistor ids and
+`DBU`, each with the count it had before. `DBU` clears because every klt from
+0.9 writes this PDK at 0.001 um, so the regenerated stream is at 0.001 um;
+`DF.9` is unchanged at 403 (#1206).
 
 Nothing in the layout, the curated deck, `spec/` or the signoff manifest
 changes here. The real violations are filed as #1204, #1205 and #1206.
@@ -142,12 +146,12 @@ GDS read-only with KLayout's `db` module.
 |---|---|---|---|---|---|
 | `DV.1` | 1 | **real** (fixed, #1204) | Dualgate must enclose DNWELL by 0.5 um (DRM 7.6) | Dualgate was 2.0 um *inside* DNWELL on all four sides; now 0.50 um outside | #1204 |
 | `DF.18` | 3 | **real** (fixed, #1204) | DNWELL to PCOMP outside Nwell and DNWELL, 2.5 um (DRM 7.5) | P+ guard ring was 1.5 um from DNWELL on three sides; now 2.50 um | #1204 |
-| `PRES.1` | 271 | **real** | P+ poly resistor width, 0.8 um (DRM 10.1) | all 271 units are 0.42 um wide | #1205 |
-| `PRES.5` | 271 | **real** | Pplus overlap of the resistor poly, 0.3 um (DRM 10.1) | 0 um: Pplus is flush with the poly | #1205 |
-| `PRES.6` | 592 | **real** | SAB overlap of the resistor poly, 0.28 um (DRM 10.1) | 0.22 um at the sides, 0 um at the ends | #1205 |
-| `PP.9` | 271 | **real** | Pplus overlap of unsalicided Poly2, 0.18 um (DRM 7.9) | 0 um, same geometry as `PRES.5` | #1205 |
-| `DF.9` | 403 | **real** (fixed, #1206) | COMP area, 0.2025 um^2 (DRM 7.5) | 403 tap pads of 0.42 x 0.42 um, 0.1764 um^2; now 0.46 x 0.46 um, 0.2116 um^2 | #1206 |
-| `DBU` | 1 | **real** (fixed, #1206) | stream database unit must be exactly 0.001 um | stream dbu was 0.0005 um; now 0.001 um | #1206 |
+| `PRES.1` | 271 | **real** (fixed, #1205) | P+ poly resistor width, 0.8 um (DRM 10.1) | all 271 units were 0.42 um wide; now 0.84 um | #1205 |
+| `PRES.5` | 271 | **real** (fixed, #1205) | Pplus overlap of the resistor poly, 0.3 um (DRM 10.1) | was 0 um, Pplus flush with the poly; now 0.30 um on every side, heads included | #1205 |
+| `PRES.6` | 592 | **real** (fixed, #1205) | SAB overlap of the resistor poly, 0.28 um (DRM 10.1) | was 0.22 um at the sides and 0 um at the ends; now 0.28 um at the sides, no marker | #1205 |
+| `PP.9` | 271 | **real** (fixed, #1205) | Pplus overlap of unsalicided Poly2, 0.18 um (DRM 7.9) | was 0 um, same geometry as `PRES.5`; now 0.30 um | #1205 |
+| `DF.9` | 403 | **real** | COMP area, 0.2025 um^2 (DRM 7.5) | 403 tap pads of 0.42 x 0.42 um, 0.1764 um^2 | #1206 |
+| `DBU` | 1 | **real** (cleared by the #1205 regeneration) | stream database unit must be exactly 0.001 um | the stream was at 0.0005 um; the #1205 GDS is at 0.001 um | #1206 |
 | `MIMTM.1` | 4 | **artifact** | MiM bottom plate to bottom-plate metal, 1.2 um | no Metal4 spacing under 1.2 um exists; the markers measure to a clip line inside one continuous plate | none |
 | `DCF.1b` | 1 | **not applicable** | COMP density over the die, at least 25 % | 1.77 % of the block's bounding box | none |
 | `PL.8` | 1 | **not applicable** | Poly2 density over the die, at least 14 % | 1.60 % | none |
@@ -160,8 +164,9 @@ GDS read-only with KLayout's `db` module.
 
 Totals: 8 ids and 1,813 markers real, 1 id and 4 markers artifact, 8 ids and
 8 markers not applicable. Of the real ids, #1204 has since fixed `DV.1` and
-`DF.18` (4 markers) and #1206 `DF.9` and `DBU` (404 markers); the four
-resistor ids of #1205 remain open.
+`DF.18` (4 markers) and #1205 `PRES.1`, `PRES.5`, `PRES.6` and `PP.9` (1,405
+markers), and the #1205 regeneration also cleared `DBU` (1 marker); `DF.9`
+(403 markers) remains open under #1206.
 
 ## Medium-voltage rules
 
@@ -302,6 +307,45 @@ separates the two parts of the problem:
 The width is this repository's choice. The Pplus and SAB overlaps are the
 generator's geometry at any width (2AMLogic/klayout-tools#10168).
 
+### The fix (#1205)
+
+Two things changed. This repository moved `RES_WIDTH_UM` from 0.42 to 0.84 um
+in `layout/gen_gate_driver_core.py`, and the GDS was regenerated under klt
+`0.10.11.dev116+g72919b52fe22`, the first build whose `res_array` carries the
+upstream fix (2AMLogic/klayout-tools#10230, merge `60cb480630d7`): Pplus over
+the whole unit, heads included, and the SAB widened to the `PRES.*` numbers.
+0.84 um is above the 0.8 um minimum, exactly twice the old width, and keeps
+`R * W / 350` a whole number of um for all four values, so every chain keeps
+one round-number unit length and the LVS reference and the drawn geometry
+agree exactly. Measured on the regenerated GDS (`sha256:6f68d08e…`) with
+KLayout's `db` module as above, on one `x3_R2` unit:
+
+| | Before (`03ec0da6…`) | After (`6f68d08e…`) |
+|---|---|---|
+| Unit count, per `res_array` cell | 271 (12 / 16 / 3 / 240) | 542 (24 / 32 / 6 / 480) |
+| Unit body length | 255 at 80.0 um, 16 at 66.0 um | 510 at 80.0 um, 32 at 66.0 um |
+| `PRES.1` resistor width | 0.42 um | 0.84 um |
+| `PRES.5` Pplus overlap of poly, W / S / E / N | 0 / 0 / 0 / 0 um (body only) | 0.30 / 0.30 / 0.30 / 0.30 um |
+| `PP.9` Pplus overlap of the SAB-covered poly | 0 um | 0.30 um across the width |
+| `PRES.6` SAB overlap past the body, sides | 0.22 um | 0.28 um |
+| `PRES.7` SAB to contact, drawn | 0.15 um (not evaluated: heads unimplanted) | 0.22 um (evaluated, no marker) |
+| Contact head length | 0.52 um | 0.66 um |
+| Unit pitch / row pitch | 81.54 / 0.82 um | 81.82 / 1.24 um |
+| Stream dbu | 0.0005 um | 0.001 um |
+
+The runset log of the new record shows every `PRES.*` and `PP.*` rule
+executed, so the absent markers are met rules, not skipped decks.
+
+The drawn resistance of each of Rref, R1, R2 and Rfb is unchanged (800 k, 880
+k, 200 k and 16 M ohm): `resistor_ohms()` is the exact inverse of the sizing,
+and `klt lvs` matches 2315 of 2315 devices against the reference that
+`make_reference.py` derives from the same pair of functions. The resistor
+column grows from 47 to 103 um tall, and the block from 1774.46 to
+1777.00 um wide; nothing else in the floorplan moved. A per-layer comparison
+of the interconnect cell against the #1204 stream shows differences only at
+x >= 1031 um: the series jumpers, the eight end stubs and landings, and the
+eight Metal3 escape lanes, whose y follow the new block heights.
+
 These are the same 271 units issue #358 triaged for the SAB rules. That
 triage and its fix (#362) worked from the curated deck, which checks none of
 the four rules above and lists none of them as unmodeled.
@@ -322,45 +366,6 @@ A default `klt gen mos_array` cell from the current klt still has 0.42 x
 0.42 um tap pads and still reports `DF.9`, so regenerating does not clear
 the 368 (2AMLogic/klayout-tools#10166).
 
-### The fix (#1206)
-
-The stream is regenerated under the committed generator's own klt
-(`0.7.1.dev2599+geaf26f00df36`), after a no-change regeneration under that
-build first reproduced the #1204 bytes (`sha256:03ec0da6…`) exactly. Every
-tap pad is now a 0.46 x 0.46 um square, 0.2116 um^2:
-
-- the 35 pads this repository draws: `TAP_COMP_UM` 0.42 → 0.46 in
-  `layout/gen_gate_driver_core.py`, with the #362 implant enclosure (0.16 um,
-  NP.3/PP.3) following the pad as before;
-- the 368 pads `klt gen mos_array` draws: a new
-  `Interconnect.supplement_native_taps()` draws, from the interconnect cell, a
-  COMP square concentric with each pad and its implant at the same 0.16 um
-  enclosure — Nplus for the 140 pads in the pfet cells, Pplus for the 228 in
-  the nfet cells, the choice `body_ties()` already makes for the per-device
-  taps. The cell's own Metal1 pad, contact and implant stay as drawn;
-  `native_tap_pads()` now reads the cell's COMP beside its Metal1 and refuses
-  a pad whose COMP is not the Metal1 pad's own box.
-
-Measured with KLayout's `db` module on the regenerated GDS
-(`sha256:716bee57…`):
-
-| | Before (`03ec0da6…`) | After (`716bee57…`) |
-|---|---|---|
-| merged COMP polygons | 439 | 439 |
-| under the DF.9 area | 403 | 0 |
-| single-contact pads | 403 at 0.42 x 0.42 um | 403 at 0.46 x 0.46 um |
-| pad implant enclosure (248 P+, 155 N+) | 0.16 um | 0.16 um |
-| nearest same-type implant to a pad | 0.4875 um (P+), 0.6705 um (N+) | 0.434 um (P+), 0.620 um (N+) |
-| Metal1 pad and contact over each pad | 0.42 um, 0.22 um | unchanged |
-
-A per-layer XOR of the two streams shows changes on COMP (+14.1856 um^2),
-Pplus (+15.0784 um^2) and Nplus (+9.4240 um^2) and nothing else: those are the
-403 pads' own 0.0352 um^2 and 0.0608 um^2 growth, every one an addition, with
-no new merge. The implant spacing the enlargement eats into is the one to
-`pplus.space.1`/`nplus.space.1` (0.4 um) between a cell's corner tap and the
-per-device tap above it; 0.434 um remains, and the runset reports no `PP`,
-`NP`, `CO` or `DF` marker. Device geometry, metal and labels are identical.
-
 ## `DBU`: the stream's database unit
 
 The runset (`geom.rb`) emits one whole-design marker when the database unit
@@ -375,38 +380,9 @@ are on even database units, so every coordinate is exactly representable at
 This is classed real rather than artifact because the marker describes the
 committed file, not this run: any flow that applies the PDK's runset rejects
 the stream as committed. The cause is a tool version, and the remedy is
-regeneration (#1206).
-
-### The fix (#1206)
-
-The remedy is not the klt move this note first pointed at. A stream from the
-host klt (`0.10.11.dev103`) on the same generator code is at 0.001 um, but
-its interconnect differs where the generator reads the cells: `klt gen
-mos_array` there reports its tap pads as `TAP_PAD<k>` ports, so
-`native_tap_pads()` no longer finds them, the `x2_n3`/`x2_n4`/`x3_lockout`
-gate routes stay on Metal1 across them and `klt extract` reads
-`VDD_DRV`/`GND_DRV` shorted onto those nets; `klt gen res_array` draws its
-Pplus differently (+42.8 %); and that build's `klt lvs` returns `mismatch`
-even on the committed GDS (2AMLogic/klayout-tools#10315, recorded in
-`layout/README.md` "Regenerating" since #1204). Moving the pin is its own
-change, not a database-unit fix.
-
-Instead `build()` keeps the klt pin and, after `gen-compose`, rescales the
-composed stream to 0.001 um itself (`rescale_gds_dbu`; no `klt` verb does this,
-filed as 2AMLogic/klayout-tools#10340): every database-unit
-integer in the file — the 142,598 coordinates of 14,234 polygons, 79 instance
-offsets and 50 labels, and nothing else — is divided by exactly 2, and the
-UNITS record is rewritten to the bytes KLayout itself writes for a 0.001 um
-stream. A coordinate that would not divide evenly, a target that is not an
-integer multiple, or a record the function does not know to be free of scaled
-integers stops the generator; none occurred. The result is what the same
-layout written natively at 0.001 um would be: a per-layer XOR against the
-unrescaled composition is empty on all 24 layers, the 50 labels and the 40
-top-level placements are identical, and under klt `0.7.1.dev2599` the
-rescaled stream extracts and compares as before (LVS `match`, 2044/2044
-devices, 295/295 nets, 25/25 pins) with the curated deck `clean`.
-`provenance.layout.stream` records the unit, the unit klt composed at and the
-factor.
+regeneration (#1206). The #1205 regeneration cleared it as a side effect:
+klt `0.10.11.dev116` writes this PDK at 0.001 um, and the #1205 record has no
+`DBU` marker.
 
 ## `MIMTM.1`: a clip line read as a plate edge
 

@@ -29,11 +29,9 @@ draws) that decision record 0017 ratifies.
 
 from __future__ import annotations
 
-import ast
 import contextlib
 import csv
 import datetime as _dt
-import importlib.util
 import io
 import re
 import sys
@@ -777,9 +775,33 @@ class RecordBodyGoldenTests(unittest.TestCase):
     shared helper plus a format override. They are rendered with the committed
     reference record present at every point, so they are exactly the "same text
     as today" case the refactor had to preserve.
+
+    A ``--smoke`` body has no golden file of its own (issue #1357). All
+    ``--smoke`` does to a record body is append ``SMOKE_NOTE``, so the smoke
+    render is pinned to the same scenario's golden followed by that note. If a
+    runner's smoke body ever differs anywhere else, these tests fail on the
+    difference and that runner needs a smoke golden of its own again.
     """
 
     GOLDEN_DIR = SIM_DIR / "testdata" / "mismatch_record_body"
+
+    #: What `--smoke` appends to a record body: a blank line and the
+    #: disclaimer. Spelled out here, not read from `campaign.trailer_lines`,
+    #: so that rewording or dropping the note there fails these tests.
+    SMOKE_NOTE = (
+        "\n> **NOTE**: produced by a `--smoke` run {dash} a deliberately thin "
+        "sample set for pipeline debugging, not evidence.\n"
+    )
+    #: The dash each runner passes to `campaign.trailer_lines`.
+    SMOKE_NOTE_DASH = {"indrv": "—", "inb": "--", "taper": "--", "ronw": "--"}
+
+    def pinned_body(self, key: str, scenario: str, smoke: bool) -> str:
+        """The bytes runner `key`'s `scenario` render must equal: the
+        scenario's golden, followed under `--smoke` by the smoke note."""
+        body = (self.GOLDEN_DIR / f"{key}-{scenario}.md").read_text()
+        if smoke:
+            body += self.SMOKE_NOTE.format(dash=self.SMOKE_NOTE_DASH[key])
+        return body
 
     def test_every_runner_scenario_matches_its_golden(self):
         for key in fixture.RUNNERS:
@@ -787,11 +809,10 @@ class RecordBodyGoldenTests(unittest.TestCase):
                 for smoke in (False, True):
                     if smoke and scenario != "mixed":
                         continue
-                    name = f"{key}-{scenario}{'-smoke' if smoke else ''}.md"
-                    with self.subTest(golden=name):
+                    with self.subTest(golden=f"{key}-{scenario}.md", smoke=smoke):
                         self.assertEqual(
                             fixture.render(key, scenario, smoke),
-                            (self.GOLDEN_DIR / name).read_text(),
+                            self.pinned_body(key, scenario, smoke),
                         )
 
     def test_ronw_runner_scenarios_match_their_goldens(self):
@@ -801,11 +822,10 @@ class RecordBodyGoldenTests(unittest.TestCase):
             ("error", False),
             ("mixed", True),
         ):
-            name = f"ronw-{scenario}{'-smoke' if smoke else ''}.md"
-            with self.subTest(golden=name):
+            with self.subTest(golden=f"ronw-{scenario}.md", smoke=smoke):
                 self.assertEqual(
                     fixture.render_ronw(scenario, smoke),
-                    (self.GOLDEN_DIR / name).read_text(),
+                    self.pinned_body("ronw", scenario, smoke),
                 )
 
     def test_ronw_body_states_the_per_family_mismatch_coverage(self):
@@ -2205,6 +2225,194 @@ class RunDeviceMainTests(_PatchedEnvCase):
         self.assertEqual(self._run().code, 0)
 
 
+class MismatchSelectionTests(_PatchedEnvCase):
+    """One indexed point list feeds the printed counts and the dispatch.
+
+    Issue #1415. `run_mismatch_main` and the ronw runner's own `main()` each
+    built a set of selected indices, walked the grid a second time for the
+    count they printed, and consulted the set a third time on dispatch --
+    three traversals a future selection change had to keep in agreement. Each
+    now filters the enumerated full grid once into ``(index, point)`` pairs:
+    the length of that one list is every printed count, and iterating it is
+    the dispatch. The index is the point's position in the *full* grid --
+    `sample_seed` derives every recorded seed from it -- so a `--smoke` subset
+    keeps the numbering the full run would have used rather than being
+    re-enumerated after filtering.
+
+    PDK-free and ngspice-free like the rest of this suite. The outside world
+    is stubbed exactly as `RunEnvelopeTests` stubs it, and the two per-point
+    campaign drivers are replaced by a recorder that runs nothing: it notes
+    the ``(index, corner id, n_samples)`` it was handed and reports one
+    converged result per leg to `progress`, so the printed totals are driven
+    the way a real run's are.
+    """
+
+    #: Appears twice in the synthetic grid below, at indices 1 and 4.
+    SMOKE = "ss_125c_vdrv5p00v"
+    #: Each real runner's smoke point, by its position in the runner's own
+    #: 5-corner x 3-temperature grid (corner outer, temperature inner).
+    REAL_SMOKE_POINT = (("indrv", 8), ("inb", 8), ("taper", 6), ("ronw", 8))
+
+    def setUp(self):
+        super().setUp()
+        self.dispatched = []
+        self._patch((
+            (campaign.harness_pdk, "find_pdk", lambda: _PDK),
+            (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
+            (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
+            (campaign.report, "git_provenance", self._fake_git),
+            (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
+            (campaign.tb_mod, "load", lambda path: _TB),
+        ))
+
+    def _record_point(self, point, index, n_samples, progress, outcome_cls):
+        self.dispatched.append((index, point.corner_id, n_samples))
+        # The `vinb_max_v` alias and the raw `mq6` line it must equal: what
+        # the inb runner's `check_result` reads back from every converged run.
+        result = PointResult(
+            point=point, status="ok", measurements={"vinb_max_v": 5.0}, seconds=0.0,
+            message="", output="mq6 = 5.0\n",
+        )
+        for _ in range(n_samples + 3):
+            progress(result)
+        controls = [(MismatchSample(sample=CONTROL_SAMPLE, seed=s), result) for s in (1, 2)]
+        samples = [(MismatchSample(sample=s, seed=s), result) for s in range(1, n_samples + 1)]
+        return outcome_cls(point, result, controls, samples)
+
+    def _stub_campaign_drivers(self):
+        def run_point_campaign(
+            tb, pdk, point, index, n_samples, workdir, jobs, progress,
+            *, base_seed, outcome_cls=campaign.PointOutcome, **kwargs,
+        ):
+            return self._record_point(point, index, n_samples, progress, outcome_cls)
+
+        def run_device_point_campaign(
+            point, index, n_samples, jobs, progress, run_sample,
+            *, base_seed, outcome_cls=campaign.PointOutcome, **kwargs,
+        ):
+            return self._record_point(point, index, n_samples, progress, outcome_cls)
+
+        self._patch((
+            (campaign, "run_point_campaign", run_point_campaign),
+            (campaign, "run_device_point_campaign", run_device_point_campaign),
+        ))
+
+    @staticmethod
+    def _grid():
+        return [
+            PvtPoint(corner=CORNERS[name], temp_c=temp, supplies={"vdrv": 5.0})
+            for name, temp in (
+                ("tt", 27.0), ("ss", 125.0), ("ff", -40.0), ("fs", 27.0), ("ss", 125.0),
+            )
+        ]
+
+    def _mismatch_main(self, grid, *argv):
+        self._stub_campaign_drivers()
+        here = self.root / "sim" / "fake-mismatch"
+        (here / "records").mkdir(parents=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = campaign.run_mismatch_main(
+                list(argv), description="fake mismatch campaign",
+                here=here, repo_root=self.root, sim_dir=self.root / "sim",
+                source_experiment="fake-experiment", default_samples=5,
+                base_seed=_BASE_SEED, outcome_cls=campaign.PointOutcome,
+                build_points=lambda: grid,
+                build_record_body=lambda *a, **k: ("# body\n", "PASS"),
+                smoke_corner_id=self.SMOKE,
+                progress_detail=lambda result: "detail",
+                corner_width=len("ff_-40c_vdrv5p00v"),
+                worst_sample=lambda outcome: None,
+            )
+        return SimpleNamespace(code=code, out=buf.getvalue(), dispatched=self.dispatched)
+
+    @staticmethod
+    def _points_header(count, n_samples):
+        return (
+            f"points     : {count} PVT x ({n_samples} draws + 1 baseline "
+            f"+ 2 controls) = {count * (n_samples + 3)} runs\n"
+        )
+
+    # -- `run_mismatch_main` over a synthetic grid -------------------------
+
+    def test_a_full_run_dispatches_every_indexed_point_in_grid_order(self):
+        run = self._mismatch_main(self._grid(), "-n", "7", "--no-write")
+        self.assertEqual(run.dispatched, [
+            (0, "tt_27c_vdrv5p00v", 7), (1, "ss_125c_vdrv5p00v", 7),
+            (2, "ff_-40c_vdrv5p00v", 7), (3, "fs_27c_vdrv5p00v", 7),
+            (4, "ss_125c_vdrv5p00v", 7),
+        ])
+        self.assertEqual(run.code, 0)
+        self.assertIn(self._points_header(5, 7), run.out)
+        self.assertIn("completed 50/50 runs", run.out)
+        self.assertIn("[   50/50] ok     ss_125c_vdrv5p00v detail\n", run.out)
+
+    def test_a_smoke_run_keeps_the_selected_points_full_grid_indices(self):
+        run = self._mismatch_main(self._grid(), "-n", "7", "--smoke", "--no-write")
+        self.assertEqual(run.dispatched, [(1, "ss_125c_vdrv5p00v", 3), (4, "ss_125c_vdrv5p00v", 3)])
+        self.assertEqual(run.code, 0)
+        self.assertIn(self._points_header(2, 3), run.out)
+        self.assertIn("completed 12/12 runs", run.out)
+        self.assertIn("[   12/12] ok     ss_125c_vdrv5p00v detail\n", run.out)
+
+    def test_a_smoke_corner_absent_from_the_grid_runs_nothing(self):
+        run = self._mismatch_main(self._grid()[:1], "--smoke", "--no-write")
+        self.assertEqual(run.dispatched, [])
+        self.assertEqual(run.code, 0)
+        self.assertIn(self._points_header(0, 3), run.out)
+        self.assertIn("completed 0/0 runs", run.out)
+
+    # -- the four runners, over their own grids ----------------------------
+
+    @staticmethod
+    def _load(key):
+        return fixture.load_ronw() if key == "ronw" else fixture.load_runner(key)
+
+    @staticmethod
+    def _point_id(module, index):
+        if hasattr(module, "build_points"):
+            return module.build_points()[index].corner_id
+        return module.DevicePoint(*module.GRID[index]).corner_id
+
+    def _drive(self, module, *argv):
+        body = ("# body\n", "PASS", ()) if hasattr(module, "FLATTEN_NAMES") else ("# body\n", "PASS")
+        self._patch(((module, "build_record_body", lambda *a, **k: body),))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = module.main(list(argv))
+        return SimpleNamespace(code=code, out=buf.getvalue(), dispatched=self.dispatched)
+
+    def test_every_runner_dispatches_the_full_grid_in_order(self):
+        self._stub_campaign_drivers()
+        for key in ("indrv", "inb", "taper", "ronw"):
+            with self.subTest(runner=key):
+                self.dispatched.clear()
+                module = self._load(key)
+                n = module.DEFAULT_SAMPLES
+                run = self._drive(module, "--no-write")
+                self.assertEqual(run.code, 0)
+                self.assertEqual(
+                    run.dispatched,
+                    [(i, self._point_id(module, i), n) for i in range(15)],
+                )
+                self.assertIn(self._points_header(15, n), run.out)
+                if key != "ronw":
+                    self.assertIn(f"completed {15 * (n + 3)}/{15 * (n + 3)} runs", run.out)
+
+    def test_a_smoke_run_reports_six_runs_at_each_selected_point(self):
+        self._stub_campaign_drivers()
+        for key, index in self.REAL_SMOKE_POINT:
+            with self.subTest(runner=key):
+                self.dispatched.clear()
+                module = self._load(key)
+                run = self._drive(module, "--no-write", "--smoke")
+                self.assertEqual(run.code, 0)
+                self.assertEqual(run.dispatched, [(index, self._point_id(module, index), 3)])
+                self.assertIn(self._points_header(1, 3), run.out)
+                if key != "ronw":
+                    self.assertIn("completed 6/6 runs", run.out)
+
+
 class DeviceCornerIdTests(unittest.TestCase):
     """`corners.device_corner_id` mints ids the evidence linter accepts.
 
@@ -2212,8 +2420,9 @@ class DeviceCornerIdTests(unittest.TestCase):
     fractional temperature `27p5c`, but `evidence_lint.parse_corner_id`,
     which checks every raw corner-log filename, accepts only a decimal point
     there -- so a device runner sweeping one staged a log the linter rejects,
-    and `run_uvlo_trip.py` carried two hand-built copies of the rule. The
-    helper's temperature field is now the evidence grammar's own, which
+    and the standalone UVLO trip runner (retired by issue #1284) carried two
+    hand-built copies of the rule. The helper's temperature field is now the
+    evidence grammar's own, which
     `PvtPoint.corner_id` already spelled that way; integer temperatures,
     every committed log among them, are unchanged.
     """
@@ -2261,306 +2470,6 @@ class DeviceCornerIdTests(unittest.TestCase):
         self.assertIsNone(
             parse_corner_id(corners_mod.device_corner_id("typical", 27.5, "nwell2p97v"))
         )
-
-
-class RunnerHookSmokeTests(unittest.TestCase):
-    """A real runner's `_progress_detail` -- the hook no stub ever reaches.
-
-    `RunDeviceMainTests` drives `run_device_main` with its own stub hooks, so
-    an unbound name inside a real runner's hook survives this suite green --
-    exactly the `_fmt` NameError the review of `7389332` caught in
-    `run_uvlo_trip.py`. Loading the uvlo runner by path (the
-    `test_gen_requests.py` pattern) and calling the hook pins the progress
-    line's literal bytes; the module is stdlib-only at import time, so this
-    stays PDK-free like the rest of the suite.
-    """
-
-    def test_uvlo_progress_line_pins_trip_points_hysteresis_and_response(self):
-        spec = importlib.util.spec_from_file_location(
-            "run_uvlo_trip_for_hook_test",
-            Path(__file__).resolve().parent / "uvlo-trip-verification" / "run_uvlo_trip.py",
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        self.assertEqual(
-            module._progress_detail(
-                "sf_27c_nosupply",
-                {
-                    "hysteresis": {
-                        "falling_v": 4.1372,
-                        "rising_v": 4.4809,
-                        "hysteresis_v": 0.3437,
-                    },
-                    "response": {"response_s": 150.8e-9},
-                },
-            ),
-            "falling=4.1372 rising=4.4809 hyst=0.3437 response=150.8ns",
-        )
-
-
-class _UvloScratchSweepCase(_PatchedEnvCase):
-    """Shared fixture: the real UVLO runner's `main()` over a scratch DUT.
-
-    `UvloRunnerFreezesOneDutTests` (#983) and
-    `UvloCornerIdsComeFromTheSharedFormatterTests` (#998) each stand the
-    runner's real `main()` on the real `campaign.run_device_main` -- grid
-    loop, corner-log writer and snapshot writer -- stopped at the boundary
-    `_PatchedEnvCase` already stubs (PDK/ngspice discovery, git provenance,
-    the record-id mint, the evidence store). The simulator is a fake that
-    reads each staged deck before "running" it and, once `edit_after_leg`
-    decks are staged, edits the DUT the way a concurrent netlist edit would;
-    the two extractors are stubbed too, so every corner measures the same
-    trips. `_sweep` returns the run's exit code, its console output and the
-    decks the fake simulator was handed; the staged corner logs are under
-    `self.stage / "corners" / <record>` and the record body in
-    `self.committed`, as for every `_PatchedEnvCase`.
-
-    Loaded by path the way `RunnerHookSmokeTests` loads it: stdlib-only at
-    import, so this stays PDK-free like the rest of the suite. A fixture,
-    not a test: no `test_*` method is defined here.
-    """
-
-    MANIFEST = Path("sim/.evidence/manifests/fake-uvlo/uvlo.json")
-    DUT_AT_START = (
-        "* scratch uvlo.spice as the sweep found it\n"
-        ".subckt uvlo VDD_DRV GND_DRV OUT\n"
-        "r1 VDD_DRV OUT 1k\n"
-        ".ends uvlo\n"
-    )
-    DUT_EDITED = (
-        "* scratch uvlo.spice, edited while the sweep ran\n"
-        ".subckt uvlo VDD_DRV GND_DRV OUT\n"
-        "r1 VDD_DRV OUT 2k\n"
-        ".ends uvlo\n"
-    )
-
-    def setUp(self):
-        super().setUp()
-        self.here = self.root / "sim" / "uvlo-trip-verification"
-        (self.here / "records").mkdir(parents=True)
-        self.stage = self.root / "stage"
-        self.stage.mkdir()
-        self.dut = self.root / "design" / "netlist" / "uvlo.spice"
-        self.dut.parent.mkdir(parents=True)
-        self.dut.write_text(self.DUT_AT_START, encoding="utf-8")
-        spec = importlib.util.spec_from_file_location(
-            "run_uvlo_trip_for_freeze_test",
-            SIM_DIR / "uvlo-trip-verification" / "run_uvlo_trip.py",
-        )
-        self.runner = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.runner)
-        self._patch((
-            (campaign.harness_pdk, "find_pdk", lambda: _PDK),
-            (campaign.harness_pdk, "REPO_ROOT", self.root),
-            (campaign.harness_runner, "ngspice_version", lambda: _NGSPICE),
-            (campaign.evidence_store, "preflight_or_exit", self.preflighted.append),
-            (campaign.evidence_store, "stage_dir", lambda *a, **k: self.stage),
-            (campaign.evidence_store, "commit_run_or_exit", self._record_commit),
-            (campaign.report, "git_provenance", self._fake_git),
-            (campaign.report, "allocate_record_id", lambda *a, **k: self.RECORD),
-            (self.runner, "HERE", self.here),
-            (self.runner, "DUT", self.dut),
-        ))
-
-    def _sweep(self, edit_after_leg=None):
-        """The runner's `main()` over the scratch DUT, the simulator faked.
-
-        Returns the run's exit code, its console output and the decks the
-        fake simulator was handed, `(tag, deck text)` in grid order. Once
-        `edit_after_leg` decks are staged the fake edits the DUT source.
-        """
-        staged = []
-
-        def fake_run_ngspice(work, deck_name, label):
-            staged.append(
-                (Path(deck_name).stem, (work / deck_name).read_text(encoding="utf-8"))
-            )
-            if edit_after_leg == len(staged):
-                self.dut.write_text(self.DUT_EDITED, encoding="utf-8")
-            return ""
-
-        def trips(log):
-            return {"rising_v": 3.9, "falling_v": 3.6, "hysteresis_v": 0.3}
-
-        def response(log, falling_v):
-            return {"response_s": 150e-9, "note": ""}
-
-        self._patch((
-            (self.runner, "_run_ngspice", fake_run_ngspice),
-            (self.runner, "extract_hysteresis", trips),
-            (self.runner, "extract_response", response),
-        ))
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            code = self.runner.main()
-        return SimpleNamespace(code=code, out=buf.getvalue(), staged=staged)
-
-    def _points(self):
-        return len(self.runner.SECTIONS) * len(self.runner.TEMPS)
-
-    def _snapshot(self):
-        return (self.stage / "netlist-snapshots" / f"{self.RECORD}.spice").read_bytes()
-
-    @staticmethod
-    def _cards(decks, prefix):
-        """The distinct lines opening with ``prefix`` across ``decks``."""
-        lines = (line for deck in decks for line in deck.splitlines())
-        return {line for line in lines if line.startswith(prefix)}
-
-
-class UvloRunnerFreezesOneDutTests(_UvloScratchSweepCase):
-    """`run_uvlo_trip.py` stages every deck, and its snapshot, from one read.
-
-    Issue #983: the runner rendered its hysteresis and response deck bodies
-    at each of the grid's corners, and every render reread the live
-    `design/netlist/uvlo.spice`; `campaign.run_device_main` then copied that
-    same live file into the record's netlist snapshot after the grid had
-    finished. An edit to the netlist during the sweep could put one circuit
-    in a corner's hysteresis leg, another in its response leg, and a third
-    in the snapshot that is supposed to identify both -- and nothing in the
-    evidence would say so.
-
-    What stands: every deck the sweep stages and the snapshot it freezes
-    carries the DUT the sweep started from. The deck a leg stages, not the
-    number it measures, is what is under test, which is why `_sweep` stubs
-    the two extractors.
-    """
-
-    def test_an_edit_after_the_first_leg_reaches_no_deck_nor_the_snapshot(self):
-        run = self._sweep(edit_after_leg=1)
-        self.assertEqual(run.code, 0, run.out)
-        # The edit really did land mid-sweep, after one leg was staged.
-        self.assertEqual(self.dut.read_text(encoding="utf-8"), self.DUT_EDITED)
-        self.assertEqual(
-            [tag for tag, _ in run.staged], ["hysteresis", "response"] * self._points()
-        )
-        for leg, (tag, deck) in enumerate(run.staged, start=1):
-            with self.subTest(leg=leg, tag=tag):
-                self.assertIn(self.DUT_AT_START, deck)
-                self.assertNotIn(self.DUT_EDITED, deck)
-        self.assertEqual(self._snapshot(), self.DUT_AT_START.encode("utf-8"))
-
-    def test_an_unedited_dut_reaches_every_deck_the_corner_logs_and_the_snapshot(self):
-        run = self._sweep()
-        self.assertEqual(run.code, 0, run.out)
-
-        with self.subTest(output="decks"):
-            self.assertEqual(len(run.staged), 2 * self._points())
-        for tag, deck in run.staged:
-            with self.subTest(output="decks", tag=tag):
-                self.assertEqual(deck.count(self.DUT_AT_START), 1)
-
-        with self.subTest(output="snapshot"):
-            self.assertEqual(self._snapshot(), self.dut.read_bytes())
-
-        with self.subTest(output="logs"):
-            logs = sorted((self.stage / "corners" / self.RECORD).glob("*.log"))
-            self.assertEqual(len(logs), self._points())
-        for log in logs:
-            with self.subTest(output="logs", log=log.name):
-                text = log.read_text(encoding="utf-8")
-                self.assertIn("* testbench : uvlo.spice\n", text)
-
-        for tag in ("hysteresis", "response"):
-            decks = [deck for tag_, deck in run.staged if tag_ == tag]
-            with self.subTest(output="shim", tag=tag):
-                self.assertEqual(len(set(decks)), self._points())
-                temps = self._cards(decks, ".temp ")
-                self.assertEqual(len(temps), len(self.runner.TEMPS))
-                libs = self._cards(decks, ".lib ")
-                self.assertEqual(len(libs), len(self.runner.SECTIONS))
-
-
-class UvloCornerIdsComeFromTheSharedFormatterTests(_UvloScratchSweepCase):
-    """The sweep's corner-log ids and Markdown row labels are one rule's.
-
-    Issue #998. `run_uvlo_trip.py` kept two hand-built copies of the
-    corner-id rule in sync -- `_run_point`'s, which names the log file and
-    the progress line through `campaign.run_device_main`, and
-    `build_record`'s, the per-corner table's row label -- and could not take
-    them from `corners.device_corner_id`, whose `27p5c` spelling of a
-    fractional temperature `evidence_lint.parse_corner_id` rejects on a raw
-    log filename. The helper now keeps the decimal point the evidence
-    grammar and the PVT formatter already use, and the sweep takes both ids
-    from it, as the FET, low-side switch and Ron·W runners do.
-
-    What stands: the default grid still stages the committed record's
-    fifteen log names; a fractional temperature -- one negative, one
-    positive -- stages logs the evidence parser accepts; at either kind of
-    temperature the log name, the progress line and the Markdown row are
-    spelled the same; and both ids are the shared formatter's, asked for the
-    sweep's own `(section, temperature)`.
-    """
-
-    #: The committed record's raw per-corner logs -- append-only evidence,
-    #: so the fifteen names the default grid keeps staging.
-    COMMITTED_LOGS = SIM_DIR / "uvlo-trip-verification" / "corners" / "20260826-013053-6299c36"
-
-    FRACTIONAL_TEMPS = [-27.5, 27.5, 125.0]
-
-    def _log_names(self):
-        """The staged corner logs' filenames, sorted."""
-        corners = self.stage / "corners" / self.RECORD
-        return sorted(path.name for path in corners.glob("*.log"))
-
-    def _sweep_fractional(self):
-        self._patch(((self.runner, "TEMPS", self.FRACTIONAL_TEMPS),))
-        run = self._sweep()
-        self.assertEqual(run.code, 0, run.out)
-        return run
-
-    def test_the_default_grid_stages_the_log_names_of_the_committed_record(self):
-        run = self._sweep()
-        self.assertEqual(run.code, 0, run.out)
-        committed = sorted(path.name for path in self.COMMITTED_LOGS.glob("*.log"))
-        self.assertEqual(len(committed), 15)
-        self.assertEqual(self._log_names(), committed)
-
-    def test_a_fractional_temperature_stages_logs_the_evidence_parser_accepts(self):
-        self._sweep_fractional()
-        names = self._log_names()
-        self.assertIn("typical_-27.5c_nosupply.log", names)
-        self.assertIn("typical_27.5c_nosupply.log", names)
-        self.assertEqual(
-            len(names), len(self.runner.SECTIONS) * len(self.FRACTIONAL_TEMPS)
-        )
-        for name in names:
-            with self.subTest(log=name):
-                self.assertIsNone(parse_corner_id(name[: -len(".log")]))
-
-    def test_each_log_name_labels_its_progress_line_and_markdown_row(self):
-        run = self._sweep_fractional()
-        self.assertEqual(len(self.committed), 1)
-        body = self.committed[0]["record_text"]
-        for name in self._log_names():
-            cid = name[: -len(".log")]
-            with self.subTest(corner=cid):
-                self.assertIn(
-                    f"  {cid}: falling=3.6000 rising=3.9000 hyst=0.3000 "
-                    "response=150.0ns\n",
-                    run.out,
-                )
-                self.assertEqual(body.count(f"| `{cid}` |"), 1)
-
-    def test_the_log_id_and_the_row_label_both_come_from_the_shared_formatter(self):
-        calls = []
-        shared = self.runner.device_corner_id
-
-        def spy(section, temp_c, supply="nosupply"):
-            calls.append((section, temp_c, supply))
-            return shared(section, temp_c, supply)
-
-        self._patch(((self.runner, "device_corner_id", spy),))
-        run = self._sweep()
-        self.assertEqual(run.code, 0, run.out)
-        # One call names the log (hence the progress line), one the row.
-        expected = [
-            (section, temp, "nosupply")
-            for section in self.runner.SECTIONS
-            for temp in self.runner.TEMPS
-            for _ in range(2)
-        ]
-        self.assertEqual(sorted(calls), sorted(expected))
 
 
 class CliDisclosureTests(_PatchedEnvCase):

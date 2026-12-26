@@ -1,17 +1,18 @@
 """The one definition of the UVLO's measurement levels (issue #744).
 
-The two fixed voltages that the standalone ngspice runner and the ``klt sim``
-requests both read ``design/uvlo.sch`` against: the ``lockout`` crossing level
-(a trip voltage *is* the VDD_DRV at that crossing) and OUT's low proxy.
+The two fixed voltages that the ``klt sim`` request generators share for
+reading ``design/uvlo.sch``: the ``lockout`` crossing level (a trip voltage
+*is* the VDD_DRV at that crossing) and OUT's low proxy.
 
 Constants only, with no imports at all: the generators run on the PDK-free CI
 runner, so this module must not pull in ``pdk.py``, ``klt``, ngspice or a
 located PDK. ``klt`` wants plain numbers, so these are bare floats.
 
-Deliberately not here: the response-time *trigger*, which the two paths take
-from different VDD_DRV crossings on purpose (the runner from each corner's own
-measured falling trip, the response request from the fixed typical trip), and
-the DR-0001 bounds a result is *scored* against, which are ``uvlo_limits.py``.
+Deliberately not here: the response-time *trigger*, which is the response
+request's own choice of the fixed typical falling trip
+(``harness/klt_uvlo.py``'s ``RESPONSE_TRIG_V``) rather than a level a node is
+read at, and the DR-0001 bounds a result is *scored* against, which are
+``uvlo_limits.py``.
 """
 
 #: The absolute voltage the ``lockout`` node is crossed at, volts -- well

@@ -220,8 +220,13 @@ assert_decision \
 # many arguments precede it.
 gen_confined_targets() {
     local n="$1" i out=""
+    # Filler names are short on purpose: these cases pin how many targets
+    # there are and where the violating one sits, and the guard gets slow as
+    # the command grows in bytes. Longer, realistic-looking names tripled this
+    # suite's run time without testing anything more (#1366). The cases above
+    # keep the real corner, netlist-snapshot and scratch directory names.
     for ((i = 0; i < n; i++)); do
-        out+=" sim/device-mv-fet/corners/run-$i"
+        out+=" sim/c/$i"
     done
     printf '%s' "$out"
 }

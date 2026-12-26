@@ -158,10 +158,12 @@ is a large job -- run it deliberately, not as a casual check.
 6. **Dedicated characterization and Monte Carlo mismatch campaigns**: these
    use their own scripts, not `run_corners.py` alone (which only runs a
    small representative subset for discovery, or nothing, for the mismatch
-   campaigns): `sim/device-mv-fet`, `sim/low-side-power-switch`,
-   `sim/uvlo-trip-verification/run_uvlo_trip.py`, and the `*-mismatch`
-   campaigns. The per-facet cold-start index is the **"Facets in this repo"**
-   table in [`sim/README.md`](sim/README.md); the runner, testbench and
+   campaigns): `sim/device-mv-fet`, `sim/low-side-power-switch`, and the
+   `*-mismatch` campaigns. The standalone UVLO trip and response rows are
+   reproduced as `klt sim` requests instead, from
+   `sim/uvlo-trip-verification/klt/`. The per-facet cold-start index is the
+   **"Facets in this repo"** table in [`sim/README.md`](sim/README.md); the
+   runner, testbench and
    PVT-grid details are in [`sim/harness/README.md`](sim/harness/README.md).
    The complete directory-by-directory list, with each testbench hash and
    invocation, is

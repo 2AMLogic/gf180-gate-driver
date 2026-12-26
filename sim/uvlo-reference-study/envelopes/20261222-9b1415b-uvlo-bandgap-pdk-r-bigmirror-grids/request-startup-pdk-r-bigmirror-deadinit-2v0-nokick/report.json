@@ -1,0 +1,437 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/uvlo-reference-study/klt/body-startup-pdk-r-bigmirror-deadinit-2v0-nokick.spice",
+    "scope": "repo"
+  },
+  "status": "fail",
+  "corner_count": 1,
+  "passed": 0,
+  "failed": 1,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "measurement_not_reached": 1
+    },
+    "by_severity": {
+      "info": 1
+    },
+    "corners_with_diagnostics": 1
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 0,
+    "sim__corner__failed_count": 1,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "6d767af43c086bd091c34e5ec722c90fa178f279ec2573f03ca52867ac9f5a15",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/uvlo-reference-study/klt/body-startup-pdk-r-bigmirror-deadinit-2v0-nokick.spice",
+        "scope": "repo",
+        "sha256": "6d767af43c086bd091c34e5ec722c90fa178f279ec2573f03ca52867ac9f5a15"
+      },
+      {
+        "path": "sim/uvlo-reference-study/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "path": "sim/uvlo-reference-study/uvlo_bandgap_ref_pdk_r_bigmirror_nokick.spice",
+        "scope": "repo",
+        "sha256": "6f890a7f66b178bd365f85a9d29e47761dd142a3275b0d693f30ac63b97664f4"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:7627b18b705996a0d9c57d266eb1f23218f09e0ed844d8a79800684df54ff256",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-2362b1a56ee9",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "c7i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "failed",
+      "exit_code": "3",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 12,
+      "client_submitted_at": "2026-12-22T07:39:41.285326Z",
+      "client_launched_at": "2026-12-22T07:45:04.395707Z",
+      "client_status_terminal_at": "2026-12-22T07:45:37.386556Z",
+      "client_collected_at": "2026-12-22T07:45:38.215060Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 276.408,
+        "attempts": 4
+      },
+      "runner_netlist_closure": [
+        {
+          "sha256": "20ed80cd76190ba117848b55fdd7a21ffc6c84b842316954e053b9e4f4a0eb2e"
+        },
+        {
+          "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+        },
+        {
+          "sha256": "6f890a7f66b178bd365f85a9d29e47761dd142a3275b0d693f30ac63b97664f4"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.11.dev167+g4cfe12e830c5",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "options.ngspice_init",
+          "options.initial_conditions"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "gf180mcuD",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set measureprec=10",
+            "set numdgt=10"
+          ],
+          "sha256": "sha256:34a2eed35c23fad59400d89d5fb5841ebf514a1b4c9e468f65192a6a8fe186b8"
+        },
+        "threads_per_worker": null,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "exit_reason": {
+        "exit_code": 3,
+        "report_status": "fail",
+        "nothing_checked": false,
+        "nothing_checked_reasons": [],
+        "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+        "units": {
+          "total": 1,
+          "by_status": {
+            "fail": 1
+          },
+          "first_not_passed": [
+            {
+              "corner_id": "tt/novdd/27C",
+              "status": "fail",
+              "code": "measurement_not_reached",
+              "message": "measurement 't_alive' target not reached: the analysis completed but ngspice's .meas never satisfied its condition (.meas tran t_alive WHEN v(nvref)=1.1 RISE=1)"
+            }
+          ]
+        }
+      },
+      "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 1,
+        "job_unit_count": 1,
+        "per_unit_timeout_s": 3000,
+        "overhead_s": 120.0,
+        "job_bound_s": 3120.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 1,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "resume": {
+      "resumed_corners": 0,
+      "checkpoint_path": {
+        "path": "sim/uvlo-reference-study/envelopes/20261222-9b1415b-uvlo-bandgap-pdk-r-bigmirror-grids/request-startup-pdk-r-bigmirror-deadinit-2v0-nokick/checkpoint.json",
+        "scope": "repo"
+      },
+      "checkpoint_retained": false
+    }
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 4,
+    "measurements_with_limits": 3,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"tt/novdd/27C\",\"lockout_min\",\"min\"]",
+      "limit:[0,\"tt/novdd/27C\",\"nvref_settled\",\"min\"]",
+      "limit:[0,\"tt/novdd/27C\",\"out_max\",\"max\"]",
+      "measurement:[0,\"tt/novdd/27C\",\"t_alive\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/novdd/27C\",\"t_alive\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev167+g4cfe12e830c5",
+    "klt_git_commit": "4cfe12e830c570c17c35c632891122477fd91ecf",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@4cfe12e830c570c17c35c632891122477fd91ecf",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:56Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:6d767af43c086bd091c34e5ec722c90fa178f279ec2573f03ca52867ac9f5a15",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "nvref_settled",
+      "unit": "V",
+      "limits": {
+        "min": 1.1
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.030577821854,
+        "margin": -1.069422178146
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.030577821854
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 0.030577821854
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "t_alive",
+      "unit": "s",
+      "limits": null,
+      "status": "not_reached",
+      "worst_case": {
+        "corner_id": "tt/novdd/27C",
+        "value": null,
+        "margin": null
+      },
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "lockout_min",
+      "unit": "V",
+      "limits": {
+        "min": 1.5
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "tt/novdd/27C",
+        "value": 2.3712223282e-06,
+        "margin": -1.4999976287776717
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 2.3712223282e-06
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 2.3712223282e-06
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "out_max",
+      "unit": "V",
+      "limits": {
+        "max": 0.5
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "tt/novdd/27C",
+        "value": 1.9998309698,
+        "margin": -1.4998309698
+      },
+      "min": {
+        "corner_id": "tt/novdd/27C",
+        "value": 1.9998309698
+      },
+      "max": {
+        "corner_id": "tt/novdd/27C",
+        "value": 1.9998309698
+      },
+      "spec_row": "uvlo"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/novdd/27C",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "initial_conditions": {
+        "nfb": 2.0
+      },
+      "status": "fail",
+      "runtime_s": 1.319,
+      "peak_rss_bytes": 131194880,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "nvref_settled",
+          "value": 0.030577821854,
+          "unit": "V",
+          "status": "fail",
+          "margin": -1.069422178146
+        },
+        {
+          "name": "t_alive",
+          "value": null,
+          "unit": "s",
+          "status": "not_reached",
+          "margin": null
+        },
+        {
+          "name": "lockout_min",
+          "value": 2.3712223282e-06,
+          "unit": "V",
+          "status": "fail",
+          "margin": -1.4999976287776717
+        },
+        {
+          "name": "out_max",
+          "value": 1.9998309698,
+          "unit": "V",
+          "status": "fail",
+          "margin": -1.4998309698
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 't_alive' target not reached: the analysis completed but ngspice's .meas never satisfied its condition (.meas tran t_alive WHEN v(nvref)=1.1 RISE=1)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-2362b1a56ee9",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ],
+  "not_reached": 1
+}

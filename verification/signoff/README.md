@@ -59,9 +59,7 @@ turns `unmet` if they change. What each audit found:
   `0.7.1.dev2599+geaf26f00df36` into a scratch directory reproduced the
   committed bytes exactly (`cmp` identical, 2026-10-24; repeated 2026-12-21
   before #1204 regenerated the GDS under that same build, which moved only the
-  Dualgate marker and the P+ guard ring, and again 2026-12-22 before #1206
-  regenerated it under that build and enlarged only the 403 tap pads, writing
-  the stream at a 0.001 µm database unit). The previous GDS did
+  Dualgate marker and the P+ guard ring). The previous GDS did
   not reproduce under later klt builds (2026-10-08, klt 0.6.0) and recorded
   klt `0.3.0+gc27f7eccf49c` on a dirty tree. The claim is tied to that klt
   build: a different `klt gen` can change the cells (as 0.3.0 → 0.7.1 did).
@@ -119,9 +117,11 @@ bound). The requests and the generator that emits them are in
 `sim/gate-driver-core-drive-with-uvlo/klt/` (`gen_requests.py`, `body.spice`).
 The rows are `peak_source_current`, `peak_sink_current`, `propagation_delay`
 and `rise_fall_time` (each measurement carries its `spec_row` tag). Issue #377
-adds the last two envelope-backed rows, `uvlo` and `drive_rail`, from four
-more envelopes under `sim/uvlo-trip-verification/klt/envelopes/` (requests and
-generator in that directory; that closed the `gap` those two rows had carried):
+added `uvlo` and `drive_rail` from four more envelopes under
+`sim/uvlo-trip-verification/klt/envelopes/` (requests and generator in that
+directory; that closed the `gap` those two rows had carried), and #1260 binds
+`input_levels` and `input_hysteresis` to two envelopes under
+`sim/input-transfer-characteristic/klt/envelopes/`:
 
 - `uvlo`, trip (`…-uvlo-trip.json`, 15 process × temperature points,
   `design/netlist/uvlo.spice`): falling trip 3.3–3.9 V and rising trip
@@ -132,8 +132,8 @@ generator in that directory; that closed the `gap` those two rows had carried):
   ratified worst-case range). So item 5 stays `check_failed`.
 - `uvlo`, response (`…-uvlo-response.json`): lockout response < 500 ns
   (Decision 5), timed from `VDD_DRV` crossing 3.6 V to `OUT` at 0.5 V; 15/15
-  pass, worst 237.7 ns (`ss`/−40 °C). The harness times from each corner's own
-  trip; the difference is ~1 ns over the 1 ns step edge.
+  pass, worst 237.7 ns (`ss`/−40 °C). The harness record timed from each
+  corner's own trip; the difference is ~1 ns over the 1 ns step edge.
 - `drive_rail` (`…-uvlo-rail-nominal.json`, `…-uvlo-rail-stretch.json`): a
   condition, not a measured bound, and `klt signoff` has only `{id}` /
   `{id, gap}` rows. It is graded as an `op` measurement of the applied rail at
@@ -141,6 +141,23 @@ generator in that directory; that closed the `gap` those two rows had carried):
   6.0 V at the 15 stretch points); 45/45 and 15/15 pass. The rail is an ideal
   source, so this **asserts the condition the other envelopes ran under**; it
   does not measure the design.
+- `input_levels` (`sim/input-transfer-characteristic/klt/envelopes/20261221-363345bd-klt-sim-input-levels.json`,
+  45 corners; issue #1260): `IN_DRV` reads high (≥ 0.9 × `VDD_DRV`) at
+  0.7 × `VDD_LOGIC` and low (≤ 0.1 × it) at 0.3 × it, each from both
+  approaches, on every tied nominal-rail point — **45 of 45 pass**. The
+  verdict is taken on `IN_DRV`, upstream of the UVLO clamp; `OUT` is reported
+  beside the clamp state (two cold low-line corners are locked out, the
+  already-open finding of decision records 0018 and 0022).
+- `input_hysteresis` (`sim/input-transfer-characteristic/klt/envelopes/20261222-abc6b26f-klt-sim-input-hysteresis-typical.json`,
+  one corner; issue #1260): the quasi-static (1 ms per edge) width at
+  `IN_DRV` and at `OUT` ≥ 0.33 V, graded at `tt` / 27 C / 3.30 / 5.00 V only,
+  the typical point decision record 0001 Decision 2 names. **FAIL**:
+  −0.011 mV and +0.013 mV against the 330 mV minimum. The fifteen-point
+  characterisation beside it (`…-klt-sim-input-hysteresis.json`) is **not
+  cited**: a `klt sim` limit holds at every corner of its request, so bound
+  as it is the row would fail a receiver that meets the band at typical and
+  not at another corner. It stays as committed evidence that the zero band is
+  not a corner artefact. See "Input rows bound" below.
 
 The response run's first batch attempt lost a Spot shard (5 corners `error`,
 no values); that envelope was discarded and the request re-run in full with
@@ -157,13 +174,15 @@ stated by a ratified decision record:
 - DR-0020: nominal `ipeak_source_a` >= 0.45 A at `ss_-40c_vlogic2p97v-vdrv4p50v`
   (0.49944 A) — `request-nominal-ss-cold-low.json`.
 
-The shards partition the original 45 + 15 corners exactly. All 15 stretch corners
-and 43 of 45 nominal corners now pass every graded row, and item 5's
-`failed_rows` is empty.
+The seven drive shards partition the original 45 + 15 corners. Within those
+shards, every graded row passes at all 15 stretch corners and 43 of 45
+nominal corners. Across item 5, `failed_rows` lists `input_hysteresis`.
 
-Item 5 still renders **`unmet`/`check_failed`** (`sim__corner__errored_count` 1 in
-each of two envelopes). The remaining failures are corners with **no ratified
-exception**, both routed to #378:
+Item 5 still renders **`unmet`/`check_failed`**. Four cited envelopes fail:
+the `uvlo` trip envelope (11 of 15 corners), the typical hysteresis envelope
+(a failing row, see "Input rows bound" below), and two drive envelopes with
+`sim__corner__errored_count` 1 in each. The errored corners have **no
+ratified exception**, both routed to #378:
 
 - `sf_-40c_vlogic2p97v-vdrv4p50v` (`request-nominal-main.json`): UVLO-locked, OUT
   never reaches 90 %, so rise/fall/propagation produce no value. Not a new
@@ -209,13 +228,14 @@ and never holds the item `unmet`. #367 took the four drive rows from §3 and
 0001 Decision 2, the full-block lockout behavior of Decision 5, and the
 gate-oxide ceilings of `spec/gate-driver.md` §2.3 / §5 were left out of the
 required row set. A UVLO redesign could have turned item 5 `met` with them
-ungraded. They are declared now. Six rows lack graded envelope coverage and
+ungraded. They are declared now. Four rows lack graded envelope coverage and
 are declared as `{id, gap}` rows: the grader lists each under
 `detail.declared_gaps`, never counts it as covered, and keeps the item `unmet`
 until an envelope covers it. A failing member is reported before
 coverage is assessed, so the item's reason stays `check_failed` today; it
 becomes `partial_coverage` once every cited envelope passes and a gap remains.
-The six envelope-backed rows, their envelopes and their bounds are unchanged.
+The eight envelope-backed rows, their envelopes and their bounds are unchanged;
+the two `input_*` rows among them were gaps until #1260 bound them (below).
 The table maps every row of §3 and every bounded row of §5 and of decision
 record 0001 Decisions 2–5 to its row id and its envelope or gap, so the
 declared set can be checked against those two documents.
@@ -235,8 +255,8 @@ declared set can be checked against those two documents.
 | UVLO hysteresis, typ 300 mV | DR 0001 Decision 4 | `uvlo` | `…-uvlo-trip.json` (`hysteresis_v`), reported ungraded: a typical value with no ratified worst-case range. |
 | UVLO response < 500 ns | DR 0001 Decision 5 | `uvlo` | `…-uvlo-response.json` (`response_s`, standalone `uvlo` with a 100 kΩ pull-up and 6 fF load). |
 | Full-block `OUT` actively held low by a low-impedance pull-down dominant over the normal output stage throughout UVLO lockout, independent of `IN` | DR 0001 Decision 5 | `uvlo_full_block_lockout` | **Gap**. The seven drive requests sample `uvlo_lockout_at_in_high` and `uvlo_vout_at_in_high_v` without limits or row tags. The cold-lockout replay below also provides evidence, but graded full-block coverage across the PVT corners is missing. |
-| `VIH` ≥ 0.7 × `VDD_LOGIC`, `VIL` ≤ 0.3 × `VDD_LOGIC`, over 2.97–3.63 V | DR 0001 Decision 2 | `input_levels` | **Gap**: no committed evidence. No bench sweeps `IN`. |
-| Input hysteresis, typical band ≥ 10 % of `VDD_LOGIC` (≈ 330 mV) | DR 0001 Decision 2 | `input_hysteresis` | **Gap**: no committed evidence. No bench sweeps `IN`. |
+| `VIH` ≥ 0.7 × `VDD_LOGIC`, `VIL` ≤ 0.3 × `VDD_LOGIC`, over 2.97–3.63 V | DR 0001 Decision 2 | `input_levels` | `sim/input-transfer-characteristic/klt/envelopes/20261221-363345bd-klt-sim-input-levels.json`: 45 corners, the four `IN_DRV` readings (`indrv_hi_up` / `indrv_hi_dn` ≥ 0.9, `indrv_lo_up` / `indrv_lo_dn` ≤ 0.1 of `VDD_DRV`), **met** 45 of 45. The request carries no `spec_row` tag, so the grader credits the row on the manifest's assertion (`row_sources: asserted`). |
+| Input hysteresis, typical band ≥ 10 % of `VDD_LOGIC` (≈ 330 mV) | DR 0001 Decision 2 | `input_hysteresis` | `sim/input-transfer-characteristic/klt/envelopes/20261222-abc6b26f-klt-sim-input-hysteresis-typical.json`: one corner, `tt` / 27 C / 3.30 / 5.00 V, `ramp1ms_indrv_width_v` and `ramp1ms_out_width_v` ≥ 0.33 V (tagged). **FAIL**: −0.011 mV / +0.013 mV, so the row is listed under `failed_rows`. The typical-only scope is decision record 0001's own; see "Input rows bound". |
 | Undriven `IN` reads low with `VDD_LOGIC` present, `OUT` off | DR 0001 Decision 2 | `input_pull_down` | **Gap**: no committed evidence. No bench drives `IN` open, and `design/netlist/level_shifter.spice` ties `in` to three MOS gates and nothing else, so there is no pull-down device to measure. |
 | Non-inverting, `IN` high → `OUT` on; no `EN` pin | DR 0001 Decision 3 | — | Not a separate row. `propagation_delay`'s `tpdlh_s` / `tpdhl_s` time `IN` rising to `OUT` rising and `IN` falling to `OUT` falling, so an inverting block cannot pass it; the absent `EN` pin is a port-list fact (item 1), not an electrical bound. |
 | Absolute voltage between each thin-oxide gate and any other terminal of its FET ≤ 3.63 V at all rails. Exception 1 only: transient `inb` (gate of `XMNPDB`) ≤ 3.670 V at `vlogic3p63v` | §2.3, §5 | `thin_oxide_gate_ceiling` | **Gap**: harness record only, `sim/level-shifter-oxide-safety/records/20260818-071216-5260603.md`. The schematic facet has no `klt sim` request; the post-layout sibling's two requests grade the bare 3.63 V ceiling (`vgate_thinox_max`) on the extracted netlist with no `spec_row` tag, so the 15 `vlogic3p63v` corners report as failures rather than against decision record 0015's bound. |
@@ -252,9 +272,61 @@ grades them against the bare 3.63 V ceiling or the 6.6 V sanity band.
 Each gap is one work item. The oxide rows can be expressed from the two
 existing benches, with the exception bound encoded per corner set as #376 did
 for DR-0016 and DR-0020. The full-block lockout row needs graded evidence
-that the clamp dominates the output stage throughout lockout. The three input
-rows wait on benches that do not exist yet: #1210 measures the switching
-thresholds and #1209 the undriven input, and neither declares a row.
+that the clamp dominates the output stage throughout lockout. Of the three
+input rows, `input_levels` and `input_hysteresis` are bound (below);
+`input_pull_down` stays a gap until the design carries a pull-down to
+measure — #1209's study measured a candidate beside the block
+(decision record 0032), not the committed netlist.
+
+#### Input rows bound (issue #1260, 2026-12-22)
+
+Two envelopes under `sim/input-transfer-characteristic/klt/envelopes/`
+replace the `input_levels` and `input_hysteresis` gaps. Both run the complete
+block into the 1 nF reference load with `IN` driven by an external source;
+the bench, its records and its requests are in
+[`sim/input-transfer-characteristic/`](../../sim/input-transfer-characteristic/klt/README.md)
+(#1210). No existing record or envelope was edited; the graded hysteresis
+envelope is new evidence beside the fifteen-point characterisation.
+
+- **`input_levels` is `met`**: 45 of 45 corners, `IN_DRV` reading high at
+  0.7 × `VDD_LOGIC` and low at 0.3 × it from both approaches, on every logic
+  rail from 2.97 to 3.63 V. The levels request predates the row and its
+  measurements carry no `spec_row` tag, so the report credits the row as
+  `asserted` under `detail.row_sources`, where the six item-5 rows before it
+  are `derived`. Re-running a 45-corner fleet request to add the tag would
+  re-mint committed evidence for the tag's sake; the binding is left
+  asserted and disclosed.
+- **`input_hysteresis` fails, and the report says so as a row**: the
+  manifest citation is `unmet` / `check_failed`, `failed_rows` is
+  `["input_hysteresis"]`, and the envelope is named under
+  `failed_citations`. At `tt` / 27 C / 3.30 / 5.00 V the quasi-static width
+  (1 ms per edge) is −0.011 mV at `IN_DRV` and +0.013 mV at `OUT` against the
+  0.33 V minimum; the receiver is a plain inverter with no Schmitt stage, so
+  its static band is nil. The bound is not relaxed and the 1 ms method is
+  the characterisation's.
+- **Typical-only scope.** Decision record 0001 Decision 2 states the band as
+  a typical value only, but `klt sim` limits apply to every corner of a
+  request. The fifteen-point characterisation grades 330 mV at all fifteen
+  process × temperature points to show the zero band is not a corner
+  artefact; bound as it is, it would fail a receiver that meets the band at
+  typical and not at some other corner, a bound no ratified text states. The
+  row therefore cites a one-corner request, `request-hysteresis-typical.json`,
+  emitted by the same generator with the characterisation's steps, rows and
+  limit and held at the typical point alone. It is a single corner, so it ran
+  on the local engine; all 42 of its readings equal the characterisation
+  envelope's own `tt` / 27 C row at the envelope's precision
+  ([record](../../sim/input-transfer-characteristic/records/20261222-004646-abc6b26f.md)).
+- **Scope of the shortfall.** [Proposed decision record
+  0035](../../spec/decision-records/0035-input-hysteresis-receiver-scope.md)
+  scopes the receiver change the row needs — the 330 mV typical target
+  against the guaranteed levels, the thin-oxide gate ceilings, the
+  UVLO-independent `IN_DRV` path and delay, and the benches, layout and
+  post-layout evidence an adopted change re-runs — and adopts no circuit
+  change.
+
+Rendered with the CI-pinned grader (`33df0b12`) against this manifest, item 5
+keeps `status` `unmet` and `reason` `check_failed`; no other item's `status`
+or `reason` changed, and the tier stays `null` at 9 of 11.
 
 #### Cold-lockout three-point replay (issue #807, 2026-12-13)
 
@@ -403,14 +475,13 @@ absent crossings stay explicit timing errors, DR-0020 applies only to
 ### Item 7: `klt pex` post-layout report (issues #369, #557)
 
 `manifest.json` cites
-`pex-report-gate_driver_core-716bee57629d-klt0.10.1.dev157-g08a0865f98be.json`
+`pex-report-gate_driver_core-6f68d08edaa4-klt0.10.1.dev157-g08a0865f98be.json`
 (append-only; named for the GDS content hash prefix,
-`layout/gate_driver_core.gds` sha256 `716bee57629d…`, the same GDS items 3 and
-4 cite, and the klt build that produced it). The #1204 report on the #1204
-GDS (`pex-report-gate_driver_core-03ec0da6f175-klt0.10.1.dev157-g08a0865f98be.json`,
-issue #1206 re-ran it unchanged in method on the regenerated GDS), the
-December report on the #362 GDS
-(`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`),
+`layout/gate_driver_core.gds` sha256 `6f68d08edaa4…`, the same GDS items 3 and
+4 cite, and the klt build that produced it). The December report on the #362
+GDS (`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`),
+the #1204 report on its GDS
+(`pex-report-gate_driver_core-03ec0da6f175-klt0.10.1.dev157-g08a0865f98be.json`),
 the original #369 report
 (`pex-report-gate_driver_core-15fa5b645815.json`, SHA-256
 `38daf8ce0e6588c68ac43ca6b260738df503e7e18295f421a1abef308467fb16`, klt
@@ -418,22 +489,18 @@ the original #369 report
 (`pex-report-gate_driver_core-15fa5b645815-klt0.9.2.dev111-g978f7464fae1-submit-error.json`)
 remain in place unchanged as append-only history.
 
-The cited report is the stdout of one `klt pex` run (`klt
+The cited report is the stdout of one `klt pex` campaign (`klt
 `0.10.1.dev157+g08a0865f98be`, commit `08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71`,
 KLayout module `0.30.14` (`klayout_version_mismatch: true`: that klt build was
-tested against 0.30.13, the version the December report ran), deck `gf180mcu`
+tested against 0.30.13), deck `gf180mcu`
 `sha256:da31bdc5b81d37fc28c71a444f34439cf1db8439c2e8f8f4605758cb09ea8dcb`,
 `gf180mcuD` `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`; graded by
 CI's pinned `33df0b12` build, `klt 0.9.3.dev1281+g33df0b128c61`) over the 60
 corners of the #367 request set, both schematic and extracted legs on the batch
-fleet. The first pass lost shards on the submitting host, not on the fleet:
-`aws s3 cp` against the job prefix intermittently failed with `No credentials
-found in credential_source referenced in profile batch-runner-submit`
-(`lost_shard`: 155 of 420 rows without a value, 152 on the next pass). The run
-was re-attached with `--resume` six times, two of which the same failure ended
-before a report, until a pass reported `unfinished: []`; shards harvested by
-an earlier pass were reused, as #1204's run reused its stretch shards. The
-command of the final pass:
+fleet. Its first pass lost 15 of the 30 shards on the fleet side (`lost_shard`:
+the spot workers' own IMDS credential resolution failed while uploading their
+outputs); `--resume` re-dispatched those and harvested the finished ones, and
+the resumed run's stdout is the cited report:
 
 ```bash
 python3 sim/gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py
@@ -441,8 +508,8 @@ cd sim/gate-driver-core-drive-with-uvlo/klt/pex
 klt pex ../../../../layout/gate_driver_core.gds request-nominal.json request-stretch.json \
   --deck gf180mcu --top gate_driver_core --pdk gf180mcuD --flatten-schematic \
   --pins GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC --tie-declared-pins \
-  --backend batch --wait-for-capacity 600 --resume --format json \
-  -o <scratch>/pex-extracted.spice
+  --backend batch --wait-for-capacity 600 --format json
+klt pex … --resume   # same command, after the first pass's lost_shard rows
 ```
 
 On `klt >= 0.10.1` (`klayout-tools#5255`), `--pins` defines the extracted
@@ -450,9 +517,7 @@ On `klt >= 0.10.1` (`klayout-tools#5255`), `--pins` defines the extracted
 alphabetical port list (`GND_DRV,GND_LOGIC,IN,OUT,VDD_DRV,VDD_LOGIC`); passing
 the earlier non-alphabetical pin order triggers `pin_order_mismatch`. The report
 is the evidence of record; `klt pex` also writes the 1 MB extracted netlist
-(`-o`, default beside the GDS), which is regenerable and not committed. The
-#1206 report names that netlist under a scratch directory (`-o` above)
-instead of the default path.
+(`-o`, default beside the GDS), which is regenerable and not committed.
 
 - **`body_bias.status` is `"biased"`** (`unbiased_device_count: 0`,
   `unbiased_nets: []`, `unbiased_pmos_body_nets: []`), so the post-layout
@@ -465,37 +530,45 @@ instead of the default path.
   `pfet_06v0` 14, `cap_mim_2f0_m4m5_noshield` 4, `level_shifter` 1,
   `output_stage` 1, `uvlo` 1. Extracted counts: `nfet_03v3` 3, `nfet_06v0`
   1102, `pfet_03v3` 1, `pfet_06v0` 663, `cap_mim_2f0_m4m5_noshield` 4,
-  `ppolyf_u` 271 (2,044 devices, 295 nets).
+  `ppolyf_u` 542 (2,315 devices, 566 nets; 271 / 2,044 / 295 on the #362 and
+  #1204 GDSs, whose resistor units were half as wide).
 
-Result: item 7 still renders `unmet / check_failed`. **403 of 420 delta rows
-pass; 5 fail and 12 error** — the same rows, with the same status, as the
-#1204 and December reports (compared with 408 pass, 4 fail, 8 error in the
-original 0.8.1 report). The schematic leg is identical to both on all 412
-valued rows; the extracted leg, measured on the #1206 extraction, differs from
-the #1204 leg on at most 0.00012 % of any of its 408 valued rows (227 of them
-bit-identical) and from December by at most 0.59 %. The tap pads grew by
-0.0352 µm² each; that is the size of the change. No bound is relaxed.
+Result: item 7 still renders `unmet / check_failed`. **409 of 420 delta rows
+pass; 3 fail and 8 error**. Both December's `0.10.1` batch report and the
+#1204 report recorded 403 pass / 5 fail / 12 error. Six formerly non-passing
+rows at `nominal ss`, 2.97 / 4.5 V, 27 °C (two current failures and four timing
+errors), now pass, along with its OUT row. The original `0.8.1` report recorded
+408 pass / 4 fail / 8 error and already passed all seven rows at that corner.
+The schematic leg is identical to the #1204 report on all 412 valued rows; the
+extracted leg, measured on the #1205 extraction, differs from it by at most
+1.54 % on any row outside that corner. No bound is relaxed.
 
 | Row | Corner | Schematic | Extracted | Delta |
 |---|---|---|---|---|
-| `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, -40 C | 0.4994 A (fail) | 0.4655 A (fail) | -6.80 % |
-| `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, 27 C | 0.6963 A (pass) | 0.4138 A (fail) | -40.57 % |
-| `ipeak_sink_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, 27 C | 0.6622 A (pass) | 0.4772 A (fail) | -27.93 % |
-| `ipeak_sink_a` (stretch, >= 1 A) | ss, 3.3/6.0 V, 125 C | 0.8776 A (fail) | 0.8668 A (fail) | -1.23 % |
-| `ipeak_sink_a` (stretch, >= 1 A) | sf, 3.3/6.0 V, 125 C | 0.9221 A (fail) | 0.9215 A (fail) | -0.07 % |
+| `ipeak_source_a` (>= 0.5 A) | nominal ss, 2.97/4.5 V, -40 C | 0.4994 A (fail) | 0.4654 A (fail) | -6.81 % |
+| `ipeak_sink_a` (stretch, >= 1 A) | ss, 3.3/6.0 V, 125 C | 0.8776 A (fail) | 0.8685 A (fail) | -1.04 % |
+| `ipeak_sink_a` (stretch, >= 1 A) | sf, 3.3/6.0 V, 125 C | 0.9221 A (fail) | 0.9197 A (fail) | -0.26 % |
 | `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s` (nominal) | ss and sf, 2.97/4.5 V, -40 C | error | error | no value |
-| `trise_s`, `tfall_s`, `tpdlh_s`, `tpdhl_s` (nominal) | ss, 2.97/4.5 V, 27 C | pass | error | no value |
 
-At the target corner (`stretch ss`, 3.3 V / 6.0 V, 27 °C), **`ipeak_sink_a` now
+At the target corner (`stretch ss`, 3.3 V / 6.0 V, 27 °C), **`ipeak_sink_a`
 passes**: the schematic delivers `1.0169711248 A` (`+16.971 mA` to 1 A) and the
-PEX extraction of the #1206 GDS delivers **`1.0083682056 A`** (`+8.368 mA`
-margin, delta `−8.603 mA` / `−0.846 %`; #1204: `1.0083682049 A`; December:
-`1.0083994603 A`), up **+8.786 mA** from the original 0.8.1 PEX report
+PEX extraction of the #1205 GDS delivers **`1.0067055640 A`** (`+6.706 mA`
+margin, delta `−10.266 mA` / `−1.009 %`; #1204: `1.0083682050 A`; December:
+`1.0083994603 A`), up **+7.123 mA** from the original 0.8.1 PEX report
 (`0.99958235583 A`, fail by `−0.418 mA`, delta `−17.389 mA` / `−1.71 %`).
-At `nominal ss`, 2.97 V / 4.5 V, 27 °C, the output at 200 ns is `0.2789 V`
-on the extracted leg and `4.5000 V` on the schematic. This corner accounts
-for two current failures and four timing errors. The shared request samples
-only OUT at 200 ns, so the state of the UVLO clamp remains open.
+At `nominal ss`, 2.97 V / 4.5 V, 27 °C, the #1204 and December reports read the
+output at 200 ns as `0.2789 V` on the extracted leg against `4.5000 V` on the
+schematic; on the #1205 GDS this corner reads `4.5000 V` and passes every row.
+The #1205 drive-with-UVLO records measure the same corner at 200 ns on two
+DUTs:
+
+- [Per-net-star RC DUT](../../sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261222-045356-0af433d9.md): `uvlo_lockout_at_in_high` is 4.49756 V and OUT is 0.276737 V; the clamp is asserted.
+- [No-RC DUT](../../sim/gate-driver-core-drive-with-uvlo-postlayout/records/20261222-045355-0af433d9.md): `uvlo_lockout_at_in_high` is 46.49 mV and OUT is 4.5000 V; the clamp is released.
+
+The coupled item-7 extraction measures OUT at 4.5000 V at the same instant.
+The item-7 request samples only OUT, so the clamp state on that extraction
+remains unmeasured. The different extraction models give different measured
+OUT states at this corner.
 
 #### UVLO clamp probe at 27 °C (issue #1184)
 
@@ -556,11 +629,78 @@ done
 ```
 
 All four requests passed `klt sim --backend batch --dry-run` with one corner
-apiece. Live replay is pending on a host with the `batch-runner-submit`
-profile. Compare each envelope's sampled lockout, OUT and VDD_DRV, both peak
+apiece. Compare each envelope's sampled lockout, OUT and VDD_DRV, both peak
 currents and all four crossing results against the table. A missing crossing
 requires a measurement diagnostic from a completed transient. An upload or
 worker failure leaves the measurement unknown.
+
+The pinned tools go in a throwaway environment, never the host `klt`:
+
+```bash
+uv venv .venv --python 3.13 &&
+  uv pip install --python .venv/bin/python "klayout==0.30.13" \
+    "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71"
+PATH="$PWD/.venv/bin:$PATH" klt --version   # 0.10.1.dev157+g08a0865f98be
+```
+
+**Live replay (2026-12-24).** The low-line extracted batch run and three local
+runs were made from host `loom-crew-4` with the tools named above (built from a local clone of the same commit). The
+GDS hashed to `15fa5b64…` and the regenerated extraction to `ef036a66…`, so
+each probe reads the netlist the December report simulated. Client `klt
+0.10.1.dev157+g08a0865f98be`, `ngspice-47`, PDK `gf180mcuD` at `open_pdks
+f6eeac7…` and `sm141064.ngspice` `sha256:f6f4a96e…`. The batch job ran on
+fleet runner `0.10.0` (`runner_compatibility: "match"`,
+`models_lib_comparison: "match"`, closure verified by the worker). The
+envelopes are committed unmodified under
+`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/` as
+`20261224-6a04c623-klt-sim-lockout-replay-<leg>-<point>.json`. The three
+`-local` files are single-unit runs of the same requests with
+`--backend local` on the host `ngspice`, made after the fleet refused their
+launches.
+
+**Batch replay of the other three legs (2026-12-25).** The schematic low-line
+leg and both controls ran on the fleet from host `loom-crew-3`, with the same
+pinned client, a regenerated extraction that again hashed to `ef036a66…`, and
+`--backend batch --wait-for-capacity 600`. Each is committed unmodified as
+`20261225-c1ccc4af-klt-sim-lockout-replay-<leg>-<point>.json`. Each reports
+fleet runner `0.10.0`, netlist closure verified by the worker, matching model
+library and PDK stamp, and `ngspice-47`. All nine measurements in each are
+equal to the corresponding `-local` value. The worker's `ngspice` banner and
+binary digest differ from the local host's. Each envelope also carries the
+`batch_ngspice_init_unverified` warning: the worker does not confirm that
+`ngspice` applied the requested precision settings. The `-local` files stay as
+evidence.
+
+| Logic / drive (V) | DUT | Run | Lockout (V) | OUT (V) | VDD_DRV (V) | Peak source / sink (A) | Rise | Fall | tPDLH | tPDHL |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2.97 / 4.50 | Schematic | batch `klt-sim-31f4e3301e8f` | 0.0456 | 4.5000 | 4.5000 | 0.6963 / 0.6622 | 6.755 | 6.182 | 5.763 | 5.434 |
+| 2.97 / 4.50 | Extracted | batch `klt-sim-5e50fe3b12f8` | 4.3916 | 0.2789 | 4.5000 | 0.4138 / 0.4772 | Absent | Absent | Absent | Absent |
+| 3.30 / 5.00 | Schematic | batch `klt-sim-c3732de3185f` | -0.0000014 | 5.0000 | 5.0000 | 0.8530 / 0.7751 | 6.180 | 5.826 | 5.277 | 5.072 |
+| 3.30 / 5.00 | Extracted | batch `klt-sim-ce2ed58e9fb2` | -0.0000022 | 5.0000 | 5.0000 | 0.8469 / 0.7714 | 6.192 | 5.875 | 16.850 | 12.946 |
+
+**The December discrepancy reproduces, and the extracted clamp is asserted.**
+At low line the extracted OUT is `0.27892731316 V`, the source peak
+`0.41382406206 A` and the sink peak `0.47720428583 A`. Each equals the
+December report's value digit for digit. Lockout is `4.3915916188 V` at 200 ns
+with VDD_DRV at `4.5 V`, so the UVLO clamp, not the output stage, holds OUT
+low. The schematic leg at the same point reads lockout `0.0456 V` and OUT
+`4.4999995929 V`; its four crossings and both peaks also equal the December
+values digit for digit. All four extracted crossings are absent from a
+transient that completed (ngspice exit 0, 43 s); each reports
+`out of interval`, "the analysis completed but the target was never reached
+inside the analysis window". The same corner logs `dc_homotopy_recovery`: the
+operating point was recovered through dynamic gmin stepping.
+
+**The controls confirm the probe.** At the passing control point the
+schematic gate reads `-1.3542314993e-06 V` and the extracted hub
+`-2.2308897363e-06 V`, with OUT at the drive rail on both legs. Every
+crossing, peak and OUT value equals the December control row digit for digit.
+The clamp probe therefore reads low when the clamp is released, on the
+schematic gate and on the extracted hub alike.
+
+All four legs now have batch evidence. This replay attributes the December
+`0.2789 V` on that extraction; it does not grade the current layout, whose
+item-7 leg reads 4.5000 V here.
 
 #### Sink-current attribution (issue #557, 2026-12-04)
 
@@ -770,10 +910,10 @@ directory renders items 1, 2, 9 and 10 `unmet`. CI's checkout has one.
 asks for. These are the disclosures the checklist texts make the claimant's
 responsibility for the two layout legs:
 
-- **Item 3 (DRC, `20261222-034154-7c35df1.drc.json`, klt
+- **Item 3 (DRC, `20261222-030153-814ebc0.drc.json`, klt
   `0.7.1.dev2599+geaf26f00df36`, klayout module 0.30.14, unreleased deck
   `0eb6df1b…`, 34 layers)** — `status: clean`, 0 violations **within the
-  deck's own scope** (run on the #1206 GDS with the same deck and klt as the
+  deck's own scope** (run on the #1205 GDS with the same deck and klt as the
   #362 report `20261024-090822-de97a29` and the #1204 report
   `20261222-000218-03bf5bb`, which it supersedes; the earlier
   18-layer-deck `clean` report
@@ -803,19 +943,16 @@ responsibility for the two layout legs:
     runset's MiM plate derivation, and 8 as die-level density rules that do
     not apply to a bare block. Only `DV.1` of the real ones is in the curated
     deck's `unmodeled_rules`; the others it neither checks nor lists. Issue
-    #1204 has since fixed `DV.1` and `DF.18` (the record on the #1204 GDS,
-    `layout/drc/reports/gate_driver_core/20261222-000141-03bf5bb.drc-both.json`,
-    had 1,821 markers in the other 15 ids) and issue #1206 `DF.9` and `DBU`
-    (every tap pad was 0.42 µm square, under the 0.2025 µm² minimum COMP area,
-    and the stream sat at a 0.0005 µm database unit): the record on the current
-    GDS, `layout/drc/reports/gate_driver_core/20261222-034143-7c35df1.drc-both.json`
-    (curated half `clean`), has 1,417 markers in the other 13 ids with no new
+    #1204 has since fixed `DV.1` and `DF.18`, and #1205 the four resistor
+    ids and `DBU`: the record on the current GDS,
+    `layout/drc/reports/gate_driver_core/20261222-030103-814ebc0.drc-both.json`
+    (curated half `clean`), has 415 markers in the other 10 ids with no new
     id. The manifest's item 3 citation and its grade are unchanged, and the
-    remaining fix is tracked in #1205. Read a `met` on item 3 as
+    remaining fix is tracked in #1206. Read a `met` on item 3 as
     "clean under the curated deck" and nothing more.
-- **Item 4 (LVS, `20261222-034209-7c35df1.lvs.json`, same klt/deck as item
-  3, klayout module 0.30.14)** — `status: match`, 2044/2044 devices, 295/295 nets, 25/25 pins,
-  and:
+- **Item 4 (LVS, `20261222-030221-814ebc0.lvs.json`, klt
+  `0.9.2.dev1029+g76f47afa48f1`, deck `c3f2cce4…`, klayout module 0.30.14)** —
+  `status: match`, 2315/2315 devices, 566/566 nets, 25/25 pins, and:
   - three **warning-only** findings (two `device.geometry_not_compared`
     notes for the capacitor and resistor classes, whose geometry parameters
     KLayout compares as secondary, and one topology note: "device class has no
@@ -830,11 +967,16 @@ responsibility for the two layout legs:
     does not apply — a supply-islands claim is item 11's subject (#238),
     not this verdict's.
 - Both layout legs pin the same committed GDS:
-  `sha256:716bee57…` = `layout/gate_driver_core.gds` (regenerated by issue
-  #362, #1204 and #1206, all under klt `0.7.1.dev2599+geaf26f00df36`; #1204
-  moved the Dualgate marker and the P+ guard ring, and #1206 enlarged the 403
-  tap pads and wrote the stream at a 0.001 µm database unit).
-- **Item 11 (power delivery, structural, `20261222-034322-7c35df1.erc.json`,
+  `sha256:6f68d08e…` = `layout/gate_driver_core.gds` (regenerated by issue
+  #362 and #1204 under klt `0.7.1.dev2599+geaf26f00df36`, and by #1205 under
+  klt `0.10.11.dev116+g72919b52fe22` for the resistor fix; against the #1204
+  stream the device cells are geometrically identical and the interconnect
+  differs only in the resistor column and its escape lanes -- see
+  `layout/README.md`, "Regenerating"). The item-4 report is made under the
+  same 0.9.2 build as the #1204 extraction record, because `klt lvs` under
+  the GDS's own 0.10.11 build pairs device classes case-sensitively and
+  cannot reach `match` on any layout (`layout/README.md`, "Regenerating").
+- **Item 11 (power delivery, structural, `20261222-030538-814ebc0.erc.json`,
   klt 0.9.2.dev1029+g76f47afa48f1)** — the one **compound** citation in the
   manifest (a list, because no single artifact proves this item): the `erc`
   envelope plus the item-4 LVS report above as the supply-continuity half.

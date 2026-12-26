@@ -21,7 +21,7 @@ evidence set: raising the live falling floor by 10 mV moved 15 of 15 corner
 rows and 19 of 75 pair rows, from the same committed envelope.
 
 The checks read output, not source shape (the operator's ruling, #796), the
-way ``test_gen_requests.py`` reads what a generator binds: the shared limits
+way ``test_gen_requests_uvlo.py`` reads what a generator binds: the shared limits
 are changed in memory and the tabulator re-loaded on top of them, and the
 recorded windows are edited in a sandbox copy of the reference envelopes to
 read the placement back. The first class pins today's bytes -- the README's
@@ -92,22 +92,22 @@ def _trip(report, name):
 
 
 @contextlib.contextmanager
-def _edited_reference(module, edit):
+def _edited_reference(module, edit, *, include_campaign=True):
     """The tabulator's reference envelopes, with ``edit`` applied to the trip one.
 
-    Both pinned reports are copied into a temporary directory under the names
-    the tabulator pins, the trip copy mutated by ``edit``, and the
-    tabulator's ``ENVELOPES`` pointed there for the duration.
+    The tabulator's ``ENVELOPES`` points to a temporary directory holding
+    a private copy of the trip report mutated by ``edit``. When included,
+    the campaign is a link to the committed file.
     """
     with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
         module, "ENVELOPES", pathlib.Path(tmp)
     ):
-        for stem in ("trip", "mc"):
-            name = f"{module.REFERENCE}{stem}.json"
-            report = json.loads((ENVELOPES / name).read_text())
-            if stem == "trip":
-                edit(report)
-            (pathlib.Path(tmp) / name).write_text(json.dumps(report))
+        trip, campaign = (f"{module.REFERENCE}{stem}.json" for stem in ("trip", "mc"))
+        report = json.loads((ENVELOPES / trip).read_text())
+        edit(report)
+        (pathlib.Path(tmp) / trip).write_text(json.dumps(report))
+        if include_campaign:
+            (pathlib.Path(tmp) / campaign).symlink_to(ENVELOPES / campaign)
         yield
 
 
@@ -221,17 +221,17 @@ class IncompleteWindowsAreRefused(unittest.TestCase):
     )
 
     def test_a_trip_without_finite_min_and_max_stops_the_replay(self) -> None:
-        """Each incomplete window is refused before any table is produced.
-
-        One sandbox edit per subtest on the rising trip. A placement graded
-        against a window the evidence never recorded -- half a pair, NaN, a
-        string -- must not reach a sizing factor.
-        """
+        """Each incomplete window raises the window error before opening the campaign."""
         module = _load_tabulator()
         for label, edit in self.EDITS:
-            with self.subTest(edit=label), _edited_reference(module, edit):
-                with self.assertRaises(ValueError):
-                    module.budget(PROBE)
+            with (
+                self.subTest(edit=label),
+                _edited_reference(module, edit, include_campaign=False),
+                self.assertRaisesRegex(
+                    ValueError, f"{RISING}: expected finite min/max limits"
+                ),
+            ):
+                module.budget(PROBE)
 
 
 if __name__ == "__main__":

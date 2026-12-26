@@ -3,12 +3,12 @@
 import argparse
 import csv
 import hashlib
-import json
 import math
 import sys
 from collections import defaultdict
 
 from gen_startup_requests import HERE, mismatch_probes
+from harness.klt_report import read_report
 from harness.klt_uvlo import FALLING_TRIP_NAME, RISING_TRIP_NAME
 
 ENVELOPES = HERE.parent / "envelopes"
@@ -26,8 +26,7 @@ CENTRED = 0.098  # DR-0025 equivalent trip sigma in V
 
 
 def read(path):
-    with open(path) as f:
-        report = json.load(f)
+    report = read_report(path)
     if report["environment"]["models_lib_sha256"] != MODEL_HASH:
         raise ValueError(f"{path}: model differs from the fets_mm coefficient source")
     return report
@@ -75,13 +74,12 @@ def budget(path):
     ):
         raise ValueError("probe envelope and generated deck differ")
     nominal = read(ENVELOPES / (REFERENCE + "trip.json"))
-    campaign = read(ENVELOPES / (REFERENCE + "mc.json"))
     windows = trip_windows(nominal)
     mc = {
         m["name"]: {
             row["corner_id"]: row["stddev"] for row in m["monte_carlo"]["by_corner"]
         }
-        for m in campaign["measurements"]
+        for m in read(ENVELOPES / (REFERENCE + "mc.json"))["measurements"]
         if m["name"] in TRIPS
     }
     points = defaultdict(dict)

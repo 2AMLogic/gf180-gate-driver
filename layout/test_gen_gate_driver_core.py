@@ -74,7 +74,6 @@ import hashlib
 import json
 import os
 import re
-import struct
 import sys
 import tempfile
 import unittest
@@ -114,13 +113,13 @@ from gen_gate_driver_core import (  # noqa: E402  (path set above)
     Interconnect,
     Passive,
     Resistor,
+    RES_SHEET_RHO_OHM_SQ,
+    RES_WIDTH_UM,
     _device_from_tokens,
     _generator_dep_modules,
     _resistor_from_tokens,
-    gds_dbu_um,
     native_tap_pads,
     parse_netlist_full,
-    rescale_gds_dbu,
     resistor_array_params,
     resistor_ohms,
 )
@@ -130,18 +129,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lvs
 from make_reference import mim_capacitance_f  # noqa: E402  (path set above)
 
 # gf180mcu DRM thresholds the curated klt deck does not check, read from the
-# PDK's own runset (dualgate.rb / comp.rb / geom.rb); MediumVoltageWellRuleTest
-# pins the drawn markers against them (#1204), TapPadAreaTest and StreamDbuTest
-# the tap pads and the stream's database unit (#1206).
+# PDK's own runset (dualgate.rb / comp.rb); MediumVoltageWellRuleTest pins
+# the drawn markers against them (#1204).
 DV1_DUALGATE_ENCLOSURE_UM = 0.5  # DRM 7.6: min. Dualgate enclose DNWELL
 DV3_DUALGATE_TO_COMP_UM = 0.24  # DRM 7.6: min. Dualgate space to COMP outside Dualgate
 DF18_DNWELL_TO_PCOMP_UM = 2.5  # DRM 7.5: min. DNWELL space to PCOMP outside Nwell and DNWELL
 DF9_MIN_COMP_AREA_UM2 = 0.2025  # DRM 7.5: min. COMP area
-STREAM_DBU_UM = 0.001  # geom.rb: the design database unit must be 0.001 um
-
-# UNITS records as KLayout writes them: (user units per dbu, metres per dbu).
-_UNITS_0005 = bytes.fromhex("3e20c49ba5e353f839225c17d04dad2a")
-_UNITS_001 = bytes.fromhex("3e4189374bc6a7f03944b82fa09b5a54")
+PRES1_MIN_WIDTH_UM = 0.8  # DRM 10.1: min. P+ poly resistor width (the PDK runset's PRES.1)
 
 
 def _device_line(params: str) -> list[str]:
@@ -423,11 +417,27 @@ class ResistorDeviceTest(unittest.TestCase):
             self.assertAlmostEqual(resistor_ohms(num, length_um), value_ohm, delta=value_ohm * 1e-9)
 
     def test_resistor_array_params_folds_a_large_value_into_multiple_rows(self):
-        # Rfb=16 Mohm would be a single ~19.2mm strip undrawn -- must fold.
+        # Rfb=16 Mohm would be a single ~38.4mm strip undrawn -- must fold.
         num, rows, length_um = resistor_array_params(16_000_000.0)
         self.assertGreater(num, 1)
         self.assertGreater(rows, 1)
         self.assertLessEqual(length_um, 80.0 + 1e-9)
+
+    def test_unit_width_meets_pres1_and_keeps_every_unit_length_whole(self):
+        """``RES_WIDTH_UM`` is this repository's own choice (#1205).
+
+        PRES.1 (DRM 10.1) wants a P+ poly resistor at least 0.8 um wide, and
+        ``R * W / 350`` has to be a whole number of um for every committed
+        value so :func:`resistor_array_params` takes its integer-divisor path:
+        that is what gives one chain the same, round-number unit length, and
+        its comment records the real LVS mismatch the other path produced.
+        """
+        self.assertGreaterEqual(RES_WIDTH_UM, PRES1_MIN_WIDTH_UM)
+        for value_ohm in (800000.0, 880000.0, 200000.0, 16000000.0):
+            total_um = value_ohm * RES_WIDTH_UM / RES_SHEET_RHO_OHM_SQ
+            self.assertAlmostEqual(total_um, round(total_um), delta=1e-6)
+            _num, _rows, length_um = resistor_array_params(value_ohm)
+            self.assertAlmostEqual(length_um, round(length_um), delta=1e-9)
 
     def test_zero_or_negative_value_raises(self):
         with self.assertRaises(GenError):
@@ -1159,177 +1169,6 @@ class NativeTapPadAreaTest(unittest.TestCase):
                 native_tap_pads(report)
 
 
-def _gds_record(rectype, datatype, body=b""):
-    return len(body).__class__(4 + len(body)).to_bytes(2, "big") + bytes((rectype, datatype)) + body
-
-
-def _gds_stream(units=_UNITS_0005, square=840, extra_records=()):
-    """A one-cell GDS stream: one 0.42 um COMP square, one SREF, one label.
-
-    Every coordinate is written in the stream's 0.0005 um units: ``square`` is
-    the square's side, the SREF offset is (0.05, 0.10) um and the label sits at
-    (0.84, 0.84) um. ``extra_records`` are appended inside the cell.
-    """
-    xy = lambda *points: b"".join(x.to_bytes(4, "big", signed=True) for pt in points for x in pt)  # noqa: E731
-    return b"".join(
-        [
-            _gds_record(0x00, 0x02, (600).to_bytes(2, "big")),  # HEADER
-            _gds_record(0x01, 0x02, bytes(12)),  # BGNLIB
-            _gds_record(0x02, 0x06, b"LIB\0"),  # LIBNAME
-            _gds_record(0x03, 0x05, units),  # UNITS
-            _gds_record(0x05, 0x02, bytes(12)),  # BGNSTR
-            _gds_record(0x06, 0x06, b"TOP\0"),  # STRNAME
-            _gds_record(0x08, 0x00),  # BOUNDARY
-            _gds_record(0x0D, 0x02, (22).to_bytes(2, "big")),  # LAYER
-            _gds_record(0x0E, 0x02, (0).to_bytes(2, "big")),  # DATATYPE
-            _gds_record(0x10, 0x03, xy((0, 0), (square, 0), (square, square), (0, square), (0, 0))),
-            _gds_record(0x11, 0x00),  # ENDEL
-            _gds_record(0x0A, 0x00),  # SREF
-            _gds_record(0x12, 0x06, b"SUB\0"),  # SNAME
-            _gds_record(0x10, 0x03, xy((100, 200))),
-            _gds_record(0x11, 0x00),  # ENDEL
-            _gds_record(0x0C, 0x00),  # TEXT
-            _gds_record(0x16, 0x02, (0).to_bytes(2, "big")),  # TEXTTYPE
-            _gds_record(0x19, 0x06, b"GND\0"),  # STRING
-            _gds_record(0x10, 0x03, xy((1680, 1680))),
-            _gds_record(0x11, 0x00),  # ENDEL
-            *extra_records,
-            _gds_record(0x07, 0x00),  # ENDSTR
-            _gds_record(0x04, 0x00),  # ENDLIB
-        ]
-    )
-
-
-def _gds_records(data):
-    """``(rectype, datatype, body)`` for every record in a GDS stream."""
-    out, pos = [], 0
-    while pos + 4 <= len(data):
-        length, rectype, datatype = struct.unpack(">HBB", data[pos : pos + 4])
-        out.append((rectype, datatype, data[pos + 4 : pos + length]))
-        pos += length
-    return out
-
-
-def _gds_xy(data):
-    """Every coordinate pair of every XY record, in database units."""
-    pairs = []
-    for rectype, _, body in _gds_records(data):
-        if rectype == 0x10:
-            values = struct.unpack(">%di" % (len(body) // 4), body)
-            pairs.extend(zip(values[::2], values[1::2], strict=True))
-    return pairs
-
-
-class StreamDbuTest(unittest.TestCase):
-    """The composed stream is written at the database unit the PDK runset demands (#1206).
-
-    The PDK's own runset emits one ``DBU`` marker when the design database unit
-    is not exactly 0.001 um (``geom.rb``). The generator's pinned klt composes
-    at the tech LEF's 0.0005 um, so :func:`rescale_gds_dbu` rewrites the
-    composed stream by exact integer rescale of every coordinate; it refuses
-    anything that would not be lossless.
-    """
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()  # noqa: PLR1731 (cleaned in tearDown)
-        self.src = os.path.join(self.tmp.name, "in.gds")
-        self.dst = os.path.join(self.tmp.name, "out.gds")
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def _write(self, data):
-        with open(self.src, "wb") as handle:
-            handle.write(data)
-
-    def test_generator_writes_the_stream_at_the_runset_unit(self):
-        self.assertEqual(gen_gate_driver_core.STREAM_DBU_UM, STREAM_DBU_UM)
-
-    def test_gds_dbu_um_reads_the_units_record(self):
-        self._write(_gds_stream())
-        self.assertAlmostEqual(gds_dbu_um(self.src), 0.0005, places=12)
-        self._write(_gds_stream(units=_UNITS_001))
-        self.assertAlmostEqual(gds_dbu_um(self.src), 0.001, places=12)
-
-    def test_gds_dbu_um_refuses_a_stream_without_units(self):
-        self._write(b"".join(r for r in [_gds_record(0x00, 0x02, bytes(2))]))
-        with self.assertRaises(GenError):
-            gds_dbu_um(self.src)
-
-    def test_rescale_rewrites_units_and_every_coordinate_exactly(self):
-        self._write(_gds_stream())
-        factor = rescale_gds_dbu(self.src, self.dst, to_dbu_um=STREAM_DBU_UM)
-        self.assertEqual(factor, 2)
-        with open(self.dst, "rb") as handle:
-            out = handle.read()
-        self.assertEqual(
-            [(t, b) for t, _, b in _gds_records(out) if t == 0x03], [(0x03, _UNITS_001)]
-        )
-        self.assertEqual(
-            _gds_xy(out), [(0, 0), (420, 0), (420, 420), (0, 420), (0, 0), (50, 100), (840, 840)]
-        )
-        self.assertAlmostEqual(gds_dbu_um(self.dst), STREAM_DBU_UM, places=12)
-        # no record was added, dropped or resized: only UNITS and XY bodies moved
-        self.assertEqual(len(out), len(_gds_stream()))
-        self.assertEqual(
-            [(t, d) for t, d, _ in _gds_records(out)], [(t, d) for t, d, _ in _gds_records(_gds_stream())]
-        )
-
-    def test_rescale_is_lossless_in_micrometres(self):
-        self._write(_gds_stream())
-        rescale_gds_dbu(self.src, self.dst, to_dbu_um=STREAM_DBU_UM)
-        with open(self.dst, "rb") as handle:
-            out = handle.read()
-        before = [(x * 0.0005, y * 0.0005) for x, y in _gds_xy(_gds_stream())]
-        after = [(x * 0.001, y * 0.001) for x, y in _gds_xy(out)]
-        self.assertEqual(before, after)
-
-    def test_rescale_refuses_a_coordinate_not_representable_at_the_target(self):
-        self._write(_gds_stream(square=841))
-        with self.assertRaisesRegex(GenError, "841"):
-            rescale_gds_dbu(self.src, self.dst, to_dbu_um=STREAM_DBU_UM)
-        self.assertFalse(os.path.exists(self.dst))
-
-    def test_rescale_refuses_a_target_that_is_not_an_integer_multiple(self):
-        self._write(_gds_stream())
-        for target in (0.00075, 0.0012, 0.00025):
-            with self.subTest(target=target), self.assertRaises(GenError):
-                rescale_gds_dbu(self.src, self.dst, to_dbu_um=target)
-
-    def test_rescale_at_the_target_dbu_copies_the_stream_unchanged(self):
-        self._write(_gds_stream(units=_UNITS_001, square=420))
-        factor = rescale_gds_dbu(self.src, self.dst, to_dbu_um=STREAM_DBU_UM)
-        self.assertEqual(factor, 1)
-        with open(self.dst, "rb") as handle:
-            self.assertEqual(handle.read(), _gds_stream(units=_UNITS_001, square=420))
-
-    def test_rescale_refuses_a_record_it_cannot_scale(self):
-        """An unknown record type may carry a scaled integer; never pass it through."""
-        self._write(_gds_stream(extra_records=[_gds_record(0x3F, 0x02, bytes(2))]))
-        with self.assertRaisesRegex(GenError, "0x3f"):
-            rescale_gds_dbu(self.src, self.dst, to_dbu_um=STREAM_DBU_UM)
-
-    def test_rescale_refuses_a_truncated_stream(self):
-        self._write(_gds_stream()[:-4])
-        with self.assertRaises(GenError):
-            rescale_gds_dbu(self.src, self.dst, to_dbu_um=STREAM_DBU_UM)
-
-    def test_rescale_scales_a_path_width_with_its_coordinates(self):
-        path = [
-            _gds_record(0x09, 0x00),  # PATH
-            _gds_record(0x0D, 0x02, (34).to_bytes(2, "big")),
-            _gds_record(0x0E, 0x02, (0).to_bytes(2, "big")),
-            _gds_record(0x0F, 0x02, (84).to_bytes(4, "big", signed=True)),  # WIDTH, 0.042 um
-            _gds_record(0x10, 0x03, b"".join(v.to_bytes(4, "big") for v in (0, 0, 840, 840))),
-            _gds_record(0x11, 0x00),
-        ]
-        self._write(_gds_stream(extra_records=path))
-        rescale_gds_dbu(self.src, self.dst, to_dbu_um=STREAM_DBU_UM)
-        with open(self.dst, "rb") as handle:
-            widths = [b for t, _, b in _gds_records(handle.read()) if t == 0x0F]
-        self.assertEqual(widths, [(42).to_bytes(4, "big", signed=True)])
-
-
 class NativeTapRoutingTest(unittest.TestCase):
     """The cell's own body-tap pads are never crossed or left too close (#362)."""
 
@@ -1372,6 +1211,81 @@ class NativeTapRoutingTest(unittest.TestCase):
         Interconnect._via_stack(obj, 5.0, 10.0)
         Interconnect._via_stack(obj, 5.0, 20.0)
         self.assertEqual(len(obj.shapes), 4)  # two landings + two vias, no bridge
+
+    #: ``klt components`` over one real ``mos_array`` cell's Metal1 (34/0):
+    #: the two S/D straps, the gate pad and one corner tap pad.
+    COMPONENTS = {
+        "components": [
+            {
+                "bbox_um": {"left": 0.0, "bottom": 0.0, "right": 18.34, "top": 10.82},
+                "conductors": [{"name": "m1", "shape_count": 17}],
+            },
+            {
+                "bbox_um": {"left": 8.96, "bottom": 12.04, "right": 9.38, "top": 12.46},
+                "conductors": [{"name": "m1", "shape_count": 1}],
+            },
+            {
+                "bbox_um": {"left": -0.86, "bottom": -1.07, "right": -0.44, "top": -0.65},
+                "conductors": [{"name": "m1", "shape_count": 1}],
+            },
+            {
+                "bbox_um": {"left": -0.86, "bottom": -1.07, "right": -0.44, "top": -0.65},
+                "conductors": [{"name": "comp", "shape_count": 1}],
+            },
+        ]
+    }
+    TAP_PAD = (-0.86, -1.07, -0.44, -0.65)
+
+    def _native_tap_pads(self, ports):
+        report = {"gds_path": "cell.gds", "ports": ports}
+        with mock.patch(
+            "gen_gate_driver_core.klt_report.run_klt_json", return_value=self.COMPONENTS
+        ) as run:
+            pads = native_tap_pads(report)
+        run.assert_called_once()
+        return pads
+
+    def test_unported_metal1_components_are_the_tap_pads(self):
+        """Older klt reports only S/D/G: a component carrying none is a tap."""
+        ports = [
+            {"name": "U0_S", "x_um": 0.21, "y_um": 0.21},
+            {"name": "U0_D", "x_um": 18.13, "y_um": 11.43},
+            {"name": "U0_G", "x_um": 9.17, "y_um": 12.25},
+        ]
+        self.assertEqual(self._native_tap_pads(ports), [self.TAP_PAD])
+
+    def test_reported_tap_pad_ports_do_not_hide_the_tap_pads(self):
+        """klt >= 0.9 reports each corner pad as a ``TAP_PAD<k>`` port
+        (klayout-tools #4143). Treating every reported port as a signal port
+        returned no pads at all, so the straps were dropped and the gate and
+        S/D routes ran straight over the cells' own body taps (#1205)."""
+        ports = [
+            {"name": "U0_S", "x_um": 0.21, "y_um": 0.21},
+            {"name": "U0_G", "x_um": 9.17, "y_um": 12.25},
+            {"name": "TAP_PAD0", "net": None, "x_um": -0.65, "y_um": -0.86, "width_um": 0.42},
+        ]
+        self.assertEqual(self._native_tap_pads(ports), [self.TAP_PAD])
+
+    def test_ported_tap_pad_with_no_comp_under_it_is_refused(self):
+        """The ``TAP_PAD<k>`` path goes through the same COMP check (#1206)."""
+        response = {"components": self.COMPONENTS["components"][:-1]}
+        ports = [
+            {"name": "U0_S", "x_um": 0.21, "y_um": 0.21},
+            {"name": "U0_D", "x_um": 18.13, "y_um": 10.61},
+            {"name": "U0_G", "x_um": 9.17, "y_um": 12.25},
+            {"name": "TAP_PAD0", "net": None, "x_um": -0.65, "y_um": -0.86, "width_um": 0.42},
+        ]
+        report = {"gds_path": "cell.gds", "ports": ports}
+        with mock.patch(
+            "gen_gate_driver_core.klt_report.run_klt_json", return_value=response
+        ):
+            with self.assertRaisesRegex(GenError, "10166"):
+                native_tap_pads(report)
+
+    def test_no_gds_path_needs_no_components_run(self):
+        with mock.patch("gen_gate_driver_core.klt_report.run_klt_json") as run:
+            self.assertEqual(native_tap_pads({"ports": []}), [])
+        run.assert_not_called()
 
 
 class MimReferenceCapacitanceTest(unittest.TestCase):

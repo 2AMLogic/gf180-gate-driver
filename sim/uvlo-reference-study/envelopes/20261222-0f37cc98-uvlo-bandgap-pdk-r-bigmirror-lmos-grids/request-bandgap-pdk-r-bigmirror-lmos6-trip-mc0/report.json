@@ -1,0 +1,4572 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/uvlo-reference-study/klt/body-bandgap-pdk-r-bigmirror-lmos6-trip.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 60,
+  "passed": 60,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 60,
+    "sim__corner__passed_count": 60,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "04d4d7b5e66a60d2ee8c32b2edc5819c2581957e45f63b6bae3d7634b009c342",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/uvlo-reference-study/klt/body-bandgap-pdk-r-bigmirror-lmos6-trip.spice",
+        "scope": "repo",
+        "sha256": "04d4d7b5e66a60d2ee8c32b2edc5819c2581957e45f63b6bae3d7634b009c342"
+      },
+      {
+        "path": "sim/uvlo-reference-study/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "path": "sim/uvlo-reference-study/uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice",
+        "scope": "repo",
+        "sha256": "4f3d259576c9bca7faa4e6c31f5800e3c7a2e715593ac99dd1e06d2a3f516bd1"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:ee13648805ccf041058735b3599efac9782c38c55f501373d4e6c03e7457ac54",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-b755b09624dc",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 16,
+      "client_submitted_at": "2026-12-22T12:50:10.498894Z",
+      "client_launched_at": "2026-12-22T12:51:55.216806Z",
+      "client_status_terminal_at": "2026-12-22T12:52:28.839015Z",
+      "client_collected_at": "2026-12-22T12:52:29.674112Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 67.03,
+        "attempts": 2
+      },
+      "runner_netlist_closure": [
+        {
+          "sha256": "53c2d33395692a16e7dada1f000b9c390f2ae42acec587709c2433a3d372e742"
+        },
+        {
+          "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+        },
+        {
+          "sha256": "4f3d259576c9bca7faa4e6c31f5800e3c7a2e715593ac99dd1e06d2a3f516bd1"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.11.dev254+gbac42b3ebdb9",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "options.ngspice_init"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "gf180mcuD",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set measureprec=10",
+            "set numdgt=10"
+          ],
+          "sha256": "sha256:7ee7416614313d927389a6ebb6273b8b1d15c79f1720238dd674fe2894c27eae"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 60,
+        "job_unit_count": 60,
+        "per_unit_timeout_s": 3000,
+        "overhead_s": 120.0,
+        "job_bound_s": 180120.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": true,
+        "check": "warn",
+        "max_units_per_job": 1,
+        "recommended_hosts": 60,
+        "warning": "batch job bound 180120s (options.timeout_s 3000s x 60 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and every unit is reported batch_job_timeout. Set request.remote.hosts to at least 60 to run one job per shard of at most 1 units, each within the ceiling",
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "monte_carlo": {
+      "n": 4,
+      "seed": 20261122,
+      "vary": "mismatch",
+      "seed_scope": "point",
+      "mismatch_scale": 0.0,
+      "mismatch_param": "sw_stat_mismatch",
+      "family_mismatch": [
+        {
+          "family": "resistor",
+          "active": false,
+          "note": "The poly-resistor subcircuits' per-instance mismatch hook (mis_r, scaling body resistance via `(1 + mis_r * <switch>)`) defaults to a hardcoded 0, and the accompanying Pelgrom-style sigma formula ships commented out in the vendored deck -- resistor mismatch is structurally disabled regardless of sw_stat_mismatch. A run with mismatch enabled samples no resistor variation. See issue #355."
+        },
+        {
+          "family": "capacitor",
+          "active": false,
+          "note": "The MIM-capacitor subcircuits (cap_mim_*) reference only the global sw_stat_global terms (one draw per run shared by every instance); sw_stat_mismatch is not referenced inside them, so no per-instance capacitor mismatch is sampled. See issue #2898."
+        },
+        {
+          "family": "mosfet",
+          "active": true,
+          "note": "MOS per-instance mismatch (the fets_mm include) is gated by the model-level sw_stat_mismatch switch and scales the per-device delvto/mulu0 terms -- active whenever that switch is set (see docs/cli/sim.md's 'Known-good mismatch mechanisms')."
+        },
+        {
+          "family": "bipolar",
+          "active": true,
+          "note": "BJT per-instance mismatch (the bjt_mc include) is gated by the same sw_stat_mismatch switch as MOS -- active whenever that switch is set (see docs/cli/sim.md's 'Known-good mismatch mechanisms')."
+        }
+      ],
+      "family_mismatch_scan": {
+        "scanned": [
+          "sim/uvlo-reference-study/klt/body-bandgap-pdk-r-bigmirror-lmos6-trip.spice",
+          "sim/uvlo-reference-study/klt/design.ngspice",
+          "sim/uvlo-reference-study/uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"
+        ],
+        "not_scanned": []
+      }
+    },
+    "resume": {
+      "resumed_corners": 0,
+      "checkpoint_path": {
+        "path": "sim/uvlo-reference-study/envelopes/20261222-0f37cc98-uvlo-bandgap-pdk-r-bigmirror-lmos-grids/request-bandgap-pdk-r-bigmirror-lmos6-trip-mc0/checkpoint.json",
+        "scope": "repo"
+      },
+      "checkpoint_retained": false
+    }
+  },
+  "coverage": {
+    "corners_simulated": 60,
+    "measurements_declared": 3,
+    "measurements_with_limits": 2,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"tt/novdd/-40C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[0,\"tt/novdd/-40C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[0,\"tt/novdd/-40C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[0,\"tt/novdd/-40C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[1,\"tt/novdd/-40C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[1,\"tt/novdd/-40C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[1,\"tt/novdd/-40C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[1,\"tt/novdd/-40C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[10,\"tt/novdd/125C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[10,\"tt/novdd/125C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[10,\"tt/novdd/125C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[10,\"tt/novdd/125C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[11,\"tt/novdd/125C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[11,\"tt/novdd/125C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[11,\"tt/novdd/125C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[11,\"tt/novdd/125C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[12,\"ff/novdd/-40C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[12,\"ff/novdd/-40C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[12,\"ff/novdd/-40C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[12,\"ff/novdd/-40C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[13,\"ff/novdd/-40C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[13,\"ff/novdd/-40C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[13,\"ff/novdd/-40C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[13,\"ff/novdd/-40C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[14,\"ff/novdd/-40C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[14,\"ff/novdd/-40C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[14,\"ff/novdd/-40C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[14,\"ff/novdd/-40C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[15,\"ff/novdd/-40C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[15,\"ff/novdd/-40C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[15,\"ff/novdd/-40C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[15,\"ff/novdd/-40C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[16,\"ff/novdd/27C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[16,\"ff/novdd/27C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[16,\"ff/novdd/27C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[16,\"ff/novdd/27C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[17,\"ff/novdd/27C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[17,\"ff/novdd/27C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[17,\"ff/novdd/27C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[17,\"ff/novdd/27C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[18,\"ff/novdd/27C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[18,\"ff/novdd/27C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[18,\"ff/novdd/27C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[18,\"ff/novdd/27C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[19,\"ff/novdd/27C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[19,\"ff/novdd/27C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[19,\"ff/novdd/27C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[19,\"ff/novdd/27C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[2,\"tt/novdd/-40C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[2,\"tt/novdd/-40C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[2,\"tt/novdd/-40C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[2,\"tt/novdd/-40C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[20,\"ff/novdd/125C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[20,\"ff/novdd/125C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[20,\"ff/novdd/125C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[20,\"ff/novdd/125C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[21,\"ff/novdd/125C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[21,\"ff/novdd/125C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[21,\"ff/novdd/125C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[21,\"ff/novdd/125C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[22,\"ff/novdd/125C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[22,\"ff/novdd/125C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[22,\"ff/novdd/125C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[22,\"ff/novdd/125C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[23,\"ff/novdd/125C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[23,\"ff/novdd/125C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[23,\"ff/novdd/125C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[23,\"ff/novdd/125C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[24,\"ss/novdd/-40C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[24,\"ss/novdd/-40C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[24,\"ss/novdd/-40C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[24,\"ss/novdd/-40C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[25,\"ss/novdd/-40C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[25,\"ss/novdd/-40C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[25,\"ss/novdd/-40C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[25,\"ss/novdd/-40C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[26,\"ss/novdd/-40C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[26,\"ss/novdd/-40C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[26,\"ss/novdd/-40C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[26,\"ss/novdd/-40C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[27,\"ss/novdd/-40C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[27,\"ss/novdd/-40C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[27,\"ss/novdd/-40C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[27,\"ss/novdd/-40C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[28,\"ss/novdd/27C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[28,\"ss/novdd/27C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[28,\"ss/novdd/27C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[28,\"ss/novdd/27C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[29,\"ss/novdd/27C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[29,\"ss/novdd/27C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[29,\"ss/novdd/27C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[29,\"ss/novdd/27C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[3,\"tt/novdd/-40C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[3,\"tt/novdd/-40C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[3,\"tt/novdd/-40C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[3,\"tt/novdd/-40C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[30,\"ss/novdd/27C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[30,\"ss/novdd/27C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[30,\"ss/novdd/27C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[30,\"ss/novdd/27C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[31,\"ss/novdd/27C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[31,\"ss/novdd/27C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[31,\"ss/novdd/27C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[31,\"ss/novdd/27C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[32,\"ss/novdd/125C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[32,\"ss/novdd/125C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[32,\"ss/novdd/125C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[32,\"ss/novdd/125C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[33,\"ss/novdd/125C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[33,\"ss/novdd/125C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[33,\"ss/novdd/125C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[33,\"ss/novdd/125C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[34,\"ss/novdd/125C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[34,\"ss/novdd/125C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[34,\"ss/novdd/125C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[34,\"ss/novdd/125C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[35,\"ss/novdd/125C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[35,\"ss/novdd/125C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[35,\"ss/novdd/125C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[35,\"ss/novdd/125C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[36,\"fs/novdd/-40C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[36,\"fs/novdd/-40C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[36,\"fs/novdd/-40C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[36,\"fs/novdd/-40C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[37,\"fs/novdd/-40C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[37,\"fs/novdd/-40C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[37,\"fs/novdd/-40C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[37,\"fs/novdd/-40C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[38,\"fs/novdd/-40C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[38,\"fs/novdd/-40C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[38,\"fs/novdd/-40C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[38,\"fs/novdd/-40C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[39,\"fs/novdd/-40C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[39,\"fs/novdd/-40C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[39,\"fs/novdd/-40C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[39,\"fs/novdd/-40C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[4,\"tt/novdd/27C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[4,\"tt/novdd/27C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[4,\"tt/novdd/27C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[4,\"tt/novdd/27C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[40,\"fs/novdd/27C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[40,\"fs/novdd/27C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[40,\"fs/novdd/27C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[40,\"fs/novdd/27C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[41,\"fs/novdd/27C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[41,\"fs/novdd/27C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[41,\"fs/novdd/27C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[41,\"fs/novdd/27C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[42,\"fs/novdd/27C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[42,\"fs/novdd/27C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[42,\"fs/novdd/27C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[42,\"fs/novdd/27C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[43,\"fs/novdd/27C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[43,\"fs/novdd/27C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[43,\"fs/novdd/27C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[43,\"fs/novdd/27C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[44,\"fs/novdd/125C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[44,\"fs/novdd/125C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[44,\"fs/novdd/125C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[44,\"fs/novdd/125C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[45,\"fs/novdd/125C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[45,\"fs/novdd/125C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[45,\"fs/novdd/125C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[45,\"fs/novdd/125C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[46,\"fs/novdd/125C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[46,\"fs/novdd/125C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[46,\"fs/novdd/125C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[46,\"fs/novdd/125C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[47,\"fs/novdd/125C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[47,\"fs/novdd/125C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[47,\"fs/novdd/125C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[47,\"fs/novdd/125C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[48,\"sf/novdd/-40C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[48,\"sf/novdd/-40C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[48,\"sf/novdd/-40C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[48,\"sf/novdd/-40C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[49,\"sf/novdd/-40C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[49,\"sf/novdd/-40C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[49,\"sf/novdd/-40C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[49,\"sf/novdd/-40C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[5,\"tt/novdd/27C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[5,\"tt/novdd/27C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[5,\"tt/novdd/27C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[5,\"tt/novdd/27C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[50,\"sf/novdd/-40C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[50,\"sf/novdd/-40C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[50,\"sf/novdd/-40C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[50,\"sf/novdd/-40C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[51,\"sf/novdd/-40C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[51,\"sf/novdd/-40C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[51,\"sf/novdd/-40C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[51,\"sf/novdd/-40C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[52,\"sf/novdd/27C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[52,\"sf/novdd/27C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[52,\"sf/novdd/27C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[52,\"sf/novdd/27C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[53,\"sf/novdd/27C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[53,\"sf/novdd/27C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[53,\"sf/novdd/27C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[53,\"sf/novdd/27C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[54,\"sf/novdd/27C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[54,\"sf/novdd/27C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[54,\"sf/novdd/27C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[54,\"sf/novdd/27C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[55,\"sf/novdd/27C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[55,\"sf/novdd/27C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[55,\"sf/novdd/27C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[55,\"sf/novdd/27C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[56,\"sf/novdd/125C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[56,\"sf/novdd/125C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[56,\"sf/novdd/125C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[56,\"sf/novdd/125C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[57,\"sf/novdd/125C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[57,\"sf/novdd/125C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[57,\"sf/novdd/125C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[57,\"sf/novdd/125C/mc1\",\"rising_trip_v\",\"min\"]",
+      "limit:[58,\"sf/novdd/125C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[58,\"sf/novdd/125C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[58,\"sf/novdd/125C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[58,\"sf/novdd/125C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[59,\"sf/novdd/125C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[59,\"sf/novdd/125C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[59,\"sf/novdd/125C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[59,\"sf/novdd/125C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[6,\"tt/novdd/27C/mc2\",\"falling_trip_v\",\"max\"]",
+      "limit:[6,\"tt/novdd/27C/mc2\",\"falling_trip_v\",\"min\"]",
+      "limit:[6,\"tt/novdd/27C/mc2\",\"rising_trip_v\",\"max\"]",
+      "limit:[6,\"tt/novdd/27C/mc2\",\"rising_trip_v\",\"min\"]",
+      "limit:[7,\"tt/novdd/27C/mc3\",\"falling_trip_v\",\"max\"]",
+      "limit:[7,\"tt/novdd/27C/mc3\",\"falling_trip_v\",\"min\"]",
+      "limit:[7,\"tt/novdd/27C/mc3\",\"rising_trip_v\",\"max\"]",
+      "limit:[7,\"tt/novdd/27C/mc3\",\"rising_trip_v\",\"min\"]",
+      "limit:[8,\"tt/novdd/125C/mc0\",\"falling_trip_v\",\"max\"]",
+      "limit:[8,\"tt/novdd/125C/mc0\",\"falling_trip_v\",\"min\"]",
+      "limit:[8,\"tt/novdd/125C/mc0\",\"rising_trip_v\",\"max\"]",
+      "limit:[8,\"tt/novdd/125C/mc0\",\"rising_trip_v\",\"min\"]",
+      "limit:[9,\"tt/novdd/125C/mc1\",\"falling_trip_v\",\"max\"]",
+      "limit:[9,\"tt/novdd/125C/mc1\",\"falling_trip_v\",\"min\"]",
+      "limit:[9,\"tt/novdd/125C/mc1\",\"rising_trip_v\",\"max\"]",
+      "limit:[9,\"tt/novdd/125C/mc1\",\"rising_trip_v\",\"min\"]",
+      "measurement:[0,\"tt/novdd/-40C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[1,\"tt/novdd/-40C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[10,\"tt/novdd/125C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[11,\"tt/novdd/125C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[12,\"ff/novdd/-40C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[13,\"ff/novdd/-40C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[14,\"ff/novdd/-40C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[15,\"ff/novdd/-40C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[16,\"ff/novdd/27C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[17,\"ff/novdd/27C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[18,\"ff/novdd/27C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[19,\"ff/novdd/27C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[2,\"tt/novdd/-40C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[20,\"ff/novdd/125C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[21,\"ff/novdd/125C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[22,\"ff/novdd/125C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[23,\"ff/novdd/125C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[24,\"ss/novdd/-40C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[25,\"ss/novdd/-40C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[26,\"ss/novdd/-40C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[27,\"ss/novdd/-40C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[28,\"ss/novdd/27C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[29,\"ss/novdd/27C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[3,\"tt/novdd/-40C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[30,\"ss/novdd/27C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[31,\"ss/novdd/27C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[32,\"ss/novdd/125C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[33,\"ss/novdd/125C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[34,\"ss/novdd/125C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[35,\"ss/novdd/125C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[36,\"fs/novdd/-40C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[37,\"fs/novdd/-40C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[38,\"fs/novdd/-40C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[39,\"fs/novdd/-40C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[4,\"tt/novdd/27C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[40,\"fs/novdd/27C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[41,\"fs/novdd/27C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[42,\"fs/novdd/27C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[43,\"fs/novdd/27C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[44,\"fs/novdd/125C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[45,\"fs/novdd/125C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[46,\"fs/novdd/125C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[47,\"fs/novdd/125C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[48,\"sf/novdd/-40C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[49,\"sf/novdd/-40C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[5,\"tt/novdd/27C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[50,\"sf/novdd/-40C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[51,\"sf/novdd/-40C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[52,\"sf/novdd/27C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[53,\"sf/novdd/27C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[54,\"sf/novdd/27C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[55,\"sf/novdd/27C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[56,\"sf/novdd/125C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[57,\"sf/novdd/125C/mc1\",\"hysteresis_v\"]/observation",
+      "measurement:[58,\"sf/novdd/125C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[59,\"sf/novdd/125C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[6,\"tt/novdd/27C/mc2\",\"hysteresis_v\"]/observation",
+      "measurement:[7,\"tt/novdd/27C/mc3\",\"hysteresis_v\"]/observation",
+      "measurement:[8,\"tt/novdd/125C/mc0\",\"hysteresis_v\"]/observation",
+      "measurement:[9,\"tt/novdd/125C/mc1\",\"hysteresis_v\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/novdd/-40C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/novdd/-40C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"tt/novdd/125C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"tt/novdd/125C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"ff/novdd/-40C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"ff/novdd/-40C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"ff/novdd/-40C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[15,\"ff/novdd/-40C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[16,\"ff/novdd/27C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[17,\"ff/novdd/27C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[18,\"ff/novdd/27C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[19,\"ff/novdd/27C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/novdd/-40C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[20,\"ff/novdd/125C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[21,\"ff/novdd/125C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[22,\"ff/novdd/125C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[23,\"ff/novdd/125C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[24,\"ss/novdd/-40C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[25,\"ss/novdd/-40C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[26,\"ss/novdd/-40C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[27,\"ss/novdd/-40C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[28,\"ss/novdd/27C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[29,\"ss/novdd/27C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"tt/novdd/-40C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[30,\"ss/novdd/27C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[31,\"ss/novdd/27C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[32,\"ss/novdd/125C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[33,\"ss/novdd/125C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[34,\"ss/novdd/125C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[35,\"ss/novdd/125C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[36,\"fs/novdd/-40C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[37,\"fs/novdd/-40C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[38,\"fs/novdd/-40C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[39,\"fs/novdd/-40C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"tt/novdd/27C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[40,\"fs/novdd/27C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[41,\"fs/novdd/27C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[42,\"fs/novdd/27C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[43,\"fs/novdd/27C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[44,\"fs/novdd/125C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[45,\"fs/novdd/125C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[46,\"fs/novdd/125C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[47,\"fs/novdd/125C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[48,\"sf/novdd/-40C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[49,\"sf/novdd/-40C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"tt/novdd/27C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[50,\"sf/novdd/-40C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[51,\"sf/novdd/-40C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[52,\"sf/novdd/27C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[53,\"sf/novdd/27C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[54,\"sf/novdd/27C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[55,\"sf/novdd/27C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[56,\"sf/novdd/125C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[57,\"sf/novdd/125C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[58,\"sf/novdd/125C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[59,\"sf/novdd/125C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"tt/novdd/27C/mc2\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"tt/novdd/27C/mc3\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"tt/novdd/125C/mc0\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"tt/novdd/125C/mc1\",\"hysteresis_v\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev254+gbac42b3ebdb9",
+    "klt_git_commit": "bac42b3ebdb902ae85a09963237072a2ddd5c19a",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@bac42b3ebdb902ae85a09963237072a2ddd5c19a",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:51:12Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:04d4d7b5e66a60d2ee8c32b2edc5819c2581957e45f63b6bae3d7634b009c342",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "falling_trip_v",
+      "unit": "V",
+      "limits": {
+        "min": 3.3,
+        "max": 3.9
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "fs/novdd/125C/mc0",
+        "value": 3.4879052385,
+        "margin": 0.18790523849999996
+      },
+      "min": {
+        "corner_id": "fs/novdd/125C/mc0",
+        "value": 3.4879052385
+      },
+      "max": {
+        "corner_id": "ff/novdd/-40C/mc0",
+        "value": 3.5182672855
+      },
+      "spec_row": "uvlo",
+      "monte_carlo": {
+        "n": 60,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 3.507830991946667,
+        "stddev": 0.008419919792865561,
+        "min": 3.4879052385,
+        "max": 3.5182672855,
+        "quantiles": {
+          "p5": 3.4879052385,
+          "p50": 3.5088186338,
+          "p95": 3.5182672855
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "tt/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5088476078,
+            "stddev": 0.0,
+            "min": 3.5088476078,
+            "max": 3.5088476078,
+            "quantiles": {
+              "p5": 3.5088476078,
+              "p50": 3.5088476078,
+              "p95": 3.5088476078
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "tt/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5086187513,
+            "stddev": 0.0,
+            "min": 3.5086187513,
+            "max": 3.5086187513,
+            "quantiles": {
+              "p5": 3.5086187513,
+              "p50": 3.5086187513,
+              "p95": 3.5086187513
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "tt/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.4963708621,
+            "stddev": 0.0,
+            "min": 3.4963708621,
+            "max": 3.4963708621,
+            "quantiles": {
+              "p5": 3.4963708621,
+              "p50": 3.4963708621,
+              "p95": 3.4963708621
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ff/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5182672855,
+            "stddev": 0.0,
+            "min": 3.5182672855,
+            "max": 3.5182672855,
+            "quantiles": {
+              "p5": 3.5182672855,
+              "p50": 3.5182672855,
+              "p95": 3.5182672855
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ff/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5166409871,
+            "stddev": 0.0,
+            "min": 3.5166409871,
+            "max": 3.5166409871,
+            "quantiles": {
+              "p5": 3.5166409871,
+              "p50": 3.5166409871,
+              "p95": 3.5166409871
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ff/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5038169257,
+            "stddev": 0.0,
+            "min": 3.5038169257,
+            "max": 3.5038169257,
+            "quantiles": {
+              "p5": 3.5038169257,
+              "p50": 3.5038169257,
+              "p95": 3.5038169257
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ss/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5088186338,
+            "stddev": 0.0,
+            "min": 3.5088186338,
+            "max": 3.5088186338,
+            "quantiles": {
+              "p5": 3.5088186338,
+              "p50": 3.5088186338,
+              "p95": 3.5088186338
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ss/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5149644217,
+            "stddev": 0.0,
+            "min": 3.5149644217,
+            "max": 3.5149644217,
+            "quantiles": {
+              "p5": 3.5149644217000002,
+              "p50": 3.5149644217,
+              "p95": 3.5149644217
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ss/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5092850657,
+            "stddev": 0.0,
+            "min": 3.5092850657,
+            "max": 3.5092850657,
+            "quantiles": {
+              "p5": 3.5092850657,
+              "p50": 3.5092850657,
+              "p95": 3.5092850657
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "fs/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5019846454,
+            "stddev": 0.0,
+            "min": 3.5019846454,
+            "max": 3.5019846454,
+            "quantiles": {
+              "p5": 3.5019846454,
+              "p50": 3.5019846454,
+              "p95": 3.5019846454
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "fs/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5006469156,
+            "stddev": 0.0,
+            "min": 3.5006469156,
+            "max": 3.5006469156,
+            "quantiles": {
+              "p5": 3.5006469156,
+              "p50": 3.5006469156,
+              "p95": 3.5006469156
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "fs/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.4879052385,
+            "stddev": 0.0,
+            "min": 3.4879052385,
+            "max": 3.4879052385,
+            "quantiles": {
+              "p5": 3.4879052385,
+              "p50": 3.4879052385,
+              "p95": 3.4879052385
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "sf/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5163203894,
+            "stddev": 0.0,
+            "min": 3.5163203894,
+            "max": 3.5163203894,
+            "quantiles": {
+              "p5": 3.5163203894,
+              "p50": 3.5163203894,
+              "p95": 3.5163203894
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "sf/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5178649295,
+            "stddev": 0.0,
+            "min": 3.5178649295,
+            "max": 3.5178649295,
+            "quantiles": {
+              "p5": 3.5178649295,
+              "p50": 3.5178649295,
+              "p95": 3.5178649295
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "sf/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.5071122201,
+            "stddev": 0.0,
+            "min": 3.5071122201,
+            "max": 3.5071122201,
+            "quantiles": {
+              "p5": 3.5071122201,
+              "p50": 3.5071122201,
+              "p95": 3.5071122201
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "rising_trip_v",
+      "unit": "V",
+      "limits": {
+        "min": 3.6,
+        "max": 4.2
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/novdd/-40C/mc0",
+        "value": 4.1754180406,
+        "margin": 0.024581959399999853
+      },
+      "min": {
+        "corner_id": "ff/novdd/-40C/mc0",
+        "value": 3.915207457
+      },
+      "max": {
+        "corner_id": "ss/novdd/-40C/mc0",
+        "value": 4.1754180406
+      },
+      "spec_row": "uvlo",
+      "monte_carlo": {
+        "n": 60,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 4.0062462274733335,
+        "stddev": 0.07417924765213604,
+        "min": 3.915207457,
+        "max": 4.1754180406,
+        "quantiles": {
+          "p5": 3.915207457,
+          "p50": 3.992100517,
+          "p95": 4.1754180406
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "tt/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.9931969616,
+            "stddev": 0.0,
+            "min": 3.9931969616,
+            "max": 3.9931969616,
+            "quantiles": {
+              "p5": 3.9931969616,
+              "p50": 3.9931969616,
+              "p95": 3.9931969616
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "tt/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.992100517,
+            "stddev": 0.0,
+            "min": 3.992100517,
+            "max": 3.992100517,
+            "quantiles": {
+              "p5": 3.992100517,
+              "p50": 3.992100517,
+              "p95": 3.992100517
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "tt/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.9880800789,
+            "stddev": 0.0,
+            "min": 3.9880800789,
+            "max": 3.9880800789,
+            "quantiles": {
+              "p5": 3.9880800788999995,
+              "p50": 3.9880800789,
+              "p95": 3.9880800788999995
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ff/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.915207457,
+            "stddev": 0.0,
+            "min": 3.915207457,
+            "max": 3.915207457,
+            "quantiles": {
+              "p5": 3.915207457,
+              "p50": 3.915207457,
+              "p95": 3.915207457
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ff/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.9205130835,
+            "stddev": 0.0,
+            "min": 3.9205130835,
+            "max": 3.9205130835,
+            "quantiles": {
+              "p5": 3.9205130835,
+              "p50": 3.9205130835,
+              "p95": 3.9205130835
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ff/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.9175016188,
+            "stddev": 0.0,
+            "min": 3.9175016188,
+            "max": 3.9175016188,
+            "quantiles": {
+              "p5": 3.9175016188,
+              "p50": 3.9175016188,
+              "p95": 3.9175016188
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ss/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 4.1754180406,
+            "stddev": 0.0,
+            "min": 4.1754180406,
+            "max": 4.1754180406,
+            "quantiles": {
+              "p5": 4.1754180406,
+              "p50": 4.1754180406,
+              "p95": 4.1754180406
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ss/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 4.1329411087,
+            "stddev": 0.0,
+            "min": 4.1329411087,
+            "max": 4.1329411087,
+            "quantiles": {
+              "p5": 4.1329411087,
+              "p50": 4.1329411087,
+              "p95": 4.1329411087
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ss/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 4.096417318,
+            "stddev": 0.0,
+            "min": 4.096417318,
+            "max": 4.096417318,
+            "quantiles": {
+              "p5": 4.096417318,
+              "p50": 4.096417318,
+              "p95": 4.096417318
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "fs/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.9696500939,
+            "stddev": 0.0,
+            "min": 3.9696500939,
+            "max": 3.9696500939,
+            "quantiles": {
+              "p5": 3.9696500939,
+              "p50": 3.9696500939,
+              "p95": 3.9696500939
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "fs/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.9726327041,
+            "stddev": 0.0,
+            "min": 3.9726327041,
+            "max": 3.9726327041,
+            "quantiles": {
+              "p5": 3.9726327041,
+              "p50": 3.9726327041,
+              "p95": 3.9726327041
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "fs/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 3.9705782634,
+            "stddev": 0.0,
+            "min": 3.9705782634,
+            "max": 3.9705782634,
+            "quantiles": {
+              "p5": 3.9705782634,
+              "p50": 3.9705782634,
+              "p95": 3.9705782634
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "sf/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 4.0232364602,
+            "stddev": 0.0,
+            "min": 4.0232364602,
+            "max": 4.0232364602,
+            "quantiles": {
+              "p5": 4.0232364602,
+              "p50": 4.0232364602,
+              "p95": 4.0232364602
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "sf/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 4.01648518,
+            "stddev": 0.0,
+            "min": 4.01648518,
+            "max": 4.01648518,
+            "quantiles": {
+              "p5": 4.01648518,
+              "p50": 4.01648518,
+              "p95": 4.01648518
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "sf/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 4.0097345264,
+            "stddev": 0.0,
+            "min": 4.0097345264,
+            "max": 4.0097345264,
+            "quantiles": {
+              "p5": 4.0097345264,
+              "p50": 4.0097345264,
+              "p95": 4.0097345264
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "hysteresis_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/novdd/-40C/mc0",
+        "value": 0.48434935383,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/-40C/mc0",
+        "value": 0.3969401715
+      },
+      "max": {
+        "corner_id": "ss/novdd/-40C/mc0",
+        "value": 0.66659940688
+      },
+      "monte_carlo": {
+        "n": 60,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 0.49841523553266665,
+        "stddev": 0.07332959724313012,
+        "min": 0.3969401715,
+        "max": 0.66659940688,
+        "quantiles": {
+          "p5": 0.3969401715,
+          "p50": 0.48434935383,
+          "p95": 0.66659940688
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "tt/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.48434935383,
+            "stddev": 0.0,
+            "min": 0.48434935383,
+            "max": 0.48434935383,
+            "quantiles": {
+              "p5": 0.48434935383,
+              "p50": 0.48434935383,
+              "p95": 0.48434935383
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "tt/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.48348176567,
+            "stddev": 0.0,
+            "min": 0.48348176567,
+            "max": 0.48348176567,
+            "quantiles": {
+              "p5": 0.48348176567,
+              "p50": 0.48348176567,
+              "p95": 0.48348176567
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "tt/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.49170921685,
+            "stddev": 0.0,
+            "min": 0.49170921685,
+            "max": 0.49170921685,
+            "quantiles": {
+              "p5": 0.49170921685,
+              "p50": 0.49170921685,
+              "p95": 0.49170921685
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ff/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.3969401715,
+            "stddev": 0.0,
+            "min": 0.3969401715,
+            "max": 0.3969401715,
+            "quantiles": {
+              "p5": 0.3969401715,
+              "p50": 0.3969401715,
+              "p95": 0.3969401715
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ff/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.4038720964,
+            "stddev": 0.0,
+            "min": 0.4038720964,
+            "max": 0.4038720964,
+            "quantiles": {
+              "p5": 0.4038720964,
+              "p50": 0.4038720964,
+              "p95": 0.4038720964
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ff/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.41368469307,
+            "stddev": 0.0,
+            "min": 0.41368469307,
+            "max": 0.41368469307,
+            "quantiles": {
+              "p5": 0.41368469307,
+              "p50": 0.41368469307,
+              "p95": 0.41368469307
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ss/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.66659940688,
+            "stddev": 0.0,
+            "min": 0.66659940688,
+            "max": 0.66659940688,
+            "quantiles": {
+              "p5": 0.66659940688,
+              "p50": 0.66659940688,
+              "p95": 0.66659940688
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ss/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.61797668702,
+            "stddev": 0.0,
+            "min": 0.61797668702,
+            "max": 0.61797668702,
+            "quantiles": {
+              "p5": 0.61797668702,
+              "p50": 0.61797668702,
+              "p95": 0.61797668702
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "ss/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.58713225227,
+            "stddev": 0.0,
+            "min": 0.58713225227,
+            "max": 0.58713225227,
+            "quantiles": {
+              "p5": 0.58713225227,
+              "p50": 0.58713225227,
+              "p95": 0.58713225227
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "fs/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.46766544852,
+            "stddev": 0.0,
+            "min": 0.46766544852,
+            "max": 0.46766544852,
+            "quantiles": {
+              "p5": 0.46766544852,
+              "p50": 0.46766544852,
+              "p95": 0.46766544852
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "fs/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.47198578844,
+            "stddev": 0.0,
+            "min": 0.47198578844,
+            "max": 0.47198578844,
+            "quantiles": {
+              "p5": 0.47198578844000005,
+              "p50": 0.47198578844,
+              "p95": 0.47198578844
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "fs/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.48267302488,
+            "stddev": 0.0,
+            "min": 0.48267302488,
+            "max": 0.48267302488,
+            "quantiles": {
+              "p5": 0.48267302488,
+              "p50": 0.48267302488,
+              "p95": 0.48267302488
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "sf/novdd/-40C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.50691607079,
+            "stddev": 0.0,
+            "min": 0.50691607079,
+            "max": 0.50691607079,
+            "quantiles": {
+              "p5": 0.50691607079,
+              "p50": 0.50691607079,
+              "p95": 0.50691607079
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "sf/novdd/27C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.49862025055,
+            "stddev": 0.0,
+            "min": 0.49862025055,
+            "max": 0.49862025055,
+            "quantiles": {
+              "p5": 0.49862025055,
+              "p50": 0.49862025055,
+              "p95": 0.49862025055
+            },
+            "sigma_window": null
+          },
+          {
+            "corner_id": "sf/novdd/125C",
+            "n": 4,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.50262230632,
+            "stddev": 0.0,
+            "min": 0.50262230632,
+            "max": 0.50262230632,
+            "quantiles": {
+              "p5": 0.50262230632,
+              "p50": 0.50262230632,
+              "p95": 0.50262230632
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/novdd/-40C/mc0",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.654,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5088476078,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2088476078000001
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9931969616,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20680303840000036
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48434935383,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1469861872,
+        "process_seed": 663701728,
+        "mismatch_seed": 1639944812,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/-40C/mc1",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.651,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5088476078,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2088476078000001
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9931969616,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20680303840000036
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48434935383,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1649306147,
+        "process_seed": 663701728,
+        "mismatch_seed": 621371413,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/-40C/mc2",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.601,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5088476078,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2088476078000001
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9931969616,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20680303840000036
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48434935383,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 2080663531,
+        "process_seed": 663701728,
+        "mismatch_seed": 895455321,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/-40C/mc3",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.653,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5088476078,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2088476078000001
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9931969616,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20680303840000036
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48434935383,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 1262337731,
+        "process_seed": 663701728,
+        "mismatch_seed": 614385143,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/27C/mc0",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.597,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5086187513,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20861875129999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.992100517,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20789948300000027
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48348176567,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1590924038,
+        "process_seed": 474920677,
+        "mismatch_seed": 1441848908,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/27C/mc1",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.599,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5086187513,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20861875129999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.992100517,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20789948300000027
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48348176567,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1943594257,
+        "process_seed": 474920677,
+        "mismatch_seed": 308832728,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/27C/mc2",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.596,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5086187513,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20861875129999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.992100517,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20789948300000027
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48348176567,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 1144085037,
+        "process_seed": 474920677,
+        "mismatch_seed": 1752360070,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/27C/mc3",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.648,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5086187513,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20861875129999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.992100517,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20789948300000027
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48348176567,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 1550307339,
+        "process_seed": 474920677,
+        "mismatch_seed": 66758644,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/125C/mc0",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.49,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.4963708621,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.1963708621000002
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9880800789,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21191992110000024
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.49170921685,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 427293041,
+        "process_seed": 1708119980,
+        "mismatch_seed": 1482305586,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/125C/mc1",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.54,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.4963708621,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.1963708621000002
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9880800789,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21191992110000024
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.49170921685,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 93014285,
+        "process_seed": 1708119980,
+        "mismatch_seed": 964980287,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/125C/mc2",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.504,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.4963708621,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.1963708621000002
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9880800789,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21191992110000024
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.49170921685,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 488717829,
+        "process_seed": 1708119980,
+        "mismatch_seed": 2016291269,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "tt/novdd/125C/mc3",
+      "process": "tt",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.539,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.4963708621,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.1963708621000002
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9880800789,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21191992110000024
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.49170921685,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 221393382,
+        "process_seed": 1708119980,
+        "mismatch_seed": 1459322351,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/-40C/mc0",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.495,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5182672855,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21826728550000007
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.915207457,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.284792543
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.3969401715,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 751501691,
+        "process_seed": 2052895055,
+        "mismatch_seed": 1306935554,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/-40C/mc1",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.537,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5182672855,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21826728550000007
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.915207457,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.284792543
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.3969401715,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1009895338,
+        "process_seed": 2052895055,
+        "mismatch_seed": 1632712702,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/-40C/mc2",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.545,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5182672855,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21826728550000007
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.915207457,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.284792543
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.3969401715,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 2059603711,
+        "process_seed": 2052895055,
+        "mismatch_seed": 1298554177,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/-40C/mc3",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.535,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5182672855,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21826728550000007
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.915207457,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.284792543
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.3969401715,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 771573348,
+        "process_seed": 2052895055,
+        "mismatch_seed": 33388336,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/27C/mc0",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.539,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5166409871,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21664098710000035
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9205130835,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.27948691650000024
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.4038720964,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 556699561,
+        "process_seed": 910287847,
+        "mismatch_seed": 747306524,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/27C/mc1",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.496,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5166409871,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21664098710000035
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9205130835,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.27948691650000024
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.4038720964,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 778739799,
+        "process_seed": 910287847,
+        "mismatch_seed": 1699478110,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/27C/mc2",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.535,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5166409871,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21664098710000035
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9205130835,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.27948691650000024
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.4038720964,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 919641735,
+        "process_seed": 910287847,
+        "mismatch_seed": 1210837382,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/27C/mc3",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.534,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5166409871,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21664098710000035
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9205130835,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.27948691650000024
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.4038720964,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 1866600645,
+        "process_seed": 910287847,
+        "mismatch_seed": 1442180371,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/125C/mc0",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.538,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5038169257,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20381692569999998
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9175016188,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.28249838120000037
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.41368469307,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 403833693,
+        "process_seed": 983405115,
+        "mismatch_seed": 517898712,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/125C/mc1",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.498,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5038169257,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20381692569999998
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9175016188,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.28249838120000037
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.41368469307,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1506489198,
+        "process_seed": 983405115,
+        "mismatch_seed": 113036328,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/125C/mc2",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.487,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5038169257,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20381692569999998
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9175016188,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.28249838120000037
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.41368469307,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 2137316386,
+        "process_seed": 983405115,
+        "mismatch_seed": 1101420866,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ff/novdd/125C/mc3",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.527,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5038169257,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20381692569999998
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9175016188,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.28249838120000037
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.41368469307,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 192245082,
+        "process_seed": 983405115,
+        "mismatch_seed": 981553761,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/-40C/mc0",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.526,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5088186338,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2088186338
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.1754180406,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.024581959399999853
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.66659940688,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1573007835,
+        "process_seed": 53990594,
+        "mismatch_seed": 1198509781,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/-40C/mc1",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.518,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5088186338,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2088186338
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.1754180406,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.024581959399999853
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.66659940688,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1679829048,
+        "process_seed": 53990594,
+        "mismatch_seed": 1316819,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/-40C/mc2",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.52,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5088186338,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2088186338
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.1754180406,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.024581959399999853
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.66659940688,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 1893959241,
+        "process_seed": 53990594,
+        "mismatch_seed": 288361079,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/-40C/mc3",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.47,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5088186338,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2088186338
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.1754180406,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.024581959399999853
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.66659940688,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 670391375,
+        "process_seed": 53990594,
+        "mismatch_seed": 461776691,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/27C/mc0",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.473,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5149644217,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21496442169999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.1329411087,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06705889130000031
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.61797668702,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1164427679,
+        "process_seed": 2002875351,
+        "mismatch_seed": 30274978,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/27C/mc1",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.475,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5149644217,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21496442169999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.1329411087,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06705889130000031
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.61797668702,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 29402800,
+        "process_seed": 2002875351,
+        "mismatch_seed": 2013320843,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/27C/mc2",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.518,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5149644217,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21496442169999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.1329411087,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06705889130000031
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.61797668702,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 1566744049,
+        "process_seed": 2002875351,
+        "mismatch_seed": 1404602142,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/27C/mc3",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.517,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5149644217,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21496442169999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.1329411087,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06705889130000031
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.61797668702,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 1339408565,
+        "process_seed": 2002875351,
+        "mismatch_seed": 1395846765,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/125C/mc0",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5092850657,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20928506570000005
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.096417318,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.10358268199999987
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.58713225227,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 500358929,
+        "process_seed": 2066187124,
+        "mismatch_seed": 190039561,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/125C/mc1",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5092850657,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20928506570000005
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.096417318,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.10358268199999987
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.58713225227,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1967597886,
+        "process_seed": 2066187124,
+        "mismatch_seed": 881625917,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/125C/mc2",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.467,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5092850657,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20928506570000005
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.096417318,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.10358268199999987
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.58713225227,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 106102102,
+        "process_seed": 2066187124,
+        "mismatch_seed": 50445214,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "ss/novdd/125C/mc3",
+      "process": "ss",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.467,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5092850657,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20928506570000005
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.096417318,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.10358268199999987
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.58713225227,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 1301086492,
+        "process_seed": 2066187124,
+        "mismatch_seed": 67971211,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/-40C/mc0",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.467,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5019846454,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20198464540000005
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9696500939,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.23034990610000028
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.46766544852,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1106998957,
+        "process_seed": 1423051666,
+        "mismatch_seed": 584411465,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/-40C/mc1",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5019846454,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20198464540000005
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9696500939,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.23034990610000028
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.46766544852,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 18302229,
+        "process_seed": 1423051666,
+        "mismatch_seed": 381582848,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/-40C/mc2",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5019846454,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20198464540000005
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9696500939,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.23034990610000028
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.46766544852,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 2146603984,
+        "process_seed": 1423051666,
+        "mismatch_seed": 1661829311,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/-40C/mc3",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5019846454,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20198464540000005
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9696500939,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.23034990610000028
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.46766544852,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 1125546575,
+        "process_seed": 1423051666,
+        "mismatch_seed": 480429648,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/27C/mc0",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5006469156,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20064691560000014
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9726327041,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22736729590000015
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.47198578844,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1953989499,
+        "process_seed": 448866282,
+        "mismatch_seed": 352754200,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/27C/mc1",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5006469156,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20064691560000014
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9726327041,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22736729590000015
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.47198578844,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 975226748,
+        "process_seed": 448866282,
+        "mismatch_seed": 1616464043,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/27C/mc2",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5006469156,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20064691560000014
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9726327041,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22736729590000015
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.47198578844,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 1908277353,
+        "process_seed": 448866282,
+        "mismatch_seed": 613320003,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/27C/mc3",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.467,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5006469156,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20064691560000014
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9726327041,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22736729590000015
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.47198578844,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 880984356,
+        "process_seed": 448866282,
+        "mismatch_seed": 1044767667,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/125C/mc0",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.4879052385,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18790523849999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9705782634,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22942173659999998
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48267302488,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1556318581,
+        "process_seed": 1627345027,
+        "mismatch_seed": 690999807,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/125C/mc1",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.4879052385,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18790523849999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9705782634,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22942173659999998
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48267302488,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 2063137989,
+        "process_seed": 1627345027,
+        "mismatch_seed": 692520366,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/125C/mc2",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.4879052385,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18790523849999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9705782634,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22942173659999998
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48267302488,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 354175812,
+        "process_seed": 1627345027,
+        "mismatch_seed": 894331037,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "fs/novdd/125C/mc3",
+      "process": "fs",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.4879052385,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18790523849999996
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 3.9705782634,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.22942173659999998
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.48267302488,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 2085877854,
+        "process_seed": 1627345027,
+        "mismatch_seed": 501466207,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/-40C/mc0",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5163203894,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2163203894000003
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.0232364602,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.17676353980000048
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.50691607079,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 2121874529,
+        "process_seed": 2051078694,
+        "mismatch_seed": 1496458047,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/-40C/mc1",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5163203894,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2163203894000003
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.0232364602,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.17676353980000048
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.50691607079,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1079738479,
+        "process_seed": 2051078694,
+        "mismatch_seed": 1607394248,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/-40C/mc2",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5163203894,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2163203894000003
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.0232364602,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.17676353980000048
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.50691607079,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 185656099,
+        "process_seed": 2051078694,
+        "mismatch_seed": 961692045,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/-40C/mc3",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5163203894,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2163203894000003
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.0232364602,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.17676353980000048
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.50691607079,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 1625903330,
+        "process_seed": 2051078694,
+        "mismatch_seed": 563054727,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/27C/mc0",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5178649295,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21786492950000014
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.01648518,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18351482000000008
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.49862025055,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1724923178,
+        "process_seed": 878299861,
+        "mismatch_seed": 1310560329,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/27C/mc1",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.467,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5178649295,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21786492950000014
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.01648518,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18351482000000008
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.49862025055,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1343023717,
+        "process_seed": 878299861,
+        "mismatch_seed": 1500646665,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/27C/mc2",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5178649295,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21786492950000014
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.01648518,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18351482000000008
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.49862025055,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 260279964,
+        "process_seed": 878299861,
+        "mismatch_seed": 907431983,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/27C/mc3",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5178649295,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.21786492950000014
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.01648518,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18351482000000008
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.49862025055,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 1359258052,
+        "process_seed": 878299861,
+        "mismatch_seed": 1332069021,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/125C/mc0",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5071122201,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20711222009999997
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.0097345264,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.19026547360000023
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.50262230632,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1999928445,
+        "process_seed": 961363273,
+        "mismatch_seed": 1518621281,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/125C/mc1",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5071122201,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20711222009999997
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.0097345264,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.19026547360000023
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.50262230632,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1120968233,
+        "process_seed": 961363273,
+        "mismatch_seed": 687083652,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/125C/mc2",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5071122201,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20711222009999997
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.0097345264,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.19026547360000023
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.50262230632,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 1674315248,
+        "process_seed": 961363273,
+        "mismatch_seed": 1236601610,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    },
+    {
+      "corner_id": "sf/novdd/125C/mc3",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.466,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "falling_trip_v",
+          "value": 3.5071122201,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.20711222009999997
+        },
+        {
+          "name": "rising_trip_v",
+          "value": 4.0097345264,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.19026547360000023
+        },
+        {
+          "name": "hysteresis_v",
+          "value": 0.50262230632,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 1130131212,
+        "process_seed": 961363273,
+        "mismatch_seed": 1838527361,
+        "seed_scope": "point",
+        "mismatch_scale": 0.0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-b755b09624dc",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    },
+    {
+      "code": "mc_no_spread",
+      "severity": "warning",
+      "message": "monte_carlo.vary 'mismatch' sampled identical values for every trusted sample of: falling_trip_v, rising_trip_v, hysteresis_v. Their stddev is 0 because nothing varied, not because the circuit is matched -- a Monte Carlo floor of 0 passes every check. monte_carlo.mismatch_scale=0 was applied to the model-level mismatch switch sw_stat_mismatch, so the netlist may instantiate no device whose per-instance mismatch it varies.",
+      "measurements": [
+        "falling_trip_v",
+        "rising_trip_v",
+        "hysteresis_v"
+      ],
+      "mismatch_switch": "sw_stat_mismatch"
+    }
+  ]
+}

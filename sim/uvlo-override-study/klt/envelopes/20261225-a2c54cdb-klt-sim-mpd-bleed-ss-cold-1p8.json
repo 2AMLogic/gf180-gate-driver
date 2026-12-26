@@ -1,0 +1,254 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "fail",
+  "corner_count": 1,
+  "passed": 0,
+  "failed": 1,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 0,
+    "sim__corner__failed_count": 1,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "request",
+      "lines": [
+        "set measureprec=10",
+        "set numdgt=10"
+      ],
+      "sha256": "sha256:34a2eed35c23fad59400d89d5fb5841ebf514a1b4c9e468f65192a6a8fe186b8"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "882b228b7378c6c91232a5e5c9bb1fc63ecb49ee6cafeb03c692a54ba49dac21",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "882b228b7378c6c91232a5e5c9bb1fc63ecb49ee6cafeb03c692a54ba49dac21"
+      },
+      {
+        "path": "sim/gate-driver-core-drive-with-uvlo/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      }
+    ],
+    "max_workers": 1,
+    "netlist_identity": "sha256:621140fe4d9c489ff780af5bccdd887b0b6faeccc45e0414b397e155fd821903",
+    "device_multiplier": {
+      "findings": [],
+      "note": "1 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XMPD (nfet_06v0). Their vendor-mult/m= pair was not cross-checked."
+    },
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 3,
+    "measurements_with_limits": 1,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"ss/1.800V/-40C\",\"bleed.t_out_low_s\",\"max\"]",
+      "measurement:[0,\"ss/1.800V/-40C\",\"bleed.vout_at_budget_v\"]/observation",
+      "measurement:[0,\"ss/1.800V/-40C\",\"bleed.vout_end_v\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"ss/1.800V/-40C\",\"bleed.vout_at_budget_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ss/1.800V/-40C\",\"bleed.vout_end_v\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.12.dev16+g9ff9a5764e1a",
+    "klt_git_commit": "9ff9a5764e1a851bc813c0cbf17bd64e9a45ee85",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@9ff9a5764e1a851bc813c0cbf17bd64e9a45ee85",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:25Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:882b228b7378c6c91232a5e5c9bb1fc63ecb49ee6cafeb03c692a54ba49dac21",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "bleed.t_out_low_s",
+      "unit": "s",
+      "limits": {
+        "max": 5e-07
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "ss/1.800V/-40C",
+        "value": 1.151997e-06,
+        "margin": -6.519970000000001e-07
+      },
+      "min": {
+        "corner_id": "ss/1.800V/-40C",
+        "value": 1.151997e-06
+      },
+      "max": {
+        "corner_id": "ss/1.800V/-40C",
+        "value": 1.151997e-06
+      },
+      "step": "bleed"
+    },
+    {
+      "name": "bleed.vout_at_budget_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/1.800V/-40C",
+        "value": 2.96387,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/1.800V/-40C",
+        "value": 2.96387
+      },
+      "max": {
+        "corner_id": "ss/1.800V/-40C",
+        "value": 2.96387
+      },
+      "step": "bleed"
+    },
+    {
+      "name": "bleed.vout_end_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ss/1.800V/-40C",
+        "value": 9.879927e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/1.800V/-40C",
+        "value": 9.879927e-06
+      },
+      "max": {
+        "corner_id": "ss/1.800V/-40C",
+        "value": 9.879927e-06
+      },
+      "step": "bleed"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "ss/1.800V/-40C",
+      "process": "ss",
+      "supply_v": {
+        "vgate": 1.8
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "runtime_s": 41.758,
+      "peak_rss_bytes": 142835712,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "bleed.t_out_low_s",
+          "value": 1.151997e-06,
+          "unit": "s",
+          "status": "fail",
+          "margin": -6.519970000000001e-07,
+          "step": "bleed"
+        },
+        {
+          "name": "bleed.vout_at_budget_v",
+          "value": 2.96387,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "bleed"
+        },
+        {
+          "name": "bleed.vout_end_v",
+          "value": 9.879927e-06,
+          "unit": "V",
+          "status": "pass",
+          "margin": null,
+          "step": "bleed"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "bleed",
+          "kind": "tran",
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "not_reached": 0
+}

@@ -8,15 +8,15 @@
     },
     "2": {
       "file": "verification/signoff/layout.generic.json",
-      "content_hash": "sha256:716bee57629d9b9fe9acc5d03d970127b3664cf7cb0ce62d17f43a285927c81d"
+      "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85"
     },
     "3": {
-      "file": "layout/drc/reports/gate_driver_core/20261222-034154-7c35df1.drc.json",
-      "content_hash": "sha256:716bee57629d9b9fe9acc5d03d970127b3664cf7cb0ce62d17f43a285927c81d"
+      "file": "layout/drc/reports/gate_driver_core/20261222-030153-814ebc0.drc.json",
+      "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85"
     },
     "4": {
-      "file": "layout/lvs/reports/gate_driver_core/20261222-034209-7c35df1.lvs.json",
-      "content_hash": "sha256:716bee57629d9b9fe9acc5d03d970127b3664cf7cb0ce62d17f43a285927c81d"
+      "file": "layout/lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json",
+      "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85"
     },
     "8": {
       "file": "verification/signoff/gate-driver-characterization.generic.json",
@@ -24,7 +24,7 @@
     },
     "9": {
       "file": "verification/signoff/testbenches.generic.json",
-      "content_hash": "sha256:de15876d4da39761471acfde2da72717f723d5d5f252c31249ff502616bf94ca"
+      "content_hash": "sha256:1f302e1a4bcdd4e5aa6a827a5b73df011a98f51dac77f29ef2b962c1868c85d1"
     },
     "10": {
       "file": "verification/signoff/repo-hygiene.generic.json",
@@ -32,12 +32,12 @@
     },
     "11": [
       {
-        "file": "layout/erc/reports/gate_driver_core/20261222-034322-7c35df1.erc.json",
-        "content_hash": "sha256:716bee57629d9b9fe9acc5d03d970127b3664cf7cb0ce62d17f43a285927c81d"
+        "file": "layout/erc/reports/gate_driver_core/20261222-030538-814ebc0.erc.json",
+        "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85"
       },
       {
-        "file": "layout/lvs/reports/gate_driver_core/20261222-034209-7c35df1.lvs.json",
-        "content_hash": "sha256:716bee57629d9b9fe9acc5d03d970127b3664cf7cb0ce62d17f43a285927c81d"
+        "file": "layout/lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json",
+        "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85"
       }
     ],
     "5": [
@@ -138,6 +138,20 @@
         "rows": [
           "drive_rail"
         ]
+      },
+      {
+        "file": "sim/input-transfer-characteristic/klt/envelopes/20261221-363345bd-klt-sim-input-levels.json",
+        "content_hash": "sha256:b98c4867fac49e6d90b7b7008052c14de79a263cf8f65454da04ff1d857ae36e",
+        "rows": [
+          "input_levels"
+        ]
+      },
+      {
+        "file": "sim/input-transfer-characteristic/klt/envelopes/20261222-abc6b26f-klt-sim-input-hysteresis-typical.json",
+        "content_hash": "sha256:4a07f2c7243d05978df422ffecc460fa99a5c9310dbc11284aaaf6003ae5e0f7",
+        "rows": [
+          "input_hysteresis"
+        ]
       }
     ],
     "6": [
@@ -171,8 +185,8 @@
       }
     ],
     "7": {
-      "file": "verification/signoff/pex-report-gate_driver_core-716bee57629d-klt0.10.1.dev157-g08a0865f98be.json",
-      "content_hash": "sha256:716bee57629d9b9fe9acc5d03d970127b3664cf7cb0ce62d17f43a285927c81d"
+      "file": "verification/signoff/pex-report-gate_driver_core-6f68d08edaa4-klt0.10.1.dev157-g08a0865f98be.json",
+      "content_hash": "sha256:6f68d08edaa470c2c66bbbb3f93d704cb61bbb9e561b1787445c36e67028ee85"
     }
   },
   "spec_rows": {
@@ -196,12 +210,10 @@
         "id": "uvlo"
       },
       {
-        "id": "input_levels",
-        "gap": "No committed evidence: no bench sweeps IN and no klt sim request measures a switching threshold. Bound: VIH >= 0.7 x VDD_LOGIC and VIL <= 0.3 x VDD_LOGIC at every VDD_LOGIC corner from 2.97 to 3.63 V (decision record 0001 Decision 2)."
+        "id": "input_levels"
       },
       {
-        "id": "input_hysteresis",
-        "gap": "No committed evidence: no bench sweeps IN and no klt sim request measures the switching-threshold band. Bound: typical hysteresis band >= 10 % of VDD_LOGIC, about 330 mV at 3.3 V (decision record 0001 Decision 2); a typical value with no ratified worst-case range."
+        "id": "input_hysteresis"
       },
       {
         "id": "input_pull_down",

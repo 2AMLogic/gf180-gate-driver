@@ -2,17 +2,12 @@
   "top_cell": "gate_driver_core",
   "layout": {
     "path": "layout/gate_driver_core.gds",
-    "sha256": "716bee57629d9b9fe9acc5d03d970127b3664cf7cb0ce62d17f43a285927c81d",
+    "sha256": "0e52847f9498c52962f3f16a76b5f174eb4a72fd9cf5d1e2224cf59bdeb2b912",
     "bbox_um": {
       "x0": -44.800000000000004,
       "y0": -2.0,
-      "x1": 1729.6600000000003,
+      "x1": 1732.2,
       "y1": 811.1800000000001
-    },
-    "stream": {
-      "dbu_um": 0.001,
-      "klt_composed_dbu_um": 0.0005,
-      "rescale_factor": 2
     }
   },
   "source_netlist": {
@@ -197,17 +192,17 @@
           "plus": "VDD_DRV",
           "minus": "x3_nref"
         },
-        "num": 12,
+        "num": 24,
         "drawn_ohm": 800000.0,
         "origin_um": {
           "x": 1077.84,
-          "y": -0.18
+          "y": -0.1
         },
         "bbox_um": {
-          "x0": 1077.84,
+          "x0": 1077.54,
           "y0": -0.4,
-          "x1": 1566.58,
-          "y1": 1.28
+          "x1": 1732.2,
+          "y1": 3.52
         }
       },
       {
@@ -217,17 +212,17 @@
           "plus": "VDD_DRV",
           "minus": "x3_ndiv"
         },
-        "num": 16,
+        "num": 32,
         "drawn_ohm": 880000.0,
         "origin_um": {
           "x": 1077.84,
-          "y": 7.5
+          "y": 9.82
         },
         "bbox_um": {
-          "x0": 1077.84,
-          "y0": 7.28,
-          "x1": 1617.66,
-          "y1": 8.96
+          "x0": 1077.54,
+          "y0": 9.52,
+          "x1": 1620.2,
+          "y1": 14.68
         }
       },
       {
@@ -237,17 +232,17 @@
           "plus": "x3_ndiv",
           "minus": "GND_DRV"
         },
-        "num": 3,
+        "num": 6,
         "drawn_ohm": 200000.0,
         "origin_um": {
           "x": 1077.84,
-          "y": 15.18
+          "y": 20.98
         },
         "bbox_um": {
-          "x0": 1077.84,
-          "y0": 14.96,
-          "x1": 1321.96,
-          "y1": 15.82
+          "x0": 1077.54,
+          "y0": 20.68,
+          "x1": 1568.56,
+          "y1": 22.12
         }
       },
       {
@@ -257,24 +252,24 @@
           "plus": "x3_uvlo_ok",
           "minus": "x3_ndiv"
         },
-        "num": 240,
+        "num": 480,
         "drawn_ohm": 16000000.0,
         "origin_um": {
           "x": 1077.84,
-          "y": 22.04
+          "y": 28.42
         },
         "bbox_um": {
-          "x0": 1077.84,
-          "y0": 21.82,
-          "x1": 1729.66,
-          "y1": 46.46
+          "x0": 1077.54,
+          "y0": 28.12,
+          "x1": 1732.2,
+          "y1": 102.72
         }
       }
     ]
   },
   "generator": {
     "path": "layout/gen_gate_driver_core.py",
-    "sha256": "2876e0c2eb4b535bc32241bce4543e7e0acc777900025acba3082c4deffd1f51"
+    "sha256": "0d671173b9e88ba710e02eefc903c4c0cef727e58b71422e008e3f6419a91a9e"
   },
   "generator_deps": [
     {
@@ -294,7 +289,7 @@
     }
   ],
   "tools": {
-    "klt_version": "klt 0.7.1.dev2599+geaf26f00df36",
+    "klt_version": "klt 0.10.11.dev116+g72919b52fe22",
     "pdk": {
       "name": "gf180mcuD",
       "variant": "gf180mcuD",
@@ -303,8 +298,8 @@
     "note": "the klayout build and the extraction deck's content hash are recorded in gate_driver_core.checks.json (klt extract's own provenance block)"
   },
   "git": {
-    "commit": "7c35df19c926443940f0db0fa857d804544cf894",
-    "describe": "7c35df19-dirty"
+    "commit": "c8ecb55ecee524c13720d03cc6ad9b2927fc6cf3",
+    "describe": "c8ecb55e-dirty"
   },
   "placement": [
     {
@@ -837,8 +832,7 @@
     "block 'interconnect' is placed 0.00um from block 'x3_Rref' (strategy: explicit), closer than x3_Rref's own declared drc_hints.foreign_clearance_um of 0.40um",
     "block 'interconnect' is placed 0.00um from block 'x3_R1' (strategy: explicit), closer than x3_R1's own declared drc_hints.foreign_clearance_um of 0.40um",
     "block 'interconnect' is placed 0.00um from block 'x3_R2' (strategy: explicit), closer than x3_R2's own declared drc_hints.foreign_clearance_um of 0.40um",
-    "block 'interconnect' is placed 0.00um from block 'x3_Rfb' (strategy: explicit), closer than x3_Rfb's own declared drc_hints.foreign_clearance_um of 0.40um",
-    "block 'interconnect' gds '/home/ubuntu/GitHub/gf180-gate-driver/.loom/worktrees/issue-1206/layout/build/interconnect.gds' was rescaled from its own dbu=0.001 onto the composed cell's dbu=0.0005 (exact integer ratio 2)"
+    "block 'interconnect' is placed 0.00um from block 'x3_Rfb' (strategy: explicit), closer than x3_Rfb's own declared drc_hints.foreign_clearance_um of 0.40um"
   ],
   "devices": [
     {

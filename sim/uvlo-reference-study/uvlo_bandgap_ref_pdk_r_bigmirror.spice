@@ -1,0 +1,139 @@
+* uvlo_bandgap_ref_pdk_r_bigmirror.spice -- core-mirror sizing experiment
+* (issue #1219): uvlo_bandgap_ref_pdk_r_bigpair.spice -- the PDK-resistor
+* Vbe/dVbe candidate with the #1183 enlarged input pair -- with the core
+* current mirror MP1-MP3 and the loop amplifier's load mirror MALP1/MALP2
+* lengthened from 2 um to 20 um at the same 5 um width.
+*
+* Study netlist only; nothing in design/ is modified. This file is
+* uvlo_bandgap_ref_pdk_r_bigpair.spice with FIVE device lines changed --
+* XMP1, XMP2, XMP3, XMALP1 and XMALP2, L=2u W=5u -> L=20u W=5u -- and
+* nothing else: every other MOS, BJT, MIM-cap and resistor line, and every
+* node, is the enlarged-pair variant's, so XMAMP1/XMAMP2 keep the #1183
+* 50 um x 10 um and every resistor ratio is the baseline's.
+*
+* Why these five, and why 20 um. Sized from the #1214 per-device trip budget
+* (envelopes/20261221-2048ac5-uvlo-trip-device-budget.csv), which puts
+* 94.8-96.2 % of the first-order MOS trip variance on the core mirror
+* MP1/MP2 and finds no single-pair solution at any corner: with the mirror
+* perfect, the other devices still leave about 0.109/0.114 V of
+* falling/rising trip sigma at tt/27 C against a centred allowance of
+* 0.098 V. So the variant acts on the three pairs the budget names after
+* the mirror, each by the lever its numbers point at:
+*
+*   - MP1-MP3 (pfet_06v0) 5 um x 2 um -> 5 um x 20 um. A threshold error in
+*     a mirror device reaches the trip as a current error -- gm/Id times the
+*     error -- at the leg current, and lengthening the channel at fixed
+*     width lowers gm/Id. Measured in one local operating point at 5 V, tt,
+*     27 C (not fleet evidence): MP1's gm/Id falls from 7.02 to 2.00 V^-1 at
+*     the same 1.97 uA, a ratio of 0.284 (0.266 at ff/125 C, 0.302 at
+*     ss/-40 C). The deck's modelled sigma(vth) per device,
+*     0.7071 * par_vth / sqrt((l - par_l) * (w - par_w)) with par_vth =
+*     10.51 mV*um, par_l = 0.3 um, par_w = -0.4 um, falls from 2.453 mV to
+*     0.720 mV (0.294x) over the same change. The two reductions multiply:
+*     the mirror's first-order trip contribution falls from 0.488/0.524 V at
+*     tt/27 C to about 0.041/0.044 V.
+*   - MALP1/MALP2 (pfet_06v0) 5 um x 2 um -> 5 um x 20 um, the same lever at
+*     the amplifier's load: gm/Id 9.48 -> 2.91 V^-1 (0.308x); contribution
+*     0.057/0.059 V -> about 0.005 V.
+*   - MAMP1/MAMP2 keep the #1183 50 um x 10 um the issue says to carry into
+*     this variant if the budget calls for a larger pair: with the mirror
+*     resized, the 10 um x 2 um pair would be the largest term left. The
+*     pair stays at sigma(vth) 0.371 mV, contribution about 0.017 V from
+*     0.090/0.095 V.
+*
+* Predicted trip sigma, recorded before any fleet run (klt/mirror_budget.py
+* reproduces it from the committed budget): first order, the budget's
+* per-corner slopes with each resized device's slope scaled by its measured
+* gm/Id ratio and its model sigma recomputed at the new geometry,
+* 0.047-0.051 V falling and 0.044-0.056 V rising over the 15 corners, from
+* the budget's 0.475-0.524 / 0.455-0.576 V. At tt/27 C the 0.049/0.052 V is
+* 0.041/0.044 V from the mirror, 0.020 V from the two comparator pairs
+* (unchanged), 0.017 V from the input pair and 0.005 V from the amplifier
+* load. Area alone, the slopes held at the budget's, would give
+* 0.139-0.154 / 0.134-0.169 V. Three sigma is about 0.15 V against the
+* 0.30 V a centred trip allows; the placements the trips sit at allow
+* 0.057-0.069 V falling and 0.021-0.089 V rising (#1201), so the rising
+* window at ss/-40 C is expected to fail on placement, not on spread.
+*
+* Drawn gate area: the mirror adds 270 um2 (3 x 90), the load 180 um2
+* (2 x 90) and the input pair 960 um2 (2 x 480, the #1183 figure) -- 1,410
+* um2 over the PDK-resistor candidate, 450 um2 over the enlarged-pair
+* variant. 20 um is inside the pfet_06v0.0 model bin (l 0.5-50 um, w
+* 0.3-100 um).
+*
+* The cost is headroom, and the committed startup grid grades it. The longer
+* mirror runs at a larger overdrive (MP1 |Vdsat| 0.22 -> 0.69 V at 5 V, tt,
+* 27 C in the same operating point), so the reference needs more rail before
+* it regulates; the gate-3 grid parks two members at 2.0 V and grades
+* nvref >= 1.1 V there.
+*
+* The baseline header's device, geometry and tempco notes apply unchanged
+* and are not repeated here; see uvlo_bandgap_ref_pdk_r.spice.
+*.subckt uvlo VDD_DRV OUT GND_DRV  (kept FLAT like design/netlist/uvlo.spice so the testbench can probe v(lockout))
+*
+* ---- Vbe/dVbe reference core ------------------------------------------------
+XMP1 nvref nfb VDD_DRV VDD_DRV pfet_06v0 L=20u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMP2 nvb nfb VDD_DRV VDD_DRV pfet_06v0 L=20u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMP3 nib nfb VDD_DRV VDD_DRV pfet_06v0 L=20u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XRsa nvref ne1 GND_DRV ppolyf_u r_length=745.433u r_width=1u
+XQ1 GND_DRV GND_DRV ne1 pnp_05p00x05p00 m=1
+XRsb nvb nrp GND_DRV ppolyf_u r_length=745.433u r_width=1u
+XRp nrp ne2 GND_DRV ppolyf_u r_length=72.880u r_width=1u
+XQ2 GND_DRV GND_DRV ne2 pnp_05p00x05p00 m=8
+XMNIB nib nib GND_DRV GND_DRV nfet_06v0 L=2u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+*
+* ---- loop amplifier (nfet_06v0 input pair, pfet_06v0 mirror load) -----------
+* MAMP1's gate is nvb and MAMP2's gate is nvref: nvb rising pulls nd1 down, the
+* pfet load mirror pushes nfb up, and the mirror current falls. Negative loop.
+XMAMP1 nd1 nvb nats GND_DRV nfet_06v0 L=10u W=50u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMAMP2 nfb nvref nats GND_DRV nfet_06v0 L=10u W=50u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMALP1 nd1 nd1 VDD_DRV VDD_DRV pfet_06v0 L=20u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMALP2 nfb nd1 VDD_DRV VDD_DRV pfet_06v0 L=20u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMATAIL nats nib GND_DRV GND_DRV nfet_06v0 L=2u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XCC VDD_DRV nfb cap_mim_2f0_m4m5_noshield c_width=40u c_length=40u m=1
+*
+* ---- startup (breaks the degenerate zero-current state) ---------------------
+XRdet VDD_DRV ndet GND_DRV ppolyf_u_2k_6p0 r_length=9580.433u r_width=1u
+XMSENSE ndet nvref GND_DRV GND_DRV nfet_06v0 L=2u W=10u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMKICK nfb ndet GND_DRV GND_DRV nfet_06v0 L=2u W=2u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+*
+* ---- divider + hysteresis (re-valued for Vref = 1.25 V, gain 0.33) ---------
+XR1 VDD_DRV ndiv GND_DRV ppolyf_u r_length=2603.091u r_width=1u
+XR2 ndiv GND_DRV GND_DRV ppolyf_u r_length=1220.017u r_width=1u
+XRfb uvlo_ok ndiv GND_DRV ppolyf_u_2k_6p0 r_length=23951.412u r_width=1u
+*
+* ---- comparator / buffer / pulldown: copied from design/netlist/uvlo.spice --
+* (MTAIL's gate is nib, the core bias node, instead of the deleted nref; MINN's
+*  gate is nvref, the Vbe/dVbe reference, instead of the deleted nref.)
+XMTAIL ntail nib GND_DRV GND_DRV nfet_06v0 L=0.7u W=20u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMINP ncompp ndiv ntail GND_DRV nfet_06v0 L=0.7u W=15u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMINN ncompn nvref ntail GND_DRV nfet_06v0 L=0.7u W=15u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMLOADP ncompp ncompp VDD_DRV VDD_DRV pfet_06v0 L=0.55u W=15u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMLOADN ncompn ncompp VDD_DRV VDD_DRV pfet_06v0 L=0.55u W=15u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMPINV1 lockout ncompn VDD_DRV VDD_DRV pfet_06v0 L=0.55u W=10u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMNINV1 lockout ncompn GND_DRV GND_DRV nfet_06v0 L=0.7u W=5u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMPINV2 uvlo_ok lockout VDD_DRV VDD_DRV pfet_06v0 L=0.55u W=20u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMNINV2 uvlo_ok lockout GND_DRV GND_DRV nfet_06v0 L=0.7u W=10u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XMPD OUT lockout GND_DRV GND_DRV nfet_06v0 L=0.7u W=10u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=800
+**.ends

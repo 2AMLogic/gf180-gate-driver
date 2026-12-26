@@ -26,7 +26,6 @@ import json
 import math
 import os
 import re
-import struct
 import subprocess
 import sys
 
@@ -46,11 +45,6 @@ NETLIST_PATH = os.path.join(REPO_ROOT, "design", "netlist", "gate_driver_core.sp
 
 TOP_CELL = "gate_driver_core"
 DEFAULT_PDK = "gf180mcuD"
-# The database unit the PDK's own DRC runset demands of the stream (geom.rb
-# emits one `DBU` marker unless the design database unit is exactly 0.001 um;
-# issue #1206). The pinned klt composes at the tech LEF's 0.0005 um, so
-# build() rewrites the composed stream to this unit (rescale_gds_dbu).
-STREAM_DBU_UM = 0.001
 
 # --------------------------------------------------------------------------- #
 # gf180mcu drawing layers used by the interconnect cell.
@@ -271,7 +265,7 @@ LV_MODELS = {"nfet_03v3", "pfet_03v3"}
 # NMOS body ties to, see body_ties()'s docstring).
 #
 # A single unit resistor at RES_WIDTH_UM would need an impractically long
-# strip for uvlo's largest value (Rfb=16 Mohm is 19.2mm of 0.42um-wide poly),
+# strip for uvlo's largest value (Rfb=16 Mohm is 38.4mm of 0.84um-wide poly),
 # so :func:`resistor_array_params` folds it into `num` series unit resistors
 # of `length_um` each (`Interconnect.resistors()` chains them with short
 # Metal1 jumpers between consecutive `res_array` ports, using their own
@@ -279,7 +273,12 @@ LV_MODELS = {"nfet_03v3", "pfet_03v3"}
 # job" contract `body_ties()`'s per-device taps already rely on), arranged
 # into `rows` via `res_array`'s own boustrophedon fold.
 RES_SHEET_RHO_OHM_SQ = 350.0  # ppolyf_u ('generic' res_array flavor), gf180mcu
-RES_WIDTH_UM = 0.42  # unit resistor width -- res_array's own default
+RES_WIDTH_UM = 0.84  # unit resistor width -- PRES.1 (DRM 10.1) minimum is
+# 0.8um for a P+ poly resistor; 0.42um (res_array's own default) violated it
+# on every unit (#1205). 0.84um = exactly 2 x 0.42um, chosen so R * W / 350
+# is a whole number of um for every value the committed netlist sizes (800k /
+# 880k / 200k / 16M -> 1920 / 2112 / 480 / 38400um) and the integer-divisor
+# path in resistor_array_params() below is taken for all four.
 RES_SPACING_UM = 0.5  # res_array's own default unit-to-unit spacing
 RES_MAX_UNIT_LENGTH_UM = 80.0  # cap on one series unit's drawn length
 RES_UNITS_PER_ROW = 8  # units per res_array row-fold
@@ -893,7 +892,9 @@ def native_tap_pads(report: dict) -> list[tuple[float, float, float, float]]:
     at the corners (and, on a wide cell, at the middle of the top and bottom
     rows).  Each tap's Metal1 pad is an isolated square touching no S/D/G port,
     so it is recovered here as a Metal1 connected component that contains no
-    reported port.  Any interconnect Metal1 drawn across one of these pads
+    reported signal port (klt >= 0.9 reports the tap pads themselves as
+    ``TAP_PAD<k>`` ports, klayout-tools #4143, so those do not disqualify a
+    component).  Any interconnect Metal1 drawn across one of these pads
     would short that net onto the cell's well/substrate tie.
 
     The query also reads the cell's COMP, and every recovered pad must have a
@@ -917,7 +918,11 @@ def native_tap_pads(report: dict) -> list[tuple[float, float, float, float]]:
             ),
         ]
     )
-    ports = [(p["x_um"], p["y_um"]) for p in report.get("ports", [])]
+    ports = [
+        (p["x_um"], p["y_um"])
+        for p in report.get("ports", [])
+        if not p["name"].startswith("TAP_PAD")
+    ]
     components = comps.get("components", [])
     comp_boxes = [_bbox_tuple(c) for c in components if _conductor_names(c) == {"comp"}]
     pads = []
@@ -2224,181 +2229,6 @@ def _sha256(path: str) -> str:
     return digest.hexdigest()
 
 
-# GDSII record types a stream may carry. Those in ``_GDS_SCALED`` hold
-# database-unit integers -- every XY pair, a PATH's WIDTH and its two
-# PATHTYPE-4 extensions -- and are the only ones rescaled; every other record
-# is copied verbatim. A record type outside this table is refused, since an
-# unknown record may carry a scaled integer (see rescale_gds_dbu).
-_GDS_RECORDS = {
-    0x00,  # HEADER
-    0x01,  # BGNLIB
-    0x02,  # LIBNAME
-    0x03,  # UNITS
-    0x04,  # ENDLIB
-    0x05,  # BGNSTR
-    0x06,  # STRNAME
-    0x07,  # ENDSTR
-    0x08,  # BOUNDARY
-    0x09,  # PATH
-    0x0A,  # SREF
-    0x0B,  # AREF
-    0x0C,  # TEXT
-    0x0D,  # LAYER
-    0x0E,  # DATATYPE
-    0x0F,  # WIDTH
-    0x10,  # XY
-    0x11,  # ENDEL
-    0x12,  # SNAME
-    0x13,  # COLROW
-    0x15,  # NODE
-    0x16,  # TEXTTYPE
-    0x17,  # PRESENTATION
-    0x19,  # STRING
-    0x1A,  # STRANS
-    0x1B,  # MAG
-    0x1C,  # ANGLE
-    0x1D,  # PATHTYPE
-    0x1E,  # REFLIBS
-    0x1F,  # FONTS
-    0x20,  # PROPATTR
-    0x21,  # PROPVALUE
-    0x22,  # BOX
-    0x23,  # BOXTYPE
-    0x26,  # ELFLAGS
-    0x2A,  # NODETYPE
-    0x2F,  # PLEX
-    0x30,  # BGNEXTN
-    0x31,  # ENDEXTN
-}
-_GDS_SCALED = {0x10, 0x0F, 0x30, 0x31}
-_GDS_UNITS = 0x03
-_GDS_ENDLIB = 0x04
-
-
-def _gds_records(data: bytes):
-    """Yield ``(rectype, datatype, body)`` for every record of one GDS stream."""
-    pos = 0
-    while pos + 4 <= len(data):
-        length, rectype, datatype = struct.unpack(">HBB", data[pos : pos + 4])
-        if length < 4 or pos + length > len(data):
-            raise GenError(f"GDS record at byte {pos} is truncated (length {length})")
-        yield rectype, datatype, data[pos + 4 : pos + length]
-        pos += length
-    if pos != len(data):
-        raise GenError(f"GDS stream ends with {len(data) - pos} stray byte(s)")
-
-
-def _gds_real80(raw: bytes) -> float:
-    """One 8-byte GDSII real (exponent base 16, 56-bit mantissa)."""
-    exponent = (raw[0] & 0x7F) - (64 + 14)
-    mantissa = int.from_bytes(raw[1:], "big")
-    return (-1.0 if raw[0] & 0x80 else 1.0) * mantissa * 16.0**exponent
-
-
-def _gds_real80_bytes(value: float) -> bytes:
-    """The GDSII real encoding of ``value``; the exact inverse of the reader."""
-    if value == 0.0:
-        return bytes(8)
-    sign = 0x80 if value < 0 else 0
-    magnitude = abs(value)
-    exponent = 0
-    while magnitude >= 1.0:
-        magnitude /= 16.0
-        exponent += 1
-    while magnitude < 1.0 / 16.0:
-        magnitude *= 16.0
-        exponent -= 1
-    mantissa = int(round(magnitude * (1 << 56)))
-    if mantissa >= 1 << 56:
-        mantissa >>= 4
-        exponent += 1
-    return bytes([exponent + 64 | sign]) + mantissa.to_bytes(7, "big")
-
-
-def gds_dbu_um(path: str) -> float:
-    """The database unit of the GDS stream at ``path``, in um.
-
-    Read from the UNITS record's second number (metres per database unit),
-    the one KLayout and the PDK's runset take the layout's dbu from.
-    """
-    with open(path, "rb") as handle:
-        data = handle.read()
-    for rectype, _, body in _gds_records(data):
-        if rectype == _GDS_UNITS:
-            return _gds_real80(body[8:16]) * 1e6
-    raise GenError(f"{path}: no UNITS record, so no database unit to read")
-
-
-def rescale_gds_dbu(src: str, dst: str, *, to_dbu_um: float) -> int:
-    """Rewrite the GDS stream ``src`` at ``dst`` with database unit ``to_dbu_um``.
-
-    The stream's geometry is untouched: every database-unit integer (each XY
-    coordinate, a PATH's WIDTH and its two extensions) is divided by the exact
-    integer ratio ``to_dbu_um / dbu(src)``, and the UNITS record's two numbers
-    are multiplied by it.  Nothing else in the record stream changes, so the
-    output is what the same layout written natively at ``to_dbu_um`` would be.
-
-    Refuses, writing nothing (:class:`GenError`), when the target is not an
-    integer multiple of the source unit, when any coordinate is not divisible
-    by the ratio (the rescale would round), or when the stream carries a
-    record type this function does not know to be free of scaled integers.
-    Returns the ratio applied (1 when the stream is already at the target).
-    """
-    with open(src, "rb") as handle:
-        data = handle.read()
-    from_dbu_um = None
-    for rectype, _, body in _gds_records(data):
-        if rectype == _GDS_UNITS:
-            from_dbu_um = _gds_real80(body[8:16]) * 1e6
-            units_body = body
-            break
-    if from_dbu_um is None:
-        raise GenError(f"{src}: no UNITS record, so no database unit to rescale from")
-    ratio = to_dbu_um / from_dbu_um
-    factor = round(ratio)
-    if factor < 1 or abs(ratio - factor) > 1e-9:
-        raise GenError(
-            f"{to_dbu_um} um is not an integer multiple of {src}'s database unit "
-            f"{from_dbu_um} um (ratio {ratio!r}): an exact rescale is impossible"
-        )
-
-    out = bytearray()
-    last = None
-    for rectype, datatype, body in _gds_records(data):
-        last = rectype
-        if rectype not in _GDS_RECORDS:
-            raise GenError(
-                f"{src}: record type 0x{rectype:02x} is not one this rescale knows; "
-                "it may carry a database-unit integer that would be left unscaled"
-            )
-        if rectype == _GDS_UNITS:
-            body = b"".join(
-                _gds_real80_bytes(_gds_real80(units_body[i : i + 8]) * factor) for i in (0, 8)
-            )
-        elif rectype in _GDS_SCALED:
-            if len(body) % 4:
-                raise GenError(
-                    f"{src}: record 0x{rectype:02x} has {len(body)} data byte(s), "
-                    "not 4-byte integers"
-                )
-            values = struct.unpack(f">{len(body) // 4}i", body)
-            for value in values:
-                if value % factor:
-                    raise GenError(
-                        f"{src}: database-unit value {value} is not divisible by {factor}, "
-                        f"so rescaling to {to_dbu_um} um would move geometry"
-                    )
-            body = struct.pack(f">{len(values)}i", *(value // factor for value in values))
-        out += struct.pack(">HBB", 4 + len(body), rectype, datatype) + body
-    if last != _GDS_ENDLIB:
-        raise GenError(f"{src}: GDS stream does not end with an ENDLIB record")
-    tmp = f"{dst}.rescale-{os.getpid()}.tmp"
-    with open(tmp, "wb") as handle:
-        handle.write(out)
-    os.replace(tmp, dst)
-    return factor
-
-
 def _generator_dep_modules(path: str | None = None) -> list[dict]:
     """Provenance ``generator_deps`` entries for this generator's local imports.
 
@@ -2534,8 +2364,6 @@ def build(out_dir: str, pdk: str) -> dict:
     compose_report = compose(
         placements, interconnect_report, out_gds, work_dir, pdk, resistor_placements
     )
-    composed_dbu_um = gds_dbu_um(out_gds)
-    dbu_rescale_factor = rescale_gds_dbu(out_gds, out_gds, to_dbu_um=STREAM_DBU_UM)
 
     provenance = {
         "top_cell": TOP_CELL,
@@ -2543,11 +2371,6 @@ def build(out_dir: str, pdk: str) -> dict:
             "path": os.path.relpath(out_gds, REPO_ROOT),
             "sha256": _sha256(out_gds),
             "bbox_um": compose_report.get("bbox_um"),
-            "stream": {
-                "dbu_um": STREAM_DBU_UM,
-                "klt_composed_dbu_um": composed_dbu_um,
-                "rescale_factor": dbu_rescale_factor,
-            },
         },
         "source_netlist": {
             "path": os.path.relpath(NETLIST_PATH, REPO_ROOT),

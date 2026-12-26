@@ -31,9 +31,10 @@ campaign whose execution layer is a bare device-level deck instead (issue
 
 One thing here is not Monte Carlo at all: `run_device_main` (issue #450), the
 command-line driver shared by the *device-characterization* runners
-(`sim/device-mv-fet`, `sim/low-side-power-switch`,
-`sim/uvlo-trip-verification`). It lives beside `run_mismatch_main` for the
-same reason that one does -- a runner's driver is evidence plumbing, and this
+(`sim/device-mv-fet`, `sim/low-side-power-switch`; the standalone UVLO trip
+runner sat on it too until issue #1284 retired it in favour of the `klt sim`
+requests). It lives beside `run_mismatch_main` for the same reason that one
+does -- a runner's driver is evidence plumbing, and this
 module is where the layout `sim/README.md` ratifies has exactly one
 implementation -- so what this file really holds is "the run shape of a
 recorded experiment", of which the mismatch campaign is one shape and a
@@ -715,7 +716,10 @@ def run_mismatch_main(
 
     The full grid is always built, because `sample_seed`'s point_index -- and
     therefore every recorded seed -- is the point's position in *this* order. A
-    `--smoke` run selects a subset of it without renumbering.
+    `--smoke` run selects a subset of it without renumbering: the run's
+    ``(index, point)`` pairs are the enumerated full grid filtered in place,
+    and that one list is both what the printed counts are taken over and what
+    is dispatched (issue #1415).
     """
     run = start_run(
         argv,
@@ -731,13 +735,12 @@ def run_mismatch_main(
     if prepare_testbench is not None:
         prepare_testbench(tb)
 
-    grid = build_points()
-    n_samples = args.samples
-    selected = set(range(len(grid)))
-    if args.smoke:
-        n_samples = 3
-        selected = {i for i, p in enumerate(grid) if p.corner_id == smoke_corner_id}
-    points = [p for i, p in enumerate(grid) if i in selected]
+    points = [
+        (index, point)
+        for index, point in enumerate(build_points())
+        if not args.smoke or point.corner_id == smoke_corner_id
+    ]
+    n_samples = 3 if args.smoke else args.samples
 
     workdir = sim_dir / ".work" / here.name / run.record
     total = len(points) * (n_samples + 3)  # + baseline + 2 zero-sigma controls
@@ -771,17 +774,14 @@ def run_mismatch_main(
             )
 
     wall_start = time.monotonic()
-    outcomes = []
-    for index, point in enumerate(grid):
-        if index not in selected:
-            continue
-        outcomes.append(
-            run_point_campaign(
-                tb, pdk, point, index, n_samples, workdir, args.jobs, progress,
-                base_seed=base_seed,
-                outcome_cls=outcome_cls,
-            )
+    outcomes = [
+        run_point_campaign(
+            tb, pdk, point, index, n_samples, workdir, args.jobs, progress,
+            base_seed=base_seed,
+            outcome_cls=outcome_cls,
         )
+        for index, point in points
+    ]
     wall = time.monotonic() - wall_start
 
     if not check_ok:
@@ -836,7 +836,6 @@ def run_device_main(
     summarize: Callable[[Any], Sequence[str]],
     corner_key: Callable[[Any], str] = lambda corner: corner,
     progress_detail: Callable[[str, dict], str] = lambda cid, extracted: "ok",
-    deck_bytes: bytes | None = None,
 ) -> int:
     """The `main()` shared by the device-characterization runners.
 
@@ -853,26 +852,21 @@ def run_device_main(
       record was written in, so it is the order kept here.
     * `run_point(pdk, corner, temp_c) -> (corner_id, log, extracted)` -- runs
       one grid point and parses it. A runner that drives *several* decks per
-      point concatenates their logs inside its own `run_point`
-      (`run_uvlo_trip.py` does) rather than teaching the driver about it; the
-      `log` it returns is the bytes that land in the corner log.
+      point concatenates their logs inside its own `run_point` rather than
+      teaching the driver about it (the retired UVLO trip runner did, for
+      its hysteresis and response decks); the `log` it returns is the bytes
+      that land in the corner log.
     * `corner_key(corner)` -- the corner's name, used both as the `results`
       key and as the log banner's `corner` field. The default suits a runner
       whose axis is already a `.LIB` section name; a runner iterating
       :class:`corners.Corner` objects passes `lambda c: c.name`.
     * `progress_detail(corner_id, extracted)` -- the text after `<cid>: ` on
-      a progress line; the default is the bare `ok` two of the three print.
+      a progress line; the default is the bare `ok` both current runners
+      print.
     * `build_record_body(record, stamp, pdk, ngspice, results)` -- the
       runner's own record markdown, plus whatever summary object it wants
       handed back to `summarize`.
     * `summarize(summary)` -- the closing lines printed after the manifest.
-    * `deck_bytes` -- what `deck` held when the runner read it *before* its
-      first corner, for a runner that renders its decks from that one read
-      (`run_uvlo_trip.py`, issue #983). Frozen as the netlist snapshot in
-      place of re-reading the live path after the grid, so the snapshot is
-      the file every deck was rendered from. `None` (the default) copies
-      `deck` once the grid is over, as before. Either way only `deck`'s
-      basename reaches the log headers.
 
     A dirty input tree is disclosed for **every** recorded run via
     :func:`start_run` (issue #483). Before #450 only
@@ -904,9 +898,7 @@ def run_device_main(
             results[(name, temp)] = extracted
             print(f"  {cid}: {progress_detail(cid, extracted)}")
 
-    report.write_device_netlist_snapshot(
-        stage / report.SNAPSHOT_DIR, run.record, deck, deck_bytes=deck_bytes
-    )
+    report.write_device_netlist_snapshot(stage / report.SNAPSHOT_DIR, run.record, deck)
     body, summary = build_record_body(run.record, run.stamp, pdk, ngspice, results)
     path, manifest = commit_run(
         stage=stage, repo_root=repo_root, here=here, record=run.record, body=body,

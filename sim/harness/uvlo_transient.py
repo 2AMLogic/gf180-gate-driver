@@ -1,9 +1,10 @@
 """The one definition of the UVLO transient arguments (issue #768).
 
 The ``tran`` step and stop of the hysteresis ramp (``TRIP_*``) and the
-response step (``RESPONSE_*``) on ``design/uvlo.sch``. The standalone ngspice
-runner and the ``klt sim`` requests both read them here, so a request restates
-a standalone sweep at the same resolution over the same window.
+response step (``RESPONSE_*``) on ``design/uvlo.sch``. Every UVLO trip and
+response ``klt sim`` request reads them here -- the sign-off generator's and
+the reference study's alike -- so the two run at one resolution over one
+window.
 
 ``TRIP_EDGE_S`` is the ramp's edge: the triangle's peak, where a trip
 request's falling-crossing search starts (``TD``), and half its return to
@@ -15,7 +16,7 @@ directive: the generators run on the PDK-free CI runner, so this module must
 not pull in ``pdk.py``, ``klt``, ngspice or a located PDK.
 
 Deliberately not here: the stimuli -- the triangle's voltage points and the
-step's levels and edge (each deck's and request body's own ``vsup`` card; the
+step's levels and edge (each request body's own ``vsup`` card; the
 sign-off body's hold endpoint is its own literal too) -- and the reference
 study's twelve startup analyses, whose step and stop belong to their own
 stimuli rather than to either experiment.
@@ -23,9 +24,8 @@ stimuli rather than to either experiment.
 
 from __future__ import annotations
 
-#: The ``tran`` step of the hysteresis-ramp deck and of every trip request,
-#: in seconds: the 0 -> 6 -> 0 V VDD_DRV triangle (20 us per edge) is run at
-#: 10 ns.
+#: The ``tran`` step of every trip request, in seconds: the 0 -> 6 -> 0 V
+#: VDD_DRV triangle (20 us per edge) is run at 10 ns.
 TRIP_STEP_S: float = 10e-9
 #: The hysteresis ramp's edge, in seconds: the committed trip decks' 0 -> 6
 #: -> 0 V VDD_DRV triangle takes 20 us to reach its peak and as long again
@@ -35,14 +35,14 @@ TRIP_STEP_S: float = 10e-9
 #: over a slower deck moves both with the one number. The stimulus itself is
 #: each deck's own ``vsup`` card, as below.
 TRIP_EDGE_S: float = 20e-6
-#: The ``tran`` stop of the hysteresis-ramp deck and of every trip request,
-#: in seconds: the default window, which ends at the triangle's return to
-#: zero at 40 us. :func:`trip_tran_args` moves it later for a ramp that
-#: outlasts it.
+#: The ``tran`` stop of every trip request, in seconds: the default window,
+#: which ends at the triangle's return to zero at 40 us.
+#: :func:`trip_tran_args` moves it later for a ramp that outlasts it.
 TRIP_STOP_S: float = 40e-6
-#: The response-time deck and request's analysis step, in seconds.
+#: The response request's analysis step, in seconds.
 RESPONSE_STEP_S: float = 0.05e-9
-#: The end of both response analyses and the standalone source card's low hold, in seconds.
+#: The end of every response request's analysis, in seconds; the reference
+#: study's locked-out guard rows read the window that ends there.
 RESPONSE_STOP_S: float = 2000e-9
 
 
