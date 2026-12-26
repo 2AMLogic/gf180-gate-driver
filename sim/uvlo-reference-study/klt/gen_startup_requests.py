@@ -1248,6 +1248,20 @@ _1K_STARTUP_HEADER = """\
 """
 
 
+def _dut_include_swapped(decks, source, header, old_include, dut):
+    """``decks[source]`` -- a body rendered in this run -- under ``header``,
+    its DUT ``.include`` card ``old_include`` swapped for ``dut``, a DUT
+    beside the bodies: the one text edit behind every deck a later
+    candidate copies from an earlier one's (issue #1424). The include
+    syntax lives here alone; which DUT a deck gets, and the request and
+    file name it is kept with, stay with the caller. The card is replaced
+    exactly where it occurred once in ``source``, or generation stops as
+    ``render_deck`` does."""
+    return header.format(source=source, dut=dut) + _substituted(
+        decks[source], ((old_include, f'.include "../{dut}"'),), source
+    )
+
+
 def _startup_grid_body(source, infix):
     """The deck of ``source``'s case in the startup grid ``infix`` names:
     ``body-startup-<infix>-<case>.spice``, the ``netlist`` of the twin
@@ -1283,9 +1297,8 @@ def startup_grid(decks, cases, infix, dut, nokick_dut, header, params=None):
         source = request["netlist"]
         body = _startup_grid_body(source, infix)
         new_dut = nokick_dut if deck.dut == NOKICK_DUT else dut
-        swap = (f'.include "../{deck.dut}"', f'.include "../{new_dut}"')
-        bodies[body] = header.format(source=source, dut=new_dut) + _substituted(
-            decks[source], (swap,), source
+        bodies[body] = _dut_include_swapped(
+            decks, source, header, f'.include "../{deck.dut}"', new_dut
         )
         twin = {**request, "netlist": body}
         if params is not None:
@@ -1300,10 +1313,9 @@ def candidate_1k_trip_decks(decks):
     twins = {}
     for case, header in _1K_TRIP_HEADERS.items():
         source = f"body-bandgap-pdk-r-{case}.spice"
-        swap = (PDK_R_INCLUDE, f'.include "../{PDK_R_1K_DUT}"')
-        twins[f"body-bandgap-pdk-r-1k-{case}.spice"] = header.format(
-            source=source, dut=PDK_R_1K_DUT
-        ) + _substituted(decks[source], (swap,), source)
+        twins[f"body-bandgap-pdk-r-1k-{case}.spice"] = _dut_include_swapped(
+            decks, source, header, PDK_R_INCLUDE, PDK_R_1K_DUT
+        )
     return twins
 
 
