@@ -4,18 +4,17 @@
 Usage: python3 summarize.py REPORTS_DIR [--prefix P] [--requests DIR] [--points]
 
 REPORTS_DIR holds each `request-<case>.json` report as `P<case>.json`: P is
-empty for a run directory written with `--report-out DIR/<case>.json`, and
-`<record-id>-` for the committed envelopes. DIR holds the requests the
+`request-` for the README's run directory, `<record-id>-` for the committed
+envelopes, or empty for bare case names. DIR holds the requests the
 reports came from (default: beside this script). A case without a report is
 named, never skipped silently.
 """
 import argparse
 import json
 import sys
-from itertools import product
 from pathlib import Path
 
-from excursions import peak_interval
+from excursions import peak_interval, validate_report
 
 HERE = Path(__file__).resolve().parent
 GRID = ("absent", "collapse-low", "collapse-high", "late-rise", "control")
@@ -51,13 +50,10 @@ def load(case, reports, requests, prefix):
     if not path.exists():
         return request, None
     report = json.loads(path.read_text())
-    grid = request["corners"]
-    expected = set(product((p["name"] for p in grid["process"]),
-                           grid["temperature_c"], grid["supply_v"]["vtarget"]))
-    points = [(c["process"], c["temperature_c"], c["supply_v"]["vtarget"])
-              for c in report["corners"]]
-    if len(points) != len(expected) or set(points) != expected:
-        sys.exit(f"{case}: report does not cover the request's PVT points exactly once")
+    try:
+        validate_report(request, report)
+    except ValueError as exc:
+        sys.exit(f"{case}: {exc}")
     return request, report
 
 
@@ -187,7 +183,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reports", type=Path)
     parser.add_argument("--prefix", default="",
-                        help="file-name prefix before <case>.json (a run directory: ''; the envelopes: '<record-id>-')")
+                        help="prefix before <case>.json (run: 'request-', envelopes: '<record-id>-', default: '')")
     parser.add_argument("--requests", type=Path, default=HERE)
     parser.add_argument("--details", action="store_true",
                         help="also print each case's job, worst excursion and latch-node drift tables")

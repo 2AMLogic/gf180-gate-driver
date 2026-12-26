@@ -71,7 +71,7 @@ cancel it with `klt sim --cancel <job-id>` before retrying, so it does not
 hold fleet budget.
 
 `klt/summarize.py` renders the dated record's tables from the reports:
-`python3 summarize.py "$run_dir" --points` during a run, or
+`python3 summarize.py "$run_dir" --prefix request- --points` during a run, or
 `python3 summarize.py envelopes --prefix <record-id>- --points` on the
 committed envelopes.
 
@@ -79,9 +79,10 @@ committed envelopes.
 
 - [20261221-195400-bb208aa9](records/20261221-195400-bb208aa9.md): the eight
   cases at tt / 27 °C / 5.0 V, run locally.
-- [20261225-232539-75c88ca8](records/20261225-232539-75c88ca8.md): the 228-point grid on the
-  batch fleet. Its 1 s hold, `collapse-low-hold`, is defined but has not
-  run: the fleet refused each of its submits.
+- [20261226-001740-2b04d494](records/20261226-001740-2b04d494.md) gives the corrected
+  interpretation of the 228-point grid. The [original fleet record](records/20261225-232539-75c88ca8.md)
+  contains the per-point tables and job receipts. The fleet refused all six
+  submissions of the separate 1 s hold, `collapse-low-hold`.
 
 For a one-corner bench check, generate the same eight requests restricted
 to tt / 27 °C / 5 V. For example, reproduce the drive-first result with
