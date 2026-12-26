@@ -1,0 +1,377 @@
+{
+  "netlist": "collapse-low.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "res_ff",
+          "bjt_ff",
+          "diode_ff",
+          "moscap_ff",
+          "mimcap_ff"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "res_ss",
+          "bjt_ss",
+          "diode_ss",
+          "moscap_ss",
+          "mimcap_ss"
+        ]
+      }
+    ],
+    "temperature_c": [
+      27,
+      125
+    ],
+    "supply_v": {
+      "vtarget": [
+        4.5,
+        5,
+        5.5
+      ]
+    }
+  },
+  "batch": {
+    "runner_version_check": "warn",
+    "capacity_wait_s": 1800,
+    "max_units_per_job": 15
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "2u 1.0002 0 2u"
+  },
+  "measurements": [
+    {
+      "name": "out_peak_v",
+      "unit": "V",
+      "spice": ".meas tran out_peak_v MAX v(out) FROM=0.0001 TO=1.0002"
+    },
+    {
+      "name": "out_peak_at_s",
+      "unit": "s",
+      "spice": ".meas tran out_peak_at_s MAX_AT v(out) FROM=0.0001 TO=1.0002"
+    },
+    {
+      "name": "out_crossings",
+      "crossings": {
+        "signal": "v(out)",
+        "level": 0.5,
+        "edge": "either",
+        "from": 0.0001,
+        "to": 1.0002
+      }
+    },
+    {
+      "name": "out_end_v",
+      "unit": "V",
+      "spice": ".meas tran out_end_v FIND v(out) AT=1.0002"
+    },
+    {
+      "name": "in_drv_end_v",
+      "unit": "V",
+      "spice": ".meas tran in_drv_end_v FIND v(in_drv) AT=1.0002"
+    },
+    {
+      "name": "nca_end_v",
+      "unit": "V",
+      "spice": ".meas tran nca_end_v FIND v(x1.nca) AT=1.0002"
+    },
+    {
+      "name": "ncb_end_v",
+      "unit": "V",
+      "spice": ".meas tran ncb_end_v FIND v(x1.ncb) AT=1.0002"
+    },
+    {
+      "name": "lockout_end_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_end_v FIND v(x3.lockout) AT=1.0002"
+    },
+    {
+      "name": "logic_end_v",
+      "unit": "V",
+      "spice": ".meas tran logic_end_v FIND v(vdd_logic) AT=1.0002"
+    },
+    {
+      "name": "drive_end_v",
+      "unit": "V",
+      "spice": ".meas tran drive_end_v FIND v(vdd_drv) AT=1.0002"
+    },
+    {
+      "name": "input_end_v",
+      "unit": "V",
+      "spice": ".meas tran input_end_v FIND v(in) AT=1.0002"
+    },
+    {
+      "name": "out_before_v",
+      "unit": "V",
+      "spice": ".meas tran out_before_v FIND v(out) AT=0.0001"
+    },
+    {
+      "name": "in_drv_before_v",
+      "unit": "V",
+      "spice": ".meas tran in_drv_before_v FIND v(in_drv) AT=0.0001"
+    },
+    {
+      "name": "nca_before_v",
+      "unit": "V",
+      "spice": ".meas tran nca_before_v FIND v(x1.nca) AT=0.0001"
+    },
+    {
+      "name": "ncb_before_v",
+      "unit": "V",
+      "spice": ".meas tran ncb_before_v FIND v(x1.ncb) AT=0.0001"
+    },
+    {
+      "name": "lockout_before_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_before_v FIND v(x3.lockout) AT=0.0001"
+    },
+    {
+      "name": "logic_before_v",
+      "unit": "V",
+      "spice": ".meas tran logic_before_v FIND v(vdd_logic) AT=0.0001"
+    },
+    {
+      "name": "drive_before_v",
+      "unit": "V",
+      "spice": ".meas tran drive_before_v FIND v(vdd_drv) AT=0.0001"
+    },
+    {
+      "name": "input_before_v",
+      "unit": "V",
+      "spice": ".meas tran input_before_v FIND v(in) AT=0.0001"
+    },
+    {
+      "name": "out_zero_v",
+      "unit": "V",
+      "spice": ".meas tran out_zero_v FIND v(out) AT=0.0002"
+    },
+    {
+      "name": "in_drv_zero_v",
+      "unit": "V",
+      "spice": ".meas tran in_drv_zero_v FIND v(in_drv) AT=0.0002"
+    },
+    {
+      "name": "nca_zero_v",
+      "unit": "V",
+      "spice": ".meas tran nca_zero_v FIND v(x1.nca) AT=0.0002"
+    },
+    {
+      "name": "ncb_zero_v",
+      "unit": "V",
+      "spice": ".meas tran ncb_zero_v FIND v(x1.ncb) AT=0.0002"
+    },
+    {
+      "name": "lockout_zero_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_zero_v FIND v(x3.lockout) AT=0.0002"
+    },
+    {
+      "name": "logic_zero_v",
+      "unit": "V",
+      "spice": ".meas tran logic_zero_v FIND v(vdd_logic) AT=0.0002"
+    },
+    {
+      "name": "drive_zero_v",
+      "unit": "V",
+      "spice": ".meas tran drive_zero_v FIND v(vdd_drv) AT=0.0002"
+    },
+    {
+      "name": "input_zero_v",
+      "unit": "V",
+      "spice": ".meas tran input_zero_v FIND v(in) AT=0.0002"
+    },
+    {
+      "name": "out_hold_100us_v",
+      "unit": "V",
+      "spice": ".meas tran out_hold_100us_v FIND v(out) AT=0.0003"
+    },
+    {
+      "name": "in_drv_hold_100us_v",
+      "unit": "V",
+      "spice": ".meas tran in_drv_hold_100us_v FIND v(in_drv) AT=0.0003"
+    },
+    {
+      "name": "nca_hold_100us_v",
+      "unit": "V",
+      "spice": ".meas tran nca_hold_100us_v FIND v(x1.nca) AT=0.0003"
+    },
+    {
+      "name": "ncb_hold_100us_v",
+      "unit": "V",
+      "spice": ".meas tran ncb_hold_100us_v FIND v(x1.ncb) AT=0.0003"
+    },
+    {
+      "name": "lockout_hold_100us_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_hold_100us_v FIND v(x3.lockout) AT=0.0003"
+    },
+    {
+      "name": "logic_hold_100us_v",
+      "unit": "V",
+      "spice": ".meas tran logic_hold_100us_v FIND v(vdd_logic) AT=0.0003"
+    },
+    {
+      "name": "drive_hold_100us_v",
+      "unit": "V",
+      "spice": ".meas tran drive_hold_100us_v FIND v(vdd_drv) AT=0.0003"
+    },
+    {
+      "name": "input_hold_100us_v",
+      "unit": "V",
+      "spice": ".meas tran input_hold_100us_v FIND v(in) AT=0.0003"
+    },
+    {
+      "name": "out_hold_1ms_v",
+      "unit": "V",
+      "spice": ".meas tran out_hold_1ms_v FIND v(out) AT=0.0012"
+    },
+    {
+      "name": "in_drv_hold_1ms_v",
+      "unit": "V",
+      "spice": ".meas tran in_drv_hold_1ms_v FIND v(in_drv) AT=0.0012"
+    },
+    {
+      "name": "nca_hold_1ms_v",
+      "unit": "V",
+      "spice": ".meas tran nca_hold_1ms_v FIND v(x1.nca) AT=0.0012"
+    },
+    {
+      "name": "ncb_hold_1ms_v",
+      "unit": "V",
+      "spice": ".meas tran ncb_hold_1ms_v FIND v(x1.ncb) AT=0.0012"
+    },
+    {
+      "name": "lockout_hold_1ms_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_hold_1ms_v FIND v(x3.lockout) AT=0.0012"
+    },
+    {
+      "name": "logic_hold_1ms_v",
+      "unit": "V",
+      "spice": ".meas tran logic_hold_1ms_v FIND v(vdd_logic) AT=0.0012"
+    },
+    {
+      "name": "drive_hold_1ms_v",
+      "unit": "V",
+      "spice": ".meas tran drive_hold_1ms_v FIND v(vdd_drv) AT=0.0012"
+    },
+    {
+      "name": "input_hold_1ms_v",
+      "unit": "V",
+      "spice": ".meas tran input_hold_1ms_v FIND v(in) AT=0.0012"
+    },
+    {
+      "name": "out_hold_10ms_v",
+      "unit": "V",
+      "spice": ".meas tran out_hold_10ms_v FIND v(out) AT=0.0102"
+    },
+    {
+      "name": "in_drv_hold_10ms_v",
+      "unit": "V",
+      "spice": ".meas tran in_drv_hold_10ms_v FIND v(in_drv) AT=0.0102"
+    },
+    {
+      "name": "nca_hold_10ms_v",
+      "unit": "V",
+      "spice": ".meas tran nca_hold_10ms_v FIND v(x1.nca) AT=0.0102"
+    },
+    {
+      "name": "ncb_hold_10ms_v",
+      "unit": "V",
+      "spice": ".meas tran ncb_hold_10ms_v FIND v(x1.ncb) AT=0.0102"
+    },
+    {
+      "name": "lockout_hold_10ms_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_hold_10ms_v FIND v(x3.lockout) AT=0.0102"
+    },
+    {
+      "name": "logic_hold_10ms_v",
+      "unit": "V",
+      "spice": ".meas tran logic_hold_10ms_v FIND v(vdd_logic) AT=0.0102"
+    },
+    {
+      "name": "drive_hold_10ms_v",
+      "unit": "V",
+      "spice": ".meas tran drive_hold_10ms_v FIND v(vdd_drv) AT=0.0102"
+    },
+    {
+      "name": "input_hold_10ms_v",
+      "unit": "V",
+      "spice": ".meas tran input_hold_10ms_v FIND v(in) AT=0.0102"
+    },
+    {
+      "name": "out_hold_100ms_v",
+      "unit": "V",
+      "spice": ".meas tran out_hold_100ms_v FIND v(out) AT=0.1002"
+    },
+    {
+      "name": "in_drv_hold_100ms_v",
+      "unit": "V",
+      "spice": ".meas tran in_drv_hold_100ms_v FIND v(in_drv) AT=0.1002"
+    },
+    {
+      "name": "nca_hold_100ms_v",
+      "unit": "V",
+      "spice": ".meas tran nca_hold_100ms_v FIND v(x1.nca) AT=0.1002"
+    },
+    {
+      "name": "ncb_hold_100ms_v",
+      "unit": "V",
+      "spice": ".meas tran ncb_hold_100ms_v FIND v(x1.ncb) AT=0.1002"
+    },
+    {
+      "name": "lockout_hold_100ms_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_hold_100ms_v FIND v(x3.lockout) AT=0.1002"
+    },
+    {
+      "name": "logic_hold_100ms_v",
+      "unit": "V",
+      "spice": ".meas tran logic_hold_100ms_v FIND v(vdd_logic) AT=0.1002"
+    },
+    {
+      "name": "drive_hold_100ms_v",
+      "unit": "V",
+      "spice": ".meas tran drive_hold_100ms_v FIND v(vdd_drv) AT=0.1002"
+    },
+    {
+      "name": "input_hold_100ms_v",
+      "unit": "V",
+      "spice": ".meas tran input_hold_100ms_v FIND v(in) AT=0.1002"
+    }
+  ],
+  "options": {
+    "timeout_s": 180,
+    "keep_artifacts": false,
+    "ngspice_init": [
+      "set measureprec=10",
+      "set numdgt=10",
+      "set num_threads=1"
+    ]
+  },
+  "backend": "batch"
+}
