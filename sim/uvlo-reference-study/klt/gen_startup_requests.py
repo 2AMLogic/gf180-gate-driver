@@ -45,7 +45,9 @@ runs it on its own candidate's MKICK-deleted copy.
 The trip requests are harness/klt_uvlo.py's trip() over a candidate's trip
 body, at the harness's 20 us ramp edge or the slow 200 us one, and
 trip_mc0() makes the mc0 determinism control of the same deck; they keep
-explicit names because two requests can share a deck. The device-budget and
+explicit names because two requests can share a deck. The 1k-flavour
+candidate's two are the PDK-resistor candidate's requests with the deck
+swapped (candidate_1k_trip_decks()), built after theirs. The device-budget and
 mirror diagnostics (budget_requests()) and the mirror-length headroom
 request (headroom_request()) are trip() over an instrumented or
 parameterised deck with a ``corners.params`` axis. The lockout
@@ -1307,16 +1309,32 @@ def startup_grid(decks, cases, infix, dut, nokick_dut, header, params=None):
     return bodies, requests
 
 
-def candidate_1k_trip_decks(decks):
-    """The 1k candidate's two trip decks, derived from the bodies rendered
-    in this run: the PDK-resistor trip decks with the DUT include swapped."""
-    twins = {}
+def candidate_1k_trip_decks(decks, trips):
+    """The 1k candidate's two trip decks with their requests, derived from
+    the PDK-resistor candidate's: ``(bodies, requests)``, each by file name.
+
+    One traversal of the two cases derives both, as ``startup_grid`` does
+    for a startup grid (issue #1427). The body is the PDK-resistor trip
+    body, rendered in this run, under the case's replay header with the
+    DUT include swapped; the request is the PDK-resistor candidate's
+    request over that source body -- ``trips``, by file name -- with the
+    deck swapped, so its ramp timing (the slow request's falling search
+    and window follow its deck's 200 us edge) is the source request's own
+    and cannot drift from it. ``main()`` calls this once ``trips`` holds
+    both: the graded 20 us request the campaign loop builds and the 200 us
+    one."""
+    bodies, requests = {}, {}
     for case, header in _1K_TRIP_HEADERS.items():
         source = f"body-bandgap-pdk-r-{case}.spice"
-        twins[f"body-bandgap-pdk-r-1k-{case}.spice"] = _dut_include_swapped(
+        body = f"body-bandgap-pdk-r-1k-{case}.spice"
+        bodies[body] = _dut_include_swapped(
             decks, source, header, PDK_R_INCLUDE, PDK_R_1K_DUT
         )
-    return twins
+        source_request = f"request-bandgap-pdk-r-{case}.json"
+        requests[f"request-bandgap-pdk-r-1k-{case}.json"] = {
+            **trips[source_request], "netlist": body
+        }
+    return bodies, requests
 
 
 # The resized-mirror variant's startup grid (issue #1219): the committed
@@ -1389,13 +1407,10 @@ def graded_cases(cases):
 
 def main():
     # Each startup case's request built with its deck, and the rendered
-    # bodies including their 1k twins, all rendered before the first write:
-    # a source deck without a documented card stops the run with nothing
-    # written. The 1k candidate's two trip decks are the PDK-resistor trip
-    # decks just rendered, with the DUT include swapped.
+    # bodies, all rendered before the first write: a source deck without a
+    # documented card stops the run with nothing written.
     cases = startup_cases()
     decks = variant_decks()
-    decks.update(candidate_1k_trip_decks(decks))
     # One startup request per deck (issue #1034), each case naming its deck
     # once -- in the builder call paired with the deck it renders -- and
     # written to the file _startup_request_name() makes of the request's own
@@ -1432,9 +1447,6 @@ def main():
     # Apply the sign-off trip request to each candidate body (#412, #457,
     # #555, #1183, #1219). The #1201 deck and the #1219 sweep's headroom
     # deck have a 200 us ramp edge.
-    # The 1k-flavour candidate (#1234) has the PDK-resistor candidate's two
-    # decks -- the graded 20 us ramp and the 200 us one -- with its own DUT.
-    pdk_r_1k_trip_deck = "body-bandgap-pdk-r-1k-trip.spice"
     # The mismatch-budget body (issue #1214) is the PDK-resistor trip body
     # instrumented; it is written with the other bodies below, after its
     # two requests are built.
@@ -1447,10 +1459,6 @@ def main():
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
         "request-bandgap-pdk-r-trip-slow.json": trip(
             "body-bandgap-pdk-r-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
-        ),
-        "request-bandgap-pdk-r-1k-trip.json": trip(pdk_r_1k_trip_deck),
-        "request-bandgap-pdk-r-1k-trip-slow.json": trip(
-            "body-bandgap-pdk-r-1k-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
         ),
         # The mirror-length sweep's headroom request (issue #1219): the
         # slow trip request above over the sweep's own slow deck.
@@ -1477,6 +1485,14 @@ def main():
         trips[f"request-{candidate}-trip.json"] = trip(deck)
         trips[f"request-{candidate}-trip-mc0.json"] = trip_mc0(deck)
         campaigns[f"campaign-{candidate}.json"] = campaign(deck)
+    # The 1k-flavour candidate's two trip requests (#1234) are the
+    # PDK-resistor candidate's -- the graded 20 us ramp the loop above
+    # built and the 200 us one -- over its own two decks, those decks with
+    # the DUT include swapped (#1427): derived once both source requests
+    # exist, so a change to either reaches its 1k twin.
+    bodies, requests = candidate_1k_trip_decks(decks, trips)
+    decks.update(bodies)
+    trips.update(requests)
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.
     responses = {
