@@ -11,8 +11,45 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #1435**: test(sim): call _load_harness directly instead of six one-line wrappers
+- **PR #1433**: chore(loom): resync installed Loom to v0.20.187
+- **PR #1430**: refactor: centralize UVLO closure trip measurements
+- **PR #1428**: refactor(sim): derive the 1k UVLO trip requests from the PDK-resistor ones
+- **PR #1426**: sim: record the 1 s collapse-low hold from the batch fleet
+- **PR #1425**: refactor(sim): share the DUT include swap for UVLO derived decks
+- **PR #1423**: sim: share the output-directory CLI launcher across the UVLO request tests
+- **PR #1422**: Reuse case summaries and measurement rows in the logic-rail renderer
+- **PR #1419**: sim: define the seven item-5 drive shards once in klt_drive
+- **PR #1418**: Use one indexed point list for mismatch run counts and dispatch
+- **PR #1417**: Drop the unread values in the logic-rail summarize.py
+- **PR #1413**: Remove unused sequence_of helper from logic-rail summarize.py
+- **PR #1411**: sim: build each UVLO startup deck and request together in main()
+- **PR #1407**: sim: record the 45-point logic-rail grid from the batch fleet
+- **PR #1409**: chore(loom): resync installed Loom to v0.20.186
+- **Issue #1434** (closed): Call _load_harness directly instead of six one-line wrappers in the request-test library
+- **Issue #1408** (closed): Call the shared corner-log writer directly in mismatch campaigns
+- **Issue #1429** (closed): Declare the shared UVLO closure-trip grades once
+- **Issue #1427** (closed): Derive both 1k UVLO trip requests alongside their decks from the PDK-resistor requests
+- **Issue #1424** (closed): Share DUT include substitution for UVLO startup and 1k trip decks
+- **Issue #1421** (closed): Share the output-directory CLI launcher across the two UVLO request tests
+- **Issue #1420** (closed): Reuse case summaries and measurement rows in the logic-rail renderer
+- **Issue #1416** (closed): Share the seven item-5 drive shards with the UVLO override study
+- **Issue #1415** (closed): Use one indexed point list for mismatch run counts and dispatch
+- **Issue #1414** (closed): Drop the unread values in the logic-rail summarize.py
+- **Issue #1412** (closed): Remove the unused sequence_of helper from the logic-rail summarize.py
+- **Issue #1410** (closed): Build each UVLO startup deck and request together in main()
+- **Issue #1213** (closed): Measure what OUT does when the logic rail is absent or collapses while the drive rail is valid
+- **Issue #1184** (closed): Probe the extracted UVLO clamp at the failing 27 °C low-line corner
+- **Issue #1225** (closed): Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
+
 ### 2026-12-25
 
+- **PR #1406**: sim: drop the override test that compares a committed file with its own copy
+- **PR #1404**: chore(loom): resync installed Loom to v0.20.184
+- **PR #1252**: feat(sim): measure a gated pre-driver against the dominant UVLO clamp
+- **Issue #1405** (closed): Remove a UVLO override test assertion that compares a committed file with its own copy
 - **PR #1401**: sim: record batch evidence for the remaining UVLO clamp replay legs (#1184)
 - **PR #1400**: sim: drop build-count and write-order checks from the request generator tests
 - **Issue #1380** (closed): Drop build-count and write-order checks from the post-layout request generator tests
