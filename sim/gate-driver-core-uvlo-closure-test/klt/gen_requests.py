@@ -362,60 +362,60 @@ def demo(stem: str, netlist: str) -> dict:
     )
 
 
-def _trip_measurements(grade: dict[str, tuple[dict, str]]) -> list[dict]:
+def _trip_measurements(
+    *,
+    lockout_start: dict[str, float],
+    out_start: dict[str, float],
+    ipd_start: dict[str, float] | None,
+    crossing_edge: str,
+) -> list[dict]:
     level = f"{LOCKOUT}={LOCKOUT_LEVEL_V:g}"
-    limit = {"min": IPD_MIN_A}
-    low = {"max": OUT_LOW_V}
+    hold = _over(HOLD_WINDOW_S)
     settled = {"max": SETTLED_PP_MAX_V}
-
-    def window_rows(tag: str, span: tuple[float, float]) -> list[dict]:
-        lockout_limits, spec_row = grade["lockout"]
-        return [
-            measurement(f"ipd_{tag}_min_a", f"MIN {XMPD_I} {_over(span)}", "A", dict(limit), spec_row),
-            measurement(f"out_{tag}_max_v", f"MAX v(OUT) {_over(span)}", "V", dict(low), spec_row),
-            measurement(f"lockout_{tag}_min_v", f"MIN {LOCKOUT} {_over(span)}", "V", dict(lockout_limits), spec_row),
-        ]
-
     return [
         measurement("vlogic_at_hold_v", _at("v(VDD_LOGIC)", HOLD_SAMPLE_S), "V"),
         measurement("vin_at_hold_v", _at("v(IN)", HOLD_SAMPLE_S), "V"),
         measurement("vdrv_start_v", _at("v(VDD_DRV)", START_SAMPLE_S), "V"),
-        measurement("lockout_start_v", _at(LOCKOUT, START_SAMPLE_S), "V", dict(grade["lockout_start"])),
-        measurement("out_start_v", _at("v(OUT)", START_SAMPLE_S), "V", dict(grade["out_start"])),
-        measurement("ipd_start_a", _at(XMPD_I, START_SAMPLE_S), "A", grade["ipd_start"]),
-        measurement("crossing_v", f"FIND v(VDD_DRV) WHEN {level} {grade['edge']}", "V", dict(grade["crossing"]), "uvlo", on_unreached=grade.get("unreached")),
+        measurement("lockout_start_v", _at(LOCKOUT, START_SAMPLE_S), "V", lockout_start),
+        measurement("out_start_v", _at("v(OUT)", START_SAMPLE_S), "V", out_start),
+        measurement("ipd_start_a", _at(XMPD_I, START_SAMPLE_S), "A", ipd_start),
+        measurement(
+            "crossing_v", f"FIND v(VDD_DRV) WHEN {level} {crossing_edge}", "V",
+            {"min": WINDOW_EDGE_V}, "uvlo", on_unreached="null",
+        ),
         measurement("lockout_start_pp", f"PP {LOCKOUT} {_over(START_WINDOW_S)}", "V", dict(settled)),
         measurement("out_start_pp", f"PP v(OUT) {_over(START_WINDOW_S)}", "V", dict(settled)),
-        *window_rows("hold", HOLD_WINDOW_S),
+        measurement("ipd_hold_min_a", f"MIN {XMPD_I} {hold}", "A", {"min": IPD_MIN_A}, "uvlo"),
+        measurement("out_hold_max_v", f"MAX v(OUT) {hold}", "V", {"max": OUT_LOW_V}, "uvlo"),
+        measurement(
+            "lockout_hold_min_v", f"MIN {LOCKOUT} {hold}", "V", {"min": LOCKOUT_LEVEL_V}, "uvlo"
+        ),
         measurement("vdrv_hold_v", _at("v(VDD_DRV)", HOLD_SAMPLE_S), "V"),
         measurement("lockout_hold_v", _at(LOCKOUT, HOLD_SAMPLE_S), "V"),
         measurement("out_hold_v", _at("v(OUT)", HOLD_SAMPLE_S), "V"),
     ]
 
 
-def _trip_request(cases: tuple[tuple[float, float], ...], grade: dict) -> dict:
+def _trip_request(cases: tuple[tuple[float, float], ...], measurements: list[dict]) -> dict:
     params = {
         "v_start": [start for start, _ in cases for _ in LOGIC_RAILS_V],
         "v_hold": [hold for _, hold in cases for _ in LOGIC_RAILS_V],
         "v_logic": [rail for _ in cases for rail in LOGIC_RAILS_V],
     }
     analysis = {"kind": "tran", "args": f"{TRIP_STEP_S * 1e9:g}n {_time(TRIP_STOP_S)}"}
-    return envelope(TRIP, _corners(params), analysis, _trip_measurements(grade))
+    return envelope(TRIP, _corners(params), analysis, measurements)
 
 
 def trip_falling() -> dict:
     """Released at the settled start, asserted at or above the edge, locked at the hold."""
     return _trip_request(
         FALLING_CASES,
-        {
-            "lockout": ({"min": LOCKOUT_LEVEL_V}, "uvlo"),
-            "lockout_start": {"max": LOCKOUT_LEVEL_V},
-            "out_start": {"min": OUT_HIGH_FRAC * FALLING_CASES[0][0]},
-            "ipd_start": None,
-            "edge": "RISE=1",
-            "crossing": {"min": WINDOW_EDGE_V},
-            "unreached": "null",
-        },
+        _trip_measurements(
+            lockout_start={"max": LOCKOUT_LEVEL_V},
+            out_start={"min": OUT_HIGH_FRAC * FALLING_CASES[0][0]},
+            ipd_start=None,
+            crossing_edge="RISE=1",
+        ),
     )
 
 
@@ -423,15 +423,12 @@ def trip_rising() -> dict:
     """Locked at the settled start, no release below the edge, locked at the hold."""
     return _trip_request(
         RISING_CASES,
-        {
-            "lockout": ({"min": LOCKOUT_LEVEL_V}, "uvlo"),
-            "lockout_start": {"min": LOCKOUT_LEVEL_V},
-            "out_start": {"max": OUT_LOW_V},
-            "ipd_start": {"min": IPD_MIN_A},
-            "edge": "FALL=1",
-            "crossing": {"min": WINDOW_EDGE_V},
-            "unreached": "null",
-        },
+        _trip_measurements(
+            lockout_start={"min": LOCKOUT_LEVEL_V},
+            out_start={"max": OUT_LOW_V},
+            ipd_start={"min": IPD_MIN_A},
+            crossing_edge="FALL=1",
+        ),
     )
 
 
