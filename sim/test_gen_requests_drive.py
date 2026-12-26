@@ -48,7 +48,7 @@ from gen_requests_testlib import (  # noqa: E402
     EditedManifestSandbox,
     _install_above_entry_point,
     _load_by_path,
-    _load_harness_klt_drive,
+    _load_harness,
     _mirror_attribution,
     _mirror_generators,
     _parse_request,
@@ -640,7 +640,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         ``harness.klt_drive`` itself: the assembly is the harness module's,
         and the CLI does not bind it.
         """
-        klt_drive = _load_harness_klt_drive()
+        klt_drive = _load_harness("klt_drive")
         tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
         for name in ("vout_max_v", "n6_max_v"):
             with self.subTest(name=name):
@@ -850,7 +850,7 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.klt_drive = _load_harness_klt_drive()
+        cls.klt_drive = _load_harness("klt_drive")
 
     def test_every_committed_request_is_the_shared_builder_over_its_body(
         self,
@@ -964,7 +964,7 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
             SIM / slug / "klt" / "gen_requests.py", klt / "gen_requests.py"
         )
 
-        klt_drive = _load_harness_klt_drive()
+        klt_drive = _load_harness("klt_drive")
         load = klt_drive.manifest
         reads = []
 
@@ -1087,7 +1087,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.klt_drive = _load_harness_klt_drive()
+        cls.klt_drive = _load_harness("klt_drive")
         cls.tb = cls.klt_drive.manifest(CORE_KLT)
 
     def _schematic(self, processes, temps, points, tier, overrides=None):
