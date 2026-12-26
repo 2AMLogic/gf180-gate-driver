@@ -2,10 +2,11 @@
 
 Not a test module, and named so on purpose: no class here defines a
 ``test_*`` method, and ``scripts/run_tests.py`` discovers ``test_*.py``
-alone, so nothing here runs by itself. ``sim/test_gen_requests.py`` and its
-``sim/test_gen_requests_<area>.py`` siblings import what each needs from
-here, and no test module imports another (issue #1266): what two of them
-share lives in this module. Top to bottom:
+alone, so nothing here runs by itself. ``sim/test_gen_requests.py``, its
+``sim/test_gen_requests_<area>.py`` siblings and the lockout-hold and UVLO
+override request tests import what each needs from here, and no test module
+imports another (issue #1266): what two of them share lives in this module.
+Top to bottom:
 
 - the paths and the registry: ``SIM`` and the testbenches' ``klt/`` trees,
   and ``SCRIPT_INPUTS``, every generator relative to ``sim/`` keyed to the
@@ -14,8 +15,9 @@ share lives in this module. Top to bottom:
   from or standing beside it;
 - the tracked-tree readers (``_tracked_*``, ``_written_*``), the request
   comparison (``_parse_request``) and the sandbox staging and launching
-  helpers (``_mirror_*``, ``_run_*``, ``_stage_generator``,
-  ``_install_above_entry_point``, ``_regenerate_under_edit``);
+  helpers (``_mirror_*``, ``_run_*``, ``run_output_generator``,
+  ``_stage_generator``, ``_install_above_entry_point``,
+  ``_regenerate_under_edit``);
 - ``EditedManifestSandbox``, the shared setup of the classes that edit a
   manifest and regenerate;
 - the ``_load_*`` functions, which import a generator or harness module the
@@ -27,7 +29,7 @@ share lives in this module. Top to bottom:
 
 Standard library only, no ``klt``, no PDK and no ngspice, and nothing under
 ``sim/`` is written: every helper that runs a generator does so in a
-temporary mirror of ``sim/``.
+temporary mirror of ``sim/`` or hands it a temporary output directory.
 """
 
 from __future__ import annotations
@@ -639,6 +641,27 @@ def _run_generator(
     return subprocess.run(
         [sys.executable, str(sim / script_rel)],
         cwd=sim,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def run_output_generator(
+    sim: pathlib.Path, script: pathlib.Path, out: pathlib.Path
+) -> subprocess.CompletedProcess[str]:
+    """Run, into ``out``, a generator that takes an output directory.
+
+    ``script`` is relative to ``sim``, and ``out`` is the generator's own
+    positional argument; the working directory is left the test's own.
+    Neither is ``_run_generator``'s, which runs a script from the staged
+    ``sim/`` with no argument and sets its working directory there.
+
+    The process comes back unchecked; each test keeps its own runs, output
+    directories and assertions.
+    """
+    return subprocess.run(
+        [sys.executable, "--", str(sim / script), str(out)],
         capture_output=True,
         text=True,
         check=False,
