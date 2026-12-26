@@ -1095,15 +1095,6 @@ def startup_cases():
     return [(case.deck, case.build_request()) for case in STARTUP_CASES]
 
 
-def startup_decks(cases):
-    """Every startup body, by file name -- the ``netlist`` of the request
-    that runs it -- all rendered before any is written, as
-    ``variant_decks()`` does the trip and response bodies."""
-    return {
-        request["netlist"]: render_startup_deck(deck) for deck, request in cases
-    }
-
-
 def mismatch_probes():
     """Keep the trip stimulus and instance cards. Select one signed probe by ID."""
     probes = []
@@ -1393,15 +1384,17 @@ def main():
     cases = startup_cases()
     decks = variant_decks()
     decks.update(candidate_1k_trip_decks(decks))
-    decks.update(startup_decks(cases))
     # One startup request per deck (issue #1034), each case naming its deck
     # once -- in the builder call paired with the deck it renders -- and
     # written to the file _startup_request_name() makes of the request's own
-    # ``netlist`` -- the field that tells klt which deck to run.
-    reqs = {
-        _startup_request_name(request["netlist"]): request
-        for _, request in cases
-    }
+    # ``netlist`` -- the field that tells klt which deck to run. The body is
+    # rendered and its request filed in one traversal (issue #1410), as the
+    # derived grids below do, so that one ``netlist`` names both.
+    reqs = {}
+    for deck, request in cases:
+        body = request["netlist"]
+        decks[body] = render_startup_deck(deck)
+        reqs[_startup_request_name(body)] = request
     # The grids derived from those cases, one call each (issue #1326), which
     # renders every deck of the grid with the request that runs it: the same
     # twelve over the 1k-flavour candidate (#1234) and over the
