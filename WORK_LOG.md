@@ -11,6 +11,10 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #1437**: chore(loom): resync installed Loom to v0.20.192
+
 ### 2026-12-26
 
 - **PR #1435**: test(sim): call _load_harness directly instead of six one-line wrappers
@@ -988,11 +992,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **Issue #376** (closed): T1 item 5 (corner verification): encode ratified exceptions 0016/0020 in the klt sim requests so item 5 grades the ratified spec
 - **Issue #377** (closed): T1 item 5 (corner verification): express the uvlo and drive_rail rows as graded klt sim evidence (remove the declared gaps)
 - **Issue #378** (closed): T1 item 5 (corner verification): resolve the sf_-40c low-line UVLO lockout (no ratified exception)
-
-### 2026-10-27
-
-- **PR #373**: feat(signoff): cite klt sim corner envelopes for T1 item 5
-- **PR #372**: feat(signoff): cite Monte Carlo mismatch campaigns as klt yield evidence for T1 item 6
-- **Issue #367** (closed): T1 item 5 (Full corner verification): cite klt sim corner envelopes covering every ratified spec/gate-driver.md row
-- **Issue #368** (closed): T1 item 6 (Monte Carlo): express the four local-mismatch campaigns as klt yield reports and cite them
 
