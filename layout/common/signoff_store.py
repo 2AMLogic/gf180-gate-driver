@@ -68,9 +68,9 @@ def new_record_id(repo_root: Path, bench: str, reports_dir: Path,
     sha = sha or report_id.short_sha(repo_root)
     while True:
         rid = report_id.format_record_id(when, sha)
-        if not (next(reports_dir.glob(f"{rid}.*"), None) is not None
-                or es.manifest_path(repo_root, bench, rid).exists()
-                or (repo_root / STAGE_ROOT / bench / rid).exists()):
+        if (next(reports_dir.glob(f"{rid}.*"), None) is None
+                and not es.manifest_path(repo_root, bench, rid).exists()
+                and not (repo_root / STAGE_ROOT / bench / rid).exists()):
             return rid
         when += _dt.timedelta(seconds=1)
 
