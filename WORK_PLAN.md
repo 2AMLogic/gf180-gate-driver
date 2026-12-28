@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-28T18:15:26Z (snapshot; compare against live labels)_
+_Generated: 2026-12-28T18:58:49Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -29,7 +29,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#1451**: Build each UVLO study trip request once for grading, control and campaign
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -42,12 +42,13 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
+- **#1449**: Check UVLO campaign row renames in the existing study test run
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#1450**: test(sim): check UVLO campaign row renames in the study test run
 
 ## Approved (Awaiting Merge)
 
@@ -64,9 +65,10 @@ Issues carrying `loom:curated`.
 ## Proposed (Architect / Hermit)
 
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
-- **#854**: Run layout provenance regression tests once in CI *(hermit)* *(held)*
-- **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)* *(held)*
+- **#854**: Run layout provenance regression tests once in CI *(hermit)*
+- **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)*
 - **#1431**: Build UVLO startup case pairs without a callback table *(hermit)* *(held)*
+- **#1451**: Build each UVLO study trip request once for grading, control and campaign *(hermit)*
 
 ## Epics
 
@@ -79,12 +81,12 @@ _None._
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 1 |
-| Architect / Hermit proposals | 4 |
+| Architect / Hermit proposals | 5 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
