@@ -753,10 +753,9 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     The two seeded mismatch campaigns (issues #555 and #1183) are read the
     same two ways: off the committed documents, each held to the study's
     trip request over the same body under the campaign's typed fields; and
-    in a sandbox, where an edit to the shared trip builder's measurement
-    must reach both campaigns as it reaches the trip requests, leaving the
-    campaign's own fields and the difference between the two campaigns --
-    the DUT -- as committed.
+    in a sandbox, by ``UvloTripAndResponseMeasurementsCarryOneName``'s study
+    run, where an edit to the shared trip builder's measurement must reach
+    the campaigns as it reaches the trip requests.
 
     The shared-builder check wraps ``base``, ``trip`` and ``response`` in
     each sandbox's copy of ``harness/klt_uvlo.py`` and reads the markers off
@@ -1143,52 +1142,6 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                         },
                         "options": {**trip["options"], "timeout_s": _json_number(300)},
                     },
-                )
-
-    def test_a_shared_trip_measurement_edit_reaches_both_campaigns(self) -> None:
-        """The falling-trip row renamed on the sandbox's shared trip
-        builder -- ``FALLING_TRIP_NAME``, the edit
-        ``UvloTripAndResponseMeasurementsCarryOneName`` applies -- and the
-        study generator run once: in each campaign the three rows are the
-        regenerated trip request's over the same body, the row's JSON name
-        is the new one and the old one is gone from the document; every
-        other field of the campaign -- its scheduling, draws, negative
-        control and criteria -- is as committed; and the campaigns
-        still differ in ``netlist`` alone. A campaign typed out beside the
-        trip contract would have kept the old measurement here while the
-        trip requests moved.
-        """
-
-        def rename(tmp: pathlib.Path) -> None:
-            module = tmp / "harness" / "klt_uvlo.py"
-            module.write_text(
-                module.read_text() + "\nFALLING_TRIP_NAME = 'falling_v'\n"
-            )
-
-        tmp = _run_in_sandbox(
-            self, "uvlo-reference-study/klt/gen_startup_requests.py", rename
-        )
-        klt = tmp / "uvlo-reference-study" / "klt"
-        documents = []
-        for campaign, request in self.CAMPAIGNS:
-            with self.subTest(campaign=campaign):
-                committed = json.loads((STARTUP_KLT / campaign).read_text())
-                self.assertNotIn("falling_v", json.dumps(committed))
-                regenerated = json.loads((klt / campaign).read_text())
-                documents.append((committed, regenerated))
-                trip = json.loads((klt / request).read_text())
-                self.assertEqual(regenerated["measurements"], trip["measurements"])
-                self.assertEqual(regenerated["measurements"][0]["name"], "falling_v")
-                self.assertNotIn("falling_trip_v", json.dumps(regenerated))
-                self.assertEqual(
-                    {**regenerated, "measurements": committed["measurements"]},
-                    committed,
-                )
-        (_, baseline), *variants = documents
-        for (committed, variant) in variants:
-            with self.subTest(campaign=committed["netlist"]):
-                self.assertEqual(
-                    variant, {**baseline, "netlist": committed["netlist"]}
                 )
 
     def test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone(
@@ -1933,7 +1886,9 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     launches, each ``_regenerate_under_edit``'s, every request the edits do
     not name
     held to its committed bytes and each one they name returned as
-    documents for the assertions here. Within a generator the edits name
+    documents for the assertions here. The study run takes the seeded
+    mismatch campaigns too, which the trip rename must reach through the
+    shared trip builder. Within a generator the edits name
     disjoint requests; the proof, per edit, that it leaves the other edits'
     requests byte-identical is given up. ``StartupMeasurementsCarryOneName``'s
     committed-file check stays its own; its sandbox run is this class's.
@@ -2048,6 +2003,13 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         study's five appended rows stay as committed; every other study
         request keeps its committed bytes.
 
+        The mismatch campaigns move as the trip requests do: each one's
+        rows are the regenerated trip request's over the same body, the old
+        name is gone, every other field -- scheduling, draws, negative
+        control and criteria -- is as committed, and the campaigns still
+        differ in ``netlist`` alone. A campaign typed out beside the trip
+        contract would have kept the old row while the trip requests moved.
+
         The ``t_alive`` name is an argument of ``_t_alive()``, so there is
         no module name to rebind the way the step and stop edits do: that
         edit is applied by value -- the name's one quoted literal in the
@@ -2062,12 +2024,15 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
 
         trips = tuple(pathlib.Path(rel).name for rel in self.STUDY_TRIPS)
         responses = tuple(pathlib.Path(rel).name for rel in self.STUDY_RESPONSES)
+        pairs = UvloGeneratorsShareTheTripRequest.CAMPAIGNS
+        campaigns = tuple(campaign for campaign, _ in pairs)
         documents = _regenerate_under_edit(
             self,
             self.STARTUP_GENERATOR,
             self.STUDY,
             rename_all,
-            self.STARTUP_CARRYING + trips + responses,
+            self.STARTUP_CARRYING + trips + responses + campaigns,
+            campaigns=True,
         )
         for name, (before, after) in documents.items():
             with self.subTest(request=name):
@@ -2081,6 +2046,15 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
                     )
                 else:
                     self._assert_renamed_trip(before, after, name)
+        _, baseline = documents[campaigns[0]]
+        for campaign, request in pairs:
+            with self.subTest(campaign=campaign):
+                committed, regenerated = documents[campaign]
+                _, trip = documents[request]
+                self.assertEqual(regenerated["measurements"], trip["measurements"])
+                self.assertEqual(
+                    regenerated, {**baseline, "netlist": committed["netlist"]}
+                )
 
     def test_one_signoff_run_moves_the_response_row_and_the_trip_row(self) -> None:
         """The sign-off generator, run once with the response row's name at
