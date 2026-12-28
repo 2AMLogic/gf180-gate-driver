@@ -774,9 +774,9 @@ def _regenerate_under_edit(
     The one sequence behind every edit-a-shared-input regression: the
     startup timing edits (the dead-init pair's step, the slow ramp's stop,
     the brown-out fixture, the dead-init window and the stuck-rail timing),
-    the release-crossing edit, the two UVLO regressions that edit a shared
-    input of their generator (``UvloTypicalFallingTripHasOneDefinition`` and
-    the step-size edit of ``UvloTransientArgumentsHaveOneDefinition``), the
+    the release-crossing edit, the two UVLO regressions that edit shared
+    inputs of their generator (the step-size edit and the trip-edge and
+    ``FALLING_TYP`` edit of ``UvloTransientArgumentsHaveOneDefinition``), the
     drive-rail edit (``UvloRailRequestsTakeTheHarnessRailStimulus``) and the
     measurement renames. What each test reads back off its documents stays
     its own, and a refusal keeps its own launch, for an exit this helper
