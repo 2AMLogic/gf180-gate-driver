@@ -38,6 +38,9 @@ Stdlib-only, like ``verification/signoff/check_tier_report.py``: no klt
 generation install, no KLayout, no PDK, so it runs on the PDK-free signoff
 runner. It never regenerates the GDS (that is a deliberate re-attestation
 decision, out of #463's scope); it only re-hashes what is already committed.
+The digest itself is the shared ``sim/harness/netlist_closure.py``
+``sha256_file`` (#1444), the form pinned records compare against, rather
+than a local copy of the same rule.
 
 Usage (repo root or anywhere beneath it)::
 
@@ -48,18 +51,19 @@ Usage (repo root or anywhere beneath it)::
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "sim"))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "common"))
 
 import import_closure  # noqa: E402  (path set above)
+from harness import netlist_closure  # noqa: E402  (path set above)
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
 PROVENANCE = REPO_ROOT / "layout" / "gate_driver_core.provenance.json"
 
 # Which provenance blocks pin a live-tree input, and the human label for
@@ -73,14 +77,6 @@ PINNED_INPUTS = (
 
 class KltVersionError(RuntimeError):
     """``klt --version`` exists but does not run clean."""
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 16), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def klt_version(binary: str = "klt") -> str | None:
@@ -145,7 +141,7 @@ def check_pinned_inputs(provenance: dict, repo_root: Path = REPO_ROOT) -> list[s
                 f"one the provenance describes"
             )
             continue
-        actual = sha256_file(artifact)
+        actual = netlist_closure.sha256_file(artifact)
         if actual != recorded.removeprefix("sha256:"):
             failures.append(
                 f"{block}: stale pin -- provenance records sha256:{recorded.removeprefix('sha256:')} "
@@ -227,7 +223,7 @@ def check_generator_deps(
         if not isinstance(recorded_hash, str) or not recorded_hash:
             failures.append(f"generator_deps[{module}]: records no sha256")
             continue
-        actual = sha256_file(path)
+        actual = netlist_closure.sha256_file(path)
         if actual != recorded_hash.removeprefix("sha256:"):
             failures.append(
                 f"generator_deps[{module}]: stale pin -- provenance records "
