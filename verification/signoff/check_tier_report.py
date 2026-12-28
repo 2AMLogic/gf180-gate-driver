@@ -38,6 +38,17 @@ re-hashes them during the fresh render (raw bytes for plain entries, the
 canonical YAML parse ``sha256-canonical-yaml-v1`` for the ``ci.yml``
 entry), which is what keeps a comment-only CI edit green with no chain
 edit while a gate change inside ``jobs.signoff`` still fails.
+Since issue #1446 that envelope is in klayout-tools' per-file records
+format (``kind: "generic-records"``, klayout-tools#5945): the manifest pin
+is still the inventory's hash, and the per-file hashes live in the sibling
+``repo-hygiene.generic.records`` the envelope references -- one JSON line
+per covered file, so two PRs that renew different files merge line by line
+instead of colliding on one envelope. Pass 1 anchors the inventory through
+the declared path as for any ``generic`` envelope, requires that path (the
+records kind is machine-produced and never falls back to ``source``), and
+checks the ``records`` reference names an existing in-repo file; the
+records lines themselves are the grader's to re-hash during the fresh
+render, exactly as the classic envelope's pins were.
 
 Exit code ``3`` from the re-run is *success*: ``klt signoff`` renders
 ``tier: null`` whenever at least one T1 item is honestly ``unmet``, which is
@@ -92,6 +103,7 @@ INPUT_PATH_FIELDS = {
     "lvs": ("layout", "envelope_dir"),  # request-relative (run_lvs.py's request builder)
     "extract": ("file", "repo_root"),  # emitted with cwd = repo root (run_lvs.py step 2)
     "generic": ("source", "repo_root"),
+    "generic-records": ("source", "repo_root"),  # --attest --records judgment envelope; pinned like `generic` (issue #1446)
     "erc": ("file", "repo_root"),  # emitted with cwd = repo root (run_erc.py)
     "sim": ("netlist", "repo_root"),  # {"path", "scope": "repo"} body netlist (issue #367)
     "yield": ("samples", "envelope_dir"),  # `klt yield` run with cwd = the report's directory (issue #368)
@@ -111,12 +123,18 @@ def sha256_file(path: Path) -> str:
 def envelope_kind(envelope: dict) -> str | None:
     """Kind of a ``klt`` JSON envelope from its own discriminating shape.
 
-    The six shapes the manifest may cite today; mirrors
+    The shapes the manifest may cite today; mirrors
     ``docs/cli/signoff.md``'s "Envelope validation" table, restricted to what
-    ``INPUT_PATH_FIELDS`` can anchor.
+    ``INPUT_PATH_FIELDS`` can anchor. ``generic-records`` is the judgment
+    envelope ``klt signoff --attest --records`` emits (issue #1446): the
+    classic ``generic`` shape with its per-file pins moved to a sibling
+    ``.records`` file, so it is told apart by ``kind`` alone.
     """
-    if envelope.get("kind") == "generic":
+    kind = envelope.get("kind")
+    if kind == "generic":
         return "generic"
+    if kind == "generic-records":
+        return "generic-records"
     if "violations" in envelope:
         return "drc"
     if "mismatches" in envelope:
@@ -270,6 +288,35 @@ def resolve_declared_input(envelope: dict, envelope_path: Path, repo_root: Path)
     return artifact, None
 
 
+def resolve_records_reference(envelope: dict, repo_root: Path) -> tuple[Path | None, str | None]:
+    """Resolve a record-format envelope's ``provenance.input.records`` reference.
+
+    Returns ``(records, None)`` when it names an existing file inside the
+    repository, else ``(None, error)``. Only the repo-scoped
+    ``{"path", "scope": "repo"}`` object is accepted -- the one form
+    ``klt signoff --attest --records`` writes (issue #1446). The file's own
+    lines are not read here: the grader re-hashes them during the render.
+    """
+    provenance = envelope.get("provenance")
+    input_block = provenance.get("input") if isinstance(provenance, dict) else None
+    declared = input_block.get("records") if isinstance(input_block, dict) else None
+    if not isinstance(declared, dict) or "path" not in declared:
+        return None, "record-format envelope declares no provenance.input.records {path, scope} object"
+    if declared.get("scope") != "repo":
+        return None, f"provenance.input.records must carry scope 'repo', got {declared.get('scope')!r}"
+    name = declared.get("path")
+    if not isinstance(name, str) or not name or Path(name).is_absolute():
+        return None, f"provenance.input.records names no usable relative path: {name!r}"
+    records = (repo_root / name).resolve()
+    try:
+        records.relative_to(repo_root.resolve())
+    except ValueError:
+        return None, f"provenance.input.records resolves outside the repository: {records}"
+    if not records.is_file():
+        return None, f"records file does not exist: {records}"
+    return records, None
+
+
 def check_inventory_hashes(artifact: Path, repo_root: Path) -> list[str]:
     """Every ``path`` + ``sha256:`` pair an inventory lists matches the live file."""
     failures: list[str] = []
@@ -332,12 +379,23 @@ def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> tuple[list[
                 continue
             artifact = None
             declared = None
-            if kind == "generic":
+            if kind in ("generic", "generic-records"):
                 artifact, error = resolve_declared_input(envelope, envelope_path, repo_root)
                 if error:
                     failures.append(f"item {label}: generic envelope {entry['file']}: {error}")
                     continue
                 declared = artifact is not None
+                if kind == "generic-records":
+                    if not declared:
+                        failures.append(
+                            f"item {label}: generic-records envelope {entry['file']} declares no "
+                            f"provenance.input.path for the inventory it binds -- the records kind is "
+                            f"machine-produced and never falls back to source"
+                        )
+                        continue
+                    _, error = resolve_records_reference(envelope, repo_root)
+                    if error:
+                        failures.append(f"item {label}: generic-records envelope {entry['file']}: {error}")
             if declared:
                 if envelope.get("t1_item") != int(item_id) or isinstance(envelope.get("t1_item"), bool):
                     failures.append(
