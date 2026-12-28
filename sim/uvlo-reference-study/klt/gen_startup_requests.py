@@ -44,7 +44,7 @@ runs it on its own candidate's MKICK-deleted copy.
 
 The trip requests are harness/klt_uvlo.py's trip() over a candidate's trip
 body, at the harness's 20 us ramp edge or the slow 200 us one, and
-trip_mc0() makes the mc0 determinism control of the same deck; they keep
+trip_mc0() makes the mc0 determinism control from such a request; they keep
 explicit names because two requests can share a deck. The 1k-flavour
 candidate's two are the PDK-resistor candidate's requests with the deck
 swapped (candidate_1k_trip_decks()), built after theirs. The device-budget and
@@ -56,8 +56,8 @@ candidate's copy of the sign-off response body, with candidate_response()
 appending the study's reported and state-check rows after the unchanged
 graded one.
 
-Campaign specs. Each seeded mismatch campaign is campaign(): trip() over a
-candidate's trip body under the campaign's scheduling, Monte Carlo,
+Campaign specs. Each seeded mismatch campaign is campaign() over a
+candidate's trip request: its DUT, grid and measurements under the campaign's scheduling, Monte Carlo,
 negative-control and yield-criteria fields, so a campaign grades the grid
 its candidate's trip request does and two campaigns differ in ``netlist``
 alone.
@@ -421,11 +421,14 @@ MC0 = {
 }
 
 
-def trip_mc0(netlist):
-    req = trip(netlist)
-    req["batch"]["capacity_wait_s"] = MC0_CAPACITY_WAIT_S
-    req["monte_carlo"] = dict(MC0)
-    return req
+def trip_mc0(req):
+    """The determinism control over ``req``, a candidate's grading request
+    from ``trip()``, which is left as it was."""
+    return {
+        **req,
+        "batch": {**req["batch"], "capacity_wait_s": MC0_CAPACITY_WAIT_S},
+        "monte_carlo": dict(MC0),
+    }
 
 
 # The seeded mismatch campaigns' scheduling (README gate 1 and study 4,
@@ -439,23 +442,22 @@ CAMPAIGN_HOSTS = 4
 CAMPAIGN_TIMEOUT_S = 300
 
 
-def campaign(netlist):
-    """The seeded mismatch campaign over ``netlist``: the shared trip
-    request -- DUT, grid, transient and the three measurement rows with
-    their limits, the contract its candidate's trip request is graded on --
-    under the campaign's own scheduling, Monte Carlo draws, negative
+def campaign(req):
+    """The seeded mismatch campaign over ``req``, a candidate's grading
+    request from ``trip()``: that request's DUT, grid, transient and the
+    three measurement rows with their limits -- the contract its candidate is
+    graded on -- under the campaign's own scheduling, Monte Carlo draws, negative
     control and yield criteria, in the committed key order.
 
     The enlarged-pair campaign (study 4) is this over study 3's DUT with
     nothing else changed, so the two are the same draws on two circuits
-    and the comparison the README reports is paired seed for seed; built
-    from ``trip()`` rather than typed out, a campaign cannot drift from the
-    trip request its candidate is graded on, and an edit to the shared
-    measurement rows reaches every campaign as it reaches the trip
+    and the comparison the README reports is paired seed for seed; derived
+    from the grading request rather than typed out, a campaign cannot drift
+    from the trip request its candidate is graded on, and an edit to the
+    shared measurement rows reaches every campaign as it reaches the trip
     requests. The draws, the 2.5x control and the criteria are the
     committed record's: they are the inputs the cited yield reports were
     measured against."""
-    req = trip(netlist)
     return {
         "netlist": req["netlist"],
         "engine": req["engine"],
@@ -1467,10 +1469,11 @@ def main():
     # The candidates a seeded mismatch campaign runs on (README gate 1,
     # studies 4 and 5, issue #1317): the PDK-resistor candidate, its
     # enlarged-input-pair variant, the resized-mirror variant and that
-    # variant at each intermediate mirror length. Each trip body is named
-    # once and passed to its candidate's trip request, mc0 determinism
-    # control and campaign, so the three cannot select different decks; the
-    # campaigns differ in the DUT alone, the same draws on each circuit.
+    # variant at each intermediate mirror length. Each candidate's trip
+    # request is built once and its mc0 determinism control and campaign are
+    # derived from it, so the three cannot select different decks, grids or
+    # trip timing; the campaigns differ in the DUT alone, the same draws on
+    # each circuit.
     # Three files share a deck, so each is named for its operation:
     # ``body-<candidate>-trip.spice`` gives ``request-<candidate>-trip.json``,
     # ``request-<candidate>-trip-mc0.json`` and ``campaign-<candidate>.json``.
@@ -1482,9 +1485,10 @@ def main():
         *(lmos_trip_deck(length) for length in LMOS_CAMPAIGN_LENGTHS),
     ):
         candidate = deck.removeprefix("body-").removesuffix("-trip.spice")
-        trips[f"request-{candidate}-trip.json"] = trip(deck)
-        trips[f"request-{candidate}-trip-mc0.json"] = trip_mc0(deck)
-        campaigns[f"campaign-{candidate}.json"] = campaign(deck)
+        req = trip(deck)
+        trips[f"request-{candidate}-trip.json"] = req
+        trips[f"request-{candidate}-trip-mc0.json"] = trip_mc0(req)
+        campaigns[f"campaign-{candidate}.json"] = campaign(req)
     # The 1k-flavour candidate's two trip requests (#1234) are the
     # PDK-resistor candidate's -- the graded 20 us ramp the loop above
     # built and the 200 us one -- over its own two decks, those decks with
