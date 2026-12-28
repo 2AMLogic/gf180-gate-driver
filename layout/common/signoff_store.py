@@ -46,6 +46,7 @@ import report_id  # noqa: E402
 
 StoreError = es.StoreError
 EXIT_NOT_STORED = es.EXIT_NOT_STORED
+preflight_or_exit = es.preflight_or_exit
 STAGE_ROOT = Path("layout") / "build" / "evidence"
 
 
@@ -70,18 +71,6 @@ def new_record_id(repo_root: Path, bench: str, reports_dir: Path,
                 or (repo_root / STAGE_ROOT / bench / rid).exists()):
             return rid
         when += _dt.timedelta(seconds=1)
-
-
-def preflight_or_exit(repo_root: Path = REPO_ROOT) -> None:
-    """Refuse to start a run whose outputs could not be stored.
-
-    A pass-through to :func:`evidence_store.preflight_or_exit` that adds only
-    the ``REPO_ROOT`` default, kept so a ``layout/`` runner reaches the whole
-    store through one facade rather than importing ``evidence_store`` for this
-    one call. The preflight itself is not signoff-specific -- it checks the
-    broker and ``klt``, which both halves share.
-    """
-    es.preflight_or_exit(repo_root)
 
 
 def store(stage: Path, *, repo_root: Path, bench: str, rid: str,
