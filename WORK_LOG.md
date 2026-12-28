@@ -13,6 +13,8 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-28
 
+- **PR #1450**: test(sim): check UVLO campaign row renames in the study test run
+- **Issue #1449** (closed): Check UVLO campaign row renames in the existing study test run
 - **PR #1259**: docs(spec): draft record for the unmet UVLO guaranteed-off window
 - **PR #1447**: signoff: adopt per-file records for the item-10 attestation; grader pin 8dd067e1
 - **PR #1443**: chore(loom): resync installed Loom to v0.20.196
