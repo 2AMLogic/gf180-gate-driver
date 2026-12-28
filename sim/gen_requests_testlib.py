@@ -766,6 +766,8 @@ def _regenerate_under_edit(
     directory: str,
     edit: Callable[[pathlib.Path], None],
     moved: tuple[str, ...],
+    *,
+    campaigns: bool = False,
 ) -> dict[str, tuple[dict, dict]]:
     """A generator run once in a sandbox under ``edit``, and compared.
 
@@ -791,10 +793,19 @@ def _regenerate_under_edit(
     its own, so no two calls share a run; an ``edit`` that applies two
     changes together, as the paired measurement renames do, gets the one
     launch.
+
+    ``campaigns`` holds the directory's ``campaign-*.json`` specs to the
+    same rules beside its requests: exactly the tracked ones written, each
+    not named in ``moved`` byte for byte, each named one returned. Off by
+    default, for the callers whose checks read the requests alone.
     """
     tmp = _run_in_sandbox(case, script_rel, edit)
     written = _written_requests(tmp, directory)
-    case.assertEqual(written, _tracked_requests()[directory])
+    tracked = _tracked_requests()[directory]
+    if campaigns:
+        written += _written_campaigns(tmp, directory)
+        tracked += _tracked_campaigns()[directory]
+    case.assertEqual(written, tracked)
     documents: dict[str, tuple[dict, dict]] = {}
     for rel in written:
         name = pathlib.Path(rel).name
