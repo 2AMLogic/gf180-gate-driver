@@ -60,11 +60,7 @@ from gen_requests_testlib import (  # noqa: E402
     _at_suffix,
     _json_number,
     _load_guaranteed_off_generator,
-    _load_harness_corners,
-    _load_harness_klt_uvlo,
-    _load_harness_uvlo_levels,
-    _load_harness_uvlo_limits,
-    _load_harness_uvlo_transient,
+    _load_harness,
     _load_startup_generator,
     _load_uvlo_trip_generator,
     _mirror_generators,
@@ -149,9 +145,9 @@ class UvloCommittedRequestsCarryTheSharedTargets(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.limits = _load_harness_uvlo_limits()
-        cls.levels = _load_harness_uvlo_levels()
-        cls.temps = list(_load_harness_corners().DEFAULT_TEMPERATURES_C)
+        cls.limits = _load_harness("uvlo_limits")
+        cls.levels = _load_harness("uvlo_levels")
+        cls.temps = list(_load_harness("corners").DEFAULT_TEMPERATURES_C)
         cls.trip = json.loads((UVLO_KLT / "request-trip.json").read_text())
         cls.response = json.loads((UVLO_KLT / "request-response.json").read_text())
         cls.startup_ramp = json.loads(
@@ -271,8 +267,8 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.limits = _load_harness_uvlo_limits()
-        cls.uvlo = _load_harness_klt_uvlo()
+        cls.limits = _load_harness("uvlo_limits")
+        cls.uvlo = _load_harness("klt_uvlo")
 
     def _assert_written_limits(self, limits) -> None:
         """Read the graded limits from the files each generator's main writes."""
@@ -371,7 +367,7 @@ class UvloTypicalFallingTripHasOneDefinition(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.limits = _load_harness_uvlo_limits()
+        cls.limits = _load_harness("uvlo_limits")
 
     def test_editing_shared_falling_typ_moves_klt_response_trigger_only(self) -> None:
         typ = self.limits.FALLING_TYP
@@ -468,8 +464,8 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.levels = _load_harness_uvlo_levels()
-        cls.uvlo = _load_harness_klt_uvlo()
+        cls.levels = _load_harness("uvlo_levels")
+        cls.uvlo = _load_harness("klt_uvlo")
         cls.gen = _load_uvlo_trip_generator()
         cls.startup = _load_startup_generator()
 
@@ -632,8 +628,8 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.corners = _load_harness_corners()
-        cls.uvlo = _load_harness_klt_uvlo()
+        cls.corners = _load_harness("corners")
+        cls.uvlo = _load_harness("klt_uvlo")
         cls.gen = _load_uvlo_trip_generator()
 
     def test_process_axis_is_each_mos_corner_led_by_its_mos_section(self) -> None:
@@ -1589,8 +1585,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.transient = _load_harness_uvlo_transient()
-        cls.uvlo = _load_harness_klt_uvlo()
+        cls.transient = _load_harness("uvlo_transient")
+        cls.uvlo = _load_harness("klt_uvlo")
         cls.gen = _load_uvlo_trip_generator()
 
     def _tran_args(self) -> dict[str, str]:
@@ -1840,7 +1836,7 @@ class UvloBuildersReturnFreshContainers(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.uvlo = _load_harness_klt_uvlo()
+        cls.uvlo = _load_harness("klt_uvlo")
 
     def setUp(self) -> None:
         temps = self.uvlo.TEMPS
@@ -2245,9 +2241,9 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.levels = _load_harness_uvlo_levels()
-        cls.limits = _load_harness_uvlo_limits()
-        cls.transient = _load_harness_uvlo_transient()
+        cls.levels = _load_harness("uvlo_levels")
+        cls.limits = _load_harness("uvlo_limits")
+        cls.transient = _load_harness("uvlo_transient")
         cls.gen = _load_guaranteed_off_generator()
         cls.committed = {
             name: json.loads((GUARANTEED_OFF_KLT / name).read_text())

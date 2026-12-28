@@ -18,11 +18,11 @@ re-graded by a command, and CI re-grades it on every PR.
 | `tier-report.json` | The committed record of `klt signoff --manifest manifest.json --format json` — the graded item table. Regenerate after any evidence/manifest change; `check_tier_report.py` fails CI if it drifts from a fresh render. |
 | `gate-driver-characterization.generic.json` | T1 item 8's opt-in `generic` evidence envelope wrapping `design/gate-driver-characterization.md` (the one item that names no `klt` verb). Its `provenance.input.content_hash` pins that report, so editing the report without refreshing this envelope renders the item stale. |
 | `design-sources.generic.json`, `layout.generic.json`, `testbenches.generic.json` | The artifact-bound `generic` envelopes for T1 items **1**, **2** and **9** (klayout-tools#2843). Each declares `"t1_item": <n>` and names the audited artifact in `provenance.input.path` (`{"path", "scope": "repo"}`) with its `content_hash`; the manifest pins that same hash. |
-| `repo-hygiene.attest.json`, `repo-hygiene.generic.json`, `repo-hygiene.inventory.md` | T1 item **10** (issue #289; produced by `klt signoff --attest 10` since #511): the klt attestation inventory, the artifact-bound `generic` envelope it emits (`"t1_item": 10`; the manifest pins the inventory's hash through it), and the audit narrative + append-only re-audit trail (itself a raw-byte entry of the inventory). The inventory lists `README.md`, `LICENSE`, `spec/gate-driver.md`, the reproduction documents and the audit file as raw-byte entries, and `.github/workflows/ci.yml` as a canonical-YAML entry (`attest: "yaml"`, `select: "jobs.signoff"`, klayout-tools #5862): comments, key reordering and every edit outside the signoff job are not drift, while a weakened gate still is. |
+| `repo-hygiene.attest.json`, `repo-hygiene.generic.json`, `repo-hygiene.generic.records`, `repo-hygiene.inventory.md` | T1 item **10** (issue #289; produced by `klt signoff --attest 10` since #511, with `--records` since #1446): the klt attestation inventory, the artifact-bound `generic-records` judgment envelope it emits (`"t1_item": 10`; the manifest pins the inventory's hash through it), the per-file records file beside it (one JSON line per covered file — the ten hashes the envelope used to carry inline, in a form git merges line by line, klayout-tools #5945), and the audit narrative + append-only re-audit trail (itself a raw-byte entry of the inventory). The inventory lists `README.md`, `LICENSE`, `spec/gate-driver.md`, the reproduction documents and the audit file as raw-byte entries, and `.github/workflows/ci.yml` as a canonical-YAML entry (`attest: "yaml"`, `select: "jobs.signoff"`, klayout-tools #5862): comments, key reordering and every edit outside the signoff job are not drift, while a weakened gate still is. |
 | `design-sources.inventory.md`, `testbenches.inventory.md` | The audited inventories items 1 and 9 bind to: every listed source/testbench with its sha256, the regeneration or cold-start command, and what the audit did and did not run. Read the "What was actually run" sections before quoting either `met`. |
-| `check_tier_report.py` | The freshness gate run by the `signoff` CI job (and `npm run signoff:check`): anchors every manifest pin to the live tree's sha256, re-runs the grading, and diffs the fresh render against the committed report. Explicit `provenance.input.path` bindings are resolved with the grader's own semantics (string beside the envelope, repo-scoped object from the repo root; a malformed declared path fails, never falls back to `source`), and every `path` + `sha256:` pair an inventory lists is re-hashed. |
+| `check_tier_report.py` | The freshness gate run by the `signoff` CI job (and `npm run signoff:check`): anchors every manifest pin to the live tree's sha256, re-runs the grading, and diffs the fresh render against the committed report. Explicit `provenance.input.path` bindings are resolved with the grader's own semantics (string beside the envelope, repo-scoped object from the repo root; a malformed declared path fails, never falls back to `source`), every `path` + `sha256:` pair an inventory lists is re-hashed, and a `generic-records` envelope's `records` reference must name an existing in-repo file (its lines the grader re-hashes in the render). |
 | `yield/*.samples.json`, `yield/*.yield.json` | T1 item **6** (issue #368): per campaign, the `klt yield` sample-set document (converted from the committed `sim/*-mismatch` `samples-*.csv` by `sim/mc_to_yield.py`) and its committed `klt yield --format json` report. The manifest pins each *samples* file (a `yield` citation's `content_hash` is the hash of the samples document its report names). |
-| `test_check_tier_report.py` | Stdlib regression tests for the checker (run by the `signoff` CI job): both path forms, malformed/missing/stale/wrong-item cases, `source` unable to redirect a binding, the legacy item-8 rule, compound item 11, inventory hashes. |
+| `test_check_tier_report.py` | Stdlib regression tests for the checker (run by the `signoff` CI job): both path forms, malformed/missing/stale/wrong-item cases, `source` unable to redirect a binding, the `generic-records` kind and its `records` reference, the legacy item-8 rule, compound item 11, inventory hashes; plus the klt-gated item-10 attest gate run on a classic and on a record-format envelope in a scratch git repo. |
 
 ## Current graded state: 9/11 met, tier `null` — the honest state
 
@@ -93,7 +93,10 @@ turns `unmet` if they change. What each audit found:
   taken from the linked project documents, not exercised. Since #511 the
   envelope is the output of `klt signoff --attest 10` (the three PDK-free
   audit commands are declared in the inventory and run at attest time), and
-  the grader re-hashes every entry against the live tree when it grades the
+  since #1446 it is a `generic-records` judgment envelope whose ten per-file
+  hashes live in `repo-hygiene.generic.records`, one line per file. The
+  grader re-hashes every one of those lines against the live tree when it
+  grades the
   manifest: the raw entries (README, license, spec, reproduction documents,
   the audit file itself) by bytes — editing one without re-auditing and
   re-attesting fails `check_tier_report.py` — and `ci.yml` by the canonical
@@ -629,11 +632,78 @@ done
 ```
 
 All four requests passed `klt sim --backend batch --dry-run` with one corner
-apiece. Live replay is pending on a host with the `batch-runner-submit`
-profile. Compare each envelope's sampled lockout, OUT and VDD_DRV, both peak
+apiece. Compare each envelope's sampled lockout, OUT and VDD_DRV, both peak
 currents and all four crossing results against the table. A missing crossing
 requires a measurement diagnostic from a completed transient. An upload or
 worker failure leaves the measurement unknown.
+
+The pinned tools go in a throwaway environment, never the host `klt`:
+
+```bash
+uv venv .venv --python 3.13 &&
+  uv pip install --python .venv/bin/python "klayout==0.30.13" \
+    "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71"
+PATH="$PWD/.venv/bin:$PATH" klt --version   # 0.10.1.dev157+g08a0865f98be
+```
+
+**Live replay (2026-12-24).** The low-line extracted batch run and three local
+runs were made from host `loom-crew-4` with the tools named above (built from a local clone of the same commit). The
+GDS hashed to `15fa5b64…` and the regenerated extraction to `ef036a66…`, so
+each probe reads the netlist the December report simulated. Client `klt
+0.10.1.dev157+g08a0865f98be`, `ngspice-47`, PDK `gf180mcuD` at `open_pdks
+f6eeac7…` and `sm141064.ngspice` `sha256:f6f4a96e…`. The batch job ran on
+fleet runner `0.10.0` (`runner_compatibility: "match"`,
+`models_lib_comparison: "match"`, closure verified by the worker). The
+envelopes are committed unmodified under
+`sim/gate-driver-core-drive-with-uvlo/klt/envelopes/` as
+`20261224-6a04c623-klt-sim-lockout-replay-<leg>-<point>.json`. The three
+`-local` files are single-unit runs of the same requests with
+`--backend local` on the host `ngspice`, made after the fleet refused their
+launches.
+
+**Batch replay of the other three legs (2026-12-25).** The schematic low-line
+leg and both controls ran on the fleet from host `loom-crew-3`, with the same
+pinned client, a regenerated extraction that again hashed to `ef036a66…`, and
+`--backend batch --wait-for-capacity 600`. Each is committed unmodified as
+`20261225-c1ccc4af-klt-sim-lockout-replay-<leg>-<point>.json`. Each reports
+fleet runner `0.10.0`, netlist closure verified by the worker, matching model
+library and PDK stamp, and `ngspice-47`. All nine measurements in each are
+equal to the corresponding `-local` value. The worker's `ngspice` banner and
+binary digest differ from the local host's. Each envelope also carries the
+`batch_ngspice_init_unverified` warning: the worker does not confirm that
+`ngspice` applied the requested precision settings. The `-local` files stay as
+evidence.
+
+| Logic / drive (V) | DUT | Run | Lockout (V) | OUT (V) | VDD_DRV (V) | Peak source / sink (A) | Rise | Fall | tPDLH | tPDHL |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2.97 / 4.50 | Schematic | batch `klt-sim-31f4e3301e8f` | 0.0456 | 4.5000 | 4.5000 | 0.6963 / 0.6622 | 6.755 | 6.182 | 5.763 | 5.434 |
+| 2.97 / 4.50 | Extracted | batch `klt-sim-5e50fe3b12f8` | 4.3916 | 0.2789 | 4.5000 | 0.4138 / 0.4772 | Absent | Absent | Absent | Absent |
+| 3.30 / 5.00 | Schematic | batch `klt-sim-c3732de3185f` | -0.0000014 | 5.0000 | 5.0000 | 0.8530 / 0.7751 | 6.180 | 5.826 | 5.277 | 5.072 |
+| 3.30 / 5.00 | Extracted | batch `klt-sim-ce2ed58e9fb2` | -0.0000022 | 5.0000 | 5.0000 | 0.8469 / 0.7714 | 6.192 | 5.875 | 16.850 | 12.946 |
+
+**The December discrepancy reproduces, and the extracted clamp is asserted.**
+At low line the extracted OUT is `0.27892731316 V`, the source peak
+`0.41382406206 A` and the sink peak `0.47720428583 A`. Each equals the
+December report's value digit for digit. Lockout is `4.3915916188 V` at 200 ns
+with VDD_DRV at `4.5 V`, so the UVLO clamp, not the output stage, holds OUT
+low. The schematic leg at the same point reads lockout `0.0456 V` and OUT
+`4.4999995929 V`; its four crossings and both peaks also equal the December
+values digit for digit. All four extracted crossings are absent from a
+transient that completed (ngspice exit 0, 43 s); each reports
+`out of interval`, "the analysis completed but the target was never reached
+inside the analysis window". The same corner logs `dc_homotopy_recovery`: the
+operating point was recovered through dynamic gmin stepping.
+
+**The controls confirm the probe.** At the passing control point the
+schematic gate reads `-1.3542314993e-06 V` and the extracted hub
+`-2.2308897363e-06 V`, with OUT at the drive rail on both legs. Every
+crossing, peak and OUT value equals the December control row digit for digit.
+The clamp probe therefore reads low when the clamp is released, on the
+schematic gate and on the extracted hub alike.
+
+All four legs now have batch evidence. This replay attributes the December
+`0.2789 V` on that extraction; it does not grade the current layout, whose
+item-7 leg reads 4.5000 V here.
 
 #### Sink-current attribution (issue #557, 2026-12-04)
 
@@ -939,12 +1009,28 @@ must move with it, and CI enforces that:
    `provenance.input.content_hash` are refreshed). For item 10, re-audit
    `repo-hygiene.inventory.md` (append the re-audit section, refresh the
    raw rows) and re-attest the envelope — stage the tree first, the grader
-   grades the git index (klayout-tools #5857):
+   grades the git index (klayout-tools #5857), and `git add` the records
+   file with the envelope since the index must track it too:
 
    ```bash
    klt signoff --attest 10 --inventory verification/signoff/repo-hygiene.attest.json \
+     --records verification/signoff/repo-hygiene.generic.records \
      -o verification/signoff/repo-hygiene.generic.json
+   git add verification/signoff/repo-hygiene.generic.records verification/signoff/repo-hygiene.generic.json
    ```
+
+   Keep `--records` on that command (issue #1446). Without it the re-attest
+   is *not* refused ([klayout-tools#11724](https://github.com/2AMLogic/klayout-tools/issues/11724)):
+   it writes a classic `generic` envelope over the
+   records-format one and leaves the records file orphaned, and both
+   `klt signoff` and `check_tier_report.py` still accept the result, so the
+   downgrade would surface only as a re-rendered item-10 citation.
+   `test_check_tier_report.py::CommittedTree::test_item10_envelope_is_in_records_format`
+   fails on it instead. A PR that edits one covered file rewrites exactly
+   that file's line in the records file, so two PRs that renew different
+   files merge line by line; two that renew the same line, or that both
+   append to `repo-hygiene.inventory.md` (itself covered), still conflict —
+   that conflict is the gate working.
 
    Which `ci.yml` edits no longer force this (issue #511): the `ci.yml`
    entry is pinned by the canonical parse of `jobs.signoff` only
@@ -955,7 +1041,11 @@ must move with it, and CI enforces that:
    weakened, removed or changed step; the grader pin itself) is a gate
    change and does force the refresh, as does an edit to any raw-byte
    entry (`README.md`, `LICENSE`, `spec/gate-driver.md`, the reproduction
-   documents, the audit inventory itself).
+   documents, the audit inventory itself). The line between the two is the
+   YAML parse: a `#` comment between a step's keys or a blank line inside
+   the job is not drift, but a `#` line inside a step's `run: |` block is
+   script text, so adding one there is a gate change (both cases are in the
+   klt-gated tests).
 3. Regenerate the committed record:
 
    ```bash
@@ -972,7 +1062,7 @@ must move with it, and CI enforces that:
 `klt` install for grading-only (no PDK — this is what the
 `signoff` CI job does; `klayout` is installed only because the CLI entry
 imports it eagerly, the module itself is unused by grading). The pin is the exact source commit the committed
-report was graded with (klayout-tools merge `33df0b12…`, moved from `879d39ba…` by issue #511 for klayout-tools #5862's canonical-YAML attest mode (itself moved from `3a75c3ae…` by issues #367 and #368; see "Grader pin move, 879d39ba to 33df0b12"); the PyPI
+report was graded with (klayout-tools commit `8dd067e1…`, moved from merge `33df0b12…` by issue #1446 for klayout-tools #5945's per-file records format, which the item-10 attest envelope uses; `33df0b12` was reached from `879d39ba…` by issue #511 for klayout-tools #5862's canonical-YAML attest mode, itself moved from `3a75c3ae…` by issues #367 and #368; see "Grader pin move, 33df0b12 to 8dd067e1"); the PyPI
 `0.5.0` wheel predates it (it bundles the 10-item tiers doc and lacks the
 `source_doc_content_hash` report field, so its render can never match
 `tier-report.json`). `jsonschema` is required
@@ -980,17 +1070,19 @@ because `klt`'s CLI entry imports it eagerly, `pyyaml` because the
 canonical-YAML attest module #5862 added imports it at module level, and
 `klayout` because that same entry imports `erc_islands` (`klayout.db`)
 before parsing any argument — at this pin the CLI eagerly imports all
-three (klayout-tools declares `jsonschema>=4.0`, `klayout>=0.30` and
-`pyyaml>=6`; `--no-deps` skips them, so each is listed by hand):
+three and no more (klayout-tools declares `jsonschema>=4.0`, `klayout>=0.30` and
+`pyyaml>=6`; `--no-deps` skips them, so each is listed by hand; re-checked
+against `8dd067e1` by installing exactly those and running the grading
+path, see the #1446 pin-move section below):
 
 ```bash
-pip install --no-deps "git+https://github.com/2AMLogic/klayout-tools@33df0b128c610f5093c5e10153ce9fc8251b74a2"
+pip install --no-deps "git+https://github.com/2AMLogic/klayout-tools@8dd067e180a92e3ed92d5a3b73642545a50f7c5a"
 pip install 'jsonschema>=4.0' 'pyyaml>=6' 'klayout>=0.30'
 ```
 
 On a shared host with provisioned tool paths (e.g. a fleet worker), run that
 install inside a throwaway `uv venv` — or skip the install entirely with
-`uvx --from "git+https://github.com/2AMLogic/klayout-tools@33df0b128c610f5093c5e10153ce9fc8251b74a2" klt signoff …` — rather than installing into the host's
+`uvx --from "git+https://github.com/2AMLogic/klayout-tools@8dd067e180a92e3ed92d5a3b73642545a50f7c5a" klt signoff …` — rather than installing into the host's
 shared tool paths; the bare `pip install` above is for an ephemeral CI runner
 or an already-isolated virtualenv.
 
@@ -1035,6 +1127,137 @@ additive citation details — item 6's `yield_campaign` gains
 `substrate_continuity: {checked: true, by_assertion: false}`. The chain
 refresh in the same PR then re-attested item 10 under the new pin, so the
 committed report carries the new build's citation fields from here on.
+
+## Grader pin move, 33df0b12 to 8dd067e1 (issue #1446)
+
+Moved for klayout-tools' per-file records format (#5945, PR #10938, in
+v0.10.14) and its `--migrate-records` (#5947, PR #11628, merge `8dd067e1`,
+not in a tagged release; CI pins the grader by commit, so no release was
+waited for). The item-10 attest envelope is now a `generic-records`
+judgment envelope plus `repo-hygiene.generic.records`, so two PRs that each
+renew a different covered file merge line by line instead of colliding on
+the one envelope that held all ten hashes. A grader that predates the format
+renders `generic-records` as `unmet` / `unrecognized_envelope`, so the pin
+had to move before the format was adopted. This is the grader refresh #570,
+#854 and #927 were waiting on.
+
+CI's `--no-deps` install list is unchanged. At `8dd067e1` the CLI entry still
+eagerly imports exactly `jsonschema`, `pyyaml` and `klayout`: checked by
+installing the pinned commit with `--no-deps` plus those three into a
+throwaway `uv venv` and running the whole grading path on it (`--migrate-records`,
+`--attest --records`, `--manifest` and the klt-gated test classes) with no
+other package present.
+
+Sequence, each step rendered and compared:
+
+1. **Before the move**, with the committed report's own pin (`33df0b12`)
+   against the unchanged tree at this branch's base: `check_tier_report.py`
+   passed (27 citations, exact reproduction), so the chain was fresh.
+2. **Migration first, while the classic envelope was still fresh** (the
+   migration refuses stale evidence): `klt signoff --migrate-records
+   --manifest verification/signoff/manifest.json` under `8dd067e1`, before
+   `ci.yml` was touched. Item 10 converted (10 members, 3 judgments), the
+   other 26 citations skipped as `not_an_attestation`, none refused, exit 0,
+   and `manifest.json` byte-unchanged — the pin already was the attest
+   inventory's hash and still is. Each records line was compared with the
+   classic envelope: the same ten paths and digest per path, the same
+   `attest: "yaml"` / `select: "jobs.signoff"` rule on the `ci.yml` line, and
+   the three commands with identical argv, cwd and exit status. The envelope's
+   `check_count`/`passed_count` (13/13) and the informational raw-bytes
+   digest of `ci.yml` are the only values not carried, because the format
+   commits neither. Rendered against the unchanged manifest under the new
+   build: every item's `status` and `reason` identical to the committed
+   report, item 10 `met` with all ten members `verified` in its citation.
+3. **The `ci.yml` pin edit, before the re-attest:** item 10 rendered `unmet`
+   / `stale_evidence`. The gate held on an unrenewed change inside
+   `jobs.signoff`, on the records pair, on this tree.
+4. **Re-attested with `--records`** under the pinned build over the staged
+   tree (13/13, the three audit commands re-run). Exactly two records lines
+   moved — `ci.yml`'s canonical hash (`ced34a1e…` to `64542316…`, the pin
+   edit) and `repo-hygiene.inventory.md` (`5989c156…` to `4f2e0372…`, the
+   #1446 re-audit section); the other eight equal the classic pins byte for
+   byte, which is the format's point. The envelope's producer is now
+   `0.10.15.dev419+g8dd067e180a9`; the manifest entry is unchanged.
+5. **Re-rendered `tier-report.json`:** 9/11 met, tier `null`, items 5 and 7
+   `check_failed`; no item's `status`, `reason`, `detail.row_sources` or
+   `declared_gaps` changed, and item 5's `failed_rows` and `failed_citations`
+   are the same. The differences are report metadata (`build.*`,
+   `grading_ruleset_id`, `source_doc_content_hash`), the descriptive `text`
+   of items 3–7 and the `notes` of items 6, 7 and 11 (the newer bundled tiers
+   doc's wording; item 7 gains a second note), item 10's citation taking the
+   records shape (`attestation.check_count`/`passed_count` replaced by
+   `record_format: 2` and a `members[]` list with one `verified` entry per
+   records line), and these additive fields the newer grader reports:
+   - a top-level `spec_rows` block, one entry per declared row: `uvlo` and
+     `input_hysteresis` `fail`, `propagation_delay` and `rise_fall_time`
+     `error` (the two locked cold low-line corners), `drive_rail` and both
+     peak currents `pass`, the four `{id, gap}` rows `gap`, and
+     `input_levels` plus the four item-6 rows `unattributable` with no
+     `sources[]` — their envelopes carry no `spec_row` tag (checked: zero
+     occurrences in the `input-levels` and four yield envelopes; the
+     `asserted` credit for `input_levels` is the one the row table above
+     already discloses, and `detail.row_sources` is unchanged). Each row's
+     `limit_disagreement` lists the per-shard limits that differ from the
+     row's headline bound, and they are exactly the ratified exceptions —
+     DR-0016's 0.85 A stretch sink bound, DR-0020's 0.45 A at `ss` cold
+     low-line, the 25 ns stretch timing bound, the 6.0 V stretch rail, the
+     3.6–4.2 V rising trip and the 500 ns response — and nothing else;
+   - `citation.deck_drift` on items 3, 4 and 11, each `state: "stale"`: the
+     running build's bundled deck (`sha256:5a7ccd35…`) differs from the deck
+     the cited reports were produced with — the DRC report under klt
+     `0.7.1.dev2599+geaf26f00df36` (deck `0eb6df1b…`), the LVS and ERC reports
+     under klt `0.9.2.dev1029+g76f47afa48f1` (deck `c3f2cce4…`). Reported,
+     not graded: the three reports are unchanged, each was made by the build
+     named for it in the item sections above, and each item stays `met`.
+     Re-running the layout checks under the current deck is a separate work
+     item, not part of #1446;
+   - item 4's `citation.reference_drift` (`current`: the LVS reference
+     `layout/lvs/gate_driver_core.ref.spice` hashes to `88adadef…` now as
+     then) and item 11's `citation.parts[]` (one entry per compound member,
+     both `input_verified: true`, the LVS half `match`); `citations_graded[]`
+     on items 5 and 6 gain `content_hash` and `input_verified: true`; items 5
+     and 7 gain `detail.cited_evidence` (item 5's `coverage_qualification`
+     names the `sf` 2.97 / 4.50 V, −40 °C timing limits as
+     `unavailable_measurement`, the lock the cold-lockout replay above
+     diagnoses); item 8's citation gains `input_verified_note:
+     declared_hash_unbound`, the newer build's name for the legacy form the
+     item-8 paragraph already describes (`input_verified` was `null` and
+     still is).
+
+`check_tier_report.py` learned the `generic-records` kind in the same
+change (pass 1 had rejected it as `kind=None`): the manifest pin is still
+the inventory's hash, so the envelope anchors through its declared
+`provenance.input.path` as before, and pass 1 additionally requires the
+`records` reference to name an existing in-repo file. The gate on both
+formats is exercised against the pinned build by
+`test_check_tier_report.py`'s two klt-gated classes, which run the same
+cases on a classic and on a records envelope in a scratch git repo:
+comment-only (at the end of the file and between a step's keys inside
+`jobs.signoff`), key-reorder and unrelated-job edits stay `met` with no
+chain edit; a gate change inside `jobs.signoff` — including a `#` line
+added inside a `run: |` block, which is script text — and an un-refreshed
+raw-byte entry go `unmet` / `stale_evidence`; a records file the index does
+not track is `unverifiable_provenance` / `records_untracked`; a rule
+hand-edited on a line is `record_rule_mismatch`; and `--migrate-records`
+converts a classic envelope without moving its verdict or pin. The same
+four controls were also rendered on this tree with the index untouched: a
+YAML comment and a blank line inside `jobs.signoff` left item 10 `met` with
+all ten members `verified`, and an appended `README.md` line rendered it
+`unmet` / `stale_evidence`. One edge is guarded on this
+side: a plain `klt signoff --attest 10 -o …` *without* `--records` over the
+pair is not refused by the tool and writes a classic envelope over it (only
+`--skip-local-only` and `--update-tool-pin --output` are;
+[klayout-tools#11724](https://github.com/2AMLogic/klayout-tools/issues/11724)),
+and both kinds grade `met`, so
+`CommittedTree.test_item10_envelope_is_in_records_format`
+fails on the downgrade.
+
+Not changed here, deliberately: the audit trail. Appending a re-audit to
+`repo-hygiene.inventory.md` is still how a re-attestation is recorded, and
+that file is itself covered, so two PRs that both re-audit still conflict
+there — the envelope no longer is in that conflict, but the clean merge
+applies to PRs that renew different files without touching the narrative.
+Restructuring the trail is a separate question.
 
 To regenerate the yield reports (needs the `klt_yield_native` extension, which
 the published `klt` build lacks; built here in a throwaway env from a

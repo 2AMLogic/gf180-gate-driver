@@ -716,7 +716,10 @@ def run_mismatch_main(
 
     The full grid is always built, because `sample_seed`'s point_index -- and
     therefore every recorded seed -- is the point's position in *this* order. A
-    `--smoke` run selects a subset of it without renumbering.
+    `--smoke` run selects a subset of it without renumbering: the run's
+    ``(index, point)`` pairs are the enumerated full grid filtered in place,
+    and that one list is both what the printed counts are taken over and what
+    is dispatched (issue #1415).
     """
     run = start_run(
         argv,
@@ -732,13 +735,12 @@ def run_mismatch_main(
     if prepare_testbench is not None:
         prepare_testbench(tb)
 
-    grid = build_points()
-    n_samples = args.samples
-    selected = set(range(len(grid)))
-    if args.smoke:
-        n_samples = 3
-        selected = {i for i, p in enumerate(grid) if p.corner_id == smoke_corner_id}
-    points = [p for i, p in enumerate(grid) if i in selected]
+    points = [
+        (index, point)
+        for index, point in enumerate(build_points())
+        if not args.smoke or point.corner_id == smoke_corner_id
+    ]
+    n_samples = 3 if args.smoke else args.samples
 
     workdir = sim_dir / ".work" / here.name / run.record
     total = len(points) * (n_samples + 3)  # + baseline + 2 zero-sigma controls
@@ -772,17 +774,14 @@ def run_mismatch_main(
             )
 
     wall_start = time.monotonic()
-    outcomes = []
-    for index, point in enumerate(grid):
-        if index not in selected:
-            continue
-        outcomes.append(
-            run_point_campaign(
-                tb, pdk, point, index, n_samples, workdir, args.jobs, progress,
-                base_seed=base_seed,
-                outcome_cls=outcome_cls,
-            )
+    outcomes = [
+        run_point_campaign(
+            tb, pdk, point, index, n_samples, workdir, args.jobs, progress,
+            base_seed=base_seed,
+            outcome_cls=outcome_cls,
         )
+        for index, point in points
+    ]
     wall = time.monotonic() - wall_start
 
     if not check_ok:

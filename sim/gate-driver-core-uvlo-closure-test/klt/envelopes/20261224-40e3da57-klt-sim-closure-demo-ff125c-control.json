@@ -1,0 +1,671 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": "sim/gate-driver-core-uvlo-closure-test/klt/body-closure-staircase-control.spice",
+    "scope": "repo"
+  },
+  "status": "fail",
+  "corner_count": 1,
+  "passed": 0,
+  "failed": 1,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "measurement_not_reached": 2
+    },
+    "by_severity": {
+      "info": 2
+    },
+    "corners_with_diagnostics": 1
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 0,
+    "sim__corner__failed_count": 1,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "request",
+      "lines": [
+        "set measureprec=10",
+        "set numdgt=10"
+      ],
+      "sha256": "sha256:34a2eed35c23fad59400d89d5fb5841ebf514a1b4c9e468f65192a6a8fe186b8"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "0652ea10f96e64f0de81900568dc52acccb4406db7e655a6006677175fdbe6fa",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/gate-driver-core-uvlo-closure-test/klt/body-closure-staircase-control.spice",
+        "scope": "repo",
+        "sha256": "0652ea10f96e64f0de81900568dc52acccb4406db7e655a6006677175fdbe6fa"
+      },
+      {
+        "path": "sim/gate-driver-core-uvlo-closure-test/klt/design.ngspice",
+        "scope": "repo",
+        "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+      },
+      {
+        "path": "design/netlist/gate_driver_core.spice",
+        "scope": "repo",
+        "sha256": "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+      }
+    ],
+    "max_workers": 1,
+    "netlist_identity": "sha256:9eb120e0d78ee79ae4cecaacfcf9b08900de826d092625b1d4af6e1e011e66c1",
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 17,
+    "measurements_with_limits": 7,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"ipd_min_down_a\",\"min\"]",
+      "limit:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"ipd_min_up_a\",\"min\"]",
+      "limit:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"ipd_pp_on_edge_a\",\"max\"]",
+      "limit:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"out_max_down_v\",\"max\"]",
+      "limit:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"out_max_up_v\",\"max\"]",
+      "limit:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"out_pp_on_edge_v\",\"max\"]",
+      "limit:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"vdrv_at_edge_v\",\"max\"]",
+      "limit:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"vdrv_at_edge_v\",\"min\"]",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"ipd_at_dead_start_a\"]/observation",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"ipd_at_edge_up_a\"]/observation",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"lockout_min_down_v\"]/observation",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"lockout_min_up_v\"]/observation",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"out_at_dead_start_v\"]/observation",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"out_at_edge_up_v\"]/observation",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"v_low_down_v\"]/observation",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"v_low_up_v\"]/observation",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"vin_at_edge_v\"]/observation",
+      "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"vlogic_at_edge_v\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"ipd_at_dead_start_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"ipd_at_edge_up_a\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"lockout_min_down_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"lockout_min_up_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"out_at_dead_start_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"out_at_edge_up_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"v_low_down_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"v_low_up_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"vin_at_edge_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ff/novdd/125C/params:v_logic=3.3\",\"vlogic_at_edge_v\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.12.dev27+g50462e3adec3",
+    "klt_git_commit": "50462e3adec38f1f3dbe3a6a6c5ea41a6cf11052",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@50462e3adec38f1f3dbe3a6a6c5ea41a6cf11052",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:51:12Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sm141064.ngspice",
+      "content_hash": "sha256:f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:0652ea10f96e64f0de81900568dc52acccb4406db7e655a6006677175fdbe6fa",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "vlogic_at_edge_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3
+      }
+    },
+    {
+      "name": "vin_at_edge_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3
+      }
+    },
+    {
+      "name": "vdrv_at_edge_v",
+      "unit": "V",
+      "limits": {
+        "min": 3.29,
+        "max": 3.31
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3,
+        "margin": 0.009999999999999787
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3
+      }
+    },
+    {
+      "name": "ipd_min_up_a",
+      "unit": "A",
+      "limits": {
+        "min": 4.5e-05
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 2.6936235939e-07,
+        "margin": -4.4730637640610004e-05
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 2.6936235939e-07
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 2.6936235939e-07
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "ipd_min_down_a",
+      "unit": "A",
+      "limits": {
+        "min": 4.5e-05
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 2.7375482849e-07,
+        "margin": -4.4726245171510005e-05
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 2.7375482849e-07
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 2.7375482849e-07
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "out_max_up_v",
+      "unit": "V",
+      "limits": {
+        "max": 0.5
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3000344113,
+        "margin": -2.8000344113
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3000344113
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3000344113
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "out_max_down_v",
+      "unit": "V",
+      "limits": {
+        "max": 0.5
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3000343666,
+        "margin": -2.8000343666
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3000343666
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3000343666
+      },
+      "spec_row": "uvlo"
+    },
+    {
+      "name": "v_low_up_v",
+      "unit": "V",
+      "limits": null,
+      "status": "not_reached",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": null,
+        "margin": null
+      },
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "v_low_down_v",
+      "unit": "V",
+      "limits": null,
+      "status": "not_reached",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": null,
+        "margin": null
+      },
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "lockout_min_up_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.1405139234e-10,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.1405139234e-10
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.1405139234e-10
+      }
+    },
+    {
+      "name": "lockout_min_down_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": -5.5993265975e-10,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": -5.5993265975e-10
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": -5.5993265975e-10
+      }
+    },
+    {
+      "name": "out_at_dead_start_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 0.30209493712,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 0.30209493712
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 0.30209493712
+      }
+    },
+    {
+      "name": "ipd_at_dead_start_a",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 2.7450893573e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 2.7450893573e-07
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 2.7450893573e-07
+      }
+    },
+    {
+      "name": "out_at_edge_up_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3000343666,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3000343666
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 3.3000343666
+      }
+    },
+    {
+      "name": "ipd_at_edge_up_a",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 8.7524788029e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 8.7524788029e-07
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 8.7524788029e-07
+      }
+    },
+    {
+      "name": "out_pp_on_edge_v",
+      "unit": "V",
+      "limits": {
+        "max": 0.001
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 5.4400439709e-10,
+        "margin": 0.000999999455995603
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 5.4400439709e-10
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 5.4400439709e-10
+      }
+    },
+    {
+      "name": "ipd_pp_on_edge_a",
+      "unit": "A",
+      "limits": {
+        "max": 1e-06
+      },
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 1.1028146627e-16,
+        "margin": 9.999999998897186e-07
+      },
+      "min": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 1.1028146627e-16
+      },
+      "max": {
+        "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+        "value": 1.1028146627e-16
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "ff/novdd/125C/params:v_logic=3.3",
+      "process": "ff",
+      "supply_v": {},
+      "temperature_c": 125.0,
+      "params": {
+        "v_logic": 3.3
+      },
+      "status": "fail",
+      "runtime_s": 111.904,
+      "peak_rss_bytes": 140664832,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vlogic_at_edge_v",
+          "value": 3.3,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vin_at_edge_v",
+          "value": 3.3,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vdrv_at_edge_v",
+          "value": 3.3,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.009999999999999787
+        },
+        {
+          "name": "ipd_min_up_a",
+          "value": 2.6936235939e-07,
+          "unit": "A",
+          "status": "fail",
+          "margin": -4.4730637640610004e-05
+        },
+        {
+          "name": "ipd_min_down_a",
+          "value": 2.7375482849e-07,
+          "unit": "A",
+          "status": "fail",
+          "margin": -4.4726245171510005e-05
+        },
+        {
+          "name": "out_max_up_v",
+          "value": 3.3000344113,
+          "unit": "V",
+          "status": "fail",
+          "margin": -2.8000344113
+        },
+        {
+          "name": "out_max_down_v",
+          "value": 3.3000343666,
+          "unit": "V",
+          "status": "fail",
+          "margin": -2.8000343666
+        },
+        {
+          "name": "v_low_up_v",
+          "value": null,
+          "unit": "V",
+          "status": "not_reached",
+          "margin": null
+        },
+        {
+          "name": "v_low_down_v",
+          "value": null,
+          "unit": "V",
+          "status": "not_reached",
+          "margin": null
+        },
+        {
+          "name": "lockout_min_up_v",
+          "value": 3.1405139234e-10,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "lockout_min_down_v",
+          "value": -5.5993265975e-10,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_dead_start_v",
+          "value": 0.30209493712,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ipd_at_dead_start_a",
+          "value": 2.7450893573e-07,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_at_edge_up_v",
+          "value": 3.3000343666,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ipd_at_edge_up_a",
+          "value": 8.7524788029e-07,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_pp_on_edge_v",
+          "value": 5.4400439709e-10,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.000999999455995603
+        },
+        {
+          "name": "ipd_pp_on_edge_a",
+          "value": 1.1028146627e-16,
+          "unit": "A",
+          "status": "pass",
+          "margin": 9.999999998897186e-07
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'v_low_up_v' target not reached: the analysis completed but ngspice's .meas never satisfied its condition (.meas tran v_low_up_v FIND v(VDD_DRV) WHEN @m.x3.xmpd.m0[id]=45u RISE=1)"
+        },
+        {
+          "severity": "info",
+          "code": "measurement_not_reached",
+          "message": "measurement 'v_low_down_v' target not reached: the analysis completed but ngspice's .meas never satisfied its condition (.meas tran v_low_down_v FIND v(VDD_DRV) WHEN @m.x3.xmpd.m0[id]=45u FALL=1)"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": null
+    }
+  ],
+  "not_reached": 2
+}

@@ -30,7 +30,7 @@ harness and evidence formats valid.
 |---|---|---|
 | README: what the block is, spec table, reproduction | `README.md` | `sha256:3bd6d773852fbd6db872dcee4e3f876f2016b0e306a60b3cdc47ac0186136291` |
 | License (Apache-2.0) | `LICENSE` | `sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
-| Authoritative spec (source of the README's table) | `spec/gate-driver.md` | `sha256:fdc793507cb5d283b2a17b5519570a450016ed65af6b687851ebfaa44e84410c` |
+| Authoritative spec (source of the README's table) | `spec/gate-driver.md` | `sha256:03d00d0640a642726be215248a5e95c43893c8d7fd8160d5e2706d6cb8a4a756` |
 | CI (lint + evidence-record checks, harness self-test, signoff freshness) | `.github/workflows/ci.yml` | canonical YAML of `jobs.signoff` only (`sha256-canonical-yaml-v1`, `select: "jobs.signoff"`; no raw byte pin since issue #511 — comments and edits outside the signoff job are not drift, see the #511 re-audit below) |
 
 Reproduction documents the README links to (read, hashed so a change forces a
@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
 | `sim/harness/README.md` | `sha256:ae2872198840bdc6eee8f8efbd6138ef42f5a4464714c3a499ae20b54d480249` |
-| `layout/README.md` | `sha256:b03184a52d8e596216b460ca38fdac26410eeccda1c9423bd0ad97a759538752` |
+| `layout/README.md` | `sha256:65ef9c78482661e6ab0bc109cdcdc940a2e1db2aa58240861ac5f59c0a792389` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2062,6 +2062,62 @@ re-audits above), the table keeps this change's `sim/README.md` row and
 was re-attested with the CI-pinned klt (`33df0b12`) over the combined
 inventory.
 
+## Re-audit for issue #1194 (2026-12-21)
+
+The edit to `spec/gate-driver.md` adds the §7 link to proposed decision
+record 0028. I followed the link from both the spec and its index and
+compared the spec to main. The change is confined to the first §7 bullet.
+The README's §3 target table and the §2.3 and §5 limits it relies on still
+refer to the same requirements.
+
+The DNWELL partition paragraph in `layout/README.md` now counts 31
+thick-oxide instances, consistent with its floorplan. I counted 31
+`*_06v0` and four `*_03v3` MOS instance lines in
+`design/netlist/gate_driver_core.spice`. The committed layout check
+counts their gate regions separately (1,765 inside the DNWELL, four
+outside). This correction changes no layout reproduction command.
+The raw hashes for the spec and layout guide above cover the reviewed
+files. The same item 10 inventory and signoff job apply.
+
+## Re-audit for PR #1238 EE-key follow-up (2026-12-21)
+
+The floorplan and DNWELL partition sections of `layout/README.md` now cite
+the full core netlist for the device counts. Counting the MOS instance
+lines by subcircuit in `design/netlist/gate_driver_core.spice` gives eight
+thick-oxide and four thin-oxide devices in `level_shifter`, twelve
+thick-oxide devices in `output_stage`, and eleven in `uvlo`. The
+level-shifter partition table supplies the original domain assignment.
+The committed layout check accounts for 1,765 gate regions inside the
+DNWELL and four outside.
+
+I also read the changes to proposed record 0028 against DRM §14.1.2 and
+§14.1.4.1–2 at `de3240d7`. The 5.5 V and 6.6 V HV drain comparisons
+are derived from the conservative reading of the 10 % rule. The gate
+checks retain the spec's DC differential limits and three exception
+bounds. The spec itself, layout geometry, reproduction commands,
+simulation evidence and signoff job are unchanged in this follow-up.
+The raw layout-guide hash above moves from `d989b56b…` to
+`e0affac3…`. Item 10 is re-attested against the staged files with CI's pinned klt
+(`33df0b12`).
+
+## Re-audit after merging main into PR #1238 (2026-12-21)
+
+The merged layout guide keeps the native-runset results from #1189 and
+the core netlist counts from #1238. I checked both sections against
+`layout/drc/triage_native_runset.md` and `design/netlist/gate_driver_core.spice`.
+The layout guide's combined bytes hash to `72ec6f4b…`. The harness
+guide matches main at `4f716fa0…`, and the spec still links DR 0028
+from §7. The reproduction table and item 10 envelope cover this merged tree.
+
+## Re-audit after merging main at `7e66cb12` into PR #1238 (2026-12-21)
+
+This merge combines the #1210 audit with the #1194 and PR #1238 audits above,
+all kept as written. The `sim/README.md` row comes from main. The
+`layout/README.md` and `spec/gate-driver.md` rows come from this branch. I
+compared every raw-byte row of the reproduction table with `sha256sum` on the
+merged tree. Item 10 is re-attested over the combined inventory with CI's
+pinned klt (`33df0b12`).
+
 ## Re-audit for issue #1209 after the #1210 merge
 
 The merged `sim/README.md` has eighteen facets. Its table includes the
@@ -2467,3 +2523,81 @@ its inventory. This branch does not touch `ci.yml`. An edit merged since the
 `jobs.signoff`: the canonical pin is unchanged, and only the envelope's
 informational raw-bytes digest of that file moves with the re-attestation.
 The other listed files are unchanged.
+
+## Re-audit after merging main at `6a04c623` into PR #1238 (2026-12-24)
+
+This merge keeps the audit sections of both sides as written. In the
+reproduction table the `sim/README.md`, `sim/harness/README.md` and
+`design/gate-driver-characterization.md` rows come from main, and the
+`spec/gate-driver.md` row comes from this branch. Both sides changed
+`layout/README.md`: the merged file keeps main's text and this branch's core
+netlist counts (31 thick-oxide and four thin-oxide MOS instances), and hashes
+to `65ef9c78...`. The reproduction table pins that hash. Item 10 is re-attested
+over the combined inventory with CI's pinned klt (`33df0b12`).
+
+## Re-audit for issue #1446 (2026-12-28)
+
+The item-10 envelope moves to klayout-tools' per-file records format
+(klayout-tools #5945; `--migrate-records`, #5947, PR #11628, commit
+`8dd067e1`). Nothing in this re-audit relaxes an audit finding; every
+finding above still holds. Changes:
+
+- **The envelope is a judgment envelope plus a records file.**
+  `repo-hygiene.generic.json` is now `"kind": "generic-records"`
+  (`record_format: 2`): it keeps the three audit commands' results, each
+  under an `id`, and the `covered` list, and no longer carries the ten
+  per-file hashes, the combined digest or the counts. Those hashes are in
+  `verification/signoff/repo-hygiene.generic.records`, one JSON line per
+  covered file, sorted by path, with an owner line naming the attest
+  inventory. The migration (`klt signoff --migrate-records --manifest
+  verification/signoff/manifest.json`) converted item 10 only: 10 pins and
+  3 command judgments carried, the other 26 citations skipped as not
+  attestations, none refused, and `manifest.json` byte-unchanged, because
+  the manifest pin was already the attest inventory's hash and still is.
+  Before the re-attest, each records line was compared with the classic
+  envelope at this branch's base: the same ten paths, the same digest per
+  path, the same `attest: "yaml"` / `select: "jobs.signoff"` rule on the
+  `ci.yml` line (its informational raw-bytes digest is the one thing not
+  carried, since the records format does not commit it), and the three
+  commands with identical argv, cwd and exit status.
+- **Why.** Every re-attestation used to rewrite the one envelope that held
+  all ten hashes, so two PRs that each renewed a different file conflicted
+  on it. A records line is renewed alone, and git merges the file line by
+  line. Two limits stay: two PRs that renew the *same* line still conflict
+  (that conflict is the gate working), and the envelope still records
+  `provenance.klt_version`, so attest with the CI-pinned build.
+- **The grader pin moved, `33df0b12` to `8dd067e1`** (this file's own
+  signoff job changed, which is a gate change and why the re-attest below
+  was required): a grader that predates the format renders
+  `generic-records` as `unmet` / `unrecognized_envelope`, so the pin had to
+  move before the format was adopted. See `verification/signoff/README.md`,
+  "Grader pin move, 33df0b12 to 8dd067e1". CI's `--no-deps` install list is
+  unchanged: at the new pin the CLI entry still eagerly imports exactly
+  `jsonschema`, `pyyaml` and `klayout`, checked by installing the pinned
+  commit with `--no-deps` plus those three and running the full grading
+  path.
+- **The gate is unchanged.** The grader re-hashes every records line
+  through the same rule the classic pins used (raw bytes; the canonical
+  YAML parse for the `ci.yml` line) and lists each member as `verified` or
+  stale in the item-10 citation; the git index must track the records file,
+  as it must every bound artifact. On this tree, before the re-attest, the
+  `ci.yml` pin edit alone rendered item 10 `unmet` / `stale_evidence`;
+  after it, `met` again with all ten members `verified`. The comment-only,
+  key-reorder and unrelated-job controls, the un-refreshed raw-byte entry,
+  the records-specific refusals and a scratch-repo migration are in
+  `verification/signoff/test_check_tier_report.py` (klt-gated, run in CI's
+  signoff job against the pinned build).
+- **`check_tier_report.py`** learned the `generic-records` kind: pass 1
+  anchors the envelope to the attest inventory through its declared
+  `provenance.input.path` exactly as before (the manifest pin is that
+  inventory's hash) and requires the `records` reference to name an existing
+  in-repo file; it does not re-hash the records lines, which the fresh
+  render re-hashes, as it did the classic pins.
+
+What was actually run for this re-audit: the three declared checks (all
+passing, PDK-free, re-run by the re-attestation itself); the migration and
+the pin-move render comparison recorded in the signoff README; and
+`check_tier_report.py` with its test module, against the pinned build. The
+rows in the tables above are unchanged: this branch edits none of the nine
+raw-byte members, and the `ci.yml` row carries no raw pin. No simulation,
+netlisting or layout flow was run for this re-audit.

@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""The UVLO override study's generator: what it writes, read from what it writes.
+
+Stdlib-only, no ``klt``, no PDK, no ngspice. The generator writes into the
+directory it is handed, so nothing under ``sim/`` is written here; its one
+committed output, ``dut-gated.spice``, is held to what it renders from the
+committed design.
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+from collections import Counter
+import shutil
+import sys
+import tempfile
+import unittest
+
+SIM = pathlib.Path(__file__).resolve().parent
+STUDY = pathlib.Path("uvlo-override-study") / "klt"
+SCRIPT = STUDY / "gen_requests.py"
+CORE_KLT = pathlib.Path("gate-driver-core-drive-with-uvlo") / "klt"
+DUT = pathlib.Path("design/netlist/gate_driver_core.spice")
+ARMS = ("committed", "gated")
+
+sys.path.insert(0, str(SIM))
+from gen_requests_testlib import run_output_generator  # noqa: E402
+from harness.schematic_deck import cards, include_target  # noqa: E402
+
+# What the generator reads outside the harness, relative to sim/.
+INPUTS = (
+    SCRIPT,
+    STUDY / "dut-gated.spice",
+    CORE_KLT / "body.spice",
+    CORE_KLT / "design.ngspice",
+    CORE_KLT / "gen_lockout_hold_requests.py",
+    CORE_KLT.parent / "testbench" / "tb.json",
+)
+
+
+def mirror(root: pathlib.Path) -> None:
+    """Stage a sandbox: the harness, the generator's inputs, the committed DUT."""
+    shutil.copytree(
+        SIM / "harness", root / "sim" / "harness", ignore=shutil.ignore_patterns("__pycache__")
+    )
+    for rel in INPUTS:
+        dest = root / "sim" / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SIM / rel, dest)
+    dest = root / DUT
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(SIM.parent / DUT, dest)
+
+
+def corners(request: dict) -> set[tuple]:
+    axes = request["corners"]
+    supply = axes.get("supply_v", {})
+    found = set()
+    for process in axes["process"]:
+        for temperature in axes["temperature_c"]:
+            if supply:
+                for rails in zip(supply["vsup_logic"], supply["vsup_drv"]):
+                    found.add((process["name"], temperature, *rails))
+            else:
+                found.add((process["name"], temperature))
+    return found
+
+
+def measurements(request: dict, name: str) -> dict:
+    return {row["name"]: row for row in request["measurements"] if row["name"] in name}
+
+
+class OverrideStudyGenerator(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._tmp.cleanup)
+        cls.root = pathlib.Path(cls._tmp.name)
+        mirror(cls.root)
+        cls.out = cls.root / "out"
+        # This run also holds the committed dut-gated.spice to the committed design (check_gated_dut).
+        run = run_output_generator(cls.root / "sim", SCRIPT, cls.out)
+        assert run.returncode == 0, run.stderr
+        cls.requests = {
+            path.name: json.loads(path.read_text())
+            for path in sorted(cls.out.glob("request-*.json"))
+        }
+
+    def test_the_variant_is_the_committed_design_with_four_edits(self) -> None:
+        committed = (SIM.parent / DUT).read_text().split("\n")
+        gated = (self.root / "sim" / STUDY / "dut-gated.spice").read_text().split("\n")
+        self.assertEqual(gated[0], "* gate_driver_core_gated.spice -- STUDY VARIANT of design/netlist/gate_driver_core.spice")
+        self.assertEqual(gated[14], "", "the header is fourteen comment lines and a blank one")
+        body = gated[15:]
+        continuation = "+ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1"
+        removed = Counter(
+            [
+                "x2 VDD_DRV IN_DRV OUT GND_DRV output_stage",
+                "x3 VDD_DRV OUT GND_DRV uvlo",
+                ".subckt output_stage VDD_DRV IN_DRV OUT GND_DRV",
+                ".subckt uvlo VDD_DRV OUT GND_DRV",
+                "XMN1 n1 IN_DRV GND_DRV GND_DRV nfet_06v0 L=0.70u W=2.0u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'",
+                "+ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=800",
+            ]
+        )
+        added = Counter(
+            [
+                "x2 VDD_DRV IN_DRV OUT GND_DRV uvlo_ok output_stage",
+                "x3 VDD_DRV OUT GND_DRV uvlo_ok uvlo",
+                ".subckt output_stage VDD_DRV IN_DRV OUT GND_DRV UVLO_OK",
+                "*.ipin UVLO_OK",
+                ".subckt uvlo VDD_DRV OUT GND_DRV uvlo_ok",
+                "*.opin uvlo_ok",
+                "XMP1B n1 UVLO_OK VDD_DRV VDD_DRV pfet_06v0 L=0.55u W=4.4u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'",
+                "XMN1 n1 IN_DRV n1s GND_DRV nfet_06v0 L=0.70u W=4.0u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'",
+                "XMN1B n1s UVLO_OK GND_DRV GND_DRV nfet_06v0 L=0.70u W=4.0u nf=1 ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'",
+                "+ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=8",
+                continuation,
+                continuation,
+            ]
+        )
+        self.assertEqual(Counter(body), Counter(committed) - removed + added)
+
+    def test_each_body_includes_its_arm_dut_and_the_switch_deck(self) -> None:
+        for path in sorted(self.out.glob("body-*.spice")):
+            if path.stem == "body-mpd-bleed":
+                continue  # one card and no DUT include: tested below
+            arm = path.stem.rsplit("-", 1)[1]
+            included = [
+                (self.out / target.strip('"')).resolve()
+                for target in map(include_target, cards(path.read_text()))
+                if target is not None
+            ]
+            with self.subTest(body=path.name):
+                self.assertEqual(included[0], (self.root / "sim" / CORE_KLT / "design.ngspice").resolve())
+                self.assertEqual(
+                    included[1],
+                    (
+                        self.root / "sim" / STUDY / "dut-gated.spice"
+                        if arm == "gated"
+                        else self.root / DUT
+                    ).resolve(),
+                )
+
+    def test_the_bleed_bench_is_the_variants_hold_off_card_alone(self) -> None:
+        body = (self.out / "body-mpd-bleed.spice").read_text()
+        devices = [card for card in cards(body) if card.startswith("X")]
+        variant = (self.root / "sim" / STUDY / "dut-gated.spice").read_text()
+        self.assertEqual(len(devices), 1)
+        self.assertTrue(devices[0].startswith("XMPD OUT lockout GND_DRV GND_DRV nfet_06v0 "))
+        at = body.index(devices[0])
+        card = "\n".join(body[at:].split("\n")[:2])
+        self.assertTrue(card.endswith(" m=8"))
+        self.assertIn(card, variant)
+        request = self.requests["request-mpd-bleed.json"]
+        self.assertEqual(request["netlist"], "body-mpd-bleed.spice")
+        self.assertEqual(len(request["corners"]["process"]) * len(request["corners"]["temperature_c"]), 15)
+        self.assertIn(1.8, request["corners"]["supply_v"]["vgate"])
+
+    def test_the_hold_bench_runs_on_both_arms_over_the_fifteen_corners(self) -> None:
+        grid = {(process, temperature) for process in ("tt", "ff", "ss", "fs", "sf") for temperature in (-40.0, 27.0, 125.0)}
+        for arm in ARMS:
+            found = set()
+            for name, request in self.requests.items():
+                if name.startswith(f"request-hold-{arm}-"):
+                    self.assertEqual([step["name"] for step in request["analysis_steps"]], ["op_low", "op_high", "hold"])
+                    self.assertEqual(request["netlist"], f"body-hold-{arm}.spice")
+                    found |= corners(request)
+            self.assertEqual({(p, t) for p, t, *_ in found}, grid)
+            self.assertEqual(
+                sorted({tuple(rails) for _, _, *rails in found}),
+                [(2.97, 4.5), (3.3, 1.0), (3.3, 2.0), (3.3, 3.0), (3.3, 4.0)],
+            )
+        for stem in ("lowline", "vdrv1p0", "vdrv2p0", "vdrv3p0", "vdrv4p0"):
+            committed = self.requests[f"request-hold-committed-{stem}.json"]
+            gated = self.requests[f"request-hold-gated-{stem}.json"]
+            # The arms differ in the body and in how the UVLO's uvlo_ok is named.
+            def stripped(request: dict) -> dict:
+                request = json.loads(json.dumps(request).replace("x3.uvlo_ok", "uvlo_ok"))
+                request.pop("netlist")
+                return request
+
+            self.assertEqual(stripped(committed), stripped(gated), stem)
+
+    def test_ramp_and_response_stimuli_are_seconds_and_voltages(self) -> None:
+        for name, request in self.requests.items():
+            if not name.startswith(("request-ramp-", "request-response-")):
+                continue
+            for step in request["analysis_steps"]:
+                pwl = step["alter"]["vsup_drv"]["pwl"]
+                with self.subTest(request=name, step=step["name"]):
+                    times, levels = pwl[0::2], pwl[1::2]
+                    stop = float(step["analysis"]["args"].split()[1].rstrip("un"))
+                    self.assertEqual(times, sorted(times))
+                    self.assertLess(times[-1], stop * 1e-6)
+                    self.assertEqual(min(levels), 0.0)
+                    self.assertLess(max(levels), 6.1)
+                    self.assertTrue(step["reset"])
+
+    def test_drive_requests_restate_the_item5_shards_on_both_arms(self) -> None:
+        rows = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s", "ipeak_source_a", "ipeak_sink_a")
+        for arm in ARMS:
+            for shard in sorted((SIM / CORE_KLT).glob("request-*.json")):
+                stem = shard.name.removeprefix("request-").removesuffix(".json")
+                name = f"request-drive-{arm}-{stem}.json"
+                with self.subTest(arm=arm, shard=stem):
+                    study = self.requests[name]
+                    item5 = json.loads(shard.read_text())
+                    self.assertEqual(corners(study), corners(item5))
+                    self.assertEqual(study["analysis"], item5["analysis"])
+                    for row in rows:
+                        self.assertEqual(measurements(study, {row: 0})[row], measurements(item5, {row: 0})[row])
+                    self.assertEqual(study["netlist"], f"body-drive-{arm}.spice")
+
+    def test_the_new_gate_nodes_are_probed_ungraded(self) -> None:
+        gated = self.requests["request-drive-gated-nominal-main.json"]["measurements"]
+        names = {row["name"] for row in gated}
+        self.assertTrue({"uvlo_ok_max_v", "uvlo_ok_min_v", "n1s_max_v", "n1s_min_v"} <= names)
+        self.assertNotIn("limits", measurements(self.requests["request-drive-gated-nominal-main.json"], {"n1s_max_v": 0})["n1s_max_v"])
+
+    def test_requests_do_not_depend_on_the_output_directory(self) -> None:
+        other = self.root / "nested" / "elsewhere"
+        run = run_output_generator(self.root / "sim", SCRIPT, other)
+        self.assertEqual(run.returncode, 0)
+        for name in self.requests:
+            self.assertEqual((other / name).read_bytes(), (self.out / name).read_bytes(), name)
+
+    def test_a_stale_variant_refuses_before_anything_is_written(self) -> None:
+        stale = self.root / "stale"
+        mirror(stale)
+        (stale / "sim" / STUDY / "dut-gated.spice").write_text(
+            (stale / "sim" / STUDY / "dut-gated.spice").read_text().replace("m=8", "m=9")
+        )
+        out = stale / "out"
+        run = run_output_generator(stale / "sim", SCRIPT, out)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("does not match", run.stderr)
+        self.assertFalse(out.exists())
+
+    def test_a_moved_design_card_refuses_before_anything_is_written(self) -> None:
+        moved = self.root / "moved"
+        mirror(moved)
+        (moved / DUT).write_text((moved / DUT).read_text().replace("W=2.0u", "W=2.2u"))
+        out = moved / "out"
+        run = run_output_generator(moved / "sim", SCRIPT, out)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("XMN1", run.stderr)
+        self.assertFalse(out.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

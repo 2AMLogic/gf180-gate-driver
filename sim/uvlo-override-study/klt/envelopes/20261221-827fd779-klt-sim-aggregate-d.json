@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "request_count": 4,
+  "max_in_flight": 4,
+  "submitted": 4,
+  "refused": 0,
+  "refused_codes": [],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-drive-committed-nominal-ss-warm-hot.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-9f188b8f96f3",
+      "job_ids": [
+        "klt-sim-9f188b8f96f3"
+      ],
+      "report": "run-d/request-drive-committed-nominal-ss-warm-hot/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-9f188b8f96f3",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-drive-committed-stretch-hot-slow.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-fd05c81eef6f",
+      "job_ids": [
+        "klt-sim-fd05c81eef6f"
+      ],
+      "report": "run-d/request-drive-committed-stretch-hot-slow/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-fd05c81eef6f",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "request": "request-drive-gated-nominal-ss-cold-mid-high.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-d37df985ee90",
+      "job_ids": [
+        "klt-sim-d37df985ee90"
+      ],
+      "report": "run-d/request-drive-gated-nominal-ss-cold-mid-high/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-d37df985ee90",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "request": "request-drive-gated-nominal-ss-warm-hot.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-075dc50ba667",
+      "job_ids": [
+        "klt-sim-075dc50ba667"
+      ],
+      "report": "run-d/request-drive-gated-nominal-ss-warm-hot/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-075dc50ba667",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}

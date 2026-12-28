@@ -5,12 +5,11 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T19:50:46Z (snapshot; compare against live labels)_
+_Generated: 2026-12-27T17:43:35Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#1238**: docs(spec): record HV-device withstand ledger, closing §7's question *(held: champion ratification hold)*
 - **#1259**: docs(spec): draft record for the unmet UVLO guaranteed-off window *(held: champion ratification hold)*
 
 ## Very Important
@@ -24,9 +23,7 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#370**: Track the gap to T1 sim-validated / bronze (graded: 9 of 11, items 5 and 7 open)
-- **#1184**: Probe the extracted UVLO clamp at the failing 27 °C low-line corner *(held)*
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
 
 ## Ready
@@ -45,23 +42,19 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1194**: Record the HV-device withstand ledger and close spec §7's open ceiling question in a decision record
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#1225**: Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
 - **#1257**: Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
-- **#1366**: Build the git-clean guard suite's long target lists from short names
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#1368**: test: shorten filler target names in the git-clean guard suite
+_None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#1238**: docs(spec): record HV-device withstand ledger, closing §7's question — closes #1194 *(held: champion ratification hold)*
 - **#1259**: docs(spec): draft record for the unmet UVLO guaranteed-off window — closes #1257 *(held: champion ratification hold)*
 
 ## Proposed
@@ -76,6 +69,7 @@ Issues carrying `loom:curated`.
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
 - **#854**: Run layout provenance regression tests once in CI *(hermit)* *(held)*
 - **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)* *(held)*
+- **#1431**: Build UVLO startup case pairs without a callback table *(hermit)* *(held)*
 
 ## Epics
 
@@ -85,15 +79,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 5 |
+| Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 5 |
-| Held, no other bucket | 3 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 2 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 2 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 2 |
-| Architect / Hermit proposals | 3 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

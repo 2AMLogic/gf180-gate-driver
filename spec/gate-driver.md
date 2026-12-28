@@ -252,7 +252,11 @@ without a testbench."
   conservative ceiling is a deliberately cautious reading, not a confirmed
   PDK number — re-verify directly against the PDK's `.model`/techfile
   source in `google/gf180mcu-pdk` before this becomes load-bearing for a
-  DRC/LVS-clean layout.
+  DRC/LVS-clean layout. **Re-verified 2026-12-21**: decision record
+  [0028](decision-records/0028-hv-device-withstand-ledger.md) (`proposed`)
+  re-ran that check against the installed PDK and found the model decks and
+  techfiles silent; the 6.0 V ceiling is unchanged, and is recorded there
+  as a documentation-derived limit.
 - Half-bridge / high-side configuration, current-mode level shifting (§4
   option 3), and dead-time control (§5) are all deferred to a follow-on spec
   revision, not abandoned.

@@ -12,7 +12,6 @@ import json
 import pathlib
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -28,15 +27,8 @@ PULSE = re.compile(
 WINDOW = re.compile(r"\.meas tran (\w+)_([hl])\d_\w AVG \S+ FROM=(\d+)n TO=(\d+)n")
 
 sys.path.insert(0, str(SIM))
+from gen_requests_testlib import run_output_generator  # noqa: E402
 from harness.schematic_deck import cards, include_target  # noqa: E402
-
-
-def generate(sim: pathlib.Path, out: pathlib.Path) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, "--", str(sim / SCRIPT), str(out)],
-        capture_output=True,
-        text=True,
-    )
 
 
 def load_generator():
@@ -59,7 +51,7 @@ class LockoutHoldRequests(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls._tmp.cleanup)
         cls.out = pathlib.Path(cls._tmp.name) / "out"
-        run = generate(SIM, cls.out)
+        run = run_output_generator(SIM, SCRIPT, cls.out)
         assert run.returncode == 0, run.stderr
         cls.body = (cls.out / BODY).read_text()
         cls.requests = {
@@ -188,7 +180,9 @@ class LockoutHoldRequests(unittest.TestCase):
 
     def test_requests_do_not_depend_on_the_output_directory(self) -> None:
         other = pathlib.Path(self._tmp.name) / "nested" / "elsewhere"
-        self.assertEqual(generate(SIM, other).returncode, 0)
+        self.assertEqual(
+            run_output_generator(SIM, SCRIPT, other).returncode, 0
+        )
         for name in self.requests:
             self.assertEqual(
                 (other / name).read_bytes(), (self.out / name).read_bytes(), name
@@ -202,7 +196,7 @@ class LockoutHoldRequests(unittest.TestCase):
         deck = (SIM / KLT / "body.spice").read_text()
         (sim / KLT / "body.spice").write_text(deck.replace("300n 700n", "200n 700n"))
         out = sim.parent / "out"
-        run = generate(sim, out)
+        run = run_output_generator(sim, SCRIPT, out)
         self.assertEqual(run.returncode, 1)
         self.assertIn("IN pulse", run.stderr)
         self.assertFalse(out.exists())

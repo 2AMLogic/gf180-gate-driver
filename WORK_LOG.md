@@ -11,8 +11,83 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #1437**: chore(loom): resync installed Loom to v0.20.192
+
+### 2026-12-26
+
+- **PR #1435**: test(sim): call _load_harness directly instead of six one-line wrappers
+- **PR #1433**: chore(loom): resync installed Loom to v0.20.187
+- **PR #1430**: refactor: centralize UVLO closure trip measurements
+- **PR #1428**: refactor(sim): derive the 1k UVLO trip requests from the PDK-resistor ones
+- **PR #1426**: sim: record the 1 s collapse-low hold from the batch fleet
+- **PR #1425**: refactor(sim): share the DUT include swap for UVLO derived decks
+- **PR #1423**: sim: share the output-directory CLI launcher across the UVLO request tests
+- **PR #1422**: Reuse case summaries and measurement rows in the logic-rail renderer
+- **PR #1419**: sim: define the seven item-5 drive shards once in klt_drive
+- **PR #1418**: Use one indexed point list for mismatch run counts and dispatch
+- **PR #1417**: Drop the unread values in the logic-rail summarize.py
+- **PR #1413**: Remove unused sequence_of helper from logic-rail summarize.py
+- **PR #1411**: sim: build each UVLO startup deck and request together in main()
+- **PR #1407**: sim: record the 45-point logic-rail grid from the batch fleet
+- **PR #1409**: chore(loom): resync installed Loom to v0.20.186
+- **Issue #1434** (closed): Call _load_harness directly instead of six one-line wrappers in the request-test library
+- **Issue #1408** (closed): Call the shared corner-log writer directly in mismatch campaigns
+- **Issue #1429** (closed): Declare the shared UVLO closure-trip grades once
+- **Issue #1427** (closed): Derive both 1k UVLO trip requests alongside their decks from the PDK-resistor requests
+- **Issue #1424** (closed): Share DUT include substitution for UVLO startup and 1k trip decks
+- **Issue #1421** (closed): Share the output-directory CLI launcher across the two UVLO request tests
+- **Issue #1420** (closed): Reuse case summaries and measurement rows in the logic-rail renderer
+- **Issue #1416** (closed): Share the seven item-5 drive shards with the UVLO override study
+- **Issue #1415** (closed): Use one indexed point list for mismatch run counts and dispatch
+- **Issue #1414** (closed): Drop the unread values in the logic-rail summarize.py
+- **Issue #1412** (closed): Remove the unused sequence_of helper from the logic-rail summarize.py
+- **Issue #1410** (closed): Build each UVLO startup deck and request together in main()
+- **Issue #1213** (closed): Measure what OUT does when the logic rail is absent or collapses while the drive rail is valid
+- **Issue #1184** (closed): Probe the extracted UVLO clamp at the failing 27 °C low-line corner
+- **Issue #1225** (closed): Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
+
+### 2026-12-25
+
+- **PR #1406**: sim: drop the override test that compares a committed file with its own copy
+- **PR #1404**: chore(loom): resync installed Loom to v0.20.184
+- **PR #1252**: feat(sim): measure a gated pre-driver against the dominant UVLO clamp
+- **Issue #1405** (closed): Remove a UVLO override test assertion that compares a committed file with its own copy
+- **PR #1401**: sim: record batch evidence for the remaining UVLO clamp replay legs (#1184)
+- **PR #1400**: sim: drop build-count and write-order checks from the request generator tests
+- **Issue #1380** (closed): Drop build-count and write-order checks from the post-layout request generator tests
+- **PR #1398**: sim: drop the unread trip-ramp-rate constant from the closure-test generator
+- **Issue #1396** (closed): Drop the unread trip-ramp-rate constant from the UVLO closure-test generator
+- **PR #1238**: docs(spec): record HV-device withstand ledger, closing §7's question
+- **Issue #1194** (closed): Record the HV-device withstand ledger and close spec §7's open ceiling question in a decision record
+
+### 2026-12-24
+
+- **PR #1394**: sim: remove four unread names, including the closure test's response-time import
+- **Issue #1392** (closed): Remove four unread names, including an unused response-time import in the UVLO closure-test generator
+- **PR #1390**: docs(spec): define the closure test for the UVLO guaranteed-off window (record 0036, proposed)
+- **Issue #1387** (closed): Define the closure test for the UVLO guaranteed-off window
+- **PR #1384**: chore(loom): resync installed Loom to v0.20.176
+- **PR #1383**: test(sim): record the UVLO clamp replay on the December extraction
+- **PR #1368**: test: shorten filler target names in the git-clean guard suite
+- **Issue #1366** (closed): Build the git-clean guard suite's long target lists from short names
+
+### 2026-12-23
+
+- **PR #1379**: fix(sim): derive the UVLO slow trip ramp from its request edge
+- **PR #1377**: refactor(sim): name each UVLO mirror variant's netlist once
+- **Issue #1378** (closed): Derive the UVLO slow-trip SPICE ramp from its measurement edge
+- **Issue #1376** (closed): Use one netlist filename per mirror variant in UVLO trip and startup decks
+
 ### 2026-12-22
 
+- **PR #1375**: chore(loom): unpin skill-router and methodology-inject hook suites
+- **PR #1373**: feat(sim): read gzip-compressed klt sim sample sets in budget tools
+- **PR #1372**: test(drc): consolidate runner and deck control tests on one harness
+- **Issue #1374** (closed): Return the skill-router and methodology-inject hook suites to Loom's copies
+- **Issue #1371** (closed): Commit new Monte Carlo sample sets as the compressed reports klt sim writes
+- **Issue #1370** (closed): Test the DRC runner and its deck control through one harness
 - **PR #1365**: docs(layout): describe per-unit resistor cards in LVS transform 7
 - **PR #1363**: docs(sim): describe the UVLO trip record's runner in the past tense
 - **PR #1361**: refactor(sim): retire the standalone UVLO trip runner
@@ -917,44 +992,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **Issue #376** (closed): T1 item 5 (corner verification): encode ratified exceptions 0016/0020 in the klt sim requests so item 5 grades the ratified spec
 - **Issue #377** (closed): T1 item 5 (corner verification): express the uvlo and drive_rail rows as graded klt sim evidence (remove the declared gaps)
 - **Issue #378** (closed): T1 item 5 (corner verification): resolve the sf_-40c low-line UVLO lockout (no ratified exception)
-
-### 2026-10-27
-
-- **PR #373**: feat(signoff): cite klt sim corner envelopes for T1 item 5
-- **PR #372**: feat(signoff): cite Monte Carlo mismatch campaigns as klt yield evidence for T1 item 6
-- **Issue #367** (closed): T1 item 5 (Full corner verification): cite klt sim corner envelopes covering every ratified spec/gate-driver.md row
-- **Issue #368** (closed): T1 item 6 (Monte Carlo): express the four local-mismatch campaigns as klt yield reports and cite them
-
-### 2026-10-24
-
-- **PR #345**: refactor(sim): share mismatch record-body sections via harness campaign
-- **Issue #344** (closed): Dedupe mismatch record-body composers into harness/campaign.py
-- **PR #364**: fix(layout): regenerate gate_driver_core DRC-clean under the 34-layer deck
-- **PR #363**: docs: scope the DRC-clean claim and triage 1513 violations under the current deck
-- **PR #361**: fix: count resistor cards in LVS negative-control device total
-- **PR #360**: verify: record live artifact-broker run of the layout signoff writers
-- **PR #357**: refactor: share klt report runner across layout check scripts
-- **PR #356**: refactor: reuse script_helpers.run_ngspice in ronw-mismatch runner
-- **PR #352**: feat(layout): store signoff report bytes in the artifact store, commit manifests
-- **Issue #362** (closed): layout: fix SAB, tap-implant and S/D-implant DRC violations in gate_driver_core (1513 under current deck)
-- **Issue #359** (closed): layout: lvs_negative_control.py asserts transistor-card count but klt reports total device count
-- **Issue #358** (closed): layout: gate_driver_core DRC reports 1513 violations under current klt/deck (committed baseline: clean)
-- **Issue #354** (closed): Dedupe klt report-runner skeleton across layout run_drc/run_erc/run_lvs/run_pex_extract
-- **Issue #353** (closed): Verify layout signoff store writers against a real artifact broker (follow-up to #352)
-- **Issue #349** (closed): Reuse script_helpers.run_ngspice in ronw-mismatch and share the corner-deck wrapper
-- **Issue #348** (closed): Route signoff outputs (LVS/PEX/DRC/ERC reports) through the artifact store
-- **PR #351**: sim: add first manifest-backed smoke-mv-inverter run with verified manifest
-- **PR #347**: refactor(sim): remove unused device_write_record helper
-- **Issue #346** (closed): Remove dead device_write_record helper in sim/harness/report.py
-- **Issue #333** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-- **PR #334**: feat(sim): store new sim evidence in the artifact store, commit manifests only
-
-### 2026-10-23
-
-- **PR #341**: refactor(sim): share first_crossing and range_verdict across experiment scripts
-- **Issue #340** (closed): Consolidate duplicated crossing/interpolation helpers across sim experiment scripts
-- **PR #338**: fix(sim): make inb alias check compare vinb_max_v to raw mq6
-- **Issue #337** (closed): Fix _confirm_inb_alias: docstring promises an alias-equality check, body only checks key presence
-- **PR #339**: refactor(sim): reuse harness parse_dc_tables in run_uvlo_trip
-- **Issue #336** (closed): Remove duplicate _parse_tables in run_uvlo_trip.py: copy of script_helpers.parse_dc_tables
 

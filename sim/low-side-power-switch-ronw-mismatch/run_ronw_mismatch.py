@@ -756,18 +756,19 @@ def main(argv=None) -> int:
     ngspice = run.ngspice
 
     grid = GRID
-    n_samples = args.samples
-    selected = set(range(len(grid)))
-    if args.smoke:
-        n_samples = 3
-        selected = {i for i, (corner, temp) in enumerate(grid) if corner.name == "ss" and temp == 125.0}
+    points = [
+        (index, corner, temp)
+        for index, (corner, temp) in enumerate(grid)
+        if not args.smoke or (corner.name == "ss" and temp == 125.0)
+    ]
+    n_samples = 3 if args.smoke else args.samples
 
-    total = len(selected) * (n_samples + 3)
+    total = len(points) * (n_samples + 3)
     print(f"experiment : {HERE.name}")
     print(f"testbench  : sim/{SOURCE_EXPERIMENT} (reused verbatim)")
     print(f"pdk        : {pdk.variant} @ {pdk.path}")
     print(f"ngspice    : {ngspice}")
-    print(f"points     : {len(selected)} PVT x ({n_samples} draws + 1 baseline + 2 controls) = {total} runs")
+    print(f"points     : {len(points)} PVT x ({n_samples} draws + 1 baseline + 2 controls) = {total} runs")
     print(f"base seed  : {BASE_SEED}  (stride {mc_mod.SEED_STRIDE})")
     print(f"record id  : {run.record}")
     print()
@@ -782,9 +783,7 @@ def main(argv=None) -> int:
 
     wall_start = time.monotonic()
     outcomes: list[PointOutcome] = []
-    for index, (corner, temp) in enumerate(grid):
-        if index not in selected:
-            continue
+    for index, corner, temp in points:
         point = DevicePoint(corner=corner, temp_c=temp)
         outcomes.append(
             campaign.run_device_point_campaign(

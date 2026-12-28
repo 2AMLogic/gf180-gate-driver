@@ -35,59 +35,30 @@ probes the schematic netlist samples, the six drive rows at the shard's tier,
 and the transient command read from ../testbench/tb.json at generate time,
 whose one `analyses` `tran` line (the command the harness runs locally) becomes
 the request's `analysis` (issue #761), so a facet that edits its sweep length
-moves its requests with it. Only what is specific to item 5 lives in this file:
-the seven shard corner selections and the decision records' overrides.
-pex/gen_pex_requests.py and gen_attribution_requests.py import that builder
-directly with this bench's manifest; neither imports this script, so a change
-here cannot break item-7 regeneration (#424). sim/test_gen_requests.py pins
-that every generator still reproduces its committed request bytes.
+moves its requests with it. Nor are the seven shards defined here (issue
+#1416): harness.klt_drive.item5_shard_requests holds their corner selections
+and the decision records' overrides once and hands each request stem a
+freshly built request, so the UVLO override study's drive bench
+(sim/uvlo-override-study/klt/gen_requests.py) runs these same shards and
+cannot drift from them. Only the invocation lives in this file.
+pex/gen_pex_requests.py and gen_attribution_requests.py import that request
+builder directly with this bench's manifest; neither imports this script, so
+a change here cannot break item-7 regeneration (#424). sim/test_gen_requests.py
+pins that every generator still reproduces its committed request bytes.
 """
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
-from harness.klt_drive import manifest, schematic_request  # noqa: E402
+from harness.klt_drive import item5_shard_requests, manifest  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 
 
 def main():
     tb = manifest(HERE)
-    # tied two-rail points: (vlogic, vdrv) low / nominal / high, as the harness ties them
-    lo, mid, hi = ([2.97, 4.5], [3.3, 5.0], [3.63, 5.5])
-
-    def write_shard(tier, shard, processes, temps, points, *, overrides=None):
-        vlogic = [p[0] for p in points]
-        vdrv = [p[1] for p in points]
-        req = schematic_request(
-            tb, processes, temps, vlogic, vdrv, tier, overrides=overrides
-        )
-        write_request(HERE / f"request-{tier}-{shard}.json", req)
-
-    all_temps = [-40.0, 27.0, 125.0]
-    nominal_rails = [lo, mid, hi]
-    stretch_rails = [[3.3, 6.0]]
-    write_shard("nominal", "main", ["tt", "ff", "fs", "sf"], all_temps, nominal_rails)
-    write_shard("nominal", "ss-warm-hot", ["ss"], [27.0, 125.0], nominal_rails)
-    write_shard("nominal", "ss-cold-mid-high", ["ss"], [-40.0], [mid, hi])
-    write_shard(
-        "nominal",
-        "ss-cold-low",
-        ["ss"],
-        [-40.0],
-        [lo],
-        overrides={"ipeak_source_a": {"min": 0.45}},  # DR-0020
-    )
-    write_shard("stretch", "main", ["tt", "ff", "fs"], all_temps, stretch_rails)
-    write_shard("stretch", "slow-cold-mid", ["ss", "sf"], [-40.0, 27.0], stretch_rails)
-    write_shard(
-        "stretch",
-        "hot-slow",
-        ["ss", "sf"],
-        [125.0],
-        stretch_rails,
-        overrides={"ipeak_sink_a": {"min": 0.85}},  # DR-0016
-    )
+    for stem, req in item5_shard_requests(tb):
+        write_request(HERE / f"request-{stem}.json", req)
 
 
 if __name__ == "__main__":

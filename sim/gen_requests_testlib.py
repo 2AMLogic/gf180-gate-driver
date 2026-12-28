@@ -2,10 +2,11 @@
 
 Not a test module, and named so on purpose: no class here defines a
 ``test_*`` method, and ``scripts/run_tests.py`` discovers ``test_*.py``
-alone, so nothing here runs by itself. ``sim/test_gen_requests.py`` and its
-``sim/test_gen_requests_<area>.py`` siblings import what each needs from
-here, and no test module imports another (issue #1266): what two of them
-share lives in this module. Top to bottom:
+alone, so nothing here runs by itself. ``sim/test_gen_requests.py``, its
+``sim/test_gen_requests_<area>.py`` siblings and the lockout-hold and UVLO
+override request tests import what each needs from here, and no test module
+imports another (issue #1266): what two of them share lives in this module.
+Top to bottom:
 
 - the paths and the registry: ``SIM`` and the testbenches' ``klt/`` trees,
   and ``SCRIPT_INPUTS``, every generator relative to ``sim/`` keyed to the
@@ -14,8 +15,9 @@ share lives in this module. Top to bottom:
   from or standing beside it;
 - the tracked-tree readers (``_tracked_*``, ``_written_*``), the request
   comparison (``_parse_request``) and the sandbox staging and launching
-  helpers (``_mirror_*``, ``_run_*``, ``_stage_generator``,
-  ``_install_above_entry_point``, ``_regenerate_under_edit``);
+  helpers (``_mirror_*``, ``_run_*``, ``run_output_generator``,
+  ``_stage_generator``, ``_install_above_entry_point``,
+  ``_regenerate_under_edit``);
 - ``EditedManifestSandbox``, the shared setup of the classes that edit a
   manifest and regenerate;
 - the ``_load_*`` functions, which import a generator or harness module the
@@ -27,7 +29,7 @@ share lives in this module. Top to bottom:
 
 Standard library only, no ``klt``, no PDK and no ngspice, and nothing under
 ``sim/`` is written: every helper that runs a generator does so in a
-temporary mirror of ``sim/``.
+temporary mirror of ``sim/`` or hands it a temporary output directory.
 """
 
 from __future__ import annotations
@@ -113,6 +115,7 @@ SCRIPT_INPUTS = {
         "level-shifter-oxide-safety/testbench/tb.json",
     ),
     "input-transfer-characteristic/klt/gen_requests.py": (),
+    "gate-driver-core-uvlo-closure-test/klt/gen_requests.py": (),
 }
 
 # Every registered generator, relative to sim/: SCRIPT_INPUTS' keys in the
@@ -141,6 +144,13 @@ LMOS_CAMPAIGN_LENGTHS = (6, 8)
 GENERATED_BODIES = {
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
+    ),
+    # The UVLO guaranteed-off closure test (issue #1387) renders its two
+    # staircase decks -- the DUT's and the negative control's -- from one
+    # template, so the rail's 136-point PWL is never typed twice.
+    "gate-driver-core-uvlo-closure-test/klt/gen_requests.py": (
+        "gate-driver-core-uvlo-closure-test/klt/body-closure-staircase.spice",
+        "gate-driver-core-uvlo-closure-test/klt/body-closure-staircase-control.spice",
     ),
     "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py": tuple(
         f"gate-driver-core-drive-with-uvlo/klt/rail-history/body-{name}.spice"
@@ -313,12 +323,6 @@ def _grid_twin(name: str, infix: str) -> str:
     ):
         raise ValueError(f"{name} is not a committed-grid startup request")
     return _startup_prefix(infix) + name.removeprefix(prefix)
-
-
-def _1k_twin(name: str) -> str:
-    """The 1k-flavour twin of a committed startup request's name: the same
-    request over the grid whose decks carry ``STARTUP_1K_INFIX``."""
-    return _grid_twin(name, STARTUP_1K_INFIX)
 
 
 def _twins(name: str, grid: Callable[[str, str], str] = _grid_twin) -> tuple[str, ...]:
@@ -637,6 +641,27 @@ def _run_generator(
     return subprocess.run(
         [sys.executable, str(sim / script_rel)],
         cwd=sim,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def run_output_generator(
+    sim: pathlib.Path, script: pathlib.Path, out: pathlib.Path
+) -> subprocess.CompletedProcess[str]:
+    """Run, into ``out``, a generator that takes an output directory.
+
+    ``script`` is relative to ``sim``, and ``out`` is the generator's own
+    positional argument; the working directory is left the test's own.
+    Neither is ``_run_generator``'s, which runs a script from the staged
+    ``sim/`` with no argument and sets its working directory there.
+
+    The process comes back unchecked; each test keeps its own runs, output
+    directories and assertions.
+    """
+    return subprocess.run(
+        [sys.executable, "--", str(sim / script), str(out)],
         capture_output=True,
         text=True,
         check=False,
@@ -988,40 +1013,8 @@ def _load_harness(name: str):
     return importlib.import_module(f"harness.{name}")
 
 
-def _load_harness_uvlo_limits():
-    return _load_harness("uvlo_limits")
-
-
-def _load_harness_corners():
-    return _load_harness("corners")
-
-
 def _load_uvlo_trip_generator():
     return _load_by_path(UVLO_KLT / "gen_requests.py", "uvlo_trip_gen_for_test")
-
-
-def _load_harness_uvlo_levels():
-    """The module ``UvloMeasurementLevelsHaveOneDefinition`` replaces the
-    levels on before re-loading the entry points."""
-    return _load_harness("uvlo_levels")
-
-
-def _load_harness_uvlo_transient():
-    """Load the shared timing module used by the request builders."""
-    return _load_harness("uvlo_transient")
-
-
-def _load_harness_klt_uvlo():
-    """The generators bind ``trip`` / ``response`` / ``base`` from this
-    object, which
-    ``UvloMeasurementLevelsHaveOneDefinition`` re-loads under its patched
-    levels before the generators that import it."""
-    return _load_harness("klt_uvlo")
-
-
-def _load_harness_klt_drive():
-    """Load the shared drive module used to build expected requests."""
-    return _load_harness("klt_drive")
 
 
 def _load_startup_generator():

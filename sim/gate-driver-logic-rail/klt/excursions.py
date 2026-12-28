@@ -36,6 +36,19 @@ def peak_interval(rows, crossing_spec):
     return start, stop, stop - start
 
 
+def validate_report(request, report):
+    """Check the deck and exact PVT coverage before interpreting measurements."""
+    if Path(report["netlist"]["path"]).name != Path(request["netlist"]).name:
+        raise ValueError("report names a different sequence deck")
+    grid = request["corners"]
+    expected = set(product((p["name"] for p in grid["process"]),
+                           grid["temperature_c"], grid["supply_v"]["vtarget"]))
+    points = [(c["process"], c["temperature_c"], c["supply_v"]["vtarget"])
+              for c in report["corners"]]
+    if len(points) != len(expected) or set(points) != expected:
+        raise ValueError("report does not cover the request's PVT points exactly once")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("request", type=Path)
@@ -43,15 +56,10 @@ def main():
     args = parser.parse_args()
     request = json.loads(args.request.read_text())
     report = json.loads(args.report.read_text())
-    if Path(report["netlist"]["path"]).name != Path(request["netlist"]).name:
-        parser.error("report names a different sequence deck")
-    grid = request["corners"]
-    expected = set(product((p["name"] for p in grid["process"]),
-                           grid["temperature_c"], grid["supply_v"]["vtarget"]))
-    points = [(c["process"], c["temperature_c"], c["supply_v"]["vtarget"])
-              for c in report["corners"]]
-    if len(points) != len(expected) or set(points) != expected:
-        parser.error("report does not cover the request's PVT points exactly once")
+    try:
+        validate_report(request, report)
+    except ValueError as exc:
+        parser.error(str(exc))
     spec = next(m["crossings"] for m in request["measurements"] if m["name"] == "out_crossings")
     ends = [m["name"] for m in request["measurements"] if m["name"].endswith("_end_v")]
     out = csv.writer(sys.stdout)

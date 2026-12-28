@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "status": "error",
+  "request_count": 18,
+  "max_in_flight": 8,
+  "submitted": 11,
+  "refused": 12,
+  "refused_codes": [
+    "batch_launch_credentials"
+  ],
+  "requests": [
+    {
+      "index": 0,
+      "request": "request-drive-committed-nominal-main.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": null,
+      "job_ids": [
+        "klt-sim-6ace099c7170",
+        "klt-sim-19746758bb82",
+        "klt-sim-b0a2f02cd485",
+        "klt-sim-03cbcae83423"
+      ],
+      "report": "run-b/request-drive-committed-nominal-main/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-b0a2f02cd485",
+          "last_state": "done",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-6ace099c7170",
+          "last_state": "done",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-19746758bb82",
+          "last_state": "done",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-03cbcae83423",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "request": "request-drive-committed-nominal-ss-cold-low.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): WARNING: stale image for profile=sim: resolved AMI ami-001472b34c8e75632 (created 2026-12-15T03:28:50.000Z) has PinDigest=e100670f5f37837a7df69b15422b6c8ef5a9852a32fdc17c668011f97677d898, expected bf6161d96c5ce50ea9681de30a3832bc8976b063e8d4e532d8e87985313b8fcc from this checkout's infra/aws (batch-image-pins.env) \u2014 pass --require-current-image to refuse instead\nerror: cannot tell whether klt-sim-1212bce67cde is cancelled: its status.json could not be read (S3 error or access denial) \u2014 refusing the launch and leaving status.json untouched; a later attempt asks again (2am#8954)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-1212bce67cde",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "request": "request-drive-committed-nominal-ss-cold-mid-high.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-85c9ff2de1a4",
+      "job_ids": [
+        "klt-sim-85c9ff2de1a4"
+      ],
+      "report": "run-b/request-drive-committed-nominal-ss-cold-mid-high/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-85c9ff2de1a4",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "request": "request-drive-committed-nominal-ss-warm-hot.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: AWS credential resolution failed during batch-fleet-provision.sh launch (exit 1): EC2 instance metadata (IMDS) request failed or timed out. Check host IMDS availability and consider raising AWS_METADATA_SERVICE_TIMEOUT or AWS_METADATA_SERVICE_NUM_ATTEMPTS.",
+        "code": "batch_launch_credentials"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-28d0cbfff46b",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "request": "request-drive-committed-stretch-hot-slow.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: AWS credential resolution failed during batch-fleet-provision.sh launch (exit 1): EC2 instance metadata (IMDS) request failed or timed out. Check host IMDS availability and consider raising AWS_METADATA_SERVICE_TIMEOUT or AWS_METADATA_SERVICE_NUM_ATTEMPTS.",
+        "code": "batch_launch_credentials"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-515c16ada0f9",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "request": "request-drive-committed-stretch-main.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-172c94d983e0",
+      "job_ids": [
+        "klt-sim-172c94d983e0"
+      ],
+      "report": "run-b/request-drive-committed-stretch-main/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-172c94d983e0",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "request": "request-drive-committed-stretch-slow-cold-mid.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-7b789d303717",
+      "job_ids": [
+        "klt-sim-7b789d303717"
+      ],
+      "report": "run-b/request-drive-committed-stretch-slow-cold-mid/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-7b789d303717",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "request": "request-drive-gated-nominal-main.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": null,
+      "job_ids": [
+        "klt-sim-f9fc158ad5bd",
+        "klt-sim-e2fb60d5bf78",
+        "klt-sim-826479d5edbe",
+        "klt-sim-79994181b98a"
+      ],
+      "report": "run-b/request-drive-gated-nominal-main/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-f9fc158ad5bd",
+          "last_state": "done",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-826479d5edbe",
+          "last_state": "done",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-79994181b98a",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-e2fb60d5bf78",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "request": "request-drive-gated-nominal-ss-cold-low.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": "klt-sim-851258fac23d",
+      "job_ids": [
+        "klt-sim-851258fac23d"
+      ],
+      "report": "run-b/request-drive-gated-nominal-ss-cold-low/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-851258fac23d",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "request": "request-drive-gated-nominal-ss-cold-mid-high.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: AWS credential resolution failed during batch-fleet-provision.sh launch (exit 1): EC2 instance metadata (IMDS) request failed or timed out. Check host IMDS availability and consider raising AWS_METADATA_SERVICE_TIMEOUT or AWS_METADATA_SERVICE_NUM_ATTEMPTS.",
+        "code": "batch_launch_credentials"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-dd66afd7ed28",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "request": "request-drive-gated-nominal-ss-warm-hot.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot tell whether klt-sim-63663d62da0c is cancelled: its status.json could not be read (S3 error or access denial) \u2014 refusing the launch and leaving status.json untouched; a later attempt asks again (2am#8954)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-63663d62da0c",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "request": "request-drive-gated-stretch-hot-slow.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-b4b1cdb2f9e4",
+      "job_ids": [
+        "klt-sim-b4b1cdb2f9e4"
+      ],
+      "report": "run-b/request-drive-gated-stretch-hot-slow/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-b4b1cdb2f9e4",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "request": "request-drive-gated-stretch-main.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot tell whether klt-sim-3d0dfb5a0fc8 is cancelled: its status.json could not be read (S3 error or access denial) \u2014 refusing the launch and leaving status.json untouched; a later attempt asks again (2am#8954)",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-3d0dfb5a0fc8",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "request": "request-drive-gated-stretch-slow-cold-mid.json",
+      "status": "pass",
+      "exit_code": 0,
+      "job_id": "klt-sim-f7ff45c1657c",
+      "job_ids": [
+        "klt-sim-f7ff45c1657c"
+      ],
+      "report": "run-b/request-drive-gated-stretch-slow-cold-mid/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-f7ff45c1657c",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "request": "request-ramp-committed.json",
+      "status": "error",
+      "exit_code": 1,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: no job spec at s3://<bucket>/jobs/klt-sim-9e5e2daf47e5/job.json \u2014 the submitter writes that before launching",
+        "code": null
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-9e5e2daf47e5",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "request": "request-ramp-gated.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": "klt-sim-84f120c62f9f",
+      "job_ids": [
+        "klt-sim-84f120c62f9f"
+      ],
+      "report": "run-b/request-ramp-gated/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-84f120c62f9f",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 16,
+      "request": "request-response-committed.json",
+      "status": "pass_partial",
+      "exit_code": 0,
+      "job_id": null,
+      "job_ids": [
+        "klt-sim-4f729ce0164d",
+        "klt-sim-3a86cbf63f6e"
+      ],
+      "report": "run-b/request-response-committed/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-4f729ce0164d",
+          "last_state": "done",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-3a86cbf63f6e",
+          "last_state": "done",
+          "interrupted_observations": 0
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "request": "request-response-gated.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": null,
+      "job_ids": [
+        "klt-sim-8d78e06f744c",
+        "klt-sim-113f65378dbb"
+      ],
+      "report": "run-b/request-response-gated/report.json",
+      "error": null,
+      "shards": [
+        {
+          "job_id": "klt-sim-113f65378dbb",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-8d78e06f744c",
+          "last_state": "failed",
+          "interrupted_observations": 0
+        }
+      ]
+    }
+  ]
+}

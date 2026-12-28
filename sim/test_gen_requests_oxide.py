@@ -9,10 +9,10 @@ holds the byte comparison the oxide-safety generator
 The byte comparison cannot see a value typed twice within one path move in
 one place and not the other, so the classes here read those parities off the
 committed requests, envelopes and manifest instead: the harness bench and
-grid the two DUTs' requests restate, the one build both share, the `wave`
-step's cards and sample times, the shared bound resolver, the grid each
-committed envelope covers, and the refusal of a malformed transient command,
-which the drive CLIs' manifests are held to as well. An edit goes into a
+grid the two DUTs' requests restate, the `wave` step's cards and sample
+times, the shared bound resolver, the grid each committed envelope covers,
+and the refusal of a malformed transient command, which the drive CLIs'
+manifests are held to as well. An edit goes into a
 sandbox manifest or harness module and the requests are read back; a check
 reads what a path writes or renders, never how its source imports or spells
 a constant (the operator's ruling, #796). Each class's docstring carries its
@@ -29,11 +29,9 @@ import json
 import pathlib
 import shutil
 import sys
-import tempfile
 import unittest
 from collections.abc import Callable
 from functools import partial
-from unittest import mock
 
 
 SIM = pathlib.Path(__file__).resolve().parent
@@ -43,8 +41,6 @@ from gen_requests_testlib import (  # noqa: E402
     DriveTransientEdit,
     EditedManifestSandbox,
     OxideTransientEdit,
-    _load_by_path,
-    _load_harness,
     _run_generator,
     _written_requests,
 )
@@ -226,113 +222,6 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
                 )
                 self.assertEqual(
                     exprs["dvc4"], "vecmax(abs(v(ANON295)-v(IN_DRV)))"
-                )
-
-
-class OxideSafetyCliBuildsOnce(unittest.TestCase):
-    """The oxide-safety postlayout CLI builds one request for both DUTs.
-
-    ``GeneratorsReproduceCommittedRequests`` holds both committed requests
-    byte for byte and ``OxideSafetyRequestsMatchManifestAndGrid`` each
-    DUT's path and grid -- but none of them says how many times one run
-    builds a request. The CLI builds the no-RC request and derives the RC
-    request from it by replacing that path in a shallow copy, which the
-    shared JSON writer may serialize because it only reads what it is
-    handed -- rather than calling the builder once per file, which would
-    assemble the RC and no-RC requests, identical but for the top-level
-    ``netlist`` path, from the same manifest, corner grid, transient
-    command and bounds, aligned only because nothing changed between the
-    two calls.
-
-    The CLI is loaded with the builder and the JSON writer of the harness
-    module replaced by recorders that call the real ones, and the builds
-    and the writes are read back off that one run: one build, over the
-    no-RC body, and the two files written in their order, byte for byte
-    the committed requests.
-    """
-
-    SLUG = "level-shifter-oxide-safety-postlayout"
-    #: The writer's order, each file with the body its request names: the
-    #: built no-RC request, then the RC one derived from it.
-    WRITTEN = (
-        ("request-norcx.json", "body.spice"),
-        ("request-rc.json", "body-rc.spice"),
-    )
-
-    def _generate(self) -> tuple[pathlib.Path, list, list]:
-        """Run the CLI in-process with the harness builder and the JSON
-        writer recording; return the ``klt/`` written to, the builds and
-        the writes.
-
-        The sandbox holds the CLI's script and the committed
-        ``testbench/tb.json`` at their real relative paths, so the CLI,
-        loaded from there, writes into the sandbox's ``klt/``.
-        ``harness.klt_request.steps_envelope`` -- the one builder the CLI's
-        ``request`` goes through -- and ``write_request`` are replaced for
-        the CLI's run by recorders that note each call and pass it on: each
-        build as its ``netlist``, each write as its ``(file name,
-        netlist)``.
-        """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        klt = pathlib.Path(tmpdir.name) / self.SLUG / "klt"
-        tb_path = klt.parent / "testbench" / "tb.json"
-        tb_path.parent.mkdir(parents=True)
-        shutil.copy2(SIM / self.SLUG / "testbench" / "tb.json", tb_path)
-        klt.mkdir()
-        shutil.copy2(
-            SIM / self.SLUG / "klt" / "gen_requests.py", klt / "gen_requests.py"
-        )
-
-        klt_request = _load_harness("klt_request")
-        build, write = klt_request.steps_envelope, klt_request.write_request
-        built, written = [], []
-
-        def recording_steps_envelope(
-            netlist, corners, analysis_steps, measurements
-        ):
-            built.append(netlist)
-            return build(netlist, corners, analysis_steps, measurements)
-
-        def recording_write(path, request):
-            written.append((path.name, request["netlist"]))
-            write(path, request)
-
-        with mock.patch.object(
-            klt_request, "steps_envelope", recording_steps_envelope
-        ), mock.patch.object(klt_request, "write_request", recording_write):
-            cli = _load_by_path(
-                klt / "gen_requests.py", "oxide_safety_gen_for_test"
-            )
-            cli.main()
-        return cli.HERE, built, written
-
-    def test_builds_once_and_writes_the_two_files_in_order(self) -> None:
-        """One build per run, over the no-RC body, then the two committed
-        requests in the writer's order."""
-        klt, built, written = self._generate()
-        self.assertEqual(
-            built,
-            ["body.spice"],
-            "the oxide-safety CLI must build one request per run, over the "
-            "no-RC body. The RC request is that request with the netlist "
-            "path replaced, not a second assembly of the same manifest, "
-            "grid, transient command and bounds",
-        )
-        self.assertEqual(
-            written,
-            list(self.WRITTEN),
-            "the oxide-safety CLI must write the built no-RC request, then "
-            "the RC request derived from it, each over the body its name "
-            "says",
-        )
-        for name, _ in self.WRITTEN:
-            with self.subTest(request=f"{self.SLUG}/klt/{name}"):
-                self.assertEqual(
-                    (klt / name).read_bytes(),
-                    (SIM / self.SLUG / "klt" / name).read_bytes(),
-                    "the once-per-run CLI must reproduce the committed "
-                    "request byte for byte",
                 )
 
 

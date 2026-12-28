@@ -1,0 +1,214 @@
+{
+  "netlist": "body-closure-trip.spice",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          "typical",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "res_ff",
+          "bjt_ff",
+          "diode_ff",
+          "moscap_ff",
+          "mimcap_ff"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "res_ss",
+          "bjt_ss",
+          "diode_ss",
+          "moscap_ss",
+          "mimcap_ss"
+        ]
+      },
+      {
+        "name": "fs",
+        "sections": [
+          "fs",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "res_typical",
+          "bjt_typical",
+          "diode_typical",
+          "moscap_typical",
+          "mimcap_typical"
+        ]
+      }
+    ],
+    "temperature_c": [
+      -40.0,
+      27.0,
+      125.0
+    ],
+    "params": {
+      "v_start": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "v_hold": [
+        3.3,
+        3.3,
+        3.3
+      ],
+      "v_logic": [
+        2.97,
+        3.3,
+        3.63
+      ]
+    }
+  },
+  "batch": {
+    "runner_version_check": "warn",
+    "capacity_wait_s": 1800
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "10n 60u"
+  },
+  "measurements": [
+    {
+      "name": "vlogic_at_hold_v",
+      "unit": "V",
+      "spice": ".meas tran vlogic_at_hold_v FIND v(VDD_LOGIC) AT=59u"
+    },
+    {
+      "name": "vin_at_hold_v",
+      "unit": "V",
+      "spice": ".meas tran vin_at_hold_v FIND v(IN) AT=59u"
+    },
+    {
+      "name": "vdrv_start_v",
+      "unit": "V",
+      "spice": ".meas tran vdrv_start_v FIND v(VDD_DRV) AT=19u"
+    },
+    {
+      "name": "lockout_start_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_start_v FIND v(x3.lockout) AT=19u",
+      "limits": {
+        "min": 1.5
+      }
+    },
+    {
+      "name": "out_start_v",
+      "unit": "V",
+      "spice": ".meas tran out_start_v FIND v(OUT) AT=19u",
+      "limits": {
+        "max": 0.5
+      }
+    },
+    {
+      "name": "ipd_start_a",
+      "unit": "A",
+      "spice": ".meas tran ipd_start_a FIND @m.x3.xmpd.m0[id] AT=19u",
+      "limits": {
+        "min": 4.5e-05
+      }
+    },
+    {
+      "name": "crossing_v",
+      "unit": "V",
+      "spec_row": "uvlo",
+      "spice": ".meas tran crossing_v FIND v(VDD_DRV) WHEN v(x3.lockout)=1.5 FALL=1",
+      "limits": {
+        "min": 3.3
+      },
+      "on_unreached": "null"
+    },
+    {
+      "name": "lockout_start_pp",
+      "unit": "V",
+      "spice": ".meas tran lockout_start_pp PP v(x3.lockout) FROM=10u TO=19u",
+      "limits": {
+        "max": 0.001
+      }
+    },
+    {
+      "name": "out_start_pp",
+      "unit": "V",
+      "spice": ".meas tran out_start_pp PP v(OUT) FROM=10u TO=19u",
+      "limits": {
+        "max": 0.001
+      }
+    },
+    {
+      "name": "ipd_hold_min_a",
+      "unit": "A",
+      "spec_row": "uvlo",
+      "spice": ".meas tran ipd_hold_min_a MIN @m.x3.xmpd.m0[id] FROM=30u TO=59u",
+      "limits": {
+        "min": 4.5e-05
+      }
+    },
+    {
+      "name": "out_hold_max_v",
+      "unit": "V",
+      "spec_row": "uvlo",
+      "spice": ".meas tran out_hold_max_v MAX v(OUT) FROM=30u TO=59u",
+      "limits": {
+        "max": 0.5
+      }
+    },
+    {
+      "name": "lockout_hold_min_v",
+      "unit": "V",
+      "spec_row": "uvlo",
+      "spice": ".meas tran lockout_hold_min_v MIN v(x3.lockout) FROM=30u TO=59u",
+      "limits": {
+        "min": 1.5
+      }
+    },
+    {
+      "name": "vdrv_hold_v",
+      "unit": "V",
+      "spice": ".meas tran vdrv_hold_v FIND v(VDD_DRV) AT=59u"
+    },
+    {
+      "name": "lockout_hold_v",
+      "unit": "V",
+      "spice": ".meas tran lockout_hold_v FIND v(x3.lockout) AT=59u"
+    },
+    {
+      "name": "out_hold_v",
+      "unit": "V",
+      "spice": ".meas tran out_hold_v FIND v(OUT) AT=59u"
+    }
+  ],
+  "options": {
+    "timeout_s": 3000,
+    "keep_artifacts": false,
+    "ngspice_init": [
+      "set measureprec=10",
+      "set numdgt=10"
+    ]
+  }
+}
