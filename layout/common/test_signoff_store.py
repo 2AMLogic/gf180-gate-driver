@@ -123,11 +123,21 @@ class SignoffStore(unittest.TestCase):
             ss.preflight_or_exit(self.root)
         self.assertEqual(cm.exception.code, ss.EXIT_NOT_STORED)
 
-    def test_new_record_id_skips_claimed_manifest_and_stage(self):
+    def test_new_record_id_returns_first_second_nothing_claims(self):
         import datetime as dt
-        when = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
-        rid = ss.new_record_id(self.root, self.bench, self.root / "r", when, "abc1234")
-        self.assertEqual(rid, "20260101-000001-abc1234")  # 000000 has a stage dir
+        when = dt.datetime(2025, 12, 31, 23, 59, 59, tzinfo=dt.timezone.utc)
+        reports_dir = self.root / "r"
+        reports_dir.mkdir()
+        # One claim of each kind on consecutive seconds, across a date rollover.
+        (reports_dir / "20251231-235959-abc1234.drc-request.json").touch()
+        # (setUp's stage dir also claims 000000, so use a bench of its own.)
+        bench = "layout-drc-blk"
+        manifest = ss.es.manifest_path(self.root, bench, "20260101-000000-abc1234")
+        ss.stage_dir(self.root, bench, "20260101-000001-abc1234")
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.touch()
+        rid = ss.new_record_id(self.root, bench, reports_dir, when, "abc1234")
+        self.assertEqual(rid, "20260101-000002-abc1234")
 
 
 if __name__ == "__main__":

@@ -57,18 +57,20 @@ def stage_dir(repo_root: Path, bench: str, rid: str) -> Path:
 
 def new_record_id(repo_root: Path, bench: str, reports_dir: Path,
                   when: _dt.datetime | None = None, sha: str | None = None) -> str:
-    """First record id that neither ``reports_dir`` nor the manifests claim.
+    """First record id that no report, manifest or stage dir claims.
 
-    ``report_id.record_id`` only sees files in ``reports_dir``; a run whose
-    outputs are all stored leaves nothing there, so a same-second rerun would
-    collide on the manifest instead.
+    The report probe is over ``<record-id>.*`` rather than one hardcoded
+    suffix, so it holds however many file extensions a caller writes. A run
+    whose outputs are all stored leaves nothing in ``reports_dir``, hence the
+    manifest and stage checks.
     """
     when = when or _dt.datetime.now(_dt.timezone.utc)
     sha = sha or report_id.short_sha(repo_root)
     while True:
-        rid = report_id.record_id(reports_dir, when, sha)
-        if not (es.manifest_path(repo_root, bench, rid).exists()
-                or (repo_root / STAGE_ROOT / bench / rid).exists()):
+        rid = report_id.format_record_id(when, sha)
+        if (next(reports_dir.glob(f"{rid}.*"), None) is None
+                and not es.manifest_path(repo_root, bench, rid).exists()
+                and not (repo_root / STAGE_ROOT / bench / rid).exists()):
             return rid
         when += _dt.timedelta(seconds=1)
 
