@@ -116,6 +116,7 @@ class SignoffStore(unittest.TestCase):
 
     def test_preflight_without_broker_exits(self):
         import os
+        self.assertIs(ss.preflight_or_exit, ss.es.preflight_or_exit)
         old = os.environ.pop(ss.es.ENV_BROKER, None)
         self.addCleanup(lambda: old is None or os.environ.__setitem__(ss.es.ENV_BROKER, old))
         with self.assertRaises(SystemExit) as cm:
