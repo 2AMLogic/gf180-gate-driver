@@ -11,6 +11,20 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #1259**: docs(spec): draft record for the unmet UVLO guaranteed-off window
+- **PR #1447**: signoff: adopt per-file records for the item-10 attestation; grader pin 8dd067e1
+- **PR #1443**: chore(loom): resync installed Loom to v0.20.196
+- **PR #1445**: Use the shared netlist_closure.sha256_file in the layout provenance checker
+- **PR #1442**: refactor(sim): remove the uncalled jobs() from rail-history tables.py
+- **PR #1440**: refactor(layout): re-export the shared evidence preflight from signoff_store
+- **Issue #1257** (closed): Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
+- **Issue #1446** (closed): Adopt mergeable per-file records for the item-10 signoff attestation
+- **Issue #1444** (closed): Use the shared netlist_closure.sha256_file in the layout provenance checker
+- **Issue #1441** (closed): Remove the uncalled jobs() function from the rail-history tables.py
+- **Issue #1439** (closed): Re-export the shared evidence preflight from signoff_store and drop its unused default
+
 ### 2026-12-27
 
 - **PR #1437**: chore(loom): resync installed Loom to v0.20.192
@@ -982,14 +996,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **Issue #369** (closed): T1 item 7 (Post-layout verification): klt pex report on the current gate_driver_core GDS
 - **PR #393**: feat: grade Ron*W per-PVT bound with klt yield, closing item 6 gap
 - **Issue #379** (closed): T1 item 6 (Monte Carlo): draft the Ron·W statistical-row decision for ratification and clear the ronw_nfet_06v0 gap
-
-### 2026-10-28
-
-- **PR #384**: feat(sim): shard item-5 requests to encode ratified DR-0016/0020 corner bounds
-- **PR #383**: feat(signoff): grade uvlo and drive_rail rows of T1 item 5 as klt sim evidence
-- **PR #381**: spec: draft record 0021 bounding low-line UVLO lockout timing rows
-- **PR #380**: docs: draft Ron·W statistical-row decision 0021 and fix item 5-7 doc drift
-- **Issue #376** (closed): T1 item 5 (corner verification): encode ratified exceptions 0016/0020 in the klt sim requests so item 5 grades the ratified spec
-- **Issue #377** (closed): T1 item 5 (corner verification): express the uvlo and drive_rail rows as graded klt sim evidence (remove the declared gaps)
-- **Issue #378** (closed): T1 item 5 (corner verification): resolve the sf_-40c low-line UVLO lockout (no ratified exception)
 
