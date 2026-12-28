@@ -2534,3 +2534,70 @@ reproduction table the `sim/README.md`, `sim/harness/README.md` and
 netlist counts (31 thick-oxide and four thin-oxide MOS instances), and hashes
 to `65ef9c78...`. The reproduction table pins that hash. Item 10 is re-attested
 over the combined inventory with CI's pinned klt (`33df0b12`).
+
+## Re-audit for issue #1446 (2026-12-28)
+
+The item-10 envelope moves to klayout-tools' per-file records format
+(klayout-tools #5945; `--migrate-records`, #5947, PR #11628, commit
+`8dd067e1`). Nothing in this re-audit relaxes an audit finding; every
+finding above still holds. Changes:
+
+- **The envelope is a judgment envelope plus a records file.**
+  `repo-hygiene.generic.json` is now `"kind": "generic-records"`
+  (`record_format: 2`): it keeps the three audit commands' results, each
+  under an `id`, and the `covered` list, and no longer carries the ten
+  per-file hashes, the combined digest or the counts. Those hashes are in
+  `verification/signoff/repo-hygiene.generic.records`, one JSON line per
+  covered file, sorted by path, with an owner line naming the attest
+  inventory. The migration (`klt signoff --migrate-records --manifest
+  verification/signoff/manifest.json`) converted item 10 only: 10 pins and
+  3 command judgments carried, the other 26 citations skipped as not
+  attestations, none refused, and `manifest.json` byte-unchanged, because
+  the manifest pin was already the attest inventory's hash and still is.
+  Before the re-attest, each records line was compared with the classic
+  envelope at this branch's base: the same ten paths, the same digest per
+  path, the same `attest: "yaml"` / `select: "jobs.signoff"` rule on the
+  `ci.yml` line (its informational raw-bytes digest is the one thing not
+  carried, since the records format does not commit it), and the three
+  commands with identical argv, cwd and exit status.
+- **Why.** Every re-attestation used to rewrite the one envelope that held
+  all ten hashes, so two PRs that each renewed a different file conflicted
+  on it. A records line is renewed alone, and git merges the file line by
+  line. Two limits stay: two PRs that renew the *same* line still conflict
+  (that conflict is the gate working), and the envelope still records
+  `provenance.klt_version`, so attest with the CI-pinned build.
+- **The grader pin moved, `33df0b12` to `8dd067e1`** (this file's own
+  signoff job changed, which is a gate change and why the re-attest below
+  was required): a grader that predates the format renders
+  `generic-records` as `unmet` / `unrecognized_envelope`, so the pin had to
+  move before the format was adopted. See `verification/signoff/README.md`,
+  "Grader pin move, 33df0b12 to 8dd067e1". CI's `--no-deps` install list is
+  unchanged: at the new pin the CLI entry still eagerly imports exactly
+  `jsonschema`, `pyyaml` and `klayout`, checked by installing the pinned
+  commit with `--no-deps` plus those three and running the full grading
+  path.
+- **The gate is unchanged.** The grader re-hashes every records line
+  through the same rule the classic pins used (raw bytes; the canonical
+  YAML parse for the `ci.yml` line) and lists each member as `verified` or
+  stale in the item-10 citation; the git index must track the records file,
+  as it must every bound artifact. On this tree, before the re-attest, the
+  `ci.yml` pin edit alone rendered item 10 `unmet` / `stale_evidence`;
+  after it, `met` again with all ten members `verified`. The comment-only,
+  key-reorder and unrelated-job controls, the un-refreshed raw-byte entry,
+  the records-specific refusals and a scratch-repo migration are in
+  `verification/signoff/test_check_tier_report.py` (klt-gated, run in CI's
+  signoff job against the pinned build).
+- **`check_tier_report.py`** learned the `generic-records` kind: pass 1
+  anchors the envelope to the attest inventory through its declared
+  `provenance.input.path` exactly as before (the manifest pin is that
+  inventory's hash) and requires the `records` reference to name an existing
+  in-repo file; it does not re-hash the records lines, which the fresh
+  render re-hashes, as it did the classic pins.
+
+What was actually run for this re-audit: the three declared checks (all
+passing, PDK-free, re-run by the re-attestation itself); the migration and
+the pin-move render comparison recorded in the signoff README; and
+`check_tier_report.py` with its test module, against the pinned build. The
+rows in the tables above are unchanged: this branch edits none of the nine
+raw-byte members, and the `ci.yml` row carries no raw pin. No simulation,
+netlisting or layout flow was run for this re-audit.
