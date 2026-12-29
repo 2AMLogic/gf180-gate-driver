@@ -41,6 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 
 from harness import evidence_store as es  # noqa: E402
+from harness.record_id import format_record_id  # noqa: E402
 
 import report_id  # noqa: E402
 
@@ -67,7 +68,7 @@ def new_record_id(repo_root: Path, bench: str, reports_dir: Path,
     when = when or _dt.datetime.now(_dt.timezone.utc)
     sha = sha or report_id.short_sha(repo_root)
     while True:
-        rid = report_id.format_record_id(when, sha)
+        rid = format_record_id(short_sha=sha, when=when)
         if (next(reports_dir.glob(f"{rid}.*"), None) is None
                 and not es.manifest_path(repo_root, bench, rid).exists()
                 and not (repo_root / STAGE_ROOT / bench / rid).exists()):
