@@ -98,7 +98,7 @@ CAMPAIGNS: dict[str, dict] = {
             f"the {GATE_CEILING_V:.1f} V gate ceiling)"
         ),
         "measurement": "taper_max_v",
-        "columns": [f"n{i}_max_v" for i in range(1, 6)],
+        "columns": list(script_helpers.TAPER_MEASUREMENTS),
         "unit": "V",
         "max": GATE_CEILING_V + EXCEPTION2_BOUND_V,
     },

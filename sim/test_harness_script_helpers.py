@@ -268,6 +268,7 @@ class TestRatifiedSpecValues(unittest.TestCase):
         self.assertEqual(script_helpers.EXCEPTION1_BOUND_V, 0.040)
         self.assertEqual(script_helpers.EXCEPTION2_BOUND_V, 0.175)
         self.assertEqual(script_helpers.EXCEPTION3_BOUND_V, 0.010)
+        self.assertEqual(script_helpers.TAPER_NODES, ("n1", "n2", "n3", "n4", "n5"))
         self.assertEqual(
             script_helpers.TAPER_MEASUREMENTS,
             ("n1_max_v", "n2_max_v", "n3_max_v", "n4_max_v", "n5_max_v"),
@@ -313,6 +314,10 @@ class TestRatifiedSpecValues(unittest.TestCase):
                 self.assertIs(
                     getattr(mc_to_yield, name), getattr(script_helpers, name)
                 )
+        self.assertEqual(
+            mc_to_yield.CAMPAIGNS["output-stage-taper-mismatch"]["columns"],
+            list(script_helpers.TAPER_MEASUREMENTS),
+        )
 
 
 class TestRunNgspice(_TempDirCase):

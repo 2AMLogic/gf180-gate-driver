@@ -78,6 +78,7 @@ from harness.script_helpers import (  # noqa: E402
     EXCEPTION3_BOUND_V,
     GATE_CEILING_V,
     TAPER_MEASUREMENTS,
+    TAPER_NODES,
 )
 from harness.testbench import effective_limits  # noqa: E402
 
@@ -90,10 +91,6 @@ OXIDE_MANIFEST = Path("level-shifter-oxide-safety/testbench/tb.json")
 
 #: The package bracket: (LPKG henries, RPKG ohms) per pin, one row each.
 PACKAGE_ROWS = ((0.0, 0.0), (1e-9, 0.05), (2e-9, 0.10), (5e-9, 0.25))
-
-#: The output-stage taper nodes of decision record 0005 / 0013, as the
-#: schematic DUT names them under x2.
-TAPER_NODES = ("n1", "n2", "n3", "n4", "n5")
 
 #: An excursion beyond a rail that is counted in the durations: 50 mV, the
 #: inherited sanity band of the ideal-rail benches, well above the solver's

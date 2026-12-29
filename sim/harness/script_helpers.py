@@ -62,10 +62,14 @@ EXCEPTION2_BOUND_V = 0.175
 #: need its own decision record (CLAUDE.md).
 EXCEPTION3_BOUND_V = 0.010
 
-#: The five output-stage taper nodes Exception 2 is scoped to -- the claim
-#: measurements of `output-stage-taper-mismatch`, and secondary context that
+#: The five output-stage taper nodes Exception 2 is scoped to (decision
+#: records 0005 / 0013), as the schematic DUT names them.
+TAPER_NODES = ("n1", "n2", "n3", "n4", "n5")
+
+#: Their peak measurements, in `TAPER_NODES` order -- the claim measurements of
+#: `output-stage-taper-mismatch`, and secondary context that
 #: `gate-driver-indrv-mismatch`'s reused testbench already carries.
-TAPER_MEASUREMENTS = ("n1_max_v", "n2_max_v", "n3_max_v", "n4_max_v", "n5_max_v")
+TAPER_MEASUREMENTS = tuple(f"{node}_max_v" for node in TAPER_NODES)
 
 
 def fixed(value, digits: int = 4) -> str:
