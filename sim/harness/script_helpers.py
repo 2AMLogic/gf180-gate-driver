@@ -370,10 +370,3 @@ def claim_progress_detail(result, measurement: str) -> str:
     or the point's message when it produced none."""
     value = result.measurements.get(measurement)
     return campaign.sigfig(value, 10) if value is not None else result.message
-
-
-def delta_vs_reference(value: float | None, reference: float | None) -> float | None:
-    """Control minus reference; `None` when either is missing."""
-    if reference is None or value is None:
-        return None
-    return value - reference

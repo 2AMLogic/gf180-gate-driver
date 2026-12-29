@@ -447,12 +447,9 @@ half -- the ratified run shape and the evidence artefacts it produces -- is
 ```python
 from harness import campaign
 
-class PointOutcome(campaign.PointOutcome):     # add only what is yours
-    def reference_delta(self, name): ...
-
 outcome = campaign.run_point_campaign(
     tb, pdk, point, index, n_samples, workdir, jobs, progress,
-    base_seed=BASE_SEED, outcome_cls=PointOutcome,
+    base_seed=BASE_SEED,
 )
 campaign.write_sample_csv(corners_dir, record, outcome, list(tb.measure))
 campaign.write_log(
@@ -474,7 +471,8 @@ campaign.write_log(
 - `PointOutcome` carries one point's baseline/controls/draws and the
   accessors a record's tables need (`ok`, `values`, `control_value`, `worst`,
   `controls_agree`, `control_matches_baseline`). Subclass it for the
-  claim-specific reductions; pass the subclass as `outcome_cls`.
+  claim-specific reductions; pass the subclass as `outcome_cls` (the default
+  is `campaign.PointOutcome` itself).
 - `write_sample_csv` / `write_log` / `baseline_log_header` / `log_header`
   write the committed artefacts, and `sigfig` / `mv` / `point_sigma_summary`
   format the record tables. These emit **append-only evidence**, so their

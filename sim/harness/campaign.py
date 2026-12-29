@@ -79,9 +79,8 @@ class PointOutcome:
     """Everything a record needs about one PVT point's sample set.
 
     Campaign scripts subclass this to add their own claim-specific
-    accessors (a `reference_delta` against their own reference record, a
-    "worst node of a set" reduction, ...); everything common to every
-    campaign's tables is here.
+    accessors (a "worst node of a set" reduction, ...); everything common to
+    every campaign's tables is here.
     """
 
     def __init__(self, point, baseline, controls, samples):
@@ -682,7 +681,7 @@ def run_mismatch_main(
     source_experiment: str,
     default_samples: int,
     base_seed: int,
-    outcome_cls: type[PointOutcome],
+    outcome_cls: type[PointOutcome] = PointOutcome,
     build_points: Callable[[], Sequence[PvtPoint]],
     build_record_body: Callable[..., tuple[str, str]],
     smoke_corner_id: str,
@@ -1033,13 +1032,14 @@ def control_table_rows(
 ) -> tuple[list[str], bool, float | None, int]:
     """Rows of the deterministic-negative-control table.
 
-    `probe(outcome)` returns `(node, value, delta)`: the node name (or `None`
-    for a single-node claim, which drops that column), the control value and
-    its delta against the reference record. `value_fmt(value)` renders the
-    control cell (default `sigfig(value, 10)`) and `delta_fmt` is the format spec
-    applied to the delta once scaled to micro-units -- a campaign whose unit
-    needs different precision passes its own rather than keeping a private
-    copy of this loop.
+    `probe(outcome)` returns `(node, value, reference)`: the node name (or
+    `None` for a single-node claim, which drops that column), the control value
+    and the reference record's number for it. The delta column is
+    `value - reference`; a point missing either one renders `n/a` and is not
+    counted as compared. `value_fmt(value)` renders the control cell (default
+    `sigfig(value, 10)`) and `delta_fmt` is the format spec applied to the delta
+    once scaled to micro-units -- a campaign whose unit needs different
+    precision passes its own rather than keeping a private copy of this loop.
 
     Returns `(rows, control_ok, worst_ref_delta, compared)`.
     `worst_ref_delta` is `None` -- never `0.0` -- when **no** point had a
@@ -1056,7 +1056,8 @@ def control_table_rows(
     worst_ref_delta: float | None = None
     compared = 0
     for outcome in outcomes:
-        node, value, delta = probe(outcome)
+        node, value, reference = probe(outcome)
+        delta = None if value is None or reference is None else value - reference
         agree = outcome.controls_agree
         matches_baseline = outcome.control_matches_baseline
         control_ok = control_ok and agree and matches_baseline

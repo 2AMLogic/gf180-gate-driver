@@ -138,22 +138,6 @@ def _confirm_inb_alias(result: harness_runner.PointResult) -> bool:
 
 
 # --------------------------------------------------------------------------
-# Campaign
-# --------------------------------------------------------------------------
-
-
-class PointOutcome(campaign.PointOutcome):
-    """This campaign's `PointOutcome`: the shared accessors plus a comparison
-    against `REFERENCE_RECORD`'s own committed raw `mq6` value."""
-
-    def reference_delta(self) -> float | None:
-        """Control minus the reference record's own raw `mq6` at this corner."""
-        return script_helpers.delta_vs_reference(
-            self.control_value(CLAIM_MEASUREMENT), reference_mq6(self.corner_id)
-        )
-
-
-# --------------------------------------------------------------------------
 # Record
 # --------------------------------------------------------------------------
 
@@ -244,7 +228,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     add("  |---|---|---|---|---|")
     rows, control_ok, worst_ref_delta, ref_compared = campaign.control_table_rows(
         outcomes,
-        lambda o: (None, o.control_value(CLAIM_MEASUREMENT), o.reference_delta()),
+        lambda o: (None, o.control_value(CLAIM_MEASUREMENT), reference_mq6(o.corner_id)),
     )
     lines.extend(rows)
     # A `--smoke` run legitimately visits a corner the reference never did; a
@@ -405,7 +389,6 @@ def main(argv=None) -> int:
         source_experiment=SOURCE_EXPERIMENT,
         default_samples=DEFAULT_SAMPLES,
         base_seed=BASE_SEED,
-        outcome_cls=PointOutcome,
         build_points=build_points,
         build_record_body=build_record_body,
         smoke_corner_id="ss_125c_vlogic3p63v-vdrv5p50v",
