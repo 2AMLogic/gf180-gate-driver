@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Shared evidence-id helpers for the ``layout/`` run scripts.
+"""Git sha lookup for the ``layout/`` evidence ids.
 
 Every ``layout/`` signoff entry point mints its own append-only
 ``<record-id>``, per the convention ``sim/README.md`` documents for ``sim/``
-evidence: ``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``, advancing by one second on a
-collision rather than ever overwriting an existing record. This module holds
-the format and the git sha lookup; the search for a free id is
-``signoff_store.new_record_id``, which knows every place that can claim one.
+evidence. The format is ``sim/harness/record_id.py``, shared with ``sim/``;
+the search for a free id is ``signoff_store.new_record_id``, which knows every
+place that can claim one. This module holds only the git sha lookup.
 Originally ported from ``2AMLogic/gf180-bandgap``'s
 ``layout/common/report_id.py`` (CLAUDE.md: "Harness bootstrap: copy the
 sim-harness pattern from 2AMLogic/gf180-bandgap rather than reinventing it"),
@@ -25,7 +24,6 @@ Usage from a ``run_*.py`` entry point::
 
 from __future__ import annotations
 
-import datetime as _dt
 import subprocess
 from pathlib import Path
 
@@ -41,8 +39,3 @@ def short_sha(repo_root: Path) -> str:
     """The current commit's short (7-char) sha, or ``"unknown"`` if git fails."""
     commit = _git(repo_root, "rev-parse", "HEAD")
     return commit[:7] if commit else "unknown"
-
-
-def format_record_id(when: _dt.datetime, short_sha: str) -> str:
-    """``<date>-<time>-<sha>``; says nothing about whether the id is free."""
-    return f"{when.strftime('%Y%m%d-%H%M%S')}-{short_sha}"

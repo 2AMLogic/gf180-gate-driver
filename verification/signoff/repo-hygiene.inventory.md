@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
 | `sim/harness/README.md` | `sha256:ae2872198840bdc6eee8f8efbd6138ef42f5a4464714c3a499ae20b54d480249` |
-| `layout/README.md` | `sha256:41556ddae06be401ba3cefda9c0b3bd7ae1a483395fd27b86810fa3a0992dfd6` |
+| `layout/README.md` | `sha256:33db4108d24588f62c1ef9a702d2664f3edebd816b801fbb874aedc5cbe58b61` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2665,3 +2665,26 @@ the #1205 DUTs used for the drive-with-UVLO grids. Its SHA-256 is
 The merge brings in the per-file item-10 records and the revised signoff job.
 Re-attesting the combined index with the CI grader at `8dd067e1` refreshes
 the records for the layout README and this audit history.
+
+## Re-audit for issue #1469 (2026-12-29)
+
+One raw-byte member changed: `layout/README.md`, one line of the directory
+listing. `common/report_id.py` was described as "shared <record-id> minting";
+it now reads "git sha lookup for the run scripts' <record-id>". That matches
+the tree: the ID format moved to `sim/harness/record_id.py`, shared with
+`sim/`, and `report_id.py` holds only the git sha lookup. The Status and
+Regenerating sections, and every reproduction command, are unchanged. The
+findings above still hold. Only that file's row in the tables above moved.
+
+What was actually run for this re-audit: the three declared checks (re-run by
+the re-attestation itself) and `check_tier_report.py`, under the CI-pinned
+grader `8dd067e1`. No simulation, netlisting or layout flow was run.
+
+## Re-audit for PR #1298 after merging main at `afe91c74` (2026-12-29)
+
+The combined layout README preserves the #1206 evidence disclosures and
+includes #1469's corrected directory listing. Its SHA-256 is
+`33db4108d24588f62c1ef9a702d2664f3edebd816b801fbb874aedc5cbe58b61`. Both branches' audit sections are retained
+above. The raw-byte layout README and audit-history records are re-attested
+with the CI-pinned grader `8dd067e1`. No reproduction command or spec bound
+changed.
