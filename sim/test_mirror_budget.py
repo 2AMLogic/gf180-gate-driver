@@ -37,7 +37,7 @@ class PredictionReadsTheCommittedBudget(unittest.TestCase):
         cls.budget = _load()
 
     def test_the_pre_run_prediction_in_the_netlist_header(self) -> None:
-        table = {(p, t): row for p, t, row in self.budget.predicted(pre_run=True)}
+        table = {(p, t): row for p, t, row in self.budget.predicted(self.budget.rows(), pre_run=True)}
         self.assertEqual(len(table), 15)
         row = table[("tt", 27)]
         for key, expected in (("budget", (0.500, 0.536)), ("predicted", (0.049, 0.052))):
@@ -102,10 +102,11 @@ class PredictionReadsTheCommittedBudget(unittest.TestCase):
 
     def test_length_sweep_uses_the_sized_geometry_and_its_gm_id_ratios(self) -> None:
         self.assertEqual(set(self.budget.GM_ID_RATIOS), set(range(2, 21, 2)))
-        corner = self.budget.rows()[("tt", 27)]
+        corners = self.budget.rows()
+        corner = corners[("tt", 27)]
         at_two = self.budget.terms(corner, length=2)
         self.assertEqual(at_two["predicted"], at_two["area"])
-        at_six = [row["predicted"] for _, _, row in self.budget.predicted(length=6)]
+        at_six = [row["predicted"] for _, _, row in self.budget.predicted(corners, length=6)]
         for values, (lo, hi) in zip(zip(*at_six), ((0.143, 0.157), (0.136, 0.173))):
             self.assertAlmostEqual(min(values), lo, places=3)
             self.assertAlmostEqual(max(values), hi, places=3)
