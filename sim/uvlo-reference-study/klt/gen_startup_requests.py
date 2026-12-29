@@ -244,8 +244,8 @@ def hold_5v(from_s, to_s):
     ]
 
 
-def tran(args):
-    return {"kind": "tran", "args": args}
+def tran(step, to_s):
+    return {"kind": "tran", "args": f"{step} {to_s}"}
 
 
 def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
@@ -255,7 +255,7 @@ def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
     settled state after the ramp or during the hold -- are one value, not
     one per builder. ``extra`` rows follow the settled ones."""
     return base(
-        netlist, tran(f"{step} {to_s}"),
+        netlist, tran(step, to_s),
         meas(from_s, to_s) + list(extra),
     )
 
@@ -318,7 +318,7 @@ def _brownout(netlist, step, to_s):
     ``to_s``, so the two endpoints that must agree are one value, not one
     per builder."""
     return base(
-        netlist, tran(f"{step} {to_s}"),
+        netlist, tran(step, to_s),
         brownout(to_s),
     )
 
@@ -374,7 +374,7 @@ def _deadinit(netlist, step, to_s, graded_output, rail, **overrides):
     ``nfb`` starts at; ``overrides`` are the shared envelope's per-request
     grid overrides."""
     return base(
-        netlist, tran(f"{step} {to_s}"),
+        netlist, tran(step, to_s),
         deadinit(graded_output, to_s),
         initial_conditions={"nfb": rail},
         **overrides,
