@@ -126,26 +126,33 @@ def crossing_rows():
     ]
 
 
-def crossings_request(tb):
-    """The two-point check: the grid request's rows plus the pin crossings."""
-    req = grid_request(tb)
-    pairs = challenge_supply_v()
-    req["corners"] = {
+def crossings_request(grid):
+    """The two-point check: the grid request's rows plus the pin crossings.
+
+    Derived from ``grid_request``'s result, which is left unmodified.
+    """
+    corners = {
         "process": process_entries(CHECK_PROCESSES),
         "temperature_c": list(CHECK_TEMPS_C),
-        "supply_v": {key: [volts[CHECK_RAIL_INDEX]] for key, volts in pairs.items()},
+        "supply_v": {
+            key: [volts[CHECK_RAIL_INDEX]]
+            for key, volts in grid["corners"]["supply_v"].items()
+        },
     }
-    for row in req["measurements"]:
-        if row["name"] in TIMING_ROWS:
-            row["on_unreached"] = "null"
-    req["measurements"].extend(crossing_rows())
-    return req
+    measurements = [
+        {**row, "on_unreached": "null"} if row["name"] in TIMING_ROWS else dict(row)
+        for row in grid["measurements"]
+    ]
+    measurements.extend(crossing_rows())
+    return {**grid, "corners": corners, "measurements": measurements}
 
 
 def main():
-    tb = manifest(KLT_DIR)
-    write_request(HERE / "request-challenge5-rc.json", grid_request(tb))
-    write_request(HERE / "request-challenge5-rc-crossings.json", crossings_request(tb))
+    grid = grid_request(manifest(KLT_DIR))
+    write_request(HERE / "request-challenge5-rc.json", grid)
+    write_request(
+        HERE / "request-challenge5-rc-crossings.json", crossings_request(grid)
+    )
 
 
 if __name__ == "__main__":
