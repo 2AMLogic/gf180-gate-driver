@@ -66,7 +66,12 @@ from harness.klt_drive import (  # noqa: E402
     stretch_supply_v,
     transient_analysis,
 )
-from harness.klt_request import envelope, process_entries, write_request  # noqa: E402
+from harness.klt_request import (  # noqa: E402
+    envelope,
+    expr_measurement as _expr,
+    process_entries,
+    write_request,
+)
 from harness.script_helpers import (  # noqa: E402
     EXCEPTION1_BOUND_V,
     EXCEPTION2_BOUND_V,
@@ -118,13 +123,6 @@ XCCOMP_PAIRS = (
 
 _N = "length(time)"
 _DT = f"(time[1,{_N}-1] - time[0,{_N}-2])"
-
-
-def _expr(name, unit, expr, limits=None):
-    row = {"name": name, "unit": unit, "expr": expr}
-    if limits:
-        row["limits"] = limits
-    return row
 
 
 def _duration(name, cond):
