@@ -38,7 +38,7 @@ with the rows behind it.
 
 The target is not typed here: it is each timing row's ``limits.max`` in the
 report, which the request took from ``../../testbench/tb.json``. Stdlib and
-the harness's number formatter only.
+the harness's number and corner-id formatters only.
 """
 import argparse
 import json
@@ -47,6 +47,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # sim/, for the harness
+from harness.corners import format_corner_id  # noqa: E402
 from harness.report import sigfig  # noqa: E402
 
 TIMING_ROWS = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s")
@@ -69,18 +70,11 @@ CHECK_INTERVALS = {
 }
 
 
-def rail_volts(value):
-    """``3.3`` -> ``3p30``, the corner-id grammar of sim/README.md."""
-    return f"{value:.2f}".replace(".", "p")
-
-
 def corner_id(corner):
     """The record corner-id of one report unit: ``sf_27c_vlogic3p30v-vdrv4p15v``."""
     supply = corner["supply_v"]
-    return (
-        f"{corner['process']}_{corner['temperature_c']:g}c_"
-        f"vlogic{rail_volts(supply[LOGIC_SUPPLY])}v-vdrv{rail_volts(supply[DRIVE_SUPPLY])}v"
-    )
+    rails = {"vlogic": supply[LOGIC_SUPPLY], "vdrv": supply[DRIVE_SUPPLY]}
+    return format_corner_id(corner["process"], corner["temperature_c"], rails)
 
 
 def valid_time(value):

@@ -283,10 +283,7 @@ class PvtPoint:
         rails (``tied_supply_grid(())`` above) renders the literal
         ``nosupply`` token instead of an empty field.
         """
-        supply_field = "-".join(
-            f"{name}{_format_rail_volts(value)}v" for name, value in self.supplies.items()
-        ) or NO_SUPPLY
-        return f"{self.corner.name}_{self.temp_c:g}c_{supply_field}"
+        return format_corner_id(self.corner.name, self.temp_c, self.supplies)
 
     def as_dict(self) -> dict:
         return {
@@ -301,6 +298,16 @@ class PvtPoint:
 def _format_rail_volts(value: float) -> str:
     """``3.30`` -> ``3p30`` -- see ``PvtPoint.corner_id``."""
     return f"{value:.2f}".replace(".", "p")
+
+
+def format_corner_id(process: str, temp_c: float, supplies: dict[str, float]) -> str:
+    """Render a corner id -- see ``PvtPoint.corner_id``. ``supplies`` insertion
+    order is the order of the rail tokens.
+    """
+    supply_field = "-".join(
+        f"{name}{_format_rail_volts(value)}v" for name, value in supplies.items()
+    ) or NO_SUPPLY
+    return f"{process}_{temp_c:g}c_{supply_field}"
 
 
 def build_grid(
