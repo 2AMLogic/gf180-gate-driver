@@ -14,9 +14,10 @@ testbench:
 * the **request envelope** -- `engine` / `models` / `batch` / `options`, the
   simulator, PDK model library, batch-submit policy and ngspice init every
   request in this repo carries identically (``envelope``).
-* the **measurement row** -- one ``.meas tran`` card as a ``measurements``
+* the **measurement rows** -- one ``.meas tran`` card as a ``measurements``
   entry whose JSON ``name`` is its own SPICE label, typed once
-  (``measurement``, issue #1007).
+  (``measurement``, issue #1007), and its counterpart for a row klt reads
+  from a vector expression (``expr_measurement``).
 
 Before issue #441 the first two lived as hand-typed copies in each generator:
 the process table in three places (here, plus one dict per generator) and the
@@ -98,6 +99,22 @@ def measurement(
         row["limits"] = limits
     if on_unreached is not None:
         row["on_unreached"] = on_unreached
+    return row
+
+
+def expr_measurement(
+    name: str,
+    unit: str,
+    expr: str,
+    limits: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """One expression measurement row: klt evaluates ``expr`` and reports it
+    as ``name``. ``limits`` grades the row and is left out when ``None`` or
+    empty.
+    """
+    row: dict[str, Any] = {"name": name, "unit": unit, "expr": expr}
+    if limits:
+        row["limits"] = limits
     return row
 
 
