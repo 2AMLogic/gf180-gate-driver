@@ -85,7 +85,8 @@ class DecemberReport(unittest.TestCase):
             self.projection["official"],
             {"pass": self.report["passed"], "fail": self.report["failed"], "error": self.report["errored"]},
         )
-        for recorded, regraded in zip(self.report["delta"], p.regrade(self.report, self.limits, proposed=False)):
+        for recorded in self.report["delta"]:
+            regraded = p.grade(recorded, self.limits, proposed=False)
             for key in ("status", "schematic_status", "extracted_status"):
                 self.assertEqual(regraded[key], recorded[key], (recorded["spec_row"], recorded["corner_id"], key))
 
