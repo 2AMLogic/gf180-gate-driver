@@ -328,15 +328,14 @@ def install_manifest(manifest: dict, path: Path) -> None:
         raise StoreError(f"{path.name} already exists; refusing to overwrite") from exc
 
 
-def stage_files(stage_dir: Path, name_prefix: str, *, exclude=()) -> list[tuple[Path, str]]:
+def stage_files(stage_dir: Path, name_prefix: str) -> list[tuple[Path, str]]:
     """Every regular file under ``stage_dir`` as ``(path, name_prefix/rel)``,
     sorted; symlinks are refused (their bytes are not what is stored)."""
     out = []
-    excluded = {Path(p).resolve() for p in exclude}
     for path in sorted(stage_dir.rglob("*")):
         if path.is_symlink():
             raise StoreError(f"staged evidence contains a symlink: {path.name}")
-        if not path.is_file() or path.resolve() in excluded:
+        if not path.is_file():
             continue
         rel = path.relative_to(stage_dir).as_posix()
         out.append((path, f"{name_prefix}/{rel}"))
