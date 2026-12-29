@@ -28,14 +28,14 @@ import subprocess
 from pathlib import Path
 
 
-def _git(repo_root: Path, *args: str) -> str:
-    out = subprocess.run(
-        ["git", *args], cwd=repo_root, capture_output=True, text=True, check=False
-    )
-    return out.stdout.strip()
-
-
 def short_sha(repo_root: Path) -> str:
     """The current commit's short (7-char) sha, or ``"unknown"`` if git fails."""
-    commit = _git(repo_root, "rev-parse", "HEAD")
+    out = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    commit = out.stdout.strip()
     return commit[:7] if commit else "unknown"
