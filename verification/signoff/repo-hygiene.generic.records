@@ -1,6 +1,6 @@
 {"inventory":"verification/signoff/repo-hygiene.attest.json"}
 
-{"attest":"yaml","path":".github/workflows/ci.yml","role":"hygiene","select":"jobs.signoff","sha256":"64542316322b7c7c0d16f4442612ad7c078bdb2af7a15468c9eab165d1b71ed7"}
+{"attest":"yaml","path":".github/workflows/ci.yml","role":"hygiene","select":"jobs.signoff","sha256":"d6a0c97a5e805c2b9e16885a01057028b150673ffa1f453562a9e475693b48de"}
 
 {"path":"LICENSE","role":"hygiene","sha256":"cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"}
 
@@ -18,4 +18,4 @@
 
 {"path":"spec/gate-driver.md","role":"hygiene","sha256":"03d00d0640a642726be215248a5e95c43893c8d7fd8160d5e2706d6cb8a4a756"}
 
-{"path":"verification/signoff/repo-hygiene.inventory.md","role":"hygiene","sha256":"4f2e037224c88f67d5063ce89f1751b5e98b733254bfff6ccf18ba5e05bc575c"}
+{"path":"verification/signoff/repo-hygiene.inventory.md","role":"hygiene","sha256":"38ae7dc279fdc6dcfa09e930dae88a17ea21781b025571202b98e91b42e3839c"}
