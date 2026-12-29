@@ -52,8 +52,7 @@ from gen_requests_testlib import (  # noqa: E402
     _grid_deck,
     _grid_twin,
     _install_above_entry_point,
-    _load_harness_uvlo_levels,
-    _load_harness_uvlo_limits,
+    _load_harness,
     _parse_request,
     _regenerate_under_edit,
     _rewindowed,
@@ -564,7 +563,7 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.levels = _load_harness_uvlo_levels()
+        cls.levels = _load_harness("uvlo_levels")
         cls.startup = {
             path.name: json.loads(path.read_text())
             for path in _tracked_startup_requests()
@@ -1490,8 +1489,8 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.levels = _load_harness_uvlo_levels()
-        cls.limits = _load_harness_uvlo_limits()
+        cls.levels = _load_harness("uvlo_levels")
+        cls.limits = _load_harness("uvlo_limits")
 
     def _release_rows(self) -> dict[tuple[str, str], dict]:
         """The committed release rows, by (request, row name), off the

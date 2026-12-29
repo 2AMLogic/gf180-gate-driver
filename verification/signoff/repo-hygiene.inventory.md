@@ -2550,3 +2550,118 @@ After review, the post-layout row of `layout/README.md` now attributes the four
 drive-with-UVLO grid counts to the #1205 DUTs. No other listed file changed. The
 `layout/README.md` row moves from `a833304e...` to `41556dda...`, and item 10 is
 re-attested with the CI-pinned klt (`33df0b12`) over the staged tree.
+
+## Re-audit for issue #1446 (2026-12-28)
+
+The item-10 envelope moves to klayout-tools' per-file records format
+(klayout-tools #5945; `--migrate-records`, #5947, PR #11628, commit
+`8dd067e1`). Nothing in this re-audit relaxes an audit finding; every
+finding above still holds. Changes:
+
+- **The envelope is a judgment envelope plus a records file.**
+  `repo-hygiene.generic.json` is now `"kind": "generic-records"`
+  (`record_format: 2`): it keeps the three audit commands' results, each
+  under an `id`, and the `covered` list, and no longer carries the ten
+  per-file hashes, the combined digest or the counts. Those hashes are in
+  `verification/signoff/repo-hygiene.generic.records`, one JSON line per
+  covered file, sorted by path, with an owner line naming the attest
+  inventory. The migration (`klt signoff --migrate-records --manifest
+  verification/signoff/manifest.json`) converted item 10 only: 10 pins and
+  3 command judgments carried, the other 26 citations skipped as not
+  attestations, none refused, and `manifest.json` byte-unchanged, because
+  the manifest pin was already the attest inventory's hash and still is.
+  Before the re-attest, each records line was compared with the classic
+  envelope at this branch's base: the same ten paths, the same digest per
+  path, the same `attest: "yaml"` / `select: "jobs.signoff"` rule on the
+  `ci.yml` line (its informational raw-bytes digest is the one thing not
+  carried, since the records format does not commit it), and the three
+  commands with identical argv, cwd and exit status.
+- **Why.** Every re-attestation used to rewrite the one envelope that held
+  all ten hashes, so two PRs that each renewed a different file conflicted
+  on it. A records line is renewed alone, and git merges the file line by
+  line. Two limits stay: two PRs that renew the *same* line still conflict
+  (that conflict is the gate working), and the envelope still records
+  `provenance.klt_version`, so attest with the CI-pinned build.
+- **The grader pin moved, `33df0b12` to `8dd067e1`** (this file's own
+  signoff job changed, which is a gate change and why the re-attest below
+  was required): a grader that predates the format renders
+  `generic-records` as `unmet` / `unrecognized_envelope`, so the pin had to
+  move before the format was adopted. See `verification/signoff/README.md`,
+  "Grader pin move, 33df0b12 to 8dd067e1". CI's `--no-deps` install list is
+  unchanged: at the new pin the CLI entry still eagerly imports exactly
+  `jsonschema`, `pyyaml` and `klayout`, checked by installing the pinned
+  commit with `--no-deps` plus those three and running the full grading
+  path.
+- **The gate is unchanged.** The grader re-hashes every records line
+  through the same rule the classic pins used (raw bytes; the canonical
+  YAML parse for the `ci.yml` line) and lists each member as `verified` or
+  stale in the item-10 citation; the git index must track the records file,
+  as it must every bound artifact. On this tree, before the re-attest, the
+  `ci.yml` pin edit alone rendered item 10 `unmet` / `stale_evidence`;
+  after it, `met` again with all ten members `verified`. The comment-only,
+  key-reorder and unrelated-job controls, the un-refreshed raw-byte entry,
+  the records-specific refusals and a scratch-repo migration are in
+  `verification/signoff/test_check_tier_report.py` (klt-gated, run in CI's
+  signoff job against the pinned build).
+- **`check_tier_report.py`** learned the `generic-records` kind: pass 1
+  anchors the envelope to the attest inventory through its declared
+  `provenance.input.path` exactly as before (the manifest pin is that
+  inventory's hash) and requires the `records` reference to name an existing
+  in-repo file; it does not re-hash the records lines, which the fresh
+  render re-hashes, as it did the classic pins.
+
+What was actually run for this re-audit: the three declared checks (all
+passing, PDK-free, re-run by the re-attestation itself); the migration and
+the pin-move render comparison recorded in the signoff README; and
+`check_tier_report.py` with its test module, against the pinned build. The
+rows in the tables above are unchanged: this branch edits none of the nine
+raw-byte members, and the `ci.yml` row carries no raw pin. No simulation,
+netlisting or layout flow was run for this re-audit.
+
+## Re-audit for issues #854 and #927 (2026-12-29)
+
+Two changes inside `jobs.signoff`, both approved by operator ruling on
+2026-12-29 (`remove_now_batched` on #854, `split_now_batched` on #927) to
+share this one re-attestation:
+
+- **The layout-provenance tests run once.** The `Layout provenance freshness`
+  step no longer runs `layout/test_check_layout_provenance.py`; it still runs
+  the live checker, `layout/check_layout_provenance.py`. The test module needs
+  no `klt` and is discovered by the `test` job's `scripts/run_tests.py` step.
+- **The item-10 attest regressions have their own command.** The two classes
+  that drive the real grader moved, assertions unchanged, from
+  `verification/signoff/test_check_tier_report.py` to
+  `verification/signoff/attest_item10_regressions.py`, which the signoff job
+  runs in place of the combined module after installing the pinned grader.
+  A missing or too-old `klt` is now an error there, where it was a skip. The
+  stdlib cases stay in `test_check_tier_report.py` and run in the `test` job
+  only.
+
+The CI finding above still holds, with one correction to where things run: the
+signoff job runs the attest regressions and the two freshness checkers; the
+stdlib checker tests and the layout-provenance tests run in the `test`
+(harness self-test) job, which is a required status check on `main` beside the
+lint and signoff jobs. The evidence-record and append-only check in `lint` is
+untouched. The grader pin and the install step are unchanged (#570 is not part
+of this change).
+
+What was actually run for this re-audit: the three declared checks (re-run by
+the re-attestation itself); `attest_item10_regressions.py` under the pinned
+build `8dd067e1` (23 cases pass), with no `klt` on `PATH` and with a stub
+`klt` that rejects `--attest` (both exit nonzero);
+`test_check_tier_report.py` with and without `klt` (67 cases, no skips);
+`scripts/run_tests.py` with no `klt` (all modules pass); the live
+layout-provenance checker; and `check_tier_report.py`. Before the re-attest,
+the `ci.yml` edit rendered item 10 `unmet` / `stale_evidence`. The rows in the
+tables above are unchanged: none of those raw-byte members is edited, and the
+`ci.yml` row carries no raw pin. No simulation, netlisting or layout flow was
+run.
+
+## Re-audit for PR #1298 after merging main (2026-12-29)
+
+The layout README records the #1206 DRC, LVS and ERC results and identifies
+the #1205 DUTs used for the drive-with-UVLO grids. Its SHA-256 is
+`41556ddae06be401ba3cefda9c0b3bd7ae1a483395fd27b86810fa3a0992dfd6`.
+The merge brings in the per-file item-10 records and the revised signoff job.
+Re-attesting the combined index with the CI grader at `8dd067e1` refreshes
+the records for the layout README and this audit history.

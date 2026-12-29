@@ -94,15 +94,6 @@ def coverage(wanted):
                   f"{len(missing)} of {len(ids)} points: {'; '.join(missing)}.\n")
 
 
-def jobs(stem):
-    """The batch job ids one envelope ran under, in its own order."""
-    path = latest(stem)
-    if path is None:
-        return "pending"
-    remote = json.loads(path.read_text())["environment"].get("remote") or {}
-    return ", ".join(remote.get("job_ids") or [])
-
-
 def volts(value):
     if value is None:
         return "Absent"

@@ -46,6 +46,7 @@ import report_id  # noqa: E402
 
 StoreError = es.StoreError
 EXIT_NOT_STORED = es.EXIT_NOT_STORED
+preflight_or_exit = es.preflight_or_exit
 STAGE_ROOT = Path("layout") / "build" / "evidence"
 
 
@@ -56,32 +57,22 @@ def stage_dir(repo_root: Path, bench: str, rid: str) -> Path:
 
 def new_record_id(repo_root: Path, bench: str, reports_dir: Path,
                   when: _dt.datetime | None = None, sha: str | None = None) -> str:
-    """First record id that neither ``reports_dir`` nor the manifests claim.
+    """First record id that no report, manifest or stage dir claims.
 
-    ``report_id.record_id`` only sees files in ``reports_dir``; a run whose
-    outputs are all stored leaves nothing there, so a same-second rerun would
-    collide on the manifest instead.
+    The report probe is over ``<record-id>.*`` rather than one hardcoded
+    suffix, so it holds however many file extensions a caller writes. A run
+    whose outputs are all stored leaves nothing in ``reports_dir``, hence the
+    manifest and stage checks.
     """
     when = when or _dt.datetime.now(_dt.timezone.utc)
     sha = sha or report_id.short_sha(repo_root)
     while True:
-        rid = report_id.record_id(reports_dir, when, sha)
-        if not (es.manifest_path(repo_root, bench, rid).exists()
-                or (repo_root / STAGE_ROOT / bench / rid).exists()):
+        rid = report_id.format_record_id(when, sha)
+        if (next(reports_dir.glob(f"{rid}.*"), None) is None
+                and not es.manifest_path(repo_root, bench, rid).exists()
+                and not (repo_root / STAGE_ROOT / bench / rid).exists()):
             return rid
         when += _dt.timedelta(seconds=1)
-
-
-def preflight_or_exit(repo_root: Path = REPO_ROOT) -> None:
-    """Refuse to start a run whose outputs could not be stored.
-
-    A pass-through to :func:`evidence_store.preflight_or_exit` that adds only
-    the ``REPO_ROOT`` default, kept so a ``layout/`` runner reaches the whole
-    store through one facade rather than importing ``evidence_store`` for this
-    one call. The preflight itself is not signoff-specific -- it checks the
-    broker and ``klt``, which both halves share.
-    """
-    es.preflight_or_exit(repo_root)
 
 
 def store(stage: Path, *, repo_root: Path, bench: str, rid: str,

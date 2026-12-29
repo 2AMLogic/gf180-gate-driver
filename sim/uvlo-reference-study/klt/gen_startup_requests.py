@@ -44,7 +44,7 @@ runs it on its own candidate's MKICK-deleted copy.
 
 The trip requests are harness/klt_uvlo.py's trip() over a candidate's trip
 body, at the harness's 20 us ramp edge or the slow 200 us one, and
-trip_mc0() makes the mc0 determinism control of the same deck; they keep
+trip_mc0() makes the mc0 determinism control from such a request; they keep
 explicit names because two requests can share a deck. The 1k-flavour
 candidate's two are the PDK-resistor candidate's requests with the deck
 swapped (candidate_1k_trip_decks()), built after theirs. The device-budget and
@@ -56,8 +56,8 @@ candidate's copy of the sign-off response body, with candidate_response()
 appending the study's reported and state-check rows after the unchanged
 graded one.
 
-Campaign specs. Each seeded mismatch campaign is campaign(): trip() over a
-candidate's trip body under the campaign's scheduling, Monte Carlo,
+Campaign specs. Each seeded mismatch campaign is campaign() over a
+candidate's trip request: its DUT, grid and measurements under the campaign's scheduling, Monte Carlo,
 negative-control and yield-criteria fields, so a campaign grades the grid
 its candidate's trip request does and two campaigns differ in ``netlist``
 alone.
@@ -421,11 +421,14 @@ MC0 = {
 }
 
 
-def trip_mc0(netlist):
-    req = trip(netlist)
-    req["batch"]["capacity_wait_s"] = MC0_CAPACITY_WAIT_S
-    req["monte_carlo"] = dict(MC0)
-    return req
+def trip_mc0(req):
+    """The determinism control over ``req``, a candidate's grading request
+    from ``trip()``, which is left as it was."""
+    return {
+        **req,
+        "batch": {**req["batch"], "capacity_wait_s": MC0_CAPACITY_WAIT_S},
+        "monte_carlo": dict(MC0),
+    }
 
 
 # The seeded mismatch campaigns' scheduling (README gate 1 and study 4,
@@ -439,23 +442,22 @@ CAMPAIGN_HOSTS = 4
 CAMPAIGN_TIMEOUT_S = 300
 
 
-def campaign(netlist):
-    """The seeded mismatch campaign over ``netlist``: the shared trip
-    request -- DUT, grid, transient and the three measurement rows with
-    their limits, the contract its candidate's trip request is graded on --
-    under the campaign's own scheduling, Monte Carlo draws, negative
+def campaign(req):
+    """The seeded mismatch campaign over ``req``, a candidate's grading
+    request from ``trip()``: that request's DUT, grid, transient and the
+    three measurement rows with their limits -- the contract its candidate is
+    graded on -- under the campaign's own scheduling, Monte Carlo draws, negative
     control and yield criteria, in the committed key order.
 
     The enlarged-pair campaign (study 4) is this over study 3's DUT with
     nothing else changed, so the two are the same draws on two circuits
-    and the comparison the README reports is paired seed for seed; built
-    from ``trip()`` rather than typed out, a campaign cannot drift from the
-    trip request its candidate is graded on, and an edit to the shared
-    measurement rows reaches every campaign as it reaches the trip
+    and the comparison the README reports is paired seed for seed; derived
+    from the grading request rather than typed out, a campaign cannot drift
+    from the trip request its candidate is graded on, and an edit to the
+    shared measurement rows reaches every campaign as it reaches the trip
     requests. The draws, the 2.5x control and the criteria are the
     committed record's: they are the inputs the cited yield reports were
     measured against."""
-    req = trip(netlist)
     return {
         "netlist": req["netlist"],
         "engine": req["engine"],
@@ -774,14 +776,15 @@ VARIANT_DECKS = {
 }
 
 
-def _shared_deck(source):
-    """``source``'s text from the original header on: the study's own header
-    ends at the deck's first bare ``*`` line, and what follows it -- the
-    sign-off deck the study copied, its comments, the options, the load and
-    the stimulus -- is what every variant of the deck shares."""
-    lines = source.read_text().split("\n")
+def _shared_deck(text, source):
+    """``text``, the source deck named ``source``, from the original header
+    on: the study's own header ends at the deck's first bare ``*`` line, and
+    what follows it -- the sign-off deck the study copied, its comments, the
+    options, the load and the stimulus -- is what every variant of the deck
+    shares."""
+    lines = text.split("\n")
     if "*" not in lines:
-        raise ValueError(f"{source.name}: no bare * after the study's header")
+        raise ValueError(f"{source}: no bare * after the study's header")
     return "\n".join(lines[lines.index("*") + 1 :])
 
 
@@ -800,22 +803,28 @@ def _substituted(text, replaced, source):
     return text
 
 
-def render_deck(name):
-    """The variant body ``name``, a key of ``VARIANT_DECKS``: its source
-    deck's shared text under its own header, each documented card replaced
-    where it occurred -- exactly once in the source, or the source no longer
-    carries the card the comparison is defined against and generation
-    stops."""
+def render_deck(name, source_text):
+    """The variant body ``name``, a key of ``VARIANT_DECKS``, from
+    ``source_text``, the text of its source deck: that deck's shared text
+    under its own header, each documented card replaced where it occurred --
+    exactly once in the source, or the source no longer carries the card the
+    comparison is defined against and generation stops."""
     deck = VARIANT_DECKS[name]
     return deck.header + _substituted(
-        _shared_deck(deck.source), deck.replaced, deck.source.name
+        _shared_deck(source_text, deck.source.name),
+        deck.replaced,
+        deck.source.name,
     )
 
 
-def variant_decks():
-    """Every variant body, by file name -- all rendered before any is
-    written, so a source deck short of a documented card writes nothing."""
-    return {name: render_deck(name) for name in VARIANT_DECKS}
+def variant_decks(sources):
+    """Every variant body, by file name, from ``sources``, the text of each
+    source deck by path -- all rendered before any is written, so a source
+    deck short of a documented card writes nothing."""
+    return {
+        name: render_deck(name, sources[deck.source])
+        for name, deck in VARIANT_DECKS.items()
+    }
 
 
 # The DUT of the negative control (issue #943): the #457 candidate with
@@ -1054,12 +1063,13 @@ def _startup_header(deck):
     )
 
 
-def _trip_boundary():
-    """The #457 trip body's boundary cards: its text from its first card on
-    -- the option, the two includes, the load, the ground tie and the
-    triangle a startup body replaces -- with the deck's own header left
-    off, since each startup body carries its own naming its stimulus."""
-    lines = BANDGAP_TRIP_DECK.read_text().split("\n")
+def _trip_boundary(trip_text):
+    """The boundary cards of ``trip_text``, the #457 trip body: its text from
+    its first card on -- the option, the two includes, the load, the ground
+    tie and the triangle a startup body replaces -- with the deck's own
+    header left off, since each startup body carries its own naming its
+    stimulus."""
+    lines = trip_text.split("\n")
     first = next(
         (
             i
@@ -1073,18 +1083,18 @@ def _trip_boundary():
     return "\n".join(lines[first:])
 
 
-def render_startup_deck(deck):
-    """The startup body of ``deck``, a case's ``StartupDeck``: the #457 trip
-    body's boundary cards under the deck's header, its supply card in place
-    of the triangle and its DUT's include in place of the #457 candidate's --
-    each where it occurred exactly once in the source, or generation stops as
-    ``render_deck`` does."""
+def render_startup_deck(deck, trip_text):
+    """The startup body of ``deck``, a case's ``StartupDeck``: the boundary
+    cards of ``trip_text``, the #457 trip body, under the deck's header, its
+    supply card in place of the triangle and its DUT's include in place of
+    the #457 candidate's -- each where it occurred exactly once in the
+    source, or generation stops as ``render_deck`` does."""
     replaced = (
         (HARNESS_RAMP, deck.supply),
         (IDEAL_DUT_INCLUDE, f'.include "../{deck.dut}"'),
     )
     return _startup_header(deck) + _substituted(
-        _trip_boundary(), replaced, BANDGAP_TRIP_DECK.name
+        _trip_boundary(trip_text), replaced, BANDGAP_TRIP_DECK.name
     )
 
 
@@ -1097,8 +1107,11 @@ def startup_cases():
     return [(case.deck, case.build_request()) for case in STARTUP_CASES]
 
 
-def mismatch_probes():
-    """Keep the trip stimulus and instance cards. Select one signed probe by ID."""
+def mismatch_probes(trip_deck=None):
+    """Keep the trip stimulus and instance cards. Select one signed probe by ID.
+
+    ``trip_deck`` is the rendered ``PDK_R_TRIP_DECK``; without it (the
+    standalone replay) it is rendered here from the source deck."""
     probes = []
 
     def select(probe):
@@ -1154,8 +1167,11 @@ def mismatch_probes():
     # The instrumented deck is the PDK-resistor trip body with its DUT
     # inlined: the same text the generator writes to PDK_R_TRIP_DECK, so the
     # standalone trip_budget.py replay needs only the source deck.
-    source = render_deck(PDK_R_TRIP_DECK)
-    circuit = "\n".join(line for line in source.splitlines() if not line.startswith("*"))
+    if trip_deck is None:
+        trip_deck = render_deck(PDK_R_TRIP_DECK, BANDGAP_TRIP_DECK.read_text())
+    circuit = "\n".join(
+        line for line in trip_deck.splitlines() if not line.startswith("*")
+    )
     deck = _substituted(circuit, ((PDK_R_INCLUDE, "\n".join(body)),), PDK_R_TRIP_DECK)
     return probes, deck.lstrip() + "\n"
 
@@ -1163,15 +1179,16 @@ def mismatch_probes():
 MIRROR_NODES = (sqrt(5 - sqrt(10)), sqrt(3), sqrt(5 + sqrt(10)))
 
 
-def budget_requests():
+def budget_requests(trip_deck):
     """The #1214 device-budget and mirror requests over the instrumented
-    deck, with that deck's rendered text: ``(deck, grid, diagnostic)``.
+    ``trip_deck``, the rendered ``PDK_R_TRIP_DECK``, with the instrumented
+    deck's text: ``(deck, grid, diagnostic)``.
 
     The deck is returned rather than written here, so ``main()`` writes it
     with the other bodies once every request is built: a DUT without the
     matched mirror pair stops the run with nothing written, not a new
     budget deck beside the prior run's requests."""
-    probes, deck = mismatch_probes()
+    probes, deck = mismatch_probes(trip_deck)
     grid = trip(BUDGET_BODY)
     grid["corners"]["params"] = {"probe": list(range(-len(probes), len(probes) + 1))}
 
@@ -1410,7 +1427,13 @@ def main():
     # bodies, all rendered before the first write: a source deck without a
     # documented card stops the run with nothing written.
     cases = startup_cases()
-    decks = variant_decks()
+    # Each source deck is read once, so every body of one run shares one
+    # revision of it.
+    sources = {
+        path: path.read_text()
+        for path in (BANDGAP_TRIP_DECK, BANDGAP_RESPONSE_DECK)
+    }
+    decks = variant_decks(sources)
     # One startup request per deck (issue #1034), each case naming its deck
     # once -- in the builder call paired with the deck it renders -- and
     # written to the file _startup_request_name() makes of the request's own
@@ -1420,7 +1443,7 @@ def main():
     reqs = {}
     for deck, request in cases:
         body = request["netlist"]
-        decks[body] = render_startup_deck(deck)
+        decks[body] = render_startup_deck(deck, sources[BANDGAP_TRIP_DECK])
         reqs[_startup_request_name(body)] = request
     # The grids derived from those cases, one call each (issue #1326), which
     # renders every deck of the grid with the request that runs it: the same
@@ -1450,7 +1473,7 @@ def main():
     # The mismatch-budget body (issue #1214) is the PDK-resistor trip body
     # instrumented; it is written with the other bodies below, after its
     # two requests are built.
-    budget_deck, budget, mirror = budget_requests()
+    budget_deck, budget, mirror = budget_requests(decks[PDK_R_TRIP_DECK])
     decks[BUDGET_BODY] = budget_deck
     trips = {
         "request-bandgap-pdk-r-budget.json": budget,
@@ -1467,10 +1490,11 @@ def main():
     # The candidates a seeded mismatch campaign runs on (README gate 1,
     # studies 4 and 5, issue #1317): the PDK-resistor candidate, its
     # enlarged-input-pair variant, the resized-mirror variant and that
-    # variant at each intermediate mirror length. Each trip body is named
-    # once and passed to its candidate's trip request, mc0 determinism
-    # control and campaign, so the three cannot select different decks; the
-    # campaigns differ in the DUT alone, the same draws on each circuit.
+    # variant at each intermediate mirror length. Each candidate's trip
+    # request is built once and its mc0 determinism control and campaign are
+    # derived from it, so the three cannot select different decks, grids or
+    # trip timing; the campaigns differ in the DUT alone, the same draws on
+    # each circuit.
     # Three files share a deck, so each is named for its operation:
     # ``body-<candidate>-trip.spice`` gives ``request-<candidate>-trip.json``,
     # ``request-<candidate>-trip-mc0.json`` and ``campaign-<candidate>.json``.
@@ -1482,9 +1506,10 @@ def main():
         *(lmos_trip_deck(length) for length in LMOS_CAMPAIGN_LENGTHS),
     ):
         candidate = deck.removeprefix("body-").removesuffix("-trip.spice")
-        trips[f"request-{candidate}-trip.json"] = trip(deck)
-        trips[f"request-{candidate}-trip-mc0.json"] = trip_mc0(deck)
-        campaigns[f"campaign-{candidate}.json"] = campaign(deck)
+        req = trip(deck)
+        trips[f"request-{candidate}-trip.json"] = req
+        trips[f"request-{candidate}-trip-mc0.json"] = trip_mc0(req)
+        campaigns[f"campaign-{candidate}.json"] = campaign(req)
     # The 1k-flavour candidate's two trip requests (#1234) are the
     # PDK-resistor candidate's -- the graded 20 us ramp the loop above
     # built and the 200 us one -- over its own two decks, those decks with

@@ -2,6 +2,23 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-28
+
+- **PR #384**: feat(sim): shard item-5 requests to encode ratified DR-0016/0020 corner bounds
+- **PR #383**: feat(signoff): grade uvlo and drive_rail rows of T1 item 5 as klt sim evidence
+- **PR #381**: spec: draft record 0021 bounding low-line UVLO lockout timing rows
+- **PR #380**: docs: draft Ron·W statistical-row decision 0021 and fix item 5-7 doc drift
+- **Issue #376** (closed): T1 item 5 (corner verification): encode ratified exceptions 0016/0020 in the klt sim requests so item 5 grades the ratified spec
+- **Issue #377** (closed): T1 item 5 (corner verification): express the uvlo and drive_rail rows as graded klt sim evidence (remove the declared gaps)
+- **Issue #378** (closed): T1 item 5 (corner verification): resolve the sf_-40c low-line UVLO lockout (no ratified exception)
+
+### 2026-10-27
+
+- **PR #373**: feat(signoff): cite klt sim corner envelopes for T1 item 5
+- **PR #372**: feat(signoff): cite Monte Carlo mismatch campaigns as klt yield evidence for T1 item 6
+- **Issue #367** (closed): T1 item 5 (Full corner verification): cite klt sim corner envelopes covering every ratified spec/gate-driver.md row
+- **Issue #368** (closed): T1 item 6 (Monte Carlo): express the four local-mismatch campaigns as klt yield reports and cite them
+
 ### 2026-10-24
 
 - **PR #345**: refactor(sim): share mismatch record-body sections via harness campaign

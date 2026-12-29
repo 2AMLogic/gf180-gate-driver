@@ -9,7 +9,8 @@ manifest is committed. Fails closed if it cannot be stored.
 
 ``<record-id>`` is ``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``, matching the
 convention ``sim/README.md`` documents for ``sim/`` evidence (shared
-implementation: ``layout/common/report_id.py``). This script never overwrites
+implementation: ``signoff_store.new_record_id`` in
+``layout/common/signoff_store.py``). This script never overwrites
 an existing report -- CLAUDE.md: "``sim/`` results are append-only
 evidence", and this repo applies the same rule to ``layout/`` reports (see
 ``layout/README.md``).

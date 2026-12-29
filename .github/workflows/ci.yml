@@ -112,11 +112,10 @@ jobs:
         #     xargs -0 -r printf '== %s\n'
         #
         # This runner has no klt and no PDK, so every module must pass
-        # without them. Where part of a module's coverage is klt-gated that
-        # part skips here -- verification/signoff/test_check_tier_report.py
-        # skips its klt class -- and the module keeps its explicit klt-backed
-        # step: the `signoff` job below is where those cases execute. This
-        # step running a module is not a licence to drop such a step.
+        # without them. Regressions that need the real grader therefore stay
+        # out of discovery, under a name that is not test_*.py:
+        # verification/signoff/attest_item10_regressions.py, which the
+        # `signoff` job below runs after installing the pinned klt (#927).
         #
         # The #333 stored-evidence manifest gate runs here, and only here:
         # RepoManifests.test_head_manifests_pass, discovered with every other
@@ -231,11 +230,13 @@ jobs:
         # report's source_doc_content_hash schema (#2191), so its render
         # can never match the committed 11-item tier report. This pin is
         # the exact source commit the report was graded with (klayout-tools
-        # merge 33df0b12 (was 879d39ba, itself moved from 3a75c3ae, #2843, by
-        # issues #367/#368; moved by issue #511 for klayout-tools #5862's
-        # `attest: "yaml"` canonical-YAML hygiene mode, which the item-10
-        # attest inventory uses for this file's own signoff job): artifact-bound generic
-        # envelopes for T1 items 1, 2, 9 and 10, issue #288) -- moving it
+        # commit 8dd067e1 (was merge 33df0b12, itself moved from 879d39ba
+        # then 3a75c3ae, #2843, by issues #367/#368 and #511): artifact-bound
+        # generic envelopes for T1 items 1, 2, 9 and 10, issue #288; moved
+        # by issue #1446 for the per-file records format (klayout-tools
+        # #5945, #5947), which the item-10 attest envelope now uses: a
+        # grader that predates it renders `generic-records` as
+        # `unrecognized_envelope`) -- moving it
         # is a deliberate PR that also refreshes verification/signoff/
         # (the fresh render is diffed against the committed report below),
         # never a silent grading change; when a PyPI release carrying item
@@ -250,20 +251,17 @@ jobs:
         # jsonschema>=4.0, klayout>=0.30 and pyyaml>=6; --no-deps skips
         # them, so each is listed by hand).
         run: |
-          pip install --no-deps "git+https://github.com/2AMLogic/klayout-tools@33df0b128c610f5093c5e10153ce9fc8251b74a2"
+          pip install --no-deps "git+https://github.com/2AMLogic/klayout-tools@8dd067e180a92e3ed92d5a3b73642545a50f7c5a"
           pip install 'jsonschema>=4.0' 'pyyaml>=6' 'klayout>=0.30'
 
-      - name: Checker regression tests
-        # Stdlib-only tests for check_tier_report.py's pin anchoring (issue
-        # #288): artifact-bound generic bindings, the legacy item-8 `source`
-        # rule, compound item 11, inventory listed hashes -- plus, since
-        # issue #511, klt-gated end-to-end item-10 attest cases (skipped on
-        # a klt-less host, graded against THIS step's pinned build here).
-        #
-        # The `test` job's run_tests.py step discovers and runs this module
-        # too, but with no klt on that runner its klt-gated class skips, so
-        # this step is the only place those cases execute -- it stays (#709).
-        run: python3 verification/signoff/test_check_tier_report.py
+      - name: Item-10 attestation regressions (pinned grader)
+        # End-to-end item-10 attest cases (issue #511; both envelope formats
+        # since #1446), graded against the build the step above pins. They
+        # fail, not skip, without a klt that can produce the attestation. The
+        # file is not named test_*.py, so this is the only place CI runs it.
+        # The stdlib checker tests (test_check_tier_report.py) need no klt
+        # and run once, in the `test` job's run_tests.py step.
+        run: python3 verification/signoff/attest_item10_regressions.py
 
       - name: Layout provenance freshness
         # layout/gate_driver_core.provenance.json pins the sha256 of the
@@ -275,20 +273,15 @@ jobs:
         # Nothing re-checked those hashes against the live
         # tree before, so a generator edit merging without a provenance
         # refresh went unnoticed (exactly what PR #466's merge did to
-        # generator.sha256). Stdlib-only, like the checker tests above: no
-        # generation klt, no KLayout, no PDK. The klt-version arm is
-        # advisory and self-skips here -- this runner's klt is for grading
-        # only and cannot generate layout, and per #470 the host tool
-        # moving ahead of committed evidence is the normal condition.
-        #
-        # layout/test_check_layout_provenance.py is also discovered by the
-        # `test` job's run_tests.py step (stdlib-only, needs no klt), so it
-        # runs twice; it stays listed here because a removed command in this
-        # job is a gate change that moves the item-10 canonical-YAML pin
-        # (verification/signoff/repo-hygiene.inventory.md, the #511 re-audit).
-        run: |
-          python3 layout/test_check_layout_provenance.py
-          python3 layout/check_layout_provenance.py
+        # generator.sha256). Stdlib-only: no generation klt, no KLayout, no
+        # PDK. The klt-version arm is advisory: here it runs against the
+        # grading klt installed above, which cannot generate layout, so it
+        # prints a drift advisory that is expected on every run of this job
+        # and never changes the exit code (per #470 the host tool moving
+        # ahead of committed evidence is the normal condition). The checker's
+        # own tests (layout/test_check_layout_provenance.py) run in the
+        # `test` job.
+        run: python3 layout/check_layout_provenance.py
 
       - name: Re-grade the committed block manifest
         # Exit 3 from the re-run means "rendered successfully with honestly

@@ -4,11 +4,14 @@
 Stdlib only; builds throwaway repos under a temp dir, no klt, no PDK. Covers
 the artifact-bound generic bindings (envelope-relative string path,
 repo-scoped object path, malformed/missing/stale/wrong-item cases,
-``source`` unable to redirect an explicit binding), the legacy item-8
-``source`` fallback, a compound item-11-style list, the inventory
-listed-hash check, the unified-diff drift report (issue #719), the CLI
-summary's citation count and rejected-evidence path (issue #874), and a
-smoke check of the committed tree.
+``source`` unable to redirect an explicit binding), the record-format
+``generic-records`` envelope and its ``records`` reference (issue #1446),
+the legacy item-8 ``source`` fallback, a compound item-11-style list, the
+inventory listed-hash check, the unified-diff drift report (issue #719), the
+CLI summary's citation count and rejected-evidence path (issue #874), and a
+smoke check of the committed tree. Nothing here needs klt or skips; the
+end-to-end item-10 attest cases, which drive the real grader, live in
+``attest_item10_regressions.py`` beside this file.
 """
 
 from __future__ import annotations
@@ -19,7 +22,6 @@ import hashlib
 import io
 import json
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -500,6 +502,129 @@ class InventoryListedHashes(unittest.TestCase):
         self.assertTrue(any("stale citation" in f for f in failures), failures)
 
 
+class RecordsFormatEnvelope(unittest.TestCase):
+    """Pass 1 on a ``generic-records`` envelope (issue #1446).
+
+    The manifest pin is the attest inventory's hash and the envelope's
+    declared ``provenance.input.path`` names that inventory, so the kind
+    anchors through the declared-input rule exactly like ``generic``. What
+    the format adds is the ``records`` reference, which must be a repo-scoped
+    object naming an existing in-repo file; the kind never falls back to
+    ``source``. The records lines themselves are deliberately not re-hashed
+    here -- the grader does that in the fresh render, as it did the classic
+    envelope's pins.
+    """
+
+    RECORDS = b'{"inventory":"sig/attest.json"}\n\n{"path":"README.md","role":"hygiene","sha256":"00"}\n'
+    VALID = {"path": "sig/e.json.records", "scope": "repo"}
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.r = Repo(self._tmp.name)
+        self.r.write("sig/attest.json", b"INVENTORY")
+        self.r.write("sig/e.json.records", self.RECORDS)
+        self.pin = sha(b"INVENTORY")
+
+    def envelope(self, records=VALID, **overrides) -> dict:
+        inp = {"path": {"path": "sig/attest.json", "scope": "repo"}, "content_hash": self.pin}
+        if records is not None:
+            inp["records"] = records
+        env = {
+            "schema_version": 1, "kind": "generic-records", "status": "pass", "t1_item": 10,
+            "source": "sig/attest.json",
+            "attestation": {"record_format": 2, "checks": [], "covered": ["README.md"]},
+            "provenance": {"input": inp},
+        }
+        env.update(overrides)
+        return env
+
+    def anchor(self, env: dict, pin: str | None = None) -> list[str]:
+        self.r.write("sig/e.json", json.dumps(env))
+        return self.r.anchor(self.r.manifest(**{"10": {"file": "sig/e.json", "content_hash": pin or self.pin}}))
+
+    def test_anchors_through_the_inventory_with_the_records_reference_in_place(self):
+        self.assertEqual(self.anchor(self.envelope()), [])
+
+    def test_kind_is_read_from_the_kind_field(self):
+        self.assertEqual(c.envelope_kind(self.envelope()), "generic-records")
+        self.assertEqual(c.envelope_kind({"kind": "generic"}), "generic")
+        self.assertIsNone(c.envelope_kind({"kind": "generic-records-v9"}))
+        self.assertEqual(c.INPUT_PATH_FIELDS["generic-records"], c.INPUT_PATH_FIELDS["generic"])
+
+    def test_records_lines_are_left_to_the_grader(self):
+        # The only records line carries a digest that matches nothing on disk, and
+        # pass 1 still anchors: the grader re-hashes the lines in the fresh render.
+        self.assertEqual(self.anchor(self.envelope()), [])
+
+    def test_pin_is_the_inventory_hash_not_the_records_file(self):
+        failures = self.anchor(self.envelope(), pin=sha(self.RECORDS))
+        self.assertTrue(any("stale citation" in f for f in failures), failures)
+
+    def test_edited_inventory_is_stale(self):
+        env = self.envelope()
+        self.r.write("sig/attest.json", b"EDITED")
+        failures = self.anchor(env)
+        self.assertTrue(any("stale citation" in f for f in failures), failures)
+
+    def test_missing_records_reference_fails(self):
+        failures = self.anchor(self.envelope(records=None))
+        self.assertEqual(failures, [
+            "item 10: generic-records envelope sig/e.json: record-format envelope declares no "
+            "provenance.input.records {path, scope} object"
+        ])
+
+    def test_string_records_reference_fails(self):
+        failures = self.anchor(self.envelope(records="sig/e.json.records"))
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("declares no provenance.input.records {path, scope} object", failures[0])
+
+    def test_records_reference_must_be_repo_scoped(self):
+        failures = self.anchor(self.envelope(records={"path": "sig/e.json.records", "scope": "envelope"}))
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("provenance.input.records must carry scope 'repo', got 'envelope'", failures[0])
+
+    def test_records_reference_resolving_outside_the_repository_fails(self):
+        failures = self.anchor(self.envelope(records={"path": "../e.records", "scope": "repo"}))
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("provenance.input.records resolves outside the repository", failures[0])
+
+    def test_missing_records_file_fails(self):
+        failures = self.anchor(self.envelope(records={"path": "sig/gone.records", "scope": "repo"}))
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("records file does not exist", failures[0])
+
+    def test_a_records_problem_does_not_hide_a_stale_pin(self):
+        self.r.write("sig/attest.json", b"EDITED")
+        failures = self.anchor(self.envelope(records=None))
+        self.assertEqual(len(failures), 2, failures)
+        self.assertTrue(any("stale citation" in f for f in failures), failures)
+
+    def test_wrong_t1_item_fails(self):
+        failures = self.anchor(self.envelope(t1_item=9))
+        self.assertEqual(failures, ["item 10: envelope sig/e.json declares t1_item 9, cited for item 10"])
+
+    def test_no_declared_path_does_not_fall_back_to_source(self):
+        env = self.envelope()
+        del env["provenance"]["input"]["path"]
+        failures = self.anchor(env)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("declares no provenance.input.path", failures[0])
+        self.assertIn("never falls back to source", failures[0])
+
+    def test_malformed_declared_path_fails_as_for_generic(self):
+        env = self.envelope()
+        env["provenance"]["input"]["path"] = {"path": "sig/attest.json", "scope": "envelope"}
+        failures = self.anchor(env)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("generic envelope sig/e.json: provenance.input.path object must carry scope 'repo'", failures[0])
+
+    def test_classic_generic_envelope_needs_no_records_reference(self):
+        env = self.envelope(kind="generic")
+        del env["provenance"]["input"]["records"]
+        self.assertEqual(self.anchor(env), [])
+
+
 class ReportDriftDiff(unittest.TestCase):
     """Drift between a fresh render and the committed report is a bounded unified diff (issue #719).
 
@@ -754,175 +879,19 @@ class CommittedTree(unittest.TestCase):
             for path in set(__import__("re").findall(r"`((?:design|sim|layout|spec|verification)/[\w./-]+\.\w+)`", text)):
                 self.assertTrue((c.REPO_ROOT / path).is_file(), f"{name} names a missing file: {path}")
 
-
-class KltAttestItem10Inventory(unittest.TestCase):
-    """End-to-end item-10 cases against the real grader (issue #511).
-
-    The comment-neutrality of the ``ci.yml`` pin lives in klt's
-    ``sha256-canonical-yaml-v1`` digest, not in this repo's checker -- the
-    grader owns the algorithm and the repo duplicates none of it. So these
-    tests drive ``klt signoff --attest`` and ``klt signoff --manifest`` in a
-    throwaway git repo and grade the fresh render's item-10 row: a
-    comment-only edit and a step added to an unrelated job stay ``met`` with
-    no chain edit, while a gate change inside ``jobs.signoff`` and an
-    un-refreshed raw-byte entry go ``unmet``/``stale_evidence``. Skipped
-    when ``klt`` is not on PATH (CI's signoff job installs the pinned
-    build, so this runs there); the checker's own pass-1 anchoring of the
-    producer's envelope shape is asserted without klt below.
-    """
-
-    SCRATCH_CI = """\
-name: scratch-ci
-on:
-  push:
-  pull_request:
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Unit tests
-        run: echo unit-tests
-  signoff:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Install klt
-        run: pip install klt
-      - name: Grade
-        run: python3 verification/signoff/check_tier_report.py
-"""
-
-    SCRATCH_README = b"scratch readme\n"
-
-    SCRATCH_INVENTORY = {
-        "schema_version": 1,
-        "kind": "t1-attestation-inventory",
-        "t1_item": 10,
-        "hygiene": [
-            "README.md",
-            {
-                "path": ".github/workflows/ci.yml",
-                "attest": "yaml",
-                "select": "jobs.signoff",
-            },
-        ],
-        "checks": [{"name": "ok", "argv": ["python3", "-c", "pass"]}],
-    }
-
-    @classmethod
-    def setUpClass(cls):
-        cls.klt = shutil.which("klt")
-        if cls.klt is None:
-            raise unittest.SkipTest(
-                "klt not on PATH (CI's signoff job installs the pinned grader)"
-            )
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(cls._tmp.cleanup)
-        cls.root = Path(cls._tmp.name).resolve()
-        (cls.root / ".github/workflows").mkdir(parents=True)
-        (cls.root / "attest").mkdir()
-        (cls.root / ".github/workflows/ci.yml").write_bytes(cls.SCRATCH_CI.encode())
-        (cls.root / "README.md").write_bytes(cls.SCRATCH_README)
-        inventory = cls.root / "attest/item10.json"
-        inventory.write_text(json.dumps(cls.SCRATCH_INVENTORY, indent=2) + "\n")
-        # The grader's grading basis is the git index (klayout-tools #5857):
-        # an untracked candidate is dropped, so stage everything first.
-        subprocess.run(["git", "init", "-q"], cwd=cls.root, check=True)
-        cls._git("add", "-A")
-        proc = cls.klt_run(
-            "signoff", "--attest", "10",
-            "--inventory", "attest/item10.json",
-            "-o", "attest/item10-envelope.json",
+    def test_item10_envelope_is_in_records_format(self):
+        envelope = json.loads((c.SIGNOFF_DIR / "repo-hygiene.generic.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            envelope["kind"], "generic-records",
+            "item 10's envelope was re-attested without --records and fell back to the classic shape: "
+            "klt signoff --attest 10 over the pair is not refused, both kinds still grade met, and the "
+            "checker anchors either -- re-attest with --records (signoff README, refresh procedure, issue #1446)",
         )
-        if proc.returncode != 0:
-            if "unrecognized arguments" in (proc.stderr or ""):
-                raise unittest.SkipTest(
-                    "installed klt predates --attest (issue #511 needs the pinned build)"
-                )
-            raise AssertionError(f"attest failed in the scratch repo: {proc.stderr}")
-        manifest = {
-            "block": "scratch",
-            "kind": "analog",
-            "evidence": {
-                "10": {
-                    "file": "attest/item10-envelope.json",
-                    "content_hash": sha(inventory.read_bytes()),
-                }
-            },
-        }
-        (cls.root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        cls.manifest = manifest
-        cls._git("add", "-A")
-
-    @classmethod
-    def _git(cls, *args):
-        subprocess.run(["git", *args], cwd=cls.root, check=True, capture_output=True)
-
-    @classmethod
-    def klt_run(cls, *argv):
-        return subprocess.run(
-            [cls.klt, *argv], cwd=cls.root, capture_output=True, text=True, check=False
+        self.assertEqual(envelope["attestation"]["record_format"], 2)
+        self.assertFalse(
+            [check for check in envelope["attestation"]["checks"] if check.get("check") == "present"],
+            "the per-file pins belong in repo-hygiene.generic.records, one line per covered file",
         )
-
-    @classmethod
-    def item10(cls):
-        proc = cls.klt_run("signoff", "--manifest", "manifest.json", "--format", "json")
-        if proc.returncode not in (0, 3):
-            raise AssertionError(f"render failed: {proc.stderr}")
-        report = json.loads(proc.stdout)
-        row = next(item for item in report["items"] if item.get("id") == 10)
-        return row.get("status"), row.get("reason")
-
-    def setUp(self):
-        (self.root / ".github/workflows/ci.yml").write_bytes(self.SCRATCH_CI.encode())
-        (self.root / "README.md").write_bytes(self.SCRATCH_README)
-
-    def test_baseline_envelope_is_met(self):
-        self.assertEqual(self.item10(), ("met", None))
-
-    def test_comment_only_ci_edit_stays_met_with_no_chain_edit(self):
-        path = self.root / ".github/workflows/ci.yml"
-        path.write_bytes(self.SCRATCH_CI.encode() + b"\n# a pure comment\n")
-        self.assertEqual(self.item10(), ("met", None))
-
-    def test_key_reorder_stays_met(self):
-        text = self.SCRATCH_CI.replace(
-            "  push:\n  pull_request:\n", "  pull_request:\n  push:\n"
-        )
-        self.assertNotEqual(text, self.SCRATCH_CI)
-        (self.root / ".github/workflows/ci.yml").write_text(text)
-        self.assertEqual(self.item10(), ("met", None))
-
-    def test_step_added_to_an_unrelated_job_stays_met(self):
-        text = self.SCRATCH_CI.replace(
-            "      - name: Unit tests\n        run: echo unit-tests",
-            "      - name: Unit tests\n        run: echo unit-tests\n"
-            "      - name: One more suite\n        run: echo more",
-        )
-        self.assertNotEqual(text, self.SCRATCH_CI)
-        (self.root / ".github/workflows/ci.yml").write_text(text)
-        self.assertEqual(self.item10(), ("met", None))
-
-    def test_gate_change_inside_signoff_job_is_stale_evidence(self):
-        text = self.SCRATCH_CI.replace(
-            "      - name: Grade\n",
-            "      - name: Grade\n        continue-on-error: true\n",
-        )
-        self.assertNotEqual(text, self.SCRATCH_CI)
-        (self.root / ".github/workflows/ci.yml").write_text(text)
-        self.assertEqual(self.item10(), ("unmet", "stale_evidence"))
-
-    def test_raw_byte_entry_edit_without_refresh_is_stale_evidence(self):
-        (self.root / "README.md").write_bytes(self.SCRATCH_README + b"edited\n")
-        self.assertEqual(self.item10(), ("unmet", "stale_evidence"))
-
-    def test_checker_pass1_anchors_the_producer_envelope(self):
-        # The producer's generic envelope shape (attestation block, repo-scoped
-        # provenance.input.path naming the attest inventory) anchors through the
-        # checker's existing declared-input rule; the JSON inventory is not a
-        # `.inventory.md`, so no markdown pair re-hash runs against it -- the
-        # grader's live re-hash in the render above is the freshness gate.
-        self.assertEqual(c.anchor_citations(self.manifest, repo_root=self.root), ([], 1))
 
 
 if __name__ == "__main__":

@@ -766,15 +766,17 @@ def _regenerate_under_edit(
     directory: str,
     edit: Callable[[pathlib.Path], None],
     moved: tuple[str, ...],
+    *,
+    campaigns: bool = False,
 ) -> dict[str, tuple[dict, dict]]:
     """A generator run once in a sandbox under ``edit``, and compared.
 
     The one sequence behind every edit-a-shared-input regression: the
     startup timing edits (the dead-init pair's step, the slow ramp's stop,
     the brown-out fixture, the dead-init window and the stuck-rail timing),
-    the release-crossing edit, the two UVLO regressions that edit a shared
-    input of their generator (``UvloTypicalFallingTripHasOneDefinition`` and
-    the step-size edit of ``UvloTransientArgumentsHaveOneDefinition``), the
+    the release-crossing edit, the two UVLO regressions that edit shared
+    inputs of their generator (the step-size edit and the trip-edge and
+    ``FALLING_TYP`` edit of ``UvloTransientArgumentsHaveOneDefinition``), the
     drive-rail edit (``UvloRailRequestsTakeTheHarnessRailStimulus``) and the
     measurement renames. What each test reads back off its documents stays
     its own, and a refusal keeps its own launch, for an exit this helper
@@ -791,10 +793,19 @@ def _regenerate_under_edit(
     its own, so no two calls share a run; an ``edit`` that applies two
     changes together, as the paired measurement renames do, gets the one
     launch.
+
+    ``campaigns`` holds the directory's ``campaign-*.json`` specs to the
+    same rules beside its requests: exactly the tracked ones written, each
+    not named in ``moved`` byte for byte, each named one returned. Off by
+    default, for the callers whose checks read the requests alone.
     """
     tmp = _run_in_sandbox(case, script_rel, edit)
     written = _written_requests(tmp, directory)
-    case.assertEqual(written, _tracked_requests()[directory])
+    tracked = _tracked_requests()[directory]
+    if campaigns:
+        written += _written_campaigns(tmp, directory)
+        tracked += _tracked_campaigns()[directory]
+    case.assertEqual(written, tracked)
     documents: dict[str, tuple[dict, dict]] = {}
     for rel in written:
         name = pathlib.Path(rel).name
@@ -1013,40 +1024,8 @@ def _load_harness(name: str):
     return importlib.import_module(f"harness.{name}")
 
 
-def _load_harness_uvlo_limits():
-    return _load_harness("uvlo_limits")
-
-
-def _load_harness_corners():
-    return _load_harness("corners")
-
-
 def _load_uvlo_trip_generator():
     return _load_by_path(UVLO_KLT / "gen_requests.py", "uvlo_trip_gen_for_test")
-
-
-def _load_harness_uvlo_levels():
-    """The module ``UvloMeasurementLevelsHaveOneDefinition`` replaces the
-    levels on before re-loading the entry points."""
-    return _load_harness("uvlo_levels")
-
-
-def _load_harness_uvlo_transient():
-    """Load the shared timing module used by the request builders."""
-    return _load_harness("uvlo_transient")
-
-
-def _load_harness_klt_uvlo():
-    """The generators bind ``trip`` / ``response`` / ``base`` from this
-    object, which
-    ``UvloMeasurementLevelsHaveOneDefinition`` re-loads under its patched
-    levels before the generators that import it."""
-    return _load_harness("klt_uvlo")
-
-
-def _load_harness_klt_drive():
-    """Load the shared drive module used to build expected requests."""
-    return _load_harness("klt_drive")
 
 
 def _load_startup_generator():

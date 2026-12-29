@@ -11,8 +11,65 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #1450**: test(sim): check UVLO campaign row renames in the study test run
+- **Issue #1449** (closed): Check UVLO campaign row renames in the existing study test run
+- **PR #1259**: docs(spec): draft record for the unmet UVLO guaranteed-off window
+- **PR #1447**: signoff: adopt per-file records for the item-10 attestation; grader pin 8dd067e1
+- **PR #1443**: chore(loom): resync installed Loom to v0.20.196
+- **PR #1445**: Use the shared netlist_closure.sha256_file in the layout provenance checker
+- **PR #1442**: refactor(sim): remove the uncalled jobs() from rail-history tables.py
+- **PR #1440**: refactor(layout): re-export the shared evidence preflight from signoff_store
+- **Issue #1257** (closed): Decide what the UVLO guaranteed-off window is, now that 3.3 V has a counterexample
+- **Issue #1446** (closed): Adopt mergeable per-file records for the item-10 signoff attestation
+- **Issue #1444** (closed): Use the shared netlist_closure.sha256_file in the layout provenance checker
+- **Issue #1441** (closed): Remove the uncalled jobs() function from the rail-history tables.py
+- **Issue #1439** (closed): Re-export the shared evidence preflight from signoff_store and drop its unused default
+
+### 2026-12-27
+
+- **PR #1437**: chore(loom): resync installed Loom to v0.20.192
+
+### 2026-12-26
+
+- **PR #1435**: test(sim): call _load_harness directly instead of six one-line wrappers
+- **PR #1433**: chore(loom): resync installed Loom to v0.20.187
+- **PR #1430**: refactor: centralize UVLO closure trip measurements
+- **PR #1428**: refactor(sim): derive the 1k UVLO trip requests from the PDK-resistor ones
+- **PR #1426**: sim: record the 1 s collapse-low hold from the batch fleet
+- **PR #1425**: refactor(sim): share the DUT include swap for UVLO derived decks
+- **PR #1423**: sim: share the output-directory CLI launcher across the UVLO request tests
+- **PR #1422**: Reuse case summaries and measurement rows in the logic-rail renderer
+- **PR #1419**: sim: define the seven item-5 drive shards once in klt_drive
+- **PR #1418**: Use one indexed point list for mismatch run counts and dispatch
+- **PR #1417**: Drop the unread values in the logic-rail summarize.py
+- **PR #1413**: Remove unused sequence_of helper from logic-rail summarize.py
+- **PR #1411**: sim: build each UVLO startup deck and request together in main()
+- **PR #1407**: sim: record the 45-point logic-rail grid from the batch fleet
+- **PR #1409**: chore(loom): resync installed Loom to v0.20.186
+- **Issue #1434** (closed): Call _load_harness directly instead of six one-line wrappers in the request-test library
+- **Issue #1408** (closed): Call the shared corner-log writer directly in mismatch campaigns
+- **Issue #1429** (closed): Declare the shared UVLO closure-trip grades once
+- **Issue #1427** (closed): Derive both 1k UVLO trip requests alongside their decks from the PDK-resistor requests
+- **Issue #1424** (closed): Share DUT include substitution for UVLO startup and 1k trip decks
+- **Issue #1421** (closed): Share the output-directory CLI launcher across the two UVLO request tests
+- **Issue #1420** (closed): Reuse case summaries and measurement rows in the logic-rail renderer
+- **Issue #1416** (closed): Share the seven item-5 drive shards with the UVLO override study
+- **Issue #1415** (closed): Use one indexed point list for mismatch run counts and dispatch
+- **Issue #1414** (closed): Drop the unread values in the logic-rail summarize.py
+- **Issue #1412** (closed): Remove the unused sequence_of helper from the logic-rail summarize.py
+- **Issue #1410** (closed): Build each UVLO startup deck and request together in main()
+- **Issue #1213** (closed): Measure what OUT does when the logic rail is absent or collapses while the drive rail is valid
+- **Issue #1184** (closed): Probe the extracted UVLO clamp at the failing 27 °C low-line corner
+- **Issue #1225** (closed): Measure a UVLO override that gates the pre-driver instead of overpowering the output stage
+
 ### 2026-12-25
 
+- **PR #1406**: sim: drop the override test that compares a committed file with its own copy
+- **PR #1404**: chore(loom): resync installed Loom to v0.20.184
+- **PR #1252**: feat(sim): measure a gated pre-driver against the dominant UVLO clamp
+- **Issue #1405** (closed): Remove a UVLO override test assertion that compares a committed file with its own copy
 - **PR #1401**: sim: record batch evidence for the remaining UVLO clamp replay legs (#1184)
 - **PR #1400**: sim: drop build-count and write-order checks from the request generator tests
 - **Issue #1380** (closed): Drop build-count and write-order checks from the post-layout request generator tests
@@ -941,21 +998,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **Issue #369** (closed): T1 item 7 (Post-layout verification): klt pex report on the current gate_driver_core GDS
 - **PR #393**: feat: grade Ron*W per-PVT bound with klt yield, closing item 6 gap
 - **Issue #379** (closed): T1 item 6 (Monte Carlo): draft the Ron·W statistical-row decision for ratification and clear the ronw_nfet_06v0 gap
-
-### 2026-10-28
-
-- **PR #384**: feat(sim): shard item-5 requests to encode ratified DR-0016/0020 corner bounds
-- **PR #383**: feat(signoff): grade uvlo and drive_rail rows of T1 item 5 as klt sim evidence
-- **PR #381**: spec: draft record 0021 bounding low-line UVLO lockout timing rows
-- **PR #380**: docs: draft Ron·W statistical-row decision 0021 and fix item 5-7 doc drift
-- **Issue #376** (closed): T1 item 5 (corner verification): encode ratified exceptions 0016/0020 in the klt sim requests so item 5 grades the ratified spec
-- **Issue #377** (closed): T1 item 5 (corner verification): express the uvlo and drive_rail rows as graded klt sim evidence (remove the declared gaps)
-- **Issue #378** (closed): T1 item 5 (corner verification): resolve the sf_-40c low-line UVLO lockout (no ratified exception)
-
-### 2026-10-27
-
-- **PR #373**: feat(signoff): cite klt sim corner envelopes for T1 item 5
-- **PR #372**: feat(signoff): cite Monte Carlo mismatch campaigns as klt yield evidence for T1 item 6
-- **Issue #367** (closed): T1 item 5 (Full corner verification): cite klt sim corner envelopes covering every ratified spec/gate-driver.md row
-- **Issue #368** (closed): T1 item 6 (Monte Carlo): express the four local-mismatch campaigns as klt yield reports and cite them
 

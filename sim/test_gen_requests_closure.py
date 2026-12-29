@@ -34,10 +34,7 @@ sys.path.insert(0, str(SIM))
 
 from gen_requests_testlib import (  # noqa: E402
     _load_by_path,
-    _load_harness_corners,
-    _load_harness_klt_drive,
-    _load_harness_uvlo_levels,
-    _load_harness_uvlo_limits,
+    _load_harness,
 )
 
 CLOSURE_KLT = SIM / "gate-driver-core-uvlo-closure-test" / "klt"
@@ -79,10 +76,10 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.gen = _load_by_path(CLOSURE_KLT / "gen_requests.py", "closure_gen_for_test")
-        cls.levels = _load_harness_uvlo_levels()
-        cls.limits = _load_harness_uvlo_limits()
-        cls.corners = _load_harness_corners()
-        cls.drive = _load_harness_klt_drive()
+        cls.levels = _load_harness("uvlo_levels")
+        cls.limits = _load_harness("uvlo_limits")
+        cls.corners = _load_harness("corners")
+        cls.drive = _load_harness("klt_drive")
         cls.requests = {
             name: json.loads((CLOSURE_KLT / name).read_text())
             for name in (STAIRCASE, CONTROL, FALLING, RISING, *DEMO)
