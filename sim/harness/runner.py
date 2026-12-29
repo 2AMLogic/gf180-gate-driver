@@ -84,17 +84,6 @@ RELTOL_SOURCE_DEFAULT = "harness default"
 RELTOL_SOURCE_MANIFEST = "manifest override"
 
 
-def reltol_is_manifest_override(tb: Testbench) -> bool:
-    """Whether ``tb``'s manifest opts into its own ``reltol``.
-
-    Single source of truth for the three places that must agree: whether
-    :func:`compose_deck` appends the harness default, what
-    :func:`effective_reltol` reports, and which source string
-    ``report.py`` writes onto the record.
-    """
-    return any(_RELTOL_OPTION_RE.search(option) for option in tb.options)
-
-
 def effective_reltol(tb: Testbench) -> tuple[str, str]:
     """The ``reltol`` this testbench's decks run at, and where it came from.
 
@@ -104,7 +93,8 @@ def effective_reltol(tb: Testbench) -> tuple[str, str]:
     ``(value, source)`` where ``source`` is :data:`RELTOL_SOURCE_DEFAULT` or
     :data:`RELTOL_SOURCE_MANIFEST`; ``report.py`` records both on the
     record's Environment block, per issue #156's "record the tolerance
-    settings" ask.
+    settings" ask. :func:`compose_deck` decides whether to append the harness
+    default from the same ``source``.
     """
     for option in tb.options:
         if _RELTOL_OPTION_RE.search(option):
@@ -180,10 +170,11 @@ def compose_deck(
     ]
     for option in tb.options:
         lines.append(f".options {option}")
-    if not reltol_is_manifest_override(tb):
+    reltol, reltol_source = effective_reltol(tb)
+    if reltol_source == RELTOL_SOURCE_DEFAULT:
         # Harness-wide transient-tolerance default -- see DEFAULT_TRAN_RELTOL
         # above and sim/README.md's "Transient tolerance convention".
-        lines.append(f".options reltol={DEFAULT_TRAN_RELTOL}")
+        lines.append(f".options reltol={reltol}")
 
     if tb.dut is not None:
         lines += [
