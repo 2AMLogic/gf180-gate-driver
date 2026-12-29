@@ -135,16 +135,16 @@ def probe_broker(base: str, repo: str, timeout: float = PROBE_TIMEOUT_S) -> None
                      f"{': ' + err if isinstance(err, str) else ''})")
 
 
-def preflight(repo_root: Path, *, klt: str = "klt", env=None,
+def preflight(repo_root: Path, *, env=None,
               which=shutil.which, run=subprocess.run, probe=probe_broker) -> None:
     """Raise :class:`StoreError` unless an evidence run could be stored."""
     env = os.environ if env is None else env
     base = env.get(ENV_BROKER)
     if not base:
         raise StoreError(f"no artifact broker configured (${ENV_BROKER} is unset)")
-    exe = which(klt)
+    exe = which("klt")
     if exe is None:
-        raise StoreError(f"`{klt}` is not on PATH")
+        raise StoreError("`klt` is not on PATH")
     try:
         p = run([exe, "artifact", "put", "--help"], capture_output=True, text=True,
                 timeout=60, check=False)
@@ -152,7 +152,7 @@ def preflight(repo_root: Path, *, klt: str = "klt", env=None,
     except (OSError, subprocess.TimeoutExpired):
         ok = False
     if not ok:
-        raise StoreError(f"`{klt}` has no `artifact put` verb; install klayout-tools "
+        raise StoreError("`klt` has no `artifact put` verb; install klayout-tools "
                          f"at or after {KLT_ARTIFACT_MIN_COMMIT[:12]}")
     check_klt_uri_scheme(exe, run=run)
     probe(base, _repo_name(repo_root, env, run))
