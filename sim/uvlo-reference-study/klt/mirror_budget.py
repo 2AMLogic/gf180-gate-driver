@@ -111,11 +111,10 @@ def terms(corner_rows, area_only=False, *, length=20, pre_run=False):
     }
 
 
-def predicted(budget=BUDGET, area_only=False, *, length=20, pre_run=False):
-    """Every corner's prediction, in the study's corner order."""
-    table = rows(budget)
+def predicted(corners, area_only=False, *, length=20, pre_run=False):
+    """Every corner's prediction from ``rows()``, in the study's corner order."""
     return [
-        (process, temp, terms(table[(process, temp)], area_only, length=length, pre_run=pre_run))
+        (process, temp, terms(corners[(process, temp)], area_only, length=length, pre_run=pre_run))
         for process in ORDER
         for temp in (-40, 27, 125)
     ]
@@ -173,8 +172,9 @@ def main(argv=None):
             parser.error("--length-sweep tabulates every length; --length is for the per-corner table")
         print("| Length (um) | MP1 gm/Id ratio | MALP1 gm/Id ratio | Estimated sigma F / R (V) |")
         print("|---|---|---|---|")
+        corners = rows()
         for length, (mirror, load) in GM_ID_RATIOS.items():
-            sigmas = [row["predicted"] for _, _, row in predicted(length=length)]
+            sigmas = [row["predicted"] for _, _, row in predicted(corners, length=length)]
             ranges = [f"{min(values):.3f}-{max(values):.3f}" for values in zip(*sigmas)]
             print(f"| {length} | {mirror:.4f} | {load:.4f} | {' / '.join(ranges)} |")
         return 0
@@ -192,7 +192,7 @@ def main(argv=None):
     print("| " + " | ".join(header) + " |")
     print("|---" * len(header) + "|")
     table = predicted(
-        area_only=args.area_only, pre_run=args.pre_run, length=length
+        rows(), area_only=args.area_only, pre_run=args.pre_run, length=length
     )
     for process, temp, row in table:
         cells = [
