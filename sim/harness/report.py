@@ -37,6 +37,7 @@ from . import HARNESS_VERSION
 from .corners import DEFAULT_TEMPERATURES_C, PvtPoint, Rail, supply_points
 from .evidence_lint import _git
 from .pdk import Pdk
+from .record_id import format_record_id
 from .runner import PointResult, effective_reltol
 from .testbench import Testbench, effective_limits
 
@@ -106,16 +107,6 @@ def git_provenance(repo_root: Path) -> dict:
         "branch": branch or "unknown",
         "dirty": working_tree_dirty(repo_root),
     }
-
-
-def format_record_id(short_sha: str, when: _dt.datetime) -> str:
-    """``<YYYYMMDD>-<HHMMSS>-<short-git-sha>`` -- see ``sim/README.md``.
-
-    The git sha is the *only* provenance carried in the id; a dirty tree is
-    reported inside the record body instead, so the id keeps the exact shape
-    the ratified convention specifies.
-    """
-    return f"{when.strftime('%Y%m%d-%H%M%S')}-{short_sha}"
 
 
 def allocate_record_id(

@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
 | `sim/harness/README.md` | `sha256:ae2872198840bdc6eee8f8efbd6138ef42f5a4464714c3a499ae20b54d480249` |
-| `layout/README.md` | `sha256:65ef9c78482661e6ab0bc109cdcdc940a2e1db2aa58240861ac5f59c0a792389` |
+| `layout/README.md` | `sha256:932b641ddc8a62920c97f31d15fc37d02ca674bf6c530fc45809699ac27a65b4` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2640,3 +2640,17 @@ the `ci.yml` edit rendered item 10 `unmet` / `stale_evidence`. The rows in the
 tables above are unchanged: none of those raw-byte members is edited, and the
 `ci.yml` row carries no raw pin. No simulation, netlisting or layout flow was
 run.
+
+## Re-audit for issue #1469 (2026-12-29)
+
+One raw-byte member changed: `layout/README.md`, one line of the directory
+listing. `common/report_id.py` was described as "shared <record-id> minting";
+it now reads "git sha lookup for the run scripts' <record-id>". That matches
+the tree: the ID format moved to `sim/harness/record_id.py`, shared with
+`sim/`, and `report_id.py` holds only the git sha lookup. The Status and
+Regenerating sections, and every reproduction command, are unchanged. The
+findings above still hold. Only that file's row in the tables above moved.
+
+What was actually run for this re-audit: the three declared checks (re-run by
+the re-attestation itself) and `check_tier_report.py`, under the CI-pinned
+grader `8dd067e1`. No simulation, netlisting or layout flow was run.
