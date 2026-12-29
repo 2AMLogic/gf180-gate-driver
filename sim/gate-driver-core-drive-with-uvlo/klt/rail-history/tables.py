@@ -121,13 +121,9 @@ def label(corner_id):
     return f"`{process}`, {temp} °C", f"{logic} / {drive}"
 
 
-def locked(row, name=LOCKOUT):
-    value = row.get(name)
+def locked(row):
+    value = row.get(LOCKOUT)
     return None if value is None else value > LOCKED_V
-
-
-def state(row):
-    return "locked" if locked(row) else "released"
 
 
 def flat_schematic():
@@ -138,14 +134,13 @@ def flat_schematic():
 
 
 def flat_december():
-    """``{corner_id: {leg: {measurement: value}}}`` from the item-7 report."""
+    """Extracted flat-rail values by corner and measurement from the item-7 report."""
     rows = {}
     for delta in json.loads(DECEMBER.read_text())["delta"]:
         if delta["testbench"] != "request-nominal":
             continue
         corner = rows.setdefault(delta["corner_id"], {})
-        for leg in ("schematic", "extracted"):
-            corner.setdefault(leg, {})[delta["measurement"]] = delta[f"{leg}_value"]
+        corner[delta["measurement"]] = delta["extracted_value"]
     return rows
 
 
@@ -197,7 +192,7 @@ def leg_table(flat, legs, points, drive):
             if row is None:
                 continue
             cells = [f"{point}, {rail} V", APPROACH[stem]]
-            was = flat.get(corner_id, {}).get("extracted", {})
+            was = flat.get(corner_id, {})
             if drive:
                 cells.append(pair(was, SOURCE, SINK, amps))
                 cells += [ns(was.get(name)) for name in TIMING]
