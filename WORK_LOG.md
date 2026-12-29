@@ -11,8 +11,29 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #1468**: refactor(sim): read the UVLO device budget once per mirror-length sweep
+- **PR #1466**: chore(loom): resync installed Loom to v0.20.203
+- **PR #1465**: refactor(sim): share the corner-id formatter with Challenge #5 timing tables
+- **PR #1463**: ci(signoff): run provenance tests once and give item-10 attest regressions their own command
+- **PR #1462**: chore(loom): resync installed Loom to v0.20.200
+- **Issue #1467** (closed): Read the UVLO device budget once per mirror-length sweep
+- **Issue #1464** (closed): Share the harness corner ID formatter with Challenge #5 timing tables
+- **Issue #854** (closed): Run layout provenance regression tests once in CI
+- **Issue #927** (closed): Run item-10 attestation regressions through an explicit grader command
+
 ### 2026-12-28
 
+- **PR #1461**: chore(loom): resync installed Loom to v0.20.199
+- **PR #1459**: Allocate layout signoff record IDs in one timestamp loop
+- **PR #1460**: test(sim): share UVLO generator runs for trip-edge and response-trigger checks
+- **PR #1455**: Read each UVLO reference-study source deck once per run
+- **PR #1456**: Build each UVLO study trip request once for grading, control and campaign
+- **Issue #1457** (closed): Allocate layout signoff record IDs in one timestamp loop
+- **Issue #1454** (closed): Reuse UVLO generator runs for trip-edge and response-trigger checks
+- **Issue #1453** (closed): Use one source-deck read for the UVLO reference-study generator
+- **Issue #1451** (closed): Build each UVLO study trip request once for grading, control and campaign
 - **PR #1450**: test(sim): check UVLO campaign row renames in the study test run
 - **Issue #1449** (closed): Check UVLO campaign row renames in the existing study test run
 - **PR #1259**: docs(spec): draft record for the unmet UVLO guaranteed-off window

@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-28T20:05:28Z (snapshot; compare against live labels)_
+_Generated: 2026-12-29T20:45:45Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -42,15 +42,12 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#1451**: Build each UVLO study trip request once for grading, control and campaign
-- **#1453**: Use one source-deck read for the UVLO reference-study generator
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#1455**: Read each UVLO reference-study source deck once per run
-- **#1456**: Build each UVLO study trip request once for grading, control and campaign
+- **#1298**: fix(layout): meet DF.9 on every tap pad and write the GDS at 0.001 um
 
 ## Approved (Awaiting Merge)
 
@@ -67,12 +64,8 @@ Issues carrying `loom:curated`.
 ## Proposed (Architect / Hermit)
 
 - **#570**: Let pip resolve the pinned signoff grader’s dependencies *(hermit)* *(held)*
-- **#854**: Run layout provenance regression tests once in CI *(hermit)*
-- **#927**: Run item-10 attestation regressions through an explicit grader command *(hermit)*
 - **#1431**: Build UVLO startup case pairs without a callback table *(hermit)* *(held)*
-- **#1451**: Build each UVLO study trip request once for grading, control and campaign *(hermit)*
-- **#1454**: Reuse UVLO generator runs for trip-edge and response-trigger checks *(hermit)*
-- **#1457**: Allocate layout signoff record IDs in one timestamp loop *(hermit)*
+- **#1469**: Share one evidence ID formatter across layout and simulation *(hermit)*
 
 ## Epics
 
@@ -86,11 +79,11 @@ _None._
 | Very important | 0 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 2 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 1 |
-| Architect / Hermit proposals | 7 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
