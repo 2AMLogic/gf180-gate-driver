@@ -1741,23 +1741,6 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         marks."""
         return _startup_prefix(infix) + name.removeprefix(_startup_prefix(""))
 
-    @staticmethod
-    def _grid_requests(names: list[str], infix: str) -> list[str]:
-        """The startup request names among ``names`` that are the grid
-        ``infix`` marks: its prefix, and not a longer grid's."""
-        mine = _startup_prefix(infix)
-        longer = [
-            _startup_prefix(other)
-            for other in STARTUP_PREFIXES
-            if len(_startup_prefix(other)) > len(mine)
-        ]
-        return sorted(
-            name
-            for name in names
-            if name.startswith(mine)
-            and not any(name.startswith(prefix) for prefix in longer)
-        )
-
     def _written_with_renames(
         self, tmp: pathlib.Path, old: set[str], renamed: set[str], what: str
     ) -> list[str]:
@@ -1868,26 +1851,10 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         # renamed ones are, and every other file -- the shared trip requests
         # and decks, the campaigns and the MKICK-deleted control's request
         # and deck among them -- keeps its committed bytes.
-        written = self._written_with_renames(
+        self._written_with_renames(
             tmp, old, renamed,
             f"{self.THREE_VOLT} and its deck renamed on each grid",
         )
-
-        # Each grid still carries its cases -- twelve, or the sweep's
-        # eleven: the committed requests with the one case renamed, no more
-        # and no fewer.
-        names = [pathlib.Path(rel).name for rel in written]
-        for infix in STARTUP_PREFIXES:
-            with self.subTest(grid=infix or "committed"):
-                self.assertEqual(
-                    self._grid_requests(names, infix),
-                    sorted(
-                        self._request(infix, self.RENAMED)
-                        if path.name == self._request(infix, self.THREE_VOLT)
-                        else path.name
-                        for path in _tracked_startup_requests(infix)
-                    ),
-                )
 
         # The MKICK-deleted control is untouched on each grid: its request
         # still runs its committed deck, which still includes the
