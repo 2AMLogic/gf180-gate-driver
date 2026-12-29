@@ -24,7 +24,8 @@ How the projection is kept honest:
    statuses of every row and the report's own counts, so a report this script
    does not grade the way `klt pex` did cannot be projected by it.
 3. **One bound moves.** `ipeak_sink_a` of `request-stretch` at the two corners
-   in `CORNERS` is graded at `FLOOR_A`; every other row keeps its limit.
+   in `CORNERS` is graded at `FLOOR_A`; every other row keeps the
+   classification the control verified and is not graded again.
 
 A leg passes when it has a value inside its limits (bounds inclusive), fails
 when the value is outside, and is an error when it has no value. A row takes
@@ -115,10 +116,6 @@ def grade(row: dict, limits: dict, proposed: bool) -> dict:
     return {**row, "schematic_status": statuses[0], "extracted_status": statuses[1], "status": worst}
 
 
-def regrade(report: dict, limits: dict, proposed: bool) -> list:
-    return [grade(row, limits, proposed) for row in report["delta"]]
-
-
 def counts(rows: list, key: str) -> dict:
     return {status: sum(1 for row in rows if row[key] == status) for status in STATUSES}
 
@@ -126,7 +123,8 @@ def counts(rows: list, key: str) -> dict:
 def project(report: dict, limits: dict) -> dict:
     """Official counts, projected counts and every row with both classifications."""
     recorded = report["delta"]
-    for was, now in zip(recorded, regrade(report, limits, proposed=False)):
+    for was in recorded:
+        now = grade(was, limits, proposed=False)
         for key in ("schematic_status", "extracted_status", "status"):
             if was[key] != now[key]:
                 raise ProjectionError(
@@ -137,9 +135,10 @@ def project(report: dict, limits: dict) -> dict:
     declared = {"pass": report["passed"], "fail": report["failed"], "error": report["errored"]}
     if official != declared:
         raise ProjectionError(f"control: the rows count {official}, which does not reproduce the report's {declared}")
+    # The control vouches for every recorded classification, so only rows the proposal names are graded again.
     rows = [
-        {**now, "recorded_status": was["status"]}
-        for was, now in zip(recorded, regrade(report, limits, proposed=True))
+        {**(grade(was, limits, proposed=True) if in_proposed_scope(was) else was), "recorded_status": was["status"]}
+        for was in recorded
     ]
     return {
         "official": official,
