@@ -22,7 +22,8 @@ re-graded by a command, and CI re-grades it on every PR.
 | `design-sources.inventory.md`, `testbenches.inventory.md` | The audited inventories items 1 and 9 bind to: every listed source/testbench with its sha256, the regeneration or cold-start command, and what the audit did and did not run. Read the "What was actually run" sections before quoting either `met`. |
 | `check_tier_report.py` | The freshness gate run by the `signoff` CI job (and `npm run signoff:check`): anchors every manifest pin to the live tree's sha256, re-runs the grading, and diffs the fresh render against the committed report. Explicit `provenance.input.path` bindings are resolved with the grader's own semantics (string beside the envelope, repo-scoped object from the repo root; a malformed declared path fails, never falls back to `source`), every `path` + `sha256:` pair an inventory lists is re-hashed, and a `generic-records` envelope's `records` reference must name an existing in-repo file (its lines the grader re-hashes in the render). |
 | `yield/*.samples.json`, `yield/*.yield.json` | T1 item **6** (issue #368): per campaign, the `klt yield` sample-set document (converted from the committed `sim/*-mismatch` `samples-*.csv` by `sim/mc_to_yield.py`) and its committed `klt yield --format json` report. The manifest pins each *samples* file (a `yield` citation's `content_hash` is the hash of the samples document its report names). |
-| `test_check_tier_report.py` | Stdlib regression tests for the checker (run by the `signoff` CI job): both path forms, malformed/missing/stale/wrong-item cases, `source` unable to redirect a binding, the `generic-records` kind and its `records` reference, the legacy item-8 rule, compound item 11, inventory hashes; plus the klt-gated item-10 attest gate run on a classic and on a record-format envelope in a scratch git repo. |
+| `test_check_tier_report.py` | Stdlib regression tests for the checker: both path forms, malformed/missing/stale/wrong-item cases, `source` unable to redirect a binding, the `generic-records` kind and its `records` reference, the legacy item-8 rule, compound item 11, inventory hashes, committed-tree checks. Needs no `klt` and skips nothing: `python3 verification/signoff/test_check_tier_report.py`, also picked up by `python3 scripts/run_tests.py` (the `test` CI job). |
+| `attest_item10_regressions.py` | The item-10 attest gate driven end to end through the real grader, on a classic and on a record-format envelope in a scratch git repo. Needs `klt` at the pinned build on `PATH` and exits nonzero without it: `python3 verification/signoff/attest_item10_regressions.py` (run by the `signoff` CI job). Not named `test_*.py`, so discovery does not run it. |
 
 ## Current graded state: 9/11 met, tier `null` — the honest state
 
@@ -1044,8 +1045,8 @@ must move with it, and CI enforces that:
    documents, the audit inventory itself). The line between the two is the
    YAML parse: a `#` comment between a step's keys or a blank line inside
    the job is not drift, but a `#` line inside a step's `run: |` block is
-   script text, so adding one there is a gate change (both cases are in the
-   klt-gated tests).
+   script text, so adding one there is a gate change (both cases are in
+   `attest_item10_regressions.py`).
 3. Regenerate the committed record:
 
    ```bash
@@ -1084,7 +1085,13 @@ On a shared host with provisioned tool paths (e.g. a fleet worker), run that
 install inside a throwaway `uv venv` — or skip the install entirely with
 `uvx --from "git+https://github.com/2AMLogic/klayout-tools@8dd067e180a92e3ed92d5a3b73642545a50f7c5a" klt signoff …` — rather than installing into the host's
 shared tool paths; the bare `pip install` above is for an ephemeral CI runner
-or an already-isolated virtualenv.
+or an already-isolated virtualenv. The attestation regressions run the same
+way, with the pinned `klt` first on `PATH`:
+
+```bash
+uvx --from "git+https://github.com/2AMLogic/klayout-tools@8dd067e180a92e3ed92d5a3b73642545a50f7c5a" \
+  python3 verification/signoff/attest_item10_regressions.py
+```
 
 ## Grader pin move, 21b0cc1d to 3a75c3ae (issue #288)
 
@@ -1230,7 +1237,8 @@ the inventory's hash, so the envelope anchors through its declared
 `provenance.input.path` as before, and pass 1 additionally requires the
 `records` reference to name an existing in-repo file. The gate on both
 formats is exercised against the pinned build by
-`test_check_tier_report.py`'s two klt-gated classes, which run the same
+`attest_item10_regressions.py`'s two classes (in
+`test_check_tier_report.py` until issue #927), which run the same
 cases on a classic and on a records envelope in a scratch git repo:
 comment-only (at the end of the file and between a step's keys inside
 `jobs.signoff`), key-reorder and unrelated-job edits stay `met` with no

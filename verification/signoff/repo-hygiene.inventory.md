@@ -2601,3 +2601,42 @@ the pin-move render comparison recorded in the signoff README; and
 rows in the tables above are unchanged: this branch edits none of the nine
 raw-byte members, and the `ci.yml` row carries no raw pin. No simulation,
 netlisting or layout flow was run for this re-audit.
+
+## Re-audit for issues #854 and #927 (2026-12-29)
+
+Two changes inside `jobs.signoff`, both approved by operator ruling on
+2026-12-29 (`remove_now_batched` on #854, `split_now_batched` on #927) to
+share this one re-attestation:
+
+- **The layout-provenance tests run once.** The `Layout provenance freshness`
+  step no longer runs `layout/test_check_layout_provenance.py`; it still runs
+  the live checker, `layout/check_layout_provenance.py`. The test module needs
+  no `klt` and is discovered by the `test` job's `scripts/run_tests.py` step.
+- **The item-10 attest regressions have their own command.** The two classes
+  that drive the real grader moved, assertions unchanged, from
+  `verification/signoff/test_check_tier_report.py` to
+  `verification/signoff/attest_item10_regressions.py`, which the signoff job
+  runs in place of the combined module after installing the pinned grader.
+  A missing or too-old `klt` is now an error there, where it was a skip. The
+  stdlib cases stay in `test_check_tier_report.py` and run in the `test` job
+  only.
+
+The CI finding above still holds, with one correction to where things run: the
+signoff job runs the attest regressions and the two freshness checkers; the
+stdlib checker tests and the layout-provenance tests run in the `test`
+(harness self-test) job, which is a required status check on `main` beside the
+lint and signoff jobs. The evidence-record and append-only check in `lint` is
+untouched. The grader pin and the install step are unchanged (#570 is not part
+of this change).
+
+What was actually run for this re-audit: the three declared checks (re-run by
+the re-attestation itself); `attest_item10_regressions.py` under the pinned
+build `8dd067e1` (23 cases pass), with no `klt` on `PATH` and with a stub
+`klt` that rejects `--attest` (both exit nonzero);
+`test_check_tier_report.py` with and without `klt` (67 cases, no skips);
+`scripts/run_tests.py` with no `klt` (all modules pass); the live
+layout-provenance checker; and `check_tier_report.py`. Before the re-attest,
+the `ci.yml` edit rendered item 10 `unmet` / `stale_evidence`. The rows in the
+tables above are unchanged: none of those raw-byte members is edited, and the
+`ci.yml` row carries no raw pin. No simulation, netlisting or layout flow was
+run.
