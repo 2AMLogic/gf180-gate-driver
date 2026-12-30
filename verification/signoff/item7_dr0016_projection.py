@@ -116,8 +116,8 @@ def grade(row: dict, limits: dict, proposed: bool) -> dict:
     return {**row, "schematic_status": statuses[0], "extracted_status": statuses[1], "status": worst}
 
 
-def counts(rows: list, key: str) -> dict:
-    return {status: sum(1 for row in rows if row[key] == status) for status in STATUSES}
+def counts(rows: list) -> dict:
+    return {status: sum(1 for row in rows if row["status"] == status) for status in STATUSES}
 
 
 def project(report: dict, limits: dict) -> dict:
@@ -131,7 +131,7 @@ def project(report: dict, limits: dict) -> dict:
                     f"control: re-grading {was['spec_row']} at {was['corner_id']} gives {key} {now[key]}, "
                     f"which does not reproduce the recorded {was[key]}"
                 )
-    official = counts(recorded, "status")
+    official = counts(recorded)
     declared = {"pass": report["passed"], "fail": report["failed"], "error": report["errored"]}
     if official != declared:
         raise ProjectionError(f"control: the rows count {official}, which does not reproduce the report's {declared}")
@@ -142,7 +142,7 @@ def project(report: dict, limits: dict) -> dict:
     ]
     return {
         "official": official,
-        "projected": counts(rows, "status"),
+        "projected": counts(rows),
         "moved": [row for row in rows if row["status"] != row["recorded_status"]],
         "rows": rows,
     }
