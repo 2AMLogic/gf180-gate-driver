@@ -34,6 +34,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.klt_report import read_report  # noqa: E402
+from harness.klt_uvlo import FALLING_TRIP_NAME, RISING_TRIP_NAME  # noqa: E402
 from harness.uvlo_mismatch import model_sigma  # noqa: E402
 
 ENVELOPES = HERE.parent / "envelopes"
@@ -127,7 +128,7 @@ def measured(envelope):
     stats = {}
     for measurement in report["measurements"]:
         name = measurement["name"]
-        if name not in ("falling_trip_v", "rising_trip_v"):
+        if name not in (FALLING_TRIP_NAME, RISING_TRIP_NAME):
             continue
         for row in measurement["monte_carlo"]["by_corner"]:
             point = row["corner_id"].split("/mc")[0]
@@ -142,8 +143,8 @@ def measured(envelope):
 def _corners(stats):
     return {
         (process, temp): (
-            stats[(process, temp)]["falling_trip_v"],
-            stats[(process, temp)]["rising_trip_v"],
+            stats[(process, temp)][FALLING_TRIP_NAME],
+            stats[(process, temp)][RISING_TRIP_NAME],
         )
         for process, temp in CORNERS
     }
