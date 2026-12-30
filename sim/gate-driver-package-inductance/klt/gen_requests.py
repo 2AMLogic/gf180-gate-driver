@@ -153,11 +153,11 @@ def oxide_bounds():
     )
 
 
-def measurements(tier):
-    """The experiment's rows at one tier's bounds, in record order."""
+def measurements(tier, thinox_ceiling, mim_rating):
+    """The experiment's rows at one tier's bounds, in record order; the two
+    oxide bounds are ``oxide_bounds()``'s."""
     if tier not in ("nominal", "stretch"):
         raise ValueError(f"Unknown drive tier: {tier}")
-    thinox_ceiling, mim_rating = oxide_bounds()
     rows = list(drive_measurement_rows())
 
     rows += [
@@ -239,11 +239,10 @@ def measurements(tier):
     return rows
 
 
-def request(netlist, tier, processes, supply_v):
+def request(netlist, tier, processes, supply_v, analysis, bounds):
     """One `klt sim` request over `netlist`: the given processes and tied
-    rail points, every temperature, crossed with the four package rows."""
-    tb = json.loads((HERE.parents[1] / ITEM5_MANIFEST).read_text())
-    analysis = transient_analysis(tb)
+    rail points, every temperature, crossed with the four package rows.
+    ``analysis`` is the transient command and ``bounds`` the oxide bounds."""
     return envelope(
         netlist,
         {
@@ -256,22 +255,28 @@ def request(netlist, tier, processes, supply_v):
             },
         },
         analysis,
-        measurements(tier),
+        measurements(tier, *bounds),
     )
 
 
 def main():
-    write_request(
-        HERE / "request-nominal.json",
-        request("body.spice", "nominal", PROCESSES, nominal_supply_v()),
+    # Each manifest is read once, so the three requests share one revision.
+    tb = json.loads((HERE.parents[1] / ITEM5_MANIFEST).read_text())
+    analysis = transient_analysis(tb)
+    bounds = oxide_bounds()
+
+    nominal = request(
+        "body.spice", "nominal", PROCESSES, nominal_supply_v(), analysis, bounds
     )
-    write_request(
-        HERE / "request-stretch.json",
-        request("body.spice", "stretch", PROCESSES, stretch_supply_v()),
+    stretch = request(
+        "body.spice", "stretch", PROCESSES, stretch_supply_v(), analysis, bounds
     )
+    write_request(HERE / "request-nominal.json", nominal)
+    write_request(HERE / "request-stretch.json", stretch)
+    # The paired comparison: the nominal request on the other circuit.
     write_request(
         HERE / "request-shared-gnd.json",
-        request("body-shared-gnd.spice", "nominal", PROCESSES, nominal_supply_v()),
+        {**nominal, "netlist": "body-shared-gnd.spice"},
     )
 
 

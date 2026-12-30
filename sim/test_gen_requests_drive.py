@@ -1020,6 +1020,73 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
                         )
 
 
+class PackageInductanceReadsEachManifestOnce(unittest.TestCase):
+    """One run of the package-inductance generator reads each of its two
+    source manifests once (issue #1520).
+
+    The shared-ground bench is a point-for-point comparison with the nominal
+    split-ground one. A run that reopened either manifest between its
+    requests would, on an edit saved between two reads, write a pair that
+    differs in more than the circuit: another sweep duration or other oxide
+    bounds. The CLI runs in a sandbox with every read of a manifest after
+    its first returning a later revision, so the requests read back must
+    all carry the first.
+    """
+
+    SCRIPT = "gate-driver-package-inductance/klt/gen_requests.py"
+    ITEM5 = "gate-driver-core-drive-with-uvlo/testbench/tb.json"
+    OXIDE = "level-shifter-oxide-safety/testbench/tb.json"
+    REQUESTS = (
+        "request-nominal.json",
+        "request-stretch.json",
+        "request-shared-gnd.json",
+    )
+
+    def test_a_later_revision_reaches_no_request(self) -> None:
+        tmp = _stage_generator(self, self.SCRIPT)
+        item5 = json.loads((tmp / self.ITEM5).read_text())
+        item5["analyses"] = [
+            command.replace("700n", "999n") for command in item5["analyses"]
+        ]
+        oxide = json.loads((tmp / self.OXIDE).read_text())
+        oxide["checks"]["vgate_thinox_max"]["max"] = 3.5
+        oxide["checks"]["vccomp_dev_max"]["max"] = 5.5
+        later = {
+            (tmp / self.ITEM5).resolve(): json.dumps(item5),
+            (tmp / self.OXIDE).resolve(): json.dumps(oxide),
+        }
+        read_text = pathlib.Path.read_text
+        reads = []
+
+        def edited_between_reads(path, *args, **kwargs):
+            key = path.resolve()
+            if key not in later:
+                return read_text(path, *args, **kwargs)
+            reads.append(key)
+            if reads.count(key) > 1:
+                return later[key]
+            return read_text(path, *args, **kwargs)
+
+        cli = _load_by_path(tmp / self.SCRIPT, "package_inductance_gen_for_test")
+        with mock.patch.object(pathlib.Path, "read_text", edited_between_reads):
+            cli.main()
+
+        self.assertCountEqual(reads, later)
+        written = {
+            name: json.loads((cli.HERE / name).read_text()) for name in self.REQUESTS
+        }
+        for name, request in written.items():
+            with self.subTest(request=name):
+                # The committed manifests are the first revision, so the
+                # committed request is what the first reads produce.
+                committed = (SIM / self.SCRIPT).parent / name
+                self.assertEqual(request, json.loads(committed.read_text()))
+        nominal = dict(written["request-nominal.json"])
+        shared = dict(written["request-shared-gnd.json"])
+        self.assertNotEqual(nominal.pop("netlist"), shared.pop("netlist"))
+        self.assertEqual(nominal, shared)
+
+
 class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     """Compare schematic drive requests and check attribution in isolation.
 
