@@ -1295,7 +1295,7 @@ def _startup_grid_body(source, infix):
     return f"body-startup-{infix}-{case}"
 
 
-def startup_grid(decks, cases, infix, dut, nokick_dut, header, params=None):
+def startup_grid(decks, cases, infix, dut, header, params=None, *, nokick_dut=None):
     """The startup grid ``infix`` names, each member's deck with its
     request: ``(bodies, requests)``, each by file name.
 
@@ -1311,7 +1311,8 @@ def startup_grid(decks, cases, infix, dut, nokick_dut, header, params=None):
     The body is the case's committed one, rendered in this run, under
     ``header`` with the DUT include swapped for ``dut`` -- ``nokick_dut``
     for the negative control's, so a grid's control is its own candidate
-    without the kicker -- and the request is the committed one with the deck
+    without the kicker; a grid named without a ``nokick_dut`` carries no
+    control, and skips that case -- and the request is the committed one with the deck
     swapped: the stimulus, grid, rows, limits and initial condition are the
     committed request's own and cannot drift from them. ``params`` is an
     optional ``corners.params`` axis every member then carries, a deck's own
@@ -1322,6 +1323,8 @@ def startup_grid(decks, cases, infix, dut, nokick_dut, header, params=None):
         source = request["netlist"]
         body = _startup_grid_body(source, infix)
         new_dut = nokick_dut if deck.dut == NOKICK_DUT else dut
+        if new_dut is None:
+            continue
         bodies[body] = _dut_include_swapped(
             decks, source, header, f'.include "../{deck.dut}"', new_dut
         )
@@ -1420,12 +1423,6 @@ def headroom_request():
     return headroom
 
 
-def graded_cases(cases):
-    """The startup grid's graded members: every case but the negative
-    control, whose one point the variant's own grid carries."""
-    return [case for case in cases if case[0].dut != NOKICK_DUT]
-
-
 def main():
     # Each startup case's request built with its deck, and the rendered
     # bodies, all rendered before the first write: a source deck without a
@@ -1453,20 +1450,21 @@ def main():
     # renders every deck of the grid with the request that runs it: the same
     # twelve over the 1k-flavour candidate (#1234) and over the
     # resized-mirror variant (#1219), each over its own and its control's
-    # DUT; then the mirror-length sweep's graded eleven over the
-    # parameterised copy of the variant, with the ``lmos`` axis.
+    # DUT; then the mirror-length sweep over the parameterised copy of the
+    # variant, with the ``lmos`` axis and no ``nokick_dut``, so its graded
+    # eleven only.
     for bodies, requests in (
         startup_grid(
-            decks, cases, STARTUP_1K_INFIX, PDK_R_1K_DUT, PDK_R_1K_NOKICK_DUT,
-            _1K_STARTUP_HEADER,
+            decks, cases, STARTUP_1K_INFIX, PDK_R_1K_DUT, _1K_STARTUP_HEADER,
+            nokick_dut=PDK_R_1K_NOKICK_DUT,
         ),
         startup_grid(
             decks, cases, STARTUP_BIGMIRROR_INFIX, BIGMIRROR_DUT,
-            BIGMIRROR_NOKICK_DUT, _BIGMIRROR_STARTUP_HEADER,
+            _BIGMIRROR_STARTUP_HEADER, nokick_dut=BIGMIRROR_NOKICK_DUT,
         ),
         startup_grid(
-            decks, graded_cases(cases), STARTUP_LMOS_INFIX, LMOS_DUT, LMOS_DUT,
-            _LMOS_STARTUP_HEADER, LMOS_PARAMS,
+            decks, cases, STARTUP_LMOS_INFIX, LMOS_DUT, _LMOS_STARTUP_HEADER,
+            LMOS_PARAMS,
         ),
     ):
         decks.update(bodies)
