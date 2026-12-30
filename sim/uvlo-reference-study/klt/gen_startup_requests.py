@@ -291,11 +291,11 @@ def _hold(netlist, meas):
 # header's hold description and the request's transient and settled-window end
 # are all rendered from it. One per ramp, equal values included, so a window
 # can be extended for one edge rate alone.
-RAMP_SLOW_STOP = "240u"
-RAMP_HARNESS_STOP = "60u"
-RAMP_FAST_STOP = "60u"
-RAMP_VFAST_STOP = "20u"
-RAMP_1NS_STOP = "40u"
+RAMP_SLOW_STOP_US = 240
+RAMP_HARNESS_STOP_US = 60
+RAMP_FAST_STOP_US = 60
+RAMP_VFAST_STOP_US = 20
+RAMP_1NS_STOP_US = 40
 
 
 # The brown-out's supply re-ramp: the PWL leaves the 1.5 V hold at the onset
@@ -902,34 +902,29 @@ def startup_cases():
     The base and derived grids reuse this list. Each request's netlist
     supplies both the body filename and the corresponding request filename.
     """
-    slow_us = RAMP_SLOW_STOP.removesuffix("u")
-    harness_us = RAMP_HARNESS_STOP.removesuffix("u")
-    fast_us = RAMP_FAST_STOP.removesuffix("u")
-    vfast_us = RAMP_VFAST_STOP.removesuffix("u")
-    edge_1ns_us = RAMP_1NS_STOP.removesuffix("u")
     return [
         # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
         (
             StartupDeck(
                 "startup grid, power-on ramp 0 -> 6 V at 200 us per edge (slowest rate).",
-                f"vsup VDD_DRV 0 pwl(0 0 200u 6 {RAMP_SLOW_STOP} 6)",
-                f"pwl 0 -> 6 V over 200 us, then hold 6 V to {slow_us} us. Quasi-static end of the\n"
+                f"vsup VDD_DRV 0 pwl(0 0 200u 6 {RAMP_SLOW_STOP_US}u 6)",
+                f"pwl 0 -> 6 V over 200 us, then hold 6 V to {RAMP_SLOW_STOP_US} us. Quasi-static end of the\n"
                 "rate axis; the release/assert crossings of `lockout` are graded on it.",
             ),
             _ramp_or_hold(
-                "body-startup-ramp-slow.spice", "100n", "220u", RAMP_SLOW_STOP,
+                "body-startup-ramp-slow.spice", "100n", "220u", f"{RAMP_SLOW_STOP_US}u",
                 ramp_slow,
             ),
         ),
         (
             StartupDeck(
                 "startup grid, power-on ramp 0 -> 6 V at 20 us per edge (harness rate).",
-                f"vsup VDD_DRV 0 pwl(0 0 20u 6 {RAMP_HARNESS_STOP} 6)",
-                f"pwl 0 -> 6 V over 20 us, then hold to {harness_us} us -- the same edge rate the\n"
+                f"vsup VDD_DRV 0 pwl(0 0 20u 6 {RAMP_HARNESS_STOP_US}u 6)",
+                f"pwl 0 -> 6 V over 20 us, then hold to {RAMP_HARNESS_STOP_US} us -- the same edge rate the\n"
                 "trip envelopes (0024 and the DR-0018 baseline) ramp at.",
             ),
             _ramp_or_hold(
-                "body-startup-ramp-harness.spice", "10n", "50u", RAMP_HARNESS_STOP,
+                "body-startup-ramp-harness.spice", "10n", "50u", f"{RAMP_HARNESS_STOP_US}u",
                 ramp_slow,
             ),
         ),
@@ -939,26 +934,26 @@ def startup_cases():
         (
             StartupDeck(
                 "startup grid, power-on ramp 0 -> 6 V at 2 us per edge (fast).",
-                f"vsup VDD_DRV 0 pwl(0 0 2u 6 {RAMP_FAST_STOP} 6)",
-                f"pwl 0 -> 6 V over 2 us, then hold to {fast_us} us. Fast enough that the core\n"
+                f"vsup VDD_DRV 0 pwl(0 0 2u 6 {RAMP_FAST_STOP_US}u 6)",
+                f"pwl 0 -> 6 V over 2 us, then hold to {RAMP_FAST_STOP_US} us. Fast enough that the core\n"
                 "(XCC 3.2 pF, ~2 us startup) is still settling while VDD crosses the trip\n"
                 "window; graded on the settled end state, crossings reported where they\n"
                 "exist.",
             ),
             _ramp_or_hold(
-                "body-startup-ramp-fast.spice", "1n", "50u", RAMP_FAST_STOP,
+                "body-startup-ramp-fast.spice", "1n", "50u", f"{RAMP_FAST_STOP_US}u",
                 _settled,
             ),
         ),
         (
             StartupDeck(
                 "startup grid, power-on ramp 0 -> 6 V at 200 ns per edge (very fast).",
-                f"vsup VDD_DRV 0 pwl(0 0 200n 6 {RAMP_VFAST_STOP} 6)",
-                f"pwl 0 -> 6 V over 200 ns, then hold to {vfast_us} us. No UVLO comparator can\n"
+                f"vsup VDD_DRV 0 pwl(0 0 200n 6 {RAMP_VFAST_STOP_US}u 6)",
+                f"pwl 0 -> 6 V over 200 ns, then hold to {RAMP_VFAST_STOP_US} us. No UVLO comparator can\n"
                 "assert inside a 200 ns cold ramp; graded on the settled end state only.",
             ),
             _ramp_or_hold(
-                "body-startup-ramp-vfast.spice", "0.1n", "18u", RAMP_VFAST_STOP,
+                "body-startup-ramp-vfast.spice", "0.1n", "18u", f"{RAMP_VFAST_STOP_US}u",
                 _settled,
             ),
         ),
@@ -966,18 +961,18 @@ def startup_cases():
             StartupDeck(
                 "startup grid, power-on step 0 -> 6 V with the 1 ns edge of\n"
                 "../../uvlo-trip-verification/klt/body-response.spice.",
-                f"vsup VDD_DRV 0 pwl(0 0 500n 0 501n 6 {RAMP_1NS_STOP} 6)",
+                f"vsup VDD_DRV 0 pwl(0 0 500n 0 501n 6 {RAMP_1NS_STOP_US}u 6)",
                 "pwl 0 V until 500 ns, 0 -> 6 V in 1 ns (body-response.spice's own edge\n"
-                f"rate), then hold to {edge_1ns_us} us. Graded on the settled end state only -- VDD\n"
+                f"rate), then hold to {RAMP_1NS_STOP_US} us. Graded on the settled end state only -- VDD\n"
                 "spends 1 ns below the trip window from cold, which bounds any design.\n"
-                f"The {edge_1ns_us} us hold (not 10 us) leaves the coldest corner time to finish\n"
+                f"The {RAMP_1NS_STOP_US} us hold (not 10 us) leaves the coldest corner time to finish\n"
                 "starting: a first fleet run with a 10 us window graded ff/-40C at\n"
                 "nvref = 0.62 V, still mid-startup, while the 200 ns-edge member shows the\n"
                 "same corner settled at 1.216 V by 18-20 us -- a window artifact, not a\n"
                 "start failure, and the reason this request also carries t_alive.",
             ),
             _ramp_or_hold(
-                "body-startup-ramp-1ns.spice", "0.1n", "30u", RAMP_1NS_STOP,
+                "body-startup-ramp-1ns.spice", "0.1n", "30u", f"{RAMP_1NS_STOP_US}u",
                 _settled,
                 [_t_alive()],
             ),

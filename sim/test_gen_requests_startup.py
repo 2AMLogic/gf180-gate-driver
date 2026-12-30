@@ -827,23 +827,23 @@ class StartupRampsShareOneStop(unittest.TestCase):
     # and must not follow.
     RAMPS = {
         "slow": (
-            "RAMP_SLOW_STOP", "240u", "260u", "200u 6 ",
+            "RAMP_SLOW_STOP_US", 240, 260, "200u 6 ",
             ("then hold 6 V to {} us.",),
         ),
         "harness": (
-            "RAMP_HARNESS_STOP", "60u", "80u", "20u 6 ",
+            "RAMP_HARNESS_STOP_US", 60, 80, "20u 6 ",
             ("then hold to {} us --",),
         ),
         "fast": (
-            "RAMP_FAST_STOP", "60u", "80u", "2u 6 ",
+            "RAMP_FAST_STOP_US", 60, 80, "2u 6 ",
             ("then hold to {} us.",),
         ),
         "vfast": (
-            "RAMP_VFAST_STOP", "20u", "40u", "200n 6 ",
+            "RAMP_VFAST_STOP_US", 20, 40, "200n 6 ",
             ("then hold to {} us.",),
         ),
         "1ns": (
-            "RAMP_1NS_STOP", "40u", "60u", "501n 6 ",
+            "RAMP_1NS_STOP_US", 40, 60, "501n 6 ",
             ("then hold to {} us.", "The {} us hold (not 10 us)"),
         ),
     }
@@ -882,7 +882,7 @@ class StartupRampsShareOneStop(unittest.TestCase):
         tmp = _run_in_sandbox(
             self, self.GENERATOR,
             _install_above_entry_point(
-                self.GENERATOR, f"{constant} = {patched!r}"
+                self.GENERATOR, f"{constant} = {patched}"
             ),
         )
         documents = _compare_regenerated(
@@ -890,22 +890,22 @@ class StartupRampsShareOneStop(unittest.TestCase):
         )
         for name, (before, after) in documents.items():
             with self.subTest(request=name):
-                self.assertEqual(before["analysis"]["args"].split()[1], stop)
+                self.assertEqual(before["analysis"]["args"].split()[1], f"{stop}u")
                 step = before["analysis"]["args"].split()[0]
                 self.assertEqual(
                     after,
                     {
                         **before,
-                        "analysis": {"kind": "tran", "args": f"{step} {patched}"},
+                        "analysis": {"kind": "tran", "args": f"{step} {patched}u"},
                         "measurements": [
-                            _rewindowed(row, None, patched)
+                            _rewindowed(row, None, f"{patched}u")
                             for row in before["measurements"]
                         ],
                     },
                 )
                 ends = _window_ends(after)
                 self.assertTrue(ends, f"{name} carries no settled window")
-                self.assertEqual(set(ends), {patched})
+                self.assertEqual(set(ends), {f"{patched}u"})
 
         # The sandbox holds the two source decks the generator reads; every
         # other body in it is one this run wrote.
@@ -919,20 +919,21 @@ class StartupRampsShareOneStop(unittest.TestCase):
             ),
             sorted(written),
         )
-        old, new = stop.removesuffix("u"), patched.removesuffix("u")
         for rel in written:
             name = pathlib.Path(rel).name
             with self.subTest(deck=name):
-                expected = (SIM / rel).read_text()
+                expected = (SIM / rel).read_bytes()
                 if name in decks:
                     for text, moved in (
-                        (f"{edge}{stop} 6)", f"{edge}{patched} 6)"),
-                        *((hold.format(old), hold.format(new)) for hold in holds),
+                        (f"{edge}{stop}u 6)", f"{edge}{patched}u 6)"),
+                        *(
+                            (hold.format(stop), hold.format(patched))
+                            for hold in holds
+                        ),
                     ):
-                        self.assertEqual(expected.count(text), 1, text)
-                        expected = expected.replace(text, moved)
-                self.assertEqual((tmp / rel).read_text(), expected)
-
+                        self.assertEqual(expected.count(text.encode()), 1, text)
+                        expected = expected.replace(text.encode(), moved.encode())
+                self.assertEqual((tmp / rel).read_bytes(), expected)
 
 class StartupBrownoutSandbox(unittest.TestCase):
     """The brown-out regressions' sandbox run, one definition for the two
