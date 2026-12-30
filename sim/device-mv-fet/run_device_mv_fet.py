@@ -35,6 +35,7 @@ sys.path.insert(0, str(HERE.parent))
 from harness import campaign as harness_campaign  # noqa: E402
 from harness import corners as harness_corners  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
+from harness.evidence_lint import CORNERS_DIR, SNAPSHOT_DIR, SNAPSHOT_SUFFIX  # noqa: E402
 from harness.runner import parse_scalars as _parse_scalars  # noqa: E402
 from harness.script_helpers import chord_resistances  # noqa: E402
 from harness.script_helpers import column as _column  # noqa: E402
@@ -448,8 +449,8 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     add("- **Links**:")
     add("  - Testbench: `sim/device-mv-fet/testbench/tb_device_mv_fet.spice`")
     add("  - Run script: `sim/device-mv-fet/run_device_mv_fet.py`")
-    add(f"  - Netlist snapshot: `sim/device-mv-fet/netlist-snapshots/{record}.spice`")
-    add(f"  - Raw logs: `sim/device-mv-fet/corners/{record}/`")
+    add(f"  - Netlist snapshot: `sim/device-mv-fet/{SNAPSHOT_DIR}/{record}{SNAPSHOT_SUFFIX}`")
+    add(f"  - Raw logs: `sim/device-mv-fet/{CORNERS_DIR}/{record}/`")
     add(f"  - PDK: {pdk.variant} ({pdk.path}), ngspice {ngspice}")
     add(f"- **Timestamp / author**: {stamp:%Y-%m-%dT%H:%M:%SZ}, agent-builder (issue #5)")
     add("- **Supersedes**: (none -- first record for this claim)")
