@@ -23,6 +23,7 @@ as a suite, and this holds no test of its own.
 from __future__ import annotations
 
 import contextlib
+import functools
 import importlib.util
 import io
 import json
@@ -79,9 +80,7 @@ def load(relpath: str):
 def put_over(run):
     """A stand-in for ``evidence_store.put_files``: the real writer, with
     ``run`` playing ``klt artifact put``."""
-    def fake_put(files, repo_root):
-        return REAL_PUT_FILES(files, repo_root, run=run)
-    return fake_put
+    return functools.partial(REAL_PUT_FILES, run=run)
 
 
 class EntryPointSandbox(unittest.TestCase):
