@@ -912,6 +912,33 @@ class RecordBodyGoldenTests(unittest.TestCase):
         self.assertNotIn("noticeably less", body)
         self.assertNotIn("already absorbs the measured local-mismatch spread", body)
 
+    def test_ronw_adjacent_temperature_step_respects_grid_adjacency(self):
+        module = fixture.load_ronw()
+        name = "ronw_n06_3.6"
+
+        def body_with(edit):
+            outcomes = fixture.build_ronw_outcomes(module, "clean")
+            self.assertEqual(
+                [(o.point.corner.name, o.point.temp_c) for o in outcomes[:3]],
+                [("tt", -40), ("tt", 27), ("tt", 125)],
+            )
+            edit(outcomes)
+            body, _, _ = module.build_record_body(
+                "20260102-030405-abcdef0", fixture.STAMP, fixture.PDK, fixture.NGSPICE,
+                outcomes, 5, 123.0, SimpleNamespace(smoke=False),
+            )
+            return body
+
+        # Without 27 C, -40 C and 125 C are not adjacent.
+        body = body_with(lambda o: o[1].baseline.measurements.pop(name))
+        self.assertIn("No same-corner pair of adjacent temperatures", body)
+
+        # A zero step is a measurement, not the empty case.
+        body = body_with(
+            lambda o: o[1].baseline.measurements.update({name: o[0].baseline_value(name)})
+        )
+        self.assertIn("at the same process corner is 0.000 mΩ·mm.", body)
+
     _SYNTHETIC_FAMILIES = ("fake_nfet", "fake_pfet")
 
     def test_indrv_item1_re_types_none_of_the_mismatch_families(self):
