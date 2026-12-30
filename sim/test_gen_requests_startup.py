@@ -1159,6 +1159,53 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
         )
 
 
+class StartupBrownoutReRampOnsetHasOneDefinition(StartupBrownoutSandbox):
+    """The re-release search starts where the supply re-ramp does.
+
+    The PWL's re-ramp breakpoint and ``rerelease_v``'s ``TD`` gate are one
+    onset (issue #1742): a gate left behind a longer hold would search inside
+    it, and one left after a shorter hold could miss the recovery crossing.
+    """
+
+    BODY = "body-startup-brownout.spice"
+    COMMITTED = "BROWNOUT_RERAMP_ONSET_US = 110\n"
+    PATCHED = "BROWNOUT_RERAMP_ONSET_US = 112\n"
+
+    def test_an_onset_edit_moves_the_stimulus_and_the_search_gate(self) -> None:
+        """The generator, run once with the onset at 112 us: the deck's
+        re-ramp becomes 112..132 us and ``TD`` follows; nothing else in the
+        request or the deck's cards moves."""
+        staged: list[pathlib.Path] = []
+
+        def delay_reramp(tmp: pathlib.Path) -> None:
+            staged.append(tmp)
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            self.assertEqual(source.count(self.COMMITTED), 1)
+            script.write_text(source.replace(self.COMMITTED, self.PATCHED))
+
+        request, before = self._regenerate_brownout(delay_reramp)
+        (tmp,) = staged
+        self.assertEqual(
+            request,
+            {
+                **before,
+                "measurements": [
+                    {**row, "spice": row["spice"].replace("TD=110u", "TD=112u")}
+                    for row in before["measurements"]
+                ],
+            },
+        )
+        self.assertNotEqual(request, before)
+        self.assertEqual(
+            _deck_cards(tmp / self.DIRECTORY / self.BODY),
+            [
+                card.replace("110u 1.5 130u 6", "112u 1.5 132u 6")
+                for card in _deck_cards(STARTUP_KLT / self.BODY)
+            ],
+        )
+
+
 class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
     """Every settled row of every dead-init run is the one start to its own
     transient's stop.

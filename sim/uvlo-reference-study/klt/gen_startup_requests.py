@@ -285,6 +285,15 @@ def _hold(netlist, meas):
     )
 
 
+# The brown-out's supply re-ramp: the PWL leaves the 1.5 V hold at the onset
+# and reaches 6 V one slew later. The onset is one value for that breakpoint
+# and for the TD gate of the re-release search, which must start where the
+# re-ramp does (issue #1742).
+BROWNOUT_RERAMP_ONSET_US = 110
+BROWNOUT_RERAMP_SLEW_US = 20
+BROWNOUT_RERAMP_END_US = BROWNOUT_RERAMP_ONSET_US + BROWNOUT_RERAMP_SLEW_US
+
+
 def brownout(to_s):
     """The brown-out measurements. The hold probes and the re-release
     crossing keep their own fixed times; the post-ramp recovery window
@@ -309,7 +318,7 @@ def brownout(to_s):
             f"MIN v(lockout) {hold_window}",
             "V",
         ),
-        _release_crossing("rerelease_v", td="110u"),
+        _release_crossing("rerelease_v", td=f"{BROWNOUT_RERAMP_ONSET_US}u"),
         _nvref_settled("150u", to_s),
     ]
 
@@ -979,11 +988,13 @@ STARTUP_CASES = (
     StartupCase(
         StartupDeck(
             "startup grid, brown-out and re-ramp from a partially discharged rail.",
-            "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6 60.000001u 1.5 110u 1.5 130u 6 180u 6)",
+            "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6 60.000001u 1.5 "
+            f"{BROWNOUT_RERAMP_ONSET_US}u 1.5 {BROWNOUT_RERAMP_END_US}u 6 180u 6)",
             "0 -> 6 V (20 us), hold to 60 us; 6 -> 1.5 V in 1 ns (body-response.spice's\n"
             "edge rate -- 1.5 V is below the core's regulation headroom but not 0, the\n"
-            "partial-discharge state); hold 1.5 V to 110 us; re-ramp 1.5 -> 6 V over\n"
-            "20 us; hold to 180 us. OUT must stay low through the hold and the re-ramp\n"
+            "partial-discharge state); hold 1.5 V to "
+            f"{BROWNOUT_RERAMP_ONSET_US} us; re-ramp 1.5 -> 6 V over\n"
+            f"{BROWNOUT_RERAMP_SLEW_US} us; hold to 180 us. OUT must stay low through the hold and the re-ramp\n"
             "release must sit at/above the falling-window floor.",
         ),
         lambda: _brownout("body-startup-brownout.spice", "5n", "180u"),
