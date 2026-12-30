@@ -96,6 +96,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import cli_args  # noqa: E402
 import control_verdict  # noqa: E402
 import klt_env  # noqa: E402
 import klt_report  # noqa: E402
@@ -176,10 +177,7 @@ def _grade_arm(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--klt",
-        help="path to the klt binary (default: 'klt' on PATH)",
-    )
+    cli_args.add_klt(parser)
     args = parser.parse_args()
 
     klt = klt_env.require_klt(args.klt)
