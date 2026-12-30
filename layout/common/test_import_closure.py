@@ -26,6 +26,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import import_closure  # noqa: E402  (path set above)
+from import_closure import common_import_closure as walk  # noqa: E402
 
 
 def tree(tmp: str, files: dict[str, str]) -> Path:
@@ -44,9 +45,6 @@ class CommonImportClosure(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name).resolve()
 
-    def closure(self, generator: str | Path) -> dict[str, Path]:
-        return import_closure.common_import_closure(generator)
-
     def test_closure_is_transitive_and_sorted_by_module(self):
         # zeta is reached only through the generator, alpha only through
         # zeta; `unused` sits beside them unimported.
@@ -59,7 +57,7 @@ class CommonImportClosure(unittest.TestCase):
                 "common/unused.py": "pass\n",
             },
         )
-        closure = self.closure(self.root / "gen.py")
+        closure = walk(self.root / "gen.py")
         self.assertEqual(list(closure), ["alpha", "zeta"])
         self.assertEqual(closure["alpha"], self.root / "common" / "alpha.py")
         self.assertEqual(closure["zeta"], self.root / "common" / "zeta.py")
@@ -79,11 +77,11 @@ class CommonImportClosure(unittest.TestCase):
                 "common/sibling.py": "pass\n",
             },
         )
-        self.assertEqual(self.closure(self.root / "gen.py"), {})
+        self.assertEqual(walk(self.root / "gen.py"), {})
 
     def test_dotted_import_resolves_by_its_top_level_name(self):
         tree(self._tmp.name, {"gen.py": "import pkg.sub\n", "common/pkg.py": "pass\n"})
-        closure = self.closure(self.root / "gen.py")
+        closure = walk(self.root / "gen.py")
         self.assertEqual(list(closure), ["pkg"])
 
     def test_accepts_a_str_and_resolves_common_beside_the_target(self):
@@ -98,7 +96,7 @@ class CommonImportClosure(unittest.TestCase):
             },
         )
         target = os.path.join(str(self.root), "deep", "gen.py")
-        closure = self.closure(target)
+        closure = walk(target)
         self.assertEqual(closure, {"helper": self.root / "deep" / "common" / "helper.py"})
 
     def test_unparseable_dependency_stays_reached_but_contributes_no_imports(self):
@@ -110,15 +108,15 @@ class CommonImportClosure(unittest.TestCase):
                 "common/reached.py": "pass\n",
             },
         )
-        self.assertEqual(list(self.closure(self.root / "gen.py")), ["broken"])
+        self.assertEqual(list(walk(self.root / "gen.py")), ["broken"])
 
     def test_unreadable_or_unparseable_generator_yields_nothing(self):
         tree(
             self._tmp.name,
             {"gen.py": "def (:\n", "common/x.py": "pass\n"},
         )
-        self.assertEqual(self.closure(self.root / "gen.py"), {})
-        self.assertEqual(self.closure(self.root / "absent.py"), {})
+        self.assertEqual(walk(self.root / "gen.py"), {})
+        self.assertEqual(walk(self.root / "absent.py"), {})
 
     def test_no_file_is_parsed_twice(self):
         # gen -> {left, right}, left -> right, right -> leaf: four files,
@@ -136,7 +134,7 @@ class CommonImportClosure(unittest.TestCase):
         with mock.patch.object(
             import_closure.ast, "parse", wraps=real_parse
         ) as parse:
-            self.closure(self.root / "gen.py")
+            walk(self.root / "gen.py")
         self.assertEqual(parse.call_count, 4)
 
 
