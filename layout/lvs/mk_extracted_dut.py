@@ -52,6 +52,7 @@ import argparse
 import hashlib
 import json
 import sys
+import textwrap
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -772,7 +773,12 @@ def main() -> int:
         "* ------------------------------------------------------------------",
     ]
     for key, text in TRANSFORMS:
-        wrapped = _wrap(text, 74)
+        wrapped = textwrap.wrap(
+            " ".join(text.split()),
+            width=74,
+            break_long_words=False,
+            break_on_hyphens=False,
+        )
         header.append(f"* {key}. {wrapped[0]}")
         header += [f"*     {line}" for line in wrapped[1:]]
     header += [
@@ -837,19 +843,6 @@ def _render_report_path(value: object) -> str:
     if isinstance(value, dict) and value.get("path") is None:
         return f"<{value.get('scope', 'external')}>"
     raise SystemExit(f"error: unrecognised extract report 'file' field: {value!r}")
-
-
-def _wrap(text: str, width: int) -> list[str]:
-    words, out, cur = text.split(), [], ""
-    for word in words:
-        if cur and len(cur) + 1 + len(word) > width:
-            out.append(cur)
-            cur = word
-        else:
-            cur = f"{cur} {word}".strip()
-    if cur:
-        out.append(cur)
-    return out
 
 
 if __name__ == "__main__":
