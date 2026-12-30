@@ -357,7 +357,7 @@ in the other.
 `sim/test_harness_checks.py` pins this behavior (stdlib `unittest`, no PDK):
 
 ```bash
-python3 sim/test_harness_checks.py     # npm run test:harness
+python3 sim/test_harness_checks.py
 ```
 
 ## What a run writes
