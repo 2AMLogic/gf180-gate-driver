@@ -176,15 +176,12 @@ class Problem:
 class RecordField:
     """One ``- **Name**: value`` field plus its indented continuation lines."""
 
-    name: str
     line: int
-    inline: str
-    continuation: list[str] = field(default_factory=list)
+    parts: list[str] = field(default_factory=list)  # trimmed, nonempty
 
     @property
     def value(self) -> str:
-        parts = [self.inline.strip()] + [line.strip() for line in self.continuation]
-        return "\n".join(part for part in parts if part)
+        return "\n".join(self.parts)
 
 
 @dataclass
@@ -235,16 +232,19 @@ def parse_fields(text: str) -> tuple[dict, list[str]]:
         match = FIELD_RE.match(line)
         if match:
             name = match.group("name").strip()
-            current = RecordField(name=name, line=number, inline=match.group("value"))
             if name in fields:
                 duplicates.append(name)
+                current = None  # its continuation lines are discarded
             else:
+                inline = match.group("value").strip()
+                current = RecordField(line=number, parts=[inline] if inline else [])
                 fields[name] = current
             continue
-        if current is None or not line.strip():
+        text_part = line.strip()
+        if current is None or not text_part:
             continue
         if line[:1].isspace():
-            current.continuation.append(line)
+            current.parts.append(text_part)
         else:
             current = None  # a heading, rule, or paragraph ends the field block
     return fields, duplicates
