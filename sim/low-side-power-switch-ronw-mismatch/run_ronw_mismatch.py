@@ -253,10 +253,11 @@ def _header(record: str, stamp, pdk, ngspice, corner_id: str, extra: str) -> str
 def write_logs(
     corners_dir: Path, record: str, stamp, pdk, ngspice, outcome: campaign.PointOutcome
 ) -> None:
+    baseline_cid = outcome.baseline.point.corner_id
     campaign.write_log(
-        corners_dir, record, outcome.corner_id,
+        corners_dir, record, baseline_cid,
         _header(
-            record, stamp, pdk, ngspice, outcome.corner_id,
+            record, stamp, pdk, ngspice, baseline_cid,
             "* mismatch  : none -- plain deck (sw_stat_mismatch=0 by the "
             "gf180mcu design.ngspice default). This is negative-control leg "
             "1: the zero-sigma control logged alongside it must match this "
@@ -272,7 +273,7 @@ def write_logs(
     if worst is not None:
         draws.append(worst)
     for mc, result in draws:
-        cid = mc_mod.mc_point(outcome.point, mc).corner_id
+        cid = result.point.corner_id
         campaign.write_log(
             corners_dir, record, cid,
             _header(
