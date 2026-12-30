@@ -101,7 +101,6 @@ class EntryPoint(sandbox.EntryPointSandbox):
 
     STUB = KLT_STUB
     REPORTS_REL = "layout/lvs/reports"
-    DEFAULT_BENCH = BENCH
 
     def run_runner(self, argv=None, *, rc=0, backend="unset", bench=BENCH,
                    **kwargs) -> SimpleNamespace:
@@ -150,7 +149,7 @@ class ReportOnlyRunTest(EntryPoint):
         self.assertEqual(json_path.read_text(), json.dumps(EXTRACT) + "\n")
         self.assertEqual(r.stage_files, [f"{RID}.pex-extract.json"])
         self.assertEqual(list(r.stage.glob("*.spice")), [])
-        self.assertEqual(self.stored_names(), [f"{REPORTS}/{RID}.pex-extract.json"])
+        self.assertEqual(self.stored_names(BENCH), [f"{REPORTS}/{RID}.pex-extract.json"])
         self.assertEqual(len(r.store), 1)
         self.assertFalse((self.root / "layout" / "lvs" / "reports").exists())
 
@@ -187,14 +186,14 @@ class BatchRoutedRunTest(EntryPoint):
             str(self.klt), "extract", "layout/gate_driver_core.gds",
             "--deck", "gf180mcu", "--top", "gate_driver_core",
             "--parasitics", "--format", "json",
-            "-o", str(self.stage() / SPICE),
+            "-o", str(self.stage(BENCH) / SPICE),
         ], str(self.root)]])
 
         self.assertEqual(r.stage_files, [f"{RID}.pex-extract.json", SPICE])
         self.assertEqual((r.stage / SPICE).read_text(), "raw klt deck\n")
         self.assertEqual((r.stage / f"{RID}.pex-extract.json").read_text(),
                          json.dumps(EXTRACT) + "\n")
-        self.assertEqual(self.stored_names(), [
+        self.assertEqual(self.stored_names(BENCH), [
             f"{REPORTS}/{RID}.pex-extract.json", f"{REPORTS}/{SPICE}",
         ])
         self.assertEqual(len(r.store), 2)
@@ -245,7 +244,7 @@ class FailClosedTest(EntryPoint):
                 self.assertIn(f"error: klt extract failed (exit {code})", r.err)
                 self.assertIn("klt: extraction crashed", r.err)
                 self.assertEqual(r.store, {})
-                self.assertFalse(self.manifest().exists())
+                self.assertFalse(self.manifest(BENCH).exists())
                 self.assertEqual(r.stage_files, [])
 
     def test_store_failure_fails_closed_before_any_summary(self):
@@ -254,7 +253,7 @@ class FailClosedTest(EntryPoint):
         self.assertEqual(r.out, "")
         self.assertIn("SIGNOFF OUTPUT NOT STORED -- nothing committed (fail closed)",
                       r.err)
-        self.assertFalse(self.manifest().exists())
+        self.assertFalse(self.manifest(BENCH).exists())
         self.assertIn(f"{RID}.pex-extract.json", r.stage_files, "staged bytes are kept")
 
     def test_preflight_failure_runs_nothing(self):

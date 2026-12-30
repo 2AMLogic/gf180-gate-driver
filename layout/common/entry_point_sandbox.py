@@ -98,10 +98,6 @@ class EntryPointSandbox(unittest.TestCase):
     #: repo-relative.
     REPORTS_REL: str
 
-    #: The bench ``stage`` / ``manifest`` / ``stored_names`` / ``staged_names``
-    #: read when a call names none. A suite with one bench sets it.
-    DEFAULT_BENCH: str | None = None
-
     def setUp(self):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
@@ -115,10 +111,10 @@ class EntryPointSandbox(unittest.TestCase):
         self.klt.chmod(0o755)
         self.calls_log = self.klt.parent / "calls.log"
 
-    def stage(self, bench: str | None = None) -> Path:
-        return self.root / signoff_store.STAGE_ROOT / (bench or self.DEFAULT_BENCH) / RID
+    def stage(self, bench: str) -> Path:
+        return self.root / signoff_store.STAGE_ROOT / bench / RID
 
-    def staged_names(self, bench: str | None = None) -> list[str]:
+    def staged_names(self, bench: str) -> list[str]:
         """The file names in a bench's stage dir (none when it was never made)."""
         stage = self.stage(bench)
         return sorted(p.name for p in stage.iterdir()) if stage.exists() else []
@@ -126,11 +122,10 @@ class EntryPointSandbox(unittest.TestCase):
     def reports_dir(self, name: str) -> Path:
         return self.root / self.REPORTS_REL / name
 
-    def manifest(self, bench: str | None = None) -> Path:
-        bench = bench or self.DEFAULT_BENCH
+    def manifest(self, bench: str) -> Path:
         return self.root / "manifests" / "artifacts" / f"{bench}-{RID}.manifest.json"
 
-    def stored_names(self, bench: str | None = None) -> list[str]:
+    def stored_names(self, bench: str) -> list[str]:
         manifest = json.loads(self.manifest(bench).read_text())
         return [entry["name"] for entry in manifest["entries"]]
 
