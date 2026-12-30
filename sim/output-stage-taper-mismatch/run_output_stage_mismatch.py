@@ -93,9 +93,6 @@ BASE_SEED = 20260225
 
 DEFAULT_SAMPLES = 200
 
-#: Record-table formatters, shared with every other mismatch campaign.
-_mv = campaign.mv
-
 
 def build_points() -> list[harness_corners.PvtPoint]:
     """The campaign's PVT points, in the order `sample_seed` indexes."""
@@ -283,7 +280,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         add(
             f"  | `{outcome.corner_id}` | {used} | `{control_node}` | "
             f"{campaign.sigfig(control_value)} | {campaign.sigfig(mean)} | {sigma * 1e3:.4f} | "
-            f"{campaign.sigfig(hi)} | `{hi_node}` | {_mv(margin)} | {_mv(delta)} | "
+            f"{campaign.sigfig(hi)} | `{hi_node}` | {campaign.mv(margin)} | {campaign.mv(delta)} | "
             f"{'PASS' if within else '**FAIL**'} |"
         )
     add("")
@@ -298,7 +295,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     ):
         add(
             f"  | `{name.split('_')[0]}` | {campaign.sigfig(ctrl_worst)} | {campaign.sigfig(mc_worst)} | "
-            f"{_mv(delta)} | {_mv(margin)} |"
+            f"{campaign.mv(delta)} | {campaign.mv(margin)} |"
         )
     add("")
 
@@ -333,7 +330,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"{converged} converged local-mismatch draws (of {drawn} run) "
             f"spanning the full process × temperature grid at the 6 V "
             f"stretch rail, the worst observed taper-node peak is "
-            f"**{campaign.sigfig(hi)} V (margin {_mv(margin)} mV)** at `{outcome.corner_id}` "
+            f"**{campaign.sigfig(hi)} V (margin {campaign.mv(margin)} mV)** at `{outcome.corner_id}` "
             f"(node `{hi_node}`), against `spec/gate-driver.md` §5 "
             f"Exception 2's ratified ≤ {EXCEPTION2_BOUND_V * 1000:.0f} mV "
             f"bound (margin ≥ "
@@ -369,10 +366,10 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     if worst_overall is not None:
         outcome, hi, margin, hi_node = worst_overall
         add(
-            f"  - **Worst draw vs. the ratified bound**: {_mv(margin)} mV of "
+            f"  - **Worst draw vs. the ratified bound**: {campaign.mv(margin)} mV of "
             f"margin against the ≤ {EXCEPTION2_BOUND_V * 1000:.0f} mV "
             f"bound's −{EXCEPTION2_BOUND_V * 1000:.3f} mV, "
-            f"leaving {_mv(margin + EXCEPTION2_BOUND_V)} mV unspent."
+            f"leaving {campaign.mv(margin + EXCEPTION2_BOUND_V)} mV unspent."
         )
     add(
         "  - **Provenance caveat carried forward**: this campaign's own "

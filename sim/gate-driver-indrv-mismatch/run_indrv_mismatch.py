@@ -118,9 +118,6 @@ BASELINE_LOG_NOTE = (
     "logged alongside it must match this run exactly.",
 )
 
-#: Record-table formatters, shared with every other mismatch campaign.
-_mv = campaign.mv
-
 
 def build_points() -> list[harness_corners.PvtPoint]:
     """The campaign's PVT points, in the order `sample_seed` indexes."""
@@ -320,7 +317,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     ):
         add(
             f"  | `x2.{name.split('_')[0]}` | {campaign.sigfig(ctrl_worst)} | {campaign.sigfig(mc_worst)} | "
-            f"{_mv(delta)} | {_mv(margin)} | "
+            f"{campaign.mv(delta)} | {campaign.mv(margin)} | "
             f"{'PASS' if margin >= -EXCEPTION2_BOUND_V else '**FAIL**'} |"
         )
     add("")
@@ -339,7 +336,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"spanning the full "
             f"process × temperature grid at the 6 V stretch rail, the worst "
             f"observed `IN_DRV` peak is **{campaign.sigfig(hi)} V "
-            f"(margin {_mv(margin)} mV)** at `{outcome.corner_id}`, against "
+            f"(margin {campaign.mv(margin)} mV)** at `{outcome.corner_id}`, against "
             f"`spec/gate-driver.md` §5 Exception 3's ratified "
             f"≤ {EXCEPTION3_BOUND_V * 1000:.0f} mV bound "
             f"(margin ≥ −{EXCEPTION3_BOUND_V * 1000:.3f} mV). "
@@ -378,7 +375,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     )
     if stats["worst_delta"] > 0.0:
         excursion = (
-            f"**{_mv(stats['worst_delta'])} mV** (at `{stats['worst_delta_at']}`)"
+            f"**{campaign.mv(stats['worst_delta'])} mV** (at `{stats['worst_delta_at']}`)"
         )
     else:
         excursion = (
@@ -393,10 +390,10 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     )
     add(
         f"  - **Worst draw vs. the ratified bound**: "
-        f"{_mv(stats['worst_margin'])} mV of margin against the "
+        f"{campaign.mv(stats['worst_margin'])} mV of margin against the "
         f"≤ {EXCEPTION3_BOUND_V * 1000:.0f} mV "
         f"bound's −{EXCEPTION3_BOUND_V * 1000:.3f} mV, leaving "
-        f"{_mv(stats['worst_margin'] + EXCEPTION3_BOUND_V)} mV unspent."
+        f"{campaign.mv(stats['worst_margin'] + EXCEPTION3_BOUND_V)} mV unspent."
     )
     if stats["worst_delta"] > 0.0:
         taper_ratio = (
@@ -408,7 +405,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     add(
         f"  - **The model is demonstrably active**: the same draws move the "
         f"output stage's device-driven taper nodes by up to "
-        f"{_mv(stats['worst_taper_delta'])} mV "
+        f"{campaign.mv(stats['worst_taper_delta'])} mV "
         f"(`{stats['worst_taper_node']}`) — {taper_ratio}. "
         f"That contrast is the cross-check that these decks "
         f"are not simply insensitive to mismatch: the same perturbation that "
