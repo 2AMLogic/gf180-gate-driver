@@ -1061,17 +1061,17 @@ class EditedDeadInitWindow(unittest.TestCase):
 
 
 class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
-    """The brown-out transient's stop is the end of its recovery window.
+    """The brown-out transient's stop is the end of its recovery window and
+    of its deck's supply card.
 
-    ``uvlo-reference-study/klt/gen_startup_requests.py``'s ``brownout()``
-    takes the stop, and ``_brownout()`` hands the request's one ``to_s`` to
-    both the transient (``tran 5n 180u``) and the end of the post-ramp
-    ``nvref_settled`` window, as ``_ramp_or_hold()`` does the ramps and
-    holds and ``_deadinit()`` the dead-init runs. The byte comparison above
-    holds the request to what its generator writes today, so a stop typed
-    twice could be shortened and regenerated to leave the recovery check
-    asking for samples past the end of the run with every test green, while
-    the plan grades the core alive again after the re-ramp.
+    ``uvlo-reference-study/klt/gen_startup_requests.py`` states the stop once,
+    ``BROWNOUT_TRAN_STOP_US``: the deck's final PWL point and header, and the
+    ``to_s`` that ``_brownout()`` hands to both the transient and the end of
+    the post-ramp ``nvref_settled`` window (issue #990), all render from it.
+    The byte comparison above holds each file to what its generator writes
+    today, so a stop typed twice could be edited and regenerated to leave the
+    deck describing a different run from the one its request asks for, or the
+    recovery check asking for samples past the end of the run.
 
     The request's other windows are not the stop and must not follow it: the
     two hold probes over the 1.5 V park and the re-release crossing keep
@@ -1082,14 +1082,15 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
     The parity off the committed request, which survives a deliberate
     re-pin, and an edit of the one stop in a sandbox, which the bytes cannot
     show. The sandbox run is ``StartupBrownoutSandbox``'s; the edit and what
-    is read back off the document stay its own.
+    is read back off the documents stay its own.
     """
 
-    HELPER = "_brownout"
     RECOVERY = "nvref_settled"
     STEP = "5n"
     # The edit is the issue's own: the stop, 180 us -> 175 us.
-    PATCHED = "175u"
+    COMMITTED = "BROWNOUT_TRAN_STOP_US = 180\n"
+    PATCHED = "BROWNOUT_TRAN_STOP_US = 175\n"
+    STOP = "175u"
 
     def _recovery(self, request: dict) -> dict:
         """The request's one post-ramp ``nvref_settled`` row."""
@@ -1108,56 +1109,70 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
             _window_ends({"measurements": [self._recovery(request)]}), [stop]
         )
 
-    def test_a_single_stop_edit_moves_the_transient_and_its_recovery_row(
-        self,
-    ) -> None:
+    def test_a_single_stop_edit_moves_the_request_and_its_deck(self) -> None:
         """The generator, run once with the brown-out's one stop at 175 us:
-        its transient stop and the recovery row move together, the hold
-        probes and the re-release crossing keep their rows, and the remaining
-        requests keep their bytes.
+        in all four brown-out pairs the transient stop, the recovery row, the
+        deck's supply card and its header move together; the rest of each
+        request and deck, and the remaining requests, keep their content."""
+        def shorten_stop(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            self.assertEqual(source.count(self.COMMITTED), 1)
+            script.write_text(source.replace(self.COMMITTED, self.PATCHED))
 
-        The override is installed above the script's entry-point guard, so
-        the sandbox launcher's one run is the edited one and every request
-        read back was written by it: appended below the guard with a second
-        ``main()``, it would run after the normal entry point had already
-        written all the study requests, and a request the edited run dropped
-        would pass the file-set check and the byte comparison on the first
-        run's file."""
-        shorten_stop = _install_above_entry_point(
-            self.GENERATOR,
-            f"_unshortened = {self.HELPER}"
-            + "\n\n\ndef "
-            + self.HELPER
-            + "(netlist, step, to_s):\n"
-            f"    to_s = {self.PATCHED!r}\n"
-            "    return _unshortened(netlist, step, to_s)",
-        )
-        _, documents = self._regenerate_brownout(shorten_stop)
-        before, request = documents[self.BROWNOUT]
-        self.assertEqual(
-            request["analysis"],
-            {"kind": "tran", "args": f"{self.STEP} {self.PATCHED}"},
-        )
-        recovery = self._recovery(request)
-        self.assertEqual(_window_ends({"measurements": [recovery]}), [self.PATCHED])
-        self.assertEqual(
-            recovery,
-            _rewindowed(self._recovery(before), None, self.PATCHED),
-        )
-        # The hold probes and the re-release crossing carry no stop:
-        # their rows keep their bytes.
-        def others(req: dict) -> list:
-            return [row for row in req["measurements"] if row["name"] != self.RECOVERY]
-
-        self.assertEqual(others(request), others(before))
-        self.assertEqual(
-            {
-                **request,
-                "analysis": before["analysis"],
-                "measurements": before["measurements"],
-            },
-            before,
-        )
+        tmp, documents = self._regenerate_brownout(shorten_stop)
+        # All four brown-out pairs: the committed one and its three twins.
+        self.assertEqual(len(documents), 4)
+        for name, (before, request) in documents.items():
+            with self.subTest(request=name):
+                self.assertEqual(
+                    request["analysis"],
+                    {"kind": "tran", "args": f"{self.STEP} {self.STOP}"},
+                )
+                # The hold probes and the re-release crossing carry no
+                # stop: their rows keep their content.
+                self.assertEqual(
+                    request["measurements"],
+                    [
+                        _rewindowed(row, None, self.STOP)
+                        if row["name"] == self.RECOVERY
+                        else row
+                        for row in before["measurements"]
+                    ],
+                )
+                self.assertEqual(
+                    _window_ends(
+                        {"measurements": [self._recovery(request)]}
+                    ),
+                    [self.STOP],
+                )
+                self.assertEqual(
+                    {
+                        **request,
+                        "analysis": before["analysis"],
+                        "measurements": before["measurements"],
+                    },
+                    before,
+                )
+                body = before["netlist"]
+                generated = tmp / self.DIRECTORY / body
+                (supply,) = [
+                    card
+                    for card in _deck_cards(generated)
+                    if card.startswith("vsup ")
+                ]
+                self.assertTrue(supply.endswith("130u 6 175u 6)"), supply)
+                # The supply card and the header's hold description are
+                # the whole of the deck's change.
+                committed = (STARTUP_KLT / body).read_text()
+                for old in ("130u 6 180u 6)", "hold to 180 us."):
+                    self.assertEqual(committed.count(old), 1, old)
+                self.assertEqual(
+                    generated.read_text(),
+                    committed.replace(
+                        "130u 6 180u 6)", "130u 6 175u 6)"
+                    ).replace("hold to 180 us.", "hold to 175 us."),
+                )
 
 
 class StartupBrownoutReRampOnsetHasOneDefinition(StartupBrownoutSandbox):
