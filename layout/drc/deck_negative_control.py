@@ -10,8 +10,8 @@ block's own report was produced with, and asserts the expected rule fires.
 
 The run is shared, not re-invoked: the control calls ``run_drc.run_drc`` --
 the function the runner's own CLI entry point calls -- with the ``klt`` it
-resolved for the draw, and grades the record that function returns once the
-report is stored (issue #1012). The DRC leg therefore cannot run a different
+resolved for the draw, and grades the report that function returns once it
+is stored (issue #1012). The DRC leg therefore cannot run a different
 ``klt`` than the draw did, and the verdict cannot depend on the runner's
 summary wording or on re-reading a report path scraped from stdout.
 
@@ -86,13 +86,12 @@ def main() -> int:
 
     try:
         signoff_store.preflight_or_exit(REPO_ROOT)
-        record = run_drc.run_drc(
+        payload = run_drc.run_drc(
             klt, FIXTURE_GDS, fixture=FIXTURE_NAME, store_envelope=True
         )
     except (klt_report.KltRunError, SystemExit):
         return 1
 
-    payload = record.payload
     failures = []
     if payload["status"] != "violations":
         failures.append(f"expected status 'violations', got {payload['status']!r}")
