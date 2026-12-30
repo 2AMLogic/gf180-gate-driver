@@ -612,8 +612,7 @@ def _run_attribution(
     repository root, as the documented regeneration command does, because
     it reaches the layout module, the schematic and the extracts from its
     own location -- what ``_mirror_attribution`` stages under ``root``.
-    Neither is ``_run_generator``'s, which runs a script from the staged
-    ``sim/`` with no argument.
+    ``_run_generator`` runs from the staged ``sim/`` directory.
 
     ``ATTRIBUTION_SCRIPT`` is the one name and this the one launch, of
     every attribution run, with ``-B``: without bytecode, a run leaves
@@ -636,12 +635,12 @@ def _run_attribution(
 
 
 def _run_generator(
-    sim: pathlib.Path, script_rel: str
+    sim: pathlib.Path, script_rel: str, *args: str
 ) -> subprocess.CompletedProcess[str]:
     """Run a generator from the staged sim/ tree and capture its output."""
     # Normal script invocation keeps the generator's directory on sys.path.
     return subprocess.run(
-        [sys.executable, str(sim / script_rel)],
+        [sys.executable, str(sim / script_rel), *args],
         cwd=sim,
         capture_output=True,
         text=True,
@@ -656,8 +655,7 @@ def run_output_generator(
 
     ``script`` is relative to ``sim``, and ``out`` is the generator's own
     positional argument; the working directory is left the test's own.
-    Neither is ``_run_generator``'s, which runs a script from the staged
-    ``sim/`` with no argument and sets its working directory there.
+    ``_run_generator`` sets its working directory to the staged ``sim/``.
 
     The process comes back unchecked; each test keeps its own runs, output
     directories and assertions.

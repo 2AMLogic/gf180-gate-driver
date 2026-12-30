@@ -61,6 +61,7 @@ from gen_requests_testlib import (  # noqa: E402
     _written_files,
     _written_requests,
 )
+from harness.schematic_deck import include_target  # noqa: E402
 
 
 class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase):
@@ -1811,6 +1812,74 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
                         "a refused attribution generator must write nothing, "
                         "its derived DUT included",
                     )
+
+
+class RailHistoryIncludeCards(unittest.TestCase):
+    """Both CLI modes validate both source decks before writing any variants."""
+
+    KLT = CORE_KLT.relative_to(SIM)
+    DIRECTORY = KLT / "rail-history"
+    SCRIPT = (DIRECTORY / "gen_rail_history_requests.py").as_posix()
+    SOURCES = (
+        (KLT / "body.spice", "design.ngspice"),
+        (KLT / "body.spice", "../../../design/netlist/gate_driver_core.spice"),
+        (KLT / "pex/body.spice", "dut.spice"),
+    )
+    MODES = ((), ("--extracted", f"{DIRECTORY}/custom dut.spice"))
+
+    def _edit_include(self, sim, deck, target, replacement):
+        path = sim / deck
+        lines = path.read_text().split("\n")
+        matches = [
+            i for i, line in enumerate(lines) if include_target(line) == f'"{target}"'
+        ]
+        self.assertEqual(len(matches), 1, f"{deck} should include {target} once")
+        lines[matches[0]] = replacement
+        path.write_text("\n".join(lines))
+
+    def test_respelled_includes_reproduce_all_outputs(self):
+        for args in self.MODES:
+            with self.subTest(args=args):
+                original = _stage_generator(self, self.SCRIPT)
+                edited = _stage_generator(self, self.SCRIPT)
+                for deck, target in self.SOURCES:
+                    self._edit_include(edited, deck, target, f'  .InC\t"{target}"')
+                for sim in (original, edited):
+                    proc = _run_generator(sim, self.SCRIPT, *args)
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+
+                out = edited / self.DIRECTORY
+                reference = original / self.DIRECTORY
+                files = _written_files(out)
+                self.assertEqual(files, _written_files(reference))
+                files.remove(pathlib.Path(self.SCRIPT).name)
+                for name in files:
+                    self.assertEqual(
+                        (out / name).read_bytes(), (reference / name).read_bytes(), name
+                    )
+                bodies = [name for name in files if name.startswith("body-")]
+                staged = [name for name in files if name.startswith("extracted/")]
+                expected = [f"extracted/{name}" for name in bodies] if args else []
+                self.assertEqual(staged, expected)
+                for name in staged:
+                    self.assertIn(
+                        '.include "../custom dut.spice"', (out / name).read_text().splitlines()
+                    )
+
+    def test_missing_or_duplicate_includes_refuse_before_writing(self):
+        for deck, target in self.SOURCES:
+            card = f'.include "{target}"'
+            for count, replacement in ((0, f"  * {card}"), (2, f'{card}\n  .INC "{target}"')):
+                for args in self.MODES:
+                    with self.subTest(deck=deck, target=target, active=count, args=args):
+                        sim = _stage_generator(self, self.SCRIPT)
+                        self._edit_include(sim, deck, target, replacement)
+                        proc = _run_generator(sim, self.SCRIPT, *args)
+                        self.assertNotEqual(proc.returncode, 0)
+                        self.assertIn(f"one active {card}, found {count}", proc.stderr)
+                        self.assertEqual(
+                            list((sim / self.DIRECTORY).iterdir()), [sim / self.SCRIPT]
+                        )
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
