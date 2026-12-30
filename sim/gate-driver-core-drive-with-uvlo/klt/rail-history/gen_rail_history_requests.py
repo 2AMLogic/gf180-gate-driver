@@ -204,49 +204,46 @@ def generate(out, extracted):
         SWITCH_INCLUDE: HERE.parent / SWITCH_INCLUDE,
         DUT_INCLUDE: HERE.parent / DUT_INCLUDE,
     }
-    bodies = {}
-    for stem, start, expression in APPROACHES:
-        bodies[f"body-{stem}.spice"] = rail_body(
-            schematic, expression, start, RAMP_NS, HOLD_NS, out, includes
-        )
-        bodies[f"body-slow-{stem}.spice"] = rail_body(
-            schematic, expression, start, SLOW_RAMP_NS, HOLD_NS, out, includes
-        )
     staged = out / "extracted"
     # The extracted bodies are rendered from the documented staging path when
     # nothing is staged, so the PEX deck's three cards are checked either way.
     target = DEFAULT_EXTRACTED if extracted is None else extracted
-    for stem, start, expression in APPROACHES:
-        bodies[f"extracted/body-{stem}.spice"] = rail_body(
-            pex, expression, start, RAMP_NS, HOLD_NS, staged, {"dut.spice": target}
-        )
-        bodies[f"extracted/body-slow-{stem}.spice"] = rail_body(
-            pex,
-            expression,
-            start,
-            EXTRACTED_SLOW_RAMP_NS,
-            HOLD_NS,
-            staged,
-            {"dut.spice": target},
-        )
-    for name, text in bodies.items():
+    # Path relative to ``out`` -> (deck text, the ramp it was rendered with);
+    # a request over a deck is timed from that entry.
+    bodies = {}
+    for leg, deck, deck_dir, deck_includes, slow_ramp_ns in (
+        ("", schematic, out, includes, SLOW_RAMP_NS),
+        ("extracted/", pex, staged, {"dut.spice": target}, EXTRACTED_SLOW_RAMP_NS),
+    ):
+        for stem, start, expression in APPROACHES:
+            for name, ramp_ns in ((stem, RAMP_NS), (f"slow-{stem}", slow_ramp_ns)):
+                text = rail_body(
+                    deck, expression, start, ramp_ns, HOLD_NS, deck_dir, deck_includes
+                )
+                bodies[f"{leg}body-{name}.spice"] = (text, ramp_ns)
+    for name, (text, _) in bodies.items():
         if name.startswith("extracted/"):
             if extracted is None:
                 continue
             staged.mkdir(parents=True, exist_ok=True)
         (out / name).write_text(text)
 
-    def write_extracted(stem, points, ramp_ns):
+    def over(body, lockout, processes, temps, supply, **options):
+        """``request`` over ``body``, timed by the ramp that deck was given."""
+        ramp_ns = bodies[body][1]
+        return request(
+            tb, body, lockout, processes, temps, supply, ramp_ns, **options
+        )
+
+    def write_extracted(stem, points):
         """One extracted-DUT request per point over the ``stem`` body."""
         for name, process, temperature, logic, drive in points:
-            req = request(
-                tb,
+            req = over(
                 f"extracted/body-{stem}.spice",
                 EXTRACTED_LOCKOUT,
                 (process,),
                 [temperature],
                 klt_drive.paired_supply_v([(logic, drive)]),
-                ramp_ns,
             )
             req["netlist_source"] = "extracted"
             write_request(out / f"request-extracted-{stem}-{name}.json", req)
@@ -255,34 +252,28 @@ def generate(out, extracted):
     for stem, _, _ in APPROACHES:
         write_request(
             out / f"request-{stem}.json",
-            request(
-                tb,
+            over(
                 f"body-{stem}.spice",
                 SCHEMATIC_LOCKOUT,
                 klt_drive.PROCESSES,
                 klt_drive.TEMPS_C,
                 nominal,
-                RAMP_NS,
                 timeout_s=GRID_TIMEOUT_S,
             ),
         )
         write_request(
             out / f"request-slow-{stem}.json",
-            request(
-                tb,
+            over(
                 f"body-slow-{stem}.spice",
                 SCHEMATIC_LOCKOUT,
                 ("ss",),
                 RATE_TEMPS,
                 klt_drive.paired_supply_v(RATE_RAILS),
-                SLOW_RAMP_NS,
             ),
         )
-        write_extracted(stem, POINTS, RAMP_NS)
+        write_extracted(stem, POINTS)
     write_extracted(
-        "slow-from-zero",
-        [point for point in POINTS if point[0] in BETWEEN_TRIPS],
-        EXTRACTED_SLOW_RAMP_NS,
+        "slow-from-zero", [point for point in POINTS if point[0] in BETWEEN_TRIPS]
     )
 
 
