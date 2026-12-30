@@ -13,6 +13,70 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-30
 
+- **PR #1911**: Derive layout sandbox and DRC stub filenames with manifest_path
+- **PR #1910**: Normalize Markdown field text as the evidence linter parses it
+- **PR #1915**: Read the item 7 projection manifest directly from its Path
+- **PR #1912**: test(signoff): share scratch inventory and envelope paths in item-10 attestation tests
+- **PR #1902**: refactor(sim): read oxide-safety peak operands from indexed measurement tokens
+- **PR #1905**: Share the summary record path rules across simulation writers
+- **PR #1906**: Share the logic-rail report corner key between validation and sorting
+- **PR #1903**: Use one basename per cold-lockout input request
+- **PR #1907**: Define each fixed item-5 rail pair once in the shard table
+- **PR #1908**: Build UVLO hold current comparisons with their operating points
+- **PR #1901**: test: share the single-definition edit across five startup generator tests
+- **PR #1875**: Use one stop time per UVLO startup power-on ramp
+- **PR #1882**: Iterate rails directly in stretch_points
+- **PR #1887**: Use the shared evidence layout for simulation snapshot and log links
+- **PR #1878**: sim: transpose validated rail voltages in tied_supply_grid
+- **PR #1888**: Define the layout provenance fixture inputs once
+- **PR #1865**: uvlo study: file mismatch campaigns directly in the startup generator's output map
+- **PR #1884**: Require pre-run Git provenance in harness record helpers
+- **PR #1890**: Count retained reference cards directly in the LVS negative control
+- **PR #1886**: test: drop redundant 200 µs stop override from parked-rail tests
+- **PR #1879**: Keep mismatch fixture tolerance pinning in the transient renderer
+- **PR #1883**: Inline rail voltage formatting in format_corner_id
+- **PR #1885**: sim: share relative SPICE include rendering across the drive generators
+- **PR #1874**: Use one schematic source read for UVLO override drive and hold decks
+- **PR #1869**: sim: reuse paired_supply_v for UVLO replay and override hold requests
+- **PR #1872**: refactor: inline backend selection in the PEX extraction command
+- **PR #1867**: Select request-generator fixtures with Git pathspecs
+- **PR #1862**: Use the recorded OUT sample time for both December PEX replay probes
+- **PR #1856**: Use XMPD_I for the staircase drain-current save card
+- **PR #1863**: Use the shared KLT request writer for cold-lockout replays
+- **PR #1861**: sim: end the UVLO lockout-hold averaging window at the transient stop
+- **PR #1858**: Format logic-rail millisecond values directly in Markdown
+- **Issue #1897** (closed): Derive layout sandbox and DRC stub filenames with manifest_path
+- **Issue #1900** (closed): Normalize Markdown field text as the evidence linter parses it
+- **Issue #1909** (closed): Read the item 7 projection manifest directly from its Path
+- **Issue #1896** (closed): Share the scratch inventory and envelope paths in item-10 attestation tests
+- **Issue #1894** (closed): Read oxide-safety peak operands from indexed measurement tokens
+- **Issue #1891** (closed): Use the shared summary record path rules for allocation and writes
+- **Issue #1881** (closed): Share the logic-rail report corner key between validation and sorting
+- **Issue #1895** (closed): Use one basename per cold-lockout input request
+- **Issue #1899** (closed): Define each fixed item-5 rail pair once in the shard table
+- **Issue #1893** (closed): Build each UVLO hold current comparison with its operating-point step
+- **Issue #1892** (closed): Share the single-definition edit across five startup generator tests
+- **Issue #1843** (closed): Use one stop time per UVLO startup power-on ramp
+- **Issue #1868** (closed): Iterate rails directly in stretch_points
+- **Issue #1877** (closed): Use the shared evidence layout for simulation snapshot and log links
+- **Issue #1864** (closed): Transpose validated rail voltages directly in tied_supply_grid
+- **Issue #1842** (closed): Define the five layout provenance fixture inputs once
+- **Issue #1860** (closed): Collect UVLO mismatch campaigns directly in the startup generator’s output map
+- **Issue #1873** (closed): Require the sampled Git provenance in report's record helpers
+- **Issue #1848** (closed): Count retained reference cards directly in the LVS negative control
+- **Issue #1876** (closed): Drop the redundant 200 µs override from the parked-rail tests
+- **Issue #1870** (closed): Keep mismatch fixture tolerance pinning in the transient renderer
+- **Issue #1866** (closed): Inline rail voltage formatting in format_corner_id
+- **Issue #1871** (closed): Share relative SPICE include rendering across the four drive generators
+- **Issue #1849** (closed): Use a single source revision for both override deck pairs
+- **Issue #1857** (closed): Reuse paired_supply_v for UVLO replay and override hold requests
+- **Issue #1859** (closed): Inline the PEX batch routing check in build_extract_argv
+- **Issue #1853** (closed): Select request-generator fixtures with Git pathspecs
+- **Issue #1847** (closed): Use the recorded OUT sample time for both December PEX replay probes
+- **Issue #1850** (closed): Render the staircase drain-current save card from XMPD_I
+- **Issue #1845** (closed): Use the shared KLT request writer for cold-lockout replays
+- **Issue #1846** (closed): End the UVLO lockout-hold averaging window at the transient stop
+- **Issue #1854** (closed): Format logic-rail millisecond values directly in the Markdown report
 - **PR #1852**: signoff: let pip resolve the pinned grader's dependencies
 - **PR #1851**: Build UVLO startup deck and request pairs directly
 - **PR #1836**: Reuse the hold bench drive-rail vector definitions in UVLO ramp and response requests
