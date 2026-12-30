@@ -132,10 +132,14 @@ def _grade_arm(
     arm: str,
     spec: Path,
     deck: str | None,
+    *,
+    perturbation: dict | None = None,
 ) -> tuple[str, dict]:
     """Grade one arm, commit its request record + both report formats, and
     return ``(record_id, payload)``. ``spec`` is the repo-relative spec the
-    arm ran with; ``deck`` is the curated deck name or ``None``."""
+    arm ran with; ``deck`` is the curated deck name or ``None``;
+    ``perturbation`` describes how ``spec`` differs from the committed one, for
+    the request record."""
     reports_dir = REPORTS_ROOT / arm
     bench = f"layout-erc-negative-control-{arm}"
     record_id = signoff_store.new_record_id(REPO_ROOT, bench, reports_dir)
@@ -149,14 +153,7 @@ def _grade_arm(
         },
         "spec": {
             "file": str(spec),
-            "perturbation": (
-                {
-                    "kind": "phantom nets[] entry",
-                    "entry": {"name": PHANTOM_NET, "kind": "supply"},
-                }
-                if arm == "phantom-supply"
-                else None
-            ),
+            "perturbation": perturbation,
         },
     }
     request_path = stage / f"{record_id}.erc-request.json"
@@ -215,9 +212,9 @@ def main() -> int:
     # layout/build/ -- the LVS control's perturb-the-spec-side precedent.
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
     spec_payload = json.loads(SPEC.read_text())
-    spec_payload["nets"] = spec_payload["nets"] + [
-        {"name": PHANTOM_NET, "kind": "supply"}
-    ]
+    phantom_entry = {"name": PHANTOM_NET, "kind": "supply"}
+    phantom_perturbation = {"kind": "phantom nets[] entry", "entry": phantom_entry}
+    spec_payload["nets"] = spec_payload["nets"] + [phantom_entry]
     PERTURBED_SPEC.write_text(json.dumps(spec_payload, indent=2) + "\n")
 
     try:
@@ -226,7 +223,11 @@ def main() -> int:
             klt, "deck-clean", SPEC.relative_to(REPO_ROOT), DECK
         )
         c_id, phantom = _grade_arm(
-            klt, "phantom-supply", PERTURBED_SPEC.relative_to(REPO_ROOT), DECK
+            klt,
+            "phantom-supply",
+            PERTURBED_SPEC.relative_to(REPO_ROOT),
+            DECK,
+            perturbation=phantom_perturbation,
         )
     except ControlError:
         return 1
