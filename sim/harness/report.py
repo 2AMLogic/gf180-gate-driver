@@ -424,8 +424,9 @@ def sigfig(value, digits: int = 6) -> str:
 
     Floats outside ``[1e-3, 1e5)`` (zero excepted) go to scientific notation;
     everything else to general. The one implementation of the rule every
-    record table and console line renders through: ``_fmt`` here, and
-    ``campaign.sigfig``, which re-exports this function (issue #640).
+    record table and console line renders through: the Markdown record here,
+    the CLI, and ``campaign.sigfig``, which re-exports this function
+    (issue #640).
     """
     if value is None:
         return "n/a"
@@ -434,11 +435,6 @@ def sigfig(value, digits: int = 6) -> str:
             return f"{value:.{digits}e}"
         return f"{value:.{digits}g}"
     return str(value)
-
-
-def _fmt(value) -> str:
-    """Human-readable scalar for the Markdown record."""
-    return sigfig(value, 6)
 
 
 class RecordExists(RuntimeError):
@@ -549,14 +545,14 @@ def _result_lines(record: dict) -> list[str]:
         stretch_tag = " [stretch]" if failure.get("bound") == "stretch" else ""
         failures_at.setdefault(failure["at"], []).append(
             f"{failure['measurement']} {failure['kind']}{stretch_tag}="
-            f"{_fmt(failure['limit'])} (got {_fmt(failure['value'])})"
+            f"{sigfig(failure['limit'], 6)} (got {sigfig(failure['value'], 6)})"
         )
 
     lines = ["- **Result**:", ""]
     lines.append("  | corner-id | " + " | ".join(measure_names) + " | pass/fail |")
     lines.append("  |---|" + "---|" * (len(measure_names) + 1))
     for point in record["points"]:
-        cells = [_fmt(point["measurements"].get(name)) for name in measure_names]
+        cells = [sigfig(point["measurements"].get(name), 6) for name in measure_names]
         problems = failures_at.get(point["corner_id"], [])
         if point["status"] != "ok":
             verdict = f"ERROR — {point.get('message', point['status'])}"
@@ -579,7 +575,7 @@ def _result_lines(record: dict) -> list[str]:
     for name, stats in record["summary"].items():
         spec = record["checks"]["spec"].get(name, {})
         limits = ", ".join(
-            f"{key}={_fmt(spec[key])}"
+            f"{key}={sigfig(spec[key], 6)}"
             for key in ("min", "max", "max_spread_pct", "min_spread_pct")
             if key in spec
         )
@@ -589,7 +585,7 @@ def _result_lines(record: dict) -> list[str]:
             # reader of the record can tell which bound each point was judged
             # against without opening tb.json.
             stretch_bits = ", ".join(
-                f"{key}={_fmt(stretch_spec[key])}"
+                f"{key}={sigfig(stretch_spec[key], 6)}"
                 for key in ("min", "max")
                 if key in stretch_spec
             )
@@ -600,9 +596,9 @@ def _result_lines(record: dict) -> list[str]:
             lines.append(f"  | `{name}` | no data | | | | {limits} |")
             continue
         lines.append(
-            f"  | `{name}` | {_fmt(stats['min'])} (`{stats['min_at']}`) "
-            f"| {_fmt(stats['max'])} (`{stats['max_at']}`) "
-            f"| {_fmt(stats['mean'])} | {_fmt(stats['spread_pct'])} | {limits} |"
+            f"  | `{name}` | {sigfig(stats['min'], 6)} (`{stats['min_at']}`) "
+            f"| {sigfig(stats['max'], 6)} (`{stats['max_at']}`) "
+            f"| {sigfig(stats['mean'], 6)} | {sigfig(stats['spread_pct'], 6)} | {limits} |"
         )
 
     verdict = {"pass": "PASS", "fail": "FAIL", "error": "ERROR"}[record["status"]]
