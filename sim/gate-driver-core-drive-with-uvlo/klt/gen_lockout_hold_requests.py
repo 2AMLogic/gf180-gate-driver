@@ -78,7 +78,7 @@ HIGH_WINDOWS = (
 )
 LOW_WINDOWS = (
     ("l1", 5200, 5600),
-    ("l2", 5600, 6000),
+    ("l2", 5600, STOP_NS),
 )
 
 # Two locked cases and the released control, with rails in (logic V, drive V) pairs.

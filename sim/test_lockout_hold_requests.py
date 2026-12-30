@@ -145,6 +145,8 @@ class LockoutHoldRequests(unittest.TestCase):
                     else:
                         self.assertGreater(start, low_from)
                         self.assertLessEqual(end, stop)
+            last_low_end = max(end for state, _start, end in windows if state == "l")
+            self.assertEqual(last_low_end, stop, name)
 
     def test_a_split_terminal_window_moves_each_derived_operand(self) -> None:
         mod = load_generator()
