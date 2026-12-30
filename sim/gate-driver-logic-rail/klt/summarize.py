@@ -52,11 +52,8 @@ def load(case, reports, requests, prefix):
     return request, report
 
 
-def rows_of(request, corner):
-    rows = {m["name"]: m for m in corner["measurements"]}
-    missing = [m["name"] for m in request["measurements"]
-               if rows.get(m["name"], {}).get("value") is None]
-    return rows, missing
+def rows_of(corner):
+    return {m["name"]: m for m in corner["measurements"]}
 
 
 def crossing_spec(request):
@@ -77,9 +74,10 @@ def sequence_summary(request, report):
     statuses, missing, durations, open_ends, clamped = {}, [], [], 0, []
     worst = None
     for corner in corners:
-        rows, miss = rows_of(request, corner)
+        rows = rows_of(corner)
         statuses[corner["status"]] = statuses.get(corner["status"], 0) + 1
-        missing += [f"{corner['corner_id']}:{m}" for m in miss]
+        missing += [f"{corner['corner_id']}:{m['name']}" for m in request["measurements"]
+                    if rows.get(m["name"], {}).get("value") is None]
         start, stop, duration, open_ended = excursion(rows, spec)
         open_ends += open_ended
         if start is not None:
@@ -120,7 +118,7 @@ def drift_table(request, report, node, temperature):
     for corner in sorted(report["corners"], key=corner_key):
         if corner["temperature_c"] != temperature:
             continue
-        rows, _ = rows_of(request, corner)
+        rows = rows_of(corner)
         cells = [f"{rows[f'{node}_{label}_v']['value']:.4f}" for label, _ in labels]
         lines.append(f"| `{corner['corner_id']}` | " + " | ".join(cells)
                      + f" | {rows['out_peak_v']['value']:.4f} | {volts(rows['out_end_v']['value'])} | "
@@ -158,7 +156,7 @@ def points_table(request, report):
     lines = ["| " + " | ".join(head + [text for _, text in columns]) + " |",
              "|---|---|---:|---:|---:|:-:|" + "---:|" * len(columns)]
     for corner in sorted(report["corners"], key=corner_key):
-        rows, _ = rows_of(request, corner)
+        rows = rows_of(corner)
         start, stop, duration, open_ended = excursion(rows, spec)
         cells = [volts(rows[name]["value"]) if name.startswith("lockout") else f"{rows[name]['value']:.4f}"
                  for name, _ in columns]
