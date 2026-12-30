@@ -100,10 +100,7 @@ DEFAULT_SAMPLES = 200
 _mv = campaign.mv
 
 #: Un-prefixed `meas tran mq6 ...` line ngspice prints for free (no `print`
-#: statement needed) -- used only to cross-reference this campaign's control
-#: leg against the historical record's raw log, which predates
-#: `vinb_max_v`'s existence as a named `tb.measure` key and therefore has no
-#: `m_vinb_max_v` line to parse via `harness_runner.parse_measurements`.
+#: statement needed). Read through `_raw_mq6`.
 _RAW_MQ6_RE = re.compile(r"^\s*mq6\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)", re.MULTILINE)
 
 
@@ -112,13 +109,25 @@ def build_points() -> list[harness_corners.PvtPoint]:
     return script_helpers.build_points(PROCESS_CORNERS, TEMPERATURES_C, CLAIM_SUPPLIES)
 
 
+def _raw_mq6(text: str) -> float | None:
+    """The first raw `mq6` value in ngspice output `text`, or None if absent.
+
+    Used twice, so both checks read the line the same way: to cross-reference
+    this campaign's control leg against the historical record's raw log (which
+    predates `vinb_max_v` as a `tb.measure` key, so has no `m_vinb_max_v` line
+    for `harness_runner.parse_measurements`), and to check the `vinb_max_v`
+    alias against `mq6` in each run's own output.
+    """
+    match = _RAW_MQ6_RE.search(text)
+    return float(match.group(1)) if match else None
+
+
 def reference_mq6(corner_id: str) -> float | None:
     """`mq6`'s raw value from the reference record's own log at `corner_id`."""
     log = script_helpers.reference_log_path(SOURCE_EXPERIMENT, REFERENCE_RECORD, corner_id)
     if log is None:
         return None
-    match = _RAW_MQ6_RE.search(log.read_text())
-    return float(match.group(1)) if match else None
+    return _raw_mq6(log.read_text())
 
 
 def _confirm_inb_alias(result: harness_runner.PointResult) -> bool:
@@ -131,10 +140,12 @@ def _confirm_inb_alias(result: harness_runner.PointResult) -> bool:
     not assumed, on every converged result (see `main`).
     """
     alias = result.measurements.get(CLAIM_MEASUREMENT)
-    match = _RAW_MQ6_RE.search(result.output)
-    if alias is None or match is None:
+    if alias is None:
         return False
-    return math.isclose(alias, float(match.group(1)), rel_tol=1e-6, abs_tol=1e-12)
+    raw = _raw_mq6(result.output)
+    if raw is None:
+        return False
+    return math.isclose(alias, raw, rel_tol=1e-6, abs_tol=1e-12)
 
 
 # --------------------------------------------------------------------------
