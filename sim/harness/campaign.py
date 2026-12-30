@@ -173,7 +173,7 @@ def _run_point_legs(
     base_seed: int,
     index: int,
     n_samples: int,
-    outcome_cls: type[PointOutcome] = PointOutcome,
+    outcome_cls: type[PointOutcome],
     control_seed_offset: int = CONTROL_SEED_OFFSET,
 ) -> PointOutcome:
     """The three-leg skeleton `run_point_campaign` and
