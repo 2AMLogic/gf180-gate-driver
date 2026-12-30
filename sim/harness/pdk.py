@@ -119,10 +119,6 @@ class Pdk:
         }
 
 
-def _is_valid_variant_dir(path: Path) -> bool:
-    return (path / "libs.tech" / "ngspice" / "sm141064.ngspice").is_file()
-
-
 def _load_config() -> dict:
     """Merge sim/pdk.json with sim/pdk.local.json (local wins)."""
     config: dict = {}
@@ -148,13 +144,16 @@ def find_pdk() -> Pdk:
     direct = os.environ.get("GF180_PDK_PATH")
     if direct:
         path = _expand(direct)
-        if not _is_valid_variant_dir(path):
+        candidate = Pdk(path=path, variant=path.name, source="GF180_PDK_PATH")
+        if not candidate.model_lib.is_file():
+            # Joined as text so the path renders as supplied (e.g. "./libs.tech").
+            expected = f"{path}/{candidate.model_lib.relative_to(path)}"
             raise PdkNotFound(
                 f"GF180_PDK_PATH={direct} does not look like a gf180mcu variant "
-                f"directory (expected {path}/libs.tech/ngspice/sm141064.ngspice).\n\n"
+                f"directory (expected {expected}).\n\n"
                 + INSTALL_HINT
             )
-        return Pdk(path=path, variant=path.name, source="GF180_PDK_PATH")
+        return candidate
 
     tried: list[str] = []
 
@@ -162,15 +161,17 @@ def find_pdk() -> Pdk:
     if pdk_root:
         path = _expand(pdk_root) / variant
         tried.append(str(path))
-        if _is_valid_variant_dir(path):
-            return Pdk(path=path, variant=variant, source="PDK_ROOT")
+        candidate = Pdk(path=path, variant=variant, source="PDK_ROOT")
+        if candidate.model_lib.is_file():
+            return candidate
 
     roots = list(config.get("search_roots") or ()) + list(BUILTIN_SEARCH_ROOTS)
     for root in roots:
         path = _expand(root) / variant
         tried.append(str(path))
-        if _is_valid_variant_dir(path):
-            return Pdk(path=path, variant=variant, source=f"search_root:{root}")
+        candidate = Pdk(path=path, variant=variant, source=f"search_root:{root}")
+        if candidate.model_lib.is_file():
+            return candidate
 
     raise PdkNotFound(
         "Looked for gf180mcu variant %r in:\n  %s\n\n%s"
