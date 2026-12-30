@@ -127,7 +127,7 @@ def _cli(argv, *, payload, control=None, tool_rc=None, store_fail=None,
     recorded ``calls``.
     """
     calls = {"klt": [], "resolve": [], "preflight": [], "draw": [], "drc": [],
-             "store": [], "reports": [], "refused": []}
+             "store": [], "refused": []}
     result = SimpleNamespace(rc=None, exit=None, out=None, err=None, calls=calls)
     status_codes = {"clean": 0, "violations": 3, "coverage_unknown": 4, "not_checked": 4}
 
@@ -169,8 +169,7 @@ def _cli(argv, *, payload, control=None, tool_rc=None, store_fail=None,
         _maybe_raise(preflight_fail)
 
     def fake_store_report(report, **kwargs):
-        calls["store"].append(kwargs)
-        calls["reports"].append(report)
+        calls["store"].append(dict(report=report, **kwargs))
         _maybe_raise(store_fail)
         folder = kwargs["stage"] if kwargs["store_envelope"] else kwargs["reports_dir"]
         manifest = (kwargs["repo_root"] / "manifests/artifacts"
@@ -321,7 +320,8 @@ class NativeEngineTest(unittest.TestCase):
             fail_text_only=True,
         )
         self.assertEqual(r.rc, 0)
-        (report,) = r.calls["reports"]
+        (stored,) = r.calls["store"]
+        report = stored["report"]
         self.assertEqual(report.text, "text report\n")
         self.assertEqual(json.loads(report.json), payload)
         self.assertEqual(len(r.calls["drc"]), 1)
@@ -353,10 +353,10 @@ class NativeEngineTest(unittest.TestCase):
                      "--pdk", "gf180mcuD", "--portable-paths", "--format", "text", "-o"],
                 )
                 self.assertEqual(Path(argv[-1]).suffix, ".json")
-                (report,) = r.calls["reports"]
+                (stored,) = r.calls["store"]
+                report = stored["report"]
                 self.assertEqual(json.loads(report.json), payload)
                 self.assertEqual(report.text, text_report)
-                (stored,) = r.calls["store"]
                 self.assertEqual(stored["suffix"], "drc-klayout")
                 self.assertEqual(r.out, (
                     f"record id      : {RID}\n"
@@ -376,7 +376,8 @@ class NativeEngineTest(unittest.TestCase):
             fail_text_only=True,
         )
         self.assertEqual(r.rc, 0)
-        (report,) = r.calls["reports"]
+        (stored,) = r.calls["store"]
+        report = stored["report"]
         self.assertEqual(report.text, "text report\n")
         self.assertEqual(json.loads(report.json), payload)
         self.assertEqual(len(r.calls["drc"]), 1)
