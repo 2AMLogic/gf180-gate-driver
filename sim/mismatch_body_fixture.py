@@ -155,13 +155,14 @@ def build_outcomes(module, scenario: str, points=None):
 
 
 # --------------------------------------------------------------------------
-# Reference-patched renders. Every runner resolves the committed reference record's log
-# for a point through `script_helpers.reference_log_path`, directly or via
-# `reference_measurements`, and reads `None` there as "no reference for this
-# point". The scoped patch below answers at that one seam, so each runner's
-# own reference reader and the shared subtraction -- the real code -- run on
-# the absent (issue #442), the partly-compared (#447) and the zero-residual
-# (#670) inputs, without deleting or editing committed evidence to do it.
+# Reference-patched renders. Every runner resolves the committed reference
+# record's log for a point through `script_helpers.reference_log_path`,
+# directly or via `reference_measurements`, and reads `None` there as "no
+# reference for this point". The scoped patch below answers at that one seam,
+# so each runner's own reference reader and the shared subtraction -- the real
+# code -- run on the absent (issue #442), the partly-compared (#447) and the
+# zero-residual (#670) inputs, without deleting or editing committed evidence
+# to do it.
 # --------------------------------------------------------------------------
 
 
