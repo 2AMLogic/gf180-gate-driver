@@ -55,7 +55,6 @@ from harness import corners as harness_corners  # noqa: E402
 from harness import script_helpers  # noqa: E402
 
 REPO_ROOT = HERE.parents[1]
-SIM_DIR = REPO_ROOT / "sim"
 
 #: The experiment whose testbench + DUT this campaign reuses verbatim.
 SOURCE_EXPERIMENT = "output-stage-drive"
@@ -452,7 +451,6 @@ def main(argv=None) -> int:
         description=__doc__.splitlines()[0],
         here=HERE,
         repo_root=REPO_ROOT,
-        sim_dir=SIM_DIR,
         source_experiment=SOURCE_EXPERIMENT,
         default_samples=DEFAULT_SAMPLES,
         base_seed=BASE_SEED,

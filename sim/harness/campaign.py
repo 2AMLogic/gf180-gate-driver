@@ -669,7 +669,6 @@ def run_mismatch_main(
     description: str,
     here: Path,
     repo_root: Path,
-    sim_dir: Path,
     source_experiment: str,
     default_samples: int,
     base_seed: int,
@@ -722,6 +721,7 @@ def run_mismatch_main(
     args = run.args
     pdk = run.pdk
     ngspice = run.ngspice
+    sim_dir = repo_root / "sim"
     tb = tb_mod.load(sim_dir / source_experiment)
     if prepare_testbench is not None:
         prepare_testbench(tb)

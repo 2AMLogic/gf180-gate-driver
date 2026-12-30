@@ -2355,7 +2355,7 @@ class MismatchSelectionTests(_PatchedEnvCase):
         with contextlib.redirect_stdout(buf):
             code = campaign.run_mismatch_main(
                 list(argv), description="fake mismatch campaign",
-                here=here, repo_root=self.root, sim_dir=self.root / "sim",
+                here=here, repo_root=self.root,
                 source_experiment="fake-experiment", default_samples=5,
                 base_seed=_BASE_SEED, outcome_cls=campaign.PointOutcome,
                 build_points=lambda: grid,
