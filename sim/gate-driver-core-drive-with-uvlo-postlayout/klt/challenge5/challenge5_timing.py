@@ -130,15 +130,16 @@ def point(corner, target):
     }
 
 
-def points(report):
-    target = targets(report)
-    return [point(corner, target) for corner in report["corners"]]
+def rail_summaries(report, target=None):
+    """One summary per rail pair, low drive rail first.
 
-
-def rail_summaries(report):
-    """One summary per rail pair, low drive rail first."""
+    ``target`` is ``targets(report)`` when the caller already holds it.
+    """
+    if target is None:
+        target = targets(report)
     grouped = {}
-    for entry in points(report):
+    for corner in report["corners"]:
+        entry = point(corner, target)
         grouped.setdefault((entry["vdrv"], entry["vlogic"]), []).append(entry)
     summaries = []
     for (vdrv, vlogic), entries in sorted(grouped.items()):
@@ -199,7 +200,7 @@ def ids_cell(ids):
 def render(report):
     """The per-rail disposition as Markdown lines."""
     target = targets(report)
-    summaries = rail_summaries(report)
+    summaries = rail_summaries(report, target)
     bound = ", ".join(f"`{name}` ≤ {ns(target[name])} ns" for name in TIMING_ROWS)
     lines = [
         f"Target read from the report's limits: {bound}.",
