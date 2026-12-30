@@ -576,6 +576,7 @@ BUDGET_CANDIDATE = HERE.parent / "uvlo_bandgap_ref_pdk_r.spice"
 BUDGET_BODY = "body-bandgap-pdk-r-budget.spice"
 PDK_R_TRIP_DECK = "body-bandgap-pdk-r-trip.spice"
 PDK_R_TRIP_SLOW_DECK = "body-bandgap-pdk-r-trip-slow.spice"
+PDK_R_RESPONSE_DECK = "body-bandgap-pdk-r-response.spice"
 PDK_R_INCLUDE = f'.include "../{BUDGET_CANDIDATE.name}"'
 
 # The study's two source decks (issue #1273): the #457 candidate's trip and
@@ -757,7 +758,7 @@ VARIANT_DECKS = {
         _SLOW_HEADER,
         ((IDEAL_DUT_INCLUDE, PDK_R_INCLUDE), (HARNESS_RAMP, SLOW_RAMP)),
     ),
-    "body-bandgap-pdk-r-response.spice": VariantDeck(
+    PDK_R_RESPONSE_DECK: VariantDeck(
         BANDGAP_RESPONSE_DECK,
         _PDK_R_RESPONSE_HEADER,
         ((IDEAL_DUT_INCLUDE, PDK_R_INCLUDE),),
@@ -1228,9 +1229,9 @@ def _startup_request_name(body):
     ``main()`` passes the completed request's own ``netlist`` -- the field
     that tells klt which deck to run -- here, so a request cannot keep a
     name its deck does not give it. The graded trip requests over the
-    baseline decks and their 1k twins are named here too. The mc0 controls,
-    campaigns, and budget and mirror requests keep explicit names because
-    they share bodies.
+    baseline decks and their 1k twins also use this rule, as do the two
+    candidate response requests. The mc0 controls, campaigns, and budget
+    and mirror requests keep explicit names because they share bodies.
     """
     case = body.removeprefix("body-").removesuffix(".spice")
     return f"request-{case}.json"
@@ -1520,19 +1521,12 @@ def main():
     bodies, requests = candidate_1k_trip_decks(decks, trips)
     decks.update(bodies)
     trips.update(requests)
-    # The lockout response-time request over each Vbe/dVbe candidate (issue
-    # #1202): the sign-off response request with the study's rows appended.
-    responses = {
-        "request-bandgap-response.json": candidate_response(
-            "body-bandgap-response.spice"
-        ),
-        "request-bandgap-pdk-r-response.json": candidate_response(
-            "body-bandgap-pdk-r-response.spice"
-        ),
-    }
     reqs.update(trips)
     reqs.update(campaigns)
-    reqs.update(responses)
+    # The lockout response-time request over each Vbe/dVbe candidate (issue
+    # #1202): the sign-off response request with the study's rows appended.
+    for deck in (BANDGAP_RESPONSE_DECK.name, PDK_R_RESPONSE_DECK):
+        reqs[_startup_request_name(deck)] = candidate_response(deck)
     for name, text in decks.items():
         (HERE / name).write_text(text)
     for name, req in reqs.items():
