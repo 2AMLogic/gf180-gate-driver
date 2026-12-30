@@ -39,7 +39,9 @@ FLAT = "20261028-d7a2b69-klt-sim-nominal-"
 LOCKED_V = 1.0
 
 CORNER = re.compile(r"(\w+)/vsup_drv=([\d.]+)_vsup_logic=([\d.]+)V/(-?\d+)C")
-TIMING = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s")
+# (table label, measurement key); headings and cells both follow this order.
+TIMING = (("rise", "trise_s"), ("fall", "tfall_s"), ("tPDLH", "tpdlh_s"), ("tPDHL", "tpdhl_s"))
+TIMING_NAMES = " / ".join(name for name, _ in TIMING)
 LOCKOUT, BEFORE, OUT = "uvlo_lockout_at_in_high", "uvlo_lockout_before_in_v", "uvlo_vout_at_in_high_v"
 SOURCE, SINK = "ipeak_source_a", "ipeak_sink_a"
 APPROACH = {"from-zero": "from 0 V", "from-stretch": "from 6.0 V"}
@@ -110,12 +112,20 @@ def ns(value):
     return "Absent" if value is None else f"{value * 1e9:.3f}"
 
 
-def pair(row, first, second, fmt):
-    return f"{fmt(row.get(first))} / {fmt(row.get(second))}"
+def currents(row):
+    return f"{amps(row.get(SOURCE))} / {amps(row.get(SINK))}"
 
 
 def timing(row):
-    return " / ".join(ns(row.get(name)) for name in TIMING)
+    return [ns(row.get(key)) for _, key in TIMING]
+
+
+def drive_head(prefix):
+    return [f"{prefix}source / sink (A)"] + [f"{prefix}{name} (ns)" for name, _ in TIMING]
+
+
+def drive_cells(row):
+    return [currents(row), *timing(row)]
 
 
 def label(corner_id):
@@ -151,8 +161,7 @@ def grid_table(flat, points, zero, stretch, drive):
     head = ["Point", "Rail (V)"]
     for stem, title in (("flat", "Flat rail"), ("zero", "From 0 V"), ("stretch", "From 6.0 V")):
         if drive:
-            head.append(f"{title}: source / sink (A)")
-            head += [f"{title}: {name}" for name in ("rise (ns)", "fall (ns)", "tPDLH (ns)", "tPDHL (ns)")]
+            head += drive_head(f"{title}: ")
         else:
             head += [f"{title}: lockout (V)", f"{title}: OUT (V)"]
         if stem != "flat" and not drive:
@@ -165,8 +174,7 @@ def grid_table(flat, points, zero, stretch, drive):
         for stem, rows in (("flat", flat), ("zero", zero), ("stretch", stretch)):
             row = rows.get(corner_id, {})
             if drive:
-                cells.append(pair(row, SOURCE, SINK, amps))
-                cells += [ns(row.get(name)) for name in TIMING]
+                cells += drive_cells(row)
             else:
                 if stem != "flat":
                     cells.append(volts(row.get(BEFORE)))
@@ -178,10 +186,7 @@ def leg_table(flat, legs, points, drive):
     """One row per point and approach: state columns, or drive and timing columns."""
     head = ["Point", "Approach"]
     if drive:
-        head.append("December, flat rail: source / sink (A)")
-        head += [f"December, flat rail: {name}" for name in ("rise (ns)", "fall (ns)", "tPDLH (ns)", "tPDHL (ns)")]
-        head.append("source / sink (A)")
-        head += [f"{name} (ns)" for name in ("rise", "fall", "tPDLH", "tPDHL")]
+        head += drive_head("December, flat rail: ") + drive_head("")
     else:
         head += ["December, flat rail: OUT (V)", "lockout before IN (V)", "lockout (V)", "OUT (V)",
                  "Schematic: lockout (V)", "Schematic: OUT (V)"]
@@ -196,10 +201,7 @@ def leg_table(flat, legs, points, drive):
             cells = [f"{point}, {rail} V", APPROACH[stem]]
             was = flat.get(corner_id, {})
             if drive:
-                cells.append(pair(was, SOURCE, SINK, amps))
-                cells += [ns(was.get(name)) for name in TIMING]
-                cells.append(pair(row, SOURCE, SINK, amps))
-                cells += [ns(row.get(name)) for name in TIMING]
+                cells += drive_cells(was) + drive_cells(row)
             else:
                 cells += [volts(was.get(OUT)), volts(row.get(BEFORE)), volts(row.get(LOCKOUT)), volts(row.get(OUT))]
                 cells += [volts(legs["schematic-" + stem].get(corner_id, {}).get(LOCKOUT)),
@@ -222,7 +224,7 @@ def rate_table(main, slow, points):
             cells = [f"{point}, {rail} V", APPROACH[stem]]
             for r in (row, rate):
                 cells += [volts(r.get(name)) for name in (BEFORE, LOCKOUT, OUT)]
-                cells.append(pair(r, SOURCE, SINK, amps))
+                cells.append(currents(r))
             print("| " + " | ".join(cells) + " |")
 
 
@@ -299,8 +301,8 @@ def main():
                   f"{volts(was.get(BEFORE))} → {volts(row.get(BEFORE))} V, lockout "
                   f"{volts(was.get(LOCKOUT))} → {volts(row.get(LOCKOUT))} V, OUT "
                   f"{volts(was.get(OUT))} → {volts(row.get(OUT))} V, source / sink "
-                  f"{pair(was, SOURCE, SINK, amps)} → {pair(row, SOURCE, SINK, amps)} A, "
-                  f"rise / fall / tPDLH / tPDHL {timing(was)} → {timing(row)} ns (2 µs → 10 µs)")
+                  f"{currents(was)} → {currents(row)} A, "
+                  f"{TIMING_NAMES} {' / '.join(timing(was))} → {' / '.join(timing(row))} ns (2 µs → 10 µs)")
 
 
 if __name__ == "__main__":
