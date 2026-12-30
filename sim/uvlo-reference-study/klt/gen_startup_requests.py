@@ -44,12 +44,14 @@ runs it on its own candidate's MKICK-deleted copy.
 
 The trip requests are harness/klt_uvlo.py's trip() over a candidate's trip
 body, at the harness's 20 us ramp edge or the slow 200 us one, and
-trip_mc0() makes the mc0 determinism control from such a request; they keep
-explicit names because two requests can share a deck. The 1k-flavour
-candidate's two are the PDK-resistor candidate's requests with the deck
-swapped (candidate_1k_trip_decks()), built after theirs. The device-budget and
-mirror diagnostics (budget_requests()) and the mirror-length headroom
-request (headroom_request()) are trip() over an instrumented or
+trip_mc0() makes the mc0 determinism control from such a request. The graded
+requests over the PDK-resistor candidate's decks, the mismatch campaigns'
+candidates and the 1k twins are named for their decks, as the startup requests
+are; the mc0 controls keep explicit names because they share a deck. The
+1k-flavour candidate's two are the PDK-resistor candidate's requests with the
+deck swapped (candidate_1k_trip_decks()), built after theirs. The
+device-budget and mirror diagnostics (budget_requests()) and the mirror-length
+headroom request (headroom_request()) are trip() over an instrumented or
 parameterised deck with a ``corners.params`` axis. The lockout
 response-time requests are harness/klt_uvlo.py's response() over a Vbe/dVbe
 candidate's copy of the sign-off response body, with candidate_response()
@@ -573,6 +575,7 @@ def candidate_response(netlist):
 BUDGET_CANDIDATE = HERE.parent / "uvlo_bandgap_ref_pdk_r.spice"
 BUDGET_BODY = "body-bandgap-pdk-r-budget.spice"
 PDK_R_TRIP_DECK = "body-bandgap-pdk-r-trip.spice"
+PDK_R_TRIP_SLOW_DECK = "body-bandgap-pdk-r-trip-slow.spice"
 PDK_R_INCLUDE = f'.include "../{BUDGET_CANDIDATE.name}"'
 
 # The study's two source decks (issue #1273): the #457 candidate's trip and
@@ -749,7 +752,7 @@ VARIANT_DECKS = {
         _LMOS_SLOW_HEADER,
         ((IDEAL_DUT_INCLUDE, LMOS_INCLUDE), (HARNESS_RAMP, SLOW_RAMP)),
     ),
-    "body-bandgap-pdk-r-trip-slow.spice": VariantDeck(
+    PDK_R_TRIP_SLOW_DECK: VariantDeck(
         BANDGAP_TRIP_DECK,
         _SLOW_HEADER,
         ((IDEAL_DUT_INCLUDE, PDK_R_INCLUDE), (HARNESS_RAMP, SLOW_RAMP)),
@@ -1224,9 +1227,10 @@ def _startup_request_name(body):
     the two decks as separate rows. Each case names its deck once now, and
     ``main()`` passes the completed request's own ``netlist`` -- the field
     that tells klt which deck to run -- here, so a request cannot keep a
-    name its deck does not give it. The trip requests are named in
-    ``main()`` instead because each mc0 control shares its candidate's deck
-    and the device-budget and mirror requests share an instrumented deck.
+    name its deck does not give it. The graded trip requests over the
+    baseline decks and their 1k twins are named here too. The mc0 controls,
+    campaigns, and budget and mirror requests keep explicit names because
+    they share bodies.
     """
     case = body.removeprefix("body-").removesuffix(".spice")
     return f"request-{case}.json"
@@ -1244,13 +1248,13 @@ PDK_R_1K_NOKICK_DUT = "uvlo_bandgap_ref_pdk_r_1k_nokick.spice"
 
 # The two trip preambles have distinct line breaks in the decks used for replay.
 _1K_TRIP_HEADERS = {
-    "trip": """\
+    PDK_R_TRIP_DECK: """\
 * uvlo-reference-study (issue #1234, the buildable 1k high-sheet flavour):
 * copy of {source}; ONLY the DUT .include differs (the
 * 1k-flavour variant ../{dut}). Original header follows.
 *
 """,
-    "trip-slow": """\
+    PDK_R_TRIP_SLOW_DECK: """\
 * uvlo-reference-study (issue #1234, the buildable 1k high-sheet flavour):
 * copy of {source}; ONLY the DUT .include differs
 * (the 1k-flavour variant ../{dut}). Original
@@ -1343,15 +1347,13 @@ def candidate_1k_trip_decks(decks, trips):
     both: the graded 20 us request the campaign loop builds and the 200 us
     one."""
     bodies, requests = {}, {}
-    for case, header in _1K_TRIP_HEADERS.items():
-        source = f"body-bandgap-pdk-r-{case}.spice"
-        body = f"body-bandgap-pdk-r-1k-{case}.spice"
+    for source, header in _1K_TRIP_HEADERS.items():
+        body = source.replace("-pdk-r-", "-pdk-r-1k-")
         bodies[body] = _dut_include_swapped(
             decks, source, header, PDK_R_INCLUDE, PDK_R_1K_DUT
         )
-        source_request = f"request-bandgap-pdk-r-{case}.json"
-        requests[f"request-bandgap-pdk-r-1k-{case}.json"] = {
-            **trips[source_request], "netlist": body
+        requests[_startup_request_name(body)] = {
+            **trips[_startup_request_name(source)], "netlist": body
         }
     return bodies, requests
 
@@ -1482,8 +1484,8 @@ def main():
         "request-bandgap-pdk-r-mirror.json": mirror,
         "request-trip.json": trip(),
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
-        "request-bandgap-pdk-r-trip-slow.json": trip(
-            "body-bandgap-pdk-r-trip-slow.spice", edge_s=SLOW_TRIP_EDGE_S
+        _startup_request_name(PDK_R_TRIP_SLOW_DECK): trip(
+            PDK_R_TRIP_SLOW_DECK, edge_s=SLOW_TRIP_EDGE_S
         ),
         # The mirror-length sweep's headroom request (issue #1219): the
         # slow trip request above over the sweep's own slow deck.
@@ -1509,7 +1511,7 @@ def main():
     ):
         candidate = deck.removeprefix("body-").removesuffix("-trip.spice")
         req = trip(deck)
-        trips[f"request-{candidate}-trip.json"] = req
+        trips[_startup_request_name(deck)] = req
         trips[f"request-{candidate}-trip-mc0.json"] = trip_mc0(req)
         campaigns[f"campaign-{candidate}.json"] = campaign(req)
     # The 1k-flavour candidate's two trip requests (#1234) are the
