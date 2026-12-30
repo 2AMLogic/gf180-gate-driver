@@ -40,7 +40,7 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
-| `sim/harness/README.md` | `sha256:9fcbf3273be3b5c3fb107c5c9cb4b8df6e855395756847031aa293937af71328` |
+| `sim/harness/README.md` | `sha256:0eccf207208dd431e1acbbdce6b08a11e8481a18b83c2a1672242b1236302aac` |
 | `layout/README.md` | `sha256:dd4472cbb2c5475ff22b753dce00fbd9feca61b90b6ff32c664aabe835e55b34` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
@@ -2720,3 +2720,17 @@ the three declared checks (re-run by the re-attestation itself) and
 `check_tier_report.py`, which passed on the unchanged tree before the edit.
 Before the re-attest, the `ci.yml` edit rendered item 10 `unmet` /
 `stale_evidence`. No simulation, netlisting or layout flow was run.
+
+## Re-audit for issue #1913 (2026-12-30)
+
+One raw-byte member changed: `sim/harness/README.md`, the `PointOutcome`
+bullet, which now lists the `log_draws(worst)` accessor. That matches the tree:
+`campaign.PointOutcome.log_draws` yields the seed-A control and then `worst`
+when present, and `campaign.write_outcome_logs` and the Ron*W runner's
+`write_logs` both use it. No reproduction command changed. The findings above
+still hold. Only that file's row in the tables above moved.
+
+What was actually run for this re-audit: the three declared checks (re-run by
+the re-attestation itself), `test_harness_campaign` and
+`check_tier_report.py`, under the CI-pinned grader `8dd067e1`. No simulation,
+netlisting or layout flow was run.
