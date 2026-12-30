@@ -50,6 +50,7 @@ class GenLockoutReplayTest(unittest.TestCase):
         )
         report_path = root / "report.json"
         report_path.write_text(json.dumps(report))
+        self.report_path = report_path
         patcher = mock.patch.multiple(gen, ROOT=root, HERE=here, REPORT=report_path)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -101,6 +102,61 @@ class GenLockoutReplayTest(unittest.TestCase):
                 message = str(caught.exception)
                 self.assertTrue(message.startswith(f"{path}: expected "), message)
                 self.assertTrue(message.endswith(f", got {actual}"), message)
+                self.assertEqual(len(list(self.out.rglob("*"))), 2)
+
+    def repin_out_rows(self, edit):
+        """Apply ``edit`` to the nominal OUT row list and re-pin the digest."""
+        request = json.loads(self.nominal.read_text())
+        rows = request["measurements"]
+        out_row = next(r for r in rows if r["name"] == gen.OUT_PROBE)
+        rows.remove(out_row)
+        rows.extend(edit(out_row))
+        self.nominal.write_text(json.dumps(request))
+        report = json.loads(self.report_path.read_text())
+        next(
+            tb
+            for tb in report["testbenches"]
+            if tb["request"]["path"].endswith(f"/{self.nominal.name}")
+        )["request_sha256"] = hashlib.sha256(self.nominal.read_bytes()).hexdigest()
+        self.report_path.write_text(json.dumps(report))
+
+    def test_added_probes_follow_the_out_sample_time(self):
+        def retime(row):
+            return [dict(row, spice=row["spice"].replace("AT=200n", "AT=210n"))]
+
+        self.repin_out_rows(retime)
+        gen.generate(self.out)
+
+        requests = sorted(self.out.glob("request-*.json"))
+        self.assertEqual(len(requests), 4)
+        for path in requests:
+            with self.subTest(request=path.name):
+                rows = json.loads(path.read_text())["measurements"]
+                self.assertEqual(
+                    [r["spice"].split()[-1] for r in rows[-3:]], ["AT=210n"] * 3
+                )
+
+    def test_unusable_out_probe_is_refused_before_any_output(self):
+        spice = f".meas tran {gen.OUT_PROBE} FIND v(OUT)"
+        cases = {
+            "missing": lambda row: [],
+            "duplicated": lambda row: [row, row],
+            "no fixed time": lambda row: [dict(row, spice=f"{spice} AT={{t}}")],
+            "other node": lambda row: [
+                dict(row, spice=row["spice"].replace("v(OUT)", "v(VDD_DRV)"))
+            ],
+        }
+        committed = self.nominal.read_bytes()
+        for label, edit in cases.items():
+            with self.subTest(case=label):
+                self.nominal.write_bytes(committed)
+                self.repin_out_rows(edit)
+                with self.assertRaises(ValueError) as caught:
+                    gen.generate(self.out)
+                self.assertTrue(
+                    str(caught.exception).startswith(f"{self.nominal}: expected "),
+                    str(caught.exception),
+                )
                 self.assertEqual(len(list(self.out.rglob("*"))), 2)
 
 
