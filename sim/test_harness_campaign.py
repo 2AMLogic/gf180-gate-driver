@@ -94,12 +94,13 @@ def _result(point, value, status="ok", output="raw\n") -> PointResult:
 def _outcome(values, control=5.0, baseline=5.0, statuses=None) -> campaign.PointOutcome:
     """A `PointOutcome` over synthetic draws, without running anything."""
     statuses = statuses or ["ok"] * len(values)
-    controls = [
-        (MismatchSample(sample=CONTROL_SAMPLE, seed=1), _result(_POINT, control)),
-        (MismatchSample(sample=CONTROL_SAMPLE, seed=2), _result(_POINT, control)),
-    ]
+    def leg(sample, seed, value, status="ok"):
+        mc = MismatchSample(sample=sample, seed=seed)
+        return (mc, _result(harness_montecarlo.mc_point(_POINT, mc), value, status))
+
+    controls = [leg(CONTROL_SAMPLE, 1, control), leg(CONTROL_SAMPLE, 2, control)]
     samples = [
-        (MismatchSample(sample=i + 1, seed=100 + i), _result(_POINT, v, status))
+        leg(i + 1, 100 + i, v, status)
         for i, (v, status) in enumerate(zip(values, statuses))
     ]
     return campaign.PointOutcome(_POINT, _result(_POINT, baseline), controls, samples)
@@ -683,8 +684,9 @@ class EvidenceWriterTests(unittest.TestCase):
 
         def leg(sample, seed, value):
             status = "failed" if value is None else "ok"
-            return (MismatchSample(sample=sample, seed=seed), PointResult(
-                point=point, status=status,
+            mc = MismatchSample(sample=sample, seed=seed)
+            return (mc, PointResult(
+                point=harness_montecarlo.mc_point(point, mc), status=status,
                 measurements={"ronw_n06_3.6": value} if value is not None else {},
                 seconds=0.0, message="" if value is not None else "aborted",
                 output=f"raw: sample {sample} seed {seed}\n" if value is not None else "aborted\n",

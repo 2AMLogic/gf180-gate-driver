@@ -480,9 +480,9 @@ def write_outcome_logs(
     write_log(
         corners_dir,
         record,
-        outcome.point.corner_id,
+        outcome.baseline.point.corner_id,
         baseline_log_header(
-            pdk, tb, outcome.point, record, stamp, ngspice,
+            pdk, tb, outcome.baseline.point, record, stamp, ngspice,
             source_experiment=source_experiment,
             extra_note_lines=baseline_note_lines,
         ),
@@ -492,13 +492,12 @@ def write_outcome_logs(
     if worst is not None:
         draws.append(worst)
     for mc, result in draws:
-        mc_pt = mc_mod.mc_point(outcome.point, mc)
         write_log(
             corners_dir,
             record,
-            mc_pt.corner_id,
+            result.point.corner_id,
             log_header(
-                pdk, tb, mc, mc_pt, record, stamp, ngspice,
+                pdk, tb, mc, result.point, record, stamp, ngspice,
                 source_experiment=source_experiment,
             ),
             result.output,
