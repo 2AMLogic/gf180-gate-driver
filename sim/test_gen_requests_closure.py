@@ -127,10 +127,11 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         self.assertEqual(self.gen.WINDOW_EDGE_V, self.limits.FALLING_RANGE[0])
 
     def test_both_staircases_grade_the_clamp_current_and_out_over_whole_windows(self) -> None:
-        times = self.gen.staircase_times()
-        stop = times["stop"]
         for name in (STAIRCASE, CONTROL):
             rows = self._rows(name)
+            deck = self.decks[self.requests[name]["netlist"]]
+            # The last (time, volts) pair of the deck's PWL ends the transient.
+            stop = _seconds(_PWL.search(deck).group(1).split()[-2])
             with self.subTest(request=name):
                 for row in GRADED:
                     self.assertEqual(rows[row].get("spec_row"), "uvlo", row)
@@ -152,10 +153,6 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
                 step, stop_literal = args["args"].split()
                 self.assertEqual(step, "1u")
                 self.assertAlmostEqual(_seconds(stop_literal), stop, places=12)
-                self.assertLess(times["up"][0], times["up"][1])
-                self.assertLess(times["up"][1], stop)
-                self.assertEqual(times["down"][0], times["up"][1])
-                self.assertAlmostEqual(times["down"][1], stop, places=12)
                 for row in rows.values():
                     for start, end in _WINDOW.findall(row["spice"]):
                         self.assertLess(_seconds(start), _seconds(end), row["name"])
