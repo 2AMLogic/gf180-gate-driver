@@ -69,6 +69,7 @@ sys.path.insert(0, str(HERE.parent))
 from harness import campaign as harness_campaign  # noqa: E402
 from harness import corners as harness_corners  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
+from harness.script_helpers import chord_resistances  # noqa: E402
 from harness.script_helpers import column as _column  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
 from harness.script_helpers import fixed  # noqa: E402
@@ -188,20 +189,12 @@ def extract(log: str) -> dict:
     out: dict = {"ron_w_ohmmm": {}, "fb_vf_v": {}}
     for index, dev in enumerate(DEVICE_ORDER):
         header, rows = tables[index]
-        vds_col = header.index("v(vfracds)")
-        out["ron_w_ohmmm"][dev] = {}
-        for suf, vgs in VGS_POINTS:
-            current_col = header.index(f"ioc_{dev}_{suf}")
-            # Near-origin chord (Vds ~= 1 % of the 6.6 V span) approximates
-            # the deep-linear-region small-signal Ron at this Vgs -- the same
-            # extraction sim/device-mv-fet uses, at the same chord Vds.
-            current = rows[1][current_col]
-            vds = rows[1][vds_col] * VDS_SPAN_V
-            ron_ohm = abs(vds / current) if current else None
-            # W is in um; ohm * um / 1000 = ohm * mm.
-            out["ron_w_ohmmm"][dev][vgs] = (
-                ron_ohm * W_UM[dev] / 1000.0 if ron_ohm is not None else None
-            )
+        columns = ((vgs, f"ioc_{dev}_{suf}") for suf, vgs in VGS_POINTS)
+        ron_ohm = chord_resistances(header, rows, VDS_SPAN_V, columns)
+        out["ron_w_ohmmm"][dev] = {
+            vgs: value * W_UM[dev] / 1000.0 if value is not None else None
+            for vgs, value in ron_ohm.items()
+        }
 
     header, rows = tables[len(DEVICE_ORDER)]
     vfrac = _column(header, rows, "v(vfracdi)")

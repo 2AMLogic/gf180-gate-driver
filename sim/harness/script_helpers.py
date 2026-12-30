@@ -112,6 +112,22 @@ def column(header: list[str], rows: list[list[float]], name: str) -> list[float]
     return [row[idx] for row in rows]
 
 
+def chord_resistances(
+    header: list[str],
+    rows: list[list[float]],
+    span: float,
+    columns: Iterable[tuple[float, str]],
+) -> dict[float, float | None]:
+    """Near-origin resistance in ohms for each gate bias at the second Vds sweep row."""
+    row = rows[1]
+    vds = row[header.index("v(vfracds)")] * span
+    resistances = {}
+    for bias, name in columns:
+        current = row[header.index(name)]
+        resistances[bias] = abs(vds / current) if current else None
+    return resistances
+
+
 def first_crossing(
     xs: list[float],
     ys: list[float],

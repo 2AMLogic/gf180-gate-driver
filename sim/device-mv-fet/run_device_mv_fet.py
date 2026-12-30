@@ -36,6 +36,7 @@ from harness import campaign as harness_campaign  # noqa: E402
 from harness import corners as harness_corners  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
 from harness.runner import parse_scalars as _parse_scalars  # noqa: E402
+from harness.script_helpers import chord_resistances  # noqa: E402
 from harness.script_helpers import column as _column  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
 from harness.script_helpers import fixed  # noqa: E402
@@ -196,14 +197,8 @@ def extract(log: str) -> dict:
         out["cgd_f"][suf] = scalars[f"cgd_{suf}"] * 1e15
 
         header, rows = oc_tables[DEVICE_ORDER.index(suf)]
-        # Near-origin chord (Vds ~= 1% of vmax, the sweep's second row)
-        # approximates the deep-linear-region small-signal Ron at this Vgs.
-        vds = _column(header, rows[1:2], "v(vfracds)")[0] * spec["vmax"]
-        ron = {}
-        for pct in (75, 90, 100):
-            i_d = _column(header, rows[1:2], f"ioc_{suf}_r{pct}")[0]
-            ron[pct] = abs(vds / i_d) if i_d else None
-        out["ron_ohm"][suf] = ron
+        columns = ((pct, f"ioc_{suf}_r{pct}") for pct in (75, 90, 100))
+        out["ron_ohm"][suf] = chord_resistances(header, rows, spec["vmax"], columns)
     return out
 
 
