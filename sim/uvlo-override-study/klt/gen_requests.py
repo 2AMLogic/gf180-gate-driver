@@ -64,7 +64,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parents[1]  # sim/, for the harness package
 sys.path.insert(0, str(SIM))
-from harness.klt_drive import item5_shard_requests, manifest  # noqa: E402
+from harness.klt_drive import item5_shard_requests, manifest, paired_supply_v  # noqa: E402
 from harness.klt_request import (  # noqa: E402
     expr_measurement as expr,
     measurement,
@@ -403,7 +403,7 @@ def hold_request(body, arm, logic, drive):
             {
                 "process": process_entries(PROCESSES),
                 "temperature_c": list(TEMPS),
-                "supply_v": {"vsup_logic": [logic], "vsup_drv": [drive]},
+                "supply_v": paired_supply_v([(logic, drive)]),
             },
             lockout_hold.lockout_hold_steps([uvlo_ok]),
             lockout_hold.hold_current_comparisons(),

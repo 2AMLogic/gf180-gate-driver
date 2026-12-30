@@ -136,8 +136,7 @@ def _select_tied_rails(
     if len(vlogic_all) != len(vdrv_all):
         raise ValueError(f"{source_label}: mismatched supply_v rail lengths")
     available = list(zip(vlogic_all, vdrv_all))
-    picked_logic: list[float] = []
-    picked_drv: list[float] = []
+    picked: list[tuple[float, float]] = []
     for target_logic, target_drv in points:
         match = next(
             (
@@ -152,9 +151,11 @@ def _select_tied_rails(
             raise ValueError(
                 f"{source_label}: missing tied supply point ({target_logic}, {target_drv})"
             )
-        picked_logic.append(match[0])
-        picked_drv.append(match[1])
-    return {"vsup_logic": picked_logic, "vsup_drv": picked_drv}
+        picked.append(match)
+    _ensure_sim_on_path()
+    from harness.klt_drive import paired_supply_v
+
+    return paired_supply_v(picked)
 
 
 def _meas_map(source: dict[str, Any]) -> dict[str, dict[str, Any]]:
