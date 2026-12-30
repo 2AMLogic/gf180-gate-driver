@@ -257,6 +257,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     )
     add("  |---|---|---|---|---|---|---|---|---|---|---|")
     worst_overall = None
+    point_sigmas = []
     for outcome in outcomes:
         triples = outcome.worst_values()
         values = [v for _, _, v in triples]
@@ -270,6 +271,8 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             continue
         mean = statistics.fmean(values)
         sigma = statistics.stdev(values) if len(values) > 1 else 0.0
+        if len(values) > 1:
+            point_sigmas.append(sigma)
         hi_triple = max(triples, key=lambda t: t[2])
         hi_node, hi = hi_triple[1], hi_triple[2]
         margin = GATE_CEILING_V - hi
@@ -358,9 +361,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "of scope for issue #211)."
     )
     add("")
-    stats_sigma = campaign.point_sigma_summary(
-        outcomes, lambda outcome: [v for _, _, v in outcome.worst_values()]
-    )
+    stats_sigma = campaign.sigma_range_summary(point_sigmas)
     add(
         f"  - **Spread**: σ(worst taper node) = {stats_sigma} per PVT "
         f"point."
