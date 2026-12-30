@@ -257,10 +257,10 @@ def _include(path, out):
     return f'.include "{os.path.relpath(path, out)}"'
 
 
-RAMP_BODY = """{note}
-* VDD_DRV ramps 0 -> {top} -> 0 V (the request's steps set the rate); the
-* logic rail is present from t=0 and IN is high from t=0, the worst case
-* for a ramp. 1 nF load and ground tie are the item-5 bench's.
+# The ramp and response benches share one circuit; each has its own
+# description and default drive-rail PWL (klt overrides the PWL per step).
+TRANSIENT_BODY = """{note}
+{description}
 .options reltol=1e-4
 
 .include "{switch}"
@@ -270,31 +270,49 @@ vsup_logic VDD_LOGIC 0        dc 3.3
 vgnd_logic GND_LOGIC 0        dc 0
 rgndtie    GND_LOGIC GND_DRV  1m
 vin        IN GND_LOGIC       dc 3.3
-vsup_drv   VDD_DRV 0          pwl(0 0 20u 5.5 25u 5.5 45u 0 50u 0)
+vsup_drv   VDD_DRV 0          pwl({pwl})
 
 vimeas OUT outcap
 cload outcap GND_DRV 1n
 """
 
-RESPONSE_BODY = """{note}
-* VDD_DRV rises from 0 V to the rail over {startup}n, holds to {at}n, then
+# bench: (description, default drive-rail PWL)
+TRANSIENT_BENCHES = {
+    "ramp": (
+        """* VDD_DRV ramps 0 -> {top} -> 0 V (the request's steps set the rate); the
+* logic rail is present from t=0 and IN is high from t=0, the worst case
+* for a ramp. 1 nF load and ground tie are the item-5 bench's.""",
+        "0 0 20u 5.5 25u 5.5 45u 0 50u 0",
+    ),
+    "response": (
+        """* VDD_DRV rises from 0 V to the rail over {startup}n, holds to {at}n, then
 * steps down with a {edge}n edge (the request's steps set the levels); IN is
 * high throughout and the 1 nF load is charged to the rail before the step.
-* Logic rail, ground tie and load are the ramp body's.
-.options reltol=1e-4
+* Logic rail, ground tie and load are the ramp body's.""",
+        "0 0 {startup}n 6.0 {at}n 6.0 {after}n 1.8 {stop}n 1.8",
+    ),
+}
 
-.include "{switch}"
-.include "{dut}"
 
-vsup_logic VDD_LOGIC 0        dc 3.3
-vgnd_logic GND_LOGIC 0        dc 0
-rgndtie    GND_LOGIC GND_DRV  1m
-vin        IN GND_LOGIC       dc 3.3
-vsup_drv   VDD_DRV 0          pwl(0 0 {startup}n 6.0 {at}n 6.0 {after}n 1.8 {stop}n 1.8)
+def transient_body(out, dut, bench):
+    """One bench of TRANSIENT_BENCHES around ``dut``, as written into ``out``."""
+    values = {
+        "top": 5.5,
+        "startup": STARTUP_NS,
+        "at": STEP_AT_NS,
+        "edge": STEP_EDGE_NS,
+        "after": STEP_AT_NS + STEP_EDGE_NS,
+        "stop": RESPONSE_STOP_NS,
+    }
+    description, pwl = TRANSIENT_BENCHES[bench]
+    return TRANSIENT_BODY.format(
+        note=NOTE,
+        description=description.format(**values),
+        switch=os.path.relpath(CORE_KLT / "design.ngspice", out),
+        dut=os.path.relpath(dut, out),
+        pwl=pwl.format(**values),
+    )
 
-vimeas OUT outcap
-cload outcap GND_DRV 1n
-"""
 
 # The stand-alone bleed: the load starts at BLEED_FROM_V and XMPD's gate is
 # the locked `lockout` level, which follows the rail. 1.0 - 4.5 V are the
@@ -345,21 +363,9 @@ def bodies(out, files):
         files[names[arm]["drive"]] = "\n".join((NOTE, *lines))
         names[arm]["hold"] = f"body-hold-{arm}.spice"
         files[names[arm]["hold"]] = lockout_hold.hold_body(out, dut=dut)
-        for bench, template in (("ramp", RAMP_BODY), ("response", RESPONSE_BODY)):
+        for bench in TRANSIENT_BENCHES:
             names[arm][bench] = f"body-{bench}-{arm}.spice"
-            files[names[arm][bench]] = (
-                template.format(
-                    note=NOTE,
-                    switch=os.path.relpath(CORE_KLT / "design.ngspice", out),
-                    dut=os.path.relpath(dut, out),
-                    top=5.5,
-                    startup=STARTUP_NS,
-                    at=STEP_AT_NS,
-                    edge=STEP_EDGE_NS,
-                    after=STEP_AT_NS + STEP_EDGE_NS,
-                    stop=RESPONSE_STOP_NS,
-                )
-            )
+            files[names[arm][bench]] = transient_body(out, dut, bench)
     return names
 
 
