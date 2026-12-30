@@ -55,13 +55,15 @@ MANIFEST_NAME = "tb.json"
 #: the directory convention in ``sim/README.md``.
 TESTBENCH_DIRNAME = "testbench"
 
-FORBIDDEN_DIRECTIVES = (".control", ".endc", ".end", ".lib", ".temp", ".include")
-
 #: A DUT fragment is allowed to pull in sub-netlists of its own (an extracted
 #: netlist routinely does), but it must not own the deck: a stray ``.end``
 #: would truncate every generated deck at the DUT, and ``.lib`` / ``.temp``
 #: would pin the corner the harness is sweeping.
 FORBIDDEN_DUT_DIRECTIVES = (".control", ".endc", ".end", ".lib", ".temp")
+
+#: A testbench netlist fragment is held to the DUT restrictions and must not
+#: ``.include`` anything either.
+FORBIDDEN_DIRECTIVES = FORBIDDEN_DUT_DIRECTIVES + (".include",)
 
 #: Repository root -- ``sim/harness/testbench.py`` -> ``<repo>``. DUT paths in
 #: a manifest are written repo-relative so they read the same from anywhere.
