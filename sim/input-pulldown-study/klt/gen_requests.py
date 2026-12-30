@@ -185,13 +185,14 @@ def supply_axis():
     return rails
 
 
-def corners(process=None, temps=None, params=None):
+def corners(params=None):
     """The corner block every request carries: process, temperature, the rail
     axis and the `vdrv` rescaling; ``params`` adds the parameter axis the
-    trade and capacitance sweeps ride."""
+    trade and capacitance sweeps ride, and narrows the grid to tt /
+    ``TRADE_TEMPS``."""
     block = {
-        "process": process_entries(process),
-        "temperature_c": list(klt_drive.TEMPS_C if temps is None else temps),
+        "process": process_entries(["tt"] if params else None),
+        "temperature_c": list(TRADE_TEMPS if params else klt_drive.TEMPS_C),
         "supply_v": supply_axis(),
         "supply_waveforms": ["vdrv"],
     }
@@ -362,13 +363,13 @@ MEASUREMENTS = {
 }
 
 
-def request(netlist, sequence, *, process=None, temps=None, params=None):
+def request(netlist, sequence, *, params=None):
     """One request over ``netlist`` running ``sequence``'s measurements on
-    the shared grid, narrowed by ``process`` / ``temps`` or extended by
-    ``params`` for the two sweeps."""
+    the shared grid, or, when ``params`` carries one of the two sweeps, on
+    the tt / 27 C grid with that parameter axis."""
     req = envelope(
         netlist,
-        corners(process, temps, params),
+        corners(params),
         {"kind": "tran", "args": TRAN_ARGS},
         MEASUREMENTS[sequence](),
     )
@@ -403,11 +404,11 @@ def main():
     }
     requests["request-hi-disc-tradeoff.json"] = request(
         tradeoff_deck, "hi-disc",
-        process=["tt"], temps=TRADE_TEMPS, params={"rpd": RPD_SWEEP},
+        params={"rpd": RPD_SWEEP},
     )
     requests["request-cin-sensitivity.json"] = request(
         decks["hi-disc", "candidate"], "hi-disc",
-        process=["tt"], temps=TRADE_TEMPS, params={"cin": CIN_SWEEP},
+        params={"cin": CIN_SWEEP},
     )
     for name, text in bodies.items():
         (HERE / name).write_text(text)
