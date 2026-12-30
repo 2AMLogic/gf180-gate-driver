@@ -130,7 +130,6 @@ def point(corner, target):
         "disposition": disposition,
         "within_target": disposition == SWITCHING
         and all(timing[name] <= target[name] for name in TIMING_ROWS),
-        "lockout_asserted": locked,
         "out_peak_fraction": peak / vdrv if isinstance(peak, (int, float)) else None,
     }
 
