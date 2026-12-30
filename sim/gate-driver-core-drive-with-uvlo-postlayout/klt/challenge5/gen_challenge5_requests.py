@@ -99,15 +99,14 @@ CROSSING_ROWS = (
 )
 
 
-def challenge_supply_v():
-    """The tied Challenge rail pairs as the `corners.supply_v` object."""
-    return supply_v(tied_supply_grid(CHALLENGE_RAILS))
-
-
 def grid_request(tb):
     """The 45-point request: nominal RC bounds, built on the Challenge axis."""
     return request(
-        BODY, tb, False, uvlo_probes(tb), supply_override=challenge_supply_v()
+        BODY,
+        tb,
+        False,
+        uvlo_probes(tb),
+        supply_override=supply_v(tied_supply_grid(CHALLENGE_RAILS)),
     )
 
 
