@@ -87,13 +87,18 @@ def valid_time(value):
     )
 
 
-def targets(report):
-    """Each timing row's upper bound, read from the report's own limits."""
+def report_bounds(report):
+    """The report's own limits, read once: ``(limits, target)``.
+
+    ``limits`` maps every measurement name to its bounds, ``{}`` when the
+    report states none. ``target`` is each timing row's upper bound; a
+    timing row without one ends the run.
+    """
     limits = {row["name"]: row.get("limits") or {} for row in report["measurements"]}
     missing = [name for name in TIMING_ROWS if "max" not in limits.get(name, {})]
     if missing:
         raise SystemExit(f"report states no limits.max for: {', '.join(missing)}")
-    return {name: limits[name]["max"] for name in TIMING_ROWS}
+    return limits, {name: limits[name]["max"] for name in TIMING_ROWS}
 
 
 def point(corner, target):
@@ -133,10 +138,11 @@ def point(corner, target):
 def rail_summaries(report, target=None):
     """One summary per rail pair, low drive rail first.
 
-    ``target`` is ``targets(report)`` when the caller already holds it.
+    ``target`` is the timing maxima from ``report_bounds(report)`` when the
+    caller already holds them.
     """
     if target is None:
-        target = targets(report)
+        _, target = report_bounds(report)
     grouped = {}
     for corner in report["corners"]:
         entry = point(corner, target)
@@ -198,8 +204,11 @@ def ids_cell(ids):
 
 
 def render(report):
-    """The per-rail disposition as Markdown lines."""
-    target = targets(report)
+    """The per-rail disposition as Markdown lines.
+
+    Only the timing maxima of ``report_bounds(report)`` are used here.
+    """
+    _, target = report_bounds(report)
     summaries = rail_summaries(report, target)
     bound = ", ".join(f"`{name}` ≤ {ns(target[name])} ns" for name in TIMING_ROWS)
     lines = [
@@ -273,10 +282,12 @@ def verdict(corner, limits):
 
 
 def render_table(report):
-    """The per-point table as Markdown lines, in the report's corner order."""
+    """The per-point table as Markdown lines, in the report's corner order.
+
+    Disposition and verdict text share one ``report_bounds(report)`` reading.
+    """
     names = [row["name"] for row in report["measurements"]]
-    limits = {row["name"]: row.get("limits") or {} for row in report["measurements"]}
-    target = targets(report)
+    limits, target = report_bounds(report)
     lines = [
         "| corner-id | " + " | ".join(names) + " | timing disposition | report verdict |",
         "|---|" + "---|" * (len(names) + 2),
