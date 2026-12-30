@@ -125,6 +125,7 @@ from harness.uvlo_levels import OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 from harness.uvlo_mismatch import PELGROM, model_sigma  # noqa: E402
 from harness.uvlo_transient import RESPONSE_STOP_S  # noqa: E402
+from harness.uvlo_transient import TRIP_EDGE_S  # noqa: E402
 
 # Ratified falling-trip window floor, DR-0001 Decision 4 (3.3-3.9 V): the
 # release decision -- lockout falling through the level -- must never happen
@@ -634,11 +635,15 @@ BIGMIRROR_TRIP_DECK = "body-bandgap-pdk-r-bigmirror-trip.spice"
 LMOS_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"
 LMOS_INCLUDE = f'.include "../{LMOS_DUT}"'
 LMOS_SLOW_DECK = "body-bandgap-pdk-r-bigmirror-lmos-trip-slow.spice"
-HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
-SLOW_RAMP = (
-    f"vsup VDD_DRV 0 pwl(0 0 {SLOW_TRIP_EDGE_S * 1e6:g}u 6 "
-    f"{2 * SLOW_TRIP_EDGE_S * 1e6:g}u 0)"
-)
+
+
+def _triangle_card(edge_s):
+    """The 0 -> 6 -> 0 V ``vsup`` card that peaks at ``edge_s`` seconds."""
+    return f"vsup VDD_DRV 0 pwl(0 0 {edge_s * 1e6:g}u 6 {2 * edge_s * 1e6:g}u 0)"
+
+
+HARNESS_RAMP = _triangle_card(TRIP_EDGE_S)
+SLOW_RAMP = _triangle_card(SLOW_TRIP_EDGE_S)
 
 # Each variant deck's own header, as committed: the study's preamble, the
 # cards it documents, and the bare ``*`` the original header follows.

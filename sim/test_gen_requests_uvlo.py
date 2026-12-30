@@ -1603,6 +1603,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
         ``TRIP_EDGE_S`` in ``harness/uvlo_transient.py`` starts the
         falling-crossing search and, doubled, ends the window (issue #1201).
+        The study's sandbox also moves its authored trip deck's triangle
+        card to 30/60 us, which the generator requires of it (issue #1920).
         At 30 us each default trip request (the sign-off one and the
         study's) moves in ``analysis`` to ``10n 60u``, the edited edge's
         return to zero outlasting the 40 us stop, and in the falling row's
@@ -1627,6 +1629,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         new_trig = f"TRIG v(VDD_DRV) VAL={self.MOVED_FALLING_TYP:g} FALL=1"
         old_td = " TD=20u"
         new_td = f" TD={self.MOVED_TRIP_EDGE_S * 1e6:g}u"
+        old_card = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
+        new_card = "vsup VDD_DRV 0 pwl(0 0 30u 6 60u 0)"
 
         def append_edits(tmp: pathlib.Path) -> None:
             for module, name, value in (
@@ -1635,6 +1639,14 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
             ):
                 shared = tmp / "harness" / module
                 shared.write_text(shared.read_text() + f"\n{name} = {value!r}\n")
+            # The study holds its authored trip deck's triangle card to the
+            # shared edge (issue #1920), so the card moves with it. The
+            # sign-off generator's sandbox has no such deck.
+            source = tmp / "uvlo-reference-study/klt/body-bandgap-trip.spice"
+            if source.exists():
+                text = source.read_text()
+                self.assertEqual(text.count(old_card), 1)
+                source.write_text(text.replace(old_card, new_card))
 
         for directory, (script, files) in self.SHARED.items():
             default_trips = tuple(name for name, tag in files.items() if tag == "trip")

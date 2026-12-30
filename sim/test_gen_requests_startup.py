@@ -214,6 +214,22 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                     "a refused generator must write nothing",
                 )
 
+    def test_a_trip_edge_edit_without_the_source_card_writes_nothing(self) -> None:
+        """``TRIP_EDGE_S`` moved to 25 us while the source deck still drives
+        the 20 us triangle is refused, naming the 25/50 us card expected."""
+        tmp = _stage_generator(self, self.GENERATOR)
+        shared = tmp / "harness" / "uvlo_transient.py"
+        shared.write_text(shared.read_text() + "\nTRIP_EDGE_S = 25e-6\n")
+        before = _written_files(tmp / self.DIRECTORY)
+        proc = _run_generator(tmp, self.GENERATOR)
+        self.assertNotEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+        self.assertIn("vsup VDD_DRV 0 pwl(0 0 25u 6 50u 0)", proc.stderr)
+        self.assertEqual(
+            _written_files(tmp / self.DIRECTORY),
+            before,
+            "a refused generator must write nothing",
+        )
+
     def test_a_dut_without_the_mirror_pair_writes_nothing(self) -> None:
         """The instrumented DUT without one of the mirror pair is refused
         before any write.
