@@ -536,6 +536,15 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                 return rail_node(own_ground)
         return node(raw, leg=key in legs)
 
+    def mos_connections(dev: dict) -> tuple[str, str, str, str, str]:
+        """``(model, body, d, g, s)`` for one MOS device, shared by both
+        emission modes. ``body`` is the schematic rail name; callers pass it
+        through ``rail_node`` when they emit the card.
+        """
+        model, body = _model_and_body(dev["class"], dev["params"]["l_um"])
+        d, g, s = (leg_of(dev, terminal, body) for terminal in ("d", "g", "s"))
+        return model, body, d, g, s
+
     # T7/T9: CAP_CLASSES devices (the four `XCCOMP*` MiM caps) and RES_CLASSES
     # devices (uvlo's Rref/R1/R2/Rfb bias-resistor network, issue #221/#222)
     # have no d/g/s/b terminals, so both are pulled out of the MOS loops below
@@ -549,15 +558,15 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
 
     if not combine:
         for dev in sorted(mos_devices, key=lambda d: (d["class"], d["name"])):
-            cls, name, params = dev["class"], dev["name"], dev["params"]
-            model, body = _model_and_body(cls, params["l_um"])
+            name, params = dev["name"], dev["params"]
+            model, body, d, g, s = mos_connections(dev)
             counts[model] = counts.get(model, 0) + 1
             add_card(
                 _mos_card(
                     name.lstrip("$"),
-                    leg_of(dev, "d", body),
-                    leg_of(dev, "g", body),
-                    leg_of(dev, "s", body),
+                    d,
+                    g,
+                    s,
                     rail_node(body),
                     model,
                     l_um=params["l_um"],
@@ -572,10 +581,10 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
     else:
         multiplicity: dict[tuple, int] = {}
         for dev in mos_devices:
-            cls, params = dev["class"], dev["params"]
-            model, body = _model_and_body(cls, params["l_um"])
+            params = dev["params"]
+            model, body, d, g, s = mos_connections(dev)
             key = (
-                model, leg_of(dev, "d", body), leg_of(dev, "g", body), leg_of(dev, "s", body), body,
+                model, d, g, s, body,
                 round(params["l_um"], 6), round(params["w_um"], 6),
                 round(params["ad_um2"], 6), round(params["as_um2"], 6),
                 round(params["pd_um"], 6), round(params["ps_um"], 6),
