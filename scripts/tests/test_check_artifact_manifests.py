@@ -20,6 +20,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
@@ -118,11 +119,8 @@ class Verify(unittest.TestCase):
             self.addCleanup(broker.close)
         env = env if env is not None else {chk.ENV_BROKER: broker.base}
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                rc = chk.verify([path], env=env)
-            except chk.ToolError as exc:
-                print(f"ERROR: {exc}", file=err)
-                rc = chk.EXIT_ERROR
+            with patch.dict(os.environ, env, clear=True):
+                rc = chk.main(["verify", path])
         return rc, out.getvalue(), err.getvalue()
 
     def test_match(self):
