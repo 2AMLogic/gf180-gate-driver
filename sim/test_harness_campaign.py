@@ -937,7 +937,7 @@ class RecordBodyGoldenTests(unittest.TestCase):
 
         # A zero step is a measurement, not the empty case.
         body = body_with(
-            lambda o: o[1].baseline.measurements.update({name: o[0].baseline_value(name)})
+            lambda o: o[1].baseline.measurements.update({name: o[0].baseline.measurements.get(name)})
         )
         self.assertIn("at the same process corner is 0.000 mΩ·mm.", body)
 
