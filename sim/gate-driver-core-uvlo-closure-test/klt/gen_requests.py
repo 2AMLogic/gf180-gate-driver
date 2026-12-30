@@ -164,46 +164,35 @@ def _levels() -> list[float]:
     return [round(index * STEP_V, 6) for index in range(count + 1)]
 
 
-def _staircase_pwl() -> list[tuple[float, float]]:
-    """The rail's (time, volts) points: 0 V, up the steps, the edge, down, 0 V."""
+def _staircase_pwl() -> tuple[list[tuple[float, float]], float, float]:
+    """The rail's (time, volts) points (0 V, up the steps, the edge, down, 0 V)
+    and the times the rail reaches the window edge and leaves it."""
     step_s = STEP_V / RATE_V_PER_S
+    levels = _levels()
     points = [(0.0, 0.0), (END_HOLD_S, 0.0)]
     now = END_HOLD_S
-    for level in _levels()[1:]:
+    for level in levels[1:]:
         now += step_s
+        edge_start = now  # the last one kept is the arrival at the edge
         points.append((now, level))
         now += DWELL_S
         points.append((now, level))
     now += END_HOLD_S - DWELL_S
+    edge_end = now
     points.append((now, WINDOW_EDGE_V))
-    for level in reversed(_levels()[:-1]):
+    for level in reversed(levels[:-1]):
         now += step_s
         points.append((now, level))
         now += DWELL_S
         points.append((now, level))
     now += END_HOLD_S - DWELL_S
     points.append((now, 0.0))
-    return points
-
-
-def staircase_times() -> dict[str, float | tuple[float, float]]:
-    """The times the requests read: both graded windows and the edge's end."""
-    points = _staircase_pwl()
-    # The last climbing dwell opens two points per level after the 0 V hold.
-    edge_start = points[2 * len(_levels()) - 2][0]
-    edge_end = points[2 * len(_levels())][0]
-    return {
-        "up": (SETTLE_S, edge_end),
-        "down": (edge_end, points[-1][0]),
-        "edge_end": edge_end,
-        "edge_start": edge_start,
-        "stop": points[-1][0],
-    }
+    return points, edge_start, edge_end
 
 
 def staircase_deck(control: bool = False) -> str:
     """The staircase deck; the control's carries the one card that holds `XMPD` off."""
-    points = _staircase_pwl()
+    points, _, _ = _staircase_pwl()
     pwl = " ".join(f"{_time(t)} {v:.2f}" for t, v in points)
     control_note = (
         "* NEGATIVE CONTROL: the last card forces x3.lockout, the gate of the\n"
@@ -281,10 +270,8 @@ def _corners(params: dict[str, list[float]], process=None, temperatures=None) ->
     }
 
 
-def _staircase_measurements() -> list[dict]:
-    times = staircase_times()
-    up, down = times["up"], times["down"]
-    edge_end = times["edge_end"]
+def _staircase_measurements(edge_start: float, edge_end: float, stop: float) -> list[dict]:
+    up, down = (SETTLE_S, edge_end), (edge_end, stop)
     limit = {"min": IPD_MIN_A}
     low = {"max": OUT_LOW_V}
     edge = {"min": round(WINDOW_EDGE_V - 1e-2, 6), "max": round(WINDOW_EDGE_V + 1e-2, 6)}
@@ -322,13 +309,13 @@ def _staircase_measurements() -> list[dict]:
         measurement("ipd_at_edge_up_a", _at(XMPD_I, edge_end), "A"),
         measurement(
             "out_pp_on_edge_v",
-            f"PP v(OUT) FROM={_time(times['edge_start'] + SETTLE_S)} TO={_time(edge_end)}",
+            f"PP v(OUT) FROM={_time(edge_start + SETTLE_S)} TO={_time(edge_end)}",
             "V",
             dict(settled_v),
         ),
         measurement(
             "ipd_pp_on_edge_a",
-            f"PP {XMPD_I} FROM={_time(times['edge_start'] + SETTLE_S)} TO={_time(edge_end)}",
+            f"PP {XMPD_I} FROM={_time(edge_start + SETTLE_S)} TO={_time(edge_end)}",
             "A",
             dict(settled_a),
         ),
@@ -336,9 +323,11 @@ def _staircase_measurements() -> list[dict]:
 
 
 def _staircase_request(netlist: str, corners: dict) -> dict:
-    times = staircase_times()
-    analysis = {"kind": "tran", "args": f"1u {_time(times['stop'])}"}
-    return envelope(netlist, corners, analysis, _staircase_measurements())
+    points, edge_start, edge_end = _staircase_pwl()
+    stop = points[-1][0]
+    analysis = {"kind": "tran", "args": f"1u {_time(stop)}"}
+    measurements = _staircase_measurements(edge_start, edge_end, stop)
+    return envelope(netlist, corners, analysis, measurements)
 
 
 def staircase() -> dict:
