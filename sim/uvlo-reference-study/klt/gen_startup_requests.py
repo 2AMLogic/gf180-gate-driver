@@ -405,6 +405,13 @@ def _deadinit(netlist, step, to_s, graded_output, rail, **overrides):
 DEADINIT_2V0_TRAN_STEP = "10n"
 DEADINIT_2V0_TRAN_STOP = "200u"
 
+# The DC rail of each dead-init stimulus, in volts: one value for the deck's
+# supply card and the request's initial ``nfb``, which must be equal for the
+# core to start in its zero-current state. The first is the matched pair's,
+# the second the 5 V case's.
+DEADINIT_2V0_RAIL_V = 2.0
+DEADINIT_5V0_RAIL_V = 5.0
+
 
 def deadinit_2v0(netlist, **overrides):
     """The 2.0 V dead-init request: the graded case and its negative control.
@@ -420,7 +427,7 @@ def deadinit_2v0(netlist, **overrides):
     """
     return _deadinit(
         netlist, DEADINIT_2V0_TRAN_STEP, DEADINIT_2V0_TRAN_STOP,
-        graded_output=True, rail=2.0, **overrides,
+        graded_output=True, rail=DEADINIT_2V0_RAIL_V, **overrides,
     )
 
 
@@ -1025,7 +1032,7 @@ STARTUP_CASES = (
     StartupCase(
         StartupDeck(
             "startup grid, dead-initialised core at a fixed 2.0 V rail (.ic/uic).",
-            "vsup VDD_DRV 0 dc 2",
+            f"vsup VDD_DRV 0 dc {DEADINIT_2V0_RAIL_V:g}",
             "vsup dc 2; the request's options.initial_conditions set the mirror gate\n"
             "nfb = 2.0 V (pfets off = the zero-current state) and uic zeroes every\n"
             "other node -- record 0024's adverse initial condition, at 15 corners.\n"
@@ -1036,7 +1043,7 @@ STARTUP_CASES = (
     StartupCase(
         StartupDeck(
             "startup grid, dead-initialised core at a fixed 5.0 V rail (.ic/uic).",
-            "vsup VDD_DRV 0 dc 5",
+            f"vsup VDD_DRV 0 dc {DEADINIT_5V0_RAIL_V:g}",
             "vsup dc 5; options.initial_conditions set nfb = 5.0 V and uic zeroes the\n"
             "rest, exactly 0024's probe. The core must restart; at 5 V the settled\n"
             "lockout state is LOW (released), which is correct -- the discriminator is\n"
@@ -1044,7 +1051,7 @@ STARTUP_CASES = (
         ),
         lambda: _deadinit(
             "body-startup-deadinit-5v0.spice", "10n", "200u",
-            graded_output=False, rail=5.0,
+            graded_output=False, rail=DEADINIT_5V0_RAIL_V,
         ),
     ),
     # Negative control: the 2.0 V dead-init request above -- same transient,
@@ -1053,7 +1060,7 @@ STARTUP_CASES = (
     StartupCase(
         StartupDeck(
             "startup grid NEGATIVE CONTROL: dead-initialised, MKICK deleted, 2.0 V.",
-            "vsup VDD_DRV 0 dc 2",
+            f"vsup VDD_DRV 0 dc {DEADINIT_2V0_RAIL_V:g}",
             "identical to body-startup-deadinit-2v0.spice except the DUT include: the\n"
             "negative-control netlist whose XMKICK is deleted. This is record 0024's\n"
             "measured unsafe case (settled nvref 0.117 V, lockout LOW at 2 V, 27 C);\n"

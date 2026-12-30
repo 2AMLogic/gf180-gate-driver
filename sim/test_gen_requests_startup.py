@@ -714,6 +714,43 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
                     "rail through options.initial_conditions, every other node at 0 V",
                 )
 
+    def test_a_rail_edit_moves_each_deck_card_with_its_request(self) -> None:
+        """Each dead-init rail edited in a sandbox of its own: every request
+        it moves, on both grids, starts ``nfb`` at the voltage on the DC card
+        of the deck that request runs, and nothing else in it moves."""
+        for constant, moved, volts in (
+            ("DEADINIT_2V0_RAIL_V", self.PAIR, 2.1),
+            ("DEADINIT_5V0_RAIL_V", (self.FIVE_VOLT,), 5.1),
+        ):
+            with self.subTest(constant=constant):
+                # The definition line itself is rewritten: the case
+                # declarations render their cards on import, before anything
+                # spliced above the entry point would run.
+                def edit(tmp: pathlib.Path) -> None:
+                    script = tmp / self.GENERATOR
+                    source = script.read_text()
+                    committed = f"\n{constant} = {round(volts - 0.1, 1)!r}\n"
+                    self.assertEqual(source.count(committed), 1)
+                    script.write_text(
+                        source.replace(committed, f"\n{constant} = {volts!r}\n")
+                    )
+
+                tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+                documents = _compare_regenerated(
+                    self, tmp, self.DIRECTORY, moved + _all_twins(moved)
+                )
+                for name, (before, after) in documents.items():
+                    with self.subTest(request=name):
+                        deck = tmp / self.DIRECTORY / after["netlist"]
+                        self.assertIn(f"vsup VDD_DRV 0 dc {volts:g}", _deck_cards(deck))
+                        self.assertEqual(
+                            after["options"]["initial_conditions"],
+                            [{"match": {}, "values": {"nfb": volts}}],
+                        )
+                        self.assertEqual(
+                            {**after, "options": before["options"]}, before
+                        )
+
     def test_a_shared_step_edit_moves_the_pair_alone(self) -> None:
         """The generator, run once under the pair's step at 5 ns: the case
         and the control move in ``analysis`` alone, and the remaining
