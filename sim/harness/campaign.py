@@ -924,6 +924,11 @@ def point_sigma_summary(
         values = values_of(outcome)
         if len(values) > 1:
             sigmas.append(statistics.stdev(values))
+    return sigma_range_summary(sigmas)
+
+
+def sigma_range_summary(sigmas: list[float]) -> str:
+    """Already-computed per-point sample sigmas (V) as a `min–max µV` range."""
     if not sigmas:
         return "n/a"
     return f"{min(sigmas) * 1e6:.0f}–{max(sigmas) * 1e6:.0f} µV"
@@ -1301,6 +1306,7 @@ __all__ = [
     "netlist_provenance_line",
     "non_converged_section",
     "point_sigma_summary",
+    "sigma_range_summary",
     "pvt_axes_lines",
     "reference_anomaly",
     "reference_coverage_note",

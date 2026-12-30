@@ -34,6 +34,7 @@ import csv
 import datetime as _dt
 import io
 import re
+import statistics
 import sys
 import tempfile
 import unittest
@@ -814,6 +815,16 @@ class RecordBodyGoldenTests(unittest.TestCase):
                             fixture.render(key, scenario, smoke),
                             self.pinned_body(key, scenario, smoke),
                         )
+
+    def test_indrv_render_computes_each_narrative_sigma_once(self):
+        # One call per eligible point for the narrative and one for the
+        # distribution table's row (issue #1496).
+        for scenario, calls in (("clean", 8), ("mixed", 6), ("error", 0)):
+            with self.subTest(scenario=scenario), mock.patch(
+                "statistics.stdev", wraps=statistics.stdev
+            ) as stdev:
+                fixture.render("indrv", scenario, False)
+                self.assertEqual(stdev.call_count, calls)
 
     def test_ronw_runner_scenarios_match_their_goldens(self):
         for scenario, smoke in (
