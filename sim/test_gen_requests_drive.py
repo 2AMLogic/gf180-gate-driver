@@ -1222,8 +1222,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
             self.tb,
             processes,
             temps,
-            [logic for logic, _ in points],
-            [drive for _, drive in points],
+            self.klt_drive.paired_supply_v(points),
             tier,
             overrides=overrides,
         )
@@ -1267,8 +1266,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                     self.tb,
                     self.klt_drive.PROCESSES,
                     self.klt_drive.TEMPS_C,
-                    supply["vsup_logic"],
-                    supply["vsup_drv"],
+                    supply,
                     tier,
                 )
                 built["netlist"] = "body.spice"

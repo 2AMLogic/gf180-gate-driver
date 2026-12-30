@@ -39,6 +39,7 @@ sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 sys.path.insert(0, str(ROOT / "layout"))
 from harness.klt_drive import (  # noqa: E402
     manifest,
+    paired_supply_v,
     pex_measurements,
     schematic_request,
 )
@@ -93,7 +94,9 @@ def generate(out):
         "c": extracts / "gate_driver_core.extracted-rc.spice",
         "d": derived,
     }
-    req = schematic_request(manifest(HERE), ["ss"], [27.0], [3.3], [6.0], "stretch")
+    req = schematic_request(
+        manifest(HERE), ["ss"], [27.0], paired_supply_v([(3.3, 6.0)]), "stretch"
+    )
     req["measurements"] = pex_measurements(req["measurements"])
 
     # The extracted resistor substrate is the top-level logic return. UVLO

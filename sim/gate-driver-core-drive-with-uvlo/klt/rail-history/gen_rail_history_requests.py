@@ -168,7 +168,7 @@ def request(
     """The graded bench's rows over one rail-history body and corner set."""
     approach_ns = ramp_ns + hold_ns
     base = klt_drive.schematic_request(
-        tb, processes, temps, supply["vsup_logic"], supply["vsup_drv"], "nominal"
+        tb, processes, temps, supply, "nominal"
     )
     rows = []
     for row in base["measurements"]:
@@ -192,12 +192,6 @@ def request(
     base["measurements"] = rows
     base["options"]["timeout_s"] = timeout_s
     return base
-
-
-def tied(rails):
-    """Tied rail points, ``(logic, drive)``, as the request's ``supply_v``."""
-    rails = tuple(rails)
-    return {"vsup_logic": [p[0] for p in rails], "vsup_drv": [p[1] for p in rails]}
 
 
 def generate(out, extracted):
@@ -265,7 +259,7 @@ def generate(out, extracted):
                 SCHEMATIC_LOCKOUT,
                 ("ss",),
                 RATE_TEMPS,
-                tied(RATE_RAILS),
+                klt_drive.paired_supply_v(RATE_RAILS),
                 SLOW_RAMP_NS,
             ),
         )
@@ -276,7 +270,7 @@ def generate(out, extracted):
                 EXTRACTED_LOCKOUT,
                 (process,),
                 [temperature],
-                tied(((logic, drive),)),
+                klt_drive.paired_supply_v([(logic, drive)]),
                 RAMP_NS,
             )
             req["netlist_source"] = "extracted"
@@ -290,7 +284,7 @@ def generate(out, extracted):
             EXTRACTED_LOCKOUT,
             (process,),
             [temperature],
-            tied(((logic, drive),)),
+            klt_drive.paired_supply_v([(logic, drive)]),
             EXTRACTED_SLOW_RAMP_NS,
         )
         req["netlist_source"] = "extracted"
