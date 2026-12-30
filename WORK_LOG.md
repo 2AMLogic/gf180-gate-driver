@@ -13,6 +13,15 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-30
 
+- **PR #1852**: signoff: let pip resolve the pinned grader's dependencies
+- **PR #1851**: Build UVLO startup deck and request pairs directly
+- **PR #1836**: Reuse the hold bench drive-rail vector definitions in UVLO ramp and response requests
+- **PR #1837**: Compute the rail-history hold end once per deck
+- **PR #1835**: Select package-inductance rails and oxide limits from one tier flag
+- **PR #1839**: Share the DC rail value between each UVLO dead-init deck and request
+- **PR #1841**: Derive the layout manifest prefix from the reports directory
+- **PR #1840**: Derive the UVLO brown-out deck endpoint from the transient stop
+- **PR #1838**: Count DNWELL and gate regions in one component pass
 - **PR #1822**: Render both UVLO drive arms from one deck read
 - **PR #1816**: refactor: remove report._fmt and call sigfig directly
 - **PR #1812**: Require explicit rail tolerance in supply_points
@@ -52,6 +61,15 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **PR #1757**: Derive schematic slow-ramp grids from the between-trips points
 - **PR #1755**: sim: derive the full corner preset from the process corner registry
 - **PR #1751**: Use the validated producer repository in artifact verification
+- **Issue #570** (closed): Let pip resolve the pinned signoff grader’s dependencies
+- **Issue #1431** (closed): Build UVLO startup case pairs without a callback table
+- **Issue #1828** (closed): Reuse the hold bench drive-rail vector definitions in UVLO ramp and response requests
+- **Issue #1829** (closed): Compute the rail-history hold end once per deck
+- **Issue #1823** (closed): Select package-inductance rails and oxide limits from one tier flag
+- **Issue #1832** (closed): Share the DC rail value between each UVLO dead-init deck and request
+- **Issue #1827** (closed): Derive the layout manifest prefix once in signoff_store.store
+- **Issue #1831** (closed): Derive the UVLO brown-out deck endpoint from the transient stop
+- **Issue #1833** (closed): Count DNWELL and gate regions in one component pass
 - **Issue #1818** (closed): Read the UVLO override study’s drive deck once for both arms
 - **Issue #1808** (closed): Remove report._fmt and call sigfig directly in the simulation CLI and Markdown renderer
 - **Issue #1801** (closed): Require explicit rail tolerance in supply_points
