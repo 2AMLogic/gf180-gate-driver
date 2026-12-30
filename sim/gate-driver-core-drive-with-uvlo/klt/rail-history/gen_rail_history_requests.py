@@ -168,7 +168,7 @@ def request(
     """The graded bench's rows over one rail-history body and corner set."""
     approach_ns = ramp_ns + hold_ns
     base = klt_drive.schematic_request(
-        tb, processes, temps, supply, "nominal"
+        tb, processes, temps, supply, "nominal", include_vdrv_probe=True
     )
     rows = []
     for row in base["measurements"]:
@@ -176,7 +176,6 @@ def request(
             rows.append(shifted(row, approach_ns, lockout))
         else:
             rows.append({"name": row["name"], "unit": row["unit"], "expr": row["expr"]})
-    rows.append(shifted(klt_drive.uvlo_probes(tb)[2], approach_ns, lockout))
     rows.append(
         measurement(
             "uvlo_lockout_before_in_v",
