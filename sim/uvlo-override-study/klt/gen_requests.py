@@ -357,6 +357,7 @@ def bodies(out, files):
     names = {}
     for arm, dut in ARMS.items():
         names[arm] = {}
+        # Shared across arms: reassign only drive_lines[dut_at] in this loop.
         drive_lines[dut_at] = _include(dut, out)
         names[arm]["drive"] = f"body-drive-{arm}.spice"
         files[names[arm]["drive"]] = "\n".join((NOTE, *drive_lines))

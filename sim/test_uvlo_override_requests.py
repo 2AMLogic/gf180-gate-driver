@@ -136,7 +136,8 @@ class OverrideStudyGenerator(unittest.TestCase):
             deck.write_text("* edited during generation\n" + "\n".join(lines))
             return source_includes(lines)
 
-        out = edited / "out"
+        # Resolved, as the CLI does it: TMPDIR may be a symlink.
+        out = (edited / "out").resolve()
         with mock.patch.object(study, "source_includes", side_effect=edit_after_read):
             study.generate(out)
         for arm in ARMS:
