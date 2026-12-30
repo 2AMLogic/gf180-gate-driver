@@ -13,9 +13,62 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-30
 
+- **PR #1550**: sim/device-mv-fet: drop unused I-V table copies from extract()
+- **PR #1560**: Read the low-side Ron·W chord directly from the parsed sweep row
+- **PR #1556**: Share lazy import setup in the cold-lockout reporter
+- **PR #1561**: refactor: remove the unused ordinal from PvtPoint
+- **PR #1546**: test: share temporary-directory setUp across klt_report test classes
+- **PR #1549**: refactor: keep the result attached when selecting the worst taper draw
+- **PR #1552**: test: share progress and outcome checks across both point campaign test classes
+- **PR #1548**: sim: drop the stride override from sample_seed
+- **PR #1544**: Store only validated manifests in the artifact verifier
+- **PR #1541**: Replace the two one-entry column loops in the logic-rail points_table
+- **PR #1542**: refactor: call the shared manifest validator directly in put_files
+- **PR #1553**: fix: read PDK SOURCES once per version lookup
+- **PR #1524**: sim: compute IN_DRV narrative standard deviations once
+- **PR #1536**: Derive UVLO closure measurement windows while building the staircase
+- **PR #1554**: Remove the unreachable ngspice error-prefix fallback
+- **PR #1543**: Call the shared layout import walker directly in its unit tests
+- **PR #1540**: Require the envelope directory for rail-history lookups
+- **PR #1516**: Call the ground-rail isolation verdict directly from the layout checker
+- **PR #1515**: Use the generator’s case order in logic-rail reports
+- **PR #1510**: Write mismatch control and sample CSV rows in one loop
+- **PR #1519**: docs: Guide document maintenance update
+- **PR #1528**: Inline the single-use taper sigma wrapper in build_record_body
+- **PR #1514**: Render the gated DUT once per UVLO override generation
+- **PR #1509**: signoff: remove unused subprocess import from test_check_tier_report.py
+- **PR #1511**: Use the shared entry-point loader in the DRC and negative-control tests
+- **PR #1512**: Bind the layout sandbox writer with functools.partial
+- **PR #1513**: refactor: drop unused gate_contact and deck keywords from power_array_folded
+- **PR #1484**: refactor(sim): share ordered dispatch for device mismatch draws
 - **PR #1503**: Use the reported tolerance source when composing ngspice decks
 - **PR #1486**: refactor(sim): compute mismatch reference deltas in the shared control table
-- **PR #1484**: refactor(sim): share ordered dispatch for device mismatch draws
+- **Issue #1522** (closed): Drop unused I–V table copies from device characterization results
+- **Issue #1557** (closed): Read the low-side Ron·W chord directly from the parsed sweep row
+- **Issue #1533** (closed): Share lazy import setup in the cold-lockout reporter
+- **Issue #1558** (closed): Remove the unused ordinal from PvtPoint
+- **Issue #1518** (closed): Share the temporary-directory setUp across the four klt_report test classes
+- **Issue #1538** (closed): Keep the result attached when selecting the worst taper draw
+- **Issue #1529** (closed): Share progress and outcome checks across both point campaign test classes
+- **Issue #1521** (closed): Drop the stride override from sample_seed
+- **Issue #1525** (closed): Store only validated manifests in the artifact verifier
+- **Issue #1531** (closed): Replace the two one-entry column loops in the logic-rail points_table
+- **Issue #1539** (closed): Call the shared manifest validator directly in put_files
+- **Issue #1537** (closed): Read PDK provenance metadata once per version lookup
+- **Issue #1496** (closed): Compute IN_DRV narrative standard deviations once
+- **Issue #1477** (closed): Derive UVLO closure measurement windows while building the staircase
+- **Issue #1523** (closed): Remove the unreachable ngspice error-prefix fallback
+- **Issue #1532** (closed): Call the shared layout import walker directly in its unit tests
+- **Issue #1534** (closed): Require the envelope directory in rail-history latest()
+- **Issue #1506** (closed): Call the ground-rail isolation verdict directly from the layout checker
+- **Issue #1502** (closed): Use the logic-rail generator’s case order in the report renderer
+- **Issue #1508** (closed): Write mismatch control and sample CSV rows in one loop
+- **Issue #1517** (closed): Inline the single-use taper sigma wrapper in build_record_body
+- **Issue #1507** (closed): Render the gated DUT once per UVLO override generation
+- **Issue #1497** (closed): Remove the unused subprocess import left in test_check_tier_report.py by the item-10 test split
+- **Issue #1498** (closed): Use the shared entry-point loader in the two DRC and negative-control test modules
+- **Issue #1495** (closed): Bind the layout sandbox writer with functools.partial in put_over
+- **Issue #1504** (closed): Drop the gate_contact and deck keywords that no power_array_folded caller passes
 - **Issue #1479** (closed): Reuse the harness executor for R_on·W mismatch draws
 - **Issue #1475** (closed): Use the reported tolerance source when composing ngspice decks
 - **Issue #1472** (closed): Calculate mismatch reference deltas in the shared control table
