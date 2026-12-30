@@ -249,12 +249,10 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     # A `--smoke` run legitimately visits a corner the reference never did; a
     # full run that cannot compare every point has skipped the cross-check it
     # advertises, and must not report PASS on it (#442).
-    ref_note = campaign.reference_coverage_note(
+    ref_note, ref_anomaly = campaign.reference_coverage(
         REFERENCE_RECORD, ref_compared, len(outcomes), "\u2014"
     )
-    ref_ok = args.smoke or campaign.reference_anomaly(
-        REFERENCE_RECORD, ref_compared, len(outcomes)
-    ) is None
+    ref_ok = args.smoke or ref_anomaly is None
     add("")
 
     # --- distribution table ---
