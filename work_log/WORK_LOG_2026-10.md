@@ -2,6 +2,17 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-30
+
+- **PR #401**: refactor: hoist corner/control deck staging into run_corner_deck
+- **Issue #394** (closed): Dedupe the corner/control deck-staging block across three sim scripts
+- **PR #400**: docs: disclose klt pex error status and model_mismatch in item 7 note
+- **Issue #397** (closed): Disclose pex report model_mismatch block (and top-level status=error) in signoff README Item 7
+- **PR #396**: feat: record klt pex post-layout report and cite it as T1 item 7
+- **Issue #369** (closed): T1 item 7 (Post-layout verification): klt pex report on the current gate_driver_core GDS
+- **PR #393**: feat: grade Ron*W per-PVT bound with klt yield, closing item 6 gap
+- **Issue #379** (closed): T1 item 6 (Monte Carlo): draft the Ron·W statistical-row decision for ratification and clear the ronw_nfet_06v0 gap
+
 ### 2026-10-28
 
 - **PR #384**: feat(sim): shard item-5 requests to encode ratified DR-0016/0020 corner bounds
