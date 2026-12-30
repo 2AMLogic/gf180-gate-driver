@@ -202,26 +202,28 @@ def _make_run_sample(pdk, point: DevicePoint):
 # --------------------------------------------------------------------------
 
 
+#: Every flattened column, in CSV order, defined once: `FLATTEN_NAMES` and
+#: `flatten()` both derive from these, so a header cannot drift from the key
+#: its value is written under (which would read as an unmeasured blank cell).
+RONW_COLUMNS = {f"ronw_{dev}_{vgs:g}": (dev, vgs) for dev in base.DEVICE_ORDER for _s, vgs in base.VGS_POINTS}
+FB_VF_COLUMNS = {f"fb_vf_{target:g}": target for target in base.FB_CURRENTS_A}
+FLATTEN_NAMES = [*RONW_COLUMNS, *FB_VF_COLUMNS]
+
+
 def flatten(extracted: dict) -> dict[str, float]:
     """`base.extract()`'s nested dict -> one flat {name: value} map, used for
     the bit-for-bit negative-control equality check and for the CSV sidecar.
     """
     out: dict[str, float] = {}
-    for dev in base.DEVICE_ORDER:
-        for _suf, vgs in base.VGS_POINTS:
-            value = extracted["ron_w_ohmmm"][dev][vgs]
-            if value is not None:
-                out[f"ronw_{dev}_{vgs:g}"] = value
-    for target in base.FB_CURRENTS_A:
+    for name, (dev, vgs) in RONW_COLUMNS.items():
+        value = extracted["ron_w_ohmmm"][dev][vgs]
+        if value is not None:
+            out[name] = value
+    for name, target in FB_VF_COLUMNS.items():
         value = extracted["fb_vf_v"][target]
         if value is not None:
-            out[f"fb_vf_{target:g}"] = value
+            out[name] = value
     return out
-
-
-FLATTEN_NAMES = [f"ronw_{dev}_{vgs:g}" for dev in base.DEVICE_ORDER for _s, vgs in base.VGS_POINTS] + [
-    f"fb_vf_{target:g}" for target in base.FB_CURRENTS_A
-]
 
 
 def reference_flat(corner_id: str) -> dict[str, float]:
