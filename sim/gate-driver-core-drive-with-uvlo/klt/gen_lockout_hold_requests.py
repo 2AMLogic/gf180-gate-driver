@@ -108,9 +108,8 @@ def hold_body(out, *, dut=HERE / DUT_INCLUDE):
 
     ``dut`` is the DUT the body includes, the schematic one unless given.
     """
-    deck = (HERE / "body.spice").read_text()
-    switch_at, dut_at = source_includes(deck)
-    lines = deck.split("\n")
+    lines = (HERE / "body.spice").read_text().split("\n")
+    switch_at, dut_at = source_includes(lines)
     for what, card, replacement in (
         ("IN pulse", PULSE, HOLD),
         ("IN drive", DRIVE, HOLD_DRIVE),

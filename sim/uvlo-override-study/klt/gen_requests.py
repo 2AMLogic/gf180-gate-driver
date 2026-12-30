@@ -337,9 +337,8 @@ def bodies(out, files):
     names = {}
     for arm, dut in ARMS.items():
         names[arm] = {}
-        deck = (CORE_KLT / "body.spice").read_text()
-        switch_at, dut_at = source_includes(deck)
-        lines = deck.split("\n")
+        lines = (CORE_KLT / "body.spice").read_text().split("\n")
+        switch_at, dut_at = source_includes(lines)
         lines[switch_at] = _include(CORE_KLT / "design.ngspice", out)
         lines[dut_at] = _include(dut, out)
         names[arm]["drive"] = f"body-drive-{arm}.spice"

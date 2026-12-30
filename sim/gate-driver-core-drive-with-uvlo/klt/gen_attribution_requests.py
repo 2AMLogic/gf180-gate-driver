@@ -82,9 +82,8 @@ def poly_schematic():
 
 
 def generate(out):
-    deck = (HERE / "body.spice").read_text()
-    switch_at, dut_at = source_includes(deck)
-    lines = deck.split("\n")
+    lines = (HERE / "body.spice").read_text().split("\n")
+    switch_at, dut_at = source_includes(lines)
     poly = poly_schematic()
     extracts = ROOT / "layout/lvs"
     derived = out / "gate_driver_core-poly.spice"
