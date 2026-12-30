@@ -82,26 +82,10 @@ EXPECTED_CLOSURE = {
 }
 
 
-def _uvlo_levels() -> tuple[float, float]:
+def _ensure_sim_on_path() -> None:
+    """Make harness imports available when reporting from the simulation tree."""
     if str(SIM) not in sys.path:
         sys.path.insert(0, str(SIM))
-    from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V
-
-    return LOCKOUT_LEVEL_V, OUT_LOW_V
-
-
-def _netlist_closure():
-    """The shared closure selection and hashing, imported by ``report`` only.
-
-    ``generate`` runs from an isolated copy of this script beside its request
-    inputs, with no harness package next to it, so the import cannot happen at
-    module load.
-    """
-    if str(SIM) not in sys.path:
-        sys.path.insert(0, str(SIM))
-    from harness import netlist_closure
-
-    return netlist_closure
 
 
 def _drive_points_for(process: str) -> tuple[tuple[float, float], ...]:
@@ -346,7 +330,9 @@ def _extract_provenance(envelope: dict[str, Any], path: Path) -> dict[str, Any]:
 def _check_closure(
     envelope: dict[str, Any], label: str, repo_root: Path
 ) -> list[str]:
-    netlist_closure = _netlist_closure()
+    _ensure_sim_on_path()
+    from harness import netlist_closure
+
     entries = netlist_closure.repo_scoped_entries(envelope)
     if entries is None:
         return [f"{label}: envelope records no environment.netlist_closure"]
@@ -430,10 +416,12 @@ def _classify_case(
     vout_v: float,
     timing: dict[str, dict[str, Any]],
 ) -> tuple[str, str, str]:
-    lockout_level_v, out_low_v = _uvlo_levels()
-    lockout_asserted = lockout_v >= lockout_level_v
-    lockout_released = lockout_v < lockout_level_v
-    out_clamped_low = vout_v <= out_low_v
+    _ensure_sim_on_path()
+    from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V
+
+    lockout_asserted = lockout_v >= LOCKOUT_LEVEL_V
+    lockout_released = lockout_v < LOCKOUT_LEVEL_V
+    out_clamped_low = vout_v <= OUT_LOW_V
     out_driven_high = vout_v >= 0.9 * vdrv
 
     lockout_state = "asserted" if lockout_asserted else "released"
