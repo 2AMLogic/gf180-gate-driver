@@ -52,10 +52,10 @@ reference, including its bias-resistor network) — not just the first two.
 | Compensation capacitor drawn | **yes (#166)** — four `cap_mim_2f0_m4m5_noshield` plates in series, 5.0 × 5.0 µm each, on the process-fixed Metal4-FuseTop-Metal5 pair; extracted, LVS-matched, and its three interior nodes asserted floating ([below](#the-xccomp-mim-compensation-stack-166)) |
 | `uvlo` bias-resistor network drawn | **yes (#221, #1205)** — `Rref`/`R1`/`R2`/`Rfb`, each a `klt gen res_array` block of series `ppolyf_u` unit resistors sized to the schematic's own ohms value ([`resistor_array_params`](gen_gate_driver_core.py)), 0.84 µm wide since #1205 (the `PRES.1` minimum is 0.8 µm); extracted and LVS-matched |
 | 3.3 V and 5 V/6 V devices in separate DNWELL regions | yes — verified geometrically (DRM 7.2) |
-| DRC | **clean under the current deck (#362, re-run on the #1205 GDS).** `status: clean`, 0 violations, klt `0.7.1.dev2599+geaf26f00df36`, deck hash `sha256:0eb6df1b…` (34 layers), report [`20261222-030153-814ebc0`](drc/reports/gate_driver_core/20261222-030153-814ebc0.drc.json) (the #362 report [`20261024-090822-de97a29`](drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json) and the #1204 report [`20261222-000218-03bf5bb`](drc/reports/gate_driver_core/20261222-000218-03bf5bb.drc.json) are kept as append-only evidence). This is the curated deck's verdict only: the `_MV` rule columns (`DF.6_MV`, `DV.*`, `NW.*_MV`, …) are `unmodeled_rules`, so it is **not** a medium-voltage signoff ([triage](drc/triage_sab_implant.md), [DRC](#drc-klt-drc)). **The PDK's own runset, run on the same GDS, still reports real violations (#1189):** 415 markers in 10 rule ids, 1 of them a real layout violation ([triage](drc/triage_native_runset.md); follow-up #1206). Its two medium-voltage ids, `DV.1` and `DF.18`, were fixed by #1204, its four resistor ids (`PRES.1`, `PRES.5`, `PRES.6`, `PP.9`) and its `DBU` id by #1205 ([record](drc/reports/gate_driver_core/20261222-030103-814ebc0.drc-both.json); the curated half of that same record, under the GDS's own klt `0.10.11.dev116`, is `clean` too) |
+| DRC | **clean under the current deck (#362, re-run on the #1206 GDS).** `status: clean`, 0 violations, klt `0.7.1.dev2599+geaf26f00df36`, deck hash `sha256:0eb6df1b…` (34 layers), report [`20261226-103717-a06cd87`](drc/reports/gate_driver_core/20261226-103717-a06cd87.drc.json) (the #362 report [`20261024-090822-de97a29`](drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json) and the #1204 report [`20261222-000218-03bf5bb`](drc/reports/gate_driver_core/20261222-000218-03bf5bb.drc.json) are kept as append-only evidence). This is the curated deck's verdict only: the `_MV` rule columns (`DF.6_MV`, `DV.*`, `NW.*_MV`, …) are `unmodeled_rules`, so it is **not** a medium-voltage signoff ([triage](drc/triage_sab_implant.md), [DRC](#drc-klt-drc)). **The PDK's own runset, run on the same GDS, still reports markers (#1189):** 12 in 9 rule ids, none classed as a real layout violation ([triage](drc/triage_native_runset.md)). `DV.1` and `DF.18` were fixed by #1204, the four resistor ids and `DBU` by #1205, and `DF.9` by #1206 ([record](drc/reports/gate_driver_core/20261226-103146-a06cd87.drc-both.json); the curated half of that record is `clean` too) |
 | LVS-clean | yes — `status: match`, 2315/2315 devices, 566/566 nets, 25/25 pins, **1 warning-only finding below (unrelated to body ties)** |
 | Bulk/body terminals tied | **yes, both flavors (#132)** — every one of the 1769 drawn transistors has a real, drawn, contacted body tie to the schematic's own net (`VDD_LOGIC`/`VDD_DRV` for the 664 PMOS, the deck's global substrate identity for the 1105 NMOS). `klt lvs`'s `device.body_unverified` finding is **gone entirely**, not just reduced (see [Known gaps](#known-gaps) for how the two grounds now compare — revised by issue #221) |
-| Post-layout simulation | The committed no-RC and RC DUTs come from the #1205 GDS (`sha256:6f68d08e…`). On that GDS the item-7 PEX campaign reports 409 passing rows, 3 failures and 8 errors, and the four drive-with-UVLO PVT grids re-run on the regenerated DUTs report 48 / 10 / 2 (no-RC) and 55 / 2 / 3 (RC) pass / fail / error of 60 corners. Each reports FAIL or ERROR; the UVLO-locked corners are tracked in #590. [Post-layout simulation](#post-layout-simulation) identifies the inputs and results for each campaign. |
+| Post-layout simulation | The committed no-RC and RC DUTs come from the #1206 GDS (`sha256:0e52847f…`), which adds only tap-pad COMP and implant to the #1205 GDS. On the #1205 GDS the item-7 PEX campaign reports 409 passing rows, 3 failures and 8 errors, and the four drive-with-UVLO PVT grids, run on the #1205 DUTs and not re-run for #1206, report 48 / 10 / 2 (no-RC) and 55 / 2 / 3 (RC) pass / fail / error of 60 corners. Each reports FAIL or ERROR; the UVLO-locked corners are tracked in #590. [Post-layout simulation](#post-layout-simulation) identifies the inputs and results for each campaign. |
 
 The LVS verdict is real (it has a committed negative control, below), and the
 old DRC verdict was real *for the rules that deck shipped*, but neither is a
@@ -69,8 +69,8 @@ The PDK's own DRC runset, which the curated verdict never ran, does report
 violations on this GDS. Its two medium-voltage well rules (`DV.1`, `DF.18`)
 were real until #1204 moved the Dualgate marker and the P+ guard ring, and its
 four resistor rules (`PRES.1`, `PRES.5`, `PRES.6`, `PP.9`) until #1205 widened
-the units and regenerated under the klt that draws their Pplus and SAB; the
-tap-pad id `DF.9` remains (#1206). See
+the units and regenerated under the klt that draws their Pplus and SAB, and the
+tap-pad id `DF.9` until #1206 enlarged every tap pad. See
 "[What the PDK's own runset reports](#what-the-pdks-own-runset-reports-1189)".
 
 ## Regenerating
@@ -118,6 +118,10 @@ class `nfet` against reference `NFET`) even on a layout that extracts clean.
 The committed LVS and extraction records are therefore still made under klt
 `0.9.2.dev1029+g76f47afa48f1`, the build of the #1204 extraction, where the
 compare matches 2315/2315.
+
+Every body-tie tap pad is a 0.46 µm COMP square, to meet `DF.9` (#1206).
+`native_tap_pads()` also reads each `mos_array` cell's COMP and refuses a tap
+pad whose COMP is not its Metal1 pad's own box.
 
 To look at it:
 
@@ -830,12 +834,12 @@ which cover *report* reproducibility via the deck content hash.
 
 ### DRC (`klt drc`)
 
-**Current status (#362; re-run on the #1205 GDS): clean.** `python3 layout/drc/run_drc.py layout/gate_driver_core.gds`
+**Current status (#362; re-run on the #1206 GDS): clean.** `python3 layout/drc/run_drc.py layout/gate_driver_core.gds`
 with klt `0.7.1.dev2599+geaf26f00df36`, `PDK=gf180mcuD`, deck `gf180mcu` hash
 `sha256:0eb6df1bafc5106ec50bd58479dbd7cda36bb685f1ef18cd3a2244a6e7e48666`
 reports `status: clean`, 0 violations
-(`drc/reports/gate_driver_core/20261222-030153-814ebc0.drc.json`, on the
-#1205-regenerated GDS; 23 layers checked, 27 rules skipped as inapplicable to
+(`drc/reports/gate_driver_core/20261226-103717-a06cd87.drc.json`, on the
+#1206-regenerated GDS; 23 layers checked, 27 rules skipped as inapplicable to
 this layout). The same deck gave the same verdict on the #1204 GDS
 (`drc/reports/gate_driver_core/20261222-000218-03bf5bb.drc.json`) and on the
 #362 GDS
@@ -908,7 +912,13 @@ to use the 5 V/6 V flavors.
 
 Everything above is the curated deck's verdict. The PDK ships its own KLayout
 runset, and `run_drc.py --engine both` runs it beside the curated deck on the
-same file. The record on the current (#1205) GDS is
+same file. The record on the current (#1206) GDS is
+[`20261226-103146-a06cd87.drc-both.json`](drc/reports/gate_driver_core/20261226-103146-a06cd87.drc-both.json):
+12 markers in 9 ids, the #1205 record's counts with `DF.9` (403) removed. #1206
+draws every body-tie tap pad as a 0.46 µm COMP square (0.2116 µm²) with 0.16 µm
+implant enclosure; the pads `klt gen mos_array` still draws at 0.42 µm
+(klayout-tools#10166) are supplemented from the interconnect cell. The #1205
+record was
 [`20261222-030103-814ebc0.drc-both.json`](drc/reports/gate_driver_core/20261222-030103-814ebc0.drc-both.json)
 (klt `0.10.11.dev116+g72919b52fe22`, open_pdks `f6eeac7d`, runset
 `gf180mcu.drc` `sha256:e7c7d259…`, standalone KLayout 0.30.12, options
@@ -950,7 +960,7 @@ regeneration writes the stream at 0.001 µm, which is what `DBU` wants. In
 both fixes the [triage](drc/triage_native_runset.md) records the measured
 geometry before and after. `PRES.7`, which the runset could not evaluate on
 the unimplanted heads before, is now evaluated and met. No other id changed
-count and none is new. The remaining fix is tracked in #1206 (`DF.9`).
+count and none is new. The table above is as of #1205; #1206 then cleared `DF.9`.
 
 Of those 17 ids the curated deck transcribes one (`MIMTM.1`, as
 `mim.space.1`) and lists two as unmodeled (`DV.1`, `MT.3`). It neither checks
@@ -970,7 +980,7 @@ A deck that returns `clean` for everything would fail that control.
 
 ### LVS (`klt extract` + `klt lvs`)
 
-Latest report: [`layout/lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json`](lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json)
+Latest report: [`layout/lvs/reports/gate_driver_core/20261226-103829-a06cd87.lvs.json`](lvs/reports/gate_driver_core/20261226-103829-a06cd87.lvs.json)
 — engine **`klayout`**, `status: match` (same 3 warning-only findings as
 `20261024-090826-de97a29`), klt `0.9.2.dev1029+g76f47afa48f1` (the build the
 #1204 extraction record was made with; see [Regenerating](#regenerating) for
@@ -1079,13 +1089,13 @@ one electrical island per supply? For an analog block it rests on a
 supply nets in its compare.
 
 Latest report:
-[`layout/erc/reports/gate_driver_core/20261222-030538-814ebc0.erc.json`](erc/reports/gate_driver_core/20261222-030538-814ebc0.erc.json)
+[`layout/erc/reports/gate_driver_core/20261226-104109-a06cd87.erc.json`](erc/reports/gate_driver_core/20261226-104109-a06cd87.erc.json)
 — `erc_status: clean`, `erc_finding_count: 0`, every one of the four
 declared supplies (`VDD_LOGIC`/`GND_LOGIC`/`VDD_DRV`/`GND_DRV`,
 [`erc-supply-spec.json`](erc-supply-spec.json)) resolving to exactly one
 electrical island: zero `erc.unconnected_net`, zero `erc.supply_short`. The
 report's `provenance.input.content_hash` is the committed GDS's own sha256
-(`6f68d08e…`, matching `gate_driver_core.provenance.json`); the same verdict
+(`0e52847f…`, matching `gate_driver_core.provenance.json`); the same verdict
 on the #1204 GDS is `20261222-000443-03bf5bb.erc.json`. The item-4 LVS
 half is already on the record: all four supply nets appear in
 `20260826-062806-a7dcce1.lvs.json`'s `net_correspondence`, each paired
@@ -1171,13 +1181,14 @@ is actually installed, per the pinning section above — a PATH-installed
 ### Post-layout simulation
 
 The committed [no-RC DUT](lvs/gate_driver_core.extracted.spice) comes from
-[the LVS extraction](lvs/reports/gate_driver_core/20261222-030221-814ebc0.extract.json)
+[the LVS extraction](lvs/reports/gate_driver_core/20261226-103829-a06cd87.extract.json)
 and the [RC DUT](lvs/gate_driver_core.extracted-rc.spice) from
-[the parasitic extraction](lvs/reports/gate_driver_core/20261222-030312-814ebc0.pex-extract.json).
-Both reports name the #1205 GDS (`sha256:6f68d08e…`) and contain 2,315 devices
+[the parasitic extraction](lvs/reports/gate_driver_core/20261226-104149-a06cd87.pex-extract.json).
+Both reports name the #1206 GDS (`sha256:0e52847f…`) and contain 2,315 devices
 (1769 transistors, 4 MiM capacitors and 542 `ppolyf_u` units), made under klt
 `0.9.2.dev1029` like the #1204 extractions they replace; the RC DUT carries
-6,941 R / 566 C (6,128 R / 295 C on the #1204 GDS). The #1204 reports
+6,941 R / 566 C (6,128 R / 295 C on the #1204 GDS). The PVT grids in the table below were not re-run for #1206; their
+records name the #1205 DUTs. The #1204 reports
 (`20261222-000415-03bf5bb.extract.json`, `20261222-000433-03bf5bb.pex-extract.json`)
 stay as append-only evidence.
 

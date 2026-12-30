@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
 | `sim/harness/README.md` | `sha256:43a5c8223a71b6595e8583267cb83878a09df9be2ef67ed4db52e59085a01777` |
-| `layout/README.md` | `sha256:932b641ddc8a62920c97f31d15fc37d02ca674bf6c530fc45809699ac27a65b4` |
+| `layout/README.md` | `sha256:33db4108d24588f62c1ef9a702d2664f3edebd816b801fbb874aedc5cbe58b61` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2535,6 +2535,22 @@ netlist counts (31 thick-oxide and four thin-oxide MOS instances), and hashes
 to `65ef9c78...`. The reproduction table pins that hash. Item 10 is re-attested
 over the combined inventory with CI's pinned klt (`33df0b12`).
 
+## Re-audit for #1206 (tap pads meet DF.9, 2026-12-26)
+
+`layout/README.md` is the one listed file this change edits. **Read** the
+diff: the status table, the DRC, runset, LVS, ERC and post-layout sections cite
+the records made on the #1206 GDS, "Regenerating" states the tap-pad size and
+the new refusal, and the post-layout text says the PVT grids were not re-run
+and still name the #1205 DUTs. No reproduction command, spec limit or grading
+limit changed; `spec/` and `ci.yml` are untouched. The `layout/README.md` row
+moves from `65ef9c78...` to `a833304e...`, matching `sha256sum` at this head. Item 10
+is re-attested with the CI-pinned klt (`33df0b12`) over the staged tree.
+
+After review, the post-layout row of `layout/README.md` now attributes the four
+drive-with-UVLO grid counts to the #1205 DUTs. No other listed file changed. The
+`layout/README.md` row moves from `a833304e...` to `41556dda...`, and item 10 is
+re-attested with the CI-pinned klt (`33df0b12`) over the staged tree.
+
 ## Re-audit for issue #1446 (2026-12-28)
 
 The item-10 envelope moves to klayout-tools' per-file records format
@@ -2641,6 +2657,15 @@ tables above are unchanged: none of those raw-byte members is edited, and the
 `ci.yml` row carries no raw pin. No simulation, netlisting or layout flow was
 run.
 
+## Re-audit for PR #1298 after merging main (2026-12-29)
+
+The layout README records the #1206 DRC, LVS and ERC results and identifies
+the #1205 DUTs used for the drive-with-UVLO grids. Its SHA-256 is
+`41556ddae06be401ba3cefda9c0b3bd7ae1a483395fd27b86810fa3a0992dfd6`.
+The merge brings in the per-file item-10 records and the revised signoff job.
+Re-attesting the combined index with the CI grader at `8dd067e1` refreshes
+the records for the layout README and this audit history.
+
 ## Re-audit for issue #1469 (2026-12-29)
 
 One raw-byte member changed: `layout/README.md`, one line of the directory
@@ -2654,6 +2679,15 @@ findings above still hold. Only that file's row in the tables above moved.
 What was actually run for this re-audit: the three declared checks (re-run by
 the re-attestation itself) and `check_tier_report.py`, under the CI-pinned
 grader `8dd067e1`. No simulation, netlisting or layout flow was run.
+
+## Re-audit for PR #1298 after merging main at `afe91c74` (2026-12-29)
+
+The combined layout README preserves the #1206 evidence disclosures and
+includes #1469's corrected directory listing. Its SHA-256 is
+`33db4108d24588f62c1ef9a702d2664f3edebd816b801fbb874aedc5cbe58b61`. Both branches' audit sections are retained
+above. The raw-byte layout README and audit-history records are re-attested
+with the CI-pinned grader `8dd067e1`. No reproduction command or spec bound
+changed.
 
 ## Re-audit for issue #1472 (2026-12-29)
 
@@ -2669,3 +2703,10 @@ tables above moved.
 What was actually run for this re-audit: the three declared checks (re-run by
 the re-attestation itself) and `check_tier_report.py`, under the CI-pinned
 grader `8dd067e1`. No simulation, netlisting or layout flow was run.
+
+## Re-audit for PR #1298 after merging main at `d81ec0a5` (2026-12-30)
+
+The merged inventory covers the harness README from #1472 and the layout
+README for the #1206 GDS. The raw-byte rows above use the SHA-256 of each
+merged file. The CI-pinned grader at `8dd067e1` checks both against the index
+when issuing the item-10 records.

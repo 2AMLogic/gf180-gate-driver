@@ -481,8 +481,15 @@ absent crossings stay explicit timing errors, DR-0020 applies only to
 `manifest.json` cites
 `pex-report-gate_driver_core-6f68d08edaa4-klt0.10.1.dev157-g08a0865f98be.json`
 (append-only; named for the GDS content hash prefix,
-`layout/gate_driver_core.gds` sha256 `6f68d08edaa4…`, the same GDS items 3 and
-4 cite, and the klt build that produced it). The December report on the #362
+`layout/gate_driver_core.gds` sha256 `6f68d08edaa4…`, and the klt build that
+produced it). **That citation is stale:** it names the #1205 GDS, while items
+2, 3, 4 and 11 cite the #1206 GDS (`0e52847f9498…`), so
+the tier report marks the PEX layout as unverified and `check_tier_report.py`
+fails its live GDS hash check. After the batch run below, refresh the citation
+and render the tier report with the CI grader at `8dd067e1` (see the refresh procedure).
+`pex-report-gate_driver_core-716bee57629d-klt0.10.1.dev157-g08a0865f98be.json`
+was made on an intermediate #1206 GDS (`716bee57…`) that was superseded before
+merge; it is kept as append-only evidence and is not the item-7 citation. The December report on the #362
 GDS (`pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json`),
 the #1204 report on its GDS
 (`pex-report-gate_driver_core-03ec0da6f175-klt0.10.1.dev157-g08a0865f98be.json`),
@@ -499,7 +506,7 @@ KLayout module `0.30.14` (`klayout_version_mismatch: true`: that klt build was
 tested against 0.30.13), deck `gf180mcu`
 `sha256:da31bdc5b81d37fc28c71a444f34439cf1db8439c2e8f8f4605758cb09ea8dcb`,
 `gf180mcuD` `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`; graded by
-CI's pinned `33df0b12` build, `klt 0.9.3.dev1281+g33df0b128c61`) over the 60
+the then-pinned `33df0b12` build, `klt 0.9.3.dev1281+g33df0b128c61`) over the 60
 corners of the #367 request set, both schematic and extracted legs on the batch
 fleet. Its first pass lost 15 of the 30 shards on the fleet side (`lost_shard`:
 the spot workers' own IMDS credential resolution failed while uploading their
@@ -704,7 +711,7 @@ schematic gate and on the extracted hub alike.
 
 All four legs now have batch evidence. This replay attributes the December
 `0.2789 V` on that extraction; it does not grade the current layout, whose
-item-7 leg reads 4.5000 V here.
+item-7 leg on the #1205 GDS reads 4.5000 V here.
 
 #### Sink-current attribution (issue #557, 2026-12-04)
 
@@ -914,12 +921,13 @@ directory renders items 1, 2, 9 and 10 `unmet`. CI's checkout has one.
 asks for. These are the disclosures the checklist texts make the claimant's
 responsibility for the two layout legs:
 
-- **Item 3 (DRC, `20261222-030153-814ebc0.drc.json`, klt
+- **Item 3 (DRC, `20261226-103717-a06cd87.drc.json`, klt
   `0.7.1.dev2599+geaf26f00df36`, klayout module 0.30.14, unreleased deck
   `0eb6df1b…`, 34 layers)** — `status: clean`, 0 violations **within the
-  deck's own scope** (run on the #1205 GDS with the same deck and klt as the
-  #362 report `20261024-090822-de97a29` and the #1204 report
-  `20261222-000218-03bf5bb`, which it supersedes; the earlier
+  deck's own scope** (run on the #1206 GDS with the same deck and klt as the
+  #362 report `20261024-090822-de97a29`, the #1204 report
+  `20261222-000218-03bf5bb` and the #1205 report
+  `20261222-030153-814ebc0`, which it supersedes; the earlier
   18-layer-deck `clean` report
   `20260826-044706-fdf17d9` and #358's 1513-violation report stay in
   `layout/drc/reports/` as append-only history), quoted from the envelope's
@@ -947,14 +955,14 @@ responsibility for the two layout legs:
     runset's MiM plate derivation, and 8 as die-level density rules that do
     not apply to a bare block. Only `DV.1` of the real ones is in the curated
     deck's `unmodeled_rules`; the others it neither checks nor lists. Issue
-    #1204 has since fixed `DV.1` and `DF.18`, and #1205 the four resistor
-    ids and `DBU`: the record on the current GDS,
-    `layout/drc/reports/gate_driver_core/20261222-030103-814ebc0.drc-both.json`
-    (curated half `clean`), has 415 markers in the other 10 ids with no new
-    id. The manifest's item 3 citation and its grade are unchanged, and the
-    remaining fix is tracked in #1206. Read a `met` on item 3 as
-    "clean under the curated deck" and nothing more.
-- **Item 4 (LVS, `20261222-030221-814ebc0.lvs.json`, klt
+    #1204 has since fixed `DV.1` and `DF.18`, #1205 the four resistor ids and
+    `DBU`, and #1206 `DF.9`: the record on the current GDS,
+    `layout/drc/reports/gate_driver_core/20261226-103146-a06cd87.drc-both.json`
+    (curated half `clean`), has 12 markers in 9 rule ids (the MiM artifact and
+    the 8 density rules) with no new id and no `DF.9`. The manifest's item 3
+    citation is the curated-deck report, so read a `met` on item 3 as "clean
+    under the curated deck" and nothing more.
+- **Item 4 (LVS, `20261226-103829-a06cd87.lvs.json`, klt
   `0.9.2.dev1029+g76f47afa48f1`, deck `c3f2cce4…`, klayout module 0.30.14)** —
   `status: match`, 2315/2315 devices, 566/566 nets, 25/25 pins, and:
   - three **warning-only** findings (two `device.geometry_not_compared`
@@ -971,16 +979,16 @@ responsibility for the two layout legs:
     does not apply — a supply-islands claim is item 11's subject (#238),
     not this verdict's.
 - Both layout legs pin the same committed GDS:
-  `sha256:6f68d08e…` = `layout/gate_driver_core.gds` (regenerated by issue
-  #362 and #1204 under klt `0.7.1.dev2599+geaf26f00df36`, and by #1205 under
-  klt `0.10.11.dev116+g72919b52fe22` for the resistor fix; against the #1204
-  stream the device cells are geometrically identical and the interconnect
-  differs only in the resistor column and its escape lanes -- see
+  `sha256:0e52847f…` = `layout/gate_driver_core.gds` (regenerated by issue
+  #362 and #1204 under klt `0.7.1.dev2599+geaf26f00df36`, and by #1205 for
+  the resistor fix and by #1206 for the tap-pad `DF.9` fix, both under klt
+  `0.10.11.dev116+g72919b52fe22`; against the #1205 stream, #1206 adds geometry
+  only on COMP, Pplus and Nplus -- see
   `layout/README.md`, "Regenerating"). The item-4 report is made under the
   same 0.9.2 build as the #1204 extraction record, because `klt lvs` under
   the GDS's own 0.10.11 build pairs device classes case-sensitively and
   cannot reach `match` on any layout (`layout/README.md`, "Regenerating").
-- **Item 11 (power delivery, structural, `20261222-030538-814ebc0.erc.json`,
+- **Item 11 (power delivery, structural, `20261226-104109-a06cd87.erc.json`,
   klt 0.9.2.dev1029+g76f47afa48f1)** — the one **compound** citation in the
   manifest (a list, because no single artifact proves this item): the `erc`
   envelope plus the item-4 LVS report above as the supply-continuity half.

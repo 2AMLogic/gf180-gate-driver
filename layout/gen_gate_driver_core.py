@@ -139,13 +139,22 @@ DUALGATE_MARGIN_UM = 4.5  # Dualgate enclosure of the 5V/6V group -- must stay
 # (DV.3 and the wrong-oxide hazard): DOMAIN_GAP_UM=20.0 leaves ~15um.
 
 # Per-device body-tie tap (body_ties()) and PMOS well-tie rectangle sizing.
-# CONTACT_SIZE_UM/ENCLOSURE_MARGIN_UM/WELL_ENCLOSURE_MARGIN_UM below mirror
-# klayout-tools' own generator constants (gen.py) so a hand-drawn tap clears
-# the same gf180mcu DRC thresholds `klt gen`'s own generators are sized
-# against, without re-deriving them independently.
+# CONTACT_SIZE_UM/TAP_IMPLANT_ENCLOSURE_UM below mirror klayout-tools' own
+# generator constants (gen.py) so a hand-drawn tap clears the same gf180mcu DRC
+# thresholds `klt gen`'s own generators are sized against, without re-deriving
+# them independently.
 CONTACT_SIZE_UM = 0.22  # contact.width.1 (CO.1)
-ENCLOSURE_MARGIN_UM = 0.10  # comp.enclosing.contact.1 / poly2.enclosing.contact.1 (CO.3/CO.4)
-TAP_COMP_UM = CONTACT_SIZE_UM + 2 * ENCLOSURE_MARGIN_UM  # 0.42um Comp tap pad
+# DF.9 (DRM 7.5) wants at least 0.2025 um^2 of COMP per polygon, and the
+# contact-plus-enclosure pad (0.22 + 2*0.10 = 0.42 um square, 0.1764 um^2)
+# is under it. The curated deck does not check DF.9; the PDK's own runset
+# flagged every tap pad this block drew (issue #1206). A 0.46 um square is
+# 0.2116 um^2 and still encloses its contact by 0.12 um (CO.3).
+TAP_COMP_UM = 0.46  # Comp tap pad side (>= sqrt(DF.9) = 0.45 um)
+# The same square, drawn over each `klt gen mos_array` tap pad by
+# Interconnect.supplement_native_taps(): the generator still draws its own
+# pads 0.42 um square (2AMLogic/klayout-tools#10166), so the interconnect
+# cell enlarges them and leaves the cell's Metal1 pad and contact as drawn.
+NATIVE_TAP_COMP_UM = 0.46
 TAP_IMPLANT_ENCLOSURE_UM = 0.16  # nplus/pplus.enclosing.comp.1 (NP.3/PP.3): the tap's
 # Nplus/Pplus must extend this far past its Comp pad on every side
 TAP_LEFT_OFFSET_UM = 0.8  # tap center, left of the device's own bbox.x0 -- far enough
@@ -176,7 +185,7 @@ GUARD_RING_MARGIN_UM = 6.5  # PCOMP guard ring offset -- genuinely *outside*
 # clear comp.space.1 (0.28um) between the ring's Comp and a tap's own Comp --
 # worst case (a device that itself defines the group bbox edge) leaves
 # (6.5 - GUARD_RING_WIDTH_UM) - (TAP_LEFT_OFFSET_UM + TAP_COMP_UM/2)
-# = 5.5 - 0.81 = 4.69um clearance, comfortably over 0.28um. The ring's own
+# = 5.5 - 1.03 = 4.47um clearance, comfortably over 0.28um. The ring's own
 # Metal1-layer neighbours (the jumper band, gate-route channels) never
 # interact with it at all since it draws bare Comp only -- see guard_ring().
 GUARD_RING_WIDTH_UM = 1.0  # PCOMP guard ring stroke width
@@ -876,37 +885,72 @@ def _ports_by_role(
 
 def native_tap_pads(report: dict) -> list[tuple[float, float, float, float]]:
     """Cell-local ``(x0, y0, x1, y1)`` of every Metal1 pad a ``mos_array`` cell
-    draws for its *own* contacted body taps, recovered from the cell's Metal1
-    geometry rather than from any one klt build's report fields.
+    draws for its *own* contacted body taps (no ``klt gen`` report field lists
+    them).
 
     Current ``klt gen mos_array`` cells carry contacted Comp+implant body taps
     at the corners (and, on a wide cell, at the middle of the top and bottom
     rows).  Each tap's Metal1 pad is an isolated square touching no S/D/G port,
     so it is recovered here as a Metal1 connected component that contains no
-    S/D/G port.  A ``TAP_PAD<k>`` port does not disqualify its component:
-    klt reports one per corner pad (klayout-tools #4143) and nothing else
-    changed, so under that build the pads are the *ported* components too.
-    Any interconnect Metal1 drawn across one of these pads would short that
-    net onto the cell's well/substrate tie.
+    reported signal port (klt >= 0.9 reports the tap pads themselves as
+    ``TAP_PAD<k>`` ports, klayout-tools #4143, so those do not disqualify a
+    component).  Any interconnect Metal1 drawn across one of these pads
+    would short that net onto the cell's well/substrate tie.
+
+    The query also reads the cell's COMP, and every recovered pad must have a
+    COMP component of exactly its own box under it: that is the pad
+    :meth:`Interconnect.supplement_native_taps` enlarges, so a cell whose tap
+    pad no longer looks like that is refused rather than supplemented blind
+    (``klt gen mos_array`` draws the pad 0.42 um square,
+    2AMLogic/klayout-tools#10166; a fix that moves the COMP off the Metal1 pad
+    changes this generator's geometry and belongs in a reviewed edit).
     """
     gds_path = report.get("gds_path")
     if not gds_path:
         return []
     comps = klt_report.run_klt_json(
-        ["components", gds_path, "--conductors", json.dumps([{"name": "m1", "layer": [34, 0]}])]
+        [
+            "components",
+            gds_path,
+            "--conductors",
+            json.dumps(
+                [{"name": "m1", "layer": list(L_METAL1)}, {"name": "comp", "layer": list(L_COMP)}]
+            ),
+        ]
     )
     ports = [
         (p["x_um"], p["y_um"])
         for p in report.get("ports", [])
         if not p["name"].startswith("TAP_PAD")
     ]
+    components = comps.get("components", [])
+    comp_boxes = [_bbox_tuple(c) for c in components if _conductor_names(c) == {"comp"}]
     pads = []
-    for comp in comps.get("components", []):
-        box = comp["bbox_um"]
+    for component in components:
+        if _conductor_names(component) != {"m1"}:
+            continue
+        box = component["bbox_um"]
         if any(box["left"] <= px <= box["right"] and box["bottom"] <= py <= box["top"] for px, py in ports):
             continue
-        pads.append((box["left"], box["bottom"], box["right"], box["top"]))
+        pad = _bbox_tuple(component)
+        if pad not in comp_boxes:
+            raise GenError(
+                f"the mos_array cell {report.get('cell_name')!r} draws an isolated Metal1 pad "
+                f"at {pad} with no COMP pad of the same box concentric under it: not the tap "
+                "pad native_tap_pads()/supplement_native_taps() are written against "
+                "(klt gen mos_array tap pad, 2AMLogic/klayout-tools#10166)"
+            )
+        pads.append(pad)
     return pads
+
+
+def _conductor_names(component: dict) -> set[str]:
+    return {conductor["name"] for conductor in component.get("conductors", [])}
+
+
+def _bbox_tuple(component: dict) -> tuple[float, float, float, float]:
+    box = component["bbox_um"]
+    return (box["left"], box["bottom"], box["right"], box["top"])
 
 
 class Placement:
@@ -1449,6 +1493,41 @@ class Interconnect:
             else:
                 self._tap(tap_x, tap_y, L_PPLUS, device.b)
                 self._strap_native_taps(index, placement, device.b)
+
+    def supplement_native_taps(self) -> None:
+        """Bring every ``klt gen mos_array`` tap pad up to the DF.9 COMP area (#1206).
+
+        Each cell's own tap pad is 0.42 um of COMP, 0.1764 um^2, where DF.9
+        (DRM 7.5) wants at least 0.2025 um^2 per COMP polygon. The curated deck
+        does not check DF.9 and the PDK's own runset flagged all 368 of them.
+        The generator gap is 2AMLogic/klayout-tools#10166; until it is fixed
+        this draws, from the interconnect cell, a COMP square concentric with
+        the pad (:data:`NATIVE_TAP_COMP_UM`) and the implant around it at
+        ``TAP_IMPLANT_ENCLOSURE_UM`` (NP.3/PP.3, as #362 established for the
+        per-device taps).  The implant lands on the body the tap ties, the
+        same choice :meth:`body_ties` makes: Nplus inside the pfet's Nwell,
+        Pplus in the substrate or the LVPWELL patch.  The cell's Metal1 pad,
+        contact and implant stay as drawn; both implants merge.
+        """
+        half = NATIVE_TAP_COMP_UM / 2.0
+        half_implant = half + TAP_IMPLANT_ENCLOSURE_UM
+        for placement in self.placements:
+            implant = L_NPLUS if placement.device.flavor == "pfet" else L_PPLUS
+            for x0, y0, x1, y1 in placement.native_tap_pads:
+                cx = (x0 + x1) / 2.0
+                cy = (y0 + y1) / 2.0
+                self.shapes.append(
+                    _rect(L_COMP, cx - half, cy - half, cx + half, cy + half)
+                )
+                self.shapes.append(
+                    _rect(
+                        implant,
+                        cx - half_implant,
+                        cy - half_implant,
+                        cx + half_implant,
+                        cy + half_implant,
+                    )
+                )
 
     def _strap_native_taps(self, index: int, placement: "Placement", net: str) -> None:
         """Tie an nfet cell's own corner substrate-tap pads to ``net``.
@@ -2097,6 +2176,7 @@ class Interconnect:
         self.resistors()
         self.voltage_domain_markers()
         self.body_ties()
+        self.supplement_native_taps()
         self.guard_ring()
         self.mim_caps()
         # `klt draw --params` takes the *params* object itself (dbu_um /

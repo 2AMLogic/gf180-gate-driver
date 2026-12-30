@@ -36,6 +36,11 @@ ids are the fifteen of the #1204 record minus the four resistor ids and
 0.9 writes this PDK at 0.001 um, so the regenerated stream is at 0.001 um;
 `DF.9` is unchanged at 403 (#1206).
 
+**Update (#1206, 2026-12-26).** `DF.9` is fixed. The record on the
+regenerated GDS (`sha256:0e52847f…`),
+`layout/drc/reports/gate_driver_core/20261226-103146-a06cd87.drc-both.json`,
+has 12 markers in 9 ids: the #1205 record's counts with `DF.9` removed.
+
 Nothing in the layout, the curated deck, `spec/` or the signoff manifest
 changes here. The real violations are filed as #1204, #1205 and #1206.
 
@@ -150,7 +155,7 @@ GDS read-only with KLayout's `db` module.
 | `PRES.5` | 271 | **real** (fixed, #1205) | Pplus overlap of the resistor poly, 0.3 um (DRM 10.1) | was 0 um, Pplus flush with the poly; now 0.30 um on every side, heads included | #1205 |
 | `PRES.6` | 592 | **real** (fixed, #1205) | SAB overlap of the resistor poly, 0.28 um (DRM 10.1) | was 0.22 um at the sides and 0 um at the ends; now 0.28 um at the sides, no marker | #1205 |
 | `PP.9` | 271 | **real** (fixed, #1205) | Pplus overlap of unsalicided Poly2, 0.18 um (DRM 7.9) | was 0 um, same geometry as `PRES.5`; now 0.30 um | #1205 |
-| `DF.9` | 403 | **real** | COMP area, 0.2025 um^2 (DRM 7.5) | 403 tap pads of 0.42 x 0.42 um, 0.1764 um^2 | #1206 |
+| `DF.9` | 403 | **real** | COMP area, 0.2025 um^2 (DRM 7.5) | 403 tap pads of 0.42 x 0.42 um, 0.1764 um^2 (fixed, #1206: now 0.46 x 0.46 um) | #1206 |
 | `DBU` | 1 | **real** (cleared by the #1205 regeneration) | stream database unit must be exactly 0.001 um | the stream was at 0.0005 um; the #1205 GDS is at 0.001 um | #1206 |
 | `MIMTM.1` | 4 | **artifact** | MiM bottom plate to bottom-plate metal, 1.2 um | no Metal4 spacing under 1.2 um exists; the markers measure to a clip line inside one continuous plate | none |
 | `DCF.1b` | 1 | **not applicable** | COMP density over the die, at least 25 % | 1.77 % of the block's bounding box | none |
@@ -166,7 +171,7 @@ Totals: 8 ids and 1,813 markers real, 1 id and 4 markers artifact, 8 ids and
 8 markers not applicable. Of the real ids, #1204 has since fixed `DV.1` and
 `DF.18` (4 markers) and #1205 `PRES.1`, `PRES.5`, `PRES.6` and `PP.9` (1,405
 markers), and the #1205 regeneration also cleared `DBU` (1 marker); `DF.9`
-(403 markers) remains open under #1206.
+(403 markers) was fixed by #1206.
 
 ## Medium-voltage rules
 
@@ -365,6 +370,15 @@ N+.
 A default `klt gen mos_array` cell from the current klt still has 0.42 x
 0.42 um tap pads and still reports `DF.9`, so regenerating does not clear
 the 368 (2AMLogic/klayout-tools#10166).
+
+### The fix (#1206)
+
+Every tap pad is now a 0.46 um COMP square (0.2116 um^2) with the NP.3/PP.3
+implant enclosure of 0.16 um: `TAP_COMP_UM` for the 35 `_tap()` pads, and
+`supplement_native_taps()` for the 368 that `klt gen mos_array` draws. The
+supplement refuses a Metal1 tap pad with no concentric COMP box. Only COMP,
+Pplus and Nplus gain area against the #1205 stream. The text above this
+heading describes the pads before the fix.
 
 ## `DBU`: the stream's database unit
 

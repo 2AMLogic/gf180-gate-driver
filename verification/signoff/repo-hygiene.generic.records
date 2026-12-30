@@ -10,7 +10,7 @@
 
 {"path":"design/gate-driver-characterization.md","role":"hygiene","sha256":"022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b"}
 
-{"path":"layout/README.md","role":"hygiene","sha256":"932b641ddc8a62920c97f31d15fc37d02ca674bf6c530fc45809699ac27a65b4"}
+{"path":"layout/README.md","role":"hygiene","sha256":"33db4108d24588f62c1ef9a702d2664f3edebd816b801fbb874aedc5cbe58b61"}
 
 {"path":"sim/README.md","role":"hygiene","sha256":"db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5"}
 
@@ -18,4 +18,4 @@
 
 {"path":"spec/gate-driver.md","role":"hygiene","sha256":"03d00d0640a642726be215248a5e95c43893c8d7fd8160d5e2706d6cb8a4a756"}
 
-{"path":"verification/signoff/repo-hygiene.inventory.md","role":"hygiene","sha256":"785ac6378ca357181a5c0d54d43edeed448f63d7075c4be052883d4a85c21ae5"}
+{"path":"verification/signoff/repo-hygiene.inventory.md","role":"hygiene","sha256":"c43368c74d755c7f780df164d51ca986438a3b13797afcf09337ae5870ef8d58"}
