@@ -81,8 +81,12 @@ def main() -> int:
 
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
 
-    kept, dropped, total = [], 0, 0
+    kept, dropped, retained = [], 0, 0
     for line in REFERENCE.read_text().splitlines():
+        name = line.split(" ", 1)[0]
+        if name == DROPPED_DEVICE:
+            dropped += 1
+            continue
         # Every reference device card, whichever class -- this must mirror the
         # device classes klt counts in `counts.devices.reference`: `M...`
         # transistors, (since issue #166) `C...` MiM capacitors, and `R...`
@@ -91,12 +95,8 @@ def main() -> int:
         # reference has" -- a count baked in here would have to be edited every
         # time the schematic gains a device, and would fail *this* control
         # rather than the thing it is meant to be watching.
-        if re.fullmatch(r"[MCR]\S+", line.split(" ", 1)[0] or ""):
-            total += 1
-        if line.split(" ", 1)[0] == DROPPED_DEVICE:
-            dropped += 1
-            total -= 1
-            continue
+        if re.fullmatch(r"[MCR]\S+", name):
+            retained += 1
         kept.append(line)
     if dropped != 1:
         print(
@@ -106,6 +106,7 @@ def main() -> int:
         )
         return 1
     PERTURBED.write_text("\n".join(kept) + "\n")
+    original = retained + 1
 
     bench = "layout-lvs-negative-control"
     record_id = signoff_store.new_record_id(REPO_ROOT, bench, REPORTS_DIR)
@@ -128,7 +129,7 @@ def main() -> int:
 
     payload = record.payload
     print(f"record id      : {record_id}")
-    print(f"dropped device : {DROPPED_DEVICE} (1 of {total + 1} reference cards)")
+    print(f"dropped device : {DROPPED_DEVICE} (1 of {original} reference cards)")
     print(f"status         : {payload['status']}")
     print(f"mismatch_count : {payload['mismatch_count']}")
     print(f"manifest       : {record.manifest.relative_to(REPO_ROOT)}")
@@ -141,9 +142,9 @@ def main() -> int:
             "expected at least one 'device.unmatched' finding, got "
             f"{payload['category_counts']!r}"
         )
-    if payload["counts"]["devices"]["reference"] != total:
+    if payload["counts"]["devices"]["reference"] != retained:
         failures.append(
-            f"expected {total} reference devices after the drop, got "
+            f"expected {retained} reference devices after the drop, got "
             f"{payload['counts']['devices']['reference']}"
         )
     return control_verdict.control_verdict(
@@ -154,7 +155,7 @@ def main() -> int:
             "this is explained."
         ),
         confirms=(
-            f"ok: dropping one of {total + 1} reference devices flips the verdict "
+            f"ok: dropping one of {original} reference devices flips the verdict "
             "to 'mismatch' with a device.unmatched finding -- 'status: match' on "
             "the block is a real verdict"
         ),
