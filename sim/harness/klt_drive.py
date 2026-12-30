@@ -402,13 +402,17 @@ def pex_measurements(probes):
 # Typed out rather than taken from PROCESSES / TEMPS_C and the harness rail
 # grid above: the shards name their corners, do not follow a change to the
 # unsharded default grid, and must not compute the opt-in stretch points.
+_ITEM5_LOW_LINE = (2.97, 4.5)
+_ITEM5_MID_HIGH_LINE = ((3.3, 5.0), (3.63, 5.5))
+_ITEM5_NOMINAL = (_ITEM5_LOW_LINE, *_ITEM5_MID_HIGH_LINE)
+_ITEM5_STRETCH = ((3.3, 6.0),)
 _ITEM5_SHARDS = (
     (
         "nominal",
         "main",
         ("tt", "ff", "fs", "sf"),
         (-40.0, 27.0, 125.0),
-        ((2.97, 4.5), (3.3, 5.0), (3.63, 5.5)),
+        _ITEM5_NOMINAL,
         None,
     ),
     (
@@ -416,7 +420,7 @@ _ITEM5_SHARDS = (
         "ss-warm-hot",
         ("ss",),
         (27.0, 125.0),
-        ((2.97, 4.5), (3.3, 5.0), (3.63, 5.5)),
+        _ITEM5_NOMINAL,
         None,
     ),
     (
@@ -424,7 +428,7 @@ _ITEM5_SHARDS = (
         "ss-cold-mid-high",
         ("ss",),
         (-40.0,),
-        ((3.3, 5.0), (3.63, 5.5)),
+        _ITEM5_MID_HIGH_LINE,
         None,
     ),
     (
@@ -432,7 +436,7 @@ _ITEM5_SHARDS = (
         "ss-cold-low",
         ("ss",),
         (-40.0,),
-        ((2.97, 4.5),),
+        (_ITEM5_LOW_LINE,),
         {"ipeak_source_a": {"min": 0.45}},  # DR-0020
     ),
     (
@@ -440,7 +444,7 @@ _ITEM5_SHARDS = (
         "main",
         ("tt", "ff", "fs"),
         (-40.0, 27.0, 125.0),
-        ((3.3, 6.0),),
+        _ITEM5_STRETCH,
         None,
     ),
     (
@@ -448,7 +452,7 @@ _ITEM5_SHARDS = (
         "slow-cold-mid",
         ("ss", "sf"),
         (-40.0, 27.0),
-        ((3.3, 6.0),),
+        _ITEM5_STRETCH,
         None,
     ),
     (
@@ -456,7 +460,7 @@ _ITEM5_SHARDS = (
         "hot-slow",
         ("ss", "sf"),
         (125.0,),
-        ((3.3, 6.0),),
+        _ITEM5_STRETCH,
         {"ipeak_sink_a": {"min": 0.85}},  # DR-0016
     ),
 )
