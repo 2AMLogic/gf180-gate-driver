@@ -86,7 +86,6 @@ sample commands, or either ratio's `let` quotient reach the requests. It
 also checks that the generator rejects an unsupported quotient before writing
 and that the committed envelopes cover the 60-point grid exactly once per DUT.
 """
-import json
 import re
 import sys
 from collections import deque
@@ -98,6 +97,7 @@ from harness import klt_request  # noqa: E402
 from harness.klt_drive import (  # noqa: E402
     PROCESSES,
     TEMPS_C,
+    manifest as load_manifest,
     meas_card,
     nominal_supply_v,
     stretch_supply_v,
@@ -208,7 +208,7 @@ COLUMNS = (
 
 def manifest():
     """The harness manifest this request restates, loaded and sanity-checked."""
-    tb = json.loads((HERE / ".." / "testbench" / "tb.json").read_text())
+    tb = load_manifest(HERE)
     if list(tb["measure"].items()) != [(n, s) for n, _, s, _ in COLUMNS]:
         raise SystemExit(
             "tb.json `measure` map drifted from the generator's COLUMNS: "
