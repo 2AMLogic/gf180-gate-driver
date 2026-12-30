@@ -111,15 +111,6 @@ MISMATCH_FAMILIES: tuple[str, ...] = (
     "pfet_06v0",
 )
 
-#: Device families this repo's netlists use that the PDK ships **no**
-#: per-instance mismatch distribution for -- see the module docstring. A
-#: record that claims mismatch coverage must say these are excluded.
-NO_MISMATCH_FAMILIES: tuple[str, ...] = (
-    "cap_mim_1f0_m4m5_noshield",
-    "cap_mim_1f5_m4m5_noshield",
-    "cap_mim_2f0_m4m5_noshield",
-)
-
 
 @dataclass(frozen=True)
 class MismatchSample:
