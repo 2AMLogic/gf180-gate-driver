@@ -267,14 +267,7 @@ def write_logs(
         ),
         outcome.baseline.output,
     )
-    # The seed-A control (seed-B is byte-identical; the CSV carries both
-    # seeds) and the worst draw on the primary row -- the same two logs
-    # `campaign.write_outcome_logs` keeps for a Testbench campaign.
-    draws = list(outcome.controls[:1])
-    worst = outcome.worst(PRIMARY_NAME)
-    if worst is not None:
-        draws.append(worst)
-    for mc, result in draws:
+    for mc, result in outcome.log_draws(outcome.worst(PRIMARY_NAME)):
         cid = result.point.corner_id
         campaign.write_log(
             corners_dir, record, cid,
