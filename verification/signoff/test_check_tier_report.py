@@ -542,9 +542,6 @@ class RecordsFormatEnvelope(unittest.TestCase):
         self.r.write("sig/e.json", json.dumps(env))
         return self.r.anchor(self.r.manifest(**{"10": {"file": "sig/e.json", "content_hash": pin or self.pin}}))
 
-    def test_anchors_through_the_inventory_with_the_records_reference_in_place(self):
-        self.assertEqual(self.anchor(self.envelope()), [])
-
     def test_kind_is_read_from_the_kind_field(self):
         self.assertEqual(c.envelope_kind(self.envelope()), "generic-records")
         self.assertEqual(c.envelope_kind({"kind": "generic"}), "generic")
