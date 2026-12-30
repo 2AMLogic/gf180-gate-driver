@@ -17,8 +17,8 @@ the same bench as the spec-rail RC record:
     over ``../body-rc.spice`` at the nominal tier -- the measurement rows,
     bounds and transient command of ``../request-nominal-rc.json``, read from
     ``../../testbench/tb.json`` the same way -- built directly on the
-    Challenge supply axis, passed as ``supply_override``. The timing rows are the rail-normalised 10 / 50 / 90 %
-    crossings, so a point whose OUT never reaches a threshold reports no
+    Challenge supply axis, passed as ``supply_override``. The timing rows
+    are the rail-normalised 10 / 50 / 90 % crossings, so a point whose OUT never reaches a threshold reports no
     value; the three 200 ns probes (lockout, OUT, VDD_DRV) and ``vout_max_v``
     return a value at every point and say why.
 
