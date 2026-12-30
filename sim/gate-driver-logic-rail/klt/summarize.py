@@ -25,12 +25,6 @@ DRIFT = (("zero", "at zero"), ("hold_100us", "+0.1 ms"), ("hold_1ms", "+1 ms"),
          ("hold_10ms", "+10 ms"), ("hold_100ms", "+100 ms"))
 
 
-def fmt(v, digits=3):
-    if v is None:
-        return "n/a"
-    return f"{v:.{digits}g}"
-
-
 def volts(v):
     return f"{v:.4f}" if abs(v) >= 1e-3 else f"{v * 1e6:.1f} µV"
 
@@ -87,7 +81,7 @@ def summary_row(s, report, case):
         dur = "0"
     return (f"| `{case}` | {report['corner_count']} | {report['passed']}/{report['failed']}/"
             f"{report['errored']}/{report['inconclusive']} | {len(s['durations'])} | "
-            f"{peak:.6f} | `{corner['corner_id']}` | {fmt(rows['out_peak_at_s']['value'] * 1e3, 4)} | "
+            f"{peak:.6f} | `{corner['corner_id']}` | {rows['out_peak_at_s']['value'] * 1e3:.4g} | "
             f"{dur} | {s['open_ends']} | `{remote.get('job_id', '?')}` |")
 
 
@@ -144,7 +138,7 @@ def points_table(request, points):
                  for name, _ in columns]
         lines.append(f"| `{corner['corner_id']}` | {corner['status']} | {rows['out_peak_v']['value']:.4f} | "
                      f"{rows['out_peak_at_s']['value'] * 1e3:.4f} | "
-                     f"{fmt(duration * 1e3, 4)} | "
+                     f"{duration * 1e3:.4g} | "
                      f"{'yes' if open_ended else 'no'} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
@@ -197,8 +191,8 @@ def main():
                   f"{remote.get('worker_max_workers')} workers; report `{report['status']}`; {counts}; "
                   f"diagnostics {diag['by_code'] or 'none'}")
             peak, corner, rows, duration, open_ended = s["worst"]
-            print(f"- Worst peak {peak:.6f} V at `{corner['corner_id']}`, {fmt(rows['out_peak_at_s']['value'] * 1e3, 4)} ms; "
-                  f"excursion {fmt(duration * 1e3, 4)} ms{' (open-ended)' if open_ended else ''}")
+            print(f"- Worst peak {peak:.6f} V at `{corner['corner_id']}`, {rows['out_peak_at_s']['value'] * 1e3:.4g} ms; "
+                  f"excursion {duration * 1e3:.4g} ms{' (open-ended)' if open_ended else ''}")
             if s["missing"]:
                 print(f"- MISSING: {s['missing']}")
             if s["clamped"]:
