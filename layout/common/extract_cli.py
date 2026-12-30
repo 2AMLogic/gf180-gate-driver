@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import cli_args
+
 
 def build_parser(
     description: str | None, *, reference: Path | None = None
@@ -21,5 +23,5 @@ def build_parser(
             default=reference,
             help="reference netlist (regenerated before the run)",
         )
-    parser.add_argument("--klt", help="path to the klt binary (default: 'klt' on PATH)")
+    cli_args.add_klt(parser)
     return parser
