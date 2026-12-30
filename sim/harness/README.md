@@ -470,7 +470,8 @@ campaign.write_log(
   a `--smoke` subset selects from the full grid rather than renumbering it.
 - `PointOutcome` carries one point's baseline/controls/draws and the
   accessors a record's tables need (`ok`, `values`, `control_value`, `worst`,
-  `controls_agree`, `control_matches_baseline`). Subclass it for the
+  `controls_agree`, `control_matches_baseline`, and `log_draws`, the sample
+  pairs whose raw logs are kept). Subclass it for the
   claim-specific reductions; pass the subclass as `outcome_cls` (the default
   is `campaign.PointOutcome` itself).
 - `write_sample_csv` / `write_log` / `baseline_log_header` / `log_header`

@@ -136,6 +136,16 @@ class PointOutcome:
             return None
         return max(candidates, key=lambda pair: pair[1].measurements[name])
 
+    def log_draws(self, worst):
+        """The sample pairs whose raw logs are kept: seed-A control, then `worst`.
+
+        Seed-B is byte-identical to seed-A (the CSV carries both). `worst` is
+        the campaign's own pick, or `None` for no such draw.
+        """
+        yield from self.controls[:1]
+        if worst is not None:
+            yield worst
+
 
 def _point_seed_plan(
     base_seed: int, index: int, n_samples: int, control_seed_offset: int
@@ -486,10 +496,7 @@ def write_outcome_logs(
         ),
         outcome.baseline.output,
     )
-    draws = list(outcome.controls[:1])
-    if worst is not None:
-        draws.append(worst)
-    for mc, result in draws:
+    for mc, result in outcome.log_draws(worst):
         write_log(
             corners_dir,
             record,
