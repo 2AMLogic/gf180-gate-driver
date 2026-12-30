@@ -241,23 +241,6 @@ def reference_flat(corner_id: str) -> dict[str, float]:
 # --------------------------------------------------------------------------
 
 
-class PointOutcome(campaign.PointOutcome):
-    """This campaign's `PointOutcome`: the shared accessors
-    (`controls_agree`, `control_matches_baseline`, `control_value`,
-    `values`, `worst`) plus a comparison against `REFERENCE_RECORD`'s own
-    committed numbers."""
-
-    def reference_delta(self, name: str) -> float | None:
-        """Control minus the committed corner-matrix record's own number.
-
-        `None` when there is no reference log for this point (e.g. a
-        `--smoke` run at a corner the reference never visited).
-        """
-        return script_helpers.delta_vs_reference(
-            self.control_value(name), reference_flat(self.corner_id).get(name)
-        )
-
-
 # --------------------------------------------------------------------------
 # Evidence artefacts
 #
@@ -285,7 +268,9 @@ def _header(record: str, stamp, pdk, ngspice, corner_id: str, extra: str) -> str
     )
 
 
-def write_logs(corners_dir: Path, record: str, stamp, pdk, ngspice, outcome: PointOutcome) -> None:
+def write_logs(
+    corners_dir: Path, record: str, stamp, pdk, ngspice, outcome: campaign.PointOutcome
+) -> None:
     campaign.write_log(
         corners_dir, record, outcome.corner_id,
         _header(
@@ -322,7 +307,7 @@ def write_logs(corners_dir: Path, record: str, stamp, pdk, ngspice, outcome: Poi
 
 
 def _context_window_rows(
-    outcomes: list[PointOutcome], device_key: str, add, skip_vgs: float | None = None
+    outcomes: list[campaign.PointOutcome], device_key: str, add, skip_vgs: float | None = None
 ) -> None:
     """Rows of a context `Ron·W` table for one device, worst case per Vgs.
 
@@ -356,7 +341,9 @@ def _context_window_rows(
             )
 
 
-def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome], n_samples, wall, args):
+def build_record_body(
+    record, stamp, pdk, ngspice, outcomes: list[campaign.PointOutcome], n_samples, wall, args
+):
     lines: list[str] = []
     add = lines.append
     anomalies: list[str] = []
@@ -440,7 +427,11 @@ def build_record_body(record, stamp, pdk, ngspice, outcomes: list[PointOutcome],
     # private copy of the loop.
     rows, control_ok, worst_ref_delta, ref_compared = campaign.control_table_rows(
         outcomes,
-        lambda o: (None, o.control_value(primary_name), o.reference_delta(primary_name)),
+        lambda o: (
+            None,
+            o.control_value(primary_name),
+            reference_flat(o.corner_id).get(primary_name),
+        ),
         value_fmt=lambda value: fixed(value, 6),
         delta_fmt="+.3f",
     )
@@ -782,7 +773,7 @@ def main(argv=None) -> int:
             print(f"[{done:>5}/{total}]")
 
     wall_start = time.monotonic()
-    outcomes: list[PointOutcome] = []
+    outcomes: list[campaign.PointOutcome] = []
     for index, corner, temp in points:
         point = DevicePoint(corner=corner, temp_c=temp)
         outcomes.append(
@@ -790,7 +781,6 @@ def main(argv=None) -> int:
                 point, index, n_samples, args.jobs, progress,
                 _make_run_sample(pdk, point),
                 base_seed=BASE_SEED,
-                outcome_cls=PointOutcome,
             )
         )
     wall = time.monotonic() - wall_start

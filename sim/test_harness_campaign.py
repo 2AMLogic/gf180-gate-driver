@@ -703,7 +703,7 @@ class EvidenceWriterTests(unittest.TestCase):
             [leg(1, 101, 2.1), leg(2, 102, 2.3), leg(3, 103, 2.2)]
             if converged else [leg(1, 101, None), leg(2, 102, None)]
         )
-        return module.PointOutcome(
+        return campaign.PointOutcome(
             point, baseline, [leg(CONTROL_SAMPLE, 11, 2.0), leg(CONTROL_SAMPLE, 12, 2.0)], draws
         )
 
@@ -1210,7 +1210,7 @@ class RonwNoConvergedDrawTests(unittest.TestCase):
         # defaulted to 0.0, so the record claimed a measured zero spread.
         module = fixture.load_ronw()
         outcomes = [
-            module.PointOutcome(o.point, o.baseline, o.controls, o.samples[:1])
+            campaign.PointOutcome(o.point, o.baseline, o.controls, o.samples[:1])
             for o in fixture.build_ronw_outcomes(module, "clean")
         ]
         body, verdict, _ = module.build_record_body(
@@ -1681,7 +1681,7 @@ class RecordSectionHelperTests(unittest.TestCase):
         good = _outcome([5.1])
         bad = _outcome([5.1], baseline=5.5)
         rows, ok, worst, compared = campaign.control_table_rows(
-            [good, bad], lambda o: (None, o.control_value("vout"), 2e-6)
+            [good, bad], lambda o: (None, o.control_value("vout"), o.control_value("vout") - 2e-6)
         )
         self.assertFalse(ok)
         self.assertAlmostEqual(worst, 2e-6)
@@ -1706,9 +1706,10 @@ class RecordSectionHelperTests(unittest.TestCase):
 
     def test_control_table_rows_counts_a_partial_reference_comparison(self):
         outcomes = [_outcome([5.1]), _outcome([5.2]), _outcome([5.3])]
-        deltas = iter([3e-6, None, -1e-6])
+        # `_outcome`'s control is 5.0 at every point.
+        references = iter([5.0 - 3e-6, None, 5.0 + 1e-6])
         rows, _ok, worst, compared = campaign.control_table_rows(
-            outcomes, lambda o: (None, o.control_value("vout"), next(deltas))
+            outcomes, lambda o: (None, o.control_value("vout"), next(references))
         )
         self.assertAlmostEqual(worst, 3e-6)
         self.assertEqual(compared, 2)
@@ -1716,10 +1717,18 @@ class RecordSectionHelperTests(unittest.TestCase):
         self.assertIn("| n/a |", rows[1])
         self.assertIn("| -1.00 |", rows[2])
 
+    def test_control_table_rows_does_not_compare_a_missing_control_value(self):
+        rows, _ok, worst, compared = campaign.control_table_rows(
+            [_outcome([5.1])], lambda o: (None, o.control_value("absent"), 5.0)
+        )
+        self.assertIsNone(worst)
+        self.assertEqual(compared, 0)
+        self.assertIn("| n/a |", rows[0])
+
     def test_control_table_rows_honours_a_campaign_specific_format(self):
         rows, _ok, _worst, _compared = campaign.control_table_rows(
             [_outcome([5.1], control=0.123456789)],
-            lambda o: (None, o.control_value("vout"), 1.2345e-6),
+            lambda o: (None, o.control_value("vout"), 0.123456789 - 1.2344e-6),
             value_fmt=lambda value: f"{value:.6f}",
             delta_fmt="+.3f",
         )
