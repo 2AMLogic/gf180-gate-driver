@@ -291,10 +291,12 @@ def _hold(netlist, meas):
 # The brown-out's supply re-ramp: the PWL leaves the 1.5 V hold at the onset
 # and reaches 6 V one slew later. The onset is one value for that breakpoint
 # and for the TD gate of the re-release search, which must start where the
-# re-ramp does (issue #1742).
+# re-ramp does (issue #1742). The stop is one value for the deck's final PWL
+# point, its header and the request's transient and recovery window.
 BROWNOUT_RERAMP_ONSET_US = 110
 BROWNOUT_RERAMP_SLEW_US = 20
 BROWNOUT_RERAMP_END_US = BROWNOUT_RERAMP_ONSET_US + BROWNOUT_RERAMP_SLEW_US
+BROWNOUT_TRAN_STOP_US = 180
 
 
 def brownout(to_s):
@@ -1007,15 +1009,17 @@ STARTUP_CASES = (
         StartupDeck(
             "startup grid, brown-out and re-ramp from a partially discharged rail.",
             "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6 60.000001u 1.5 "
-            f"{BROWNOUT_RERAMP_ONSET_US}u 1.5 {BROWNOUT_RERAMP_END_US}u 6 180u 6)",
+            f"{BROWNOUT_RERAMP_ONSET_US}u 1.5 {BROWNOUT_RERAMP_END_US}u 6 {BROWNOUT_TRAN_STOP_US}u 6)",
             "0 -> 6 V (20 us), hold to 60 us; 6 -> 1.5 V in 1 ns (body-response.spice's\n"
             "edge rate -- 1.5 V is below the core's regulation headroom but not 0, the\n"
             "partial-discharge state); hold 1.5 V to "
             f"{BROWNOUT_RERAMP_ONSET_US} us; re-ramp 1.5 -> 6 V over\n"
-            f"{BROWNOUT_RERAMP_SLEW_US} us; hold to 180 us. OUT must stay low through the hold and the re-ramp\n"
+            f"{BROWNOUT_RERAMP_SLEW_US} us; hold to {BROWNOUT_TRAN_STOP_US} us. OUT must stay low through the hold and the re-ramp\n"
             "release must sit at/above the falling-window floor.",
         ),
-        lambda: _brownout("body-startup-brownout.spice", "5n", "180u"),
+        lambda: _brownout(
+            "body-startup-brownout.spice", "5n", f"{BROWNOUT_TRAN_STOP_US}u"
+        ),
     ),
     # Dead-initialised core, 0024's adverse initial condition.
     StartupCase(
