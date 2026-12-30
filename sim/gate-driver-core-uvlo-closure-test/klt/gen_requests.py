@@ -330,27 +330,6 @@ def _staircase_request(netlist: str, corners: dict) -> dict:
     return envelope(netlist, corners, analysis, measurements)
 
 
-def staircase() -> dict:
-    return _staircase_request(
-        STAIRCASE, _corners({"v_logic": list(LOGIC_RAILS_V)})
-    )
-
-
-def staircase_control() -> dict:
-    return _staircase_request(
-        STAIRCASE_CONTROL, _corners({"v_logic": list(LOGIC_RAILS_V)})
-    )
-
-
-def demo(stem: str, netlist: str) -> dict:
-    """The staircase over `netlist` at one of the demonstration record's corners."""
-    _, process, temperature = next(point for point in DEMO if point[0] == stem)
-    return _staircase_request(
-        netlist,
-        _corners({"v_logic": [round(_VLOGIC.nominal_v, 6)]}, [process], [temperature]),
-    )
-
-
 def _trip_measurements(
     *,
     lockout_start: dict[str, float],
@@ -421,30 +400,29 @@ def trip_rising() -> dict:
     )
 
 
-FILES = {
-    "request-closure-staircase.json": staircase,
-    "request-closure-staircase-control.json": staircase_control,
-    "request-closure-trip-falling.json": trip_falling,
-    "request-closure-trip-rising.json": trip_rising,
-    **{
-        f"request-closure-{stem}-dut.json": (lambda stem=stem: demo(stem, STAIRCASE))
-        for stem, _, _ in DEMO
-    },
-    **{
-        f"request-closure-{stem}-control.json": (
-            lambda stem=stem: demo(stem, STAIRCASE_CONTROL)
-        )
-        for stem, _, _ in DEMO
-    },
-}
-DECKS = {STAIRCASE: lambda: staircase_deck(), STAIRCASE_CONTROL: lambda: staircase_deck(True)}
-
-
 def main() -> None:
-    for name, render in DECKS.items():
-        (HERE / name).write_text(render())
-    for name, build in FILES.items():
-        write_request(HERE / name, build())
+    (HERE / STAIRCASE).write_text(staircase_deck())
+    (HERE / STAIRCASE_CONTROL).write_text(staircase_deck(control=True))
+
+    full_grid = _corners({"v_logic": list(LOGIC_RAILS_V)})
+    for name, netlist in (
+        ("request-closure-staircase.json", STAIRCASE),
+        ("request-closure-staircase-control.json", STAIRCASE_CONTROL),
+    ):
+        write_request(HERE / name, _staircase_request(netlist, full_grid))
+    write_request(HERE / "request-closure-trip-falling.json", trip_falling())
+    write_request(HERE / "request-closure-trip-rising.json", trip_rising())
+
+    # The staircase at each of the demonstration record's corners.
+    for leg, netlist in (("dut", STAIRCASE), ("control", STAIRCASE_CONTROL)):
+        for stem, process, temperature in DEMO:
+            corners = _corners(
+                {"v_logic": [round(_VLOGIC.nominal_v, 6)]}, [process], [temperature]
+            )
+            write_request(
+                HERE / f"request-closure-{stem}-{leg}.json",
+                _staircase_request(netlist, corners),
+            )
 
 
 if __name__ == "__main__":
