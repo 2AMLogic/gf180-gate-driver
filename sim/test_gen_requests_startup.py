@@ -74,6 +74,16 @@ from gen_requests_testlib import (  # noqa: E402
 )
 
 
+def _replace_once(
+    case: unittest.TestCase, script: pathlib.Path, old: str, new: str
+) -> None:
+    """Replace ``old`` in ``script``, which must hold it exactly once; any
+    other count fails ``case`` before the file is written."""
+    source = script.read_text()
+    case.assertEqual(source.count(old), 1)
+    script.write_text(source.replace(old, new))
+
+
 class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     """The study's variant trip and response bodies come from the #457 pair.
 
@@ -291,10 +301,9 @@ class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
         three decks move in that card alone, and every other body, request
         and campaign spec keeps its committed bytes."""
         def lengthen_edge(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            source = script.read_text()
-            self.assertEqual(source.count(self.COMMITTED_EDGE), 1)
-            script.write_text(source.replace(self.COMMITTED_EDGE, self.PATCHED_EDGE))
+            _replace_once(
+                self, tmp / self.GENERATOR, self.COMMITTED_EDGE, self.PATCHED_EDGE
+            )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, lengthen_edge)
         documents = _compare_regenerated(
@@ -728,12 +737,11 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
                 # declarations render their cards on import, before anything
                 # spliced above the entry point would run.
                 def edit(tmp: pathlib.Path) -> None:
-                    script = tmp / self.GENERATOR
-                    source = script.read_text()
-                    committed = f"\n{constant} = {round(volts - 0.1, 1)!r}\n"
-                    self.assertEqual(source.count(committed), 1)
-                    script.write_text(
-                        source.replace(committed, f"\n{constant} = {volts!r}\n")
+                    _replace_once(
+                        self,
+                        tmp / self.GENERATOR,
+                        f"\n{constant} = {round(volts - 0.1, 1)!r}\n",
+                        f"\n{constant} = {volts!r}\n",
                     )
 
                 tmp = _run_in_sandbox(self, self.GENERATOR, edit)
@@ -1213,10 +1221,7 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
         deck's supply card and its header move together; the rest of each
         request and deck, and the remaining requests, keep their content."""
         def shorten_stop(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            source = script.read_text()
-            self.assertEqual(source.count(self.COMMITTED), 1)
-            script.write_text(source.replace(self.COMMITTED, self.PATCHED))
+            _replace_once(self, tmp / self.GENERATOR, self.COMMITTED, self.PATCHED)
 
         tmp, documents = self._regenerate_brownout(shorten_stop)
         # All four brown-out pairs: the committed one and its three twins.
@@ -1289,10 +1294,7 @@ class StartupBrownoutReRampOnsetHasOneDefinition(StartupBrownoutSandbox):
         re-ramp becomes 112..132 us and ``TD`` follows; nothing else in the
         request or the deck's cards moves."""
         def delay_reramp(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            source = script.read_text()
-            self.assertEqual(source.count(self.COMMITTED), 1)
-            script.write_text(source.replace(self.COMMITTED, self.PATCHED))
+            _replace_once(self, tmp / self.GENERATOR, self.COMMITTED, self.PATCHED)
 
         tmp, documents = self._regenerate_brownout(delay_reramp)
         # All four brown-out pairs: the committed one and its three twins.
@@ -1551,11 +1553,8 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
         committed = f'{self.STOP} = "220u"\n'
 
         def lengthen_stop(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            source = script.read_text()
-            self.assertEqual(source.count(committed), 1)
-            script.write_text(
-                source.replace(committed, f'{self.STOP} = "240u"\n')
+            _replace_once(
+                self, tmp / self.GENERATOR, committed, f'{self.STOP} = "240u"\n'
             )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, lengthen_stop)
