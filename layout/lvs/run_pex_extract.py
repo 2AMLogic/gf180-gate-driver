@@ -144,7 +144,7 @@ def main() -> int:
     json_path.write_text(proc.stdout)
     manifest = signoff_store.store_or_exit(
         stage, repo_root=REPO_ROOT, bench=bench, rid=record_id,
-        name_prefix=str(reports_dir.relative_to(REPO_ROOT)),
+        reports_dir=reports_dir,
     )
 
     print(f"record id : {record_id}")

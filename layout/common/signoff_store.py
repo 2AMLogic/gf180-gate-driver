@@ -89,13 +89,13 @@ def new_record_id(repo_root: Path, bench: str, reports_dir: Path,
 
 
 def store(stage: Path, *, repo_root: Path, bench: str, rid: str,
-          name_prefix: str, put=None) -> Path:
+          reports_dir: Path, put=None) -> Path:
     """Put every staged file and install the run's manifest; return its path.
 
-    ``name_prefix`` is the logical directory the bytes would have had in git
-    (``layout/lvs/reports/<block>``); each manifest ``name`` is that prefix plus
-    the staged relative path. Raises :class:`StoreError` on any failure, with
-    nothing installed.
+    ``reports_dir`` is the logical destination of the staged files. Each
+    manifest ``name`` joins its path relative to ``repo_root`` (e.g.
+    ``layout/lvs/reports/<block>``) with the file's path relative to ``stage``.
+    Raises :class:`StoreError` on storage failure, with nothing installed.
 
     The refuse-if-exists / put / install-manifest core is
     :func:`evidence_store.store_manifest_only` -- the same code ``store_files``
@@ -103,18 +103,18 @@ def store(stage: Path, *, repo_root: Path, bench: str, rid: str,
     drift from it. There is no ``also_refuse``: a signoff run commits only the
     manifest, so the manifest is the only path to guard.
     """
-    files = es.stage_files(stage, name_prefix)
+    files = es.stage_files(stage, str(reports_dir.relative_to(repo_root)))
     mpath, _manifest, _empty = es.store_manifest_only(
         files, repo_root=repo_root, bench=bench, rid=rid, put=put)
     return mpath
 
 
 def store_or_exit(stage: Path, *, repo_root: Path, bench: str, rid: str,
-                  name_prefix: str, put=None) -> Path:
+                  reports_dir: Path, put=None) -> Path:
     """:func:`store`, but a failure reports and exits ``EXIT_NOT_STORED``."""
     try:
         return store(stage, repo_root=repo_root, bench=bench, rid=rid,
-                     name_prefix=name_prefix, put=put)
+                     reports_dir=reports_dir, put=put)
     except StoreError as exc:
         print(es.not_stored_message(exc, stage, subject="SIGNOFF OUTPUT"), file=sys.stderr)
         raise SystemExit(EXIT_NOT_STORED) from None
@@ -140,7 +140,7 @@ def store_report(report, *, stage: Path, repo_root: Path, bench: str, rid: str,
         json_path.write_text(report.json)
     manifest = store_or_exit(
         stage, repo_root=repo_root, bench=bench, rid=rid,
-        name_prefix=str(reports_dir.relative_to(repo_root)), put=put,
+        reports_dir=reports_dir, put=put,
     )
     if not store_envelope:
         reports_dir.mkdir(parents=True, exist_ok=True)
