@@ -397,15 +397,14 @@ def hold_request(body, arm, logic, drive):
     """The issue #1208 three-step corner over the 15 process x temperature points."""
     uvlo_ok = expr("uvlo_ok_v", "V", f"v({UVLO_OK[arm]})")
     return _split(
-        steps_envelope(
+        lockout_hold.lockout_hold_request(
             body,
             {
                 "process": process_entries(PROCESSES),
                 "temperature_c": list(TEMPS),
                 "supply_v": paired_supply_v([(logic, drive)]),
             },
-            lockout_hold.lockout_hold_steps([uvlo_ok]),
-            lockout_hold.hold_current_comparisons(),
+            op_rows=[uvlo_ok],
         )
     )
 

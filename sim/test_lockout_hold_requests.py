@@ -32,7 +32,7 @@ from harness.schematic_deck import cards, include_target  # noqa: E402
 
 
 def load_generator():
-    """The generator as a module, for the test that patches its window groups."""
+    """Load the generator so the derived operands can be tested after a rename."""
     spec = importlib.util.spec_from_file_location(
         "lockout_hold_requests_for_test", SIM / SCRIPT
     )
@@ -148,8 +148,13 @@ class LockoutHoldRequests(unittest.TestCase):
             last_low_end = max(end for state, _start, end in windows if state == "l")
             self.assertEqual(last_low_end, stop, name)
 
-    def test_a_split_terminal_window_moves_each_derived_operand(self) -> None:
+    def test_derived_operands_follow_the_last_window_and_operating_point(self) -> None:
         mod = load_generator()
+        operating_point = mod.operating_point
+
+        def renamed_op(name, level):
+            return operating_point(f"dc_{name}", level)
+
         split = {
             "HIGH_WINDOWS": mod.HIGH_WINDOWS[:-1]
             + (("h5", 4000, 4500), ("h6", 4500, 5000)),
@@ -157,7 +162,7 @@ class LockoutHoldRequests(unittest.TestCase):
             + (("l2", 5600, 5800), ("l3", 5800, 6000)),
         }
         out = (pathlib.Path(self._tmp.name) / "split").resolve()
-        with mock.patch.multiple(mod, **split):
+        with mock.patch.multiple(mod, operating_point=renamed_op, **split):
             mod.generate(out)
         for name, request in self.requests.items():
             with self.subTest(request=name):
@@ -172,8 +177,8 @@ class LockoutHoldRequests(unittest.TestCase):
                 self.assertEqual(
                     derived_exprs(after),
                     [
-                        "hold.idrv_h6_a - op_high.idrv_a",
-                        "hold.idrv_l3_a - op_low.idrv_a",
+                        "hold.idrv_h6_a - dc_op_high.idrv_a",
+                        "hold.idrv_l3_a - dc_op_low.idrv_a",
                     ],
                 )
                 _, _, hold = after["analysis_steps"]

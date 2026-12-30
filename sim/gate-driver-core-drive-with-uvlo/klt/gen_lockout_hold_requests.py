@@ -105,11 +105,6 @@ def window_name(stem, window, suffix):
     return f"{stem}_{window}_{suffix}"
 
 
-def last_window_idrv(windows):
-    """``hold.<idrv over the group's last window>``, as a derived row reads it."""
-    return f"hold.{window_name('idrv', windows[-1][0], 'a')}"
-
-
 def hold_body(out, source, *, dut=HERE / DUT_INCLUDE):
     """Render the hold body from schematic text, with includes relative to ``out``.
 
@@ -185,46 +180,34 @@ def hold_transient():
     }
 
 
-def lockout_hold_steps(op_rows=()):
-    """The corner's three solves in order: both operating points, then the hold.
+def lockout_hold_request(body, corners, op_rows=()):
+    """Compare each state's last hold window with its operating point."""
+    hold = hold_transient()
 
-    ``op_rows`` are extra readings appended to each operating point, which
-    gets its own copy of every row.
-    """
-    steps = []
-    for name, hold in (("op_low", 0), ("op_high", 1)):
-        step = operating_point(name, hold)
-        step["measurements"] += [dict(row) for row in op_rows]
-        steps.append(step)
-    steps.append(hold_transient())
-    return steps
-
-
-def hold_current_comparisons():
-    return [
-        expr(
-            "idrv_high_hold_minus_op_a",
+    def step_and_comparison(state, level, windows):
+        step = operating_point(f"op_{state}", level)
+        step["measurements"].extend(dict(row) for row in op_rows)
+        last_current = window_name("idrv", windows[-1][0], "a")
+        comparison = expr(
+            f"idrv_{state}_hold_minus_op_a",
             "A",
-            f"{last_window_idrv(HIGH_WINDOWS)} - op_high.idrv_a",
-        ),
-        expr(
-            "idrv_low_hold_minus_op_a",
-            "A",
-            f"{last_window_idrv(LOW_WINDOWS)} - op_low.idrv_a",
-        ),
-    ]
+            f"{hold['name']}.{last_current} - {step['name']}.idrv_a",
+        )
+        return step, comparison
+
+    low, low_comparison = step_and_comparison("low", 0, LOW_WINDOWS)
+    high, high_comparison = step_and_comparison("high", 1, HIGH_WINDOWS)
+    return steps_envelope(body, corners, [low, high, hold], [high_comparison, low_comparison])
 
 
 def request(process, temperature, rail_pairs):
-    req = steps_envelope(
+    req = lockout_hold_request(
         BODY,
         {
             "process": process_entries([process]),
             "temperature_c": [temperature],
             "supply_v": paired_supply_v(rail_pairs),
         },
-        lockout_hold_steps(),
-        hold_current_comparisons(),
     )
     # A corner takes about two minutes; the shared 3000 s allowance would put
     # the two-corner job past the fleet's whole-job ceiling.
