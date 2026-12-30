@@ -6,8 +6,9 @@ nothing is re-simulated. For each PVT point the control is the baseline row
 (plain deck, mismatch off), a draw is a mismatch row, and the proposed bound is
 `control + 5 % of the ratified 3:1 window width`.
 
-Which CSV rows are samples is **not** defined here. Draws and the control both
-come from `sim/mc_to_yield.py` (`read_draws` / `read_control`), the converter
+Which CSV files are read and which of their rows are samples is **not** defined
+here. File discovery, draws and the control come from `sim/mc_to_yield.py`
+(`sample_csvs` / `read_draws` / `read_control`), the converter
 `sim/test_mc_to_yield.py` pins and CI runs, so this campaign and the three in
 `mc_to_yield.CAMPAIGNS` share one definition. In particular a non-converged
 draw is kept as a `null` sample -- counted `errored` by `klt yield` -- instead
@@ -20,12 +21,10 @@ PVT point, with the proposed `max` limit and `target_yield`) so the sample-size
 verdict can be read with `klt yield OUT.json`.
 """
 import argparse
-import glob
 import json
 import os
 import statistics
 import sys
-from pathlib import Path
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CORNERS = os.path.join(
@@ -59,8 +58,7 @@ def build_rows(corners_dir) -> list[dict]:
     """
     allowed = allowed_excursion()
     rows = []
-    for path in sorted(glob.glob(os.path.join(corners_dir, "samples-*.csv"))):
-        path = Path(path)
+    for path in mc.sample_csvs(corners_dir):
         samples, _seeds = mc.read_draws(path, [COLUMN])
         converged = [s for s in samples if s is not None]
         if len(converged) < 2:
@@ -82,8 +80,6 @@ def build_rows(corners_dir) -> list[dict]:
                 "fails": sum(d > limit for d in converged),
             }
         )
-    if not rows:
-        raise mc.ConversionError(f"{corners_dir}: no samples-*.csv")
     return rows
 
 
