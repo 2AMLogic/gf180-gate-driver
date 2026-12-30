@@ -83,6 +83,8 @@ jobs:
     }
 
     RECORDS = None
+    INVENTORY = "attest/item10.json"
+    ENVELOPE = "attest/item10-envelope.json"
 
     @classmethod
     def setUpClass(cls):
@@ -98,7 +100,7 @@ jobs:
         (cls.root / "attest").mkdir()
         (cls.root / ".github/workflows/ci.yml").write_bytes(cls.SCRATCH_CI.encode())
         (cls.root / "README.md").write_bytes(cls.SCRATCH_README)
-        inventory = cls.root / "attest/item10.json"
+        inventory = cls.root / cls.INVENTORY
         inventory.write_text(json.dumps(cls.SCRATCH_INVENTORY, indent=2) + "\n")
         # The grader's grading basis is the git index (klayout-tools #5857):
         # an untracked candidate is dropped, so stage everything first.
@@ -106,8 +108,8 @@ jobs:
         cls._git("add", "-A")
         attest = [
             "signoff", "--attest", "10",
-            "--inventory", "attest/item10.json",
-            "-o", "attest/item10-envelope.json",
+            "--inventory", cls.INVENTORY,
+            "-o", cls.ENVELOPE,
         ]
         if cls.RECORDS:
             attest += ["--records", cls.RECORDS]
@@ -124,7 +126,7 @@ jobs:
             "kind": "analog",
             "evidence": {
                 "10": {
-                    "file": "attest/item10-envelope.json",
+                    "file": cls.ENVELOPE,
                     "content_hash": sha(inventory.read_bytes()),
                 }
             },
@@ -249,8 +251,6 @@ class KltAttestItem10Records(KltAttestItem10Inventory):
     """
 
     RECORDS = "attest/item10-envelope.records"
-    ENVELOPE = "attest/item10-envelope.json"
-    INVENTORY = "attest/item10.json"
 
     @classmethod
     def setUpClass(cls):
