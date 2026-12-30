@@ -89,9 +89,9 @@ SETTLED_PP_MAX_V = 1e-3
 # settled window and the hold sample after the latest ramp end (26 us) and
 # before the 60 us stop, which is also the transient's.
 START_WINDOW_S = (10e-6, 19e-6)
-START_SAMPLE_S = 19e-6
+START_SAMPLE_S = START_WINDOW_S[1]
 HOLD_WINDOW_S = (30e-6, 59e-6)
-HOLD_SAMPLE_S = 59e-6
+HOLD_SAMPLE_S = HOLD_WINDOW_S[1]
 STOP_S = 60e-6
 
 LOCKOUT = "v(x3.lockout)"
