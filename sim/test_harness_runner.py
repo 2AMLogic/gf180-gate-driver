@@ -76,12 +76,14 @@ reading append-only evidence that never changes.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SIM_DIR.parent
@@ -534,6 +536,28 @@ class RunSamplesTests(_RunPointStubbed):
                 kwargs,
                 {"timeout_s": 7, "log_dir": None, "mc": mc, "keep_output": True},
             )
+
+
+class RunPointFailureMessageTests(unittest.TestCase):
+    """``run_point``'s message when a measurement is missing: the first full
+    ngspice error line, else the exit code."""
+
+    def _message(self, stdout):
+        proc = subprocess.CompletedProcess([], 1, stdout=stdout, stderr="")
+        with tempfile.TemporaryDirectory() as workdir:
+            with mock.patch.object(harness_runner.subprocess, "run", return_value=proc):
+                result = harness_runner.run_point(_TB, _PDK, _POINT, Path(workdir))
+        self.assertEqual(result.status, "failed")
+        return result.message
+
+    def test_first_error_line_is_reported_whole(self):
+        output = "banner\n  Error: first problem\nFatal: second problem\n"
+        self.assertEqual(self._message(output), "Error: first problem")
+
+    def test_exit_code_is_reported_without_an_error_line(self):
+        self.assertEqual(
+            self._message("banner\n"), "ngspice exit 1, no measurements parsed"
+        )
 
 
 class ParseScalarAssignmentsTests(unittest.TestCase):
