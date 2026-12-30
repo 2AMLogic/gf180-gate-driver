@@ -15,10 +15,9 @@ import sys
 from pathlib import Path
 
 from excursions import peak_interval, validate_report
+from gen_requests import GRID, SENSITIVITY
 
 HERE = Path(__file__).resolve().parent
-GRID = ("absent", "collapse-low", "collapse-high", "late-rise", "control")
-SENSITIVITY = ("absent-fast", "absent-slow", "open")
 CASES = GRID + SENSITIVITY
 NODES = ("out", "in_drv", "nca", "ncb", "lockout")
 PRETTY = {"out": "OUT", "in_drv": "IN_DRV", "nca": "nca", "ncb": "ncb", "lockout": "lockout"}
