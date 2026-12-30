@@ -62,7 +62,13 @@ from .corners import (
     stretch_points,
     tied_supply_grid,
 )
-from .klt_request import envelope, measurement, process_entries, write_request
+from .klt_request import (
+    envelope,
+    expr_measurement,
+    measurement,
+    process_entries,
+    write_request,
+)
 from .testbench import effective_limits
 
 # The sweep grid of the unsharded drive requests (issue #731): the harness's
@@ -189,18 +195,18 @@ def drive_measurement_rows():
             "s",
             spec_row="propagation_delay",
         ),
-        {
-            "name": "ipeak_source_a",
-            "unit": "A",
-            "spec_row": "peak_source_current",
-            "expr": "vecmax(i(vimeas))",
-        },
-        {
-            "name": "ipeak_sink_a",
-            "unit": "A",
-            "spec_row": "peak_sink_current",
-            "expr": "-vecmin(i(vimeas))",
-        },
+        expr_measurement(
+            "ipeak_source_a",
+            "A",
+            "vecmax(i(vimeas))",
+            spec_row="peak_source_current",
+        ),
+        expr_measurement(
+            "ipeak_sink_a",
+            "A",
+            "-vecmin(i(vimeas))",
+            spec_row="peak_sink_current",
+        ),
     ]
 
 
