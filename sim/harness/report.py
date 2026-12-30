@@ -28,7 +28,6 @@ import datetime as _dt
 import getpass
 import operator
 import platform
-import re
 import shutil
 import socket
 import sys
@@ -36,34 +35,25 @@ from pathlib import Path
 
 from . import HARNESS_VERSION
 from .corners import DEFAULT_TEMPERATURES_C, PvtPoint, Rail, supply_points
-from .evidence_lint import _git
+from .evidence_lint import (
+    CORNERS_DIR,
+    EVIDENCE_PATH_PREFIX_RE,
+    MANIFEST_PATH_RE,
+    RECORDS_DIR,
+    SNAPSHOT_DIR,
+    _git,
+)
 from .pdk import Pdk
 from .record_id import format_record_id
 from .runner import PointResult, effective_reltol
 from .testbench import Testbench, effective_limits
 
-#: Subdirectories of ``sim/<experiment-slug>/`` defined by ``sim/README.md``.
+#: Testbench inputs under ``sim/<experiment-slug>/`` (see ``sim/README.md``).
 TESTBENCH_DIR = "testbench"
-SNAPSHOT_DIR = "netlist-snapshots"
-CORNERS_DIR = "corners"
-RECORDS_DIR = "records"
 
 #: Minimum number of distinct process corners for the matrix to count as
 #: "full" without a written justification.
 MIN_PROCESS_CORNERS = 3
-
-
-#: Paths whose git state says nothing about whether a run is reproducible:
-#: the append-only evidence tree, which runs *write into* -- each bench's
-#: ``records/``/``netlist-snapshots/``/``corners/`` output, plus each run's
-#: evidence manifest at ``manifests/artifacts/<bench>-<rid>.manifest.json``
-#: (issue #333; exactly one path component under ``manifests/artifacts/``).
-#: Everything else under ``manifests/`` -- e.g. the README, which is prose --
-#: is an input, not run output, and still counts as dirt.
-_EVIDENCE_PATH_RE = re.compile(
-    r"^sim/(?:[^/]+/(?:%s|%s|%s)/)|^manifests/artifacts/[^/]+\.manifest\.json$"
-    % (RECORDS_DIR, SNAPSHOT_DIR, CORNERS_DIR)
-)
 
 
 def working_tree_dirty(repo_root: Path) -> bool:
@@ -92,7 +82,7 @@ def working_tree_dirty(repo_root: Path) -> bool:
         if "R" in field[:2] or "C" in field[:2]:
             next(fields, None)
         path = field[3:]
-        if path and not _EVIDENCE_PATH_RE.match(path):
+        if path and not (EVIDENCE_PATH_PREFIX_RE.match(path) or MANIFEST_PATH_RE.match(path)):
             return True
     return False
 

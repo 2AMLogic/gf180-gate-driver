@@ -75,8 +75,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Layout constants -- kept in step with sim/harness/report.py, which writes
-# into these directories, and with the layout diagram in sim/README.md.
+# Evidence directories from sim/README.md, also used by the record writer.
 RECORDS_DIR = "records"
 SNAPSHOT_DIR = "netlist-snapshots"
 CORNERS_DIR = "corners"
@@ -145,11 +144,13 @@ _SUPPLY_RE = re.compile(rf"^{_RAIL_TOKEN_RE}(?:-{_RAIL_TOKEN_RE})*$")
 #: from an ideal source). The record's Corner matrix run field must say why.
 NO_SUPPLY = "nosupply"
 
-#: ``sim/<slug>/<evidence-dir>/<rest>``.
-EVIDENCE_PATH_RE = re.compile(
-    r"^sim/(?P<slug>[^/]+)/(?P<kind>%s)/(?P<rest>.+)$"
+#: The directory prefix is enough to identify run outputs for Git provenance.
+EVIDENCE_PATH_PREFIX_RE = re.compile(
+    r"^sim/(?P<slug>[^/]+)/(?P<kind>%s)/"
     % "|".join(re.escape(d) for d in (RECORDS_DIR, SNAPSHOT_DIR, CORNERS_DIR))
 )
+#: Lint also needs the path within the evidence directory.
+EVIDENCE_PATH_RE = re.compile(EVIDENCE_PATH_PREFIX_RE.pattern + r"(?P<rest>.+)$")
 
 #: ``manifests/artifacts/<name>.manifest.json`` -- one stored-evidence
 #: manifest. Anchored on the suffix, and on a single path segment, so the
