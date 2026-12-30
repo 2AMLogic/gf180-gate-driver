@@ -441,10 +441,9 @@ def build_record_body(
     # A `--smoke` run legitimately visits a corner the reference never did; a
     # full run that cannot compare every point has skipped the cross-check it
     # advertises, and must not report PASS on it (#442).
-    ref_note = campaign.reference_coverage_note(
+    ref_note, ref_anomaly = campaign.reference_coverage(
         REFERENCE_RECORD, ref_compared, len(outcomes), "--"
     )
-    ref_anomaly = campaign.reference_anomaly(REFERENCE_RECORD, ref_compared, len(outcomes))
     if ref_anomaly is not None and not args.smoke:
         anomalies.append(ref_anomaly)
     add("")

@@ -1469,7 +1469,7 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
                     self.assertTrue(row.endswith("| n/a |"), row)
 
     def test_a_partial_cross_check_does_not_read_pass(self):
-        # `reference_anomaly` fires on any uncompared point; this pins that a
+        # The coverage anomaly fires on any uncompared point; this pins that a
         # partial run keeps failing rather than being talked into a pass by the
         # new disclosure (#442's guarantee).
         self.assertTrue(self.render({self.corners[0]}).startswith("verdict=FAIL"))
@@ -1814,27 +1814,22 @@ class RecordSectionHelperTests(unittest.TestCase):
     def test_distribution_table_rows_is_exported(self):
         self.assertIn("distribution_table_rows", campaign.__all__)
 
-    def test_reference_coverage_note_is_silent_only_when_complete(self):
-        self.assertEqual(campaign.reference_coverage_note("rec", 3, 3, "--"), "")
-        none_ran = campaign.reference_coverage_note("rec", 0, 3, "--")
-        self.assertIn("was **not performed**", none_ran)
-        self.assertIn("any of the 3 PVT points", none_ran)
-        self.assertIn("not zero residuals", none_ran)
-        partial = campaign.reference_coverage_note("rec", 2, 3, "--")
-        self.assertIn("covers 2 of 3 PVT points only", partial)
-        self.assertIn("1 point had no reference log in `rec`", partial)
+    def test_reference_coverage_is_silent_only_when_complete(self):
+        self.assertEqual(campaign.reference_coverage("rec", 3, 3, "--"), ("", None))
+        self.assertEqual(campaign.reference_coverage("rec", 0, 0, "--"), ("", None))
 
-    def test_reference_anomaly_fires_on_any_uncompared_point(self):
-        self.assertIsNone(campaign.reference_anomaly("rec", 3, 3))
-        self.assertIsNone(campaign.reference_anomaly("rec", 0, 0))
-        self.assertIn(
-            "did not run at 3 of 3 PVT points",
-            campaign.reference_anomaly("rec", 0, 3),
-        )
-        self.assertIn(
-            "did not run at 1 of 3 PVT point",
-            campaign.reference_anomaly("rec", 2, 3),
-        )
+    def test_reference_coverage_discloses_a_wholly_skipped_cross_check(self):
+        note, anomaly = campaign.reference_coverage("rec", 0, 3, "--")
+        self.assertIn("was **not performed**", note)
+        self.assertIn("any of the 3 PVT points", note)
+        self.assertIn("not zero residuals", note)
+        self.assertIn("did not run at 3 of 3 PVT points", anomaly)
+
+    def test_reference_coverage_discloses_a_partial_cross_check(self):
+        note, anomaly = campaign.reference_coverage("rec", 2, 3, "--")
+        self.assertIn("covers 2 of 3 PVT points only", note)
+        self.assertIn("1 point had no reference log in `rec`", note)
+        self.assertIn("did not run at 1 of 3 PVT point", anomaly)
 
     def test_non_converged_section_lists_failed_draws(self):
         outcome = _outcome([5.1, 5.2], statuses=["ok", "failed"])

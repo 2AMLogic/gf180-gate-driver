@@ -1113,51 +1113,43 @@ def distribution_table_rows(
     return rows, worst_overall
 
 
-def reference_coverage_note(
+def reference_coverage(
     reference_record: str, compared: int, total: int, dash: str
-) -> str:
-    """Disclosure for a reference cross-check that did not cover every point.
+) -> tuple[str, str | None]:
+    """`(note, anomaly)` for a reference cross-check's coverage of the grid.
 
-    `""` when all `total` points were compared (the record's own prose already
-    states the residual). Otherwise a sentence -- leading space included, so it
-    appends to that prose -- saying how much of the cross-check did not run, so
-    no record implies a comparison it never made (#442).
+    `("", None)` when all `total` points were compared (the record's own prose
+    already states the residual). Otherwise `note` is a sentence -- leading
+    space included, so it appends to that prose -- saying how much of the
+    cross-check did not run, so no record implies a comparison it never made,
+    and `anomaly` is the diagnostic it raises: a campaign that could not compare
+    every point against its committed reference has not run the check it
+    advertises, so the record must not read PASS on it (#442).
     """
     missing = total - compared
     if total <= 0 or missing <= 0:
-        return ""
+        return "", None
     these = "point" if missing == 1 else "points"
+    anomaly = (
+        f"reference cross-check against `{reference_record}` did not run at "
+        f"{missing} of {total} PVT {these} (no committed reference log found)"
+    )
     if compared == 0:
         all_points = "point" if total == 1 else "points"
-        return (
+        note = (
             f" The cross-check against the committed corner-matrix record "
             f"`{reference_record}` was **not performed**: no reference log was "
             f"found for any of the {total} PVT {all_points}, so no residual "
             f"was measured {dash} the `n/a` entries above are skipped "
             f"comparisons, not zero residuals."
         )
-    return (
-        f" That residual covers {compared} of {total} PVT points only: "
-        f"{missing} {these} had no reference log in `{reference_record}` and "
-        f"{'was' if missing == 1 else 'were'} not cross-checked."
-    )
-
-
-def reference_anomaly(reference_record: str, compared: int, total: int) -> str | None:
-    """The anomaly a skipped reference cross-check raises, or `None`.
-
-    A campaign that could not compare every point against its committed
-    reference has not run the check it advertises, so the record must not read
-    PASS on it (#442).
-    """
-    missing = total - compared
-    if total <= 0 or missing <= 0:
-        return None
-    these = "point" if missing == 1 else "points"
-    return (
-        f"reference cross-check against `{reference_record}` did not run at "
-        f"{missing} of {total} PVT {these} (no committed reference log found)"
-    )
+    else:
+        note = (
+            f" That residual covers {compared} of {total} PVT points only: "
+            f"{missing} {these} had no reference log in `{reference_record}` and "
+            f"{'was' if missing == 1 else 'were'} not cross-checked."
+        )
+    return note, anomaly
 
 
 def non_converged_section(
@@ -1203,8 +1195,8 @@ def verdict_for(within: bool, control_ok: bool, reference_ok: bool = True) -> st
     committed-reference cross-check actually ran at every point.
 
     `reference_ok` defaults to `True` for a campaign that makes no such
-    cross-check; one that does passes the result of
-    `reference_anomaly(...) is None` so a skipped comparison cannot be read as
+    cross-check; one that does passes whether the anomaly from
+    `reference_coverage(...)` is `None`, so a skipped comparison cannot be read as
     a clean one (#442).
     """
     return "PASS" if (within and control_ok and reference_ok) else "FAIL"
@@ -1298,8 +1290,7 @@ __all__ = [
     "non_converged_section",
     "point_sigma_summary",
     "pvt_axes_lines",
-    "reference_anomaly",
-    "reference_coverage_note",
+    "reference_coverage",
     "commit_run",
     "finish_run",
     "run_budget_line",
