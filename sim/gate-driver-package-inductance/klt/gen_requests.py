@@ -154,11 +154,10 @@ def oxide_bounds():
     )
 
 
-def measurements(tier, thinox_ceiling, mim_rating):
-    """The experiment's rows at one tier's bounds, in record order; the two
-    oxide bounds are ``oxide_bounds()``'s."""
-    if tier not in ("nominal", "stretch"):
-        raise ValueError(f"Unknown drive tier: {tier}")
+def measurements(stretch, thinox_ceiling, mim_rating):
+    """The experiment's rows in record order, the thick-oxide ones at the
+    stretch or nominal tier's bounds; the two oxide bounds are
+    ``oxide_bounds()``'s."""
     rows = list(drive_measurement_rows())
 
     rows += [
@@ -171,8 +170,8 @@ def measurements(tier, thinox_ceiling, mim_rating):
         _expr("gnd_logic_bounce_max_v", "V", "vecmax(v(GND_LOGIC))"),
     ]
 
-    taper_bound = GATE_CEILING_V + (EXCEPTION2_BOUND_V if tier == "stretch" else 0)
-    indrv_bound = GATE_CEILING_V + (EXCEPTION3_BOUND_V if tier == "stretch" else 0)
+    taper_bound = GATE_CEILING_V + (EXCEPTION2_BOUND_V if stretch else 0)
+    indrv_bound = GATE_CEILING_V + (EXCEPTION3_BOUND_V if stretch else 0)
     rows.append(
         _expr("indrv_max_v", "V", "vecmax(v(IN_DRV)-v(GND_DRV))", {"max": indrv_bound})
     )
@@ -230,23 +229,24 @@ def measurements(tier, thinox_ceiling, mim_rating):
     return rows
 
 
-def request(netlist, tier, processes, supply_v, analysis, bounds):
-    """One `klt sim` request over `netlist`: the given processes and tied
-    rail points, every temperature, crossed with the four package rows.
+def request(stretch, analysis, bounds):
+    """One `klt sim` request over body.spice: every process and temperature
+    at one tier's tied rail points, crossed with the four package rows.
+    ``stretch`` selects both the rail grid and the thick-oxide bounds,
     ``analysis`` is the transient command and ``bounds`` the oxide bounds."""
     return envelope(
-        netlist,
+        "body.spice",
         {
-            "process": process_entries(processes),
+            "process": process_entries(PROCESSES),
             "temperature_c": list(TEMPS_C),
-            "supply_v": supply_v,
+            "supply_v": stretch_supply_v() if stretch else nominal_supply_v(),
             "params": {
                 "lpkg": [row[0] for row in PACKAGE_ROWS],
                 "rpkg": [row[1] for row in PACKAGE_ROWS],
             },
         },
         analysis,
-        measurements(tier, *bounds),
+        measurements(stretch, *bounds),
     )
 
 
@@ -256,12 +256,8 @@ def main():
     analysis = transient_analysis(tb)
     bounds = oxide_bounds()
 
-    nominal = request(
-        "body.spice", "nominal", PROCESSES, nominal_supply_v(), analysis, bounds
-    )
-    stretch = request(
-        "body.spice", "stretch", PROCESSES, stretch_supply_v(), analysis, bounds
-    )
+    nominal = request(False, analysis, bounds)
+    stretch = request(True, analysis, bounds)
     write_request(HERE / "request-nominal.json", nominal)
     write_request(HERE / "request-stretch.json", stretch)
     # The paired comparison: the nominal request on the other circuit.
