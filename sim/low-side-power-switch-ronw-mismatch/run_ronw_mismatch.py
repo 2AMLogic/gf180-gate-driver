@@ -284,9 +284,7 @@ def write_logs(
 # --------------------------------------------------------------------------
 
 
-def _context_window_rows(
-    outcomes: list[campaign.PointOutcome], device_key: str, add, skip_vgs: float | None = None
-) -> None:
+def _context_window_rows(outcomes: list[campaign.PointOutcome], device_key: str, add) -> None:
     """Rows of a context `Ron·W` table for one device, worst case per Vgs.
 
     Shared by the two context tables in `build_record_body` (`nfet_06v0` at
@@ -295,7 +293,7 @@ def _context_window_rows(
     `RATIFIED_WINDOW_OHMMM` / `VGS_POINTS` shape, which no sibling has.
     """
     for name, (dev, vgs) in sorted(RONW_COLUMNS.items(), key=lambda item: -item[1][1]):
-        if dev != device_key or (skip_vgs is not None and vgs == skip_vgs):
+        if dev != device_key or name == PRIMARY_NAME:
             continue
         lo_w, hi_w = RATIFIED_WINDOW_OHMMM[device_key][vgs]
         width_w = hi_w - lo_w
@@ -536,7 +534,7 @@ def build_record_body(
     add("")
     add("  | `Vgs` | ratified window (Ω·mm) | window width (Ω·mm) | worst excursion (mΩ·mm) | excursion, % of window |")
     add("  |---|---|---|---|---|")
-    _context_window_rows(outcomes, PRIMARY_DEV, add, skip_vgs=PRIMARY_VGS)
+    _context_window_rows(outcomes, PRIMARY_DEV, add)
     add("")
 
     # --- context: p06 (not the switch) ---
