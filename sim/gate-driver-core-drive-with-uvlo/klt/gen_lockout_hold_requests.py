@@ -184,6 +184,21 @@ def hold_transient():
     }
 
 
+def hold_current_comparisons():
+    return [
+        expr(
+            "idrv_high_hold_minus_op_a",
+            "A",
+            f"{last_window_idrv(HIGH_WINDOWS)} - op_high.idrv_a",
+        ),
+        expr(
+            "idrv_low_hold_minus_op_a",
+            "A",
+            f"{last_window_idrv(LOW_WINDOWS)} - op_low.idrv_a",
+        ),
+    ]
+
+
 def request(process, temperature, logic, drive):
     req = steps_envelope(
         BODY,
@@ -197,18 +212,7 @@ def request(process, temperature, logic, drive):
             operating_point("op_high", 1),
             hold_transient(),
         ],
-        [
-            expr(
-                "idrv_high_hold_minus_op_a",
-                "A",
-                f"{last_window_idrv(HIGH_WINDOWS)} - op_high.idrv_a",
-            ),
-            expr(
-                "idrv_low_hold_minus_op_a",
-                "A",
-                f"{last_window_idrv(LOW_WINDOWS)} - op_low.idrv_a",
-            ),
-        ],
+        hold_current_comparisons(),
     )
     # A corner takes about two minutes; the shared 3000 s allowance would put
     # the two-corner job past the fleet's whole-job ceiling.

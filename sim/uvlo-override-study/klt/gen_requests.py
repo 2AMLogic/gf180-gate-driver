@@ -76,9 +76,8 @@ from harness.schematic_deck import source_includes  # noqa: E402
 from harness.uvlo_limits import FALLING_TYP, RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 
-# The issue #1208 generator, loaded by location: its hold body, operating
-# point and hold transient are the lockout-hold bench this study reuses on
-# both arms. Its directory is not a package.
+# Both arms reuse the issue #1208 lockout-hold bench. Load its generator
+# by location because its directory is not a package.
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
 _spec = importlib.util.spec_from_file_location(
     "gen_lockout_hold_requests", CORE_KLT / "gen_lockout_hold_requests.py"
@@ -413,10 +412,7 @@ def hold_request(body, arm, logic, drive):
                 "supply_v": {"vsup_logic": [logic], "vsup_drv": [drive]},
             },
             steps,
-            [
-                expr("idrv_high_hold_minus_op_a", "A", "hold.idrv_h5_a - op_high.idrv_a"),
-                expr("idrv_low_hold_minus_op_a", "A", "hold.idrv_l2_a - op_low.idrv_a"),
-            ],
+            lockout_hold.hold_current_comparisons(),
         )
     )
 
