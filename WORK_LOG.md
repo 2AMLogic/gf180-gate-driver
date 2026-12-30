@@ -13,6 +13,96 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-30
 
+- **PR #1746**: Index transient measurement commands once per request builder
+- **PR #1737**: Derive UVLO mirror budget columns from the device groups
+- **PR #1741**: Reuse distribution-table sample sigmas in INB and IN_DRV reports
+- **PR #1740**: Build the timed logic-rail end heading only for the drift table
+- **PR #1743**: Drop the unused env parameter from the artifact manifest verify()
+- **PR #1744**: Derive the mirror-length headroom request from the UVLO slow trip
+- **PR #1732**: Share the Challenge 5 report limits between timing targets and table verdicts
+- **PR #1736**: Use one phantom supply entry for the ERC spec and its request record
+- **PR #1735**: Keep each input-level sample with its stimulus plateau
+- **PR #1734**: Derive UVLO start and hold samples from their window endpoints
+- **PR #1733**: Use one loader for all four mismatch test runners
+- **PR #1716**: Share CLI argument definitions for LVS and PEX extraction
+- **PR #1666**: Exercise the manifest verify CLI in broker tests
+- **PR #1727**: Inline Challenge rail selection in grid_request
+- **PR #1714**: Share sorted sample CSV discovery across the four yield campaigns
+- **PR #1717**: Keep rail-history state headings paired with their measurements
+- **PR #1712**: refactor(sim): build rail-history UVLO probes once per request
+- **PR #1715**: Reuse the shared testbench reader in oxide-safety request generation
+- **PR #1713**: refactor: share the streaming file digest loop between evidence storage and netlist checks
+- **PR #1711**: Reuse the cold-lockout measurement index in request validation
+- **PR #1710**: refactor: time rail-history requests from their decks' ramp settings (#1704)
+- **PR #1708**: refactor: inline PointOutcome.baseline_value in the RonW report and its test
+- **PR #1699**: Share the lockout-hold step sequence with the UVLO override study
+- **PR #1697**: Reuse ordered corner results across logic-rail report tables
+- **PR #1693**: Unify per-point minimum and maximum failure reporting
+- **PR #1695**: Generate input pull-down decks and requests from one case list
+- **PR #1694**: Share mos_array generation across folded power-array row modes
+- **PR #1696**: Allocate one evidence-lint Experiment per slug
+- **PR #1692**: Reuse the device corner ID formatter for assembled PVT supply fields
+- **PR #1691**: Collect validated entries directly in the artifact manifest verifier
+- **PR #1676**: Use RonW column keys for context tables and worst-draw logs
+- **PR #1682**: layout: move the SHA lookup into signoff_store, its sole caller
+- **PR #1679**: Reuse per-corner taper sigmas in the mismatch spread summary
+- **PR #1680**: Reuse the UVLO trip measurement names in the mirror budget comparison
+- **PR #1677**: Use the recorded sample point in mismatch log writers
+- **PR #1678**: Share the rail-history writer for extracted point requests
+- **PR #1675**: Share the cold lockout drive process check across generation and analysis
+- **PR #1665**: Reuse the harness supply-point calculation for the UVLO closure logic rail
+- **PR #1667**: Share path resolution for signoff inventory and records bindings
+- **PR #1664**: refactor: reuse validated timing bounds in the Challenge 5 rail summary
+- **PR #1662**: Keep one positive test for inventory anchoring with generic records
+- **PR #1661**: refactor(signoff): count row statuses directly in the item 7 projection
+- **PR #1663**: Skip unused missing-reading scans in logic-rail tables
+- **PR #1660**: Pair rail-history timing labels with their measurement keys
+- **PR #1650**: refactor(signoff): return only the error from the records-reference check
+- **Issue #1739** (closed): Index transient measurement commands once for UVLO probes and oxide-safety cards
+- **Issue #1730** (closed): Derive UVLO mirror budget columns from the device groups
+- **Issue #1718** (closed): Reuse distribution-table sample sigmas in INB and IN_DRV reports
+- **Issue #1722** (closed): Build the timed logic-rail end heading only for the drift table
+- **Issue #1731** (closed): Drop the unused env parameter from the artifact manifest verify()
+- **Issue #1738** (closed): Derive the mirror-length headroom request from the UVLO slow trip
+- **Issue #1720** (closed): Share the Challenge 5 report limits between timing targets and table verdicts
+- **Issue #1728** (closed): Use one phantom supply entry for the ERC spec and its request record
+- **Issue #1719** (closed): Keep each input-level sample with its stimulus plateau
+- **Issue #1724** (closed): Derive UVLO start and hold samples from their window endpoints
+- **Issue #1726** (closed): Use one loader for all four mismatch test runners
+- **Issue #1707** (closed): Share the five extraction arguments between the LVS and PEX parsers
+- **Issue #1658** (closed): Exercise the manifest verify CLI directly in broker tests
+- **Issue #1705** (closed): Inline challenge_supply_v at its sole grid_request call
+- **Issue #1689** (closed): Share sorted sample CSV discovery across the four yield campaigns
+- **Issue #1706** (closed): Keep lockout and OUT column headings aligned with their values
+- **Issue #1702** (closed): Build the UVLO probe rows once per rail-history request
+- **Issue #1709** (closed): Reuse the shared testbench reader in oxide-safety request generation
+- **Issue #1698** (closed): Share the streaming file digest loop between evidence storage and netlist checks
+- **Issue #1703** (closed): Reuse the cold-lockout measurement index in request validation
+- **Issue #1704** (closed): Time rail-history requests from their decks' ramp settings
+- **Issue #1700** (closed): Inline PointOutcome.baseline_value in the RonW report and its adjacency test
+- **Issue #1688** (closed): Share the lockout-hold analysis step sequence with the UVLO override study
+- **Issue #1683** (closed): Reuse ordered logic-rail corner results in the point and drift tables
+- **Issue #1685** (closed): Use one failure-record loop for per-point minimum and maximum checks
+- **Issue #1687** (closed): Generate input pull-down decks and requests from one case list
+- **Issue #1686** (closed): Use one mos_array invocation builder in the folded power-array generator
+- **Issue #1681** (closed): Allocate one evidence-lint Experiment per slug
+- **Issue #1690** (closed): Reuse the device corner ID formatter for assembled PVT supply fields
+- **Issue #1684** (closed): Collect validated entries directly in the artifact manifest verifier
+- **Issue #1673** (closed): Use RonW column keys for context tables and worst-draw logs
+- **Issue #1674** (closed): Move the layout SHA lookup into its sole caller in signoff_store
+- **Issue #1669** (closed): Reuse per-corner taper sigmas in the mismatch spread summary
+- **Issue #1668** (closed): Reuse the UVLO trip measurement names in the mirror budget comparison
+- **Issue #1672** (closed): Use the recorded sample point in mismatch log writers
+- **Issue #1671** (closed): Share the rail-history writer for extracted point requests
+- **Issue #1670** (closed): Share the cold lockout drive process check across generation and analysis
+- **Issue #1655** (closed): Reuse the harness supply-point calculation for the UVLO closure logic rail
+- **Issue #1659** (closed): Share path resolution for signoff inventory and records bindings
+- **Issue #1656** (closed): Reuse validated timing bounds in the Challenge 5 rail summary
+- **Issue #1649** (closed): Keep one positive test for inventory anchoring with generic records
+- **Issue #1654** (closed): Count row statuses directly in the item 7 projection
+- **Issue #1651** (closed): Skip unused missing-reading scans in logic-rail tables
+- **Issue #1653** (closed): Pair rail-history timing labels with their measurement keys
+- **Issue #1642** (closed): Return only the error from the records-reference check in check_tier_report.py
 - **PR #1630**: Use the CI header pathspec for tracked test discovery
 - **PR #1645**: Reuse corner measurements and ID in the Challenge 5 timing table
 - **PR #1647**: Derive UVLO response request filenames from their decks
@@ -1185,15 +1275,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 - **PR #392**: docs(decision-records): ratify 0021, Ron·W statistical row for item 6
 - **PR #404**: Bump Repo Skills 0.24.7 -> 0.25.1
-
-### 2026-10-30
-
-- **PR #401**: refactor: hoist corner/control deck staging into run_corner_deck
-- **Issue #394** (closed): Dedupe the corner/control deck-staging block across three sim scripts
-- **PR #400**: docs: disclose klt pex error status and model_mismatch in item 7 note
-- **Issue #397** (closed): Disclose pex report model_mismatch block (and top-level status=error) in signoff README Item 7
-- **PR #396**: feat: record klt pex post-layout report and cite it as T1 item 7
-- **Issue #369** (closed): T1 item 7 (Post-layout verification): klt pex report on the current gate_driver_core GDS
-- **PR #393**: feat: grade Ron*W per-PVT bound with klt yield, closing item 6 gap
-- **Issue #379** (closed): T1 item 6 (Monte Carlo): draft the Ron·W statistical-row decision for ratification and clear the ronw_nfet_06v0 gap
 
