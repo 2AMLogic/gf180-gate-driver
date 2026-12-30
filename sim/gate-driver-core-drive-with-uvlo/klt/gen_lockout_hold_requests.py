@@ -31,6 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
+from harness.klt_drive import paired_supply_v  # noqa: E402
 from harness.klt_request import (  # noqa: E402
     expr_measurement as expr,
     measurement,
@@ -80,11 +81,10 @@ LOW_WINDOWS = (
     ("l2", 5600, 6000),
 )
 
-# (request stem, process, temperature, logic rail points, drive rail points);
-# the rails are tied by index. The two locked cases and the released control.
+# Two locked cases and the released control, with rails in (logic V, drive V) pairs.
 CASES = (
-    ("ss-cold-low", "ss", -40.0, (2.97,), (4.5,)),
-    ("tt-room", "tt", 27.0, (3.3, 3.3), (2.0, 5.0)),
+    ("ss-cold-low", "ss", -40.0, ((2.97, 4.5),)),
+    ("tt-room", "tt", 27.0, ((3.3, 2.0), (3.3, 5.0))),
 )
 
 IDRV = "-i(vsup_drv)"
@@ -214,13 +214,13 @@ def hold_current_comparisons():
     ]
 
 
-def request(process, temperature, logic, drive):
+def request(process, temperature, rail_pairs):
     req = steps_envelope(
         BODY,
         {
             "process": process_entries([process]),
             "temperature_c": [temperature],
-            "supply_v": {"vsup_logic": list(logic), "vsup_drv": list(drive)},
+            "supply_v": paired_supply_v(rail_pairs),
         },
         lockout_hold_steps(),
         hold_current_comparisons(),
