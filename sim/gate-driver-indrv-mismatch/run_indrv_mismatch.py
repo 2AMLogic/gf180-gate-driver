@@ -136,6 +136,7 @@ def build_points() -> list[harness_corners.PvtPoint]:
 def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall, args):
     lines: list[str] = []
     add = lines.append
+    stats = _campaign_stats(outcomes)
 
     add(f"# Record {record}")
     add("")
@@ -173,7 +174,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "**Exception 3 does not exist at any other supply**: `spec/"
         "gate-driver.md` §5 records `IN_DRV` clearing the 6.0 V ceiling by "
         "≥ 397 mV at every nominal-tolerance point, and this record measures "
-        f"the node's local-mismatch spread at σ = {script_helpers.claim_sigma_summary(outcomes, CLAIM_MEASUREMENT)} "
+        f"the node's local-mismatch spread at σ = {stats['sigma_summary']} "
         "— two to three orders of magnitude smaller than that headroom, so "
         "mismatch cannot bring a nominal-tolerance point near the ceiling. "
         "Spending the "
@@ -357,7 +358,6 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     add("")
 
     # --- narrative (numbers computed, not asserted) ---
-    stats = _campaign_stats(outcomes)
     add(f"  ### Finding: the measured local-mismatch spread on `IN_DRV`")
     add("")
     add(
@@ -370,7 +370,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     )
     add("")
     add(
-        f"  - **Spread**: σ(`indrv_max_v`) = {script_helpers.claim_sigma_summary(outcomes, CLAIM_MEASUREMENT)} "
+        f"  - **Spread**: σ(`indrv_max_v`) = {stats['sigma_summary']} "
         f"per PVT point (largest {stats['sigma_max'] * 1e6:.0f} µV, at the hot "
         f"slow corners; smallest at `tt`/`fs`, where the node barely moves at "
         f"all). Even the largest is well under the −2.66 mV excursion the "
@@ -609,6 +609,7 @@ def _campaign_stats(outcomes) -> dict:
                     worst_taper_delta = delta
                     worst_taper_node = f"x2.{name.split('_')[0]}"
     return {
+        "sigma_summary": campaign.sigma_range_summary(sigmas),
         "sigma_max": max(sigmas) if sigmas else 0.0,
         "sigma_estimable": bool(sigmas),
         "worst_delta": worst_delta,
