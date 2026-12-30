@@ -25,7 +25,7 @@ store cannot exit 0 or print a summary. ``DeckControlDrcLegTest`` pins
 ``layout/drc/deck_negative_control.py`` after its draw. The control used to
 re-invoke the runner as a child process and scrape its summary for the report
 path (issue #1012); it now calls :func:`run_drc.run_drc` with the binary it
-drew with and grades the record that function returns -- so both tool legs
+drew with and grades the report that function returns -- so both tool legs
 run the resolved ``klt``, nothing is re-invoked, the verdict does not depend
 on the runner's wording, and a tool or storage failure cannot exit 0.
 
@@ -543,19 +543,11 @@ class DeckControlDrcLegTest(unittest.TestCase):
         self.assertEqual(r.rc, 0)
         self.assertEqual(r.out.splitlines()[-1] + "\n", OK_LINE)
 
-    def test_grades_the_returned_record_with_no_cli_output_to_parse(self):
+    def test_grades_the_returned_payload_with_no_cli_output_to_parse(self):
         module = load("layout/drc/deck_negative_control.py")
-        stage = (run_drc.REPO_ROOT / signoff_store.STAGE_ROOT
-                 / "layout-drc-deck-negative-control")
-        record = run_drc.DrcRecord(
-            RID, "deck-negative-control",
-            run_drc.REPO_ROOT / "manifests/artifacts/fake.manifest.json",
-            stage / f"{RID}.drc.json",
-            _flagged_payload(),
-        )
         # The second and third are the issue's reproduction: the same report,
         # reached through a summary line worded either way. Only the first is
-        # "no CLI output"; all three must grade off the returned record.
+        # "no CLI output"; all three must grade off the returned payload.
         for runner_output in ("", "JSON report  : /elsewhere/x.drc.json\n",
                               "report (json)  : /elsewhere/x.drc.json\n"):
             with self.subTest(runner_output=runner_output):
@@ -564,7 +556,7 @@ class DeckControlDrcLegTest(unittest.TestCase):
                 def fake_run_drc(klt, gds_path, **kwargs):
                     runs.append((klt, gds_path, kwargs))
                     print(runner_output, end="")
-                    return record
+                    return _flagged_payload()
 
                 with mock.patch.object(run_drc, "run_drc", fake_run_drc):
                     r = _cli([], payload=_flagged_payload(), control=module)
@@ -572,7 +564,7 @@ class DeckControlDrcLegTest(unittest.TestCase):
                     PINNED_KLT, module.FIXTURE_GDS,
                     {"fixture": module.FIXTURE_NAME, "store_envelope": True},
                 )])
-                self.assertEqual(r.rc, 0, "a record the runner returned must grade as-is")
+                self.assertEqual(r.rc, 0, "a payload the runner returned must grade as-is")
                 self.assertEqual(r.out, runner_output + OK_LINE)
 
     def test_unflagged_report_fails_the_exact_rule_check(self):

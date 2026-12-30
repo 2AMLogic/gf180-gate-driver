@@ -20,7 +20,7 @@ rather than reinventing it").
 The run itself is the ``run_drc`` function below -- the ``klt drc`` call, the
 storage and the summary -- so the deck negative control
 (``layout/drc/deck_negative_control.py``) runs the same deck through the same
-code with the same resolved ``klt`` and grades the record it returns, instead
+code with the same resolved ``klt`` and grades the report it returns, instead
 of re-invoking this script and reading its stdout (issue #1012).
 
 Requires ``klt`` on ``PATH`` -- see ``layout/README.md`` for the pinned
@@ -77,7 +77,6 @@ import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
-from typing import NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
@@ -99,16 +98,6 @@ CURATED = "curated"
 #: ``not_checked`` records known zero checked work.
 CURATED_OK_CODES = (0, 3)
 NATIVE_OK_CODES = (0, 3, 4)
-
-
-class DrcRecord(NamedTuple):
-    """One ``klt drc`` run whose report is stored: where it went, what it said."""
-
-    record_id: str
-    fixture: str
-    manifest: Path
-    json_path: Path
-    payload: dict
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -288,9 +277,9 @@ def run_drc(
     pdk: str | None = None,
     deck_vars: Sequence[str] = (),
     repeat: int | None = None,
-) -> DrcRecord:
+) -> dict:
     """Run ``klt drc`` with the resolved binary ``klt`` on ``gds_path``, store
-    the report, print the summary and return what was stored.
+    the report, print the summary and return the stored report's JSON payload.
 
     ``gds_path`` is an existing file under the repo root. ``fixture``,
     ``deck`` and ``store_envelope`` are the CLI's flags: the report
@@ -357,7 +346,7 @@ def run_drc(
         print(line)
     print(f"report (json)  : {json_path.relative_to(REPO_ROOT)}")
     print(f"manifest       : {manifest.relative_to(REPO_ROOT)}")
-    return DrcRecord(record_id, fixture, manifest, json_path, payload)
+    return payload
 
 
 def main() -> int:
