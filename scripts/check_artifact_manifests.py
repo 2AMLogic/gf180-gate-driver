@@ -419,14 +419,14 @@ def verify(paths: list[str], env=None) -> int:
         if problems:
             print(f"FAIL: {path}: " + "; ".join(problems), file=sys.stderr)
             return EXIT_INVALID
-        loaded.append((path, manifest))
+        loaded.append(manifest)
     failed = 0
-    for path, manifest in loaded:
+    for manifest in loaded:
         for entry in manifest["entries"]:
             r = verify_entry(broker, entry)
             print(f"{r['status']:<14} {r['sha256']}  {r.get('name') or ''}")
             failed += r["status"] != "ok"
-    total = sum(len(m["entries"]) for _, m in loaded)
+    total = sum(len(m["entries"]) for m in loaded)
     if failed:
         print(f"FAIL: {failed} of {total} stored object(s) missing or mismatched",
               file=sys.stderr)
