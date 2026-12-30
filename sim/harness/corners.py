@@ -185,7 +185,7 @@ DEFAULT_RAILS: tuple[Rail, ...] = (
 )
 
 
-def supply_points(nominal_v: float, tolerance: float = DEFAULT_SUPPLY_TOLERANCE) -> list[float]:
+def supply_points(nominal_v: float, tolerance: float) -> list[float]:
     """Nominal supply and its +/- tolerance rails, low to high, for one rail."""
     if tolerance <= 0:
         return [round(nominal_v, 6)]

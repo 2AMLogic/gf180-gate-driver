@@ -51,7 +51,7 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 
 from harness import report, testbench as tb_mod  # noqa: E402
-from harness.corners import CORNERS, PvtPoint, Rail  # noqa: E402
+from harness.corners import CORNERS, PvtPoint, Rail, supply_points  # noqa: E402
 from harness.runner import PointResult  # noqa: E402
 
 #: The rail set the tests exercise: this repo's 5 V drive rail carrying
@@ -79,6 +79,15 @@ def outside(kind: str, limit: float | None) -> float:
     if limit is None:
         return -1e9 if kind == "min" else 1e9
     return limit - 1.0 if kind == "min" else limit + 1.0
+
+
+class SupplyPointsTests(unittest.TestCase):
+    def test_zero_tolerance_yields_only_the_rounded_nominal(self) -> None:
+        self.assertEqual(supply_points(3.30000049, 0.0), [3.3])
+
+    def test_tolerance_is_required(self) -> None:
+        with self.assertRaises(TypeError):
+            supply_points(3.3)  # type: ignore[call-arg]
 
 
 class IsStretchPointTests(unittest.TestCase):
