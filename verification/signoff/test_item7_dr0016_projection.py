@@ -218,6 +218,42 @@ class RuleScope(unittest.TestCase):
         self.assertEqual((graded["schematic_status"], graded["extracted_status"], graded["status"]), ("fail",) * 3)
 
 
+class LegTable(unittest.TestCase):
+    """The table prints the leg statuses the control and the projection graded with."""
+
+    def table(self, limits, ss_values):
+        delta = []
+        for corner, values in ((SS_HOT, ss_values), (SF_HOT, (0.92, 0.92))):
+            unrecorded = row("request-stretch", "ipeak_sink_a", corner, *values)
+            delta.append(p.grade(unrecorded, limits, proposed=False))
+        totals = p.counts(delta, "status")
+        report = {
+            "delta": delta,
+            "passed": totals["pass"],
+            "failed": totals["fail"],
+            "errored": totals["error"],
+            "provenance": {"klt_version": "synthetic"},
+        }
+        lines = p.render(report, limits, p.project(report, limits), "synthetic").splitlines()
+        heading = next(line for line in lines if line.startswith("corner"))
+        legs = {line.split()[1]: line.split()[2:] for line in lines if line.startswith(SS_HOT)}
+        return heading, legs
+
+    def test_leg_above_the_maximum_fails_under_both_minimums(self):
+        limits = {("request-stretch", "ipeak_sink_a"): {"min": 1.0, "max": 1.1}}
+        heading, legs = self.table(limits, (1.2, 1.05))
+        self.assertIn(">= 1.00 A, <= 1.10 A", heading)
+        self.assertIn(">= 0.85 A, <= 1.10 A", heading)
+        self.assertEqual(legs["schematic"], ["1.2", "fail", "fail"])
+        self.assertEqual(legs["extracted"], ["1.05", "pass", "pass"])
+
+    def test_absent_leg_is_an_error_under_both_minimums(self):
+        heading, legs = self.table(LIMITS, (None, 0.8668))
+        self.assertNotIn("<=", heading)
+        self.assertEqual(legs["schematic"], ["absent", "error", "error"])
+        self.assertEqual(legs["extracted"], ["0.8668", "fail", "pass"])
+
+
 class Refusals(unittest.TestCase):
     """The projection refuses inputs it cannot vouch for instead of guessing."""
 
