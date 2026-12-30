@@ -1173,6 +1173,11 @@ def mismatch_probes(trip_deck=None):
     return probes, deck.lstrip() + "\n"
 
 
+def probe_axis(probes):
+    """Signed probe IDs: +/- each one-based probe, and the zero control."""
+    return range(-len(probes), len(probes) + 1)
+
+
 MIRROR_NODES = (sqrt(5 - sqrt(10)), sqrt(3), sqrt(5 + sqrt(10)))
 
 
@@ -1187,7 +1192,7 @@ def budget_requests(trip_deck):
     budget deck beside the prior run's requests."""
     probes, deck = mismatch_probes(trip_deck)
     grid = trip(BUDGET_BODY)
-    grid["corners"]["params"] = {"probe": list(range(-len(probes), len(probes) + 1))}
+    grid["corners"]["params"] = {"probe": list(probe_axis(probes))}
 
     # Nonlinear mirror check at the one outlier in the first-order grid.
     # 3- and 5-point Gauss-Hermite abscissas for a standard normal variable.
