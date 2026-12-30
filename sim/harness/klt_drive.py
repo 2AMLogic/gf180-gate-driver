@@ -539,20 +539,28 @@ def measurements(tb, stretch, extra_measurements=()):
     return meas
 
 
-def request(netlist, tb, stretch, extra_measurements=()):
+def request(netlist, tb, stretch, extra_measurements=(), *, supply_override=None):
     """A complete `klt sim` request over ``netlist`` at one tier's bounds.
 
     The transient command is ``tb``'s own, through :func:`transient_analysis`
     (issue #761): the manifest of the facet being written, never the
     writer's, so a post-layout request cannot run for a duration its local
     harness sweep does not.
+
+    ``supply_override``, a `corners.supply_v` object, is the supply axis to
+    use instead of the tier's default grid, which is then not computed.
+    ``stretch`` still selects the measurement bounds.
     """
+    if supply_override is not None:
+        supply = supply_override
+    else:
+        supply = stretch_supply_v() if stretch else nominal_supply_v()
     return envelope(
         netlist,
         {
             "process": process_entries(PROCESSES),
             "temperature_c": TEMPS_C,
-            "supply_v": stretch_supply_v() if stretch else nominal_supply_v(),
+            "supply_v": supply,
         },
         transient_analysis(tb),
         measurements(tb, stretch, extra_measurements),
