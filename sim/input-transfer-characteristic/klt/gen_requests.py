@@ -128,24 +128,33 @@ RAMP_PLATEAU_FRAC = 0.1
 # by the output interval (see README.md, "Step sensitivity").
 RAMP_STEP_FRAC = 1e-3
 
-# The levels stimulus: the unit levels IN is driven to, in order, each held
-# PLATEAU_S. Both 0.7 and 0.3 are approached first from 0, then from 1.
-# The full-swing plateaux give the block's own reference levels.
-LEVEL_SEQUENCE = (0.0, VIH_FRAC, 1.0, VIH_FRAC, 0.0, VIL_FRAC, 1.0, VIL_FRAC)
+# The limits a graded IN_DRV reading is held to.
+_READS_HIGH = {"min": READS_HIGH_MIN}
+_READS_LOW = {"max": READS_LOW_MAX}
+
+# The levels stimulus, one row per plateau in time order, each held PLATEAU_S:
+# (unit level IN is driven to, sample label or None, IN_DRV limit or None).
+# A labelled plateau is sampled; one with a limit is a graded level, one
+# without is a full-swing reference. The PWL, the stop time and every sample
+# time follow from this table, so an inserted or moved row carries its sample.
+# Both 0.7 and 0.3 are approached first from 0, then from 1.
+PLATEAUS = (
+    (0.0, None, None),
+    (VIH_FRAC, "hi_up", _READS_HIGH),
+    (1.0, "ref_hi", None),
+    (VIH_FRAC, "hi_dn", _READS_HIGH),
+    (0.0, "ref_lo", None),
+    (VIL_FRAC, "lo_up", _READS_LOW),
+    (1.0, None, None),
+    (VIL_FRAC, "lo_dn", _READS_LOW),
+)
+# The clamp is sampled with the low reference.
+CLAMP_SAMPLE = "ref_lo"
 PLATEAU_S = 5e-6
 LEVEL_EDGE_S = 1e-9
 LEVEL_STEP_S = 1e-9
 # Samples are taken this long before a plateau ends, clear of the next edge.
 SAMPLE_MARGIN_S = 50e-9
-# (row suffix, index into LEVEL_SEQUENCE of the plateau sampled, reads high?)
-LEVEL_CASES = (
-    ("hi_up", 1, True),
-    ("hi_dn", 3, True),
-    ("lo_up", 5, False),
-    ("lo_dn", 7, False),
-)
-REF_HI_INDEX = 2
-REF_LO_INDEX = 4
 
 
 def _fmt(value: float, unit: str) -> str:
@@ -165,8 +174,13 @@ def _t(seconds: float) -> str:
     return _fmt(seconds * 1e3, "m")
 
 
-def _sample_time(index: int) -> str:
-    return _t((index + 1) * PLATEAU_S - SAMPLE_MARGIN_S)
+def _sample_times() -> dict[str, str]:
+    """Each labelled plateau's sample time, from its position in PLATEAUS."""
+    return {
+        label: _t((index + 1) * PLATEAU_S - SAMPLE_MARGIN_S)
+        for index, (_level, label, _limits) in enumerate(PLATEAUS)
+        if label is not None
+    }
 
 
 def ramp_step(name: str, edge_s: float) -> dict:
@@ -291,52 +305,46 @@ def hysteresis_typical() -> dict:
 
 def levels_pwl() -> list[float]:
     """The levels stimulus as a flat PWL vector: (t, v) pairs, unit volts."""
-    points = [0.0, LEVEL_SEQUENCE[0]]
-    for index in range(1, len(LEVEL_SEQUENCE)):
+    drive = [level for level, _label, _limits in PLATEAUS]
+    points = [0.0, drive[0]]
+    for index in range(1, len(drive)):
         edge = index * PLATEAU_S
-        points += [
-            edge - LEVEL_EDGE_S,
-            LEVEL_SEQUENCE[index - 1],
-            edge,
-            LEVEL_SEQUENCE[index],
-        ]
-    points += [len(LEVEL_SEQUENCE) * PLATEAU_S, LEVEL_SEQUENCE[-1]]
+        points += [edge - LEVEL_EDGE_S, drive[index - 1], edge, drive[index]]
+    points += [len(drive) * PLATEAU_S, drive[-1]]
     return points
 
 
 def levels_measurements() -> list[dict]:
     """The receiver's reading at each guaranteed level, both approaches.
 
-    IN_DRV is graded at every case; OUT, the full-swing references and the
+    IN_DRV is graded at every level; OUT, the full-swing references and the
     clamp are reported beside it, sampled at the same instants.
     """
-    rows: list[dict] = []
-    for suffix, index, reads_high in LEVEL_CASES:
-        limits = {"min": READS_HIGH_MIN} if reads_high else {"max": READS_LOW_MAX}
-        rows.append(
-            measurement(
-                f"indrv_{suffix}",
-                f"FIND v(indrv_n) AT={_sample_time(index)}",
-                "V/V",
-                limits,
-            )
-        )
-    for suffix, index, _reads_high in LEVEL_CASES:
-        rows.append(
-            measurement(f"out_{suffix}", f"FIND v(out_n) AT={_sample_time(index)}", "V/V")
-        )
-    for tag, index in (("hi", REF_HI_INDEX), ("lo", REF_LO_INDEX)):
-        at = _sample_time(index)
-        rows.append(measurement(f"indrv_ref_{tag}", f"FIND v(indrv_n) AT={at}", "V/V"))
-        rows.append(measurement(f"out_ref_{tag}", f"FIND v(out_n) AT={at}", "V/V"))
-    at = _sample_time(REF_LO_INDEX)
-    rows.append(measurement("lockout", f"FIND v(x3.lockout) AT={at}", "V"))
+    at = _sample_times()
+    graded = [(label, limits) for _level, label, limits in PLATEAUS if limits]
+    references = [
+        label for _level, label, limits in PLATEAUS if label and not limits
+    ]
+    rows = [
+        measurement(f"indrv_{label}", f"FIND v(indrv_n) AT={at[label]}", "V/V", limits)
+        for label, limits in graded
+    ]
+    rows += [
+        measurement(f"out_{label}", f"FIND v(out_n) AT={at[label]}", "V/V")
+        for label, _limits in graded
+    ]
+    for label in references:
+        for node in ("indrv", "out"):
+            expr = f"FIND v({node}_n) AT={at[label]}"
+            rows.append(measurement(f"{node}_{label}", expr, "V/V"))
+    clamp = f"FIND v(x3.lockout) AT={at[CLAMP_SAMPLE]}"
+    rows.append(measurement("lockout", clamp, "V"))
     return rows
 
 
 def levels() -> dict:
     """The guaranteed-levels request: the tied nominal-rail grid, 45 corners."""
-    stop = len(LEVEL_SEQUENCE) * PLATEAU_S
+    stop = len(PLATEAUS) * PLATEAU_S
     corners = {
         "process": process_entries(),
         "temperature_c": list(DEFAULT_TEMPERATURES_C),
