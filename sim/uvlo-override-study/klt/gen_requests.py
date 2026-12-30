@@ -57,7 +57,6 @@ ngspice.
 import argparse
 import hashlib
 import importlib.util
-import os
 import sys
 from pathlib import Path
 
@@ -72,7 +71,10 @@ from harness.klt_request import (  # noqa: E402
     steps_envelope,
     write_request,
 )
-from harness.schematic_deck import source_includes  # noqa: E402
+from harness.schematic_deck import (  # noqa: E402
+    relative_include,
+    source_includes,
+)
 from harness.uvlo_limits import FALLING_TYP, RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 
@@ -250,18 +252,14 @@ def gated_dut():
 # --- circuit bodies ----------------------------------------------------------
 
 
-def _include(path, out):
-    return f'.include "{os.path.relpath(path, out)}"'
-
-
 # The ramp and response benches share one circuit; each has its own
 # description and default drive-rail PWL (klt overrides the PWL per step).
 TRANSIENT_BODY = """{note}
 {description}
 .options reltol=1e-4
 
-.include "{switch}"
-.include "{dut}"
+{switch}
+{dut}
 
 vsup_logic VDD_LOGIC 0        dc 3.3
 vgnd_logic GND_LOGIC 0        dc 0
@@ -305,8 +303,8 @@ def transient_body(out, dut, bench):
     return TRANSIENT_BODY.format(
         note=NOTE,
         description=description.format(**values),
-        switch=os.path.relpath(CORE_KLT / "design.ngspice", out),
-        dut=os.path.relpath(dut, out),
+        switch=relative_include(CORE_KLT / "design.ngspice", out),
+        dut=relative_include(dut, out),
         pwl=pwl.format(**values),
     )
 
@@ -324,7 +322,7 @@ BLEED_BODY = """{note}
 * stage, so MN6 cannot help.
 .options reltol=1e-4
 
-.include "{switch}"
+{switch}
 
 vgnd_drv   GND_DRV 0          dc 0
 vgate      lockout 0          dc 4.5
@@ -341,7 +339,7 @@ def bleed_body(out, rendered):
     at = next(i for i, line in enumerate(lines) if line.startswith("XMPD "))
     return BLEED_BODY.format(
         note=NOTE,
-        switch=os.path.relpath(CORE_KLT / "design.ngspice", out),
+        switch=relative_include(CORE_KLT / "design.ngspice", out),
         start=BLEED_FROM_V,
         card="\n".join(lines[at : at + 2]),
     )
@@ -352,12 +350,12 @@ def bodies(out, files):
     source = (CORE_KLT / "body.spice").read_text()
     drive_lines = source.split("\n")
     switch_at, dut_at = source_includes(drive_lines)
-    drive_lines[switch_at] = _include(CORE_KLT / "design.ngspice", out)
+    drive_lines[switch_at] = relative_include(CORE_KLT / "design.ngspice", out)
     names = {}
     for arm, dut in ARMS.items():
         names[arm] = {}
         # Shared across arms: reassign only drive_lines[dut_at] in this loop.
-        drive_lines[dut_at] = _include(dut, out)
+        drive_lines[dut_at] = relative_include(dut, out)
         names[arm]["drive"] = f"body-drive-{arm}.spice"
         files[names[arm]["drive"]] = "\n".join((NOTE, *drive_lines))
         names[arm]["hold"] = f"body-hold-{arm}.spice"

@@ -25,7 +25,6 @@ digits, so the window averages and the two derived rows resolve no finer.
 """
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -42,6 +41,7 @@ from harness.klt_request import (  # noqa: E402
 from harness.schematic_deck import (  # noqa: E402
     DUT_INCLUDE,
     SWITCH_INCLUDE,
+    relative_include,
     source_includes,
 )
 
@@ -129,7 +129,7 @@ def hold_body(out, source, *, dut=HERE / DUT_INCLUDE):
             )
         lines[lines.index(card)] = replacement
     for at, path in ((switch_at, HERE / SWITCH_INCLUDE), (dut_at, dut)):
-        lines[at] = f'.include "{os.path.relpath(path, out)}"'
+        lines[at] = relative_include(path, out)
     return "\n".join((NOTE, *lines))
 
 
