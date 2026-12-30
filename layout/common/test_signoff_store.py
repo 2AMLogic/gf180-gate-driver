@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "sim"))
 
 import signoff_store as ss  # noqa: E402
+from entry_point_sandbox import put_over  # noqa: E402
 from test_evidence_store import fake_klt  # noqa: E402
 
 
@@ -33,7 +34,7 @@ class SignoffStore(unittest.TestCase):
         self.mpath = self.root / f"manifests/artifacts/{self.bench}-{self.rid}.manifest.json"
 
     def put(self, **kw):
-        return lambda files, root: ss.es.put_files(files, root, run=fake_klt(self.store, **kw))
+        return put_over(fake_klt(self.store, **kw))
 
     def store_run(self, **kw):
         return ss.store(self.stage, repo_root=self.root, bench=self.bench, rid=self.rid,
