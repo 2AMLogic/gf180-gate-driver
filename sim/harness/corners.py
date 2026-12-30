@@ -224,10 +224,9 @@ def tied_supply_grid(rails: tuple[Rail, ...] | list[Rail]) -> list[dict[str, flo
             "rails must all resolve to the same number of tied supply points "
             f"to be swept together; got {[(r.name, len(p)) for r, p in zip(rails, per_rail)]}"
         )
-    n = lengths.pop()
-    return [
-        {rail.name: per_rail[i][j] for i, rail in enumerate(rails)} for j in range(n)
-    ]
+    names = [r.name for r in rails]
+    # Plain zip: lengths are checked above, and ``strict=`` needs Python 3.10.
+    return [dict(zip(names, row)) for row in zip(*per_rail)]
 
 
 def stretch_points(rails: tuple[Rail, ...] | list[Rail]) -> list[dict[str, float]]:
