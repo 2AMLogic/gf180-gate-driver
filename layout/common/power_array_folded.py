@@ -332,7 +332,6 @@ def generate(
     rows: int = 2,
     flavor: str = "nfet",
     voltage_flavor: str = "",
-    gate_contact: bool = True,
     gap_um: float = GAP_UM_DEFAULT,
     trunk_margin_um: float = TRUNK_MARGIN_UM_DEFAULT,
     pdk: str = DEFAULT_PDK,
@@ -361,12 +360,6 @@ def generate(
     every parameter used, so a caller (or :func:`check_fold_connectivity`)
     never has to re-derive them.
     """
-    if not gate_contact:
-        raise FoldError(
-            "power_array_folded always needs gate_contact=True -- see "
-            "build_tie_shapes()'s docstring for why a bare-poly gate cannot "
-            "be tied by a plain metal box"
-        )
     per_row = fold_rows(fingers, rows)
     os.makedirs(out_dir, exist_ok=True)
     s_name, d_name, g_name = net_names
@@ -605,7 +598,6 @@ def check_fold_connectivity(
     cell_name: str,
     net_names: dict,
     expected_fingers: int,
-    deck: str = "gf180mcu",
 ) -> dict:
     """Run ``klt extract`` on ``gds_path`` and rule with :func:`fold_connectivity_verdict`.
 
@@ -620,7 +612,7 @@ def check_fold_connectivity(
             "extract",
             gds_path,
             "--deck",
-            deck,
+            "gf180mcu",
             "--pdk",
             pdk,
             "--top",
