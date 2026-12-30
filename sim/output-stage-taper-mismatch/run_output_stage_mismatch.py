@@ -120,12 +120,12 @@ class PointOutcome(campaign.PointOutcome):
     worst-taper-node reductions this record's tables are built from."""
 
     def worst_values(self) -> list[tuple]:
-        """`(mc, node, value)` -- each draw's own worst taper node."""
+        """`((mc, result), node, value)` -- each draw's own worst taper node."""
         out = []
         for mc, r in self.ok:
             worst = worst_taper(r.measurements)
             if worst is not None:
-                out.append((mc, worst[0], worst[1]))
+                out.append(((mc, r), worst[0], worst[1]))
         return out
 
     def control_worst(self) -> tuple[str, float] | None:
@@ -446,8 +446,8 @@ def _worst_sample(outcome):
     triples = outcome.worst_values()
     if not triples:
         return None
-    mc, _, _ = max(triples, key=lambda t: t[2])
-    return next((m, r) for m, r in outcome.samples if m is mc)
+    sample, _, _ = max(triples, key=lambda t: t[2])
+    return sample
 
 
 def main(argv=None) -> int:
