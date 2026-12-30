@@ -249,7 +249,8 @@ def hysteresis_request(
     """
     steps = [ramp_step(name, edge) for name, edge in RAMP_EDGES]
     derived: list[dict] = []
-    for name, _edge in RAMP_EDGES:
+    for step in steps:
+        name = step["name"]
         graded = name == QUASI_STATIC_NAME
         for node in ("indrv", "out"):
             width = expr_measurement(
