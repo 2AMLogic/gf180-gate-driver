@@ -58,9 +58,23 @@ LIMITS = {
 }
 
 
+def report_of(delta):
+    """A synthetic report whose declared totals are its rows' own."""
+    totals = p.counts(delta)
+    return {
+        "delta": delta,
+        "passed": totals["pass"],
+        "failed": totals["fail"],
+        "errored": totals["error"],
+        "provenance": {"klt_version": "synthetic"},
+    }
+
+
 def projected_status(testbench, measurement, corner_id, schematic, extracted):
-    graded = p.grade(row(testbench, measurement, corner_id, schematic, extracted), LIMITS, proposed=True)
-    return graded["status"]
+    """The status `project()` gives a row first recorded at the `LIMITS` bounds."""
+    unrecorded = row(testbench, measurement, corner_id, schematic, extracted)
+    report = report_of([p.grade(unrecorded, LIMITS[(testbench, measurement)])])
+    return p.project(report, LIMITS)["rows"][0]["status"]
 
 
 class DecemberReport(unittest.TestCase):
@@ -86,7 +100,7 @@ class DecemberReport(unittest.TestCase):
             {"pass": self.report["passed"], "fail": self.report["failed"], "error": self.report["errored"]},
         )
         for recorded in self.report["delta"]:
-            regraded = p.grade(recorded, self.limits, proposed=False)
+            regraded = p.grade(recorded, self.limits[(recorded["testbench"], recorded["measurement"])])
             for key in ("status", "schematic_status", "extracted_status"):
                 self.assertEqual(regraded[key], recorded[key], (recorded["spec_row"], recorded["corner_id"], key))
 
@@ -214,7 +228,8 @@ class RuleScope(unittest.TestCase):
         self.assertEqual(projected_status("request-nominal", "ipeak_source_a", cold, 0.4994, 0.4655), "fail")
 
     def test_without_the_proposal_the_named_rows_fail_at_one_amp(self):
-        graded = p.grade(row("request-stretch", "ipeak_sink_a", SS_HOT, 0.8776, 0.8668), LIMITS, proposed=False)
+        unrecorded = row("request-stretch", "ipeak_sink_a", SS_HOT, 0.8776, 0.8668)
+        graded = p.grade(unrecorded, LIMITS[("request-stretch", "ipeak_sink_a")])
         self.assertEqual((graded["schematic_status"], graded["extracted_status"], graded["status"]), ("fail",) * 3)
 
 
@@ -225,15 +240,8 @@ class LegTable(unittest.TestCase):
         delta = []
         for corner, values in ((SS_HOT, ss_values), (SF_HOT, (0.92, 0.92))):
             unrecorded = row("request-stretch", "ipeak_sink_a", corner, *values)
-            delta.append(p.grade(unrecorded, limits, proposed=False))
-        totals = p.counts(delta)
-        report = {
-            "delta": delta,
-            "passed": totals["pass"],
-            "failed": totals["fail"],
-            "errored": totals["error"],
-            "provenance": {"klt_version": "synthetic"},
-        }
+            delta.append(p.grade(unrecorded, limits[("request-stretch", "ipeak_sink_a")]))
+        report = report_of(delta)
         lines = p.render(report, limits, p.project(report, limits), "synthetic").splitlines()
         heading = next(line for line in lines if line.startswith("corner"))
         legs = {line.split()[1]: line.split()[2:] for line in lines if line.startswith(SS_HOT)}
