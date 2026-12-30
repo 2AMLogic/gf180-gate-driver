@@ -77,6 +77,7 @@ import re
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -84,6 +85,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_gate_driver_core  # noqa: E402  (path set above)
 import check_layout_provenance  # noqa: E402  (path set above)
 from check_gate_driver_core import (  # noqa: E402  (path set above)
+    check_dnwell_partition,
     devices_verdict,
     expected_devices,
     ground_rail_isolation_verdict,
@@ -796,6 +798,71 @@ class GroundRailIsolationVerdictTest(unittest.TestCase):
         self.assertEqual(nets, sorted(set(nets)))
         for ground in ("GND_LOGIC", "GND_DRV"):
             self.assertIn(ground, nets)
+
+
+class DnwellPartitionVerdictTest(unittest.TestCase):
+    """``check_dnwell_partition`` rules on a stubbed ``klt components`` response."""
+
+    DEVICES = [
+        SimpleNamespace(model="nfet_06v0", fingers=3),
+        SimpleNamespace(model="nfet_03v3", fingers=2),
+    ]
+
+    @staticmethod
+    def _component(bbox, **counts):
+        return {
+            "bbox_um": bbox,
+            "conductors": [
+                {"name": name, "shape_count": count} for name, count in counts.items()
+            ],
+        }
+
+    def _verdict(self, *components):
+        with mock.patch.object(
+            check_gate_driver_core.klt_report,
+            "run_klt_json",
+            return_value={"components": list(components)},
+        ):
+            return check_dnwell_partition("unused.gds", self.DEVICES)
+
+    def _summary(self, verdict):
+        return (
+            verdict["dnwell_regions"],
+            verdict["gate_regions_in_dnwell"],
+            verdict["gate_regions_outside_dnwell"],
+            verdict["dnwell_bbox_um"],
+        )
+
+    def test_one_well_passes(self):
+        verdict = self._verdict(
+            self._component([0, 0, 1, 1], active=2),  # no dnwell entry
+            self._component([2, 2, 3, 3], dnwell=1, active=3),
+        )
+        self.assertTrue(verdict["passed"], verdict["failures"])
+        self.assertEqual(self._summary(verdict), (1, 3, 2, [2, 2, 3, 3]))
+
+    def test_no_well_fails(self):
+        verdict = self._verdict(self._component([0, 0, 1, 1], dnwell=0, active=2))
+        self.assertEqual(self._summary(verdict), (0, 0, 2, None))
+        self.assertEqual(
+            verdict["failures"],
+            [
+                "expected exactly one DNWELL region, found 0",
+                "0 gate region(s) inside DNWELL, expected 3 "
+                "(the fingers of 1 5V/6V device(s))",
+            ],
+        )
+
+    def test_multiple_wells_report_the_first_box(self):
+        verdict = self._verdict(
+            self._component([0, 0, 1, 1], active=2),
+            self._component([4, 4, 5, 5], dnwell=1, active=1),
+            self._component([2, 2, 3, 3], dnwell=1, active=2),
+        )
+        self.assertEqual(self._summary(verdict), (2, 3, 2, [4, 4, 5, 5]))
+        self.assertEqual(
+            verdict["failures"], ["expected exactly one DNWELL region, found 2"]
+        )
 
 
 class MimStackVerdictTest(unittest.TestCase):

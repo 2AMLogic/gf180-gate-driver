@@ -624,10 +624,6 @@ def check_dnwell_partition(gds: str, devices: list[Device]) -> dict:
             for conductor in component.get("conductors", [])
         }
 
-    components = response.get("components", [])
-    in_dnwell = [c for c in components if counts(c).get("dnwell", 0) > 0]
-    outside = [c for c in components if counts(c).get("dnwell", 0) == 0]
-
     mv_devices = [d for d in devices if d.model in MV_MODELS]
     lv_devices = [d for d in devices if d.model in LV_MODELS]
     unknown = [d.model for d in devices if d.model not in MV_MODELS | LV_MODELS]
@@ -635,14 +631,26 @@ def check_dnwell_partition(gds: str, devices: list[Device]) -> dict:
     expected_in_dnwell = sum(d.fingers for d in mv_devices)
     expected_outside = sum(d.fingers for d in lv_devices)
 
-    active_in_dnwell = sum(counts(c).get("active", 0) for c in in_dnwell)
-    active_outside = sum(counts(c).get("active", 0) for c in outside)
+    dnwell_regions = 0
+    dnwell_bbox = None
+    active_in_dnwell = 0
+    active_outside = 0
+    for component in response.get("components", []):
+        found = counts(component)
+        dnwell = found.get("dnwell", 0)
+        if dnwell > 0:
+            if dnwell_regions == 0:
+                dnwell_bbox = component["bbox_um"]
+            dnwell_regions += 1
+            active_in_dnwell += found.get("active", 0)
+        elif dnwell == 0:
+            active_outside += found.get("active", 0)
 
     failures: list[str] = []
     if unknown:
         failures.append(f"device model(s) not classified as 3.3V or 5V/6V: {sorted(set(unknown))}")
-    if len(in_dnwell) != 1:
-        failures.append(f"expected exactly one DNWELL region, found {len(in_dnwell)}")
+    if dnwell_regions != 1:
+        failures.append(f"expected exactly one DNWELL region, found {dnwell_regions}")
     if active_in_dnwell != expected_in_dnwell:
         failures.append(
             f"{active_in_dnwell} gate region(s) inside DNWELL, expected "
@@ -656,12 +664,12 @@ def check_dnwell_partition(gds: str, devices: list[Device]) -> dict:
     return {
         "name": "dnwell_partition",
         "passed": not failures,
-        "dnwell_regions": len(in_dnwell),
+        "dnwell_regions": dnwell_regions,
         "mv_devices": len(mv_devices),
         "lv_devices": len(lv_devices),
         "gate_regions_in_dnwell": active_in_dnwell,
         "gate_regions_outside_dnwell": active_outside,
-        "dnwell_bbox_um": in_dnwell[0]["bbox_um"] if in_dnwell else None,
+        "dnwell_bbox_um": dnwell_bbox,
         "failures": failures,
     }
 
