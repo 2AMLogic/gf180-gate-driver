@@ -111,6 +111,21 @@ class TestFormattingAndLogParsing(unittest.TestCase):
         header, rows = tables[0]
         self.assertEqual(script_helpers.column(header, rows, "v(b)"), [2.0, 4.0])
 
+    def test_chord_resistances_at_second_row_in_bias_order(self):
+        header = ["i(high)", "v(vfracds)", "i(low)"]
+        rows = [[0.0, 0.0, 0.0], [-0.015, 0.01, 0.0], [-0.05, 0.02, 0.01]]
+        columns = [(3.6, "i(low)"), (5.0, "i(high)")]
+        ron = script_helpers.chord_resistances(header, rows, 6.0, columns)
+        self.assertEqual(list(ron.items()), [(3.6, None), (5.0, 4.0)])
+
+    def test_chord_resistances_requires_second_row_and_named_column(self):
+        header = ["v(vfracds)", "i(d)"]
+        rows = [[0.0, 0.0], [0.01, 0.015]]
+        with self.assertRaises(IndexError):
+            script_helpers.chord_resistances(header, rows[:1], 6.0, [(75, "i(d)")])
+        with self.assertRaises(ValueError):
+            script_helpers.chord_resistances(header, rows, 6.0, [(75, "missing")])
+
 
 class TestCornerShim(unittest.TestCase):
     def test_corner_shim_sections_temp_and_extra_lines(self):
