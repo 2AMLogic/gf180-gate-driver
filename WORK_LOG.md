@@ -13,6 +13,84 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-30
 
+- **PR #1822**: Render both UVLO drive arms from one deck read
+- **PR #1816**: refactor: remove report._fmt and call sigfig directly
+- **PR #1812**: Require explicit rail tolerance in supply_points
+- **PR #1825**: refactor(sim): call peak_interval directly in logic-rail Markdown summary
+- **PR #1824**: Use one destination helper for both netlist snapshot writers
+- **PR #1821**: refactor(sim): require explicit outcome_cls in _run_point_legs
+- **PR #1813**: refactor: build both UVLO mismatch diagnostics from one trip request
+- **PR #1815**: Share current and power signal definitions in the UVLO hold bench
+- **PR #1814**: Inline the evidence lint CLI default root
+- **PR #1810**: Append Challenge 5 pin crossings directly to the check request
+- **PR #1811**: Require an explicit staging destination for simulation netlist snapshots
+- **PR #1809**: refactor(sim): generate UVLO closure staircase row pairs from shared windows
+- **PR #1798**: Remove the unread lockout flag from Challenge 5 point summaries
+- **PR #1790**: Build hysteresis expressions from the emitted ramp steps
+- **PR #1769**: Drop the duplicate direct PEX command-builder tests
+- **PR #1799**: Reuse approach keys across rail-history report tables
+- **PR #1793**: Derive UVLO stuck-rail deck timing from the shared hold stop
+- **PR #1797**: Share simulation evidence path rules with provenance
+- **PR #1796**: Pass the cold-lockout lookup its two supply rails as a pair
+- **PR #1794**: Use one name for each package-inductance lockout sample and its SPICE label
+- **PR #1795**: Share layout runner arguments for GDS checks and the klt override
+- **PR #1792**: Select the proposed item-7 floor before calling the row grader
+- **PR #1791**: Require an explicit bench in layout sandbox path helpers
+- **PR #1782**: Use standard word wrapping in extracted DUT headers
+- **PR #1780**: Reuse sandbox request pairs in the UVLO brownout and slow-trip tests
+- **PR #1779**: Check both --klt cases for all four layout runners with unittest subtests
+- **PR #1774**: Use active SPICE includes when rendering rail-history decks
+- **PR #1772**: Share near-origin chord resistance extraction between device benches
+- **PR #1771**: Call campaign.mv directly in mismatch record writers
+- **PR #1770**: Unpack the request analysis field directly in the shared klt envelope
+- **PR #1768**: Declare the shared SPICE fragment restrictions once
+- **PR #1766**: Share logic-rail excursion input lookups between CSV and Markdown
+- **PR #1754**: test(drc): keep each stubbed store report with its store arguments
+- **PR #1762**: Share MOS connection resolution between flat and folded extracted DUTs
+- **PR #1759**: refactor: pair lockout-hold rails in each stimulus case
+- **PR #1756**: Anchor the brownout crossing delay to the supply re-ramp
+- **PR #1757**: Derive schematic slow-ramp grids from the between-trips points
+- **PR #1755**: sim: derive the full corner preset from the process corner registry
+- **PR #1751**: Use the validated producer repository in artifact verification
+- **Issue #1818** (closed): Read the UVLO override study’s drive deck once for both arms
+- **Issue #1808** (closed): Remove report._fmt and call sigfig directly in the simulation CLI and Markdown renderer
+- **Issue #1801** (closed): Require explicit rail tolerance in supply_points
+- **Issue #1820** (closed): Call peak_interval directly in the logic-rail Markdown summary
+- **Issue #1819** (closed): Use one destination helper for both netlist snapshot writers
+- **Issue #1817** (closed): Require explicit outcome_cls in the private campaign leg helper
+- **Issue #1805** (closed): Build both UVLO mismatch diagnostics from one trip request
+- **Issue #1802** (closed): Share the UVLO hold bench’s current and power measurement definitions
+- **Issue #1803** (closed): Inline the evidence lint CLI’s single-use default_root helper
+- **Issue #1804** (closed): Append Challenge 5 pin crossings directly to the check request
+- **Issue #1807** (closed): Require an explicit staging destination for simulation netlist snapshots
+- **Issue #1800** (closed): Generate UVLO closure staircase measurement pairs from their shared windows
+- **Issue #1785** (closed): Remove the unread lockout flag from Challenge 5 point summaries
+- **Issue #1777** (closed): Build hysteresis expressions from the emitted ramp steps
+- **Issue #1763** (closed): Drop the duplicate direct PEX command-builder tests
+- **Issue #1788** (closed): Reuse approach keys across rail-history report tables
+- **Issue #1786** (closed): Derive UVLO stuck-rail deck timing from the shared hold stop
+- **Issue #1778** (closed): Share simulation evidence paths between provenance and append-only lint
+- **Issue #1789** (closed): Pass the cold-lockout lookup its two supply rails as a pair
+- **Issue #1783** (closed): Use one name for each package-inductance lockout sample and its SPICE label
+- **Issue #1787** (closed): Share layout runner arguments for GDS checks and the klt override
+- **Issue #1784** (closed): Select the proposed item-7 floor before calling the row grader
+- **Issue #1781** (closed): Require an explicit bench in layout sandbox path helpers
+- **Issue #1776** (closed): Use standard word wrapping in extracted DUT headers
+- **Issue #1773** (closed): Reuse sandbox request pairs in the UVLO brownout and slow-trip tests
+- **Issue #1775** (closed): Check both --klt cases for all four layout runners with unittest subtests
+- **Issue #1760** (closed): Reuse active SPICE include lookup in the UVLO rail-history generator
+- **Issue #1765** (closed): Share near-origin chord resistance extraction between the two device benches
+- **Issue #1767** (closed): Call campaign.mv directly in the three mismatch record writers
+- **Issue #1761** (closed): Unpack the request analysis field directly in the shared klt envelope
+- **Issue #1764** (closed): Declare the shared SPICE fragment restrictions once
+- **Issue #1750** (closed): Share logic-rail excursion input lookups between CSV and Markdown
+- **Issue #1749** (closed): Keep each DRC test report with its store arguments
+- **Issue #1752** (closed): Share MOS connection resolution between flat and folded extracted DUTs
+- **Issue #1748** (closed): Keep lockout-hold stimulus rails paired in the case table
+- **Issue #1742** (closed): Anchor the brownout crossing delay to the supply re-ramp
+- **Issue #1747** (closed): Derive schematic slow-ramp axes from the rail-history points between trips
+- **Issue #1745** (closed): Build the full PVT preset from the process corner registry
+- **Issue #1729** (closed): Use the validated manifest repository and compare the full broker key once
 - **PR #1746**: Index transient measurement commands once per request builder
 - **PR #1737**: Derive UVLO mirror budget columns from the device groups
 - **PR #1741**: Reuse distribution-table sample sigmas in INB and IN_DRV reports
