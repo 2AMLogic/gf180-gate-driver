@@ -12,7 +12,7 @@ value, and `build_sample_set` assembles their whole document. The fourth,
 `low-side-power-switch-ronw-mismatch`, is graded against a per-PVT
 control-relative bound (decision record 0021) and is assembled by
 `verification/signoff/derive_ronw_bound.py` -- but that script selects its rows
-through `read_draws` and `read_control` here, so "which CSV rows are samples"
+through `sample_csvs`, `read_draws` and `read_control` here, so "which CSV rows are samples"
 is defined once, in this file, for all four campaigns.
 
 Conventions (each one is a claim about the evidence, so they are explicit):
@@ -168,15 +168,20 @@ def pvt_of(path: Path) -> str:
     return stem[len("samples-"):]
 
 
+def sample_csvs(corners_dir: Path | str) -> list[Path]:
+    """Return the `samples-*.csv` files in `corners_dir`, sorted; at least one."""
+    csvs = sorted(Path(corners_dir).glob("samples-*.csv"))
+    if not csvs:
+        raise ConversionError(f"{corners_dir}: no samples-*.csv")
+    return csvs
+
+
 def build_sample_set(campaign: str, corners_dir: Path) -> dict:
     if campaign not in CAMPAIGNS:
         raise ConversionError(f"no yield mapping for {campaign!r}; known: {sorted(CAMPAIGNS)}")
     spec = CAMPAIGNS[campaign]
-    csvs = sorted(corners_dir.glob("samples-*.csv"))
-    if not csvs:
-        raise ConversionError(f"{corners_dir}: no samples-*.csv")
     measurements = []
-    for path in csvs:
+    for path in sample_csvs(corners_dir):
         pvt = pvt_of(path)
         samples, seeds = read_draws(path, spec["columns"])
         measurements.append({
