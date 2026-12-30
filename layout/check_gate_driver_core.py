@@ -680,12 +680,10 @@ def routed_nets(devices: list[Device]) -> list[str]:
 def ground_rail_isolation_verdict(response: dict, expected_nets: list[str]) -> dict:
     """Rule on a ``klt components`` response: no drawn short between two nets.
 
-    Split out from :func:`check_ground_rail_isolation` so the ruling itself is
-    pure -- it takes the response dict and returns the check record, touching
-    neither `klt`, the PDK, nor the GDS.  That is what lets
-    ``layout/test_gen_gate_driver_core.py`` exercise it (including the failing
-    cases, which cannot be produced from the committed stream by construction)
-    on this repo's PDK-free CI runner, next to the other layout unit tests.
+    The verdict compares labeled metal components with the expected net names,
+    independently of the extraction deck's substrate model. Taking both as
+    inputs lets the PDK-free layout tests exercise shorts, opens and missing
+    labels with synthetic component reports.
 
     Three rulings, in the order their failure messages read best:
 
@@ -803,15 +801,6 @@ def routed_metal_components(gds: str, top: str = TOP_CELL) -> dict:
     )
 
 
-def check_ground_rail_isolation(gds: str, devices: list[Device]) -> dict:
-    """Assert the drawn interconnect keeps every net -- both grounds especially
-    -- electrically separate, independently of `klt extract`'s substrate model.
-    """
-    return ground_rail_isolation_verdict(
-        routed_metal_components(gds), routed_nets(devices)
-    )
-
-
 def check_voltage_domain(gds: str, extract_report: dict) -> dict:
     response = klt_report.run_klt_json(["layers", gds, "--top", TOP_CELL, "--flattened"])
     by_layer = {
@@ -875,7 +864,9 @@ def run(gds: str, pdk: str, work_dir: str) -> dict:
             extraction.capacitors, extraction.mos_nets, extraction.pins, passives
         ),
         check_dnwell_partition(gds, devices),
-        check_ground_rail_isolation(gds, devices),
+        ground_rail_isolation_verdict(
+            routed_metal_components(gds), routed_nets(devices)
+        ),
         check_voltage_domain(gds, extract_report),
     ]
     return {
