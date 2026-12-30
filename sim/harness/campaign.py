@@ -48,10 +48,9 @@ import csv
 import statistics
 import time
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any, NamedTuple
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, NamedTuple
 
 from . import evidence_store
 from . import montecarlo as mc_mod
@@ -298,19 +297,12 @@ def run_device_point_campaign(
     """
 
     def _run_draws(draws, progress):
-        def _do(mc: mc_mod.MismatchSample):
+        def run_draw(mc: mc_mod.MismatchSample):
             result = run_sample(mc)
             progress(result)
-            return (mc, result)
+            return mc, result
 
-        if jobs > 1:
-            # ThreadPoolExecutor.map returns results in input order (not
-            # completion order), so the draw list stays index-aligned with its
-            # seeds regardless of how the threads actually interleave -- the same
-            # determinism guarantee run_samples gives the Testbench-based path.
-            with ThreadPoolExecutor(max_workers=jobs) as pool:
-                return list(pool.map(_do, draws))
-        return [_do(mc) for mc in draws]
+        return harness_runner.run_ordered(draws, run_draw, jobs=jobs)
 
     return _run_point_legs(
         point, run_sample, _run_draws, progress,
