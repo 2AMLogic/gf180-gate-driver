@@ -5,10 +5,8 @@ Stdlib-only, no ``klt``, no PDK: pins the two resolver contracts every
 report runner depends on (an explicit override wins even when nothing named
 ``klt`` is on ``PATH``; a missing ``klt`` prints the install hint and exits
 1 -- the prerequisite-failure exit code the runners document), and the
-argparse plumbing that feeds it in ``run_lvs.py``, ``run_pex_extract.py``
-and ``run_drc.py`` (issue #486). ``run_erc.py`` carried the flag before any
-of them was covered -- these tests pin the shared resolver entry point
-rather than extending that gap.
+argparse plumbing that feeds it in ``run_lvs.py``, ``run_pex_extract.py``,
+``run_drc.py`` (issue #486) and ``run_erc.py`` (issue #647).
 
 The runner tests use ``build_parser()`` directly (the seam the flag is
 threaded through), so they prove the flag *reaches the resolver argument*
@@ -98,46 +96,34 @@ class RequireKltTest(unittest.TestCase):
 
 
 class RunnerKltPlumbingTest(unittest.TestCase):
-    """--klt reaches require_klt's override argument in all three runners."""
+    """--klt reaches require_klt's override argument in all four runners."""
 
-    def test_run_lvs_flag_reaches_parser(self):
-        args = run_lvs.build_parser().parse_args(["x.gds", "--klt", "/x/klt"])
-        self.assertEqual(args.klt, "/x/klt")
+    RUNNERS = (run_lvs, run_pex_extract, run_drc, run_erc)
 
-    def test_run_lvs_flag_optional(self):
-        self.assertIsNone(run_lvs.build_parser().parse_args(["x.gds"]).klt)
+    def test_flag_reaches_parser(self):
+        for runner in self.RUNNERS:
+            with self.subTest(runner=runner.__name__):
+                args = runner.build_parser().parse_args(["x.gds", "--klt", "/x/klt"])
+                self.assertEqual(args.klt, "/x/klt")
 
-    def test_run_pex_extract_flag_reaches_parser(self):
-        args = run_pex_extract.build_parser().parse_args(["x.gds", "--klt", "/x/klt"])
-        self.assertEqual(args.klt, "/x/klt")
-
-    def test_run_pex_extract_flag_optional(self):
-        self.assertIsNone(run_pex_extract.build_parser().parse_args(["x.gds"]).klt)
-
-    def test_run_drc_flag_reaches_parser(self):
-        args = run_drc.build_parser().parse_args(["x.gds", "--klt", "/x/klt"])
-        self.assertEqual(args.klt, "/x/klt")
-
-    def test_run_drc_flag_optional(self):
-        self.assertIsNone(run_drc.build_parser().parse_args(["x.gds"]).klt)
-
-    def test_run_erc_flag_reaches_parser(self):
-        args = run_erc.build_parser().parse_args(["x.gds", "--klt", "/x/klt"])
-        self.assertEqual(args.klt, "/x/klt")
-
-    def test_run_erc_flag_optional(self):
-        self.assertIsNone(run_erc.build_parser().parse_args(["x.gds"]).klt)
+    def test_flag_optional(self):
+        for runner in self.RUNNERS:
+            with self.subTest(runner=runner.__name__):
+                self.assertIsNone(runner.build_parser().parse_args(["x.gds"]).klt)
 
     def test_help_text_matches_run_erc(self):
         # run_erc.py is the pre-existing holder of the help text; read it
         # from its parser so a change there moves every runner's expectation.
         reference = _klt_help(run_erc.build_parser())
-        for parser, name in (
-            (run_lvs.build_parser(), "run_lvs"),
-            (run_pex_extract.build_parser(), "run_pex_extract"),
-            (run_drc.build_parser(), "run_drc"),
-        ):
-            self.assertEqual(_klt_help(parser), reference, f"{name}'s --klt help drifted")
+        for runner in self.RUNNERS:
+            if runner is run_erc:
+                continue
+            with self.subTest(runner=runner.__name__):
+                self.assertEqual(
+                    _klt_help(runner.build_parser()),
+                    reference,
+                    f"{runner.__name__}'s --klt help drifted",
+                )
 
 
 if __name__ == "__main__":
