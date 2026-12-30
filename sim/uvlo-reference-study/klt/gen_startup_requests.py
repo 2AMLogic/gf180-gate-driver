@@ -50,9 +50,10 @@ candidates and the 1k twins are named for their decks, as the startup requests
 are; the mc0 controls keep explicit names because they share a deck. The
 1k-flavour candidate's two are the PDK-resistor candidate's requests with the
 deck swapped (candidate_1k_trip_decks()), built after theirs. The
-device-budget and mirror diagnostics (budget_requests()) and the mirror-length
-headroom request (headroom_request()) are trip() over an instrumented or
-parameterised deck with a ``corners.params`` axis. The lockout
+device-budget and mirror diagnostics (budget_requests()) are trip() over an
+instrumented deck with a ``corners.params`` axis, and the mirror-length headroom
+request is the slow PDK-resistor trip request over the parameterised deck, with
+that axis added and the regulation rails appended. The lockout
 response-time requests are harness/klt_uvlo.py's response() over a Vbe/dVbe
 candidate's copy of the sign-off response body, with candidate_response()
 appending the study's reported and state-check rows after the unchanged
@@ -1414,16 +1415,6 @@ def regulation_rails():
     ]
 
 
-def headroom_request():
-    """The mirror-length sweep's headroom request: the #1201 slow trip
-    request over the parameterised DUT's slow deck, at every length of the
-    sweep, with the regulation rails reported after the graded rows."""
-    headroom = trip(LMOS_SLOW_DECK, edge_s=SLOW_TRIP_EDGE_S)
-    headroom["corners"]["params"] = LMOS_PARAMS
-    headroom["measurements"] += regulation_rails()
-    return headroom
-
-
 def main():
     # Each startup case's request built with its deck, and the rendered
     # bodies, all rendered before the first write: a source deck without a
@@ -1478,17 +1469,23 @@ def main():
     # two requests are built.
     budget_deck, budget, mirror = budget_requests(decks[PDK_R_TRIP_DECK])
     decks[BUDGET_BODY] = budget_deck
+    slow_trip = trip(PDK_R_TRIP_SLOW_DECK, edge_s=SLOW_TRIP_EDGE_S)
     trips = {
         "request-bandgap-pdk-r-budget.json": budget,
         "request-bandgap-pdk-r-mirror.json": mirror,
         "request-trip.json": trip(),
         "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
-        _startup_request_name(PDK_R_TRIP_SLOW_DECK): trip(
-            PDK_R_TRIP_SLOW_DECK, edge_s=SLOW_TRIP_EDGE_S
-        ),
+        _startup_request_name(PDK_R_TRIP_SLOW_DECK): slow_trip,
         # The mirror-length sweep's headroom request (issue #1219): the
-        # slow trip request above over the sweep's own slow deck.
-        "request-bandgap-pdk-r-bigmirror-headroom.json": headroom_request(),
+        # slow trip request above over the sweep's own slow deck, at every
+        # length of the sweep, with the regulation rails reported after the
+        # graded rows.
+        "request-bandgap-pdk-r-bigmirror-headroom.json": {
+            **slow_trip,
+            "netlist": LMOS_SLOW_DECK,
+            "corners": {**slow_trip["corners"], "params": LMOS_PARAMS},
+            "measurements": [*slow_trip["measurements"], *regulation_rails()],
+        },
     }
     # The candidates a seeded mismatch campaign runs on (README gate 1,
     # studies 4 and 5, issue #1317): the PDK-resistor candidate, its
