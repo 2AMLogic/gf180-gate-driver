@@ -17,7 +17,7 @@ throughout; the undriven pin after its driver disconnects is #1209, not this.
 | File | What |
 |---|---|
 | `gen_requests.py` | Emits all three requests and the levels body (deterministic). The rail points come from the harness's own rails: the levels request sweeps the tied nominal-rail grid of the item-5 requests (`harness/klt_drive.nominal_supply_v`), both hysteresis requests hold the rails at nominal over the harness's process and temperature axes. The process axis and the `engine`/`models`/`batch`/`options` envelope come from [`sim/harness/klt_request.py`](../../harness/klt_request.py) (issue #441). |
-| `body-hysteresis.spice`, `body-levels.spice`, `design.ngspice` | Circuit bodies (both `.include` `design/netlist/gate_driver_core.spice`) and the PDK `design.ngspice` they need. `body-levels.spice` is rendered by the generator from the plateau table its request's `FIND ... AT=` sample times come from; `body-hysteresis.spice` is static because its waveform is the request's own. |
+| `body-hysteresis.spice`, `body-levels.spice`, `design.ngspice` | Edit the shared circuit cards in `body-hysteresis.spice`. Both bodies include `design.ngspice` and `design/netlist/gate_driver_core.spice`. The hysteresis request retargets the placeholder waveform at each ramp rate. The generator replaces it in `body-levels.spice` using the plateau table that also sets the request's `FIND ... AT=` sample times. |
 | `request-hysteresis.json` | 15 process x temperature points at 3.30 / 5.00 V; three `analysis_steps`, one per ramp rate. Graded: the 1 ms widths at `IN_DRV` and at `OUT` >= 0.33 V. Reported: the 10 us and 100 us widths, every threshold, the clamp. The committed characterisation (issue #1210). |
 | `request-hysteresis-typical.json` | The same three steps, rows and limit at the typical point alone: `tt` / 27 C at 3.30 / 5.00 V, one corner. The two 1 ms widths carry the limit and the `input_hysteresis` spec-row tag. This is the envelope T1 item 5 cites for that row (issue #1260); the fifteen-point request above is not cited, see "Typical scope" below. |
 | `request-levels.json` | 45 points (5 process x 3 temperatures x 3 tied rail points); one transient, eight plateaux. Graded: `IN_DRV` reads high at 0.7 x `VDD_LOGIC` and low at 0.3 x it, each from both approaches. Reported: `OUT`, the full-swing references, the clamp. |
@@ -93,8 +93,8 @@ committed interval keeps the 1 ms step at about a fifth of the per-corner CPU
 time of a flat 1 ns interval.
 
 [`sim/test_gen_requests.py`](../../test_gen_requests.py) re-runs the generator
-in a temporary mirror of `sim/` holding the harness package and this script
-alone and checks that it reproduces the three committed requests and the
+in a temporary mirror of `sim/` holding the harness package, this script and
+`body-hysteresis.spice`. It checks the three committed requests and the
 rendered body byte for byte (issues #424, #1057).
 [`sim/test_gen_requests_drive.py`](../../test_gen_requests_drive.py) also
 holds the typical request to the characterisation: the same steps and the same

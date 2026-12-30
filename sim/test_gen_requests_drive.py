@@ -184,6 +184,39 @@ class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase)
                 self.assertEqual(self._ungraded(after), self._ungraded(before))
 
 
+class LevelsBodyFollowsHysteresisCircuit(unittest.TestCase):
+    SCRIPT = "input-transfer-characteristic/klt/gen_requests.py"
+
+    def setUp(self) -> None:
+        self.sim = _stage_generator(self, self.SCRIPT)
+        bench = (self.sim / self.SCRIPT).parent
+        self.source = bench / "body-hysteresis.spice"
+        self.levels = bench / "body-levels.spice"
+
+    def test_load_edit_reaches_levels_with_its_own_waveform(self) -> None:
+        original = (SIM / self.SCRIPT).with_name(self.levels.name).read_text()
+        (load,) = (line for line in original.splitlines() if line.startswith("cload "))
+        edited = f"{load} ic=0.1"
+        self.source.write_text(self.source.read_text().replace(load, edited))
+
+        result = _run_generator(self.sim, self.SCRIPT)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.levels.read_text(), original.replace(load, edited))
+
+    def test_missing_or_duplicate_placeholder_fails_generation(self) -> None:
+        source = self.source.read_text()
+        (waveform,) = (
+            line for line in source.splitlines(keepends=True) if line.startswith("vpls ")
+        )
+        for count in (0, 2):
+            with self.subTest(count=count):
+                self.source.write_text(source.replace(waveform, waveform * count))
+                result = _run_generator(self.sim, self.SCRIPT)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"expected one vpls PWL card, found {count}", result.stderr)
+                self.assertFalse(self.levels.exists())
+
+
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     """The post-layout drive requests carry their tb.json checks.
 

@@ -63,18 +63,19 @@ states the ratiometric input levels (VIH >= 0.7 x VDD_LOGIC, VIL <= 0.3 x
 VDD_LOGIC) and the typical band (>= 10 % of VDD_LOGIC); it does not define
 the output levels, and nothing here is relaxed.
 
-body-levels.spice is rendered here from the same plateau table its request's
-`FIND ... AT=` sample times are derived from, so the stimulus and the samples
-cannot drift apart; body-hysteresis.spice is static because its waveform is
-the request's own (the per-step `alter`). sim/test_gen_requests.py re-runs
-this generator in a temporary mirror of sim/ holding the harness package and
-this script alone and checks that it reproduces the committed requests and
-the rendered body byte for byte (issues #424, #1057).
+body-hysteresis.spice supplies the shared circuit. The hysteresis steps alter
+its placeholder waveform. For body-levels.spice this generator replaces the
+waveform using the plateau table that also sets the request's `FIND ... AT=`
+sample times. sim/test_gen_requests.py stages the hysteresis body with this
+script and the harness and checks the three requests and the rendered body
+byte for byte (issues #424, #1057).
 """
 from __future__ import annotations
 
+import re
 import sys
 from collections.abc import Iterable
+from itertools import dropwhile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -360,6 +361,22 @@ def levels_body() -> str:
         _t(point) if index % 2 == 0 else f"{point:g}"
         for index, point in enumerate(levels_pwl())
     )
+    source = HERE / "body-hysteresis.spice"
+    with source.open() as deck:
+        circuit = "".join(
+            dropwhile(
+                lambda line: not line.strip() or line.lstrip().startswith("*"), deck
+            )
+        )
+    # Replace the single-line source and its attached stimulus comment.
+    circuit, count = re.subn(
+        r"^(?:\*.*\n)?[ \t]*vpls[ \t]+pls[ \t]+0[ \t]+pwl\([^\n)]*\)[ \t]*$",
+        f"vpls pls 0 pwl({pwl})",
+        circuit,
+        flags=re.MULTILINE | re.IGNORECASE,
+    )
+    if count != 1:
+        raise ValueError(f"{source.name}: expected one vpls PWL card, found {count}")
     return (
         "* input-transfer-characteristic -- `klt sim` circuit BODY for the\n"
         "* guaranteed input-level rows (issue #1210, decision record 0001\n"
@@ -380,35 +397,15 @@ def levels_body() -> str:
         "* Harness-wide transient tolerance (sim/harness/runner.py\n"
         "* DEFAULT_TRAN_RELTOL). Carried here, not in options.ngspice_options:\n"
         "* the batch fleet's runner drops that request field.\n"
-        ".options reltol=1e-4\n"
-        "\n"
-        '.include "design.ngspice"\n'
-        '.include "../../../design/netlist/gate_driver_core.spice"\n'
-        "\n"
-        "vsup_logic VDD_LOGIC 0        dc 3.3\n"
-        "vsup_drv   VDD_DRV   0        dc 5.0\n"
-        "vgnd_logic GND_LOGIC 0        dc 0\n"
-        "rgndtie    GND_LOGIC GND_DRV  1m\n"
-        "\n"
-        f"vpls pls 0 pwl({pwl})\n"
-        "bin IN GND_LOGIC V='v(VDD_LOGIC)*v(pls)'\n"
-        "\n"
-        "* 1 nF reference load (spec Sec.3)\n"
-        "vimeas OUT outcap\n"
-        "cload outcap GND_DRV 1n\n"
-        "\n"
-        "* rail-normalised monitors (measurement only; nothing in the DUT reads them)\n"
-        "bin_n    in_n    0 V='v(IN)/v(VDD_LOGIC)'\n"
-        "bindrv_n indrv_n 0 V='v(IN_DRV)/v(VDD_DRV)'\n"
-        "bout_n   out_n   0 V='v(OUT)/v(VDD_DRV)'\n"
-    )
+    ) + circuit
 
 
 def main() -> None:
+    body = levels_body()
     write_request(HERE / "request-hysteresis.json", hysteresis())
     write_request(HERE / "request-hysteresis-typical.json", hysteresis_typical())
     write_request(HERE / "request-levels.json", levels())
-    (HERE / "body-levels.spice").write_text(levels_body())
+    (HERE / "body-levels.spice").write_text(body)
 
 
 if __name__ == "__main__":
