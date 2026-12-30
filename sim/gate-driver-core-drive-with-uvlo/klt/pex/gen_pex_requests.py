@@ -139,8 +139,7 @@ def main():
             tb,
             klt_drive.PROCESSES,
             klt_drive.TEMPS_C,
-            supply["vsup_logic"],
-            supply["vsup_drv"],
+            supply,
             tier,
         )
         req["netlist"] = BODY

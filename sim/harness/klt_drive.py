@@ -93,6 +93,20 @@ def supply_v(points):
     }
 
 
+def paired_supply_v(points):
+    """The `corners.supply_v` object for ``(logic V, drive V)`` rail pairs.
+
+    For the callers that name their own rail points -- the item-5 shards, the
+    attribution controls and the rail-history runs -- rather than take a
+    harness point list (:func:`supply_v`). Logic key first, tied by index.
+    """
+    points = tuple(points)
+    return {
+        "vsup_logic": [logic for logic, _ in points],
+        "vsup_drv": [drive for _, drive in points],
+    }
+
+
 def nominal_supply_v():
     """The tied nominal-rail `supply_v` of the unsharded requests.
 
@@ -310,14 +324,14 @@ def schematic_measurements(tb, tier, overrides=None):
     return rows + uvlo_probes(tb)[:2]
 
 
-def schematic_request(tb, processes, temps, vlogic, vdrv, tier, *, overrides=None):
+def schematic_request(tb, processes, temps, supply, tier, *, overrides=None):
     """One `klt sim` request of the schematic drive bench, over ``body.spice``.
 
     The builder of the seven item-5 shards (:func:`item5_shard_requests`)
     and, through it, of the item-7 PEX pair and the attribution controls
     (issue #778). The caller selects the corners -- ``processes``, ``temps``
-    and the tied rail points as the two parallel lists ``vlogic`` / ``vdrv``
-    -- because each stands on a grid of its own: the shards partition the
+    and the tied rail points as ``supply``, a `corners.supply_v` object --
+    because each stands on a grid of its own: the shards partition the
     45 + 15 corners, the PEX pair runs the unsharded matrices, the controls
     one point. Everything else comes from ``tb``, the schematic bench's
     manifest, whoever the caller is: the bounds
@@ -329,7 +343,7 @@ def schematic_request(tb, processes, temps, vlogic, vdrv, tier, *, overrides=Non
         {
             "process": process_entries(processes),
             "temperature_c": temps,
-            "supply_v": {"vsup_logic": vlogic, "vsup_drv": vdrv},
+            "supply_v": dict(supply),
         },
         transient_analysis(tb),
         schematic_measurements(tb, tier, overrides),
@@ -439,8 +453,7 @@ def item5_shard_requests(tb):
                 tb,
                 list(processes),
                 list(temps),
-                [logic for logic, _ in points],
-                [drive for _, drive in points],
+                paired_supply_v(points),
                 tier,
                 overrides=overrides,
             ),
