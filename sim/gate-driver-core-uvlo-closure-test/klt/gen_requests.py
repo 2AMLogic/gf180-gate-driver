@@ -225,7 +225,7 @@ def staircase_deck(points: list[tuple[float, float]]) -> str:
 
 * The request's rows read XMPD's drain current; ngspice keeps a device
 * current through a transient only when the deck saves it.
-.save @m.x3.xmpd.m0[id]
+.save {XMPD_I}
 
 .param v_logic=3.3
 
