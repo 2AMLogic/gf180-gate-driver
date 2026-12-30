@@ -116,13 +116,13 @@ def relative_include(path, directory):
     return f'.include "{os.path.relpath(path, directory)}"'
 
 
-def rail_body(deck, expression, start, ramp_ns, hold_ns):
+def rail_body(deck, expression, start, ramp_ns, hold_end_ns):
     """Apply the three stimulus changes to a copy of the relocated deck lines."""
     lines = deck.copy()
     swap(
         lines,
         PULSE,
-        f"vpls pls 0 pulse(0 1 {ramp_ns + hold_ns + DELAY_NS}n {EDGE_NS}n "
+        f"vpls pls 0 pulse(0 1 {hold_end_ns + DELAY_NS}n {EDGE_NS}n "
         f"{EDGE_NS}n {HIGH_NS}n {PERIOD_NS}n)",
     )
     swap(lines, VOUT_N, "bvout_n vout_n 0 V='v(OUT)/v(VDD_SET)'")
@@ -138,7 +138,7 @@ def rail_body(deck, expression, start, ramp_ns, hold_ns):
                 "* the source deck.",
                 "vsup_drv   VDD_SET   0        dc 5.0",
                 f"vramp      ramp      0        pwl(0 0 {ramp_ns}n 1 "
-                f"{ramp_ns + hold_ns + PERIOD_NS}n 1)",
+                f"{hold_end_ns + PERIOD_NS}n 1)",
                 f"bdrv       VDD_DRV   0        V='{expression}'",
             )
         ),
@@ -146,13 +146,13 @@ def rail_body(deck, expression, start, ramp_ns, hold_ns):
     return "\n".join(lines)
 
 
-def shifted(row, approach_ns, lockout):
+def shifted(row, hold_end_ns, lockout):
     """One graded row, its sample times moved past the approach and unbounded.
 
     A crossing row reports a lockout it never reaches as data rather than an
     error: at a locked point that absence is the measurement.
     """
-    spice = AT.sub(lambda m: f"AT={int(m[1]) + approach_ns}n", row["spice"])
+    spice = AT.sub(lambda m: f"AT={int(m[1]) + hold_end_ns}n", row["spice"])
     out = {
         "name": row["name"],
         "unit": row["unit"],
@@ -163,31 +163,28 @@ def shifted(row, approach_ns, lockout):
     return out
 
 
-def request(
-    tb, body, lockout, processes, temps, supply, ramp_ns, hold_ns=HOLD_NS, timeout_s=TIMEOUT_S
-):
+def request(tb, body, lockout, processes, temps, supply, hold_end_ns, timeout_s=TIMEOUT_S):
     """The graded bench's rows over one rail-history body and corner set."""
-    approach_ns = ramp_ns + hold_ns
     base = klt_drive.schematic_request(
         tb, processes, temps, supply, "nominal", include_vdrv_probe=True
     )
     rows = []
     for row in base["measurements"]:
         if "spice" in row:
-            rows.append(shifted(row, approach_ns, lockout))
+            rows.append(shifted(row, hold_end_ns, lockout))
         else:
             rows.append({"name": row["name"], "unit": row["unit"], "expr": row["expr"]})
     rows.append(
         measurement(
             "uvlo_lockout_before_in_v",
-            f"FIND {lockout} AT={approach_ns + SETTLED_NS}n",
+            f"FIND {lockout} AT={hold_end_ns + SETTLED_NS}n",
             "V",
         )
     )
     base["netlist"] = body
     base["analysis"] = {
         "kind": "tran",
-        "args": f"{STEP} {approach_ns + PERIOD_NS}n {approach_ns}n",
+        "args": f"{STEP} {hold_end_ns + PERIOD_NS}n {hold_end_ns}n",
     }
     base["measurements"] = rows
     base["options"]["timeout_s"] = timeout_s
@@ -214,8 +211,8 @@ def generate(out, extracted):
     )
     pex[pex_dut_at] = relative_include(target, staged)
 
-    # Path relative to ``out`` -> (deck text, the ramp it was rendered with);
-    # a request over a deck is timed from that entry.
+    # Path relative to ``out`` -> (deck text, the end of the hold it was
+    # rendered with); a request over a deck is timed from that entry.
     bodies = {}
     for leg, deck, slow_ramp_ns in (
         ("", schematic, SLOW_RAMP_NS),
@@ -223,8 +220,9 @@ def generate(out, extracted):
     ):
         for stem, start, expression in APPROACHES:
             for name, ramp_ns in ((stem, RAMP_NS), (f"slow-{stem}", slow_ramp_ns)):
-                text = rail_body(deck, expression, start, ramp_ns, HOLD_NS)
-                bodies[f"{leg}body-{name}.spice"] = (text, ramp_ns)
+                hold_end_ns = ramp_ns + HOLD_NS
+                text = rail_body(deck, expression, start, ramp_ns, hold_end_ns)
+                bodies[f"{leg}body-{name}.spice"] = (text, hold_end_ns)
     for name, (text, _) in bodies.items():
         if name.startswith("extracted/"):
             if extracted is None:
@@ -233,10 +231,10 @@ def generate(out, extracted):
         (out / name).write_text(text)
 
     def over(body, lockout, processes, temps, supply, **options):
-        """``request`` over ``body``, timed by the ramp that deck was given."""
-        ramp_ns = bodies[body][1]
+        """``request`` over ``body``, timed by the hold end that deck was given."""
+        hold_end_ns = bodies[body][1]
         return request(
-            tb, body, lockout, processes, temps, supply, ramp_ns, **options
+            tb, body, lockout, processes, temps, supply, hold_end_ns, **options
         )
 
     def write_extracted(stem, points):
