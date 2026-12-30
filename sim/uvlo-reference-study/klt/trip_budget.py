@@ -7,7 +7,7 @@ import math
 import sys
 from collections import defaultdict
 
-from gen_startup_requests import HERE, mismatch_probes
+from gen_startup_requests import HERE, mismatch_probes, probe_axis
 from harness.klt_report import read_report
 from harness.klt_uvlo import FALLING_TRIP_NAME, RISING_TRIP_NAME
 
@@ -94,10 +94,11 @@ def budget(path):
         raise ValueError("expected the nominal 15-point grid")
 
     devices, pairs, corners = [], [], []
+    expected_probes = set(probe_axis(probes))
     for corner in nominal["corners"]:
         point = corner["corner_id"]
         cases = points[point]
-        if cases.keys() != set(range(-len(probes), len(probes) + 1)):
+        if cases.keys() != expected_probes:
             raise ValueError(f"{point}: incomplete probe axis")
         control = cases[0]
         if max(abs(a - b) for a, b in zip(control, values(corner))) > 1e-6:
