@@ -364,7 +364,7 @@ def generate(
     os.makedirs(out_dir, exist_ok=True)
     s_name, d_name, g_name = net_names
 
-    base_params: dict = {
+    row_params: dict = {
         "w_um": round(w_um, 4),
         "l_um": round(l_um, 4),
         "finger_topology": "parallel",
@@ -376,46 +376,10 @@ def generate(
         "gate_contact": True,
     }
     if voltage_flavor:
-        base_params["voltage_flavor"] = voltage_flavor
+        row_params["voltage_flavor"] = voltage_flavor
+    row_params["fingers"] = per_row[0]
 
-    if rows == 1:
-        params = dict(base_params, fingers=per_row[0])
-        gds_path = os.path.join(out_dir, f"{cell_name}.gds")
-        report = klt_report.run_klt_json(
-            [
-                "gen",
-                "mos_array",
-                "--pdk",
-                pdk,
-                "--params",
-                json.dumps(params),
-                "--cell-name",
-                cell_name,
-                "-o",
-                gds_path,
-            ]
-        )
-        roles = _ports_by_role(report, error_cls=FoldError)
-        return {
-            "gds_path": gds_path,
-            "cell_name": cell_name,
-            "pdk": pdk,
-            "rows": 1,
-            "fingers": fingers,
-            "fingers_per_row": [fingers],
-            "w_um": w_um,
-            "l_um": l_um,
-            "flavor": flavor,
-            "voltage_flavor": voltage_flavor,
-            "net_names": {"s": s_name, "d": d_name, "g": g_name},
-            "bbox_um": report["bbox_um"],
-            "ports": {role: roles[role] for role in ("s", "d", "g")},
-            "generator_report": report,
-        }
-
-    row_fingers = per_row[0]
-    row_params = dict(base_params, fingers=row_fingers)
-    row_cell_name = f"{cell_name}_row"
+    row_cell_name = cell_name if rows == 1 else f"{cell_name}_row"
     row_gds = os.path.join(out_dir, f"{row_cell_name}.gds")
     row_report = klt_report.run_klt_json(
         [
@@ -431,6 +395,25 @@ def generate(
             row_gds,
         ]
     )
+
+    if rows == 1:
+        roles = _ports_by_role(row_report, error_cls=FoldError)
+        return {
+            "gds_path": row_gds,
+            "cell_name": cell_name,
+            "pdk": pdk,
+            "rows": 1,
+            "fingers": fingers,
+            "fingers_per_row": per_row,
+            "w_um": w_um,
+            "l_um": l_um,
+            "flavor": flavor,
+            "voltage_flavor": voltage_flavor,
+            "net_names": {"s": s_name, "d": d_name, "g": g_name},
+            "bbox_um": row_report["bbox_um"],
+            "ports": {role: roles[role] for role in ("s", "d", "g")},
+            "generator_report": row_report,
+        }
 
     shapes, _row0_pads, _row1_pads, offset_y = build_tie_shapes(
         row_report, gap_um=gap_um, trunk_margin_um=trunk_margin_um
