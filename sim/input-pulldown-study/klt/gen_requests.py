@@ -377,10 +377,8 @@ def request(netlist, sequence, *, process=None, temps=None, params=None):
 
 
 def main():
-    # Every body is rendered before anything is written, so a template that
-    # cannot be rendered refuses the run while no file has moved.
-    bodies = {
-        f"body-{sequence}-{variant}.spice": body(variant, sequence)
+    decks = {
+        (sequence, variant): f"body-{sequence}-{variant}.spice"
         for sequence, variant in (
             ("hi-disc", "unmodified"),
             ("hi-disc", "candidate"),
@@ -392,29 +390,23 @@ def main():
             ("driven", "candidate"),
         )
     }
-    # Each request is written to the file its own deck names (issue #1034),
-    # so a request cannot keep a name its deck does not give it. The two
-    # sweeps share a deck with a grid request and are named here instead.
+    # Stage all outputs before writing so a render failure leaves the files intact.
+    bodies = {
+        netlist: body(variant, sequence)
+        for (sequence, variant), netlist in decks.items()
+    }
+    tradeoff_deck = decks["hi-disc", "tradeoff"]
     requests = {
-        f"request-{sequence}-{variant}.json": request(
-            f"body-{sequence}-{variant}.spice", sequence
-        )
-        for sequence, variant in (
-            ("hi-disc", "unmodified"),
-            ("hi-disc", "candidate"),
-            ("hi-disc", "nmos"),
-            ("lo-disc", "unmodified"),
-            ("lo-disc", "candidate"),
-            ("driven", "unmodified"),
-            ("driven", "candidate"),
-        )
+        f"request-{sequence}-{variant}.json": request(netlist, sequence)
+        for (sequence, variant), netlist in decks.items()
+        if netlist != tradeoff_deck
     }
     requests["request-hi-disc-tradeoff.json"] = request(
-        "body-hi-disc-tradeoff.spice", "hi-disc",
+        tradeoff_deck, "hi-disc",
         process=["tt"], temps=TRADE_TEMPS, params={"rpd": RPD_SWEEP},
     )
     requests["request-cin-sensitivity.json"] = request(
-        "body-hi-disc-candidate.spice", "hi-disc",
+        decks["hi-disc", "candidate"], "hi-disc",
         process=["tt"], temps=TRADE_TEMPS, params={"cin": CIN_SWEEP},
     )
     for name, text in bodies.items():
