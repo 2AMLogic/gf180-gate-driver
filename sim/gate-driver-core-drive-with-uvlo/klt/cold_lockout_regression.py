@@ -363,14 +363,13 @@ def _find_corner(
     envelope: dict[str, Any],
     *,
     process: str,
-    temp_c: float,
     vlogic: float | None = None,
     vdrv: float | None = None,
 ) -> dict[str, Any]:
     for corner in envelope.get("corners", []):
         if corner.get("process") != process:
             continue
-        if abs(float(corner.get("temperature_c", 0.0)) - temp_c) > 1e-9:
+        if abs(float(corner.get("temperature_c", 0.0)) - TARGET_TEMP_C) > 1e-9:
             continue
         if vlogic is not None or vdrv is not None:
             sup = corner.get("supply_v") or {}
@@ -381,7 +380,7 @@ def _find_corner(
                 continue
         return corner
     raise ValueError(
-        f"corner not found: process={process}, temp={temp_c}, vlogic={vlogic}, vdrv={vdrv}"
+        f"corner not found: process={process}, temp={TARGET_TEMP_C}, vlogic={vlogic}, vdrv={vdrv}"
     )
 
 
@@ -494,7 +493,7 @@ def _analyze_cases(
 
     trip_by_proc: dict[str, dict[str, float]] = {}
     for proc in uvlo_processes:
-        corner = _find_corner(uvlo_trip, process=proc, temp_c=TARGET_TEMP_C)
+        corner = _find_corner(uvlo_trip, process=proc)
         mm = _meas_map(corner)
         trip_by_proc[proc] = {
             "falling_trip_v": float(mm[FALLING_TRIP_ROW]["value"]),
@@ -509,7 +508,6 @@ def _analyze_cases(
         corner = _find_corner(
             drive_envelopes[proc],
             process=proc,
-            temp_c=TARGET_TEMP_C,
             vlogic=vlogic,
             vdrv=vdrv,
         )
