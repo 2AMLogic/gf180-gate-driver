@@ -188,7 +188,8 @@ def _render_patched(build_body, *, compared=None, logs=None):
         return build_body()
 
 
-def _transient_body(module, outcomes, smoke):
+def render_outcomes(module, outcomes, smoke: bool = False) -> str:
+    """Render transient outcomes with the runner module that built them."""
     # The record body reads `effective_reltol` through the option-less `TB`
     # stand-in, so pin it for the duration of the render.
     with mock.patch.object(harness_runner, "effective_reltol", lambda tb: _RELTOL):
@@ -201,14 +202,14 @@ def _transient_body(module, outcomes, smoke):
 
 def render(key: str, scenario: str, smoke: bool) -> str:
     module = load_runner(key)
-    return _transient_body(module, build_outcomes(module, scenario), smoke)
+    return render_outcomes(module, build_outcomes(module, scenario), smoke)
 
 
 def render_without_reference(key: str, smoke: bool = False) -> str:
     """`render(key, "clean", smoke)` with no reference available at any point."""
     module = load_runner(key)
     return _render_patched(
-        lambda: _transient_body(module, build_outcomes(module, "clean"), smoke),
+        lambda: render_outcomes(module, build_outcomes(module, "clean"), smoke),
         compared=frozenset(),
     )
 
@@ -226,7 +227,7 @@ def render_with_partial_reference(
     module = load_runner(key)
     points = None if corners is None else points_by_corner_id(module, corners)
     return _render_patched(
-        lambda: _transient_body(module, build_outcomes(module, "clean", points), smoke),
+        lambda: render_outcomes(module, build_outcomes(module, "clean", points), smoke),
         compared=compared,
     )
 
@@ -252,13 +253,8 @@ def render_with_zero_residual(key: str) -> str:
             )
             logs[outcome.corner_id] = log
         return _render_patched(
-            lambda: _transient_body(module, outcomes, False), logs=logs,
+            lambda: render_outcomes(module, outcomes), logs=logs,
         )
-
-
-def render_outcomes(key: str, outcomes, smoke: bool = False) -> str:
-    """Render over `outcomes` the caller built with `build_outcomes` and edited."""
-    return _transient_body(load_runner(key), outcomes, smoke)
 
 
 # --------------------------------------------------------------------------
