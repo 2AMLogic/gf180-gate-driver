@@ -16,6 +16,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
 STUDY = pathlib.Path("uvlo-override-study") / "klt"
@@ -25,7 +26,7 @@ DUT = pathlib.Path("design/netlist/gate_driver_core.spice")
 ARMS = ("committed", "gated")
 
 sys.path.insert(0, str(SIM))
-from gen_requests_testlib import run_output_generator  # noqa: E402
+from gen_requests_testlib import _load_by_path, run_output_generator  # noqa: E402
 from harness.schematic_deck import cards, include_target  # noqa: E402
 
 # What the generator reads outside the harness, relative to sim/.
@@ -196,6 +197,24 @@ class OverrideStudyGenerator(unittest.TestCase):
                 return request
 
             self.assertEqual(stripped(committed), stripped(gated), stem)
+
+    def test_hold_comparisons_follow_the_last_window_of_each_input_state(self) -> None:
+        study = _load_by_path(SIM / SCRIPT, "uvlo_override_for_test")
+        bench = study.lockout_hold
+        out = self.root / "split"
+        with mock.patch.multiple(
+            bench,
+            HIGH_WINDOWS=bench.HIGH_WINDOWS[:-1] + (("h5", 4000, 4500), ("h6", 4500, 5000)),
+            LOW_WINDOWS=bench.LOW_WINDOWS[:-1] + (("l2", 5600, 5800), ("l3", 5800, 6000)),
+        ):
+            study.generate(out)
+        for path in self.out.glob("request-hold-*.json"):
+            with self.subTest(request=path.name):
+                request = json.loads((out / path.name).read_text())
+                self.assertEqual(
+                    [row["expr"] for row in request["measurements"]],
+                    ["hold.idrv_h6_a - op_high.idrv_a", "hold.idrv_l3_a - op_low.idrv_a"],
+                )
 
     def test_ramp_and_response_stimuli_are_seconds_and_voltages(self) -> None:
         for name, request in self.requests.items():
