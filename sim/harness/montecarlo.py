@@ -93,9 +93,9 @@ SW_STAT_GLOBAL = "sw_stat_global"
 #: module docstring). Every other sample index draws mismatch.
 CONTROL_SAMPLE = 0
 
-#: Highest sample index :func:`sample_seed`'s default stride keeps collision
-#: free within one PVT point. Sample indices are formatted into the corner-id
-#: as four digits, which caps them at the same place.
+#: Highest sample index :func:`sample_seed` accepts; :data:`SEED_STRIDE`
+#: exceeds it. Sample indices are formatted into the corner-id as four digits,
+#: which caps them at the same place.
 MAX_SAMPLE = 9999
 
 #: Device families whose gf180mcu subcircuit wrapper carries a per-instance
@@ -183,23 +183,18 @@ class MismatchSample:
 SEED_STRIDE = 10_000
 
 
-def sample_seed(base_seed: int, point_index: int, sample: int, stride: int = SEED_STRIDE) -> int:
+def sample_seed(base_seed: int, point_index: int, sample: int) -> int:
     """Deterministic per-sample ngspice seed.
 
-    ``base_seed + point_index * stride + sample`` -- one recorded integer
+    ``base_seed + point_index * SEED_STRIDE + sample`` -- one recorded integer
     (plus the point ordering, which the record's own grid table fixes)
-    regenerates every draw in a campaign. ``stride`` exceeds
+    regenerates every draw in a campaign. :data:`SEED_STRIDE` exceeds
     :data:`MAX_SAMPLE`, so no two PVT points in a campaign can collide on a
     seed and accidentally share a draw.
     """
     if not 0 <= sample <= MAX_SAMPLE:
         raise ValueError(f"sample index {sample} out of range 0..{MAX_SAMPLE}")
-    if stride <= MAX_SAMPLE:
-        raise ValueError(
-            f"seed stride {stride} must exceed the maximum sample index {MAX_SAMPLE} "
-            "or two PVT points would share seeds"
-        )
-    return base_seed + point_index * stride + sample
+    return base_seed + point_index * SEED_STRIDE + sample
 
 
 def mc_point(point: PvtPoint, sample: MismatchSample) -> PvtPoint:
