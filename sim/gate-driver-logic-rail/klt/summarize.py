@@ -141,19 +141,20 @@ def points_table(request, report):
     spec = crossing_spec(request)
     head = ["Corner", "Status", "Peak OUT (V)", "Peak at (ms)", "Duration (ms)", "Open-ended"]
     columns = []
-    for label, text in (("before", "before"),):
+    names = {m["name"] for m in request["measurements"]}
+
+    def optional_columns(label, text):
         for name in ("out", "ncb"):
-            if f"{name}_{label}_v" in {m["name"] for m in request["measurements"]}:
+            if f"{name}_{label}_v" in names:
                 columns.append((f"{name}_{label}_v", f"{PRETTY[name]} {text}"))
+
+    optional_columns("before", "before")
     if node:
         for label, text in drift_labels(request, node)[:-1]:
             columns.append((f"{node}_{label}_v", f"{PRETTY[node]} {text}"))
     for name in NODES:
         columns.append((f"{name}_end_v", f"{PRETTY[name]} end"))
-    for label, text in (("logic_valid", "at logic valid"),):
-        for name in ("out", "ncb"):
-            if f"{name}_{label}_v" in {m["name"] for m in request["measurements"]}:
-                columns.append((f"{name}_{label}_v", f"{PRETTY[name]} {text}"))
+    optional_columns("logic_valid", "at logic valid")
     lines = ["| " + " | ".join(head + [text for _, text in columns]) + " |",
              "|---|---|---:|---:|---:|:-:|" + "---:|" * len(columns)]
     for corner in sorted(report["corners"], key=corner_key):
