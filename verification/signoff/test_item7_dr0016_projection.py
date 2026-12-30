@@ -247,6 +247,15 @@ class LegTable(unittest.TestCase):
         self.assertEqual(legs["schematic"], ["1.2", "fail", "fail"])
         self.assertEqual(legs["extracted"], ["1.05", "pass", "pass"])
 
+    def test_headings_do_not_round_the_request_bounds(self):
+        # At two decimals the 1.099 A leg would read as inside "<= 1.10 A".
+        limits = {("request-stretch", "ipeak_sink_a"): {"min": 0.996, "max": 1.096}}
+        heading, legs = self.table(limits, (1.099, 0.997))
+        self.assertIn(">= 0.996 A, <= 1.096 A", heading)
+        self.assertIn(">= 0.85 A, <= 1.096 A", heading)
+        self.assertEqual(legs["schematic"], ["1.099", "fail", "fail"])
+        self.assertEqual(legs["extracted"], ["0.997", "pass", "pass"])
+
     def test_absent_leg_is_an_error_under_both_minimums(self):
         heading, legs = self.table(LIMITS, (None, 0.8668))
         self.assertNotIn("<=", heading)

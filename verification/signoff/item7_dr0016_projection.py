@@ -148,11 +148,17 @@ def project(report: dict, limits: dict) -> dict:
     }
 
 
+def amps(bound: float) -> str:
+    """A heading's bound: two decimals, or every digit when two would round it."""
+    short = f"{bound:.2f}"
+    return short if float(short) == bound else str(bound)
+
+
 def render(report: dict, limits: dict, projection: dict, source: str) -> str:
     bounds = limits[(TESTBENCH, MEASUREMENT)]
-    ceiling = f", <= {bounds['max']:.2f} A" if "max" in bounds else ""
-    at_spec = f">= {bounds['min']:.2f} A{ceiling}"
-    at_floor = f">= {FLOOR_A:.2f} A{ceiling}"
+    ceiling = f", <= {amps(bounds['max'])} A" if "max" in bounds else ""
+    at_spec = f">= {amps(bounds['min'])} A{ceiling}"
+    at_floor = f">= {amps(FLOOR_A)} A{ceiling}"
     width = max(10, len(at_spec))
     # `project()` keeps the report's row order, and its control has verified the recorded leg statuses.
     pairs = {
