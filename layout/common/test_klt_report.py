@@ -71,13 +71,20 @@ def _klt_stub(
     return str(path)
 
 
-class KltReportBothLegsChecked(unittest.TestCase):
-    """json ok + text bad must raise; json ok + text ok must not change."""
+class _TmpDirTestCase(unittest.TestCase):
+    """A fresh, resolved temporary directory in ``self.tmp`` for each test."""
 
     def setUp(self):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         self.tmp = Path(td.name).resolve()
+
+
+class KltReportBothLegsChecked(_TmpDirTestCase):
+    """json ok + text bad must raise; json ok + text ok must not change."""
+
+    def setUp(self):
+        super().setUp()
         # Stands in for the caller's signoff stage dir: the module writes
         # nothing itself, so this must still be empty after a failed run.
         self.stage = self.tmp / "stage"
@@ -168,13 +175,8 @@ class KltReportBothLegsChecked(unittest.TestCase):
         self.assertEqual(calls, [["--format", "json"], ["--format", "text"]])
 
 
-class RunKltUnchanged(unittest.TestCase):
+class RunKltUnchanged(_TmpDirTestCase):
     """``run_klt``'s own behaviour is what the report legs standardise on."""
-
-    def setUp(self):
-        td = tempfile.TemporaryDirectory()
-        self.addCleanup(td.cleanup)
-        self.tmp = Path(td.name).resolve()
 
     def single_format_stub(self, rc: int) -> str:
         path = self.tmp / "klt"
@@ -210,16 +212,11 @@ class RunKltUnchanged(unittest.TestCase):
                     klt_report.run_klt(self.tmp, [self.single_format_stub(3), "lvs"])
 
 
-class RunKltJson(unittest.TestCase):
+class RunKltJson(_TmpDirTestCase):
     """``run_klt_json`` is the single-format json driver the generator's
     former ``_klt`` was (issue #480): binary from :func:`klt_env.require_klt`,
     ``--format json`` appended, exit checked by the one shared block, parsed
     payload returned."""
-
-    def setUp(self):
-        td = tempfile.TemporaryDirectory()
-        self.addCleanup(td.cleanup)
-        self.tmp = Path(td.name).resolve()
 
     def test_returns_the_parsed_payload(self):
         # The stub exits 97 on any argv that does not end in "--format json",
@@ -264,13 +261,8 @@ class RunKltJson(unittest.TestCase):
             klt_report.run_klt_json(["drc", "blk.gds"])
 
 
-class OneFailureBlock(unittest.TestCase):
+class OneFailureBlock(_TmpDirTestCase):
     """The structural facts: one shared check, one ``ok_codes`` shape."""
-
-    def setUp(self):
-        td = tempfile.TemporaryDirectory()
-        self.addCleanup(td.cleanup)
-        self.tmp = Path(td.name).resolve()
 
     def checked_legs(self, call) -> list[int]:
         """Return the exit codes handed to ``_raise_if_bad`` by ``call``."""
