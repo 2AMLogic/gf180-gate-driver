@@ -185,25 +185,23 @@ def extract(log: str) -> dict:
             f"expected {len(DEVICE_ORDER) + 1} printed DC tables, got {len(tables)}"
         )
 
-    out: dict = {"ron_w_ohmmm": {}, "chord_id_a": {}, "fb_vf_v": {}}
+    out: dict = {"ron_w_ohmmm": {}, "fb_vf_v": {}}
     for index, dev in enumerate(DEVICE_ORDER):
         header, rows = tables[index]
-        vfrac = _column(header, rows, "v(vfracds)")
-        vds = [f * VDS_SPAN_V for f in vfrac]
+        vds_col = header.index("v(vfracds)")
         out["ron_w_ohmmm"][dev] = {}
-        out["chord_id_a"][dev] = {}
         for suf, vgs in VGS_POINTS:
-            current = _column(header, rows, f"ioc_{dev}_{suf}")
+            current_col = header.index(f"ioc_{dev}_{suf}")
             # Near-origin chord (Vds ~= 1 % of the 6.6 V span) approximates
             # the deep-linear-region small-signal Ron at this Vgs -- the same
             # extraction sim/device-mv-fet uses, at the same chord Vds.
-            chord_i = abs(current[1])
-            ron_ohm = abs(vds[1] / current[1]) if current[1] else None
+            current = rows[1][current_col]
+            vds = rows[1][vds_col] * VDS_SPAN_V
+            ron_ohm = abs(vds / current) if current else None
             # W is in um; ohm * um / 1000 = ohm * mm.
             out["ron_w_ohmmm"][dev][vgs] = (
                 ron_ohm * W_UM[dev] / 1000.0 if ron_ohm is not None else None
             )
-            out["chord_id_a"][dev][vgs] = chord_i
 
     header, rows = tables[len(DEVICE_ORDER)]
     vfrac = _column(header, rows, "v(vfracdi)")
