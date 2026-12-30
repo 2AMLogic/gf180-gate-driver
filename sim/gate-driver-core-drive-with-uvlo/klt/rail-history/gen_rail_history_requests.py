@@ -236,6 +236,21 @@ def generate(out, extracted):
             staged.mkdir(parents=True, exist_ok=True)
         (out / name).write_text(text)
 
+    def write_extracted(stem, points, ramp_ns):
+        """One extracted-DUT request per point over the ``stem`` body."""
+        for name, process, temperature, logic, drive in points:
+            req = request(
+                tb,
+                f"extracted/body-{stem}.spice",
+                EXTRACTED_LOCKOUT,
+                (process,),
+                [temperature],
+                klt_drive.paired_supply_v([(logic, drive)]),
+                ramp_ns,
+            )
+            req["netlist_source"] = "extracted"
+            write_request(out / f"request-extracted-{stem}-{name}.json", req)
+
     nominal = klt_drive.nominal_supply_v()
     for stem, _, _ in APPROACHES:
         write_request(
@@ -263,32 +278,12 @@ def generate(out, extracted):
                 SLOW_RAMP_NS,
             ),
         )
-        for name, process, temperature, logic, drive in POINTS:
-            req = request(
-                tb,
-                f"extracted/body-{stem}.spice",
-                EXTRACTED_LOCKOUT,
-                (process,),
-                [temperature],
-                klt_drive.paired_supply_v([(logic, drive)]),
-                RAMP_NS,
-            )
-            req["netlist_source"] = "extracted"
-            write_request(out / f"request-extracted-{stem}-{name}.json", req)
-    for name, process, temperature, logic, drive in POINTS:
-        if name not in BETWEEN_TRIPS:
-            continue
-        req = request(
-            tb,
-            "extracted/body-slow-from-zero.spice",
-            EXTRACTED_LOCKOUT,
-            (process,),
-            [temperature],
-            klt_drive.paired_supply_v([(logic, drive)]),
-            EXTRACTED_SLOW_RAMP_NS,
-        )
-        req["netlist_source"] = "extracted"
-        write_request(out / f"request-extracted-slow-from-zero-{name}.json", req)
+        write_extracted(stem, POINTS, RAMP_NS)
+    write_extracted(
+        "slow-from-zero",
+        [point for point in POINTS if point[0] in BETWEEN_TRIPS],
+        EXTRACTED_SLOW_RAMP_NS,
+    )
 
 
 if __name__ == "__main__":
