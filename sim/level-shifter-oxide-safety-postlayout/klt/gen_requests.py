@@ -99,6 +99,7 @@ from harness.klt_drive import (  # noqa: E402
     TEMPS_C,
     manifest as load_manifest,
     meas_card,
+    meas_tran_index,
     nominal_supply_v,
     stretch_supply_v,
     transient_analysis,
@@ -332,9 +333,11 @@ def step_measurements(tb):
         _, expression = let_definition(tb, name)
         return f"vecmax({expression})"
 
+    index = meas_tran_index(tb)
+
     def peak_max(name):
         label = tb["measure"][name]
-        card = meas_card(tb, name, label, "MAX")
+        card = meas_card(tb, index, name, label, "MAX")
         operands = card.split()[4:]
         if len(operands) != 1 or not re.fullmatch(
             r"[vV]\([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*\)", operands[0]
@@ -367,7 +370,7 @@ def step_measurements(tb):
         expr("vccomp_dev_max", aggregate_max(tb, "vccomp_dev_max", waveforms)),
         expr("vccomp_stack_max", waveform_max("dvcstack")),
         *(
-            spice(name, meas_card(tb, name, label, kind))
+            spice(name, meas_card(tb, index, name, label, kind))
             for name, label, kind in CARDS
         ),
     ]
