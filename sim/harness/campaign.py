@@ -592,7 +592,7 @@ def start_run(
     if args is None or not args.no_write:
         evidence_store.preflight_or_exit(repo_root)
     git = report.git_provenance(repo_root)
-    record = report.allocate_record_id(repo_root, here / report.RECORDS_DIR, git=git)
+    record = report.allocate_record_id(here / report.RECORDS_DIR, git=git)
     stamp = datetime.strptime(record[:15], "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
 
     disclose_dirty_tree(git, record)

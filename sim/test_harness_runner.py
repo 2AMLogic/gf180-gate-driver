@@ -86,7 +86,6 @@ from pathlib import Path
 from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 
 from harness import report  # noqa: E402
@@ -254,7 +253,6 @@ class RecordEnvironmentReltolTests(unittest.TestCase):
             points=[_POINT],
             results=[result],
             ngspice="ngspice-47 : Circuit level simulation program",
-            repo_root=REPO_ROOT,
             record_id="19700101-000000-0000000",
             started_utc="1970-01-01T00:00:00+00:00",
             wall_seconds=1.0,

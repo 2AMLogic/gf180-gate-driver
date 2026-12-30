@@ -29,7 +29,7 @@ class RecordId(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             records = Path(td)
             (records / "20251231-235959-abc1234.md").touch()
-            rid = report.allocate_record_id(records, records, WHEN, {"short": "abc1234"})
+            rid = report.allocate_record_id(records, WHEN, git={"short": "abc1234"})
         self.assertEqual(rid, "20260101-000000-abc1234")
 
 
