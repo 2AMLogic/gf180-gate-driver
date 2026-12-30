@@ -293,7 +293,7 @@ def format_corner_id(process: str, temp_c: float, supplies: dict[str, float]) ->
     supply_field = "-".join(
         f"{name}{_format_rail_volts(value)}v" for name, value in supplies.items()
     ) or NO_SUPPLY
-    return f"{process}_{temp_c:g}c_{supply_field}"
+    return device_corner_id(process, temp_c, supply_field)
 
 
 def build_grid(
@@ -327,7 +327,7 @@ def build_grid(
 # of each reimplementing it (see `sim/device-mv-fet/run_device_mv_fet.py`).
 
 
-def device_corner_id(section: str, temp_c: float, supply: str = "nosupply") -> str:
+def device_corner_id(section: str, temp_c: float, supply: str = NO_SUPPLY) -> str:
     """``<section>_<temp>c_<supply>`` -- the corner-id grammar's two-terminal
     device-testbench form documented in ``sim/README.md``.
 
@@ -339,6 +339,7 @@ def device_corner_id(section: str, temp_c: float, supply: str = "nosupply") -> s
 
     ``supply`` may also carry a named auxiliary sweep node instead of the
     literal ``nosupply`` (e.g. a well-tie sensitivity sweep outside the main
-    PVT grid), which is why it is a parameter rather than hardcoded.
+    PVT grid), or an already assembled rail string (``format_corner_id``
+    passes one), which is why it is a parameter rather than hardcoded.
     """
     return f"{section}_{temp_c:g}c_{supply}"
