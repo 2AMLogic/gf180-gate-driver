@@ -114,7 +114,9 @@ SCRIPT_INPUTS = {
         "gate-driver-core-drive-with-uvlo/testbench/tb.json",
         "level-shifter-oxide-safety/testbench/tb.json",
     ),
-    "input-transfer-characteristic/klt/gen_requests.py": (),
+    "input-transfer-characteristic/klt/gen_requests.py": (
+        "input-transfer-characteristic/klt/body-hysteresis.spice",
+    ),
     "gate-driver-core-uvlo-closure-test/klt/gen_requests.py": (),
 }
 

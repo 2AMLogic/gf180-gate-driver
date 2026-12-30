@@ -184,6 +184,65 @@ class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase)
                 self.assertEqual(self._ungraded(after), self._ungraded(before))
 
 
+class LevelsBodyFollowsHysteresisCircuit(unittest.TestCase):
+    SCRIPT = "input-transfer-characteristic/klt/gen_requests.py"
+
+    def setUp(self) -> None:
+        self.sim = _stage_generator(self, self.SCRIPT)
+        bench = (self.sim / self.SCRIPT).parent
+        self.source = bench / "body-hysteresis.spice"
+        self.levels = bench / "body-levels.spice"
+
+    def test_load_edit_reaches_levels_with_its_own_waveform(self) -> None:
+        original = (SIM / self.SCRIPT).with_name(self.levels.name).read_text()
+        (load,) = (line for line in original.splitlines() if line.startswith("cload "))
+        edited = f"{load} ic=0.1"
+        self.source.write_text(self.source.read_text().replace(load, edited))
+
+        result = _run_generator(self.sim, self.SCRIPT)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.levels.read_text(), original.replace(load, edited))
+
+    def test_invalid_placeholder_writes_nothing(self) -> None:
+        source = self.source.read_text()
+        (waveform,) = (
+            line for line in source.splitlines(keepends=True) if line.startswith("vpls ")
+        )
+        # A delay on the levels source would shift the first 0.7 plateau
+        # past the request's 9.95 us sample, even across a blank or comment.
+        continued = "vpls must be a single-line PWL card"
+        duplicate = "expected one vpls PWL card, found 2"
+        conditional = (
+            ".param variant=1\n.if (variant)\n{active}\n.else\n"
+            + waveform
+            + ".endif\n"
+        )
+        cases = (
+            ("", "expected one vpls PWL card, found 0"),
+            (waveform * 2, duplicate),
+            (waveform + "+ td=10u\n", continued),
+            (waveform + "\n* delay\n  + td=10u\n", continued),
+            (waveform + "  // delay\n+ td=10u\n", continued),
+            # The active branch would keep the placeholder if the generator
+            # counted only the plain spelling in the inactive branch.
+            (conditional.format(active=waveform.rstrip() + " $ nominal"), duplicate),
+            (conditional.format(active="vpls, pls, 0 pwl(0 0 1 0)"), duplicate),
+            ("  VPLS,pls,0 pwl(0 0 1 0)\n" + waveform, duplicate),
+            ("vpls, pls, 0 pwl(0 0 1 0)\n", continued),
+            (waveform.rstrip("\n") + " $ nominal\n", continued),
+            ("  " + waveform.upper().rstrip("\n") + " ; x\n" + waveform, duplicate),
+        )
+        for replacement, diagnostic in cases:
+            with self.subTest(replacement=replacement):
+                self.source.write_text(source.replace(waveform, replacement))
+                result = _run_generator(self.sim, self.SCRIPT)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(diagnostic, result.stderr)
+                self.assertEqual(
+                    _written_files(self.source.parent), [self.source.name, "gen_requests.py"]
+                )
+
+
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     """The post-layout drive requests carry their tb.json checks.
 
