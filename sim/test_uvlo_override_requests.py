@@ -27,6 +27,7 @@ ARMS = ("committed", "gated")
 
 sys.path.insert(0, str(SIM))
 from gen_requests_testlib import _load_by_path, run_output_generator  # noqa: E402
+from harness import klt_lockout_hold as bench  # noqa: E402
 from harness.schematic_deck import cards, include_target  # noqa: E402
 
 # What the generator reads outside the harness, relative to sim/.
@@ -35,7 +36,6 @@ INPUTS = (
     STUDY / "dut-gated.spice",
     CORE_KLT / "body.spice",
     CORE_KLT / "design.ngspice",
-    CORE_KLT / "gen_lockout_hold_requests.py",
     CORE_KLT.parent / "testbench" / "tb.json",
 )
 
@@ -229,7 +229,6 @@ class OverrideStudyGenerator(unittest.TestCase):
 
     def test_hold_comparisons_follow_the_last_window_of_each_input_state(self) -> None:
         study = _load_by_path(SIM / SCRIPT, "uvlo_override_for_test")
-        bench = study.lockout_hold
         out = self.root / "split"
         with mock.patch.multiple(
             bench,

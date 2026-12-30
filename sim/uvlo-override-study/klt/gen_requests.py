@@ -26,11 +26,9 @@ clamp. The sizing criterion is stated at SERIES_N_W and HOLD_OFF_M below.
 
 The benches:
 
-* ``hold`` -- the issue #1208 lockout-hold bench, imported from
-  gate-driver-core-drive-with-uvlo/klt/gen_lockout_hold_requests.py and run
-  unchanged on both arms at the 15 process x temperature corners, once per
-  rail point of HOLD_RAILS: the IN-low and IN-high operating points and the
-  5 us hold transient per corner.
+* ``hold`` -- the issue #1208 lockout-hold bench from ``harness.klt_lockout_hold``.
+  Both arms run the IN-low and IN-high operating points and the 5 us hold
+  transient at the 15 process x temperature corners for each point of HOLD_RAILS.
 * ``ramp`` -- VDD_DRV ramped 0 -> 4.5 -> 0 V (``lowline``, the issue's own
   ramp, which the cold slow corners never leave) and 0 -> 5.5 -> 0 V
   (``full``, released at every corner), with IN high, at two rates as the
@@ -56,7 +54,6 @@ ngspice.
 
 import argparse
 import hashlib
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -64,6 +61,11 @@ HERE = Path(__file__).resolve().parent
 SIM = HERE.parents[1]  # sim/, for the harness package
 sys.path.insert(0, str(SIM))
 from harness.klt_drive import item5_shard_requests, manifest, paired_supply_v  # noqa: E402
+from harness.klt_lockout_hold import (  # noqa: E402
+    DRIVE_CURRENT_AND_POWER,
+    hold_body,
+    lockout_hold_request,
+)
 from harness.klt_request import (  # noqa: E402
     expr_measurement as expr,
     measurement,
@@ -72,20 +74,15 @@ from harness.klt_request import (  # noqa: E402
     write_request,
 )
 from harness.schematic_deck import (  # noqa: E402
+    SWITCH_INCLUDE,
     relative_include,
     source_includes,
 )
 from harness.uvlo_limits import FALLING_TYP, RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 
-# Both arms reuse the issue #1208 lockout-hold bench. Load its generator
-# by location because its directory is not a package.
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
-_spec = importlib.util.spec_from_file_location(
-    "gen_lockout_hold_requests", CORE_KLT / "gen_lockout_hold_requests.py"
-)
-lockout_hold = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(lockout_hold)
+SWITCH_DECK = CORE_KLT / SWITCH_INCLUDE
 
 COMMITTED_DUT = HERE.parents[2] / "design" / "netlist" / "gate_driver_core.spice"
 GATED_DUT = HERE / "dut-gated.spice"
@@ -303,7 +300,7 @@ def transient_body(out, dut, bench):
     return TRANSIENT_BODY.format(
         note=NOTE,
         description=description.format(**values),
-        switch=relative_include(CORE_KLT / "design.ngspice", out),
+        switch=relative_include(SWITCH_DECK, out),
         dut=relative_include(dut, out),
         pwl=pwl.format(**values),
     )
@@ -339,7 +336,7 @@ def bleed_body(out, rendered):
     at = next(i for i, line in enumerate(lines) if line.startswith("XMPD "))
     return BLEED_BODY.format(
         note=NOTE,
-        switch=relative_include(CORE_KLT / "design.ngspice", out),
+        switch=relative_include(SWITCH_DECK, out),
         start=BLEED_FROM_V,
         card="\n".join(lines[at : at + 2]),
     )
@@ -350,7 +347,7 @@ def bodies(out, files):
     source = (CORE_KLT / "body.spice").read_text()
     drive_lines = source.split("\n")
     switch_at, dut_at = source_includes(drive_lines)
-    drive_lines[switch_at] = relative_include(CORE_KLT / "design.ngspice", out)
+    drive_lines[switch_at] = relative_include(SWITCH_DECK, out)
     names = {}
     for arm, dut in ARMS.items():
         names[arm] = {}
@@ -359,7 +356,7 @@ def bodies(out, files):
         names[arm]["drive"] = f"body-drive-{arm}.spice"
         files[names[arm]["drive"]] = "\n".join((NOTE, *drive_lines))
         names[arm]["hold"] = f"body-hold-{arm}.spice"
-        files[names[arm]["hold"]] = lockout_hold.hold_body(out, source, dut=dut)
+        files[names[arm]["hold"]] = hold_body(out, source, switch=SWITCH_DECK, dut=dut)
         for bench in TRANSIENT_BENCHES:
             names[arm][bench] = f"body-{bench}-{arm}.spice"
             files[names[arm][bench]] = transient_body(out, dut, bench)
@@ -389,7 +386,7 @@ def _currents():
     """The drive-rail current and power as vectors the step's cards read."""
     return [
         dict(expr(stem, unit, expression), intermediate=True)
-        for stem, unit, expression in lockout_hold.DRIVE_CURRENT_AND_POWER
+        for stem, unit, expression in DRIVE_CURRENT_AND_POWER
     ]
 
 
@@ -397,7 +394,7 @@ def hold_request(body, arm, logic, drive):
     """The issue #1208 three-step corner over the 15 process x temperature points."""
     uvlo_ok = expr("uvlo_ok_v", "V", f"v({UVLO_OK[arm]})")
     return _split(
-        lockout_hold.lockout_hold_request(
+        lockout_hold_request(
             body,
             {
                 "process": process_entries(PROCESSES),

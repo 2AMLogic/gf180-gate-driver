@@ -7,7 +7,6 @@ directory it is handed, so nothing under ``sim/`` is written here.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import pathlib
 import re
@@ -27,18 +26,9 @@ PULSE = re.compile(
 WINDOW = re.compile(r"\.meas tran (\w+)_([hl])\d_\w AVG \S+ FROM=(\d+)n TO=(\d+)n")
 
 sys.path.insert(0, str(SIM))
-from gen_requests_testlib import run_output_generator  # noqa: E402
+from gen_requests_testlib import _load_by_path, run_output_generator  # noqa: E402
+from harness import klt_lockout_hold as bench  # noqa: E402
 from harness.schematic_deck import cards, include_target  # noqa: E402
-
-
-def load_generator():
-    """Load the generator so the derived operands can be tested after a rename."""
-    spec = importlib.util.spec_from_file_location(
-        "lockout_hold_requests_for_test", SIM / SCRIPT
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def derived_exprs(request: dict) -> list[str]:
@@ -149,21 +139,21 @@ class LockoutHoldRequests(unittest.TestCase):
             self.assertEqual(last_low_end, stop, name)
 
     def test_derived_operands_follow_the_last_window_and_operating_point(self) -> None:
-        mod = load_generator()
-        operating_point = mod.operating_point
+        generator = _load_by_path(SIM / SCRIPT, "lockout_hold_requests_for_test")
+        operating_point = bench.operating_point
 
         def renamed_op(name, level):
             return operating_point(f"dc_{name}", level)
 
         split = {
-            "HIGH_WINDOWS": mod.HIGH_WINDOWS[:-1]
+            "HIGH_WINDOWS": bench.HIGH_WINDOWS[:-1]
             + (("h5", 4000, 4500), ("h6", 4500, 5000)),
-            "LOW_WINDOWS": mod.LOW_WINDOWS[:-1]
+            "LOW_WINDOWS": bench.LOW_WINDOWS[:-1]
             + (("l2", 5600, 5800), ("l3", 5800, 6000)),
         }
         out = (pathlib.Path(self._tmp.name) / "split").resolve()
-        with mock.patch.multiple(mod, operating_point=renamed_op, **split):
-            mod.generate(out)
+        with mock.patch.multiple(bench, operating_point=renamed_op, **split):
+            generator.generate(out)
         for name, request in self.requests.items():
             with self.subTest(request=name):
                 self.assertEqual(
