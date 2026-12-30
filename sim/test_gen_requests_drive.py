@@ -61,7 +61,7 @@ from gen_requests_testlib import (  # noqa: E402
     _written_files,
     _written_requests,
 )
-from harness.schematic_deck import include_target  # noqa: E402
+from harness.schematic_deck import IN_DELAY_NS, in_pulse, include_target  # noqa: E402
 
 
 class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase):
@@ -1880,6 +1880,54 @@ class RailHistoryIncludeCards(unittest.TestCase):
                         self.assertEqual(
                             list((sim / self.DIRECTORY).iterdir()), [sim / self.SCRIPT]
                         )
+
+
+class RailHistoryPulseTiming(unittest.TestCase):
+    SCRIPT = "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py"
+
+    def _stage_delay(self, delay_ns):
+        sim = _stage_generator(self, self.SCRIPT)
+        timing = sim / "harness/schematic_deck.py"
+        timing.write_text(
+            timing.read_text().replace(f"IN_DELAY_NS = {IN_DELAY_NS}", f"IN_DELAY_NS = {delay_ns}")
+        )
+        klt = (sim / self.SCRIPT).parent.parent
+        for deck in (klt / "body.spice", klt / "pex/body.spice"):
+            deck.write_text(deck.read_text().replace(in_pulse(), in_pulse(delay_ns=delay_ns)))
+        return sim
+
+    def test_probe_precedes_shifted_pulse_by_ten_ns(self):
+        # At 10 ns the probe falls exactly at the start of the saved window.
+        for delay_ns in (32, 10):
+            with self.subTest(delay_ns=delay_ns):
+                sim = self._stage_delay(delay_ns)
+                proc = _run_generator(sim, self.SCRIPT, "--extracted", "dut.spice")
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                out = (sim / self.SCRIPT).parent
+                for filename in (
+                    "request-from-zero.json",
+                    "request-extracted-slow-from-zero-ss-27c-low.json",
+                ):
+                    req = json.loads((out / filename).read_text())
+                    tstart = req["analysis"]["args"].split()[-1]
+                    pulse_start = int(tstart.removesuffix("n")) + delay_ns
+                    body = (out / req["netlist"]).read_text()
+                    self.assertIn(f"\nvpls pls 0 pulse(0 1 {pulse_start}n ", body, filename)
+                    (probe,) = (
+                        row["spice"] for row in req["measurements"]
+                        if row["name"] == "uvlo_lockout_before_in_v"
+                    )
+                    self.assertEqual(probe.split()[-1], f"AT={pulse_start - 10}n", filename)
+
+    def test_probe_before_saved_window_refuses_before_writing(self):
+        sim = self._stage_delay(8)
+        for args in ((), ("--extracted", "dut.spice")):
+            with self.subTest(args=args):
+                proc = _run_generator(sim, self.SCRIPT, *args)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("before the saved transient window", proc.stderr)
+                script = sim / self.SCRIPT
+                self.assertEqual(list(script.parent.iterdir()), [script])
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):

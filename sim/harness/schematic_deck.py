@@ -57,7 +57,10 @@ SWITCH_INCLUDE = "design.ngspice"
 DUT_INCLUDE = "../../../design/netlist/gate_driver_core.spice"
 
 # Nominal IN timing shared by the schematic and PEX drive decks.
-IN_DELAY_NS, IN_EDGE_NS, IN_HIGH_NS, IN_PERIOD_NS = 20, 1, 300, 700
+IN_DELAY_NS = 20
+IN_EDGE_NS = 1
+IN_HIGH_NS = 300
+IN_PERIOD_NS = 700
 
 
 def in_pulse(*, delay_ns=IN_DELAY_NS, high_ns=IN_HIGH_NS, period_ns=IN_PERIOD_NS):

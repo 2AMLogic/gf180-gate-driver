@@ -69,7 +69,7 @@ EXTRACTED_SLOW_RAMP_NS = 10_000
 # The graded bench's transient step, and its lockout sample 180 ns after IN rises.
 STEP = "0.1n"
 # The lockout is read this long before IN first moves.
-SETTLED_NS = 10
+LOCKOUT_LEAD_NS = 10
 # Per-unit allowances: the fleet's whole-job ceiling is 3600 s and a job's
 # bound is this times its units plus 120 s. The shared 3000 s keeps a slow
 # or extracted unit alone in its job; 900 s lets three grid units share one.
@@ -112,10 +112,20 @@ def swap(lines, old, new):
     lines[lines.index(old)] = new
 
 
+def in_start_ns(hold_end_ns):
+    """Return the shifted pulse start, allowing for the saved pre-IN sample."""
+    if IN_DELAY_NS < LOCKOUT_LEAD_NS:
+        raise ValueError(
+            f"An IN delay of {IN_DELAY_NS} ns puts the {LOCKOUT_LEAD_NS} ns "
+            "pre-IN lockout sample before the saved transient window"
+        )
+    return hold_end_ns + IN_DELAY_NS
+
+
 def rail_body(deck, expression, start, ramp_ns, hold_end_ns):
     """Apply the three stimulus changes to a copy of the relocated deck lines."""
     lines = deck.copy()
-    swap(lines, in_pulse(), in_pulse(delay_ns=hold_end_ns + IN_DELAY_NS))
+    swap(lines, in_pulse(), in_pulse(delay_ns=in_start_ns(hold_end_ns)))
     swap(lines, VOUT_N, "bvout_n vout_n 0 V='v(OUT)/v(VDD_SET)'")
     swap(
         lines,
@@ -168,7 +178,7 @@ def request(tb, body, lockout, processes, temps, supply, hold_end_ns, timeout_s=
     rows.append(
         measurement(
             "uvlo_lockout_before_in_v",
-            f"FIND {lockout} AT={hold_end_ns + SETTLED_NS}n",
+            f"FIND {lockout} AT={in_start_ns(hold_end_ns) - LOCKOUT_LEAD_NS}n",
             "V",
         )
     )
