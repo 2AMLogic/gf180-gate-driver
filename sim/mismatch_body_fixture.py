@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as _dt
+import functools
 import importlib.util
 import sys
 import tempfile
@@ -72,7 +73,7 @@ def load_runner(key: str):
     return module
 
 
-def _point_result(point, base, status, *, names, spread, failed_message, output):
+def _point_result(point, base, status="ok", *, names, spread, failed_message, output):
     """One synthetic `PointResult`: `base + spread * i` for the `i`-th of
     `names`, or no measurements and `failed_message` for a failed sample."""
     measurements = (
@@ -88,13 +89,6 @@ def _result(point, base, status="ok"):
     return _point_result(
         point, base, status, names=_MEASUREMENTS, spread=0.001,
         failed_message="Timestep too small;\n  aborted", output="",
-    )
-
-
-def _ronw_result(module, point, base, status="ok"):
-    return _point_result(
-        point, base, status, names=module.FLATTEN_NAMES, spread=0.01,
-        failed_message="aborted", output="raw\n",
     )
 
 
@@ -301,7 +295,10 @@ def build_ronw_outcomes(module, scenario: str):
     points = [module.DevicePoint(corner=corner, temp_c=temp) for corner, temp in module.GRID[:4]]
     return _synthetic_outcomes(
         module, points, scenario, base_start=2.0, base_step=0.1, sample_step=0.001,
-        make_result=lambda point, base, status="ok": _ronw_result(module, point, base, status),
+        make_result=functools.partial(
+            _point_result, names=module.FLATTEN_NAMES, spread=0.01,
+            failed_message="aborted", output="raw\n",
+        ),
     )
 
 
