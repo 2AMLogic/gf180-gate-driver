@@ -97,7 +97,7 @@ def targets(report):
 
 
 def point(corner, target):
-    """One report unit reduced to what the disposition needs."""
+    """Raw measurements and timing disposition for one report corner."""
     values = {row["name"]: row.get("value") for row in corner["measurements"]}
     vdrv = corner["supply_v"][DRIVE_SUPPLY]
     timing = {
@@ -120,6 +120,7 @@ def point(corner, target):
         "corner_id": corner_id(corner),
         "vlogic": corner["supply_v"][LOGIC_SUPPLY],
         "vdrv": vdrv,
+        "values": values,
         "timing": timing,
         "disposition": disposition,
         "within_target": disposition == SWITCHING
@@ -280,12 +281,12 @@ def render_table(report):
         "|---|" + "---|" * (len(names) + 2),
     ]
     for corner in report["corners"]:
-        values = {row["name"]: row.get("value") for row in corner["measurements"]}
-        cells = [sigfig(values.get(name)) for name in names]
+        entry = point(corner, target)
+        cells = [sigfig(entry["values"].get(name)) for name in names]
         lines.append(
-            f"| `{corner_id(corner)}` | "
+            f"| `{entry['corner_id']}` | "
             + " | ".join(cells)
-            + f" | {point(corner, target)['disposition']} | {verdict(corner, limits)} |"
+            + f" | {entry['disposition']} | {verdict(corner, limits)} |"
         )
     return lines
 
