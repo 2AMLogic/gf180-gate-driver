@@ -29,6 +29,9 @@ carry, and the cold-lockout report labels every message with its input slot,
 checks each slot's recorded paths against the expected bench, and compares
 the bare hex digest the envelope records.
 
+The streaming read itself (:func:`sha256_file_with_size`) also serves the
+evidence writer, ``evidence_store``, which needs the byte count as well.
+
 Stdlib-only and import-cheap on purpose: ``hashlib`` to digest and
 ``pathlib`` to name a file, and nothing from the simulator side (``pdk.py``,
 ``klt``, ngspice or a located PDK) -- the same boundary ``uvlo_levels.py``,
@@ -79,6 +82,21 @@ def live_file(repo_root: Path, entry: dict[str, Any]) -> Path | None:
     return target if target.is_file() else None
 
 
+def sha256_file_with_size(path: Path) -> tuple[str, int]:
+    """Streamed SHA-256 digest of a file's bytes, and how many were read.
+
+    Both come from the same pass, so the count is of the bytes digested.
+    The evidence writer (``evidence_store``) checks a manifest against both.
+    """
+    digest = hashlib.sha256()
+    size = 0
+    with open(path, "rb") as handle:
+        while chunk := handle.read(1 << 20):
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
 def sha256_file(path: Path) -> str:
     """Streamed SHA-256 digest of a file's bytes: 64 hex characters, no prefix.
 
@@ -86,8 +104,4 @@ def sha256_file(path: Path) -> str:
     result to the recorded value as it is; a caller whose pins carry the
     ``sha256:`` prefix adds it to the result.
     """
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 16), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return sha256_file_with_size(path)[0]
