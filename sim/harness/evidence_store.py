@@ -232,7 +232,7 @@ def _manifest_checker():
     (once) and cached.
 
     The writer shares two things with CI from that one module: the manifest
-    schema rule (:func:`_manifest_problems`, issue #562) and the broker HTTP
+    schema rule (``manifest_problems``, issue #562) and the broker HTTP
     client (:func:`probe_broker`, issue #636). The checker owns both and the
     writer loads it from its path (the harness is not importable from the
     script, nor the script from the harness, without this), so neither can
@@ -252,13 +252,6 @@ def _manifest_checker():
     return _checker
 
 
-def _manifest_problems(manifest) -> list[str]:
-    """``manifest_problems`` from the shared checker (issue #562): one schema
-    rule for both entry points, so the writer refuses to install a manifest
-    this repository's own CI would reject."""
-    return _manifest_checker().manifest_problems(manifest)
-
-
 def put_files(files: list[tuple[Path, str]], repo_root: Path, *,
               klt: str = "klt", run=subprocess.run) -> tuple[dict, list[str]]:
     """Store every ``(path, name)`` and return ``(manifest, empty_names)``.
@@ -268,8 +261,9 @@ def put_files(files: list[tuple[Path, str]], repo_root: Path, *,
     stored (the store's minimum object is one byte); their names are returned
     so the summary can list them -- their content is fully known. After the
     puts, the merged manifest is validated against the schema CI enforces on
-    committed manifests (:func:`_manifest_problems`, issue #562), and every
-    entry is cross-checked against a local re-hash of its file.
+    committed manifests (the shared checker's ``manifest_problems``,
+    issue #562), and every entry is cross-checked against a local re-hash of
+    its file.
     Any failure raises :class:`StoreError`; the manifest is then discarded.
     """
     names = [n for _, n in files]
@@ -302,7 +296,7 @@ def put_files(files: list[tuple[Path, str]], repo_root: Path, *,
                 manifest = json.load(fh)
         except (OSError, ValueError) as exc:
             raise StoreError(f"klt wrote no readable manifest: {exc}") from None
-    problems = _manifest_problems(manifest)
+    problems = _manifest_checker().manifest_problems(manifest)
     if problems:
         raise StoreError("klt returned a manifest this repository's CI would "
                          "reject: " + "; ".join(problems))
