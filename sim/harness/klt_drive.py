@@ -220,7 +220,22 @@ def _spelled(word):
     return word
 
 
-def meas_card(tb, name, label, kind):
+def meas_tran_index(tb):
+    """The manifest's ``meas tran`` commands, split into tokens, by lowercased label.
+
+    Every command under a label is kept in ``analyses`` order, incomplete ones
+    and those of any kind included: judging them is :func:`meas_card`'s job,
+    for the labels it is asked about.
+    """
+    index = {}
+    for command in tb.get("analyses", ()):
+        words = command.split()
+        if len(words) >= 3 and [word.lower() for word in words[:2]] == ["meas", "tran"]:
+            index.setdefault(words[2].lower(), []).append(words)
+    return index
+
+
+def meas_card(tb, index, name, label, kind):
     """The manifest's one ``meas tran <label> <kind>`` command as the ``name`` card.
 
     ``analyses`` is the control block the harness renders into every local
@@ -228,18 +243,15 @@ def meas_card(tb, name, label, kind):
     the local sweep grades, so the ``name`` card is that command with its
     meas name swapped for ``name`` and its keywords in the committed
     requests' spelling. Keywords are matched without regard to case; nodes
-    and values are carried as written. Exactly one such transient command,
-    of the card's ``kind``, must stand behind each card (issues #789, #805):
-    with none, with two, or with one of another kind, nothing would say
-    which instant or crossing the request reports.
+    and values are carried as written. ``index`` is ``tb``'s
+    :func:`meas_tran_index`, built once by a caller that renders several
+    cards. Exactly one such transient command, of the card's ``kind``, must
+    stand behind each card (issues #789, #805): with none, with two, or with
+    one of another kind, nothing would say which instant or crossing the
+    request reports.
     """
     manifest_name = tb.get("name", "tb.json")
-    words = [command.split() for command in tb.get("analyses", ())]
-    named = [
-        command
-        for command in words
-        if [word.lower() for word in command[:3]] == ["meas", "tran", label.lower()]
-    ]
+    named = index.get(label.lower(), [])
     found = [
         command
         for command in named
@@ -286,6 +298,7 @@ def uvlo_probes(tb):
     """
     name = tb.get("name", "tb.json")
     aliases = tb.get("measure", {})
+    index = meas_tran_index(tb)
     rows = []
     for probe in (
         "uvlo_lockout_at_in_high",
@@ -298,7 +311,11 @@ def uvlo_probes(tb):
                 f"{name}: measure must alias {probe} to a `meas tran` FIND command"
             )
         rows.append(
-            {"name": probe, "unit": "V", "spice": meas_card(tb, probe, label, "FIND")}
+            {
+                "name": probe,
+                "unit": "V",
+                "spice": meas_card(tb, index, probe, label, "FIND"),
+            }
         )
     return rows
 
