@@ -1920,8 +1920,9 @@ class RailHistoryPulseTiming(unittest.TestCase):
                     self.assertEqual(probe.split()[-1], f"AT={pulse_start - 10}n", filename)
 
     def test_probe_not_inside_saved_window_refuses_before_writing(self):
-        # 10 ns puts the probe on the window's start, 8 ns before it.
-        for delay_ns in (10, 8):
+        # 10.01 ns puts the probe inside the window but within one transient
+        # step of its start, 10 ns on the start, 8 ns before it.
+        for delay_ns in (10.01, 10, 8):
             sim = self._stage_delay(delay_ns)
             for args in ((), ("--extracted", "dut.spice")):
                 with self.subTest(delay_ns=delay_ns, args=args):

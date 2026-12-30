@@ -67,7 +67,8 @@ RAMP_NS, HOLD_NS = 2_000, 2_000
 SLOW_RAMP_NS = 100_000
 EXTRACTED_SLOW_RAMP_NS = 10_000
 # The graded bench's transient step, and its lockout sample 180 ns after IN rises.
-STEP = "0.1n"
+STEP_NS = 0.1
+STEP = f"{STEP_NS}n"
 # The lockout is read this long before IN first moves.
 LOCKOUT_LEAD_NS = 10
 # Per-unit allowances: the fleet's whole-job ceiling is 3600 s and a job's
@@ -114,13 +115,13 @@ def swap(lines, old, new):
 
 def in_start_ns(hold_end_ns):
     """Return the shifted pulse start, allowing for the saved pre-IN sample."""
-    # Equality is refused too: ngspice's first saved step can land just after
-    # TSTART, which leaves a probe at TSTART with nothing to measure.
-    if IN_DELAY_NS <= LOCKOUT_LEAD_NS:
+    # ngspice saves its first point up to one step after TSTART, and a probe
+    # ahead of that point has nothing to measure.
+    if IN_DELAY_NS - LOCKOUT_LEAD_NS <= STEP_NS:
         raise ValueError(
-            f"An IN delay of {IN_DELAY_NS} ns puts the {LOCKOUT_LEAD_NS} ns "
-            "pre-IN lockout sample at or before the start of the saved "
-            "transient window"
+            f"An IN delay of {IN_DELAY_NS} ns does not put the {LOCKOUT_LEAD_NS} ns "
+            f"pre-IN lockout sample more than one {STEP_NS} ns transient step "
+            "after the start of the saved transient window"
         )
     return hold_end_ns + IN_DELAY_NS
 
