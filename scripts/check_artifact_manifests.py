@@ -364,8 +364,9 @@ def _fetch_hash(url: str) -> tuple[str, int]:
 
 
 def verify_entry(broker: Broker, entry: dict) -> dict:
+    """Verify the broker key and stored bytes for a schema-validated entry."""
     key = uri_key(entry["uri"])
-    repo = repo_from_key(key) or entry["producer"]["loom.repo"]
+    repo = entry["producer"]["loom.repo"]
     if not REPO_RE.match(repo):
         raise ToolError(f"entry {entry['sha256']}: repo {repo!r} is not owner/name")
     result = {"sha256": entry["sha256"], "name": entry.get("name"), "size": entry["size"]}
@@ -385,8 +386,7 @@ def verify_entry(broker: Broker, entry: dict) -> dict:
     if status != 200:
         raise _refused("get", status, got)
     answer_key = got.get("key")
-    if not isinstance(answer_key, str) or answer_key != key \
-            or answer_key.rsplit("/", 1)[-1] != entry["sha256"]:
+    if not isinstance(answer_key, str) or answer_key != key:
         return {**result, "status": "key_mismatch"}
     url = got.get("url")
     if not isinstance(url, str) or not url:
