@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # sim/
+from harness.klt_drive import paired_supply_v
 from harness.klt_request import measurement, write_request
 from harness.netlist_closure import sha256_file
 
@@ -77,7 +78,7 @@ def generate(out):
             req["corners"] = {
                 "process": [ss],
                 "temperature_c": [27.0],
-                "supply_v": {"vsup_logic": [logic], "vsup_drv": [drive]},
+                "supply_v": paired_supply_v([(logic, drive)]),
             }
             write_request(out / f"request-{leg}-{point}.json", req)
 
