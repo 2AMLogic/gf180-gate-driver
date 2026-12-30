@@ -499,7 +499,7 @@ def build_record_body(
     # granularity.
     by_corner: dict[str, dict[float, float]] = {}
     for o in outcomes:
-        value = o.baseline_value(primary_name)
+        value = o.baseline.measurements.get(primary_name)
         if value is not None:
             by_corner.setdefault(o.point.corner.name, {})[o.point.temp_c] = value
     min_same_corner_step = min(

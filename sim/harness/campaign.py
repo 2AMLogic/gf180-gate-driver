@@ -103,9 +103,6 @@ class PointOutcome:
     def control_value(self, name: str) -> float | None:
         return self.controls[0][1].measurements.get(name)
 
-    def baseline_value(self, name: str) -> float | None:
-        return self.baseline.measurements.get(name)
-
     @staticmethod
     def _identical(a: dict, b: dict) -> bool:
         if not a or set(a) != set(b):
