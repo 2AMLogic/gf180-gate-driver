@@ -473,12 +473,9 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     is edited, and an edit to one would silently change which corners the
     sign-off path exercised. Both generators read the axes off the harness:
     the process axis as the corners of the ordered ``mos`` set, each with
-    its section bundle, the temperature axis as ``DEFAULT_TEMPERATURES_C``;
-    the KLT side's one ``TEMPS`` is ``harness/klt_uvlo.py``'s, the UVLO
-    envelope both generators build on. This class pins the structure -- the
-    requests' axes equal the harness's, and a harness axis edit reaches
-    every request both generators write -- while the committed-byte
-    comparison still pins the rendered requests.
+    its section bundle, the temperature axis as ``DEFAULT_TEMPERATURES_C``.
+    These tests check that the requests use the harness axes and follow edits
+    to them. The byte comparison checks the rendered requests.
     """
 
     # What every committed request was measured over, and the committed
@@ -520,7 +517,6 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.corners = _load_harness("corners")
-        cls.uvlo = _load_harness("klt_uvlo")
         cls.gen = _load_uvlo_trip_generator()
 
     def test_process_axis_is_each_mos_corner_led_by_its_mos_section(self) -> None:
@@ -538,16 +534,14 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
         self.assertEqual(sections, self.SECTIONS)
 
     def test_temperature_axis_is_the_harness_default(self) -> None:
-        self.assertEqual(self.corners.DEFAULT_TEMPERATURES_C, tuple(self.TEMPS))
-        self.assertEqual(self.uvlo.TEMPS, self.TEMPS)
-        # ... and every sign-off request carries the KLT side's one axis,
-        # supply-swept or not.
+        default = self.corners.DEFAULT_TEMPERATURES_C
+        self.assertEqual(default, tuple(self.TEMPS))
         for request in (
             self.gen.trip(),
             self.gen.response(),
             self.gen.rail([6.0], {"min": 6.0, "max": 6.0}),
         ):
-            self.assertEqual(request["corners"]["temperature_c"], self.uvlo.TEMPS)
+            self.assertEqual(request["corners"]["temperature_c"], list(default))
 
     def test_a_harness_axis_edit_reaches_every_request(self) -> None:
         """The one check that tells an axis read off the harness from a
@@ -1694,67 +1688,28 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
 
 class UvloBuildersReturnFreshContainers(unittest.TestCase):
-    """``harness/klt_uvlo.py``'s builders hand out containers of their own.
-
-    The module's docstring promises that every builder returns
-    freshly-built containers, "as ``envelope`` does", but ``klt_request._request``
-    only shallow-copies the mapping (``dict(corners)``), so a builder that
-    put the module-level ``TEMPS`` straight into ``corners`` -- a caller's
-    ``temps`` and ``supply_v`` likewise -- would have every request built in
-    one process share the one temperature-axis list, and an in-place edit to
-    one request's axis would silently move every other request's, and
-    ``klt_uvlo.TEMPS`` with it: both generators build their whole emitted set
-    in one ``main()``.
-
-    Nothing mutated a request's ``corners``, so the byte comparison could
-    not see the alias, and still cannot: the copy is behaviour-preserving for
-    every current caller (JSON renders a copied list identically). This class
-    pins what those bytes cannot show: no request's axis *is* the module's or
-    the caller's object, an in-place edit to one request reaches neither the
-    module, the caller nor another request, and ``trip()``'s graded
-    ``limits`` dicts stay per-request.
-
-    The same shallow semantics ``envelope`` keeps: a copied ``supply_v``
-    mapping still holds the caller's own per-supply lists, as ``envelope``'s
-    ``list(measurements)`` holds the caller's row dicts.
-    """
+    """Requests own their temperature lists, supply mappings and trip limits."""
 
     ANALYSIS = {"kind": "op", "args": ""}
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.uvlo = _load_harness("klt_uvlo")
-
-    def setUp(self) -> None:
-        temps = self.uvlo.TEMPS
-        self.addCleanup(temps.__setitem__, slice(None), list(temps))
-
-    def test_no_request_temperature_axis_is_the_modules(self) -> None:
-        """``base()`` over the default grid and ``trip()`` copy ``TEMPS``."""
-        for label, request in (
-            ("base()", self.uvlo.base("body.spice", self.ANALYSIS, [])),
-            ("trip()", self.uvlo.trip()),
-        ):
-            self.assertEqual(request["corners"]["temperature_c"], self.uvlo.TEMPS)
-            self.assertIsNot(
-                request["corners"]["temperature_c"],
-                self.uvlo.TEMPS,
-                f"{label}'s temperature axis is harness/klt_uvlo.py's own "
-                "TEMPS list; copy it",
-            )
+        cls.corners = _load_harness("corners")
+        cls.limits = _load_harness("uvlo_limits")
 
     def test_editing_one_requests_axis_reaches_no_other_request(self) -> None:
-        """The blast radius the issue describes: requests built in one process
-        must not share an axis, whatever one of them does to it afterwards."""
-        analysis = self.ANALYSIS
-        first = self.uvlo.base("body.spice", analysis, [])
-        second = self.uvlo.base("body.spice", analysis, [])
-        trip = self.uvlo.trip()
-        before = list(self.uvlo.TEMPS)
+        expected = list(self.corners.DEFAULT_TEMPERATURES_C)
+        first = self.uvlo.trip()
+        second = self.uvlo.base("body.spice", self.ANALYSIS, [])
+        self.assertEqual(first["corners"]["temperature_c"], expected)
         first["corners"]["temperature_c"].append(999.0)
-        self.assertEqual(self.uvlo.TEMPS, before)
-        self.assertEqual(second["corners"]["temperature_c"], before)
-        self.assertEqual(trip["corners"]["temperature_c"], before)
+        self.assertEqual(second["corners"]["temperature_c"], expected)
+        self.assertEqual(self.uvlo.trip()["corners"]["temperature_c"], expected)
+
+    def test_explicit_empty_temperature_axis(self) -> None:
+        request = self.uvlo.base("body.spice", self.ANALYSIS, [], temps=[])
+        self.assertEqual(request["corners"]["temperature_c"], [])
 
     def test_the_callers_axis_containers_are_not_the_requests(self) -> None:
         """A caller's ``temps`` list and ``supply_v`` mapping are copied in, so
@@ -1767,14 +1722,13 @@ class UvloBuildersReturnFreshContainers(unittest.TestCase):
         self.assertIsNot(overridden["corners"]["temperature_c"], temps)
         self.assertEqual(swept["corners"]["supply_v"], supply_v)
         self.assertIsNot(swept["corners"]["supply_v"], supply_v)
+        self.assertIs(swept["corners"]["supply_v"]["vsup_drv"], supply_v["vsup_drv"])
         overridden["corners"]["temperature_c"].append(999.0)
         swept["corners"]["supply_v"]["vsup_logic"] = [3.3]
         self.assertEqual(temps, [27.0])
         self.assertEqual(supply_v, {"vsup_drv": [6.0]})
 
     def test_the_trip_limits_are_per_request_dicts(self) -> None:
-        """``trip()``'s graded ``limits`` are copies of the module's: the care
-        ``base()`` was missing, pinned here so both builders keep it."""
         def limits() -> dict:
             return {
                 m["name"]: m["limits"]
@@ -1782,16 +1736,19 @@ class UvloBuildersReturnFreshContainers(unittest.TestCase):
                 if "limits" in m
             }
 
+        expected = {
+            name: {"min": low, "max": high}
+            for name, (low, high) in (
+                ("falling_trip_v", self.limits.FALLING_RANGE),
+                ("rising_trip_v", self.limits.RISING_RANGE),
+            )
+        }
         first, second = limits(), limits()
-        for row, module_dict in (
-            ("falling_trip_v", self.uvlo.FALLING_LIMITS),
-            ("rising_trip_v", self.uvlo.RISING_LIMITS),
-        ):
-            self.assertEqual(first[row], module_dict)
-            self.assertIsNot(first[row], module_dict)
-            self.assertIsNot(first[row], second[row])
-            first[row]["min"] = 0.0
-            self.assertEqual(module_dict, second[row], row)
+        self.assertEqual(first, expected)
+        for bounds in first.values():
+            bounds["min"] = 0.0
+        self.assertEqual(second, expected)
+        self.assertEqual(limits(), expected)
 
 
 class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
