@@ -43,6 +43,9 @@ CORNER = re.compile(r"(\w+)/vsup_drv=([\d.]+)_vsup_logic=([\d.]+)V/(-?\d+)C")
 TIMING = (("rise", "trise_s"), ("fall", "tfall_s"), ("tPDLH", "tpdlh_s"), ("tPDHL", "tpdhl_s"))
 TIMING_NAMES = " / ".join(name for name, _ in TIMING)
 LOCKOUT, BEFORE, OUT = "uvlo_lockout_at_in_high", "uvlo_lockout_before_in_v", "uvlo_vout_at_in_high_v"
+STATE = (("lockout before IN", BEFORE), ("lockout", LOCKOUT), ("OUT", OUT))
+STATE_AT_IN_HIGH = tuple(column for column in STATE if column[1] != BEFORE)
+OUT_ONLY = tuple(column for column in STATE if column[1] == OUT)
 SOURCE, SINK = "ipeak_source_a", "ipeak_sink_a"
 APPROACH = {"from-zero": "from 0 V", "from-stretch": "from 6.0 V"}
 
@@ -128,6 +131,14 @@ def drive_cells(row):
     return [currents(row), *timing(row)]
 
 
+def state_head(prefix="", columns=STATE):
+    return [f"{prefix}{name} (V)" for name, _ in columns]
+
+
+def state_cells(row, columns=STATE):
+    return [volts(row.get(key)) for _, key in columns]
+
+
 def label(corner_id):
     process, drive, logic, temp = CORNER.match(corner_id).groups()
     return f"`{process}`, {temp} °C", f"{logic} / {drive}"
@@ -158,27 +169,28 @@ def flat_december():
 
 def grid_table(flat, points, zero, stretch, drive):
     """The 45-point schematic grid: state columns, or drive and timing columns."""
+    groups = (
+        ("Flat rail", flat, STATE_AT_IN_HIGH),
+        ("From 0 V", zero, STATE),
+        ("From 6.0 V", stretch, STATE),
+    )
     head = ["Point", "Rail (V)"]
-    for stem, title in (("flat", "Flat rail"), ("zero", "From 0 V"), ("stretch", "From 6.0 V")):
+    for title, _, columns in groups:
         if drive:
             head += drive_head(f"{title}: ")
         else:
-            head += [f"{title}: lockout (V)", f"{title}: OUT (V)"]
-        if stem != "flat" and not drive:
-            head.insert(len(head) - 2, f"{title}: lockout before IN (V)")
+            head += state_head(f"{title}: ", columns)
     print("| " + " | ".join(head) + " |")
     print("|---|" + "---|" * (len(head) - 1))
     for corner_id in points:
         point, rail = label(corner_id)
         cells = [point, rail]
-        for stem, rows in (("flat", flat), ("zero", zero), ("stretch", stretch)):
+        for _, rows, columns in groups:
             row = rows.get(corner_id, {})
             if drive:
                 cells += drive_cells(row)
             else:
-                if stem != "flat":
-                    cells.append(volts(row.get(BEFORE)))
-                cells += [volts(row.get(LOCKOUT)), volts(row.get(OUT))]
+                cells += state_cells(row, columns)
         print("| " + " | ".join(cells) + " |")
 
 
@@ -188,8 +200,8 @@ def leg_table(flat, legs, points, drive):
     if drive:
         head += drive_head("December, flat rail: ") + drive_head("")
     else:
-        head += ["December, flat rail: OUT (V)", "lockout before IN (V)", "lockout (V)", "OUT (V)",
-                 "Schematic: lockout (V)", "Schematic: OUT (V)"]
+        head += state_head("December, flat rail: ", OUT_ONLY) + state_head()
+        head += state_head("Schematic: ", STATE_AT_IN_HIGH)
     print("| " + " | ".join(head) + " |")
     print("|---|" + "---|" * (len(head) - 1))
     for corner_id in points:
@@ -203,16 +215,16 @@ def leg_table(flat, legs, points, drive):
             if drive:
                 cells += drive_cells(was) + drive_cells(row)
             else:
-                cells += [volts(was.get(OUT)), volts(row.get(BEFORE)), volts(row.get(LOCKOUT)), volts(row.get(OUT))]
-                cells += [volts(legs["schematic-" + stem].get(corner_id, {}).get(LOCKOUT)),
-                          volts(legs["schematic-" + stem].get(corner_id, {}).get(OUT))]
+                cells += state_cells(was, OUT_ONLY) + state_cells(row)
+                cells += state_cells(legs["schematic-" + stem].get(corner_id, {}), STATE_AT_IN_HIGH)
             print("| " + " | ".join(cells) + " |")
 
 
 def rate_table(main, slow, points):
-    head = ["Point", "Approach", "lockout before IN (V)", "lockout (V)", "OUT (V)", "source / sink (A)",
-            "slower ramp: lockout before IN (V)", "slower ramp: lockout (V)", "slower ramp: OUT (V)",
-            "slower ramp: source / sink (A)"]
+    head = ["Point", "Approach"]
+    for prefix in ("", "slower ramp: "):
+        head += state_head(prefix)
+        head.append(f"{prefix}source / sink (A)")
     print("| " + " | ".join(head) + " |")
     print("|---|" + "---|" * (len(head) - 1))
     for corner_id in points:
@@ -223,7 +235,7 @@ def rate_table(main, slow, points):
                 continue
             cells = [f"{point}, {rail} V", APPROACH[stem]]
             for r in (row, rate):
-                cells += [volts(r.get(name)) for name in (BEFORE, LOCKOUT, OUT)]
+                cells += state_cells(r)
                 cells.append(currents(r))
             print("| " + " | ".join(cells) + " |")
 
@@ -297,10 +309,9 @@ def main():
             was, row = legs["extracted-from-zero"].get(corner_id), rows.get(corner_id)
             if was is None or row is None:
                 continue
-            print(f"- {point_name(corner_id)}: lockout before IN "
-                  f"{volts(was.get(BEFORE))} → {volts(row.get(BEFORE))} V, lockout "
-                  f"{volts(was.get(LOCKOUT))} → {volts(row.get(LOCKOUT))} V, OUT "
-                  f"{volts(was.get(OUT))} → {volts(row.get(OUT))} V, source / sink "
+            state = ", ".join(f"{label} {volts(was.get(key))} → {volts(row.get(key))} V"
+                              for label, key in STATE)
+            print(f"- {point_name(corner_id)}: {state}, source / sink "
                   f"{currents(was)} → {currents(row)} A, "
                   f"{TIMING_NAMES} {' / '.join(timing(was))} → {' / '.join(timing(row))} ns (2 µs → 10 µs)")
 
