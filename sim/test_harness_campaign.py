@@ -706,7 +706,7 @@ class EvidenceWriterTests(unittest.TestCase):
 
     def _write_ronw_logs(self, *, converged):
         """`write_logs` over `_ronw_outcome`, as `{filename: text-on-disk}`."""
-        module = fixture.load_ronw()
+        module = fixture.load_runner("ronw")
         outcome = self._ronw_outcome(module, converged=converged)
         with tempfile.TemporaryDirectory() as tmp:
             module.write_logs(Path(tmp), self.RONW_RECORD, _STAMP, _PDK, _NGSPICE, outcome)
@@ -894,7 +894,7 @@ class RecordBodyGoldenTests(unittest.TestCase):
                 self.assertIn("`pfet_06v0` does (`par_k = 0.00517`)", body)
 
     def test_ronw_material_excursion_triggers_a_decision_record(self):
-        module = fixture.load_ronw()
+        module = fixture.load_runner("ronw")
         outcomes = fixture.build_ronw_outcomes(module, "clean")
         point = outcomes[0]
         name = "ronw_n06_3.6"
@@ -915,7 +915,7 @@ class RecordBodyGoldenTests(unittest.TestCase):
         self.assertNotIn("already absorbs the measured local-mismatch spread", body)
 
     def test_ronw_adjacent_temperature_step_respects_grid_adjacency(self):
-        module = fixture.load_ronw()
+        module = fixture.load_runner("ronw")
         name = "ronw_n06_3.6"
 
         def body_with(edit):
@@ -1242,7 +1242,7 @@ class RonwNoConvergedDrawTests(unittest.TestCase):
         # a worst excursion exists, so the measured narrative renders, but no
         # point has the two draws a standard deviation needs. `sigma_lo`/`hi`
         # defaulted to 0.0, so the record claimed a measured zero spread.
-        module = fixture.load_ronw()
+        module = fixture.load_runner("ronw")
         outcomes = [
             campaign.PointOutcome(o.point, o.baseline, o.controls, o.samples[:1])
             for o in fixture.build_ronw_outcomes(module, "clean")
@@ -1285,7 +1285,7 @@ class RonwMissingControlTests(unittest.TestCase):
         return outcomes
 
     def test_measured_draws_without_a_control_report_error_and_the_missing_measurement(self):
-        module = fixture.load_ronw()
+        module = fixture.load_runner("ronw")
         verdict, line, finding = self._render(module, self._without_control(module))
         self.assertEqual("ERROR", verdict)
         self.assertIn("20 of 20 local-mismatch draws measured `ronw_n06_3.6`", line)
@@ -1296,7 +1296,7 @@ class RonwMissingControlTests(unittest.TestCase):
         self.assertIn("neither supports nor contradicts", finding)
 
     def test_the_verdict_and_finding_do_not_call_the_measured_draws_failed(self):
-        module = fixture.load_ronw()
+        module = fixture.load_runner("ronw")
         _, line, finding = self._render(module, self._without_control(module))
         for text in (line, finding):
             self.assertNotIn("no Monte Carlo sample completed", text)
@@ -1306,7 +1306,7 @@ class RonwMissingControlTests(unittest.TestCase):
             self.assertNotIn("materiality threshold", text)
 
     def test_the_reported_count_is_the_measured_draws_not_those_run(self):
-        module = fixture.load_ronw()
+        module = fixture.load_runner("ronw")
         verdict, line, finding = self._render(
             module, self._without_control(module, "mixed", lacking=(0, 1, 3))
         )
@@ -1316,7 +1316,7 @@ class RonwMissingControlTests(unittest.TestCase):
         self.assertIn("14 measured draws", finding)
 
     def test_converged_draws_that_did_not_measure_the_row_blame_the_draws_not_the_control(self):
-        module = fixture.load_ronw()
+        module = fixture.load_runner("ronw")
         outcomes = fixture.build_ronw_outcomes(module, "clean")
         for point in outcomes:
             for _, result in point.samples:
@@ -1331,7 +1331,7 @@ class RonwMissingControlTests(unittest.TestCase):
             self.assertNotIn("No Monte Carlo draw converged", text)
 
     def test_the_zero_convergence_disclosure_stays_reserved_for_zero_converged_draws(self):
-        module = fixture.load_ronw()
+        module = fixture.load_runner("ronw")
         verdict, line, _ = self._render(module, fixture.build_ronw_outcomes(module, "error"))
         self.assertEqual("ERROR", verdict)
         self.assertEqual("  - **Overall: ERROR** -- no Monte Carlo sample completed.", line)
@@ -2403,10 +2403,6 @@ class MismatchSelectionTests(_PatchedEnvCase):
     # -- the four runners, over their own grids ----------------------------
 
     @staticmethod
-    def _load(key):
-        return fixture.load_ronw() if key == "ronw" else fixture.load_runner(key)
-
-    @staticmethod
     def _point_id(module, index):
         if hasattr(module, "build_points"):
             return module.build_points()[index].corner_id
@@ -2425,7 +2421,7 @@ class MismatchSelectionTests(_PatchedEnvCase):
         for key in ("indrv", "inb", "taper", "ronw"):
             with self.subTest(runner=key):
                 self.dispatched.clear()
-                module = self._load(key)
+                module = fixture.load_runner(key)
                 n = module.DEFAULT_SAMPLES
                 run = self._drive(module, "--no-write")
                 self.assertEqual(run.code, 0)
@@ -2442,7 +2438,7 @@ class MismatchSelectionTests(_PatchedEnvCase):
         for key, index in self.REAL_SMOKE_POINT:
             with self.subTest(runner=key):
                 self.dispatched.clear()
-                module = self._load(key)
+                module = fixture.load_runner(key)
                 run = self._drive(module, "--no-write", "--smoke")
                 self.assertEqual(run.code, 0)
                 self.assertEqual(run.dispatched, [(index, self._point_id(module, index), 3)])
