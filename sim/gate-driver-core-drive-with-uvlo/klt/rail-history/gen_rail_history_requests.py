@@ -90,11 +90,6 @@ POINTS = (
     ("ss-m40c-mid", "ss", -40.0, 3.30, 5.00),  # 4.737 / 5.115 V
     ("ss-m40c-high", "ss", -40.0, 3.63, 5.50),
 )
-# The rate control runs at slow/slow over the two rail points between their
-# trips and both temperatures: the two points that may disagree, and at each
-# of their temperatures one point both approaches should leave in one state.
-RATE_TEMPS = (-40.0, 27.0)
-RATE_RAILS = ((2.97, 4.50), (3.30, 5.00))
 
 SCHEMATIC_LOCKOUT = "v(x3.lockout)"
 EXTRACTED_LOCKOUT = "v(xdut.x3_lockout)"
@@ -247,6 +242,12 @@ def generate(out, extracted):
             req["netlist_source"] = "extracted"
             write_request(out / f"request-extracted-{stem}-{name}.json", req)
 
+    rate_points = [point for point in POINTS if point[0] in BETWEEN_TRIPS]
+    # Cross the selected axes for the schematic controls, keeping each rail pair tied.
+    rate_processes = sorted({process for _, process, _, _, _ in rate_points})
+    rate_temps = sorted({temp for _, _, temp, _, _ in rate_points})
+    rate_rails = sorted({(logic, drive) for _, _, _, logic, drive in rate_points})
+    rate_supply = klt_drive.paired_supply_v(rate_rails)
     nominal = klt_drive.nominal_supply_v()
     for stem, _, _ in APPROACHES:
         write_request(
@@ -265,15 +266,13 @@ def generate(out, extracted):
             over(
                 f"body-slow-{stem}.spice",
                 SCHEMATIC_LOCKOUT,
-                ("ss",),
-                RATE_TEMPS,
-                klt_drive.paired_supply_v(RATE_RAILS),
+                rate_processes,
+                rate_temps,
+                rate_supply,
             ),
         )
         write_extracted(stem, POINTS)
-    write_extracted(
-        "slow-from-zero", [point for point in POINTS if point[0] in BETWEEN_TRIPS]
-    )
+    write_extracted("slow-from-zero", rate_points)
 
 
 if __name__ == "__main__":
