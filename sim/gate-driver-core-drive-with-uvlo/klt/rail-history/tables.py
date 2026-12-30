@@ -205,12 +205,12 @@ def leg_table(flat, schematic, extracted, points, drive):
     print("| " + " | ".join(head) + " |")
     print("|---|" + "---|" * (len(head) - 1))
     for corner_id in points:
-        point, rail = label(corner_id)
+        point = point_name(corner_id)
         for stem, approach in APPROACH.items():
             row = extracted[stem].get(corner_id)
             if row is None:
                 continue
-            cells = [f"{point}, {rail} V", approach]
+            cells = [point, approach]
             was = flat.get(corner_id, {})
             if drive:
                 cells += drive_cells(was) + drive_cells(row)
@@ -228,12 +228,12 @@ def rate_table(main, slow, points):
     print("| " + " | ".join(head) + " |")
     print("|---|" + "---|" * (len(head) - 1))
     for corner_id in points:
-        point, rail = label(corner_id)
+        point = point_name(corner_id)
         for stem, approach in APPROACH.items():
             row, rate = main[stem].get(corner_id), slow[stem].get(corner_id)
             if row is None or rate is None:
                 continue
-            cells = [f"{point}, {rail} V", approach]
+            cells = [point, approach]
             for r in (row, rate):
                 cells += state_cells(r)
                 cells.append(currents(r))
