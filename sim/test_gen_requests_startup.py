@@ -1432,9 +1432,9 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
     START = "HOLD_SETTLED_START"
     STOP = "HOLD_TRAN_STOP"
     # The edits: the window start is the issue's own, 120 us -> 130 us; the
-    # stop, 220 us -> 200 us; the
-    # step, 10 ns -> 5 ns, #976's.
-    EDITS = ((STEP, "5n"), (START, "130u"), (STOP, "200u"))
+    # step, 10 ns -> 5 ns, #976's. The stop is edited at its definition, by
+    # ``test_a_stop_definition_edit_moves_each_deck_with_its_request``.
+    EDITS = ((STEP, "5n"), (START, "130u"))
 
     def test_the_three_holds_share_one_timing(self) -> None:
         """Off the committed files: each of the three carries windowed rows
@@ -1521,13 +1521,13 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
                 self.assertNotIn("220 us", text)
 
     def test_a_shared_timing_edit_moves_all_three_holds(self) -> None:
-        """The generator, run once per shared value edited: in all three
-        holds alike the value moves wherever it is set -- ``analysis`` alone
-        for the step, the transient stop with every windowed row's ``TO=``
-        for the stop, every windowed row's ``FROM=`` alone for the start --
-        and nothing else in them changes, each row keeping its measurements
-        and limits; every other study request keeps its committed
-        bytes."""
+        """The generator, run once for the step and once for the settled
+        start: in all three holds alike the value moves wherever it is set --
+        ``analysis`` alone for the step, every windowed row's ``FROM=`` alone
+        for the start -- and nothing else in them changes, each row keeping
+        its measurements and limits; every other study request keeps its
+        committed bytes. The stop, which the decks read too, has a test of
+        its own above."""
         for edited, patched in self.EDITS:
             with self.subTest(edited=edited):
                 install = _install_above_entry_point(
