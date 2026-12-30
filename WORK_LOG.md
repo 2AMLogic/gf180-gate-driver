@@ -13,6 +13,98 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-30
 
+- **PR #1630**: Use the CI header pathspec for tracked test discovery
+- **PR #1645**: Reuse corner measurements and ID in the Challenge 5 timing table
+- **PR #1647**: Derive UVLO response request filenames from their decks
+- **PR #1648**: refactor(manifests): drop redundant normpath check in canonical_name
+- **PR #1622**: Iterate adjacent grid temperatures directly in the RonW mismatch report
+- **PR #1646**: Use fixture stage paths in ERC and LVS assertions
+- **PR #1639**: refactor(sim): reuse the CLI's PVT matrix check in run records
+- **PR #1644**: Share raw mq6 decoding between the inb reference and alias checks
+- **PR #1643**: Use the shared expression-row builder for spec-tagged measurements
+- **PR #1637**: refactor(sim): use the UVLO window edge for both trip holds
+- **PR #1636**: sim: delete the never-read NO_MISMATCH_FAMILIES tuple
+- **PR #1635**: Resolve each evidence record's Supersedes field once
+- **PR #1631**: Use the no-kick DUT to select which grids carry the MKICK control
+- **PR #1629**: Reuse PvtPoint for the rail-free RonW mismatch campaign
+- **PR #1626**: Share lockout-hold current comparisons with the UVLO override study
+- **PR #1627**: Pass tied supply mappings directly to schematic drive requests
+- **PR #1602**: signoff: use validated leg statuses in the item 7 projection table
+- **PR #1625**: Derive RonW mismatch CSV headers and values from the same column definitions
+- **PR #1628**: Read the cold-lockout target temperature directly in _find_corner
+- **PR #1624**: Use one input mapping in the cold-lockout replay analyzer
+- **PR #1623**: Build the UVLO closure staircase once for all deck and request writes
+- **PR #1617**: Share the UVLO override ramp and response circuit template
+- **PR #1601**: Drive the rail-history tables from the generator's extracted point selection
+- **PR #1600**: Build the Challenge 5 request directly on its tied supply grid
+- **PR #1613**: Share passive card emission in the extracted DUT generator
+- **PR #1579**: refactor: derive 1 kΩ UVLO trip request filenames from deck names
+- **PR #1591**: Derive the input-levels deck from the hysteresis circuit
+- **PR #1598**: Share the UVLO mismatch probe axis between generator and replay
+- **PR #1599**: Define the UVLO mirror budget's corner grid once
+- **PR #1605**: Reuse the verified request and stimulus bytes in the December PEX replay
+- **PR #1604**: refactor(sim): locate source includes in the lines each renderer edits
+- **PR #1603**: Share voltage-pair maxima in package-inductance requests
+- **PR #1588**: refactor(signoff): import mc_to_yield normally in the RonW bound script
+- **PR #1589**: sim: write UVLO closure requests directly from their corner rows
+- **PR #1585**: sim: pass the DUT path directly to the UVLO lockout-hold renderer
+- **PR #1586**: Read cold-lockout worker provenance in one pass
+- **PR #1562**: Count MOS fingers directly when folding the extracted DUT
+- **PR #1577**: Use one item-10 verdict helper for both attestation manifests
+- **PR #1576**: Use named model sections for single-family PVT corners
+- **PR #1574**: refactor(sim): bind RonW fixture settings to _point_result directly
+- **PR #1575**: Call point_sigma_summary directly in the INB mismatch runner and drop claim_sigma_summary
+- **PR #1573**: Collect LVS reference pins while emitting MOS terminals
+- **PR #1547**: Keep nominal and shared-ground package requests in sync
+- **PR #1565**: Inline the single-use divider crossing measurement in candidate_response
+- **PR #1551**: Return the DRC payload from run_drc instead of the DrcRecord wrapper
+- **PR #1545**: refactor(sim): unify skipped-reference disclosure and verdict diagnostics
+- **Issue #1612** (closed): Use the CI header pathspec for tracked test discovery
+- **Issue #1640** (closed): Reuse the corner values and ID in the Challenge 5 timing table
+- **Issue #1634** (closed): Derive UVLO study response request filenames from their decks
+- **Issue #1641** (closed): Remove redundant POSIX normalization from artifact name validation
+- **Issue #1620** (closed): Iterate adjacent grid temperatures directly in the RonW mismatch report
+- **Issue #1633** (closed): Use the existing stage paths in ERC and LVS test assertions
+- **Issue #1610** (closed): Reuse the CLI’s PVT matrix check when building the simulation record
+- **Issue #1632** (closed): Share raw mq6 decoding between the inb reference and alias checks
+- **Issue #1638** (closed): Use the shared expression-row builder for spec-tagged measurements
+- **Issue #1608** (closed): Use one hold voltage for both UVLO closure trip legs
+- **Issue #1609** (closed): Delete the never-read NO_MISMATCH_FAMILIES tuple from the mismatch sampler
+- **Issue #1607** (closed): Resolve each evidence record’s Supersedes field once
+- **Issue #1614** (closed): Use the no-kick DUT to select which grids carry the MKICK control
+- **Issue #1618** (closed): Reuse PvtPoint for the rail-free RonW mismatch campaign
+- **Issue #1606** (closed): Reuse the lockout-hold current comparisons in the UVLO override study
+- **Issue #1621** (closed): Pass tied supply mappings directly to schematic drive requests
+- **Issue #1594** (closed): Use validated leg statuses in the item 7 projection table
+- **Issue #1619** (closed): Derive RonW mismatch CSV headers and values from the same column definitions
+- **Issue #1611** (closed): Read the cold-lockout target temperature directly in _find_corner
+- **Issue #1615** (closed): Use one input mapping in the cold-lockout replay analyzer
+- **Issue #1616** (closed): Build the UVLO closure staircase once for all deck and request writes
+- **Issue #1584** (closed): Share the UVLO override ramp and response circuit template
+- **Issue #1593** (closed): Drive the rail-history tables from the generator’s extracted point selection
+- **Issue #1590** (closed): Build the Challenge 5 request directly on its tied supply grid
+- **Issue #1597** (closed): Share passive card emission in the extracted DUT generator
+- **Issue #1568** (closed): Derive 1 kΩ UVLO trip request filenames from their deck names
+- **Issue #1580** (closed): Derive the input-levels deck from the hysteresis circuit body
+- **Issue #1592** (closed): Reuse the mismatch probe range when validating trip_budget.py envelopes
+- **Issue #1587** (closed): Define the UVLO mirror budget’s ordered corner grid once
+- **Issue #1583** (closed): Reuse the verified request and stimulus bytes in the December PEX replay
+- **Issue #1595** (closed): Give source_includes the line list its offsets will index
+- **Issue #1596** (closed): Share the package-inductance voltage-pair measurement loop
+- **Issue #1572** (closed): Use a normal import for the RonW bound script’s shared converter
+- **Issue #1582** (closed): Write UVLO closure requests directly from their corner rows
+- **Issue #1581** (closed): Pass the DUT path directly to the UVLO lockout-hold renderer
+- **Issue #1578** (closed): Read cold-lockout worker provenance in one pass
+- **Issue #1559** (closed): Count MOS fingers directly when folding the extracted DUT
+- **Issue #1563** (closed): Use one item-10 verdict helper for both attestation manifests
+- **Issue #1570** (closed): Use named model sections for single-family PVT corners instead of numeric offsets
+- **Issue #1564** (closed): Simplify the RonW mismatch fixture by binding _point_result directly
+- **Issue #1566** (closed): Call point_sigma_summary directly in the INB mismatch runner and drop claim_sigma_summary
+- **Issue #1567** (closed): Collect LVS reference pins while emitting MOS terminals
+- **Issue #1520** (closed): Keep nominal and shared-ground package requests in sync
+- **Issue #1555** (closed): Inline the single-use divider crossing measurement in candidate_response
+- **Issue #1526** (closed): Return the DRC payload from run_drc instead of the DrcRecord wrapper
+- **Issue #1535** (closed): Unify skipped-reference disclosure and verdict diagnostics
 - **PR #1550**: sim/device-mv-fet: drop unused I-V table copies from extract()
 - **PR #1560**: Read the low-side Ron·W chord directly from the parsed sweep row
 - **PR #1556**: Share lazy import setup in the cold-lockout reporter
