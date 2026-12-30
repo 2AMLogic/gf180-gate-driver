@@ -38,6 +38,7 @@ from gen_requests_testlib import (  # noqa: E402
     _WINDOW,
     LMOS_CAMPAIGN_LENGTHS,
     SCRIPT_INPUTS,
+    SOURCE_DECKS,
     STARTUP_1K_INFIX,
     STARTUP_BELOW_WINDOW_REQUESTS,
     STARTUP_BIGMIRROR_INFIX,
@@ -800,9 +801,13 @@ class StartupRampsShareOneStop(unittest.TestCase):
     window on the old stop with every test green, while the plan grades the
     settled state after the ramp or during the hold.
 
+    The ramp's deck states the stop twice more, in its supply card's final
+    PWL point and in its header's hold description (issue #1843), so each
+    ramp has one stop constant that renders all of them.
+
     Two checks: the parity off the committed requests, which survives a
-    deliberate re-pin, and an edit of the one stop in a sandbox, which the
-    bytes cannot show. The committed parity is read off the five ramps
+    deliberate re-pin, and an edit of each ramp's one stop in a sandbox,
+    which the bytes cannot show. The committed parity is read off the five ramps
     here, over ``STARTUP_RAMP_REQUESTS``; the three holds' is
     ``StartupStuckRailHoldsShareOneTiming``'s, which reads each hold's
     windowed rows ending where its transient stops beside the step and
@@ -815,11 +820,33 @@ class StartupRampsShareOneStop(unittest.TestCase):
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
-    SLOW = "request-startup-ramp-slow.json"
-    SLOW_BODY = "body-startup-ramp-slow.spice"
-    HELPER = "_ramp_or_hold"
-    # The edit is the issue's own: the slow ramp's stop, 240 us -> 260 us.
-    PATCHED = "260u"
+    # Per ramp: its stop constant, the committed and edited stops (each
+    # +20 us), and the deck's text ahead of the stop's figure -- the supply
+    # card up to its final point, then the header phrases that describe the
+    # current hold. The 1 ns header's "not 10 us" and "18-20 us" are history
+    # and must not follow.
+    RAMPS = {
+        "slow": (
+            "RAMP_SLOW_STOP", "240u", "260u", "200u 6 ",
+            ("then hold 6 V to {} us.",),
+        ),
+        "harness": (
+            "RAMP_HARNESS_STOP", "60u", "80u", "20u 6 ",
+            ("then hold to {} us --",),
+        ),
+        "fast": (
+            "RAMP_FAST_STOP", "60u", "80u", "2u 6 ",
+            ("then hold to {} us.",),
+        ),
+        "vfast": (
+            "RAMP_VFAST_STOP", "20u", "40u", "200n 6 ",
+            ("then hold to {} us.",),
+        ),
+        "1ns": (
+            "RAMP_1NS_STOP", "40u", "60u", "501n 6 ",
+            ("then hold to {} us.", "The {} us hold (not 10 us)"),
+        ),
+    }
 
     def test_each_settled_window_ends_at_the_transient_stop(self) -> None:
         """Off the committed files: each of the five ramps carries windowed
@@ -832,57 +859,79 @@ class StartupRampsShareOneStop(unittest.TestCase):
                 self.assertTrue(ends, f"{name} carries no settled window")
                 self.assertEqual(set(ends), {stop})
 
-    def test_a_single_stop_edit_moves_the_transient_and_its_settled_rows(
-        self,
-    ) -> None:
-        """The generator, run once with the slow ramp's one stop at
-        260 us: its transient stop and both settled rows move together and
-        nothing else in it does; the remaining requests keep their
-        committed bytes.
+    def test_each_stop_edit_moves_its_decks_and_requests_alone(self) -> None:
+        """The generator, run once per ramp with that ramp's one stop
+        20 us later: on the committed grid and the three derived ones, the
+        deck's final PWL point and hold description and the request's
+        transient stop and settled windows move together. Nothing else in
+        those four pairs does, and every other generated file keeps its
+        bytes."""
+        self.assertEqual(
+            {f"request-startup-ramp-{ramp}.json" for ramp in self.RAMPS},
+            STARTUP_RAMP_REQUESTS,
+        )
+        for ramp, (constant, stop, patched, edge, holds) in self.RAMPS.items():
+            with self.subTest(ramp=ramp):
+                self._check_stop_edit(ramp, constant, stop, patched, edge, holds)
 
-        The override is installed above the script's entry-point guard, so
-        the sandbox launcher's one run is the edited one and every request
-        read back was written by it: appended below the guard with a second
-        ``main()``, it would run after the normal entry point had already
-        written all the study requests, and a request the edited run dropped
-        would pass the file-set check and the byte comparison on the first
-        run's file."""
-        stretch_stop = _install_above_entry_point(
-            self.GENERATOR,
-            f"_unstretched = {self.HELPER}"
-            + "\n\n\ndef "
-            + self.HELPER
-            + "(netlist, step, from_s, to_s, meas, extra=()):\n"
-            f"    if netlist == {self.SLOW_BODY!r}:\n"
-            f"        to_s = {self.PATCHED!r}\n"
-            "    return _unstretched(netlist, step, from_s, to_s, meas, extra)",
+    def _check_stop_edit(self, ramp, constant, stop, patched, edge, holds) -> None:
+        request = f"request-startup-ramp-{ramp}.json"
+        body = f"body-startup-ramp-{ramp}.spice"
+        requests = (request, *_twins(request))
+        decks = (body, *_twins(body, _grid_deck))
+        tmp = _run_in_sandbox(
+            self, self.GENERATOR,
+            _install_above_entry_point(
+                self.GENERATOR, f"{constant} = {patched!r}"
+            ),
         )
-        documents = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, stretch_stop,
-            (self.SLOW, *_twins(self.SLOW)),
+        documents = _compare_regenerated(
+            self, tmp, self.DIRECTORY, requests, campaigns=True
         )
-        before, after = documents[self.SLOW]
-        with self.subTest(request=self.SLOW):
-            self.assertEqual(
-                after["analysis"],
-                {"kind": "tran", "args": f"100n {self.PATCHED}"},
-            )
-            self.assertEqual(_window_ends(after), [self.PATCHED] * 2)
-            self.assertEqual(
-                after["measurements"],
-                [
-                    _rewindowed(row, None, self.PATCHED)
-                    for row in before["measurements"]
-                ],
-            )
-            self.assertEqual(
-                {
-                    **after,
-                    "analysis": before["analysis"],
-                    "measurements": before["measurements"],
-                },
-                before,
-            )
+        for name, (before, after) in documents.items():
+            with self.subTest(request=name):
+                self.assertEqual(before["analysis"]["args"].split()[1], stop)
+                step = before["analysis"]["args"].split()[0]
+                self.assertEqual(
+                    after,
+                    {
+                        **before,
+                        "analysis": {"kind": "tran", "args": f"{step} {patched}"},
+                        "measurements": [
+                            _rewindowed(row, None, patched)
+                            for row in before["measurements"]
+                        ],
+                    },
+                )
+                ends = _window_ends(after)
+                self.assertTrue(ends, f"{name} carries no settled window")
+                self.assertEqual(set(ends), {patched})
+
+        # The sandbox holds the two source decks the generator reads; every
+        # other body in it is one this run wrote.
+        written = _generated_bodies(self.GENERATOR)
+        sources = {pathlib.Path(rel).name for rel in SOURCE_DECKS[self.GENERATOR]}
+        self.assertEqual(
+            sorted(
+                path.relative_to(tmp).as_posix()
+                for path in (tmp / self.DIRECTORY).glob("body-*.spice")
+                if path.name not in sources
+            ),
+            sorted(written),
+        )
+        old, new = stop.removesuffix("u"), patched.removesuffix("u")
+        for rel in written:
+            name = pathlib.Path(rel).name
+            with self.subTest(deck=name):
+                expected = (SIM / rel).read_text()
+                if name in decks:
+                    for text, moved in (
+                        (f"{edge}{stop} 6)", f"{edge}{patched} 6)"),
+                        *((hold.format(old), hold.format(new)) for hold in holds),
+                    ):
+                        self.assertEqual(expected.count(text), 1, text)
+                        expected = expected.replace(text, moved)
+                self.assertEqual((tmp / rel).read_text(), expected)
 
 
 class StartupBrownoutSandbox(unittest.TestCase):
