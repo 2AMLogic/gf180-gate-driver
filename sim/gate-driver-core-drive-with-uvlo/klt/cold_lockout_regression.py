@@ -39,6 +39,7 @@ import argparse
 import json
 import os
 import sys
+from collections.abc import Container
 from pathlib import Path
 from typing import Any
 
@@ -99,8 +100,12 @@ def _drive_points_for(process: str) -> tuple[tuple[float, float], ...]:
     return points
 
 
-def _uvlo_processes() -> tuple[str, ...]:
-    return tuple(dict.fromkeys(proc for proc, _, _ in OPERATING_POINTS))
+def _uvlo_processes(supported: Container[str]) -> tuple[str, ...]:
+    processes = tuple(dict.fromkeys(proc for proc, _, _ in OPERATING_POINTS))
+    unsupported = [proc for proc in processes if proc not in supported]
+    if unsupported:
+        raise ValueError(f"unsupported drive process(es) {unsupported}")
+    return processes
 
 
 def _select_process(
@@ -234,11 +239,7 @@ def generate(
             "request-drive-ss-cold-low.json",
         ),
     )
-    uvlo_processes = _uvlo_processes()
-    supported_processes = {proc for proc, _, _, _ in drive_sources}
-    unsupported = [proc for proc in uvlo_processes if proc not in supported_processes]
-    if unsupported:
-        raise ValueError(f"unsupported drive process(es) {unsupported}")
+    uvlo_processes = _uvlo_processes({proc for proc, _, _, _ in drive_sources})
 
     payloads: list[tuple[str, dict[str, Any]]] = []
     for proc, req, source_label, filename in drive_sources:
@@ -486,10 +487,7 @@ def _analyze_cases(
         "sf": drive_sf,
         "ss": drive_ss,
     }
-    uvlo_processes = _uvlo_processes()
-    unsupported = [proc for proc in uvlo_processes if proc not in drive_envelopes]
-    if unsupported:
-        raise ValueError(f"unsupported drive process(es) {unsupported}")
+    uvlo_processes = _uvlo_processes(drive_envelopes.keys())
 
     trip_by_proc: dict[str, dict[str, float]] = {}
     for proc in uvlo_processes:
