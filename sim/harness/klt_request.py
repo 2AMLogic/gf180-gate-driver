@@ -201,7 +201,7 @@ def _request(
             "runner_version_check": RUNNER_VERSION_CHECK,
             "capacity_wait_s": CAPACITY_WAIT_S,
         },
-        **dict(analysis_field),
+        **analysis_field,
         "measurements": list(measurements),
         "options": {
             "timeout_s": TIMEOUT_S,
