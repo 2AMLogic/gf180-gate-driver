@@ -37,7 +37,7 @@ class SignoffStore(unittest.TestCase):
 
     def store_run(self, **kw):
         return ss.store(self.stage, repo_root=self.root, bench=self.bench, rid=self.rid,
-                        name_prefix="layout/lvs/reports/blk", put=self.put(**kw))
+                        reports_dir=self.root / "layout/lvs/reports/blk", put=self.put(**kw))
 
     def test_stores_bytes_and_commits_manifest_only(self):
         self.assertEqual(self.store_run(), self.mpath)
@@ -56,7 +56,7 @@ class SignoffStore(unittest.TestCase):
     def test_store_or_exit_exits_not_stored_and_commits_nothing(self):
         with self.assertRaises(SystemExit) as cm:
             ss.store_or_exit(self.stage, repo_root=self.root, bench=self.bench, rid=self.rid,
-                             name_prefix="layout/lvs/reports/blk",
+                             reports_dir=self.root / "layout/lvs/reports/blk",
                              put=self.put(fail="broker_unreachable"))
         self.assertEqual(cm.exception.code, ss.EXIT_NOT_STORED)
         self.assertFalse(self.mpath.exists())
