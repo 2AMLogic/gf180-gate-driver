@@ -369,14 +369,11 @@ def levels_body() -> str:
                 lambda line: not line.strip() or line.lstrip().startswith("*"), deck
             )
         )
-    # Find the source by device name before checking its form, so a definition
-    # the replacement cannot handle (a trailing comment, say) still counts.
+    # Count by device name first. ngspice accepts commas and other token
+    # separators even on cards that the single-line replacement must reject.
     lines = circuit.split("\n")
-    found = [
-        index
-        for index, line in enumerate(lines)
-        if line.split()[:1] and line.split()[0].lower() == "vpls"
-    ]
+    device = re.compile(r"\s*vpls(?:[\s,)=;]|$)", re.IGNORECASE)
+    found = [index for index, line in enumerate(lines) if device.match(line)]
     if len(found) != 1:
         raise ValueError(f"{source.name}: expected one vpls PWL card, found {len(found)}")
     (at,) = found

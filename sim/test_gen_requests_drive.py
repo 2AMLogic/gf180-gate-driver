@@ -211,25 +211,26 @@ class LevelsBodyFollowsHysteresisCircuit(unittest.TestCase):
         # A delay on the levels source would shift the first 0.7 plateau
         # past the request's 9.95 us sample, even across a blank or comment.
         continued = "vpls must be a single-line PWL card"
+        duplicate = "expected one vpls PWL card, found 2"
+        conditional = (
+            ".param variant=1\n.if (variant)\n{active}\n.else\n"
+            + waveform
+            + ".endif\n"
+        )
         cases = (
             ("", "expected one vpls PWL card, found 0"),
-            (waveform * 2, "expected one vpls PWL card, found 2"),
+            (waveform * 2, duplicate),
             (waveform + "+ td=10u\n", continued),
             (waveform + "\n* delay\n  + td=10u\n", continued),
             (waveform + "  // delay\n+ td=10u\n", continued),
-            # A trailing comment must not hide a definition from the count:
-            # the .if branch ngspice takes would keep the placeholder.
-            (
-                ".param variant=1\n.if (variant)\n"
-                + waveform.rstrip("\n")
-                + " $ nominal\n.else\n"
-                + waveform
-                + ".endif\n",
-                "expected one vpls PWL card, found 2",
-            ),
+            # The active branch would keep the placeholder if the generator
+            # counted only the plain spelling in the inactive branch.
+            (conditional.format(active=waveform.rstrip() + " $ nominal"), duplicate),
+            (conditional.format(active="vpls, pls, 0 pwl(0 0 1 0)"), duplicate),
+            ("  VPLS,pls,0 pwl(0 0 1 0)\n" + waveform, duplicate),
+            ("vpls, pls, 0 pwl(0 0 1 0)\n", continued),
             (waveform.rstrip("\n") + " $ nominal\n", continued),
-            ("  " + waveform.upper().rstrip("\n") + " ; x\n" + waveform,
-             "expected one vpls PWL card, found 2"),
+            ("  " + waveform.upper().rstrip("\n") + " ; x\n" + waveform, duplicate),
         )
         for replacement, diagnostic in cases:
             with self.subTest(replacement=replacement):
