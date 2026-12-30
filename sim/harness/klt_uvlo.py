@@ -6,8 +6,7 @@ response and drive-rail rows, issue #377) and the reference-study generator
 ``uvlo-reference-study/klt/gen_startup_requests.py`` (the DR-0024 startup
 grid, plus the trip request over each earlier candidate's body, issues #556
 and #624, and the response request over the two ``Vbe``/``dVbe`` candidates'
-bodies, issue #1202). Four parts are the same request in both, so neither
-defines them:
+bodies, issue #1202). Both generators use these shared builders:
 
 * :func:`base` -- the UVLO corner assembly around :func:`klt_request.envelope`
   (issue #441): the five MOS corners over the harness's default temperature
@@ -15,11 +14,9 @@ defines them:
   of the sign-off drive-rail rows, the study's per-request ``process`` /
   ``temps`` overrides, and its ``options.initial_conditions`` rendering
   (klt issue #3881);
-* :data:`TEMPS` and :data:`FALLING_LIMITS` / :data:`RISING_LIMITS` -- the
-  temperature axis (issue #745) and the DR-0001 trip bounds as klt-shaped
-  ``limits`` dicts (issue #727);
 * :func:`trip` -- the hysteresis-ramp request, crossed at
-  ``uvlo_levels.LOCKOUT_LEVEL_V`` (issue #744). The request gets its default
+  ``uvlo_levels.LOCKOUT_LEVEL_V`` and graded against the DR-0001 trip ranges
+  (issues #727, #744). The request gets its default
   ``tran`` step and stop from ``uvlo_transient.trip_tran_args`` (issues
   #768, #1006), and the default edge -- the ramp's peak, where its
   falling-crossing search starts -- from ``uvlo_transient.TRIP_EDGE_S``; a
@@ -65,19 +62,6 @@ from .uvlo_transient import TRIP_EDGE_S
 from .uvlo_transient import response_tran_args
 from .uvlo_transient import trip_tran_args
 
-# The harness's default temperature axis (issue #745), not a re-typed copy:
-# the same definition every `run_corners.py` testbench sweeps by default, so
-# the sign-off and study requests exercise the harness's grid. A list because
-# the committed requests carry it as a JSON array and the tests compare the
-# two directly.
-TEMPS = list(DEFAULT_TEMPERATURES_C)
-
-# DR-0001 Decision 4 corner ranges, as the graded `limits` dicts of the trip
-# request, derived from harness/uvlo_limits.py's FALLING_RANGE / RISING_RANGE
-# (issue #727): klt wants plain numbers.
-FALLING_LIMITS = {"min": FALLING_RANGE[0], "max": FALLING_RANGE[1]}
-RISING_LIMITS = {"min": RISING_RANGE[0], "max": RISING_RANGE[1]}
-
 # The trip request's two graded measurement names (issue #1016): each is its
 # row's JSON name and ``.meas`` label alike, and an operand of the hysteresis
 # row's expression, so the three cannot be edited apart.
@@ -112,7 +96,8 @@ def base(
 ) -> dict[str, Any]:
     """A complete `klt sim` request over the UVLO default grid.
 
-    The default grid is the harness's five MOS corners over :data:`TEMPS`.
+    The default grid is the harness's five MOS corners over
+    :data:`corners.DEFAULT_TEMPERATURES_C` (issue #745).
     ``process`` narrows the corners by name and ``temps`` replaces the
     temperature axis -- the study's per-request overrides, as for its
     single-point negative control. ``supply_v`` adds the tied supply axis of
@@ -121,15 +106,13 @@ def base(
     ``initial_conditions`` is rendered as klt issue #3881's
     ``options.initial_conditions``: file-scope ``.ic v(n)=<v>`` cards plus
     ``uic`` on the tran command, so every node the map does not name starts
-    the transient at 0 V. The axis containers are the request's own: ``TEMPS``
-    and the caller's ``temps`` / ``supply_v`` are copied in, because
-    :func:`klt_request.envelope` copies only the ``corners`` mapping (issue
-    #754) -- a shallow copy, on the same terms, so a copied ``supply_v`` still
-    holds the caller's own per-supply lists.
+    the transient at 0 V. Each request owns its temperature list. The
+    ``supply_v`` mapping is a shallow copy that retains the caller's
+    per-supply lists (issue #754).
     """
     corners: dict[str, Any] = {
         "process": process_entries(process),
-        "temperature_c": list(TEMPS) if temps is None else list(temps),
+        "temperature_c": list(DEFAULT_TEMPERATURES_C if temps is None else temps),
     }
     if supply_v:
         corners["supply_v"] = dict(supply_v)
@@ -173,13 +156,13 @@ def trip(
             FALLING_TRIP_NAME,
             # lockout rises through the level on the way down, after the ramp's peak
             f"FIND v(VDD_DRV) WHEN {lvl} RISE=1 TD={edge_s * 1e6:g}u",
-            "V", dict(FALLING_LIMITS), "uvlo",
+            "V", {"min": FALLING_RANGE[0], "max": FALLING_RANGE[1]}, "uvlo",
         ),
         measurement(
             RISING_TRIP_NAME,
             # lockout falls through the level as VDD_DRV climbs past the release point
             f"FIND v(VDD_DRV) WHEN {lvl} FALL=1",
-            "V", dict(RISING_LIMITS), "uvlo",
+            "V", {"min": RISING_RANGE[0], "max": RISING_RANGE[1]}, "uvlo",
         ),
         # Reported, not graded: 0001 Decision 4 gives hysteresis a typical value
         # (300 mV) and no ratified worst-case range.
