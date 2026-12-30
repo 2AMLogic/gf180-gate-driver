@@ -406,7 +406,7 @@ def verify(paths: list[str], env=None) -> int:
         raise ToolError(f"no artifact broker configured: set ${ENV_BROKER}. Hash "
                         "verification needs the broker; this is not a pass")
     broker = Broker(base)
-    loaded = []
+    entries = []
     for path in paths:
         try:
             with open(path, encoding="utf-8") as fh:
@@ -418,14 +418,13 @@ def verify(paths: list[str], env=None) -> int:
         if problems:
             print(f"FAIL: {path}: " + "; ".join(problems), file=sys.stderr)
             return EXIT_INVALID
-        loaded.append(manifest)
+        entries.extend(manifest["entries"])
     failed = 0
-    for manifest in loaded:
-        for entry in manifest["entries"]:
-            r = verify_entry(broker, entry)
-            print(f"{r['status']:<14} {r['sha256']}  {r.get('name') or ''}")
-            failed += r["status"] != "ok"
-    total = sum(len(m["entries"]) for m in loaded)
+    for entry in entries:
+        r = verify_entry(broker, entry)
+        print(f"{r['status']:<14} {r['sha256']}  {r.get('name') or ''}")
+        failed += r["status"] != "ok"
+    total = len(entries)
     if failed:
         print(f"FAIL: {failed} of {total} stored object(s) missing or mismatched",
               file=sys.stderr)
