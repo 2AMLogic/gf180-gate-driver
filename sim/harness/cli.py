@@ -332,6 +332,7 @@ def run(args: argparse.Namespace) -> int:
         statistical_convention=args.statistical_convention,
         subset_reason=subset_reason,
         git=git,
+        matrix=conformance,
     )
 
     print()

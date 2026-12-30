@@ -2481,6 +2481,42 @@ class DeviceCornerIdTests(unittest.TestCase):
         )
 
 
+class CliMatrixTests(_PatchedEnvCase):
+    MANIFEST = Path("manifest.json")
+
+    def test_completed_runs_check_the_matrix_once(self):
+        bench = self.root / "sim" / "matrix-test" / "testbench"
+        bench.mkdir(parents=True)
+        (bench / "bench.spice").write_text("* test bench\n")
+        (bench / "tb.json").write_text('{"netlist": "bench.spice", "measure": {"vout": "v(out)"}}')
+        self._patch((
+            (harness_cli, "REPO_ROOT", self.root),
+            (harness_cli, "WORK_DIR", self.root / ".work"),
+            (harness_cli, "find_pdk", lambda: _PDK),
+            (harness_runner, "ngspice_version", lambda: _NGSPICE),
+            (harness_runner, "run_point", StubRunner().run_point),
+            (harness_report, "git_provenance", self._fake_git),
+            (harness_cli.evidence_store, "preflight_or_exit", self.preflighted.append),
+            (harness_cli.evidence_store, "commit_run", self._record_commit),
+        ))
+
+        for options in (["--subset-reason", "room-temperature sweep"], ["--no-write"]):
+            with self.subTest(options=options), mock.patch.object(
+                harness_report, "matrix_conformance", wraps=harness_report.matrix_conformance
+            ) as check, contextlib.redirect_stdout(io.StringIO()):
+                code = harness_cli.main([
+                    str(bench), "--quiet", "--corners", "tt", "--temps", "27", "-j", "1", *options,
+                ])
+                self.assertEqual(code, harness_cli.EXIT_OK)
+                check.assert_called_once()
+        self.assertEqual(len(self.committed), 1)
+        self.assertIn(
+            "Gaps: temperature: missing -40 C, 125 C; process: only 1 corner(s) (tt); "
+            "at least 3 expected.\n  - Justification: room-temperature sweep",
+            self.committed[0]["record_text"],
+        )
+
+
 class CliDisclosureTests(_PatchedEnvCase):
     """`run_corners.py` discloses a dirty input tree like the envelope (#541).
 

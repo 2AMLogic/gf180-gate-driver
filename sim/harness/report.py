@@ -373,6 +373,7 @@ def build_record(
     statistical_convention: str = "",
     subset_reason: str = "",
     git: dict | None = None,
+    matrix: dict | None = None,
 ) -> dict:
     measure_names = list(tb.measure)
     summary = summarize(results, measure_names)
@@ -415,7 +416,7 @@ def build_record(
         "supersedes": supersedes,
         "statistical_convention": statistical_convention,
         "subset_reason": subset_reason,
-        "matrix": matrix_conformance(tb, points),
+        "matrix": matrix if matrix is not None else matrix_conformance(tb, points),
         "testbench": tb.provenance(),
         "environment": environment(pdk, ngspice, repo_root, git, tb=tb),
         "grid": {
