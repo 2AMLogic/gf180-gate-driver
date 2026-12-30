@@ -39,7 +39,7 @@ from .evidence_lint import (
     CORNERS_DIR,
     EVIDENCE_PATH_PREFIX_RE,
     MANIFEST_PATH_RE,
-    RECORDS_DIR,
+    RECORD_SUFFIX,
     SNAPSHOT_DIR,
     SNAPSHOT_SUFFIX,
     _git,
@@ -117,7 +117,7 @@ def allocate_record_id(
     short_sha = git["short"]
     while True:
         record_id = format_record_id(short_sha, when)
-        if not (records_dir / f"{record_id}.md").exists():
+        if not (records_dir / f"{record_id}{RECORD_SUFFIX}").exists():
             return record_id
         when += _dt.timedelta(seconds=1)
 

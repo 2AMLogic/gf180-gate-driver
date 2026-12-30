@@ -60,6 +60,7 @@ from . import report
 from . import runner as harness_runner
 from . import testbench as tb_mod
 from .corners import PvtPoint
+from .evidence_lint import RECORDS_DIR, RECORD_SUFFIX
 from .pdk import Pdk
 from .report import sigfig
 from .testbench import Testbench
@@ -592,7 +593,7 @@ def start_run(
     if args is None or not args.no_write:
         evidence_store.preflight_or_exit(repo_root)
     git = report.git_provenance(repo_root)
-    record = report.allocate_record_id(here / report.RECORDS_DIR, git=git)
+    record = report.allocate_record_id(here / RECORDS_DIR, git=git)
     stamp = datetime.strptime(record[:15], "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
 
     disclose_dirty_tree(git, record)
@@ -610,7 +611,7 @@ def commit_run(
     Hands the staged evidence to :func:`evidence_store.commit_run_or_exit`
     and returns the committed record's path and the manifest it produced.
     """
-    path = here / report.RECORDS_DIR / f"{record}.md"
+    path = here / RECORDS_DIR / f"{record}{RECORD_SUFFIX}"
     manifest = evidence_store.commit_run_or_exit(
         stage, repo_root=repo_root, bench=here.name, rid=record,
         record_text=body, record_path=path,

@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from . import HARNESS_VERSION, campaign, corners as corners_mod, evidence_store, report, runner, testbench as tb_mod
+from .evidence_lint import RECORDS_DIR, RECORD_SUFFIX
 from .pdk import PdkNotFound, find_pdk
 from .runner import NgspiceMissing
 
@@ -243,7 +244,7 @@ def run(args: argparse.Namespace) -> int:
         return EXIT_ENVIRONMENT
 
     experiment_dir = tb.experiment_dir
-    records_dir = experiment_dir / report.RECORDS_DIR
+    records_dir = experiment_dir / RECORDS_DIR
 
     jobs = args.jobs or min(8, (os.cpu_count() or 2))
     started = _dt.datetime.now(_dt.timezone.utc)
@@ -356,7 +357,7 @@ def run(args: argparse.Namespace) -> int:
         report.write_netlist_snapshot(
             tb, experiment_dir, record_id, out_dir=stage / report.SNAPSHOT_DIR
         )
-        record_path = records_dir / f"{record_id}.md"
+        record_path = records_dir / f"{record_id}{RECORD_SUFFIX}"
         try:
             manifest = evidence_store.commit_run(
                 stage,
