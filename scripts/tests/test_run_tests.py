@@ -80,6 +80,25 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertIn("1/2 test module(s) passed", proc.stdout)
 
 
+    def test_pathspec_boundary(self):
+        included = ["nested/.loom/test_inner.py", "nested/test_deep.py",
+                    PASS_MODULE]
+        sources = {module: PASS_SOURCE for module in included}
+        for root in (".loom", ".claude", ".agents"):
+            sources[f"{root}/test_excluded.py"] = FAIL_SOURCE
+        for literal in (None, "1"):
+            with self.subTest(GIT_LITERAL_PATHSPECS=literal):
+                overrides = (
+                    {} if literal is None
+                    else {"GIT_LITERAL_PATHSPECS": literal})
+                with mock.patch.dict(os.environ, overrides):
+                    proc = run_in_scratch_repo(sources)
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                headers = [line[3:] for line in proc.stdout.splitlines()
+                           if line.startswith("== ")]
+                self.assertEqual(headers, included)
+
+
 class HeaderOrderingTests(unittest.TestCase):
 
     def assert_header_precedes(self, proc, module, mark):
