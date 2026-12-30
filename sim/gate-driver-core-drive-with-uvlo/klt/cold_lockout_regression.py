@@ -458,23 +458,25 @@ def analyze_run(
     uvlo_trip_path: Path,
     repo_root: Path = REPO_ROOT,
 ) -> dict[str, Any]:
-    drive_sf = json.loads(drive_sf_path.read_text())
-    drive_ss = json.loads(drive_ss_path.read_text())
-    uvlo_trip = json.loads(uvlo_trip_path.read_text())
+    paths = {
+        "drive_sf": drive_sf_path,
+        "drive_ss": drive_ss_path,
+        "uvlo_trip": uvlo_trip_path,
+    }
+    envelopes = {key: json.loads(path.read_text()) for key, path in paths.items()}
 
     closure_mismatches = [
-        *_check_closure(drive_sf, "drive_sf", repo_root),
-        *_check_closure(drive_ss, "drive_ss", repo_root),
-        *_check_closure(uvlo_trip, "uvlo_trip", repo_root),
+        mismatch
+        for key, envelope in envelopes.items()
+        for mismatch in _check_closure(envelope, key, repo_root)
     ]
     return {
         "closure_mismatches": closure_mismatches,
         "provenance": {
-            "drive_sf": _extract_provenance(drive_sf, drive_sf_path),
-            "drive_ss": _extract_provenance(drive_ss, drive_ss_path),
-            "uvlo_trip": _extract_provenance(uvlo_trip, uvlo_trip_path),
+            key: _extract_provenance(envelopes[key], path)
+            for key, path in paths.items()
         },
-        "cases": [] if closure_mismatches else _analyze_cases(drive_sf, drive_ss, uvlo_trip),
+        "cases": [] if closure_mismatches else _analyze_cases(**envelopes),
     }
 
 
