@@ -123,7 +123,7 @@ class EntryPointSandbox(unittest.TestCase):
         return self.root / self.REPORTS_REL / name
 
     def manifest(self, bench: str) -> Path:
-        return self.root / "manifests" / "artifacts" / f"{bench}-{RID}.manifest.json"
+        return signoff_store.es.manifest_path(self.root, bench, RID)
 
     def stored_names(self, bench: str) -> list[str]:
         manifest = json.loads(self.manifest(bench).read_text())

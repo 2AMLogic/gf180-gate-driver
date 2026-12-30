@@ -172,8 +172,8 @@ def _cli(argv, *, payload, control=None, tool_rc=None, store_fail=None,
         calls["store"].append(dict(report=report, **kwargs))
         _maybe_raise(store_fail)
         folder = kwargs["stage"] if kwargs["store_envelope"] else kwargs["reports_dir"]
-        manifest = (kwargs["repo_root"] / "manifests/artifacts"
-                    / f"{kwargs['bench']}-{kwargs['rid']}.manifest.json")
+        manifest = signoff_store.es.manifest_path(
+            kwargs["repo_root"], kwargs["bench"], kwargs["rid"])
         return manifest, folder / f"{kwargs['rid']}.{kwargs['suffix']}.json"
 
     with contextlib.ExitStack() as stack:
