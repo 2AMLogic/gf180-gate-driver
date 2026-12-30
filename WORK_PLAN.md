@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-30T17:56:31Z (snapshot; compare against live labels)_
+_Generated: 2026-12-30T20:35:39Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -42,6 +42,7 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
+- **#1880**: Define the nominal IN pulse once for UVLO deck rendering
 
 ## PRs Awaiting Review
 
@@ -74,17 +75,16 @@ Issues carrying `loom:curated`.
 - **#1753**: Call the shared deck runner directly from both device point callbacks *(hermit)* *(held)*
 - **#1826**: Use report.write_corner_log directly in mismatch campaigns *(hermit)* *(held)*
 - **#1830**: Keep Git provenance local to campaign.start_run *(hermit)* *(held)*
-- **#1842**: Define the five layout provenance fixture inputs once *(hermit)*
-- **#1843**: Use one stop time per UVLO startup power-on ramp *(hermit)*
-- **#1844**: Drop the unused cwd override from layout run_klt_json *(hermit)*
-- **#1845**: Use the shared KLT request writer for cold-lockout replays *(hermit)*
-- **#1846**: End the UVLO lockout-hold averaging window at the transient stop *(hermit)*
-- **#1847**: Use the recorded OUT sample time for both December PEX replay probes *(hermit)*
-- **#1848**: Count retained reference cards directly in the LVS negative control *(hermit)*
-- **#1849**: Use a single source revision for both override deck pairs *(hermit)*
-- **#1850**: Render the staircase drain-current save card from XMPD_I *(hermit)*
-- **#1853**: Select request-generator fixtures with Git pathspecs *(hermit)*
-- **#1854**: Format logic-rail millisecond values directly in the Markdown report *(hermit)*
+- **#1844**: Drop the unused cwd override from layout run_klt_json *(hermit)* *(held)*
+- **#1889**: Drop the test-only SHA override from layout record allocation *(hermit)* *(held)*
+- **#1898**: Return ordered simulation results without a second filtering pass *(hermit)* *(held)*
+- **#1914**: Use the shared klt flag in the ERC negative control *(hermit)*
+- **#1917**: Remove the unused SOURCE_DECKS import from the startup generator tests *(hermit)*
+- **#1918**: Use Pdk.model_lib to validate PDK discovery candidates *(hermit)*
+- **#1919**: Pass UVLO drive-rail limits directly to expr_measurement *(hermit)*
+- **#1920**: Tie the reference-study triangle anchor to its trip edge *(hermit)*
+- **#1921**: Remove unread Idsat and Ioff bias fields from the device runner *(hermit)*
+- **#1922**: Remove the single-module test:layout and test:harness npm aliases *(hermit)*
 
 ## Epics
 
@@ -98,11 +98,11 @@ _None._
 | Very important | 0 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 1 |
-| Architect / Hermit proposals | 22 |
+| Architect / Hermit proposals | 21 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
