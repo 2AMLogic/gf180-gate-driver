@@ -137,12 +137,6 @@ class PointOutcome(campaign.PointOutcome):
 # --------------------------------------------------------------------------
 
 
-def _point_sigma_summary(outcomes) -> str:
-    return campaign.point_sigma_summary(
-        outcomes, lambda outcome: [v for _, _, v in outcome.worst_values()]
-    )
-
-
 def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall, args):
     lines: list[str] = []
     add = lines.append
@@ -366,7 +360,9 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "of scope for issue #211)."
     )
     add("")
-    stats_sigma = _point_sigma_summary(outcomes)
+    stats_sigma = campaign.point_sigma_summary(
+        outcomes, lambda outcome: [v for _, _, v in outcome.worst_values()]
+    )
     add(
         f"  - **Spread**: σ(worst taper node) = {stats_sigma} per PVT "
         f"point."
