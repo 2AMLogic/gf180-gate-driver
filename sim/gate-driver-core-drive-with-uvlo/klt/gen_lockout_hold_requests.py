@@ -92,11 +92,12 @@ PDRV = "-v(VDD_DRV)*i(vsup_drv)"
 ILOAD = "i(vimeas)"
 LOCKOUT = "v(x3.lockout)"
 
-CURRENT_AND_POWER = (
+# (stem, unit, expression); the override study reads the drive-rail pair alone.
+DRIVE_CURRENT_AND_POWER = (
     ("idrv", "A", IDRV),
     ("pdrv", "W", PDRV),
-    ("iload", "A", ILOAD),
 )
+CURRENT_AND_POWER = DRIVE_CURRENT_AND_POWER + (("iload", "A", ILOAD),)
 
 
 def window_name(stem, window, suffix):

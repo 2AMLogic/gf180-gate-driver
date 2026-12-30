@@ -157,8 +157,6 @@ RESPONSE_STEPS = (
 STARTUP_NS, STEP_AT_NS, STEP_EDGE_NS, RESPONSE_STOP_NS = 1000, 2000, 1, 3500
 PROBE_BEFORE_NS, PROBE_AFTER_NS = 1900, 3400
 
-IDRV = lockout_hold.IDRV
-PDRV = lockout_hold.PDRV
 # Per-unit ceiling and the job split it implies under the fleet's 3600 s
 # whole-job ceiling: 300 s x 11 units + 120 s = 3420 s. The hold corner
 # took 3-5 s on the fleet at issue #1208; the drive corner is shorter.
@@ -391,8 +389,8 @@ def _pwl(points):
 def _currents():
     """The drive-rail current and power as vectors the step's cards read."""
     return [
-        dict(expr("idrv", "A", IDRV), intermediate=True),
-        dict(expr("pdrv", "W", PDRV), intermediate=True),
+        dict(expr(stem, unit, expression), intermediate=True)
+        for stem, unit, expression in lockout_hold.DRIVE_CURRENT_AND_POWER
     ]
 
 
