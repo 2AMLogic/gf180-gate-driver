@@ -547,18 +547,6 @@ def response_state():
     ]
 
 
-def _tap_cross():
-    # Reported, not graded: how long after the response trigger the divider
-    # tap falls to the reference, i.e. when the comparator's two inputs
-    # cross. The rest of the graded delay is the comparator, the buffer and
-    # the pulldown, so this row says which part a slow corner spends its
-    # time in. on_unreached "null" keeps this report-only probe from erroring
-    # a corner on its own.
-    return response_delay(
-        "tap_cross_s", "par('v(ndiv)-v(nvref)') VAL=0", on_unreached="null",
-    )
-
-
 def candidate_response(netlist):
     """The sign-off response request over a ``Vbe``/``dVbe`` candidate's body
     (issue #1202): ``harness/klt_uvlo.py``'s ``response()`` -- its stimulus,
@@ -566,7 +554,16 @@ def candidate_response(netlist):
     appended after the graded one: the two assumed states and the divider-tap
     time."""
     req = response(netlist)
-    req["measurements"] += response_state() + [_tap_cross()]
+    # Reported, not graded: how long after the response trigger the divider
+    # tap falls to the reference, i.e. when the comparator's two inputs
+    # cross. The rest of the graded delay is the comparator, the buffer and
+    # the pulldown, so this row says which part a slow corner spends its
+    # time in. on_unreached "null" keeps this report-only probe from erroring
+    # a corner on its own.
+    tap_cross = response_delay(
+        "tap_cross_s", "par('v(ndiv)-v(nvref)') VAL=0", on_unreached="null",
+    )
+    req["measurements"] += response_state() + [tap_cross]
     return req
 
 
