@@ -347,7 +347,6 @@ def run_point(
     missing = [name for name in tb.measure if name not in measurements]
 
     if missing:
-        errors = "; ".join(_ERROR_RE.findall(output)[:3])
         first_error = next(
             (line.strip() for line in output.splitlines() if _ERROR_RE.match(line)), ""
         )
@@ -357,7 +356,7 @@ def run_point(
             measurements=measurements,
             missing=missing,
             seconds=elapsed,
-            message=first_error or errors or f"ngspice exit {returncode}, no measurements parsed",
+            message=first_error or f"ngspice exit {returncode}, no measurements parsed",
             output=output if keep_output else "",
         )
 
