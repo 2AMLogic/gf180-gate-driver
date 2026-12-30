@@ -22,7 +22,7 @@ CASES = GRID + SENSITIVITY
 NODES = ("out", "in_drv", "nca", "ncb", "lockout")
 PRETTY = {"out": "OUT", "in_drv": "IN_DRV", "nca": "nca", "ncb": "ncb", "lockout": "lockout"}
 DRIFT = (("zero", "at zero"), ("hold_100us", "+0.1 ms"), ("hold_1ms", "+1 ms"),
-         ("hold_10ms", "+10 ms"), ("hold_100ms", "+100 ms"), ("end", "end"))
+         ("hold_10ms", "+10 ms"), ("hold_100ms", "+100 ms"))
 
 
 def fmt(v, digits=3):
@@ -108,13 +108,12 @@ def summary_row(s, report, case):
 
 def drift_labels(request, node):
     names = {m["name"] for m in request["measurements"]}
-    labels = [(label, head) for label, head in DRIFT if f"{node}_{label}_v" in names]
-    stop_ms = float(request["analysis"]["args"].split()[1].rstrip("m")) * 1e3
-    return labels[:-1] + [("end", f"end ({stop_ms:g} ms)")]
+    return [(label, head) for label, head in DRIFT if f"{node}_{label}_v" in names]
 
 
 def drift_table(request, points, node, temperature):
-    labels = drift_labels(request, node)
+    stop_ms = float(request["analysis"]["args"].split()[1].rstrip("m")) * 1e3
+    labels = drift_labels(request, node) + [("end", f"end ({stop_ms:g} ms)")]
     lines = ["| Corner | " + " | ".join(head for _, head in labels) + " | OUT peak | OUT end | IN_DRV end |",
              "|---|" + "---:|" * (len(labels) + 3)]
     for corner, rows, _, _ in points:
@@ -148,7 +147,7 @@ def points_table(request, points):
 
     optional_columns("before", "before")
     if node:
-        for label, text in drift_labels(request, node)[:-1]:
+        for label, text in drift_labels(request, node):
             columns.append((f"{node}_{label}_v", f"{PRETTY[node]} {text}"))
     for name in NODES:
         columns.append((f"{name}_end_v", f"{PRETTY[name]} end"))
