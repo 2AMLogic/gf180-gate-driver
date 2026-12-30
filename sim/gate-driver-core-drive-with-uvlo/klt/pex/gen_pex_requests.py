@@ -106,7 +106,7 @@ def pex_body():
             )
         template = template.replace(anchor, replacement)
     lines = template.split("\n")
-    switch_at, dut_at = source_includes(template)
+    switch_at, dut_at = source_includes(lines)
     lines[switch_at] = "\n".join((SWITCH_NOTE, *switches))
     lines[dut_at] = f"{DUT_WRAPPER}\n{XDUT}"
     template = "\n".join(lines)

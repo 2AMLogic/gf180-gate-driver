@@ -66,18 +66,13 @@ def include_target(line):
     return None
 
 
-def source_includes(deck):
-    """The lines of the deck's switch and DUT includes: ``(switch, dut)``.
+def source_includes(lines):
+    """Return the indices of the switch and DUT include cards in ``lines``.
 
-    ``deck`` is ``klt/body.spice`` read whole. Each value is the index, into
-    ``deck.split("\\n")``, of the one active card including
-    :data:`SWITCH_INCLUDE` and :data:`DUT_INCLUDE` respectively -- the
-    lines a caller re-joins with ``"\\n".join`` once it has put its own
-    cards there. A card that is missing, or not unique, raises
-    ``ValueError`` naming it: the deck moved, and a body rendered from it
-    by a guess would not be the deck it claims to restate.
+    Raise ``ValueError`` naming the include if its active card is missing
+    or appears more than once.
     """
-    targets = [include_target(line) for line in deck.split("\n")]
+    targets = [include_target(line) for line in lines]
     found_at = []
     for what, path in (
         ("switch include", SWITCH_INCLUDE),
