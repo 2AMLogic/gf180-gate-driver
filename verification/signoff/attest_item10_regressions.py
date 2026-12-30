@@ -152,8 +152,8 @@ jobs:
         return next(item for item in report["items"] if item.get("id") == 10)
 
     @classmethod
-    def item10(cls):
-        row = cls.row10()
+    def item10(cls, manifest="manifest.json"):
+        row = cls.row10(manifest)
         return row.get("status"), row.get("reason")
 
     def setUp(self):
@@ -289,10 +289,6 @@ class KltAttestItem10Records(KltAttestItem10Inventory):
         names = [m["path"]["path"] if isinstance(m["path"], dict) else m["path"] for m in members]
         return [(name, member.get("reason")) for name, member in zip(names, members) if member.get("status") == "unverifiable"]
 
-    def verdict(self, manifest="manifest.json"):
-        row = self.row10(manifest)
-        return row.get("status"), row.get("reason")
-
     def _remove(self, *rels):
         for rel in rels:
             (self.root / rel).unlink(missing_ok=True)
@@ -341,7 +337,7 @@ class KltAttestItem10Records(KltAttestItem10Inventory):
         (self.root / "manifest-classic.json").write_text(json.dumps(classic_manifest, indent=2) + "\n")
         self._git("add", "-A")
         self.addCleanup(self._remove, "attest/classic.json", "attest/classic.records", "manifest-classic.json")
-        before = self.verdict("manifest-classic.json")
+        before = self.item10("manifest-classic.json")
         self.assertEqual(before, ("met", None))
         proc = self.klt_run("signoff", "--migrate-records", "--manifest", "manifest-classic.json", "--format", "json")
         self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
@@ -358,8 +354,8 @@ class KltAttestItem10Records(KltAttestItem10Inventory):
         self.assertEqual(moved["old_content_hash"], moved["new_content_hash"])
         self.assertEqual(json.loads((self.root / "attest/classic.json").read_text())["kind"], "generic-records")
         self._git("add", "-A")
-        self.assertEqual(self.verdict("manifest-classic.json"), before)
-        self.assertEqual(self.verdict(), ("met", None))
+        self.assertEqual(self.item10("manifest-classic.json"), before)
+        self.assertEqual(self.item10(), ("met", None))
 
 
 if __name__ == "__main__":
