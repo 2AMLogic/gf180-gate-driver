@@ -281,17 +281,13 @@ class PvtPoint:
         }
 
 
-def _format_rail_volts(value: float) -> str:
-    """``3.30`` -> ``3p30`` -- see ``PvtPoint.corner_id``."""
-    return f"{value:.2f}".replace(".", "p")
-
-
 def format_corner_id(process: str, temp_c: float, supplies: dict[str, float]) -> str:
     """Render a corner id -- see ``PvtPoint.corner_id``. ``supplies`` insertion
     order is the order of the rail tokens.
     """
     supply_field = "-".join(
-        f"{name}{_format_rail_volts(value)}v" for name, value in supplies.items()
+        name + f"{value:.2f}".replace(".", "p") + "v"
+        for name, value in supplies.items()
     ) or NO_SUPPLY
     return device_corner_id(process, temp_c, supply_field)
 
