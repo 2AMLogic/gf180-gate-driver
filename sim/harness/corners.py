@@ -55,7 +55,7 @@ voltage pair present at each simulated point. See ``tied_supply_grid``.
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 # Default PVT axes. CLAUDE.md mandates these on every recorded result.
 DEFAULT_TEMPERATURES_C: tuple[float, ...] = (-40.0, 27.0, 125.0)
@@ -267,7 +267,6 @@ class PvtPoint:
     corner: Corner
     temp_c: float
     supplies: dict[str, float]  # rail name -> voltage, insertion order = rail order
-    index: int = field(default=0, compare=False)
 
     @property
     def corner_id(self) -> str:
@@ -319,13 +318,12 @@ def build_grid(
     entry in ``supply_grid`` -- the tied two-rail supply axis is not
     additionally cross-producted (see ``tied_supply_grid``).
     """
-    points = [
-        PvtPoint(corner=corner, temp_c=float(temp), supplies=dict(supplies), index=i)
-        for i, (corner, temp, supplies) in enumerate(
-            itertools.product(corners, temperatures, supply_grid)
+    return [
+        PvtPoint(corner=corner, temp_c=float(temp), supplies=dict(supplies))
+        for corner, temp, supplies in itertools.product(
+            corners, temperatures, supply_grid
         )
     ]
-    return points
 
 
 # --- device-level (nosupply) testbenches -------------------------------------
