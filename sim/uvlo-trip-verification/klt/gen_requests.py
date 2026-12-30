@@ -35,9 +35,11 @@ from harness.klt_uvlo import trip  # noqa: E402
 
 
 def rail(vdrv, limits):
-    row = expr_measurement("drive_rail_v", "V", "v(VDD_DRV)", spec_row="drive_rail")
-    row["limits"] = limits
-    meas = [row]
+    meas = [
+        expr_measurement(
+            "drive_rail_v", "V", "v(VDD_DRV)", limits, spec_row="drive_rail"
+        )
+    ]
     return base("body-rail.spice", {"kind": "op", "args": ""}, meas, supply_v={"vsup_drv": vdrv})
 
 
