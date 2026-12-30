@@ -204,12 +204,17 @@ class LoadedRecord:
     ``error`` is set when the file could not be read; ``text``, ``fields`` and
     ``duplicates`` are then empty, the record contributes no supersession
     link, and ``check_record`` reports it in record order.
+
+    ``predecessor`` and ``supersedes_problems`` are what one scan of the
+    **Supersedes** field found (see ``_check_supersedes``).
     """
 
     text: str = ""
     fields: dict = field(default_factory=dict)       # name -> RecordField
     duplicates: list[str] = field(default_factory=list)
     error: str | None = None
+    predecessor: str | None = None
+    supersedes_problems: list = field(default_factory=list)  # [Problem]
 
 
 # --- parsing ----------------------------------------------------------------
@@ -374,24 +379,6 @@ def list_evidence_paths(root: Path) -> tuple[list, str]:
 # --- record checks ----------------------------------------------------------
 
 
-def _resolve_supersedes_target(
-    value: str, record_id: str, experiment: Experiment
-) -> str | None:
-    """The one record-id ``value`` names within ``experiment``, if any.
-
-    ``None`` for a "(none)" form, prose with no record-id, a self-reference,
-    or a reference to a record outside this experiment -- all of those are
-    reported by ``_check_supersedes`` already; this helper only needs the
-    happy path a log-count comparison can act on.
-    """
-    if _NO_SUPERSESSION_RE.match(value):
-        return None
-    for other in RECORD_ID_IN_TEXT_RE.findall(value):
-        if other != record_id and other in experiment.records:
-            return other
-    return None
-
-
 def load_records(root: Path, experiment: Experiment) -> dict:
     """Read and parse every record of ``experiment`` exactly once.
 
@@ -411,12 +398,18 @@ def load_records(root: Path, experiment: Experiment) -> dict:
             loaded[record_id] = LoadedRecord(error=str(exc))
             continue
         fields, duplicates = parse_fields(text)
-        loaded[record_id] = LoadedRecord(text=text, fields=fields, duplicates=duplicates)
+        record = LoadedRecord(text=text, fields=fields, duplicates=duplicates)
+        supersedes = fields.get("Supersedes")
+        if supersedes is not None and supersedes.value:
+            record.predecessor, record.supersedes_problems = _check_supersedes(
+                path, experiment, record_id, supersedes.value
+            )
+        loaded[record_id] = record
     return loaded
 
 
-def _superseded_record_ids(experiment: Experiment, loaded: dict) -> set[str]:
-    """Record ids named in some *other* record's **Supersedes** field.
+def _superseded_record_ids(loaded: dict) -> set[str]:
+    """Record ids that are some *other* record's **Supersedes** predecessor.
 
     A record in this set is no longer the head of its supersession chain --
     a later record has already taken over as the current, citable evidence
@@ -425,17 +418,7 @@ def _superseded_record_ids(experiment: Experiment, loaded: dict) -> set[str]:
     unreadable record names nothing: a successor whose text cannot be read
     cannot exempt its predecessor from the head rule.
     """
-    superseded: set[str] = set()
-    for record_id, record in loaded.items():
-        if record.error is not None:
-            continue
-        supersedes = record.fields.get("Supersedes")
-        if supersedes is None or not supersedes.value:
-            continue
-        target = _resolve_supersedes_target(supersedes.value, record_id, experiment)
-        if target:
-            superseded.add(target)
-    return superseded
+    return {record.predecessor for record in loaded.values() if record.predecessor}
 
 
 def _check_cited_envelopes(
@@ -573,9 +556,7 @@ def check_record(
             )
         )
 
-    supersedes = fields.get("Supersedes")
-    if supersedes is not None and supersedes.value:
-        problems += _check_supersedes(path, experiment, record_id, supersedes.value)
+    problems += record.supersedes_problems
 
     envelope_problems, envelope_backed = _check_cited_envelopes(
         root, experiment, path, record.text, fields
@@ -613,46 +594,52 @@ def check_record(
         if reason:
             problems.append(Problem(corner_dir + name, reason))
 
-    if record_id not in superseded_ids and supersedes is not None and supersedes.value:
-        predecessor = _resolve_supersedes_target(supersedes.value, record_id, experiment)
-        if predecessor is not None:
-            predecessor_logs = [
-                name
-                for name in experiment.corner_files.get(predecessor, [])
-                if name.endswith(LOG_SUFFIX)
-            ]
-            if len(logs) < len(predecessor_logs):
-                problems.append(
-                    Problem(
-                        path,
-                        f"{corner_dir} holds {len(logs)} log(s), fewer than its "
-                        f"Supersedes predecessor {predecessor} "
-                        f"({len(predecessor_logs)} log(s)) -- the current head "
-                        "of a supersession chain must carry at least as many "
-                        "raw per-corner logs as the record it supersedes, so it "
-                        "stays hand-checkable on its own (sim/README.md); mint "
-                        "a fresh record with the missing logs rather than "
-                        "editing this one (evidence is append-only)",
-                    )
+    predecessor = record.predecessor
+    if record_id not in superseded_ids and predecessor is not None:
+        predecessor_logs = [
+            name
+            for name in experiment.corner_files.get(predecessor, [])
+            if name.endswith(LOG_SUFFIX)
+        ]
+        if len(logs) < len(predecessor_logs):
+            problems.append(
+                Problem(
+                    path,
+                    f"{corner_dir} holds {len(logs)} log(s), fewer than its "
+                    f"Supersedes predecessor {predecessor} "
+                    f"({len(predecessor_logs)} log(s)) -- the current head "
+                    "of a supersession chain must carry at least as many "
+                    "raw per-corner logs as the record it supersedes, so it "
+                    "stays hand-checkable on its own (sim/README.md); mint "
+                    "a fresh record with the missing logs rather than "
+                    "editing this one (evidence is append-only)",
                 )
+            )
 
     return problems
 
 
 def _check_supersedes(
     path: str, experiment: Experiment, record_id: str, value: str
-) -> list:
+) -> tuple[str | None, list]:
+    """Scan one **Supersedes** value; return (predecessor, problems).
+
+    ``predecessor`` is the first record id cited that names another record of
+    ``experiment``, or ``None`` if there is none. Every self-reference or
+    missing record is a problem even when a valid predecessor is also cited.
+    """
     if _NO_SUPERSESSION_RE.match(value):
-        return []
+        return None, []
     referenced = RECORD_ID_IN_TEXT_RE.findall(value)
     if not referenced:
-        return [
+        return None, [
             Problem(
                 path,
                 "**Supersedes** names no <record-id>; say '(none)' when this "
                 "record supersedes nothing",
             )
         ]
+    predecessor = None
     problems = []
     for other in referenced:
         if other == record_id:
@@ -665,7 +652,9 @@ def _check_supersedes(
                     f"sim/{experiment.slug}/{RECORDS_DIR}/{other}{RECORD_SUFFIX}",
                 )
             )
-    return problems
+        elif predecessor is None:
+            predecessor = other
+    return predecessor, problems
 
 
 def merge_manifest_evidence(root: Path, experiment: Experiment) -> list:
@@ -716,7 +705,7 @@ def check_experiments(root: Path, experiments: dict) -> list:
         problems += experiment.strays
         problems += merge_manifest_evidence(root, experiment)
         loaded = load_records(root, experiment)
-        superseded_ids = _superseded_record_ids(experiment, loaded)
+        superseded_ids = _superseded_record_ids(loaded)
         for record_id in sorted(experiment.records):
             problems += check_record(
                 root, experiment, record_id, loaded[record_id], superseded_ids

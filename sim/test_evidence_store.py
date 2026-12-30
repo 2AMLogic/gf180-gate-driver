@@ -565,6 +565,22 @@ class ManifestBackedLint(LintBase):
         self.assertTrue(any("fewer than its" in str(p) for p in problems))
         self.assertCountEqual(reads, [f"{old}.md", f"{new}.md"])
 
+    def test_mixed_supersedes_reports_bad_refs_and_links_first_valid(self):
+        first, second = "20261001-000000-abc1234", "20261002-000000-abc1234"
+        missing, new = "20260901-000000-abc1234", self.RID
+        two = ("ff_27c_nosupply.log", "ss_27c_nosupply.log")
+        for rid in (first, second):
+            self.record(rid)
+        self.manifest(first, self.names(first, logs=two))
+        self.manifest(second, self.names(second))
+        self.record(new, supersedes=f"{new}, {missing}, {first}, {second}")
+        self.manifest(new, self.names(new, logs=("ff_27c_nosupply.log",)))
+        problems = [str(p) for p in self.lint()]
+        self.assertEqual(len(problems), 3, problems)
+        self.assertIn("points at this record itself", problems[0])
+        self.assertIn(f"names {missing}, which has no record", problems[1])
+        self.assertIn(f"predecessor {first} (2 log(s))", problems[2])
+
     def test_unreadable_successor_cannot_exempt_its_predecessor(self):
         old, mid, new = "20261001-000000-abc1234", "20261015-000000-abc1234", self.RID
         self.record(old)
