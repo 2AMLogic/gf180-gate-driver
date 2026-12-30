@@ -1513,7 +1513,6 @@ def main():
     # Three files share a deck, so each is named for its operation:
     # ``body-<candidate>-trip.spice`` gives ``request-<candidate>-trip.json``,
     # ``request-<candidate>-trip-mc0.json`` and ``campaign-<candidate>.json``.
-    campaigns = {}
     for deck in (
         PDK_R_TRIP_DECK,
         "body-bandgap-pdk-r-bigpair-trip.spice",
@@ -1524,7 +1523,7 @@ def main():
         req = trip(deck)
         trips[_startup_request_name(deck)] = req
         trips[f"request-{candidate}-trip-mc0.json"] = trip_mc0(req)
-        campaigns[f"campaign-{candidate}.json"] = campaign(req)
+        reqs[f"campaign-{candidate}.json"] = campaign(req)
     # The 1k-flavour candidate's two trip requests (#1234) are the
     # PDK-resistor candidate's -- the graded 20 us ramp the loop above
     # built and the 200 us one -- over its own two decks, those decks with
@@ -1534,7 +1533,6 @@ def main():
     decks.update(bodies)
     trips.update(requests)
     reqs.update(trips)
-    reqs.update(campaigns)
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.
     for deck in (BANDGAP_RESPONSE_DECK.name, PDK_R_RESPONSE_DECK):
