@@ -109,12 +109,10 @@ SETTLE_S = 500e-6
 SETTLED_PP_MAX_V = 1e-3
 SETTLED_PP_MAX_A = 1e-6
 
-# The trip legs: the settled levels a leg opens at and the level it is ramped
-# to and held, (v_start, v_hold) rows. The ramp's rate is set in the deck,
-# `body-closure-trip.spice` (`t_ramp`), not here: the standalone trip sweep's
-# 0.3 V/us, stretched to 1 us when the two levels are equal.
-FALLING_CASES = ((5.0, WINDOW_EDGE_V),)
-RISING_CASES = ((2.0, WINDOW_EDGE_V),)
+# Each trip leg ramps from its settled start to WINDOW_EDGE_V.
+# body-closure-trip.spice sets the ramp rate to 0.3 V/us.
+FALLING_START_V = 5.0
+RISING_START_V = 2.0
 # The deck's own timing: the first plateau to 20 us, the latest ramp end at
 # 26 us, the stop at 60 us.
 START_WINDOW_S = (10e-6, 19e-6)
@@ -356,11 +354,11 @@ def _trip_measurements(
     ]
 
 
-def _trip_request(cases: tuple[tuple[float, float], ...], measurements: list[dict]) -> dict:
+def _trip_request(start_v: float, measurements: list[dict]) -> dict:
     params = {
-        "v_start": [start for start, _ in cases for _ in LOGIC_RAILS_V],
-        "v_hold": [hold for _, hold in cases for _ in LOGIC_RAILS_V],
-        "v_logic": [rail for _ in cases for rail in LOGIC_RAILS_V],
+        "v_start": [start_v] * len(LOGIC_RAILS_V),
+        "v_hold": [WINDOW_EDGE_V] * len(LOGIC_RAILS_V),
+        "v_logic": list(LOGIC_RAILS_V),
     }
     analysis = {"kind": "tran", "args": f"{TRIP_STEP_S * 1e9:g}n {_time(TRIP_STOP_S)}"}
     return envelope(TRIP, _corners(params), analysis, measurements)
@@ -369,10 +367,10 @@ def _trip_request(cases: tuple[tuple[float, float], ...], measurements: list[dic
 def trip_falling() -> dict:
     """Released at the settled start, asserted at or above the edge, locked at the hold."""
     return _trip_request(
-        FALLING_CASES,
+        FALLING_START_V,
         _trip_measurements(
             lockout_start={"max": LOCKOUT_LEVEL_V},
-            out_start={"min": OUT_HIGH_FRAC * FALLING_CASES[0][0]},
+            out_start={"min": OUT_HIGH_FRAC * FALLING_START_V},
             ipd_start=None,
             crossing_edge="RISE=1",
         ),
@@ -382,7 +380,7 @@ def trip_falling() -> dict:
 def trip_rising() -> dict:
     """Locked at the settled start, no release below the edge, locked at the hold."""
     return _trip_request(
-        RISING_CASES,
+        RISING_START_V,
         _trip_measurements(
             lockout_start={"min": LOCKOUT_LEVEL_V},
             out_start={"max": OUT_LOW_V},
