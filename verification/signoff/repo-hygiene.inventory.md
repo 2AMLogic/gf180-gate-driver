@@ -2698,3 +2698,25 @@ What was actually run for this re-audit: the three declared checks (re-run by
 the re-attestation itself), `test_harness_campaign` and
 `test_harness_script_helpers`, and `check_tier_report.py`, under the CI-pinned
 grader `8dd067e1`. No simulation, netlisting or layout flow was run.
+
+## Re-audit for issue #570 (2026-12-30)
+
+One attested member changed: `.github/workflows/ci.yml`, inside
+`jobs.signoff` (operator ruling on #570, `resolve_at_current_pin`). The
+grader install step drops `--no-deps` and its second `pip install` of a
+hand-listed `jsonschema`, `pyyaml` and `klayout`; pip now resolves the runtime
+dependencies from the pinned package's own metadata. The step name and comment
+moved with it. The grader commit (`8dd067e1`), every other step and every
+check the job runs are unchanged. The reproduction recipe in
+`verification/signoff/README.md` carries the same one-line install; that file
+is not an attested member. The findings above still hold. No row in the tables
+above moved.
+
+What was actually run for this re-audit: the one-command install in a fresh
+Python 3.12 virtual environment, then `python -m pip check` (no broken
+requirements); under that build, `attest_item10_regressions.py` (23 cases
+pass), `test_check_tier_report.py` (66 cases pass), `.github/scripts/lint.sh`,
+the three declared checks (re-run by the re-attestation itself) and
+`check_tier_report.py`, which passed on the unchanged tree before the edit.
+Before the re-attest, the `ci.yml` edit rendered item 10 `unmet` /
+`stale_evidence`. No simulation, netlisting or layout flow was run.

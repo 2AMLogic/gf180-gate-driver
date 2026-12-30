@@ -220,11 +220,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install klt (signoff-only, --no-deps)
+      - name: Install klt (signoff-only)
         # `klt signoff --manifest` reads committed JSON envelopes and
         # parses the tiers doc bundled inside the klayout-tools wheel; it
-        # never imports the klayout module and needs no PDK, so --no-deps
-        # keeps this PDK-free runner light. The PyPI 0.5.0 wheel is NOT
+        # needs no PDK. pip resolves the runtime dependencies from the
+        # pinned package's own metadata (issue #570). The PyPI 0.5.0 wheel is NOT
         # usable here: it was built from the v0.5.0 tag and predates both
         # the 2026-09-17 eleventh tiers item (klayout-tools #2025) and the
         # report's source_doc_content_hash schema (#2191), so its render
@@ -240,19 +240,8 @@ jobs:
         # is a deliberate PR that also refreshes verification/signoff/
         # (the fresh render is diffed against the committed report below),
         # never a silent grading change; when a PyPI release carrying item
-        # 11 lands, replace both install lines with that pinned release.
-        # jsonschema is installed because klt's CLI entry imports it
-        # eagerly (klt kb validate; observed as a CI failure on the first
-        # run of this job), pyyaml because the canonical-YAML attest
-        # module the #511 pin carries imports it at module level, and
-        # klayout because that same entry imports erc_islands
-        # (klayout.db) before parsing any argument -- at this pin the
-        # CLI eagerly imports all three (klayout-tools declares
-        # jsonschema>=4.0, klayout>=0.30 and pyyaml>=6; --no-deps skips
-        # them, so each is listed by hand).
-        run: |
-          pip install --no-deps "git+https://github.com/2AMLogic/klayout-tools@8dd067e180a92e3ed92d5a3b73642545a50f7c5a"
-          pip install 'jsonschema>=4.0' 'pyyaml>=6' 'klayout>=0.30'
+        # 11 lands, replace the git pin below with that pinned release.
+        run: pip install "git+https://github.com/2AMLogic/klayout-tools@8dd067e180a92e3ed92d5a3b73642545a50f7c5a"
 
       - name: Item-10 attestation regressions (pinned grader)
         # End-to-end item-10 attest cases (issue #511; both envelope formats
