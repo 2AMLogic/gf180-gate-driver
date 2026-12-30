@@ -1159,6 +1159,67 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
         )
 
 
+class StartupBrownoutReRampOnsetHasOneDefinition(StartupBrownoutSandbox):
+    """The re-release search starts where the supply re-ramp does.
+
+    The PWL's re-ramp breakpoint and ``rerelease_v``'s ``TD`` gate are one
+    onset (issue #1742): a gate left behind a longer hold would search inside
+    it, and one left after a shorter hold could miss the recovery crossing.
+    """
+
+    COMMITTED = "BROWNOUT_RERAMP_ONSET_US = 110\n"
+    PATCHED = "BROWNOUT_RERAMP_ONSET_US = 112\n"
+
+    def test_an_onset_edit_moves_the_stimulus_and_the_search_gate(self) -> None:
+        """The generator, run once with the onset at 112 us: the deck's
+        re-ramp becomes 112..132 us and ``TD`` follows; nothing else in the
+        request or the deck's cards moves."""
+        staged: list[pathlib.Path] = []
+
+        def delay_reramp(tmp: pathlib.Path) -> None:
+            staged.append(tmp)
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            self.assertEqual(source.count(self.COMMITTED), 1)
+            script.write_text(source.replace(self.COMMITTED, self.PATCHED))
+
+        self._regenerate_brownout(delay_reramp)
+        (tmp,) = staged
+        # All four brown-out pairs: the committed one and its three twins.
+        for name in (self.BROWNOUT, *_twins(self.BROWNOUT)):
+            with self.subTest(request=name):
+                before = json.loads((STARTUP_KLT / name).read_text())
+                request = json.loads((tmp / self.DIRECTORY / name).read_text())
+                self.assertEqual(
+                    request,
+                    {
+                        **before,
+                        "measurements": [
+                            {
+                                **row,
+                                "spice": row["spice"].replace("TD=110u", "TD=112u"),
+                            }
+                            for row in before["measurements"]
+                        ],
+                    },
+                )
+                self.assertNotEqual(request, before)
+                body = before["netlist"]
+                self.assertEqual(
+                    _deck_cards(tmp / self.DIRECTORY / body),
+                    [
+                        card.replace("110u 1.5 130u 6", "112u 1.5 132u 6")
+                        for card in _deck_cards(STARTUP_KLT / body)
+                    ],
+                )
+                (supply,) = [
+                    card
+                    for card in _deck_cards(tmp / self.DIRECTORY / body)
+                    if card.startswith("vsup ")
+                ]
+                self.assertIn("112u 1.5 132u 6", supply)
+
+
 class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
     """Every settled row of every dead-init run is the one start to its own
     transient's stop.
