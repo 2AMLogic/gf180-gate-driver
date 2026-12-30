@@ -289,26 +289,16 @@ def _extract_provenance(envelope: dict[str, Any], path: Path) -> dict[str, Any]:
     runner_versions = sorted(
         {e.get("runner_klt_version") for e in fleet_entries if e.get("runner_klt_version")}
     )
-    worker_pdks = sorted(
-        {
-            (e.get("worker_environment") or {}).get("pdk", {}).get("stamp_text")
-            for e in fleet_entries
-            if (e.get("worker_environment") or {}).get("pdk", {}).get("stamp_text")
-        }
-    )
-    worker_sims = sorted(
-        {
-            ((e.get("worker_environment") or {}).get("simulator", {}).get("version_banner") or "")
-            .splitlines()[1]
-            .strip("* ")
-            for e in fleet_entries
-            if len(
-                ((e.get("worker_environment") or {}).get("simulator", {}).get("version_banner") or "")
-                .splitlines()
-            )
-            > 1
-        }
-    )
+    worker_pdks: set[str] = set()
+    worker_sims: set[str] = set()
+    for entry in fleet_entries:
+        worker_env = entry.get("worker_environment") or {}
+        stamp = worker_env.get("pdk", {}).get("stamp_text")
+        if stamp:
+            worker_pdks.add(stamp)
+        banner = (worker_env.get("simulator", {}).get("version_banner") or "").splitlines()
+        if len(banner) > 1:
+            worker_sims.add(banner[1].strip("* "))
     return {
         "file": str(path),
         "klt_version": prov.get("klt_version"),
@@ -317,8 +307,8 @@ def _extract_provenance(envelope: dict[str, Any], path: Path) -> dict[str, Any]:
         "engine_host": env.get("engine_host"),
         "engine_version": env.get("engine_version"),
         "client_pdk_version": (prov.get("pdk") or {}).get("version"),
-        "worker_pdk_versions": worker_pdks,
-        "worker_simulators": worker_sims,
+        "worker_pdk_versions": sorted(worker_pdks),
+        "worker_simulators": sorted(worker_sims),
         "models_lib_sha256": env.get("models_lib_sha256"),
         "runner_klt_versions": runner_versions,
         "job_ids": job_ids,
