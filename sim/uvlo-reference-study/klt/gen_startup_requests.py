@@ -907,13 +907,20 @@ def startup_cases():
     The base and derived grids reuse this list. Each request's netlist
     supplies both the body filename and the corresponding request filename.
     """
+    # Each zero-origin ramp's edge duration: its PWL point and every header
+    # reference to that stimulus render from it (issue #1939). One per ramp,
+    # so each rate can be edited alone.
+    slow_edge_us = 200
+    harness_edge_us = 20
+    fast_edge_us = 2
+    vfast_edge_ns = 200
     return [
         # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
         (
             StartupDeck(
-                "startup grid, power-on ramp 0 -> 6 V at 200 us per edge (slowest rate).",
-                f"vsup VDD_DRV 0 pwl(0 0 200u 6 {RAMP_SLOW_STOP_US}u 6)",
-                f"pwl 0 -> 6 V over 200 us, then hold 6 V to {RAMP_SLOW_STOP_US} us. Quasi-static end of the\n"
+                f"startup grid, power-on ramp 0 -> 6 V at {slow_edge_us} us per edge (slowest rate).",
+                f"vsup VDD_DRV 0 pwl(0 0 {slow_edge_us}u 6 {RAMP_SLOW_STOP_US}u 6)",
+                f"pwl 0 -> 6 V over {slow_edge_us} us, then hold 6 V to {RAMP_SLOW_STOP_US} us. Quasi-static end of the\n"
                 "rate axis; the release/assert crossings of `lockout` are graded on it.",
             ),
             _ramp_or_hold(
@@ -923,9 +930,9 @@ def startup_cases():
         ),
         (
             StartupDeck(
-                "startup grid, power-on ramp 0 -> 6 V at 20 us per edge (harness rate).",
-                f"vsup VDD_DRV 0 pwl(0 0 20u 6 {RAMP_HARNESS_STOP_US}u 6)",
-                f"pwl 0 -> 6 V over 20 us, then hold to {RAMP_HARNESS_STOP_US} us -- the same edge rate the\n"
+                f"startup grid, power-on ramp 0 -> 6 V at {harness_edge_us} us per edge (harness rate).",
+                f"vsup VDD_DRV 0 pwl(0 0 {harness_edge_us}u 6 {RAMP_HARNESS_STOP_US}u 6)",
+                f"pwl 0 -> 6 V over {harness_edge_us} us, then hold to {RAMP_HARNESS_STOP_US} us -- the same edge rate the\n"
                 "trip envelopes (0024 and the DR-0018 baseline) ramp at.",
             ),
             _ramp_or_hold(
@@ -938,9 +945,9 @@ def startup_cases():
         # settled end state is graded instead (plan states this per rate).
         (
             StartupDeck(
-                "startup grid, power-on ramp 0 -> 6 V at 2 us per edge (fast).",
-                f"vsup VDD_DRV 0 pwl(0 0 2u 6 {RAMP_FAST_STOP_US}u 6)",
-                f"pwl 0 -> 6 V over 2 us, then hold to {RAMP_FAST_STOP_US} us. Fast enough that the core\n"
+                f"startup grid, power-on ramp 0 -> 6 V at {fast_edge_us} us per edge (fast).",
+                f"vsup VDD_DRV 0 pwl(0 0 {fast_edge_us}u 6 {RAMP_FAST_STOP_US}u 6)",
+                f"pwl 0 -> 6 V over {fast_edge_us} us, then hold to {RAMP_FAST_STOP_US} us. Fast enough that the core\n"
                 "(XCC 3.2 pF, ~2 us startup) is still settling while VDD crosses the trip\n"
                 "window; graded on the settled end state, crossings reported where they\n"
                 "exist.",
@@ -952,10 +959,10 @@ def startup_cases():
         ),
         (
             StartupDeck(
-                "startup grid, power-on ramp 0 -> 6 V at 200 ns per edge (very fast).",
-                f"vsup VDD_DRV 0 pwl(0 0 200n 6 {RAMP_VFAST_STOP_US}u 6)",
-                f"pwl 0 -> 6 V over 200 ns, then hold to {RAMP_VFAST_STOP_US} us. No UVLO comparator can\n"
-                "assert inside a 200 ns cold ramp; graded on the settled end state only.",
+                f"startup grid, power-on ramp 0 -> 6 V at {vfast_edge_ns} ns per edge (very fast).",
+                f"vsup VDD_DRV 0 pwl(0 0 {vfast_edge_ns}n 6 {RAMP_VFAST_STOP_US}u 6)",
+                f"pwl 0 -> 6 V over {vfast_edge_ns} ns, then hold to {RAMP_VFAST_STOP_US} us. No UVLO comparator can\n"
+                f"assert inside a {vfast_edge_ns} ns cold ramp; graded on the settled end state only.",
             ),
             _ramp_or_hold(
                 "body-startup-ramp-vfast.spice", "0.1n", "18u", f"{RAMP_VFAST_STOP_US}u",

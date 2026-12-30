@@ -969,6 +969,73 @@ class StartupRampsShareOneStop(unittest.TestCase):
                         expected = expected.replace(text.encode(), moved.encode())
                 self.assertEqual((tmp / rel).read_bytes(), expected)
 
+class StartupRampsStateEachEdgeOnce(unittest.TestCase):
+    """Each zero-origin ramp's deck reads one edge duration (issue #1939).
+
+    The supply card's edge point and the header's references to it render
+    from one local value per ramp in ``startup_cases()``. An edit of that
+    value in a sandbox, which the byte comparison cannot show, must move all
+    of them in the base and derived decks and nothing else. The 1 ns step
+    does not start at time zero, and its header's "200 ns-edge member" is the
+    history of a run, so neither follows.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    # Per ramp: its local's name, the committed and edited durations, and
+    # every text of its deck that states the edge.
+    EDGES = {
+        "slow": (
+            "slow_edge_us", 200, 210,
+            ("at {} us per edge", "pwl(0 0 {}u 6 ", "over {} us, then"),
+        ),
+        "harness": (
+            "harness_edge_us", 20, 21,
+            ("at {} us per edge", "pwl(0 0 {}u 6 ", "over {} us, then"),
+        ),
+        "fast": (
+            "fast_edge_us", 2, 3,
+            ("at {} us per edge", "pwl(0 0 {}u 6 ", "over {} us, then"),
+        ),
+        "vfast": (
+            "vfast_edge_ns", 200, 210,
+            (
+                "at {} ns per edge", "pwl(0 0 {}n 6 ", "over {} ns, then",
+                "inside a {} ns cold ramp",
+            ),
+        ),
+    }
+
+    def test_each_edge_edit_moves_its_decks_alone(self) -> None:
+        for ramp, (local, edge, patched, texts) in self.EDGES.items():
+            with self.subTest(ramp=ramp):
+                body = f"body-startup-ramp-{ramp}.spice"
+                decks = (body, *_twins(body, _grid_deck))
+                tmp = _run_in_sandbox(
+                    self, self.GENERATOR,
+                    lambda tmp: _replace_once(
+                        self, tmp / self.GENERATOR,
+                        f"    {local} = {edge}\n", f"    {local} = {patched}\n",
+                    ),
+                )
+                # No request or campaign carries an edge duration.
+                _compare_regenerated(
+                    self, tmp, self.DIRECTORY, (), campaigns=True
+                )
+                for rel in _generated_bodies(self.GENERATOR):
+                    name = pathlib.Path(rel).name
+                    with self.subTest(deck=name):
+                        expected = (SIM / rel).read_text()
+                        if name in decks:
+                            for text in texts:
+                                old = text.format(edge)
+                                self.assertEqual(expected.count(old), 1, old)
+                                expected = expected.replace(
+                                    old, text.format(patched)
+                                )
+                        self.assertEqual((tmp / rel).read_text(), expected)
+
+
 class StartupBrownoutSandbox(unittest.TestCase):
     """The brown-out regressions' sandbox run, one definition for the two
     classes that edit it.
