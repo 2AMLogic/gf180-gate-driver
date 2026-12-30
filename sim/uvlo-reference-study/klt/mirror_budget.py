@@ -56,13 +56,16 @@ GM_ID_RATIOS = {
     18: (0.3010, 0.3252),
     20: (0.2843, 0.3075),
 }
+# (key, report heading, devices), in report order. Devices listed nowhere
+# fall back to "other".
 GROUPS = (
-    ("mirror", ("MP1", "MP2", "MP3")),
-    ("pair", ("MAMP1", "MAMP2")),
-    ("load", ("MALP1", "MALP2")),
-    ("comparator", ("MINP", "MINN", "MLOADP", "MLOADN", "MTAIL")),
+    ("mirror", "Mirror", ("MP1", "MP2", "MP3")),
+    ("pair", "Input pair", ("MAMP1", "MAMP2")),
+    ("load", "Amplifier load", ("MALP1", "MALP2")),
+    ("comparator", "Comparator", ("MINP", "MINN", "MLOADP", "MLOADN", "MTAIL")),
+    ("other", "Other", ()),
 )
-DEVICE_GROUP = {device: name for name, devices in GROUPS for device in devices}
+DEVICE_GROUP = {device: key for key, _, devices in GROUPS for device in devices}
 # The study's (process, temp_C) corner keys, in table order.
 CORNERS = tuple(product(("tt", "ff", "ss", "fs", "sf"), (-40, 27, 125)))
 
@@ -209,15 +212,15 @@ def main(argv=None):
         print("| " + " | ".join(cells) + " |")
     if not args.area_only:
         print()
-        print("| Corner | Mirror (mV) | Input pair (mV) | Amplifier load (mV) | Comparator (mV) | Other (mV) |")
-        print("|---|---|---|---|---|---|")
+        headings = ["Corner", *(f"{label} (mV)" for _, label, _ in GROUPS)]
+        print("| " + " | ".join(headings) + " |")
+        print("|---" * len(headings) + "|")
         for process, temp, row in table:
             g = row["groups"]
             print(
                 f"| `{process}/{temp}C` | "
                 + " | ".join(
-                    f"{g[name][0] * 1e3:.1f} / {g[name][1] * 1e3:.1f}"
-                    for name in ("mirror", "pair", "load", "comparator", "other")
+                    f"{g[key][0] * 1e3:.1f} / {g[key][1] * 1e3:.1f}" for key, _, _ in GROUPS
                 )
                 + " |"
             )
