@@ -1,5 +1,4 @@
-"""The schematic drive deck's two source includes, located by their active
-cards (issue #1078).
+"""The schematic drive deck's source includes and nominal IN pulse.
 
 The item-7 generators render a circuit body from the schematic drive deck,
 ``gate-driver-core-drive-with-uvlo/klt/body.spice`` -- the item-5 bench's
@@ -28,6 +27,8 @@ lookup, and put their own cards at the lines it returns.
 
 The rail-history generator uses the same lookup for the schematic deck
 and locates the PEX deck's single DUT include with ``include_indices``.
+Both rail history and lockout hold use ``in_pulse`` to match the source
+card and render their replacement.
 
 The card model is the one the PEX generator has read since #1069: a line is
 a comment when its first character is ``*``, and an include card is one
@@ -42,7 +43,7 @@ paths.
 file from the directory its deck is written into; the target and that
 directory are the caller's.
 
-Constants, parsers and that renderer only, importing nothing beyond the
+Constants, parsers and card renderers only, importing nothing beyond the
 standard library: the generators run on the PDK-free CI runner, so this
 module must not pull in ``pdk.py``, ``klt``, ngspice or a located PDK.
 """
@@ -54,6 +55,14 @@ import os
 SWITCH_INCLUDE = "design.ngspice"
 #: The schematic DUT fragment the deck includes, as its card names it.
 DUT_INCLUDE = "../../../design/netlist/gate_driver_core.spice"
+
+# Nominal IN timing shared by the schematic and PEX drive decks.
+IN_DELAY_NS, IN_EDGE_NS, IN_HIGH_NS, IN_PERIOD_NS = 20, 1, 300, 700
+
+
+def in_pulse(*, delay_ns=IN_DELAY_NS, high_ns=IN_HIGH_NS, period_ns=IN_PERIOD_NS):
+    """Render the drive deck's unit pulse with its nominal rise and fall times."""
+    return f"vpls pls 0 pulse(0 1 {delay_ns}n {IN_EDGE_NS}n {IN_EDGE_NS}n {high_ns}n {period_ns}n)"
 
 
 def cards(deck):

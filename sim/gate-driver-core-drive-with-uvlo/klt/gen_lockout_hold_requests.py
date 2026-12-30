@@ -40,7 +40,10 @@ from harness.klt_request import (  # noqa: E402
 )
 from harness.schematic_deck import (  # noqa: E402
     DUT_INCLUDE,
+    IN_HIGH_NS,
+    IN_PERIOD_NS,
     SWITCH_INCLUDE,
+    in_pulse,
     relative_include,
     source_includes,
 )
@@ -48,20 +51,18 @@ from harness.schematic_deck import (  # noqa: E402
 BODY = "body-lockout-hold.spice"
 
 # The schematic deck's two stimulus cards, and the hold that replaces them.
-# IN keeps the deck's 20 ns delay and 1 ns edges; times below are in ns.
-PULSE = "vpls pls 0 pulse(0 1 20n 1n 1n 300n 700n)"
 DRIVE = "bin IN GND_LOGIC V='v(VDD_LOGIC)*v(pls)'"
-DELAY_NS, EDGE_NS, HIGH_NS, STOP_NS = 20, 1, 5000, 6000
+HOLD_HIGH_NS, STOP_NS = 5000, 6000
 HOLD = (
     "* IN held high for 5 us; vhold lifts IN for the IN-high operating point only\n"
-    f"vpls pls 0 pulse(0 1 {DELAY_NS}n {EDGE_NS}n {EDGE_NS}n {HIGH_NS}n {2 * STOP_NS}n)\n"
+    f"{in_pulse(high_ns=HOLD_HIGH_NS, period_ns=2 * STOP_NS)}\n"
     "vhold hold 0 dc 0"
 )
 HOLD_DRIVE = "bin IN GND_LOGIC V='v(VDD_LOGIC)*(v(pls)+v(hold))'"
 NOTE = (
     "* Lockout-hold body, rendered by gen_lockout_hold_requests.py from the deck\n"
     "* below. Its IN pulse is replaced by a 5 us hold at the stimulus cards; the\n"
-    "* header's 300n / 700n pulse describes the source deck."
+    f"* header's {IN_HIGH_NS}n / {IN_PERIOD_NS}n pulse describes the source deck."
 )
 TRAN = f"0.1n {STOP_NS}n"
 UNIT_TIMEOUT_S = 900
@@ -118,7 +119,7 @@ def hold_body(out, source, *, dut=HERE / DUT_INCLUDE):
     lines = source.split("\n")
     switch_at, dut_at = source_includes(lines)
     for what, card, replacement in (
-        ("IN pulse", PULSE, HOLD),
+        ("IN pulse", in_pulse(), HOLD),
         ("IN drive", DRIVE, HOLD_DRIVE),
     ):
         found = lines.count(card)
