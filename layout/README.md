@@ -571,7 +571,7 @@ own parser. The independent comparison is
 ### Generator unit tests
 
 ```bash
-python3 layout/test_gen_gate_driver_core.py        # or: npm run test:layout
+python3 layout/test_gen_gate_driver_core.py
 ```
 
 `check_gate_driver_core.py` imports `parse_netlist_full` from the generator, so

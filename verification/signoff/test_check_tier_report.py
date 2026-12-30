@@ -875,6 +875,10 @@ class CommittedTree(unittest.TestCase):
             for path in set(__import__("re").findall(r"`((?:design|sim|layout|spec|verification)/[\w./-]+\.\w+)`", text)):
                 self.assertTrue((c.REPO_ROOT / path).is_file(), f"{name} names a missing file: {path}")
 
+    def test_item10_audit_lists_current_file_hashes(self):
+        inventory = c.SIGNOFF_DIR / "repo-hygiene.inventory.md"
+        self.assertEqual(c.check_inventory_hashes(inventory, c.REPO_ROOT), [])
+
     def test_item10_envelope_is_in_records_format(self):
         envelope = json.loads((c.SIGNOFF_DIR / "repo-hygiene.generic.json").read_text(encoding="utf-8"))
         self.assertEqual(

@@ -1594,7 +1594,7 @@
                 "path": "layout/README.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:dd4472cbb2c5475ff22b753dce00fbd9feca61b90b6ff32c664aabe835e55b34",
+              "content_hash": "sha256:ac5decd692566ef399c4399f5ded77fcf081462a27f4c7c318c90b99c1a57466",
               "status": "verified"
             },
             {
@@ -1610,7 +1610,7 @@
                 "path": "sim/harness/README.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:0eccf207208dd431e1acbbdce6b08a11e8481a18b83c2a1672242b1236302aac",
+              "content_hash": "sha256:baa7507cb033e98be1d6b73e159ca034bb9b7276afb1306922347f218f93beef",
               "status": "verified"
             },
             {
@@ -1626,7 +1626,7 @@
                 "path": "verification/signoff/repo-hygiene.inventory.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:b261db1368748cd209cac7434d4e2a3ef3a325f97466ebd0b6583dc8aa190603",
+              "content_hash": "sha256:dafbc9b171509000547cae418e1f115d374068b9d31a6b3b2dfa3928e5e49f9a",
               "status": "verified"
             },
             {
