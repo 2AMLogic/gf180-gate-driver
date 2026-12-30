@@ -18,7 +18,7 @@ layout/
   ground_rail_negative_control.py   known-good/known-bad control for the
                                     ground_rail_isolation check (#132)
   build/                            generator scratch (gitignored)
-  common/report_id.py               git sha lookup for the run scripts' <record-id>
+  common/signoff_store.py           run scripts' <record-id> and signoff output storage
   common/control_verdict.py         the one pass/fail epilogue all four
                                     negative controls return through (#468):
                                     FAIL: lines + what they invalidate, or the

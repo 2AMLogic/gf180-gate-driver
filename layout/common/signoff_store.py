@@ -34,6 +34,7 @@ step names it): copy it to ``reports/`` under the same name and commit it.
 from __future__ import annotations
 
 import datetime as _dt
+import subprocess
 import sys
 from pathlib import Path
 
@@ -42,8 +43,6 @@ sys.path.insert(0, str(REPO_ROOT / "sim"))
 
 from harness import evidence_store as es  # noqa: E402
 from harness.record_id import format_record_id  # noqa: E402
-
-import report_id  # noqa: E402
 
 StoreError = es.StoreError
 EXIT_NOT_STORED = es.EXIT_NOT_STORED
@@ -56,6 +55,19 @@ def stage_dir(repo_root: Path, bench: str, rid: str) -> Path:
     return es.stage_dir(repo_root, bench, rid, root=STAGE_ROOT)
 
 
+def _short_sha(repo_root: Path) -> str:
+    """The current commit's short (7-char) sha, or ``"unknown"`` if git fails."""
+    out = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    commit = out.stdout.strip()
+    return commit[:7] if commit else "unknown"
+
+
 def new_record_id(repo_root: Path, bench: str, reports_dir: Path,
                   when: _dt.datetime | None = None, sha: str | None = None) -> str:
     """First record id that no report, manifest or stage dir claims.
@@ -66,7 +78,7 @@ def new_record_id(repo_root: Path, bench: str, reports_dir: Path,
     manifest and stage checks.
     """
     when = when or _dt.datetime.now(_dt.timezone.utc)
-    sha = sha or report_id.short_sha(repo_root)
+    sha = sha or _short_sha(repo_root)
     while True:
         rid = format_record_id(short_sha=sha, when=when)
         if (next(reports_dir.glob(f"{rid}.*"), None) is None
