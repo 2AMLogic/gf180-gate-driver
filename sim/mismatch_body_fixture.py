@@ -89,13 +89,6 @@ def _point_result(point, base, status="ok", *, names, spread, failed_message, ou
     )
 
 
-def _result(point, base, status="ok"):
-    return _point_result(
-        point, base, status, names=_MEASUREMENTS, spread=0.001,
-        failed_message="Timestep too small;\n  aborted", output="",
-    )
-
-
 def points_by_corner_id(module, corner_ids):
     """The runner's own PVT points with these corner ids, in the order given.
 
@@ -150,7 +143,10 @@ def build_outcomes(module, scenario: str, points=None):
         points = module.build_points()[:4]
     return _synthetic_outcomes(
         module, points, scenario, base_start=3.0, base_step=0.5, sample_step=0.01,
-        make_result=_result,
+        make_result=functools.partial(
+            _point_result, names=_MEASUREMENTS, spread=0.001,
+            failed_message="Timestep too small;\n  aborted", output="",
+        ),
     )
 
 
