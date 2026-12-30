@@ -190,19 +190,9 @@ def _staircase_pwl() -> tuple[list[tuple[float, float]], float, float]:
     return points, edge_start, edge_end
 
 
-def staircase_deck(control: bool = False) -> str:
-    """The staircase deck; the control's carries the one card that holds `XMPD` off."""
-    points, _, _ = _staircase_pwl()
+def staircase_deck(points: list[tuple[float, float]]) -> str:
+    """The staircase deck, its rail driven through `points`."""
     pwl = " ".join(f"{_time(t)} {v:.2f}" for t, v in points)
-    control_note = (
-        "* NEGATIVE CONTROL: the last card forces x3.lockout, the gate of the\n"
-        "* OUT pull-down XMPD, to 0 V. XMPD is held off and every other device\n"
-        "* stays connected: a driver whose output floats while its rail is in\n"
-        "* the guaranteed-off window. It must fail the request's graded rows at\n"
-        "* every corner.\n" + CONTROL_CARD + "\n"
-        if control
-        else ""
-    )
     return f"""* gate-driver-core-uvlo-closure-test -- `klt sim` circuit BODY of the
 * quasi-static staircase leg of the UVLO guaranteed-off closure test (decision
 * record 0036, issue #1387). Rendered by gen_requests.py; do not edit.
@@ -259,7 +249,17 @@ cload outcap GND_DRV 1n
 * The stimulus on OUT
 vpull outpull 0 dc {PULLUP_SOURCE_V:.1f}
 rpull outpull OUT {PULLUP_OHMS / 1e3:g}k
-{control_note}"""
+"""
+
+
+#: What the control's deck appends to the staircase deck: the note and the card.
+CONTROL_BLOCK = (
+    "* NEGATIVE CONTROL: the last card forces x3.lockout, the gate of the\n"
+    "* OUT pull-down XMPD, to 0 V. XMPD is held off and every other device\n"
+    "* stays connected: a driver whose output floats while its rail is in\n"
+    "* the guaranteed-off window. It must fail the request's graded rows at\n"
+    "* every corner.\n" + CONTROL_CARD + "\n"
+)
 
 
 def _corners(params: dict[str, list[float]], process=None, temperatures=None) -> dict:
@@ -320,14 +320,6 @@ def _staircase_measurements(edge_start: float, edge_end: float, stop: float) -> 
             dict(settled_a),
         ),
     ]
-
-
-def _staircase_request(netlist: str, corners: dict) -> dict:
-    points, edge_start, edge_end = _staircase_pwl()
-    stop = points[-1][0]
-    analysis = {"kind": "tran", "args": f"1u {_time(stop)}"}
-    measurements = _staircase_measurements(edge_start, edge_end, stop)
-    return envelope(netlist, corners, analysis, measurements)
 
 
 def _trip_measurements(
@@ -401,15 +393,22 @@ def trip_rising() -> dict:
 
 
 def main() -> None:
-    (HERE / STAIRCASE).write_text(staircase_deck())
-    (HERE / STAIRCASE_CONTROL).write_text(staircase_deck(control=True))
+    # One staircase: the decks' waveform and the requests' timing rows.
+    points, edge_start, edge_end = _staircase_pwl()
+    deck = staircase_deck(points)
+    (HERE / STAIRCASE).write_text(deck)
+    (HERE / STAIRCASE_CONTROL).write_text(deck + CONTROL_BLOCK)
+
+    stop = points[-1][0]
+    analysis = {"kind": "tran", "args": f"1u {_time(stop)}"}
+    measurements = _staircase_measurements(edge_start, edge_end, stop)
 
     full_grid = _corners({"v_logic": list(LOGIC_RAILS_V)})
     for name, netlist in (
         ("request-closure-staircase.json", STAIRCASE),
         ("request-closure-staircase-control.json", STAIRCASE_CONTROL),
     ):
-        write_request(HERE / name, _staircase_request(netlist, full_grid))
+        write_request(HERE / name, envelope(netlist, full_grid, analysis, measurements))
     write_request(HERE / "request-closure-trip-falling.json", trip_falling())
     write_request(HERE / "request-closure-trip-rising.json", trip_rising())
 
@@ -421,7 +420,7 @@ def main() -> None:
             )
             write_request(
                 HERE / f"request-closure-{stem}-{leg}.json",
-                _staircase_request(netlist, corners),
+                envelope(netlist, corners, analysis, measurements),
             )
 
 
