@@ -151,10 +151,13 @@ class Verify(unittest.TestCase):
         self.assertIn("1 of 1", err)
 
     def test_key_mismatch(self):
-        broker = FakeBroker({self.sha_a: self.a}, key_override={self.sha_a: key_for("f" * 64)})
-        rc, out, _ = self.run_verify(broker, self.manifest(entry(self.a)))
-        self.assertEqual(rc, 3)
-        self.assertIn("key_mismatch", out)
+        wrong_repo = key_for(self.sha_a).replace("owner__repo", "owner__other")
+        for key in (key_for("f" * 64), wrong_repo):
+            with self.subTest(key=key):
+                broker = FakeBroker({self.sha_a: self.a}, key_override={self.sha_a: key})
+                rc, out, _ = self.run_verify(broker, self.manifest(entry(self.a)))
+                self.assertEqual(rc, 3)
+                self.assertIn("key_mismatch", out)
 
     def test_broker_refusal_is_error_not_pass(self):
         broker = FakeBroker({self.sha_a: self.a}, refuse="not_granted")
