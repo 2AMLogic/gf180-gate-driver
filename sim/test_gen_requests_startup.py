@@ -47,6 +47,7 @@ from gen_requests_testlib import (  # noqa: E402
     STARTUP_PREFIXES,
     STARTUP_RAMP_REQUESTS,
     _all_twins,
+    _compare_regenerated,
     _deck_cards,
     _generated_bodies,
     _grid_deck,
@@ -288,19 +289,16 @@ class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
         card and its transient stops at that card's return to zero; the
         three decks move in that card alone, and every other body, request
         and campaign spec keeps its committed bytes."""
-        staged = []
-
         def lengthen_edge(tmp: pathlib.Path) -> None:
             script = tmp / self.GENERATOR
             source = script.read_text()
             self.assertEqual(source.count(self.COMMITTED_EDGE), 1)
             script.write_text(source.replace(self.COMMITTED_EDGE, self.PATCHED_EDGE))
-            staged.append(tmp)
 
-        documents = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, lengthen_edge, self.SLOW_REQUESTS
+        tmp = _run_in_sandbox(self, self.GENERATOR, lengthen_edge)
+        documents = _compare_regenerated(
+            self, tmp, self.DIRECTORY, self.SLOW_REQUESTS
         )
-        (tmp,) = staged
         slow_decks = set()
         for name, (before, after) in documents.items():
             with self.subTest(request=name):
@@ -856,11 +854,11 @@ class StartupBrownoutSandbox(unittest.TestCase):
 
     ``GENERATOR`` and ``DIRECTORY`` name the startup generator and the
     directory whose tracked requests it must write; ``BROWNOUT`` is the one
-    request of them the edits move. ``_regenerate_brownout`` takes a class's
-    edit and hands it to ``_regenerate_under_edit``, which launches the
-    generator once under it and compares; it returns the generated and
-    the committed brown-out documents. Which edit a class applies, and what
-    it reads back off the brown-out document, stay the class's own -- each
+    request of them the edits move, with its grid twins.
+    ``_regenerate_brownout`` takes a class's edit, launches the generator
+    once under it and compares; it returns the sandbox and each brown-out
+    request's documents. Which edit a class applies, and what it reads back
+    off them, stay the class's own -- each
     edit in a sandbox of its own, so neither class's can stand in for the
     other's. A fixture, not a test: no ``test_*`` method is defined here.
     """
@@ -871,22 +869,23 @@ class StartupBrownoutSandbox(unittest.TestCase):
 
     def _regenerate_brownout(
         self, edit: Callable[[pathlib.Path], None]
-    ) -> tuple[dict, dict]:
-        """The generator run once in a sandbox under ``edit``: the brown-out
-        document it wrote and the committed one, as JSON.
+    ) -> tuple[pathlib.Path, dict[str, tuple[dict, dict]]]:
+        """The generator run once in a sandbox under ``edit``: that sandbox,
+        and ``{name: (committed, generated)}`` for the brown-out request and
+        its grid twins.
 
-        The comparison is ``_regenerate_under_edit``'s: the launcher's one
-        run is the edited one, it must write exactly the requests tracked
-        beside it, and every request but the brown-out and its 1k-grid twin
-        (issue #1234, the same request with the deck swapped) keeps its
-        committed bytes -- an edit that reaches another request fails there,
-        naming it, whichever class's edit it was.
+        The comparison is ``_compare_regenerated``'s: the launcher's one run
+        is the edited one, it must write exactly the requests tracked beside
+        it, and every request but the brown-out and its grid twins (the same
+        request with the deck swapped, e.g. the 1k grid's, issue #1234)
+        keeps its committed bytes -- an edit that reaches another request
+        fails there, naming it, whichever class's edit it was.
         """
-        before, after = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, edit,
-            (self.BROWNOUT, *_twins(self.BROWNOUT)),
-        )[self.BROWNOUT]
-        return after, before
+        tmp = _run_in_sandbox(self, self.GENERATOR, edit)
+        documents = _compare_regenerated(
+            self, tmp, self.DIRECTORY, (self.BROWNOUT, *_twins(self.BROWNOUT))
+        )
+        return tmp, documents
 
 
 class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
@@ -950,7 +949,8 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
                 script.read_text().replace(self.COMMITTED_END, self.PATCHED_END, 1)
             )
 
-        request, before = self._regenerate_brownout(shorten_hold)
+        _, documents = self._regenerate_brownout(shorten_hold)
+        before, request = documents[self.BROWNOUT]
         for name in (self.GRADED, self.REPORTED):
             (row,) = self._rows_called(request, name)
             self.assertEqual(
@@ -1132,7 +1132,8 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
             f"    to_s = {self.PATCHED!r}\n"
             "    return _unshortened(netlist, step, to_s)",
         )
-        request, before = self._regenerate_brownout(shorten_stop)
+        _, documents = self._regenerate_brownout(shorten_stop)
+        before, request = documents[self.BROWNOUT]
         self.assertEqual(
             request["analysis"],
             {"kind": "tran", "args": f"{self.STEP} {self.PATCHED}"},
@@ -1174,22 +1175,16 @@ class StartupBrownoutReRampOnsetHasOneDefinition(StartupBrownoutSandbox):
         """The generator, run once with the onset at 112 us: the deck's
         re-ramp becomes 112..132 us and ``TD`` follows; nothing else in the
         request or the deck's cards moves."""
-        staged: list[pathlib.Path] = []
-
         def delay_reramp(tmp: pathlib.Path) -> None:
-            staged.append(tmp)
             script = tmp / self.GENERATOR
             source = script.read_text()
             self.assertEqual(source.count(self.COMMITTED), 1)
             script.write_text(source.replace(self.COMMITTED, self.PATCHED))
 
-        self._regenerate_brownout(delay_reramp)
-        (tmp,) = staged
+        tmp, documents = self._regenerate_brownout(delay_reramp)
         # All four brown-out pairs: the committed one and its three twins.
-        for name in (self.BROWNOUT, *_twins(self.BROWNOUT)):
+        for name, (before, request) in documents.items():
             with self.subTest(request=name):
-                before = json.loads((STARTUP_KLT / name).read_text())
-                request = json.loads((tmp / self.DIRECTORY / name).read_text())
                 self.assertEqual(
                     request,
                     {
@@ -1205,18 +1200,15 @@ class StartupBrownoutReRampOnsetHasOneDefinition(StartupBrownoutSandbox):
                 )
                 self.assertNotEqual(request, before)
                 body = before["netlist"]
+                cards = _deck_cards(tmp / self.DIRECTORY / body)
                 self.assertEqual(
-                    _deck_cards(tmp / self.DIRECTORY / body),
+                    cards,
                     [
                         card.replace("110u 1.5 130u 6", "112u 1.5 132u 6")
                         for card in _deck_cards(STARTUP_KLT / body)
                     ],
                 )
-                (supply,) = [
-                    card
-                    for card in _deck_cards(tmp / self.DIRECTORY / body)
-                    if card.startswith("vsup ")
-                ]
+                (supply,) = [card for card in cards if card.startswith("vsup ")]
                 self.assertIn("112u 1.5 132u 6", supply)
 
 

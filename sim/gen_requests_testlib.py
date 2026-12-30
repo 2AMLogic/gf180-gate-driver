@@ -17,7 +17,7 @@ Top to bottom:
   comparison (``_parse_request``) and the sandbox staging and launching
   helpers (``_mirror_*``, ``_run_*``, ``run_output_generator``,
   ``_stage_generator``, ``_install_above_entry_point``,
-  ``_regenerate_under_edit``);
+  ``_compare_regenerated``, ``_regenerate_under_edit``);
 - ``EditedManifestSandbox``, the shared setup of the classes that edit a
   manifest and regenerate;
 - the ``_load_*`` functions, which import a generator or harness module the
@@ -762,46 +762,28 @@ def _install_above_entry_point(
     return install
 
 
-def _regenerate_under_edit(
+def _compare_regenerated(
     case: unittest.TestCase,
-    script_rel: str,
+    tmp: pathlib.Path,
     directory: str,
-    edit: Callable[[pathlib.Path], None],
     moved: tuple[str, ...],
-    *,
     campaigns: bool = False,
 ) -> dict[str, tuple[dict, dict]]:
-    """A generator run once in a sandbox under ``edit``, and compared.
+    """Compare what a generator run in the sandbox ``tmp`` wrote in
+    ``directory`` with what is committed there.
 
-    The one sequence behind every edit-a-shared-input regression: the
-    startup timing edits (the dead-init pair's step, the slow ramp's stop,
-    the brown-out fixture, the dead-init window and the stuck-rail timing),
-    the release-crossing edit, the two UVLO regressions that edit shared
-    inputs of their generator (the step-size edit and the trip-edge and
-    ``FALLING_TYP`` edit of ``UvloTransientArgumentsHaveOneDefinition``), the
-    drive-rail edit (``UvloRailRequestsTakeTheHarnessRailStimulus``) and the
-    measurement renames. What each test reads back off its documents stays
-    its own, and a refusal keeps its own launch, for an exit this helper
-    would not accept.
-
-    Given ``edit``, a ``_run_in_sandbox`` input, and ``moved``, the names
-    of the requests the edit is expected to move, this launches the
-    generator the once, requires it to write exactly the requests git
-    tracks in ``directory``, and holds every other request to its
-    committed bytes, each under a ``subTest`` naming it. It returns each
-    of ``moved`` as JSON beside its committed document -- ``{name:
-    (before, after)}``, in the listing's order -- for the caller's field
-    assertions, which stay the caller's own. Every call is a sandbox of
-    its own, so no two calls share a run; an ``edit`` that applies two
-    changes together, as the paired measurement renames do, gets the one
-    launch.
+    The run must have written exactly the requests git tracks in
+    ``directory``, and every request not named in ``moved`` keeps its
+    committed bytes, each under a ``subTest`` naming it. Returns each of
+    ``moved`` as JSON beside its committed document -- ``{name: (before,
+    after)}``, in the listing's order -- for the caller's field assertions,
+    which stay the caller's own.
 
     ``campaigns`` holds the directory's ``campaign-*.json`` specs to the
     same rules beside its requests: exactly the tracked ones written, each
     not named in ``moved`` byte for byte, each named one returned. Off by
     default, for the callers whose checks read the requests alone.
     """
-    tmp = _run_in_sandbox(case, script_rel, edit)
     written = _written_requests(tmp, directory)
     tracked = _tracked_requests()[directory]
     if campaigns:
@@ -830,6 +812,44 @@ def _regenerate_under_edit(
         f"{directory}",
     )
     return documents
+
+
+def _regenerate_under_edit(
+    case: unittest.TestCase,
+    script_rel: str,
+    directory: str,
+    edit: Callable[[pathlib.Path], None],
+    moved: tuple[str, ...],
+    *,
+    campaigns: bool = False,
+) -> dict[str, tuple[dict, dict]]:
+    """A generator run once in a sandbox under ``edit``, and compared.
+
+    The one sequence behind every edit-a-shared-input regression: the
+    startup timing edits (the dead-init pair's step, the slow ramp's stop,
+    the brown-out fixture, the dead-init window and the stuck-rail timing),
+    the release-crossing edit, the two UVLO regressions that edit shared
+    inputs of their generator (the step-size edit and the trip-edge and
+    ``FALLING_TYP`` edit of ``UvloTransientArgumentsHaveOneDefinition``), the
+    drive-rail edit (``UvloRailRequestsTakeTheHarnessRailStimulus``) and the
+    measurement renames. What each test reads back off its documents stays
+    its own, and a refusal keeps its own launch, for an exit this helper
+    would not accept.
+
+    Given ``edit``, a ``_run_in_sandbox`` input, and ``moved``, the names
+    of the requests the edit is expected to move, this launches the
+    generator the once and hands the sandbox to
+    ``_compare_regenerated``, whose checks and ``{name: (before, after)}``
+    return are this function's own. Every call is a sandbox of
+    its own, so no two calls share a run; an ``edit`` that applies two
+    changes together, as the paired measurement renames do, gets the one
+    launch.
+
+    ``campaigns`` is ``_compare_regenerated``'s. A test that also reads the
+    sandbox back calls ``_run_in_sandbox`` and that comparison itself.
+    """
+    tmp = _run_in_sandbox(case, script_rel, edit)
+    return _compare_regenerated(case, tmp, directory, moved, campaigns)
 
 
 class EditedManifestSandbox(unittest.TestCase):
