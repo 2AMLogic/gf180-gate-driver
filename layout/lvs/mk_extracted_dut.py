@@ -603,31 +603,28 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                 )
             )
 
-    if cap_devices:
-        lines += ["", "* T7: passive cards (CAP_CLASSES devices -- issue #166's XCCOMP stack)"]
-        for dev in sorted(cap_devices, key=lambda d: d["name"]):
-            cls, name, params = dev["class"], dev["name"], dev["params"]
-            counts[cls] = counts.get(cls, 0) + 1
-            inst = name.lstrip("$")
-            add_card(
-                f"C{inst} {leg_of(dev, 'a', dev['nets']['a'])} "
-                f"{leg_of(dev, 'b', dev['nets']['b'])} {_fmt(params['c_f'])}"
-            )
-
-    if res_devices:
-        lines += [
-            "",
+    passive_groups = (
+        (
+            cap_devices, "C", "c_f",
+            "* T7: passive cards (CAP_CLASSES devices -- issue #166's XCCOMP stack)",
+        ),
+        (
+            res_devices, "R", "r_ohm",
             "* T9: passive cards (RES_CLASSES devices -- issue #221/#222's uvlo "
             "bias-resistor network)",
-        ]
-        for dev in sorted(res_devices, key=lambda d: d["name"]):
+        ),
+    )
+    for devices, prefix, value_field, heading in passive_groups:
+        if not devices:
+            continue
+        lines += ["", heading]
+        for dev in sorted(devices, key=lambda d: d["name"]):
             cls, name, params = dev["class"], dev["name"], dev["params"]
             counts[cls] = counts.get(cls, 0) + 1
             inst = name.lstrip("$")
-            add_card(
-                f"R{inst} {leg_of(dev, 'a', dev['nets']['a'])} "
-                f"{leg_of(dev, 'b', dev['nets']['b'])} {_fmt(params['r_ohm'])}"
-            )
+            a = leg_of(dev, "a", dev["nets"]["a"])
+            b = leg_of(dev, "b", dev["nets"]["b"])
+            add_card(f"{prefix}{inst} {a} {b} {_fmt(params[value_field])}")
 
     par_count = {"r": 0, "c": 0}
     if parasitics is not None:
