@@ -885,11 +885,17 @@ class StartupRampsShareOneStop(unittest.TestCase):
                 self.GENERATOR, f"{constant} = {patched}"
             ),
         )
-        documents = _compare_regenerated(
+        _compare_regenerated(
             self, tmp, self.DIRECTORY, requests, campaigns=True
         )
-        for name, (before, after) in documents.items():
+        for name in requests:
             with self.subTest(request=name):
+                # Type-aware, so a ``false`` rewritten as ``0`` does not pass.
+                committed = SIM / self.DIRECTORY / name
+                before = _parse_request(committed.read_bytes())
+                after = _parse_request(
+                    (tmp / self.DIRECTORY / name).read_bytes()
+                )
                 self.assertEqual(before["analysis"]["args"].split()[1], f"{stop}u")
                 step = before["analysis"]["args"].split()[0]
                 self.assertEqual(
@@ -907,17 +913,22 @@ class StartupRampsShareOneStop(unittest.TestCase):
                 self.assertTrue(ends, f"{name} carries no settled window")
                 self.assertEqual(set(ends), {f"{patched}u"})
 
-        # The sandbox holds the two source decks the generator reads; every
-        # other body in it is one this run wrote.
+        # Everything under the study directory, subdirectories included: the
+        # staged inputs, and exactly the tracked requests, campaigns and
+        # decks this run wrote.
         written = _generated_bodies(self.GENERATOR)
-        sources = {pathlib.Path(rel).name for rel in SOURCE_DECKS[self.GENERATOR]}
+        staged = (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
         self.assertEqual(
             sorted(
-                path.relative_to(tmp).as_posix()
-                for path in (tmp / self.DIRECTORY).glob("body-*.spice")
-                if path.name not in sources
+                f"{self.DIRECTORY}/{name}"
+                for name in _written_files(tmp / self.DIRECTORY)
             ),
-            sorted(written),
+            sorted({
+                *(rel for rel in staged if rel.startswith(f"{self.DIRECTORY}/")),
+                *written,
+                *_tracked_requests()[self.DIRECTORY],
+                *_tracked_campaigns()[self.DIRECTORY],
+            }),
         )
         for rel in written:
             name = pathlib.Path(rel).name
