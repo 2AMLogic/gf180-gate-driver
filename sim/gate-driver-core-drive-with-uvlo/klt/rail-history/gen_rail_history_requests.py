@@ -49,14 +49,15 @@ from harness.klt_request import (  # noqa: E402
 )
 from harness.schematic_deck import (  # noqa: E402
     DUT_INCLUDE,
+    IN_DELAY_NS,
+    IN_PERIOD_NS,
     SWITCH_INCLUDE,
+    in_pulse,
     include_indices,
     relative_include,
     source_includes,
 )
 
-# The deck's IN pulse, in ns; the approach is laid in front of it unchanged.
-DELAY_NS, EDGE_NS, HIGH_NS, PERIOD_NS = 20, 1, 300, 700
 # The approach: a 2 us ramp, then a 2 us hold before IN moves. The rate
 # decides only how long the latch takes to settle, and the lockout is read
 # before IN moves, so an unsettled hold shows as such. The schematic rate
@@ -66,17 +67,17 @@ RAMP_NS, HOLD_NS = 2_000, 2_000
 SLOW_RAMP_NS = 100_000
 EXTRACTED_SLOW_RAMP_NS = 10_000
 # The graded bench's transient step, and its lockout sample 180 ns after IN rises.
-STEP = "0.1n"
+STEP_NS = 0.1
+STEP = f"{STEP_NS}n"
 # The lockout is read this long before IN first moves.
-SETTLED_NS = 10
+LOCKOUT_LEAD_NS = 10
 # Per-unit allowances: the fleet's whole-job ceiling is 3600 s and a job's
 # bound is this times its units plus 120 s. The shared 3000 s keeps a slow
 # or extracted unit alone in its job; 900 s lets three grid units share one.
 GRID_TIMEOUT_S = 900
 
-# The deck's three stimulus cards, replaced by the rail history.
+# The other two cards replaced alongside the IN pulse.
 SUPPLY = "vsup_drv   VDD_DRV   0        dc 5.0"
-PULSE = f"vpls pls 0 pulse(0 1 {DELAY_NS}n {EDGE_NS}n {EDGE_NS}n {HIGH_NS}n {PERIOD_NS}n)"
 VOUT_N = "bvout_n vout_n 0 V='v(OUT)/v(VDD_DRV)'"
 
 # (stem, where the rail starts, VDD_DRV as the swept value through a unit ramp)
@@ -112,15 +113,23 @@ def swap(lines, old, new):
     lines[lines.index(old)] = new
 
 
+def in_start_ns(hold_end_ns):
+    """Return the shifted pulse start, allowing for the saved pre-IN sample."""
+    # ngspice saves its first point up to one step after TSTART, and a probe
+    # ahead of that point has nothing to measure.
+    if IN_DELAY_NS - LOCKOUT_LEAD_NS <= STEP_NS:
+        raise ValueError(
+            f"An IN delay of {IN_DELAY_NS} ns does not put the {LOCKOUT_LEAD_NS} ns "
+            f"pre-IN lockout sample more than one {STEP_NS} ns transient step "
+            "after the start of the saved transient window"
+        )
+    return hold_end_ns + IN_DELAY_NS
+
+
 def rail_body(deck, expression, start, ramp_ns, hold_end_ns):
     """Apply the three stimulus changes to a copy of the relocated deck lines."""
     lines = deck.copy()
-    swap(
-        lines,
-        PULSE,
-        f"vpls pls 0 pulse(0 1 {hold_end_ns + DELAY_NS}n {EDGE_NS}n "
-        f"{EDGE_NS}n {HIGH_NS}n {PERIOD_NS}n)",
-    )
+    swap(lines, in_pulse(), in_pulse(delay_ns=in_start_ns(hold_end_ns)))
     swap(lines, VOUT_N, "bvout_n vout_n 0 V='v(OUT)/v(VDD_SET)'")
     swap(
         lines,
@@ -130,11 +139,11 @@ def rail_body(deck, expression, start, ramp_ns, hold_end_ns):
                 "* Rail history (issue #1227): the drive rail is scaled, as IN is, so",
                 f"* that it reaches its grid value by a ramp. It starts at {start},",
                 f"* holds the grid value from {ramp_ns} ns, and IN does not move until",
-                "* the hold has settled. The header's flat rails and 20n delay describe",
+                f"* the hold has settled. The header's flat rails and {IN_DELAY_NS}n delay describe",
                 "* the source deck.",
                 "vsup_drv   VDD_SET   0        dc 5.0",
                 f"vramp      ramp      0        pwl(0 0 {ramp_ns}n 1 "
-                f"{hold_end_ns + PERIOD_NS}n 1)",
+                f"{hold_end_ns + IN_PERIOD_NS}n 1)",
                 f"bdrv       VDD_DRV   0        V='{expression}'",
             )
         ),
@@ -173,14 +182,14 @@ def request(tb, body, lockout, processes, temps, supply, hold_end_ns, timeout_s=
     rows.append(
         measurement(
             "uvlo_lockout_before_in_v",
-            f"FIND {lockout} AT={hold_end_ns + SETTLED_NS}n",
+            f"FIND {lockout} AT={in_start_ns(hold_end_ns) - LOCKOUT_LEAD_NS}n",
             "V",
         )
     )
     base["netlist"] = body
     base["analysis"] = {
         "kind": "tran",
-        "args": f"{STEP} {hold_end_ns + PERIOD_NS}n {hold_end_ns}n",
+        "args": f"{STEP} {hold_end_ns + IN_PERIOD_NS}n {hold_end_ns}n",
     }
     base["measurements"] = rows
     base["options"]["timeout_s"] = timeout_s
