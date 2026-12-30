@@ -35,7 +35,6 @@ settle takes, which is why the lockout is also read before IN moves.
 """
 
 import argparse
-import os
 import re
 import sys
 from pathlib import Path
@@ -52,6 +51,7 @@ from harness.schematic_deck import (  # noqa: E402
     DUT_INCLUDE,
     SWITCH_INCLUDE,
     include_indices,
+    relative_include,
     source_includes,
 )
 
@@ -110,10 +110,6 @@ def swap(lines, old, new):
     if found != 1:
         raise ValueError(f"Cannot identify the card {old!r} in the deck: found {found}")
     lines[lines.index(old)] = new
-
-
-def relative_include(path, directory):
-    return f'.include "{os.path.relpath(path, directory)}"'
 
 
 def rail_body(deck, expression, start, ramp_ns, hold_end_ns):

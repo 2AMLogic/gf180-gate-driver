@@ -38,11 +38,16 @@ body it rendered carries exactly the one ``.include`` `klt pex` re-points,
 and the attribution generator's logic-ground declaration and per-leg DUT
 paths.
 
-Constants and parsers only, importing nothing at all -- the same boundary
-``uvlo_levels.py``, ``uvlo_limits.py`` and ``klt_request.py`` keep: both
-generators run on the PDK-free CI runner, so this module must not pull in
-``pdk.py``, ``klt``, ngspice or a located PDK.
+``relative_include`` spells the card for a generator that points one at a
+file from the directory its deck is written into; the target and that
+directory are the caller's.
+
+Constants, parsers and that renderer only, importing nothing beyond the
+standard library: the generators run on the PDK-free CI runner, so this
+module must not pull in ``pdk.py``, ``klt``, ngspice or a located PDK.
 """
+
+import os
 
 #: The PDK switch deck the schematic deck includes, as its card names it:
 #: relative to the deck's own directory, where the file sits beside it.
@@ -67,6 +72,11 @@ def include_target(line):
     if fields and fields[0].lower() in (".include", ".inc"):
         return fields[1] if len(fields) == 2 else ""
     return None
+
+
+def relative_include(path, directory):
+    """The quoted include card for ``path``, relative to ``directory``."""
+    return f'.include "{os.path.relpath(path, directory)}"'
 
 
 def include_indices(lines, deck, *includes):

@@ -29,7 +29,6 @@ command or a lockout probe without exactly one FIND command (issue #1092)
 """
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -44,7 +43,11 @@ from harness.klt_drive import (  # noqa: E402
     schematic_request,
 )
 from harness.klt_request import write_request  # noqa: E402
-from harness.schematic_deck import SWITCH_INCLUDE, source_includes  # noqa: E402
+from harness.schematic_deck import (  # noqa: E402
+    SWITCH_INCLUDE,
+    relative_include,
+    source_includes,
+)
 import gen_gate_driver_core as layout  # noqa: E402
 
 SCHEMATIC = ROOT / "design/netlist/gate_driver_core.spice"
@@ -101,14 +104,14 @@ def generate(out):
 
     # The extracted resistor substrate is the top-level logic return. UVLO
     # has no GND_LOGIC port. Make it visible inside UVLO on all four benches.
-    switch_path = os.path.relpath(HERE / SWITCH_INCLUDE, out)
-    lines[switch_at] = f'.global GND_LOGIC\n.include "{switch_path}"'
+    switch = relative_include(HERE / SWITCH_INCLUDE, out)
+    lines[switch_at] = f".global GND_LOGIC\n{switch}"
 
     out.mkdir(parents=True, exist_ok=True)
     derived.write_text(poly)
     for leg, dut in duts.items():
         req["netlist"] = f"body-{leg}.spice"
-        lines[dut_at] = f'.include "{os.path.relpath(dut, out)}"'
+        lines[dut_at] = relative_include(dut, out)
         (out / req["netlist"]).write_text("\n".join(lines))
         write_request(out / f"request-{leg}.json", req)
 
