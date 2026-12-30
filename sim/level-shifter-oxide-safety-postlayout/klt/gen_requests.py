@@ -64,7 +64,7 @@ manifest's named `let` expressions in `vecmax`, and the two checked maxima
 `let`s name (`mq1` behind `meas tran mq1 max dq1`) becomes the intermediate
 that is the maximum of the same waveform.
 Each peak wraps the direct `v(node)` probe from one unwindowed `meas tran`
-MAX command. The generator uses `meas_card` to look up that command by
+MAX command. The generator uses `meas_words` to look up that command by
 the column's `measure` alias
 (`na_peak` for `vna_peak` and `nb_peak` for `vnb_peak`, issue #1014).
 The two top-level ratios come from the manifest's named `let` quotients
@@ -100,6 +100,7 @@ from harness.klt_drive import (  # noqa: E402
     manifest as load_manifest,
     meas_card,
     meas_tran_index,
+    meas_words,
     nominal_supply_v,
     stretch_supply_v,
     transient_analysis,
@@ -323,7 +324,7 @@ def step_measurements(tb):
     own `thinox_worst` / `vccomp_dev` reductions over the six thin-oxide and
     four leg maxima.
     Each peak wraps the direct voltage probe of the manifest's unwindowed
-    `meas tran` MAX command its `measure` alias names (:func:`meas_card`).
+    `meas tran` MAX command its `measure` alias names (:func:`meas_words`).
     The five timing and sample cards are the manifest's own trig/targ and
     FIND...AT commands, each read behind its meas name (:func:`meas_card`)
     and rendered under the step's names.
@@ -337,11 +338,11 @@ def step_measurements(tb):
 
     def peak_max(name):
         label = tb["measure"][name]
-        card = meas_card(tb, index, name, label, "MAX")
-        operands = card.split()[4:]
+        operands = meas_words(tb, index, name, label, "MAX")[4:]
         if len(operands) != 1 or not re.fullmatch(
             r"[vV]\([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*\)", operands[0]
         ):
+            card = meas_card(tb, index, name, label, "MAX")
             raise SystemExit(
                 f"tb.json `meas tran {label} MAX` behind `{name}` must take "
                 f"one unwindowed `v(node)` voltage probe, found `{card}`"

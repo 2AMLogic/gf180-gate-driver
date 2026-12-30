@@ -224,7 +224,7 @@ def meas_tran_index(tb):
     """The manifest's ``meas tran`` commands, split into tokens, by lowercased label.
 
     Every command under a label is kept in ``analyses`` order, incomplete ones
-    and those of any kind included: judging them is :func:`meas_card`'s job,
+    and those of any kind included: judging them is :func:`meas_words`'s job,
     for the labels it is asked about.
     """
     index = {}
@@ -235,20 +235,14 @@ def meas_tran_index(tb):
     return index
 
 
-def meas_card(tb, index, name, label, kind):
-    """The manifest's one ``meas tran <label> <kind>`` command as the ``name`` card.
+def meas_words(tb, index, name, label, kind):
+    """The tokens of the manifest's one ``meas tran <label> <kind>`` command.
 
-    ``analyses`` is the control block the harness renders into every local
-    deck: the ``meas tran`` command it carries behind ``label`` is the one
-    the local sweep grades, so the ``name`` card is that command with its
-    meas name swapped for ``name`` and its keywords in the committed
-    requests' spelling. Keywords are matched without regard to case; nodes
-    and values are carried as written. ``index`` is ``tb``'s
-    :func:`meas_tran_index`, built once by a caller that renders several
-    cards. Exactly one such transient command, of the card's ``kind``, must
-    stand behind each card (issues #789, #805): with none, with two, or with
-    one of another kind, nothing would say which instant or crossing the
-    request reports.
+    ``index`` is ``tb``'s :func:`meas_tran_index`, built once by a caller
+    that looks up several commands. Exactly one such transient command, of
+    ``kind``, must stand behind the ``name`` card (issues #789, #805): with
+    none, with two, or with one of another kind, nothing would say which
+    instant or crossing the request reports.
     """
     manifest_name = tb.get("name", "tb.json")
     named = index.get(label.lower(), [])
@@ -264,8 +258,23 @@ def meas_card(tb, index, name, label, kind):
             f"and no other `meas tran {label}` command, "
             f"found {len(named)} named {label} ({len(found)} of kind {kind})"
         )
+    return found[0]
+
+
+def meas_card(tb, index, name, label, kind):
+    """The manifest's one ``meas tran <label> <kind>`` command as the ``name`` card.
+
+    ``analyses`` is the control block the harness renders into every local
+    deck: the ``meas tran`` command it carries behind ``label`` is the one
+    the local sweep grades, so the ``name`` card is that command with its
+    meas name swapped for ``name`` and its keywords in the committed
+    requests' spelling. Keywords are matched without regard to case; nodes
+    and values are carried as written. The command is looked up, and refused,
+    by :func:`meas_words`.
+    """
+    words = meas_words(tb, index, name, label, kind)
     return "." + " ".join(
-        ["meas", "tran", name, *(_spelled(word) for word in found[0][3:])]
+        ["meas", "tran", name, *(_spelled(word) for word in words[3:])]
     )
 
 
