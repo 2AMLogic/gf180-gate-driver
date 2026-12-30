@@ -158,11 +158,15 @@ def _select_tied_rails(
     return {"vsup_logic": picked_logic, "vsup_drv": picked_drv}
 
 
+def _meas_map(source: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {m["name"]: m for m in source.get("measurements", [])}
+
+
 def _validate_drive_measurements(
     nominal_main: dict[str, Any], ss_cold_low: dict[str, Any]
 ) -> None:
-    main_by_name = {m["name"]: m for m in nominal_main.get("measurements", [])}
-    ss_by_name = {m["name"]: m for m in ss_cold_low.get("measurements", [])}
+    main_by_name = _meas_map(nominal_main)
+    ss_by_name = _meas_map(ss_cold_low)
 
     for label, by_name in (
         ("request-nominal-main.json", main_by_name),
@@ -208,7 +212,7 @@ def _validate_drive_measurements(
 
 
 def _validate_uvlo_trip_measurements(uvlo_trip: dict[str, Any]) -> None:
-    by_name = {m["name"]: m for m in uvlo_trip.get("measurements", [])}
+    by_name = _meas_map(uvlo_trip)
     for name in (FALLING_TRIP_ROW, RISING_TRIP_ROW):
         row = by_name.get(name)
         if row is None or "limits" not in row:
@@ -383,10 +387,6 @@ def _find_corner(
     raise ValueError(
         f"corner not found: process={process}, temp={TARGET_TEMP_C}, vlogic={vlogic}, vdrv={vdrv}"
     )
-
-
-def _meas_map(corner: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    return {m["name"]: m for m in corner.get("measurements", [])}
 
 
 def _unfailed_absent_timing(timing: dict[str, dict[str, Any]]) -> list[str]:
