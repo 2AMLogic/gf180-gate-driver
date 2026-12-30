@@ -27,7 +27,7 @@ ARMS = ("committed", "gated")
 
 sys.path.insert(0, str(SIM))
 from gen_requests_testlib import _load_by_path, run_output_generator  # noqa: E402
-from harness.schematic_deck import cards, include_target  # noqa: E402
+from harness.schematic_deck import cards, include_target, source_includes  # noqa: E402
 
 # What the generator reads outside the harness, relative to sim/.
 INPUTS = (
@@ -125,6 +125,24 @@ class OverrideStudyGenerator(unittest.TestCase):
 
     def test_each_body_includes_its_arm_dut_and_the_switch_deck(self) -> None:
         self.assert_bodies_include_their_sources(self.out, self.root)
+
+    def test_both_drive_bodies_use_the_initial_deck_revision(self) -> None:
+        edited = self.root / "edited"
+        mirror(edited)
+        study = _load_by_path(edited / "sim" / SCRIPT, "uvlo_override_for_test")
+        deck = study.CORE_KLT / "body.spice"
+
+        def edit_after_read(lines):
+            deck.write_text("* edited during generation\n" + "\n".join(lines))
+            return source_includes(lines)
+
+        # Resolved, as the CLI does it: TMPDIR may be a symlink.
+        out = (edited / "out").resolve()
+        with mock.patch.object(study, "source_includes", side_effect=edit_after_read):
+            study.generate(out)
+        for arm in ARMS:
+            name = f"body-drive-{arm}.spice"
+            self.assertEqual((out / name).read_bytes(), (self.out / name).read_bytes(), arm)
 
     def test_an_output_directory_beside_the_dut_still_includes_each_arm_dut(self) -> None:
         # There the relative DUT path is "../gate_driver_core.spice" (issue #1581).
