@@ -69,6 +69,7 @@ sys.path.insert(0, str(HERE.parent))
 from harness import campaign as harness_campaign  # noqa: E402
 from harness import corners as harness_corners  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
+from harness.evidence_lint import CORNERS_DIR, SNAPSHOT_DIR, SNAPSHOT_SUFFIX  # noqa: E402
 from harness.script_helpers import chord_resistances  # noqa: E402
 from harness.script_helpers import column as _column  # noqa: E402
 from harness.script_helpers import first_crossing as _first_crossing  # noqa: E402
@@ -554,9 +555,9 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, list[str]]:
     )
     add("  - Run script: `sim/low-side-power-switch/run_low_side_power_switch.py`")
     add(
-        f"  - Netlist snapshot: `sim/low-side-power-switch/netlist-snapshots/{record}.spice`"
+        f"  - Netlist snapshot: `sim/low-side-power-switch/{SNAPSHOT_DIR}/{record}{SNAPSHOT_SUFFIX}`"
     )
-    add(f"  - Raw logs: `sim/low-side-power-switch/corners/{record}/`")
+    add(f"  - Raw logs: `sim/low-side-power-switch/{CORNERS_DIR}/{record}/`")
     add(
         "  - Comparison record (same devices, PDK elec-spec bias convention): "
         "`sim/device-mv-fet/records/20260808-023237-61e0c25.md`"

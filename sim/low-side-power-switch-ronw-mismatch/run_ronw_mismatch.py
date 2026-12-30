@@ -691,9 +691,9 @@ def build_record_body(
         f"`sim/{SOURCE_EXPERIMENT}/testbench/tb_low_side_power_switch.spice`"
     )
     add("  - Monte Carlo deck machinery: `sim/harness/montecarlo.py`")
-    add(f"  - Netlist snapshot: `sim/{HERE.name}/netlist-snapshots/{record}.spice`")
+    add(f"  - Netlist snapshot: `sim/{HERE.name}/{harness_report.SNAPSHOT_DIR}/{record}{harness_report.SNAPSHOT_SUFFIX}`")
     add(
-        f"  - Raw logs: `sim/{HERE.name}/corners/{record}/` -- one `.log` per "
+        f"  - Raw logs: `sim/{HERE.name}/{harness_report.CORNERS_DIR}/{record}/` -- one `.log` per "
         "baseline, zero-sigma control and worst-case draw, plus a "
         "`samples-<corner-id>.csv` sidecar carrying every draw's seed and "
         "parsed measurements"

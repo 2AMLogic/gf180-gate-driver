@@ -1235,8 +1235,8 @@ def links_lines(
         f"`sim/{source_experiment}/testbench/{tb.netlist.name}`, "
         f"`sim/{source_experiment}/testbench/tb.json`",
         "  - Monte Carlo deck machinery: `sim/harness/montecarlo.py`",
-        f"  - Netlist snapshot: `sim/{script_dir}/netlist-snapshots/{record}.spice`",
-        f"  - Raw logs: `sim/{script_dir}/corners/{record}/` {dash} one `.log` per "
+        f"  - Netlist snapshot: `sim/{script_dir}/{report.SNAPSHOT_DIR}/{record}{report.SNAPSHOT_SUFFIX}`",
+        f"  - Raw logs: `sim/{script_dir}/{report.CORNERS_DIR}/{record}/` {dash} one `.log` per "
         "zero-sigma control and per worst-case draw, plus a "
         "`samples-<corner-id>.csv` sidecar carrying every draw's seed and "
         "measurements",

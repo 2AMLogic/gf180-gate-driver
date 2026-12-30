@@ -41,6 +41,7 @@ from .evidence_lint import (
     MANIFEST_PATH_RE,
     RECORDS_DIR,
     SNAPSHOT_DIR,
+    SNAPSHOT_SUFFIX,
     _git,
 )
 from .pdk import Pdk
@@ -440,7 +441,7 @@ def _snapshot_path(directory: Path, record: str) -> Path:
     docstring's "append-only" contract. Shared by both snapshot writers.
     """
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{record}.spice"
+    path = directory / f"{record}{SNAPSHOT_SUFFIX}"
     if path.exists():
         raise RecordExists(f"{path} already exists; append-only evidence is never rewritten")
     return path
@@ -655,7 +656,7 @@ def render_record(record: dict, experiment: str) -> str:
     if tb.get("dut"):
         lines.append(f"  - DUT netlist: `{tb['dut']}`")
     lines += [
-        f"  - Netlist snapshot: `sim/{experiment}/{SNAPSHOT_DIR}/{record_id}.spice`",
+        f"  - Netlist snapshot: `sim/{experiment}/{SNAPSHOT_DIR}/{record_id}{SNAPSHOT_SUFFIX}`",
         f"  - Raw logs: `sim/{experiment}/{CORNERS_DIR}/{record_id}/`",
         f"- **Timestamp / author**: {record['started_utc']}, {env['user']}",
         f"- **Supersedes**: {record['supersedes'] or '(none)'}",
