@@ -8,6 +8,15 @@ from itertools import product
 from pathlib import Path
 
 
+def rows_of(corner):
+    return {m["name"]: m for m in corner["measurements"]}
+
+
+def crossing_spec(request):
+    return next(m["crossings"] for m in request["measurements"]
+                if m["name"] == "out_crossings")
+
+
 def peak_interval(rows, crossing_spec):
     """Pair interpolated edges around the peak, including boundary-clipped pulses."""
     series = rows["out_crossings"]["crossings"]
@@ -60,13 +69,13 @@ def main():
         validate_report(request, report)
     except ValueError as exc:
         parser.error(str(exc))
-    spec = next(m["crossings"] for m in request["measurements"] if m["name"] == "out_crossings")
+    spec = crossing_spec(request)
     ends = [m["name"] for m in request["measurements"] if m["name"].endswith("_end_v")]
     out = csv.writer(sys.stdout)
     out.writerow(["case", "corner_id", "status", "out_peak_v", "peak_at_s",
                   "start_s", "stop_s", "duration_s", *ends])
     for corner in report["corners"]:
-        rows = {m["name"]: m for m in corner["measurements"]}
+        rows = rows_of(corner)
         if any(rows[m["name"]]["value"] is None for m in request["measurements"]):
             raise ValueError(f"{corner['corner_id']}: missing measurement")
         interval = peak_interval(rows, spec)
