@@ -146,7 +146,23 @@ class _StubRunnerCase(unittest.TestCase):
         harness_runner.run_point, harness_runner.run_samples = self._saved
 
 
-class RunPointCampaignTests(_StubRunnerCase):
+class _ProgressAndOutcomeChecks:
+    """Checks shared by both point campaign drivers. Each concrete class
+    supplies `_run`. Not a `TestCase`, so it is never collected on its own."""
+
+    def test_progress_is_called_once_per_run(self):
+        _outcome, seen = self._run(n_samples=4)
+        self.assertEqual(len(seen), 3 + 4)
+
+    def test_outcome_cls_is_honored(self):
+        class Custom(campaign.PointOutcome):
+            pass
+
+        outcome, _seen = self._run(outcome_cls=Custom)
+        self.assertIsInstance(outcome, Custom)
+
+
+class RunPointCampaignTests(_ProgressAndOutcomeChecks, _StubRunnerCase):
     """The ratified three-leg negative control + derived-seed draw structure."""
 
     def _run(self, index=3, n_samples=4, outcome_cls=campaign.PointOutcome):
@@ -193,19 +209,8 @@ class RunPointCampaignTests(_StubRunnerCase):
             [sample_seed(_BASE_SEED, 3, s) for s in (1, 2, 3, 4)],
         )
 
-    def test_progress_is_called_once_per_run(self):
-        _outcome_obj, seen = self._run(n_samples=4)
-        self.assertEqual(len(seen), 3 + 4)
 
-    def test_outcome_cls_is_honored(self):
-        class Custom(campaign.PointOutcome):
-            pass
-
-        outcome, _seen = self._run(outcome_cls=Custom)
-        self.assertIsInstance(outcome, Custom)
-
-
-class RunDevicePointCampaignTests(unittest.TestCase):
+class RunDevicePointCampaignTests(_ProgressAndOutcomeChecks, unittest.TestCase):
     """The device-level driver (issue #276): the identical three-leg
     negative-control + derived-seed draw skeleton as `RunPointCampaignTests`
     above, but parameterized over a "run one sample" callable instead of
@@ -248,17 +253,6 @@ class RunDevicePointCampaignTests(unittest.TestCase):
     def test_baseline_is_run_with_mc_none(self):
         outcome, _seen = self._run()
         self.assertEqual(outcome.baseline.measurements["vout"], 5.0)
-
-    def test_progress_is_called_once_per_run(self):
-        _outcome, seen = self._run(n_samples=4)
-        self.assertEqual(len(seen), 3 + 4)
-
-    def test_outcome_cls_is_honored(self):
-        class Custom(campaign.PointOutcome):
-            pass
-
-        outcome, _seen = self._run(outcome_cls=Custom)
-        self.assertIsInstance(outcome, Custom)
 
     def test_parallel_draws_preserve_input_order(self):
         # ThreadPoolExecutor.map returns results in the order the iterable
