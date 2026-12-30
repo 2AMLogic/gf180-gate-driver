@@ -126,7 +126,7 @@ CORNER_SETS: dict[str, tuple[str, ...]] = {
     # The five classic MOS corners -- the default.
     "mos": ("tt", "ff", "ss", "fs", "sf"),
     # Everything: MOS corners plus resistor / BJT skews.
-    "full": ("tt", "ff", "ss", "fs", "sf", "res_ff", "res_ss", "bjt_ff", "bjt_ss"),
+    "full": tuple(CORNERS),
 }
 DEFAULT_CORNER_SET = "mos"
 
