@@ -14,8 +14,8 @@
 
 {"path":"sim/README.md","role":"hygiene","sha256":"db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5"}
 
-{"path":"sim/harness/README.md","role":"hygiene","sha256":"43a5c8223a71b6595e8583267cb83878a09df9be2ef67ed4db52e59085a01777"}
+{"path":"sim/harness/README.md","role":"hygiene","sha256":"9fcbf3273be3b5c3fb107c5c9cb4b8df6e855395756847031aa293937af71328"}
 
 {"path":"spec/gate-driver.md","role":"hygiene","sha256":"03d00d0640a642726be215248a5e95c43893c8d7fd8160d5e2706d6cb8a4a756"}
 
-{"path":"verification/signoff/repo-hygiene.inventory.md","role":"hygiene","sha256":"c341c9d9afbcb45904ff361657378be952d93aff0cd13eee40d3a587c30ec351"}
+{"path":"verification/signoff/repo-hygiene.inventory.md","role":"hygiene","sha256":"2c72c5efd63492edc1445bbe81e38cc389b6ff1a00a026b89b157127b3150982"}

@@ -40,7 +40,7 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
-| `sim/harness/README.md` | `sha256:43a5c8223a71b6595e8583267cb83878a09df9be2ef67ed4db52e59085a01777` |
+| `sim/harness/README.md` | `sha256:9fcbf3273be3b5c3fb107c5c9cb4b8df6e855395756847031aa293937af71328` |
 | `layout/README.md` | `sha256:dd4472cbb2c5475ff22b753dce00fbd9feca61b90b6ff32c664aabe835e55b34` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
@@ -2682,4 +2682,19 @@ still hold. Only that file's row in the tables above moved.
 
 What was actually run for this re-audit: the three declared checks (re-run by
 the re-attestation itself) and `check_tier_report.py`, under the CI-pinned
+grader `8dd067e1`. No simulation, netlisting or layout flow was run.
+
+## Re-audit for issue #1718 (2026-12-30)
+
+One raw-byte member changed: `sim/harness/README.md`, one bullet of the
+campaign-helper description. The record-table formatter list names
+`sigma_range_summary` where it named `point_sigma_summary`. That matches the
+tree: `distribution_table_rows` now returns its unrounded sample sigmas, the
+INB and IN_DRV runners format them with `sigma_range_summary`, and
+`point_sigma_summary` is gone. No reproduction command changed. The findings
+above still hold. Only that file's row in the tables above moved.
+
+What was actually run for this re-audit: the three declared checks (re-run by
+the re-attestation itself), `test_harness_campaign` and
+`test_harness_script_helpers`, and `check_tier_report.py`, under the CI-pinned
 grader `8dd067e1`. No simulation, netlisting or layout flow was run.

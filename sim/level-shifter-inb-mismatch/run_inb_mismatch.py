@@ -263,7 +263,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "| MC max (V) | worst over_rail (mV) | Δ vs control (mV) | vs ≤ 40 mV bound |"
     )
     add("  |---|---|---|---|---|---|---|---|---|---|")
-    rows, worst_overall = campaign.distribution_table_rows(
+    rows, worst_overall, point_sigmas = campaign.distribution_table_rows(
         outcomes,
         CLAIM_MEASUREMENT,
         metric_of=lambda hi: hi - VDD_LOGIC_V,
@@ -326,9 +326,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "decision record 0015 left open."
     )
     add("")
-    stats_sigma = campaign.point_sigma_summary(
-        outcomes, lambda outcome: outcome.values(CLAIM_MEASUREMENT)
-    )
+    stats_sigma = campaign.sigma_range_summary(point_sigmas)
     add(f"  - **Spread**: σ(`inb` peak) = {stats_sigma} per PVT point.")
     if worst_overall is not None:
         outcome, hi, over_rail = worst_overall

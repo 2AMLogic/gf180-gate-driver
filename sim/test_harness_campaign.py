@@ -339,26 +339,31 @@ class PointOutcomeTests(unittest.TestCase):
         self.assertFalse(outcome.controls_agree)
 
 
-class PointSigmaSummaryTests(unittest.TestCase):
+class SigmaSummaryTests(unittest.TestCase):
+    """The narrative's σ range, fed by the distribution table's sigmas."""
+
+    @staticmethod
+    def _sigmas(*outcomes):
+        _rows, _worst, sigmas = campaign.distribution_table_rows(
+            outcomes, "vout", metric_of=lambda hi: hi, within_of=lambda m: True,
+        )
+        return sigmas
+
     def test_reports_the_min_and_max_per_point_sigma_in_microvolts(self):
         tight = _outcome([5.000000, 5.000001, 5.000002])
         loose = _outcome([5.00000, 5.00001, 5.00002])
-        summary = campaign.point_sigma_summary(
-            [tight, loose], lambda o: o.values("vout")
-        )
+        summary = campaign.sigma_range_summary(self._sigmas(tight, loose))
         self.assertEqual(summary, "1–10 µV")
 
     def test_a_single_draw_per_point_has_no_sigma(self):
-        summary = campaign.point_sigma_summary(
-            [_outcome([5.0])], lambda o: o.values("vout")
-        )
-        self.assertEqual(summary, "n/a")
+        sigmas = self._sigmas(_outcome([5.0]))
+        self.assertEqual(sigmas, [])
+        self.assertEqual(campaign.sigma_range_summary(sigmas), "n/a")
 
-    def test_values_extractor_is_honored(self):
-        outcome = _outcome([5.0, 6.0])
-        self.assertEqual(
-            campaign.point_sigma_summary([outcome], lambda o: []), "n/a"
-        )
+    def test_identical_draws_contribute_a_real_zero(self):
+        sigmas = self._sigmas(_outcome([5.0, 5.0]), _outcome([5.0]))
+        self.assertEqual(sigmas, [0.0])
+        self.assertEqual(campaign.sigma_range_summary(sigmas), "0–0 µV")
 
 
 class FormatterTests(unittest.TestCase):
@@ -812,15 +817,16 @@ class RecordBodyGoldenTests(unittest.TestCase):
                             self.pinned_body(key, scenario, smoke),
                         )
 
-    def test_indrv_render_computes_each_narrative_sigma_once(self):
-        # One call per eligible point for the narrative and one for the
-        # distribution table's row (issue #1496).
-        for scenario, calls in (("clean", 8), ("mixed", 6), ("error", 0)):
-            with self.subTest(scenario=scenario), mock.patch(
-                "statistics.stdev", wraps=statistics.stdev
-            ) as stdev:
-                fixture.render("indrv", scenario, False)
-                self.assertEqual(stdev.call_count, calls)
+    def test_table_runners_compute_each_point_sigma_once(self):
+        # One call per eligible point, shared by the distribution table's row
+        # and the narrative (issues #1496, #1718).
+        for key in ("indrv", "inb"):
+            for scenario, calls in (("clean", 4), ("mixed", 3), ("error", 0)):
+                with self.subTest(key=key, scenario=scenario), mock.patch(
+                    "statistics.stdev", wraps=statistics.stdev
+                ) as stdev:
+                    fixture.render(key, scenario, False)
+                    self.assertEqual(stdev.call_count, calls)
 
     def test_ronw_runner_scenarios_match_their_goldens(self):
         for scenario, smoke in (
@@ -1774,7 +1780,7 @@ class RecordSectionHelperTests(unittest.TestCase):
         # a floor on the margin. Every cell byte-identical to the loop the
         # indrv and inb runners each used to carry.
         outcome = _outcome([5.1, 5.3, 5.2], control=5.0)
-        rows, worst = campaign.distribution_table_rows(
+        rows, worst, _sigmas = campaign.distribution_table_rows(
             [outcome], "vout",
             metric_of=lambda hi: 6.0 - hi,
             within_of=lambda metric: metric >= -0.01,
@@ -1788,7 +1794,7 @@ class RecordSectionHelperTests(unittest.TestCase):
         self.assertAlmostEqual(worst[2], 0.7)
 
     def test_distribution_table_rows_honours_a_bound_that_fails(self):
-        rows, worst = campaign.distribution_table_rows(
+        rows, worst, _sigmas = campaign.distribution_table_rows(
             [_outcome([5.99, 5.5])], "vout",
             metric_of=lambda hi: 6.0 - hi,
             within_of=lambda metric: metric >= 0.05,
@@ -1798,7 +1804,7 @@ class RecordSectionHelperTests(unittest.TestCase):
 
     def test_distribution_table_rows_over_rail_flavour_passes_a_ceiling_bound(self):
         # The `inb` flavour: metric = peak - rail, bound is a ceiling.
-        rows, worst = campaign.distribution_table_rows(
+        rows, worst, _sigmas = campaign.distribution_table_rows(
             [_outcome([3.31, 3.32], control=3.3)], "vout",
             metric_of=lambda hi: hi - 3.3,
             within_of=lambda metric: metric <= 0.04,
@@ -1809,7 +1815,7 @@ class RecordSectionHelperTests(unittest.TestCase):
 
     def test_distribution_table_rows_reports_a_no_data_point(self):
         empty = _outcome([], control=5.0)
-        rows, worst = campaign.distribution_table_rows(
+        rows, worst, _sigmas = campaign.distribution_table_rows(
             [empty], "vout", metric_of=lambda hi: 6.0 - hi, within_of=lambda m: True,
         )
         self.assertEqual(
@@ -1821,7 +1827,7 @@ class RecordSectionHelperTests(unittest.TestCase):
     def test_distribution_table_rows_counts_only_converged_draws(self):
         # One of two draws did not converge: it is excluded from every
         # statistic and disclosed by the `draws used` cell, never dropped.
-        rows, worst = campaign.distribution_table_rows(
+        rows, worst, _sigmas = campaign.distribution_table_rows(
             [_outcome([5.1, 5.9], statuses=["ok", "failed"])], "vout",
             metric_of=lambda hi: 6.0 - hi, within_of=lambda m: True,
         )
@@ -1831,7 +1837,7 @@ class RecordSectionHelperTests(unittest.TestCase):
     def test_distribution_table_rows_selects_the_highest_peak_across_points(self):
         low = _outcome([5.1, 5.2])
         high = _outcome([5.8, 5.9])
-        rows, worst = campaign.distribution_table_rows(
+        rows, worst, _sigmas = campaign.distribution_table_rows(
             [low, high], "vout", metric_of=lambda hi: 6.0 - hi, within_of=lambda m: True,
         )
         self.assertEqual(len(rows), 2)
@@ -1839,7 +1845,7 @@ class RecordSectionHelperTests(unittest.TestCase):
         self.assertEqual(worst[1], 5.9)
 
     def test_distribution_table_rows_with_no_outcomes_has_no_worst(self):
-        rows, worst = campaign.distribution_table_rows(
+        rows, worst, _sigmas = campaign.distribution_table_rows(
             [], "vout", metric_of=lambda hi: hi, within_of=lambda m: True
         )
         self.assertEqual(rows, [])

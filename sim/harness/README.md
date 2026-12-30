@@ -474,7 +474,7 @@ campaign.write_log(
   claim-specific reductions; pass the subclass as `outcome_cls` (the default
   is `campaign.PointOutcome` itself).
 - `write_sample_csv` / `write_log` / `baseline_log_header` / `log_header`
-  write the committed artefacts, and `sigfig` / `mv` / `point_sigma_summary`
+  write the committed artefacts, and `sigfig` / `mv` / `sigma_range_summary`
   format the record tables. These emit **append-only evidence**, so their
   literal output is pinned by `sim/test_harness_campaign.py`.
 

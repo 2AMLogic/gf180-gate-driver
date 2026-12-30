@@ -901,24 +901,6 @@ def mv(value: float | None) -> str:
     return "n/a" if value is None else f"{value * 1e3:+.3f}"
 
 
-def point_sigma_summary(
-    outcomes: Iterable[PointOutcome],
-    values_of: Callable[[PointOutcome], list[float]],
-) -> str:
-    """The per-PVT-point sample-sigma range, in µV, as a record-ready string.
-
-    `values_of` extracts the distribution a campaign reports sigma on -- one
-    named measurement for a single-node claim, or a per-draw reduction over
-    several nodes for a multi-node one.
-    """
-    sigmas = []
-    for outcome in outcomes:
-        values = values_of(outcome)
-        if len(values) > 1:
-            sigmas.append(statistics.stdev(values))
-    return sigma_range_summary(sigmas)
-
-
 def sigma_range_summary(sigmas: list[float]) -> str:
     """Already-computed per-point sample sigmas (V) as a `min–max µV` range."""
     if not sigmas:
@@ -1072,7 +1054,7 @@ def distribution_table_rows(
     *,
     metric_of: Callable[[float], float],
     within_of: Callable[[float], bool],
-) -> tuple[list[str], tuple | None]:
+) -> tuple[list[str], tuple | None, list[float]]:
     """Rows of the single-node mismatch distribution table.
 
     One row per PVT point over the converged draws of ``measurement``:
@@ -1085,12 +1067,17 @@ def distribution_table_rows(
     inb runners each used to carry byte for byte (issue #640); the taper and
     ronw tables have different columns and stay their own.
 
-    Returns `(rows, worst_overall)`, the latter the `(outcome, hi, metric)` of
-    the point whose maximum is highest -- `None` when no point had data, so a
-    caller can never read a verdict off a distribution that did not run.
+    Returns `(rows, worst_overall, sigmas)`. `worst_overall` is the
+    `(outcome, hi, metric)` of the point whose maximum is highest -- `None`
+    when no point had data, so a caller can never read a verdict off a
+    distribution that did not run. `sigmas` holds the unrounded sample sigma
+    (V) of each point with at least two converged draws, for the narrative
+    (`sigma_range_summary`). A single-draw point shows σ = 0 in its row but
+    contributes nothing to `sigmas`.
     """
     rows = []
     worst_overall = None
+    sigmas = []
     for outcome in outcomes:
         values = outcome.values(measurement)
         control = outcome.control_value(measurement)
@@ -1099,7 +1086,10 @@ def distribution_table_rows(
             rows.append(f"  | `{outcome.corner_id}` | {used} | {sigfig(control)} | no data | | | | | | |")
             continue
         mean = statistics.fmean(values)
-        sigma = statistics.stdev(values) if len(values) > 1 else 0.0
+        sigma = 0.0
+        if len(values) > 1:
+            sigma = statistics.stdev(values)
+            sigmas.append(sigma)
         lo, hi = min(values), max(values)
         metric = metric_of(hi)
         delta = hi - control if control is not None else None
@@ -1111,7 +1101,7 @@ def distribution_table_rows(
             f"{sigma * 1e3:.4f} | {sigfig(lo)} | {sigfig(hi)} | {mv(metric)} | "
             f"{mv(delta)} | {'PASS' if within else '**FAIL**'} |"
         )
-    return rows, worst_overall
+    return rows, worst_overall, sigmas
 
 
 def reference_coverage(
@@ -1289,7 +1279,6 @@ __all__ = [
     "mv",
     "netlist_provenance_line",
     "non_converged_section",
-    "point_sigma_summary",
     "sigma_range_summary",
     "pvt_axes_lines",
     "reference_coverage",
