@@ -112,9 +112,9 @@ RISING_START_V = 2.0
 # The deck's own timing: the first plateau to 20 us, the latest ramp end at
 # 26 us, the stop at 60 us.
 START_WINDOW_S = (10e-6, 19e-6)
-START_SAMPLE_S = 19e-6
+START_SAMPLE_S = START_WINDOW_S[1]
 HOLD_WINDOW_S = (30e-6, 59e-6)
-HOLD_SAMPLE_S = 59e-6
+HOLD_SAMPLE_S = HOLD_WINDOW_S[1]
 TRIP_STOP_S = 60e-6
 # OUT with IN high and the clamp released at the 5.00 V start, as a fraction
 # of the rail: the level the item-5 timing rows read as reached.
