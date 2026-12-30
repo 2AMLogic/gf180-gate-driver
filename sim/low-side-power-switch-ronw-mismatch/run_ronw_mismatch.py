@@ -188,6 +188,8 @@ def _make_run_sample(pdk, point: harness_corners.PvtPoint):
 RONW_COLUMNS = {f"ronw_{dev}_{vgs:g}": (dev, vgs) for dev in base.DEVICE_ORDER for _s, vgs in base.VGS_POINTS}
 FB_VF_COLUMNS = {f"fb_vf_{target:g}": target for target in base.FB_CURRENTS_A}
 FLATTEN_NAMES = [*RONW_COLUMNS, *FB_VF_COLUMNS]
+#: The primary claim's column, looked up rather than re-formatted.
+PRIMARY_NAME = next(name for name, column in RONW_COLUMNS.items() if column == (PRIMARY_DEV, PRIMARY_VGS))
 
 
 def flatten(extracted: dict) -> dict[str, float]:
@@ -268,7 +270,7 @@ def write_logs(
     # seeds) and the worst draw on the primary row -- the same two logs
     # `campaign.write_outcome_logs` keeps for a Testbench campaign.
     draws = list(outcome.controls[:1])
-    worst = outcome.worst(f"ronw_{PRIMARY_DEV}_{PRIMARY_VGS:g}")
+    worst = outcome.worst(PRIMARY_NAME)
     if worst is not None:
         draws.append(worst)
     for mc, result in draws:
@@ -298,10 +300,9 @@ def _context_window_rows(
     runner because the table is keyed on this record's per-device
     `RATIFIED_WINDOW_OHMMM` / `VGS_POINTS` shape, which no sibling has.
     """
-    for _suf, vgs in sorted(base.VGS_POINTS, key=lambda p: -p[1]):
-        if skip_vgs is not None and vgs == skip_vgs:
+    for name, (dev, vgs) in sorted(RONW_COLUMNS.items(), key=lambda item: -item[1][1]):
+        if dev != device_key or (skip_vgs is not None and vgs == skip_vgs):
             continue
-        name = f"ronw_{device_key}_{vgs:g}"
         lo_w, hi_w = RATIFIED_WINDOW_OHMMM[device_key][vgs]
         width_w = hi_w - lo_w
         worst_exc = None
@@ -330,7 +331,7 @@ def build_record_body(
     add = lines.append
     anomalies: list[str] = []
 
-    primary_name = f"ronw_{PRIMARY_DEV}_{PRIMARY_VGS:g}"
+    primary_name = PRIMARY_NAME
     win_lo, win_hi = RATIFIED_WINDOW_OHMMM[PRIMARY_DEV][PRIMARY_VGS]
 
     add(f"# Record {record}")
