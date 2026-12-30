@@ -70,24 +70,26 @@ def excursion(rows, spec):
 
 def sequence_summary(request, report):
     spec = crossing_spec(request)
-    corners = sorted(report["corners"], key=corner_key)
+    points = []
     statuses, missing, durations, open_ends, clamped = {}, [], [], 0, []
     worst = None
-    for corner in corners:
+    for corner in sorted(report["corners"], key=corner_key):
         rows = rows_of(corner)
         statuses[corner["status"]] = statuses.get(corner["status"], 0) + 1
         missing += [f"{corner['corner_id']}:{m['name']}" for m in request["measurements"]
                     if rows.get(m["name"], {}).get("value") is None]
-        start, stop, duration, open_ended = excursion(rows, spec)
+        start, _, duration, open_ended = excursion(rows, spec)
+        point = (corner, rows, duration, open_ended)
+        points.append(point)
         open_ends += open_ended
         if start is not None:
             durations.append(duration)
         if rows["lockout_end_v"]["value"] > 0.5:
             clamped.append(corner["corner_id"])
-        peak = (rows["out_peak_v"]["value"], corner, rows, duration, open_ended)
-        if worst is None or peak[0] > worst[0]:
-            worst = peak
-    return dict(statuses=statuses, missing=missing, durations=durations,
+        peak = rows["out_peak_v"]["value"]
+        if worst is None or peak > worst[0]:
+            worst = (peak, *point)
+    return dict(points=points, statuses=statuses, missing=missing, durations=durations,
                 open_ends=open_ends, clamped=clamped, worst=worst)
 
 
@@ -111,14 +113,13 @@ def drift_labels(request, node):
     return labels[:-1] + [("end", f"end ({stop_ms:g} ms)")]
 
 
-def drift_table(request, report, node, temperature):
+def drift_table(request, points, node, temperature):
     labels = drift_labels(request, node)
     lines = ["| Corner | " + " | ".join(head for _, head in labels) + " | OUT peak | OUT end | IN_DRV end |",
              "|---|" + "---:|" * (len(labels) + 3)]
-    for corner in sorted(report["corners"], key=corner_key):
+    for corner, rows, _, _ in points:
         if corner["temperature_c"] != temperature:
             continue
-        rows = rows_of(corner)
         cells = [f"{rows[f'{node}_{label}_v']['value']:.4f}" for label, _ in labels]
         lines.append(f"| `{corner['corner_id']}` | " + " | ".join(cells)
                      + f" | {rows['out_peak_v']['value']:.4f} | {volts(rows['out_end_v']['value'])} | "
@@ -134,9 +135,8 @@ def drift_node(request):
     return None
 
 
-def points_table(request, report):
+def points_table(request, points):
     node = drift_node(request)
-    spec = crossing_spec(request)
     head = ["Corner", "Status", "Peak OUT (V)", "Peak at (ms)", "Duration (ms)", "Open-ended"]
     columns = []
     names = {m["name"] for m in request["measurements"]}
@@ -155,14 +155,12 @@ def points_table(request, report):
     optional_columns("logic_valid", "at logic valid")
     lines = ["| " + " | ".join(head + [text for _, text in columns]) + " |",
              "|---|---|---:|---:|---:|:-:|" + "---:|" * len(columns)]
-    for corner in sorted(report["corners"], key=corner_key):
-        rows = rows_of(corner)
-        start, stop, duration, open_ended = excursion(rows, spec)
+    for corner, rows, duration, open_ended in points:
         cells = [volts(rows[name]["value"]) if name.startswith("lockout") else f"{rows[name]['value']:.4f}"
                  for name, _ in columns]
         lines.append(f"| `{corner['corner_id']}` | {corner['status']} | {rows['out_peak_v']['value']:.4f} | "
                      f"{rows['out_peak_at_s']['value'] * 1e3:.4f} | "
-                     f"{'0' if start is None else fmt(duration * 1e3, 4)} | "
+                     f"{fmt(duration * 1e3, 4)} | "
                      f"{'yes' if open_ended else 'no'} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
@@ -202,14 +200,13 @@ def main():
         for case, (request, report) in loaded.items():
             if report is None:
                 continue
-            if section == "points":
-                print(f"\n### {case}\n")
-                print(points_table(request, report))
-                continue
             s = summaries[case]
+            print(f"\n### {case}\n")
+            if section == "points":
+                print(points_table(request, s["points"]))
+                continue
             remote = report["environment"].get("remote") or {}
             diag = report["diagnostic_counts"]
-            print(f"\n### {case}\n")
             counts = ", ".join(f"{s['statuses'][status]} {status}" for status in sorted(s["statuses"]))
             print(f"- Job `{remote.get('job_id')}`, {remote.get('instance_type')} {remote.get('lifecycle')}, "
                   f"launched {remote.get('client_launched_at', '?')[:19]}Z, {remote.get('elapsed_seconds')} s on "
@@ -227,7 +224,7 @@ def main():
                 for temperature in sorted({c["temperature_c"] for c in report["corners"]}):
                     label = f"{temperature:g}".replace("-", "\u2212")
                     print(f"\n`x1.{node}` at {label} °C (V):\n")
-                    print(drift_table(request, report, node, temperature))
+                    print(drift_table(request, s["points"], node, temperature))
 
 
 if __name__ == "__main__":
