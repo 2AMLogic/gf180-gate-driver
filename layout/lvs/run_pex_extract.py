@@ -65,6 +65,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
 
+import extract_cli  # noqa: E402
 import klt_env  # noqa: E402
 import klt_report  # noqa: E402
 import signoff_store  # noqa: E402
@@ -74,16 +75,7 @@ BACKEND_ENV = "KLT_EXTRACT_BACKEND"
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("gds", type=Path, help="path to the GDS/OASIS file")
-    parser.add_argument("--block", help="report subdirectory (default: the GDS stem)")
-    parser.add_argument("--deck", default="gf180mcu", help="extraction deck")
-    parser.add_argument("--top", default=None, help="top cell (default: the GDS stem)")
-    parser.add_argument(
-        "--klt",
-        help="path to the klt binary (default: 'klt' on PATH)",
-    )
-    return parser
+    return extract_cli.build_parser(__doc__)
 
 
 def routed_to_batch() -> bool:
