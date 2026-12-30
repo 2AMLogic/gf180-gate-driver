@@ -28,6 +28,7 @@ import csv
 import math
 import sys
 from collections import defaultdict
+from itertools import product
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -61,7 +62,8 @@ GROUPS = (
     ("comparator", ("MINP", "MINN", "MLOADP", "MLOADN", "MTAIL")),
 )
 DEVICE_GROUP = {device: name for name, devices in GROUPS for device in devices}
-ORDER = ("tt", "ff", "ss", "fs", "sf")
+# The study's (process, temp_C) corner keys, in table order.
+CORNERS = tuple(product(("tt", "ff", "ss", "fs", "sf"), (-40, 27, 125)))
 
 
 def rows(budget=BUDGET):
@@ -71,8 +73,8 @@ def rows(budget=BUDGET):
         for row in csv.DictReader(handle):
             if row["parameter"] in ("delvto", "mulu0"):
                 corners[(row["process"], int(row["temp_C"]))].append(row)
-    if len(corners) != 15:
-        raise ValueError(f"{budget}: expected the 15-corner device budget")
+    if len(corners) != len(CORNERS):
+        raise ValueError(f"{budget}: expected the {len(CORNERS)}-corner device budget")
     return dict(corners)
 
 
@@ -115,8 +117,7 @@ def predicted(corners, area_only=False, *, length=20, pre_run=False):
     """Every corner's prediction from ``rows()``, in the study's corner order."""
     return [
         (process, temp, terms(corners[(process, temp)], area_only, length=length, pre_run=pre_run))
-        for process in ORDER
-        for temp in (-40, 27, 125)
+        for process, temp in CORNERS
     ]
 
 
@@ -144,8 +145,7 @@ def _corners(stats):
             stats[(process, temp)]["falling_trip_v"],
             stats[(process, temp)]["rising_trip_v"],
         )
-        for process in ORDER
-        for temp in (-40, 27, 125)
+        for process, temp in CORNERS
     }
 
 
