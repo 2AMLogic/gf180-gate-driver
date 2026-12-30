@@ -288,33 +288,32 @@ def resolve_declared_input(envelope: dict, envelope_path: Path, repo_root: Path)
     return artifact, None
 
 
-def resolve_records_reference(envelope: dict, repo_root: Path) -> tuple[Path | None, str | None]:
-    """Resolve a record-format envelope's ``provenance.input.records`` reference.
+def records_reference_error(envelope: dict, repo_root: Path) -> str | None:
+    """Check a record-format envelope's ``provenance.input.records`` reference.
 
-    Returns ``(records, None)`` when it names an existing file inside the
-    repository, else ``(None, error)``. Only the repo-scoped
-    ``{"path", "scope": "repo"}`` object is accepted -- the one form
-    ``klt signoff --attest --records`` writes (issue #1446). The file's own
-    lines are not read here: the grader re-hashes them during the render.
+    Returns ``None`` when it names an existing file inside the repository,
+    else the error. Only the repo-scoped ``{"path", "scope": "repo"}`` object
+    is accepted -- the one form ``klt signoff --attest --records`` writes
+    (issue #1446). The grader re-hashes the file's lines during the render.
     """
     provenance = envelope.get("provenance")
     input_block = provenance.get("input") if isinstance(provenance, dict) else None
     declared = input_block.get("records") if isinstance(input_block, dict) else None
     if not isinstance(declared, dict) or "path" not in declared:
-        return None, "record-format envelope declares no provenance.input.records {path, scope} object"
+        return "record-format envelope declares no provenance.input.records {path, scope} object"
     if declared.get("scope") != "repo":
-        return None, f"provenance.input.records must carry scope 'repo', got {declared.get('scope')!r}"
+        return f"provenance.input.records must carry scope 'repo', got {declared.get('scope')!r}"
     name = declared.get("path")
     if not isinstance(name, str) or not name or Path(name).is_absolute():
-        return None, f"provenance.input.records names no usable relative path: {name!r}"
+        return f"provenance.input.records names no usable relative path: {name!r}"
     records = (repo_root / name).resolve()
     try:
         records.relative_to(repo_root.resolve())
     except ValueError:
-        return None, f"provenance.input.records resolves outside the repository: {records}"
+        return f"provenance.input.records resolves outside the repository: {records}"
     if not records.is_file():
-        return None, f"records file does not exist: {records}"
-    return records, None
+        return f"records file does not exist: {records}"
+    return None
 
 
 def check_inventory_hashes(artifact: Path, repo_root: Path) -> list[str]:
@@ -393,7 +392,7 @@ def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> tuple[list[
                             f"machine-produced and never falls back to source"
                         )
                         continue
-                    _, error = resolve_records_reference(envelope, repo_root)
+                    error = records_reference_error(envelope, repo_root)
                     if error:
                         failures.append(f"item {label}: generic-records envelope {entry['file']}: {error}")
             if declared:
