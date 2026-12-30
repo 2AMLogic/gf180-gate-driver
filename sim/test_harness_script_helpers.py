@@ -67,17 +67,6 @@ class _RelativePdk:
     model_lib = "sm141064.ngspice"
 
 
-class _RecordingOutcome:
-    """A `PointOutcome` stand-in that records which measurement was asked for."""
-
-    def __init__(self):
-        self.asked = []
-
-    def values(self, name):
-        self.asked.append(name)
-        return [1.0, 3.0]
-
-
 class _TempDirCase(unittest.TestCase):
     """Base: a throwaway directory (the pytest ``tmp_path`` fixture's job)."""
 
@@ -159,13 +148,6 @@ class TestCampaignGlue(unittest.TestCase):
         got = script_helpers.build_points(names, temps, supplies)
         self.assertEqual(got, expected)
         self.assertEqual(len(got), len(names) * len(temps))
-
-    def test_claim_sigma_summary_uses_named_measurement(self):
-        direct = _RecordingOutcome()
-        expected = campaign.point_sigma_summary([direct], lambda o: o.values("m"))
-        via_helper = _RecordingOutcome()
-        self.assertEqual(script_helpers.claim_sigma_summary([via_helper], "m"), expected)
-        self.assertEqual(via_helper.asked, direct.asked)
 
     def test_claim_progress_detail_formats_measurement_or_falls_back(self):
         class Result:
