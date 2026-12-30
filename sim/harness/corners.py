@@ -239,7 +239,7 @@ def stretch_points(rails: tuple[Rail, ...] | list[Rail]) -> list[dict[str, float
     mandated ±10 % matrix is never silently widened for every experiment.
     """
     points: list[dict[str, float]] = []
-    for i, rail in enumerate(rails):
+    for rail in rails:
         for extra in rail.extra_v:
             point = {r.name: r.nominal_v for r in rails}
             point[rail.name] = extra
