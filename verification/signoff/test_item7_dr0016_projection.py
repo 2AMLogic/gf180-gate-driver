@@ -226,7 +226,7 @@ class LegTable(unittest.TestCase):
         for corner, values in ((SS_HOT, ss_values), (SF_HOT, (0.92, 0.92))):
             unrecorded = row("request-stretch", "ipeak_sink_a", corner, *values)
             delta.append(p.grade(unrecorded, limits, proposed=False))
-        totals = p.counts(delta, "status")
+        totals = p.counts(delta)
         report = {
             "delta": delta,
             "passed": totals["pass"],
