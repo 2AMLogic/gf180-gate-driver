@@ -43,7 +43,7 @@ SOURCE, SINK = "ipeak_source_a", "ipeak_sink_a"
 APPROACH = {"from-zero": "from 0 V", "from-stretch": "from 6.0 V"}
 
 
-def latest(stem, envelopes=ENVELOPES):
+def latest(stem, envelopes):
     """The newest envelope of one rail-history request; None before it exists."""
     found = sorted(envelopes.glob(f"*-{RAIL_HISTORY}{stem}.json"))
     return found[-1] if found else None
