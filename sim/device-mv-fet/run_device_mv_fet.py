@@ -179,7 +179,7 @@ def extract(log: str) -> dict:
     oc_tables = tables[1:7]  # one per device, in DEVICE_ORDER
     scalars = _parse_scalars(log)
 
-    out: dict = {"vt": {}, "idsat_a": {}, "ioff_a": {}, "cgg_f": {}, "cgd_f": {}, "oc": {}}
+    out: dict = {"vt": {}, "idsat_a": {}, "ioff_a": {}, "cgg_f": {}, "cgd_f": {}, "ron_ohm": {}}
     vfrac = _column(vt_header, vt_rows, "v(vfrac)")
     for suf in DEVICE_ORDER:
         spec = DEVICES[suf]
@@ -196,19 +196,14 @@ def extract(log: str) -> dict:
         out["cgd_f"][suf] = scalars[f"cgd_{suf}"] * 1e15
 
         header, rows = oc_tables[DEVICE_ORDER.index(suf)]
-        vds_full = _column(header, rows, "v(vfracds)")
-        vds = [f * spec["vmax"] for f in vds_full]
+        # Near-origin chord (Vds ~= 1% of vmax, the sweep's second row)
+        # approximates the deep-linear-region small-signal Ron at this Vgs.
+        vds = _column(header, rows[1:2], "v(vfracds)")[0] * spec["vmax"]
         ron = {}
         for pct in (75, 90, 100):
-            id_pct = _column(header, rows, f"ioc_{suf}_r{pct}")
-            # Near-origin chord (Vds ~= 1% of vmax) approximates the deep-
-            # linear-region small-signal Ron at this Vgs.
-            ron[pct] = abs(vds[1] / id_pct[1]) if id_pct[1] else None
-        out["oc"][suf] = {
-            "vds": vds,
-            "id": {pct: _column(header, rows, f"ioc_{suf}_r{pct}") for pct in (75, 90, 100)},
-            "ron_ohm": ron,
-        }
+            i_d = _column(header, rows[1:2], f"ioc_{suf}_r{pct}")[0]
+            ron[pct] = abs(vds / i_d) if i_d else None
+        out["ron_ohm"][suf] = ron
     return out
 
 
@@ -439,7 +434,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     add("| device | Vgs=75% Vidsat | Vgs=90% Vidsat | Vgs=100% Vidsat (= PDK's Idsat bias) |")
     add("|---|---|---|---|")
     for suf in DEVICE_ORDER:
-        ron = results[("typical", 27.0)]["oc"][suf]["ron_ohm"]
+        ron = results[("typical", 27.0)]["ron_ohm"][suf]
         add(
             f"| `{suf}` | {fixed(ron[75], 1)} | {fixed(ron[90], 1)} | {fixed(ron[100], 1)} |"
         )
