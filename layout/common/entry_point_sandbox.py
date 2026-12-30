@@ -1,7 +1,8 @@
 """The sandbox a ``layout/`` runner suite drives an entry point's ``main()`` in.
 
 Used by ``layout/erc/test_run_erc.py``, ``layout/lvs/test_run_lvs.py`` and
-``layout/lvs/test_run_pex_extract.py``. Stdlib only, and no ``klt``: a Python
+``layout/lvs/test_run_pex_extract.py``; ``layout/common/test_signoff_store.py``
+borrows only :func:`put_over`. Stdlib only, and no ``klt``: a Python
 stub on disk plays the binary, so an entry point's real ``subprocess.run``
 path, its ``klt_report`` exit checks and the real ``signoff_store`` staging
 and envelope placement all execute. Only ``klt artifact put`` is emulated, by
