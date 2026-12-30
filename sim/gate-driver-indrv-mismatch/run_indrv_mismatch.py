@@ -129,29 +129,6 @@ def build_points() -> list[harness_corners.PvtPoint]:
 
 
 # --------------------------------------------------------------------------
-# Campaign
-# --------------------------------------------------------------------------
-
-
-class PointOutcome(campaign.PointOutcome):
-    """This campaign's `PointOutcome`: the shared accessors plus a comparison
-    against `REFERENCE_RECORD`'s own committed numbers."""
-
-    def reference_delta(self, name: str) -> float | None:
-        """Control minus the committed corner-matrix record's own number.
-
-        `None` when there is no reference log for this point. Exact equality
-        is *not* expected across an ngspice version change -- see the record's
-        narrative; the delta is reported so the size of that residue is on
-        the record rather than assumed.
-        """
-        reference = script_helpers.reference_measurements(
-            SOURCE_EXPERIMENT, REFERENCE_RECORD, self.corner_id
-        )
-        return script_helpers.delta_vs_reference(self.control_value(name), reference.get(name))
-
-
-# --------------------------------------------------------------------------
 # Record
 # --------------------------------------------------------------------------
 
@@ -262,7 +239,9 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         lambda o: (
             None,
             o.control_value(CLAIM_MEASUREMENT),
-            o.reference_delta(CLAIM_MEASUREMENT),
+            script_helpers.reference_measurements(
+                SOURCE_EXPERIMENT, REFERENCE_RECORD, o.corner_id
+            ).get(CLAIM_MEASUREMENT),
         ),
     )
     lines.extend(rows)
@@ -656,7 +635,6 @@ def main(argv=None) -> int:
         source_experiment=SOURCE_EXPERIMENT,
         default_samples=DEFAULT_SAMPLES,
         base_seed=BASE_SEED,
-        outcome_cls=PointOutcome,
         build_points=build_points,
         build_record_body=build_record_body,
         smoke_corner_id=BINDING_CORNER_ID,

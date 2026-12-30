@@ -32,6 +32,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.klt_request import (  # noqa: E402
+    expr_measurement as expr,
     measurement,
     process_entries,
     steps_envelope,
@@ -90,10 +91,6 @@ IDRV = "-i(vsup_drv)"
 PDRV = "-v(VDD_DRV)*i(vsup_drv)"
 ILOAD = "i(vimeas)"
 LOCKOUT = "v(x3.lockout)"
-
-
-def expr(name, unit, expression):
-    return {"name": name, "unit": unit, "expr": expression}
 
 
 def window_name(stem, window, suffix):

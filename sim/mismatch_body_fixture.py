@@ -27,8 +27,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from harness import campaign, script_helpers
 from harness import runner as harness_runner
-from harness import script_helpers
 from harness.montecarlo import CONTROL_SAMPLE, MismatchSample
 from harness.runner import PointResult
 
@@ -135,7 +135,9 @@ def _synthetic_outcomes(module, points, scenario, base_start, base_step, sample_
                 (MismatchSample(sample=s + 1, seed=100 * index + s),
                  make_result(point, base + sample_step * (s - 1) * (index + 1), status))
             )
-        outcomes.append(module.PointOutcome(point, baseline, ctrl, samples))
+        # Only a runner with claim-specific reductions defines its own subclass.
+        outcome_cls = getattr(module, "PointOutcome", campaign.PointOutcome)
+        outcomes.append(outcome_cls(point, baseline, ctrl, samples))
     return outcomes
 
 
@@ -159,7 +161,7 @@ def build_outcomes(module, scenario: str, points=None):
 # for a point through `script_helpers.reference_log_path`, directly or via
 # `reference_measurements`, and reads `None` there as "no reference for this
 # point". The scoped patch below answers at that one seam, so each runner's
-# own `reference_delta` -- the real lookup, parse and subtraction -- runs on
+# own reference reader and the shared subtraction -- the real code -- run on
 # the absent (issue #442), the partly-compared (#447) and the zero-residual
 # (#670) inputs, without deleting or editing committed evidence to do it.
 # --------------------------------------------------------------------------

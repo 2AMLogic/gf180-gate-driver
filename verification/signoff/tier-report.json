@@ -1610,7 +1610,7 @@
                 "path": "sim/harness/README.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:ae2872198840bdc6eee8f8efbd6138ef42f5a4464714c3a499ae20b54d480249",
+              "content_hash": "sha256:43a5c8223a71b6595e8583267cb83878a09df9be2ef67ed4db52e59085a01777",
               "status": "verified"
             },
             {
@@ -1626,7 +1626,7 @@
                 "path": "verification/signoff/repo-hygiene.inventory.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:b0bf1118a7f5aadbb5d21caddc70e36115b9e6512d14209adffb442a9fe242b2",
+              "content_hash": "sha256:c43368c74d755c7f780df164d51ca986438a3b13797afcf09337ae5870ef8d58",
               "status": "verified"
             },
             {

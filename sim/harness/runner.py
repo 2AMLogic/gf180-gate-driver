@@ -16,6 +16,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypeVar
 
 from .corners import PvtPoint
 from .montecarlo import MismatchSample
@@ -84,17 +85,6 @@ RELTOL_SOURCE_DEFAULT = "harness default"
 RELTOL_SOURCE_MANIFEST = "manifest override"
 
 
-def reltol_is_manifest_override(tb: Testbench) -> bool:
-    """Whether ``tb``'s manifest opts into its own ``reltol``.
-
-    Single source of truth for the three places that must agree: whether
-    :func:`compose_deck` appends the harness default, what
-    :func:`effective_reltol` reports, and which source string
-    ``report.py`` writes onto the record.
-    """
-    return any(_RELTOL_OPTION_RE.search(option) for option in tb.options)
-
-
 def effective_reltol(tb: Testbench) -> tuple[str, str]:
     """The ``reltol`` this testbench's decks run at, and where it came from.
 
@@ -104,7 +94,8 @@ def effective_reltol(tb: Testbench) -> tuple[str, str]:
     ``(value, source)`` where ``source`` is :data:`RELTOL_SOURCE_DEFAULT` or
     :data:`RELTOL_SOURCE_MANIFEST`; ``report.py`` records both on the
     record's Environment block, per issue #156's "record the tolerance
-    settings" ask.
+    settings" ask. :func:`compose_deck` decides whether to append the harness
+    default from the same ``source``.
     """
     for option in tb.options:
         if _RELTOL_OPTION_RE.search(option):
@@ -180,10 +171,11 @@ def compose_deck(
     ]
     for option in tb.options:
         lines.append(f".options {option}")
-    if not reltol_is_manifest_override(tb):
+    reltol, reltol_source = effective_reltol(tb)
+    if reltol_source == RELTOL_SOURCE_DEFAULT:
         # Harness-wide transient-tolerance default -- see DEFAULT_TRAN_RELTOL
         # above and sim/README.md's "Transient tolerance convention".
-        lines.append(f".options reltol={DEFAULT_TRAN_RELTOL}")
+        lines.append(f".options reltol={reltol}")
 
     if tb.dut is not None:
         lines += [
@@ -378,28 +370,25 @@ def run_point(
     )
 
 
-def _run_ordered(
-    items: list,
-    run_one: Callable[..., PointResult],
+_Item = TypeVar("_Item")
+_Result = TypeVar("_Result")
+
+
+def run_ordered(
+    items: list[_Item],
+    run_one: Callable[[_Item], _Result],
     *,
     jobs: int = 1,
-    on_result: Callable[[PointResult], None] | None = None,
-) -> list[PointResult]:
-    """Run ``run_one(item)`` over every item; results come back in input order.
+    on_result: Callable[[_Result], None] | None = None,
+) -> list[_Result]:
+    """Run each item and return the non-None results in input order.
 
-    The one ordered-parallel loop behind :func:`run_grid` and
-    :func:`run_samples` (issue #638): sequential when ``jobs <= 1``, else on
-    a ``ThreadPoolExecutor`` of ``jobs`` workers. ``pool.map`` yields in
-    input order (not completion order), so the result list stays
-    index-aligned with ``items`` however the threads interleave -- a Monte
-    Carlo record's seed table must not depend on scheduling. ``on_result``
-    fires once per item as it completes, for a caller's progress line.
-
-    ``run_point`` never raises for a simulation failure (it returns a
-    failed/error :class:`PointResult`), so anything ``run_one`` raises
-    propagates; a ``None`` it returns is dropped to keep the return type.
+    Run serially when ``jobs <= 1`` or in a pool of ``jobs`` threads.
+    Each worker calls ``on_result``, if supplied, as its item completes,
+    including when ``run_one`` returns None. Exceptions propagate to the caller.
     """
-    def _tracked(item):
+
+    def _tracked(item: _Item) -> _Result:
         result = run_one(item)
         if on_result is not None:
             on_result(result)
@@ -428,7 +417,7 @@ def run_grid(
     def _one(point):
         return run_point(tb, pdk, point, workdir, timeout_s=timeout_s, log_dir=log_dir)
 
-    return _run_ordered(points, _one, jobs=jobs, on_result=on_result)
+    return run_ordered(points, _one, jobs=jobs, on_result=on_result)
 
 
 def run_samples(
@@ -466,4 +455,4 @@ def run_samples(
             timeout_s=timeout_s, log_dir=None, mc=mc, keep_output=True,
         )
 
-    return _run_ordered(samples, _one, jobs=jobs, on_result=on_result)
+    return run_ordered(samples, _one, jobs=jobs, on_result=on_result)

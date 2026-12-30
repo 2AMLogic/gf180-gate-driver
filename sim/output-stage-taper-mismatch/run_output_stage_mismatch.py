@@ -131,12 +131,6 @@ class PointOutcome(campaign.PointOutcome):
     def control_worst(self) -> tuple[str, float] | None:
         return worst_taper(self.controls[0][1].measurements)
 
-    def reference_delta(self, name: str) -> float | None:
-        reference = script_helpers.reference_measurements(
-            SOURCE_EXPERIMENT, REFERENCE_RECORD, self.corner_id
-        )
-        return script_helpers.delta_vs_reference(self.control_value(name), reference.get(name))
-
 
 # --------------------------------------------------------------------------
 # Record
@@ -232,8 +226,12 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     def control_probe(outcome):
         control_worst = outcome.control_worst()
         node, value = control_worst if control_worst is not None else ("n/a", None)
-        delta = outcome.reference_delta(node) if control_worst is not None else None
-        return node, value, delta
+        reference = None
+        if control_worst is not None:
+            reference = script_helpers.reference_measurements(
+                SOURCE_EXPERIMENT, REFERENCE_RECORD, outcome.corner_id
+            ).get(node)
+        return node, value, reference
 
     rows, control_ok, worst_ref_delta, ref_compared = campaign.control_table_rows(
         outcomes, control_probe

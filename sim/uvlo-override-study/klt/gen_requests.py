@@ -65,7 +65,13 @@ HERE = Path(__file__).resolve().parent
 SIM = HERE.parents[1]  # sim/, for the harness package
 sys.path.insert(0, str(SIM))
 from harness.klt_drive import item5_shard_requests, manifest  # noqa: E402
-from harness.klt_request import process_entries, steps_envelope, write_request  # noqa: E402
+from harness.klt_request import (  # noqa: E402
+    expr_measurement as expr,
+    measurement,
+    process_entries,
+    steps_envelope,
+    write_request,
+)
 from harness.schematic_deck import include_target, source_includes  # noqa: E402
 from harness.uvlo_limits import FALLING_TYP, RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
@@ -159,14 +165,6 @@ PDRV = lockout_hold.PDRV
 # took 3-5 s on the fleet at issue #1208; the drive corner is shorter.
 TIMEOUT_S = 300
 MAX_UNITS_PER_JOB = 11
-
-
-def expr(name, unit, expression, **extra):
-    return {"name": name, "unit": unit, "expr": expression, **extra}
-
-
-def spice(name, unit, command, **extra):
-    return {"name": name, "unit": unit, "spice": f".meas tran {name} {command}", **extra}
 
 
 # --- the variant DUT ---------------------------------------------------------
@@ -450,29 +448,29 @@ def ramp_step(name, ramp_ns, ramp_top, probe_v):
     pwl = _pwl((0, 0, top, ramp_top, plateau_end, ramp_top, down_end, 0, stop, 0))
     probe = f"v(VDD_DRV)={probe_v:g}"
     rows = _currents() + [
-        spice("vout_max_up_v", "V", f"MAX v(OUT) FROM=0 TO={top}n"),
-        spice("vout_at_probe_up_v", "V", f"FIND v(OUT) WHEN {probe} RISE=1"),
-        spice("vout_at_probe_dn_v", "V", f"FIND v(OUT) WHEN {probe} FALL=1"),
-        spice("idrv_at_probe_up_a", "A", f"FIND idrv WHEN {probe} RISE=1"),
-        spice("idrv_at_probe_dn_a", "A", f"FIND idrv WHEN {probe} FALL=1"),
-        spice("idrv_max_up_a", "A", f"MAX idrv FROM=0 TO={top}n"),
-        spice("pdrv_avg_up_w", "W", f"AVG pdrv FROM=0 TO={top}n"),
-        spice("t_lockout_fall_s", "s", f"WHEN v(x3.lockout)={LOCKOUT_LEVEL_V:g} FALL=1", on_unreached="null"),
+        measurement("vout_max_up_v", f"MAX v(OUT) FROM=0 TO={top}n", "V"),
+        measurement("vout_at_probe_up_v", f"FIND v(OUT) WHEN {probe} RISE=1", "V"),
+        measurement("vout_at_probe_dn_v", f"FIND v(OUT) WHEN {probe} FALL=1", "V"),
+        measurement("idrv_at_probe_up_a", f"FIND idrv WHEN {probe} RISE=1", "A"),
+        measurement("idrv_at_probe_dn_a", f"FIND idrv WHEN {probe} FALL=1", "A"),
+        measurement("idrv_max_up_a", f"MAX idrv FROM=0 TO={top}n", "A"),
+        measurement("pdrv_avg_up_w", f"AVG pdrv FROM=0 TO={top}n", "W"),
+        measurement("t_lockout_fall_s", f"WHEN v(x3.lockout)={LOCKOUT_LEVEL_V:g} FALL=1", "s", on_unreached="null"),
         dict(
-            spice(
+            measurement(
                 "out_above_0p5_s",
-                "s",
                 f"TRIG v(OUT) VAL={OUT_LOW_V:g} RISE=1 TARG v(OUT) VAL={OUT_LOW_V:g} FALL=1",
+                "s",
                 on_unreached="null",
             ),
             plausible_range={"min": 0},
         ),
         dict(
-            spice(
+            measurement(
                 "response_dn_s",
-                "s",
                 f"TRIG v(x3.lockout) VAL={LOCKOUT_LEVEL_V:g} RISE=1 TD={plateau_end}n "
                 f"TARG v(OUT) VAL={OUT_LOW_V:g} FALL=1 TD={plateau_end}n",
+                "s",
                 on_unreached="null",
             ),
             plausible_range={"min": 0},
@@ -504,31 +502,31 @@ def response_step(arm, name, start, end, trig):
     since = f" TD={STEP_AT_NS}n"
     rows = _currents() + [
         dict(
-            spice(
+            measurement(
                 "response_s",
-                "s",
                 f"TRIG v(VDD_DRV) VAL={trig:g} FALL=1{since} "
                 f"TARG v(OUT) VAL={OUT_LOW_V:g} FALL=1{since}",
+                "s",
                 on_unreached="null",
             ),
             spec_row="uvlo",
             plausible_range={"min": 0},
             limits={"max": RESPONSE_MAX_S},
         ),
-        spice("vout_start_v", "V", f"FIND v(OUT) AT={PROBE_BEFORE_NS}n"),
-        spice("vout_end_v", "V", f"FIND v(OUT) AT={PROBE_AFTER_NS}n"),
-        spice("lockout_start_v", "V", f"FIND v(x3.lockout) AT={PROBE_BEFORE_NS}n"),
-        spice("lockout_end_v", "V", f"FIND v(x3.lockout) AT={PROBE_AFTER_NS}n"),
-        spice("uvlo_ok_end_v", "V", f"FIND v({UVLO_OK[arm]}) AT={PROBE_AFTER_NS}n"),
-        spice("idrv_max_a", "A", "MAX idrv"),
-        spice("idrv_end_a", "A", f"FIND idrv AT={PROBE_AFTER_NS}n"),
-        spice(
+        measurement("vout_start_v", f"FIND v(OUT) AT={PROBE_BEFORE_NS}n", "V"),
+        measurement("vout_end_v", f"FIND v(OUT) AT={PROBE_AFTER_NS}n", "V"),
+        measurement("lockout_start_v", f"FIND v(x3.lockout) AT={PROBE_BEFORE_NS}n", "V"),
+        measurement("lockout_end_v", f"FIND v(x3.lockout) AT={PROBE_AFTER_NS}n", "V"),
+        measurement("uvlo_ok_end_v", f"FIND v({UVLO_OK[arm]}) AT={PROBE_AFTER_NS}n", "V"),
+        measurement("idrv_max_a", "MAX idrv", "A"),
+        measurement("idrv_end_a", f"FIND idrv AT={PROBE_AFTER_NS}n", "A"),
+        measurement(
             "t_uvlo_ok_fall_s",
-            "s",
             f"WHEN v({UVLO_OK[arm]})={LOCKOUT_LEVEL_V:g} FALL=1{since}",
+            "s",
             on_unreached="null",
         ),
-        spice("t_vout_fall_s", "s", f"WHEN v(OUT)={OUT_LOW_V:g} FALL=1{since}", on_unreached="null"),
+        measurement("t_vout_fall_s", f"WHEN v(OUT)={OUT_LOW_V:g} FALL=1{since}", "s", on_unreached="null"),
     ]
     return {
         "name": name,
@@ -556,11 +554,11 @@ def bleed_request(body):
         "analysis": {"kind": "tran", "args": f"0.1n {BLEED_STOP_NS}n uic"},
         "measurements": [
             dict(
-                spice("t_out_low_s", "s", f"WHEN v(OUT)={OUT_LOW_V:g} FALL=1", on_unreached="null"),
+                measurement("t_out_low_s", f"WHEN v(OUT)={OUT_LOW_V:g} FALL=1", "s", on_unreached="null"),
                 limits={"max": RESPONSE_MAX_S},
             ),
-            spice("vout_at_budget_v", "V", f"FIND v(OUT) AT={RESPONSE_MAX_S * 1e9:g}n"),
-            spice("vout_end_v", "V", f"FIND v(OUT) AT={BLEED_STOP_NS}n"),
+            measurement("vout_at_budget_v", f"FIND v(OUT) AT={RESPONSE_MAX_S * 1e9:g}n", "V"),
+            measurement("vout_end_v", f"FIND v(OUT) AT={BLEED_STOP_NS}n", "V"),
         ],
     }
     req = steps_envelope(

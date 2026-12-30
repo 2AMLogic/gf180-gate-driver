@@ -135,16 +135,16 @@ def probe_broker(base: str, repo: str, timeout: float = PROBE_TIMEOUT_S) -> None
                      f"{': ' + err if isinstance(err, str) else ''})")
 
 
-def preflight(repo_root: Path, *, klt: str = "klt", env=None,
+def preflight(repo_root: Path, *, env=None,
               which=shutil.which, run=subprocess.run, probe=probe_broker) -> None:
     """Raise :class:`StoreError` unless an evidence run could be stored."""
     env = os.environ if env is None else env
     base = env.get(ENV_BROKER)
     if not base:
         raise StoreError(f"no artifact broker configured (${ENV_BROKER} is unset)")
-    exe = which(klt)
+    exe = which("klt")
     if exe is None:
-        raise StoreError(f"`{klt}` is not on PATH")
+        raise StoreError("`klt` is not on PATH")
     try:
         p = run([exe, "artifact", "put", "--help"], capture_output=True, text=True,
                 timeout=60, check=False)
@@ -152,7 +152,7 @@ def preflight(repo_root: Path, *, klt: str = "klt", env=None,
     except (OSError, subprocess.TimeoutExpired):
         ok = False
     if not ok:
-        raise StoreError(f"`{klt}` has no `artifact put` verb; install klayout-tools "
+        raise StoreError("`klt` has no `artifact put` verb; install klayout-tools "
                          f"at or after {KLT_ARTIFACT_MIN_COMMIT[:12]}")
     check_klt_uri_scheme(exe, run=run)
     probe(base, _repo_name(repo_root, env, run))
@@ -328,15 +328,14 @@ def install_manifest(manifest: dict, path: Path) -> None:
         raise StoreError(f"{path.name} already exists; refusing to overwrite") from exc
 
 
-def stage_files(stage_dir: Path, name_prefix: str, *, exclude=()) -> list[tuple[Path, str]]:
+def stage_files(stage_dir: Path, name_prefix: str) -> list[tuple[Path, str]]:
     """Every regular file under ``stage_dir`` as ``(path, name_prefix/rel)``,
     sorted; symlinks are refused (their bytes are not what is stored)."""
     out = []
-    excluded = {Path(p).resolve() for p in exclude}
     for path in sorted(stage_dir.rglob("*")):
         if path.is_symlink():
             raise StoreError(f"staged evidence contains a symlink: {path.name}")
-        if not path.is_file() or path.resolve() in excluded:
+        if not path.is_file():
             continue
         rel = path.relative_to(stage_dir).as_posix()
         out.append((path, f"{name_prefix}/{rel}"))

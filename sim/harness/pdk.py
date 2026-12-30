@@ -139,10 +139,10 @@ def _expand(path: str) -> Path:
     return Path(os.path.expandvars(os.path.expanduser(path)))
 
 
-def find_pdk(variant: str | None = None) -> Pdk:
+def find_pdk() -> Pdk:
     """Locate a gf180mcu install, or raise :class:`PdkNotFound`."""
     config = _load_config()
-    variant = variant or os.environ.get("PDK") or config.get("variant") or DEFAULT_VARIANT
+    variant = os.environ.get("PDK") or config.get("variant") or DEFAULT_VARIANT
 
     direct = os.environ.get("GF180_PDK_PATH")
     if direct:

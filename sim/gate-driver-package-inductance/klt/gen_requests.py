@@ -66,13 +66,19 @@ from harness.klt_drive import (  # noqa: E402
     stretch_supply_v,
     transient_analysis,
 )
-from harness.klt_request import envelope, process_entries, write_request  # noqa: E402
+from harness.klt_request import (  # noqa: E402
+    envelope,
+    expr_measurement as _expr,
+    process_entries,
+    write_request,
+)
 from harness.script_helpers import (  # noqa: E402
     EXCEPTION1_BOUND_V,
     EXCEPTION2_BOUND_V,
     EXCEPTION3_BOUND_V,
     GATE_CEILING_V,
     TAPER_MEASUREMENTS,
+    TAPER_NODES,
 )
 from harness.testbench import effective_limits  # noqa: E402
 
@@ -85,10 +91,6 @@ OXIDE_MANIFEST = Path("level-shifter-oxide-safety/testbench/tb.json")
 
 #: The package bracket: (LPKG henries, RPKG ohms) per pin, one row each.
 PACKAGE_ROWS = ((0.0, 0.0), (1e-9, 0.05), (2e-9, 0.10), (5e-9, 0.25))
-
-#: The output-stage taper nodes of decision record 0005 / 0013, as the
-#: schematic DUT names them under x2.
-TAPER_NODES = ("n1", "n2", "n3", "n4", "n5")
 
 #: An excursion beyond a rail that is counted in the durations: 50 mV, the
 #: inherited sanity band of the ideal-rail benches, well above the solver's
@@ -118,13 +120,6 @@ XCCOMP_PAIRS = (
 
 _N = "length(time)"
 _DT = f"(time[1,{_N}-1] - time[0,{_N}-2])"
-
-
-def _expr(name, unit, expr, limits=None):
-    row = {"name": name, "unit": unit, "expr": expr}
-    if limits:
-        row["limits"] = limits
-    return row
 
 
 def _duration(name, cond):
