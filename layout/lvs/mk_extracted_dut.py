@@ -570,7 +570,7 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                 )
             )
     else:
-        grouped: dict[tuple, list[dict]] = {}
+        multiplicity: dict[tuple, int] = {}
         for dev in mos_devices:
             cls, params = dev["class"], dev["params"]
             model, body = _model_and_body(cls, params["l_um"])
@@ -580,11 +580,11 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                 round(params["ad_um2"], 6), round(params["as_um2"], 6),
                 round(params["pd_um"], 6), round(params["ps_um"], 6),
             )
-            grouped.setdefault(key, []).append(dev)
+            multiplicity[key] = multiplicity.get(key, 0) + 1
 
-        for index, (key, members) in enumerate(sorted(grouped.items()), start=1):
+        for index, (key, m) in enumerate(sorted(multiplicity.items()), start=1):
             model, d, g, s, body, l_um, w_um, ad, as_, pd, ps = key
-            counts[model] = counts.get(model, 0) + len(members)
+            counts[model] = counts.get(model, 0) + m
             add_card(
                 _mos_card(
                     index,
@@ -599,7 +599,7 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                     as_um2=as_,
                     pd_um=pd,
                     ps_um=ps,
-                    m=len(members),
+                    m=m,
                 )
             )
 
