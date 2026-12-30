@@ -189,12 +189,15 @@ def measurements(tier, thinox_ceiling, mim_rating):
             _expr(f"{node}_min_v", "V", f"vecmin(v(x2.{node})-v(GND_DRV))")
         )
 
-    units = []
-    for index, (a, b) in enumerate(THIN_OXIDE_PAIRS, start=1):
-        unit = f"thinox_q{index}_v"
-        units.append(unit)
-        rows.append(_expr(unit, "V", f"vecmax(abs(v({a})-v({b})))"))
-    rows.append(_worst("thinox_worst_v", units, {"max": thinox_ceiling}))
+    def add_pair_maxima(pairs, prefix, name, ceiling):
+        pair_names = []
+        for index, (a, b) in enumerate(pairs, start=1):
+            pair_name = f"{prefix}{index}_v"
+            pair_names.append(pair_name)
+            rows.append(_expr(pair_name, "V", f"vecmax(abs(v({a})-v({b})))"))
+        rows.append(_worst(name, pair_names, {"max": ceiling}))
+
+    add_pair_maxima(THIN_OXIDE_PAIRS, "thinox_q", "thinox_worst_v", thinox_ceiling)
     rows.append(
         _expr(
             "inb_above_rail_v",
@@ -205,12 +208,7 @@ def measurements(tier, thinox_ceiling, mim_rating):
     )
     rows.append(_expr("inb_max_v", "V", "vecmax(v(x1.inb)-v(GND_LOGIC))"))
 
-    units = []
-    for index, (a, b) in enumerate(XCCOMP_PAIRS, start=1):
-        unit = f"xccomp_dev{index}_v"
-        units.append(unit)
-        rows.append(_expr(unit, "V", f"vecmax(abs(v({a})-v({b})))"))
-    rows.append(_worst("xccomp_dev_max", units, {"max": mim_rating}))
+    add_pair_maxima(XCCOMP_PAIRS, "xccomp_dev", "xccomp_dev_max", mim_rating)
 
     band = f"{EXCURSION_BAND_V:g}"
     rows += [
