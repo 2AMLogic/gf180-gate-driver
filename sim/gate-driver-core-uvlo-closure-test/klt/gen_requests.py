@@ -265,7 +265,11 @@ def _corners(params: dict[str, list[float]], process=None, temperatures=None) ->
 
 
 def _staircase_measurements(edge_start: float, edge_end: float, stop: float) -> list[dict]:
-    up, down = (SETTLE_S, edge_end), (edge_end, stop)
+    # Ascent then descent: row name, formatted window, crossing probe's edge.
+    directions = (
+        ("up", _over((SETTLE_S, edge_end)), "RISE=1"),
+        ("down", _over((edge_end, stop)), "FALL=1"),
+    )
     limit = {"min": IPD_MIN_A}
     low = {"max": OUT_LOW_V}
     edge = {"min": round(WINDOW_EDGE_V - 1e-2, 6), "max": round(WINDOW_EDGE_V + 1e-2, 6)}
@@ -275,28 +279,27 @@ def _staircase_measurements(edge_start: float, edge_end: float, stop: float) -> 
         measurement("vlogic_at_edge_v", _at("v(VDD_LOGIC)", edge_end), "V"),
         measurement("vin_at_edge_v", _at("v(IN)", edge_end), "V"),
         measurement("vdrv_at_edge_v", _at("v(VDD_DRV)", edge_end), "V", dict(edge)),
-        measurement(
-            "ipd_min_up_a", f"MIN {XMPD_I} {_over(up)}", "A", dict(limit), "uvlo"
-        ),
-        measurement(
-            "ipd_min_down_a", f"MIN {XMPD_I} {_over(down)}", "A", dict(limit), "uvlo"
-        ),
-        measurement("out_max_up_v", f"MAX v(OUT) {_over(up)}", "V", dict(low), "uvlo"),
-        measurement("out_max_down_v", f"MAX v(OUT) {_over(down)}", "V", dict(low), "uvlo"),
-        measurement(
-            "v_low_up_v",
-            f"FIND v(VDD_DRV) WHEN {XMPD_I}={IPD_MIN_A * 1e6:g}u RISE=1",
-            "V",
-            on_unreached="null",
-        ),
-        measurement(
-            "v_low_down_v",
-            f"FIND v(VDD_DRV) WHEN {XMPD_I}={IPD_MIN_A * 1e6:g}u FALL=1",
-            "V",
-            on_unreached="null",
-        ),
-        measurement("lockout_min_up_v", f"MIN {LOCKOUT} {_over(up)}", "V"),
-        measurement("lockout_min_down_v", f"MIN {LOCKOUT} {_over(down)}", "V"),
+        *[
+            measurement(f"ipd_min_{name}_a", f"MIN {XMPD_I} {over}", "A", dict(limit), "uvlo")
+            for name, over, _ in directions
+        ],
+        *[
+            measurement(f"out_max_{name}_v", f"MAX v(OUT) {over}", "V", dict(low), "uvlo")
+            for name, over, _ in directions
+        ],
+        *[
+            measurement(
+                f"v_low_{name}_v",
+                f"FIND v(VDD_DRV) WHEN {XMPD_I}={IPD_MIN_A * 1e6:g}u {crossing}",
+                "V",
+                on_unreached="null",
+            )
+            for name, _, crossing in directions
+        ],
+        *[
+            measurement(f"lockout_min_{name}_v", f"MIN {LOCKOUT} {over}", "V")
+            for name, over, _ in directions
+        ],
         measurement("out_at_dead_start_v", _at("v(OUT)", SETTLE_S), "V"),
         measurement("ipd_at_dead_start_a", _at(XMPD_I, SETTLE_S), "A"),
         measurement("out_at_edge_up_v", _at("v(OUT)", edge_end), "V"),
