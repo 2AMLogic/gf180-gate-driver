@@ -984,7 +984,7 @@ class RecordBodyGoldenTests(unittest.TestCase):
         module = fixture.load_runner(key)
         outcomes = fixture.build_outcomes(module, "clean")
         outcomes[0].samples[0][1].measurements[measurement] += self._OVER_BOUND_BUMP_V
-        return fixture.render_outcomes(key, outcomes, False)
+        return fixture.render_outcomes(module, outcomes)
 
     def _assert_over_bound_verdict_line_carries_no_conclusion(self, key, measurement):
         text = self._over_bound_render(key, measurement)
@@ -1628,7 +1628,7 @@ class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
                     measurements=dict(outcome.controls[0][1].measurements),
                 ),
             )
-        section = self.finding_section(fixture.render_outcomes("indrv", outcomes))
+        section = self.finding_section(fixture.render_outcomes(self.module, outcomes))
         self.assertIn(f"{self.RESIDUAL} {self.NOT_ESTIMABLE}", section)
         self.assertTrue(section.rstrip().endswith(self.NOT_ESTIMABLE))
         self.assertNotIn(self.SPREAD, section)
