@@ -65,34 +65,33 @@ DECK = HERE / "testbench" / "tb_device_mv_fet.spice"
 VT_ICRIT_DENSITY = 100e-9
 
 # name -> (spice model, W um, L um, vmax = DC gate ceiling incl. the PDK's
-# stated overshoot test point (V), vidsat = |Vgs|=|Vds| Idsat bias (V),
-# vioff = |Vds| Ioff bias (V), sign (+1 NMOS / -1 PMOS), published spec
+# stated overshoot test point (V), sign (+1 NMOS / -1 PMOS), published spec
 # (min, typ, max) tuples from google/gf180mcu-pdk's own
 # docs/analog/spice/elec_specs tables -- see design/device-characterization.md
 # for the exact citations).
 DEVICES = {
     "n06": dict(
-        model="nfet_06v0", w=10.0, l=0.7, vmax=6.6, vidsat=6.0, vioff=6.6, sign=+1,
+        model="nfet_06v0", w=10.0, l=0.7, vmax=6.6, sign=+1,
         vt=(0.61, 0.73, 0.85), idsat=(480.0, 570.0, 660.0), ioff=(None, 1.0, 10.0),
     ),
     "p06": dict(
-        model="pfet_06v0", w=10.0, l=0.55, vmax=6.6, vidsat=6.0, vioff=6.6, sign=-1,
+        model="pfet_06v0", w=10.0, l=0.55, vmax=6.6, sign=-1,
         vt=(-0.98, -0.85, -0.72), idsat=(-340.0, -290.0, -240.0), ioff=(-10.0, -1.0, None),
     ),
     "n05": dict(
-        model="nfet_05v0", w=10.0, l=0.6, vmax=5.5, vidsat=5.0, vioff=5.5, sign=+1,
+        model="nfet_05v0", w=10.0, l=0.6, vmax=5.5, sign=+1,
         vt=(0.58, 0.70, 0.82), idsat=(400.0, 500.0, 600.0), ioff=(None, 1.0, 10.0),
     ),
     "p05": dict(
-        model="pfet_05v0", w=10.0, l=0.5, vmax=5.5, vidsat=5.0, vioff=5.5, sign=-1,
+        model="pfet_05v0", w=10.0, l=0.5, vmax=5.5, sign=-1,
         vt=(-0.96, -0.83, -0.70), idsat=(-280.0, -240.0, -200.0), ioff=(-10.0, -1.0, None),
     ),
     "n33": dict(
-        model="nfet_03v3", w=10.0, l=0.28, vmax=3.63, vidsat=3.3, vioff=3.63, sign=+1,
+        model="nfet_03v3", w=10.0, l=0.28, vmax=3.63, sign=+1,
         vt=(0.53, 0.63, 0.73), idsat=(430.0, 510.0, 590.0), ioff=(None, 1.0, 100.0),
     ),
     "p33": dict(
-        model="pfet_03v3", w=10.0, l=0.28, vmax=3.63, vidsat=3.3, vioff=3.63, sign=-1,
+        model="pfet_03v3", w=10.0, l=0.28, vmax=3.63, sign=-1,
         vt=(-0.85, -0.73, -0.61), idsat=(-290.0, -250.0, -210.0), ioff=(-20.0, -1.0, None),
     ),
 }
