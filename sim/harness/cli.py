@@ -273,11 +273,11 @@ def run(args: argparse.Namespace) -> int:
         if tb.dut is not None:
             print(f"dut       : {tb.dut_path}  ({tb.dut_provenance_class})")
         print(f"corners   : {', '.join(c.name for c in corner_list)}")
-        print(f"temps (C) : {', '.join(report._fmt(t) for t in temperatures)}")
+        print(f"temps (C) : {', '.join(report.sigfig(t, 6) for t in temperatures)}")
         for rail in tb.rails:
             vals = sorted({p[rail.name] for p in supply_grid if rail.name in p})
-            print(f"{rail.name:<10}: {', '.join(report._fmt(v) for v in vals)} V "
-                  f"(nominal {report._fmt(rail.nominal_v)} +/-{rail.tolerance * 100:g}%)")
+            print(f"{rail.name:<10}: {', '.join(report.sigfig(v, 6) for v in vals)} V "
+                  f"(nominal {report.sigfig(rail.nominal_v, 6)} +/-{rail.tolerance * 100:g}%)")
         print(f"points    : {len(points)}  (jobs={jobs})")
         print(f"record id : {record_id}")
         print()
@@ -293,7 +293,7 @@ def run(args: argparse.Namespace) -> int:
         detail = ""
         if result.status == "ok":
             detail = "  ".join(
-                f"{name}={report._fmt(result.measurements[name])}" for name in tb.measure
+                f"{name}={report.sigfig(result.measurements[name], 6)}" for name in tb.measure
                 if name in result.measurements
             )
         else:
@@ -344,15 +344,15 @@ def run(args: argparse.Namespace) -> int:
             print(f"  {name:<16}{'no data':>16}")
             continue
         print(
-            f"  {name:<16}{report._fmt(stats['min']):>16}{report._fmt(stats['max']):>16}"
-            f"{report._fmt(stats['mean']):>16}{report._fmt(stats['spread_pct']):>12}"
+            f"  {name:<16}{report.sigfig(stats['min'], 6):>16}{report.sigfig(stats['max'], 6):>16}"
+            f"{report.sigfig(stats['mean'], 6):>16}{report.sigfig(stats['spread_pct'], 6):>12}"
         )
 
     for failure in record["checks"]["failures"]:
         stretch_tag = " [stretch]" if failure.get("bound") == "stretch" else ""
         print(
             f"  CHECK FAIL {failure['measurement']} {failure['kind']}{stretch_tag}="
-            f"{report._fmt(failure['limit'])} got {report._fmt(failure['value'])} at {failure['at']}"
+            f"{report.sigfig(failure['limit'], 6)} got {report.sigfig(failure['value'], 6)} at {failure['at']}"
         )
 
     if not args.no_write:

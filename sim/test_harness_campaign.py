@@ -392,14 +392,11 @@ class FormatterTests(unittest.TestCase):
         self.assertIs(campaign.sigfig, harness_report.sigfig)
         self.assertIn("sigfig", campaign.__all__)
 
-    def test_report_fmt_is_sigfig_at_six_digits(self):
-        # `report._fmt` used to hardcode the 6-digit branch; it must now
-        # delegate, and keep every byte `report.py`/`cli.py` ever printed.
+    def test_report_sigfig_defaults_to_six_digits(self):
         for value in (None, 6.002661234, 1.2345e-06, 0.0, -0.0025, 123456.7,
                       42, "vout", 5.5, 1e5, 999.999):
             with self.subTest(value=value):
-                self.assertEqual(harness_report._fmt(value), harness_report.sigfig(value))
-                self.assertEqual(harness_report._fmt(value), harness_report.sigfig(value, 6))
+                self.assertEqual(harness_report.sigfig(value), harness_report.sigfig(value, 6))
 
     def test_report_sigfig_matches_the_former_campaign_copy(self):
         # The literal strings the old `campaign.sigfig` tests pinned.
