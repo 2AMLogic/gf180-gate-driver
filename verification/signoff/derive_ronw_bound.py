@@ -21,7 +21,6 @@ verdict can be read with `klt yield OUT.json`.
 """
 import argparse
 import glob
-import importlib.util
 import json
 import os
 import statistics
@@ -39,27 +38,10 @@ WINDOW_LO, WINDOW_HI = 1.8855, 4.5719  # ratified 2.1 window, ohm*mm
 MATERIALITY = 0.05  # fraction of window width; the sim record's own threshold
 TARGET_YIELD = 0.98  # N = 200 zero-failure gives a CP low end of 0.9817
 
-
-def _load_mc_to_yield():
-    """Import `sim/mc_to_yield.py` by explicit path.
-
-    Decision record 0021 reproduces this script with `python3 -I`, which
-    ignores PYTHONPATH and does not put the script's directory on `sys.path`,
-    so the shared converter has to be located relative to this file.
-    """
-    if "mc_to_yield" in sys.modules:
-        return sys.modules["mc_to_yield"]
-    path = os.path.join(REPO, "sim", "mc_to_yield.py")
-    spec = importlib.util.spec_from_file_location("mc_to_yield", path)
-    if spec is None or spec.loader is None:  # pragma: no cover - layout error
-        raise RuntimeError(f"cannot import the shared converter at {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["mc_to_yield"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-mc = _load_mc_to_yield()
+# Located relative to this file: decision record 0021 reproduces this script
+# with `python3 -I`, which ignores PYTHONPATH.
+sys.path.insert(0, os.path.join(REPO, "sim"))
+import mc_to_yield as mc  # noqa: E402
 
 
 def allowed_excursion() -> float:
