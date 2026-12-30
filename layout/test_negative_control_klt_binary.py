@@ -34,7 +34,6 @@ runs on the PDK-free CI runner and writes nothing into the tree.
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import os
 import sys
 import tempfile
@@ -47,22 +46,12 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
 
 import klt_env  # noqa: E402  (path set above)
 import klt_report  # noqa: E402  (path set above)
+from entry_point_sandbox import load  # noqa: E402  (path set above)
 
 #: Deliberately neither a bare ``klt`` nor anything on ``PATH``: if a control
 #: ever goes back to hardcoding the literal, the captured argv[0] is ``"klt"``
 #: and the assertion below names exactly that regression.
 PINNED_KLT = "/nonexistent/pinned-klt-0.0.0/bin/klt"
-
-
-def _load(relpath: str):
-    """Import a ``layout/`` entry point by path (they are scripts, not modules)."""
-    path = REPO_ROOT / relpath
-    spec = importlib.util.spec_from_file_location(path.stem, path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[path.stem] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 class ResolvedKltBinaryTest(unittest.TestCase):
@@ -90,7 +79,7 @@ class ResolvedKltBinaryTest(unittest.TestCase):
         return rc, seen[0]
 
     def test_deck_negative_control_draws_with_the_resolved_binary(self):
-        module = _load("layout/drc/deck_negative_control.py")
+        module = load("layout/drc/deck_negative_control.py")
         rc, argv = self._run_capturing_draw(
             module,
             {
@@ -108,7 +97,7 @@ class ResolvedKltBinaryTest(unittest.TestCase):
         self.assertEqual(rc, 1, "a failed draw must exit 1, not raise")
 
     def test_ground_rail_negative_control_draws_with_the_resolved_binary(self):
-        module = _load("layout/ground_rail_negative_control.py")
+        module = load("layout/ground_rail_negative_control.py")
         rc, argv = self._run_capturing_draw(
             module, {"BUILD_DIR": lambda tmp: os.path.join(tmp, "build")}
         )

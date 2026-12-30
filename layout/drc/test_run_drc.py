@@ -42,7 +42,6 @@ Usage::
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import json
 import subprocess
@@ -60,6 +59,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import klt_env  # noqa: E402  (path set above)
 import run_drc  # noqa: E402  (path set above)
 import signoff_store  # noqa: E402  (path set above)
+from entry_point_sandbox import load  # noqa: E402  (path set above)
 
 PINNED_KLT = "/nonexistent/pinned-klt-0.0.0/bin/klt"
 RID = "20260101-000000-abc1234"
@@ -101,17 +101,6 @@ def _flagged_payload(**overrides) -> dict:
     return payload
 
 
-def _load(relpath: str):
-    """Import a ``layout/`` entry point by path (they are scripts, not modules)."""
-    path = REPO_ROOT / relpath
-    spec = importlib.util.spec_from_file_location(path.stem, path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[path.stem] = module
-    spec.loader.exec_module(module)
-    return module
-
-
 def _maybe_raise(exc: object) -> None:
     if isinstance(exc, BaseException):
         raise exc
@@ -123,7 +112,7 @@ def _cli(argv, *, payload, control=None, tool_rc=None, store_fail=None,
     """Call an entry point's ``main()`` with ``argv`` after the script name.
 
     The entry point is ``run_drc.main()``, or ``control.main()`` for a
-    negative-control module loaded by :func:`_load` -- then ``control.BUILD_DIR``
+    negative-control module loaded by :func:`load` -- then ``control.BUILD_DIR``
     is redirected into a temp dir, so the draw's ``mkdir`` writes nothing into
     the tree. ``klt`` and the store are replaced by recording stubs:
     :func:`klt_report.run_klt` and :func:`klt_report.run_klt_report` execute
@@ -522,7 +511,7 @@ class DeckControlDrcLegTest(unittest.TestCase):
     """``deck_negative_control.py`` after a successful draw: the DRC leg."""
 
     def test_both_tool_legs_run_the_resolved_binary_and_the_report_is_stored(self):
-        module = _load("layout/drc/deck_negative_control.py")
+        module = load("layout/drc/deck_negative_control.py")
         r = _cli([], payload=_flagged_payload(), control=module)
 
         self.assertEqual(
@@ -555,7 +544,7 @@ class DeckControlDrcLegTest(unittest.TestCase):
         self.assertEqual(r.out.splitlines()[-1] + "\n", OK_LINE)
 
     def test_grades_the_returned_record_with_no_cli_output_to_parse(self):
-        module = _load("layout/drc/deck_negative_control.py")
+        module = load("layout/drc/deck_negative_control.py")
         stage = (run_drc.REPO_ROOT / signoff_store.STAGE_ROOT
                  / "layout-drc-deck-negative-control")
         record = run_drc.DrcRecord(
@@ -587,7 +576,7 @@ class DeckControlDrcLegTest(unittest.TestCase):
                 self.assertEqual(r.out, runner_output + OK_LINE)
 
     def test_unflagged_report_fails_the_exact_rule_check(self):
-        module = _load("layout/drc/deck_negative_control.py")
+        module = load("layout/drc/deck_negative_control.py")
         for payload, failure in (
             (_flagged_payload(status="clean", rule_counts={}, violation_count=0),
              "FAIL: expected status 'violations', got 'clean'\n"
@@ -610,14 +599,14 @@ class DeckControlDrcLegTest(unittest.TestCase):
                 self.assertNotIn("ok:", r.out)
 
     def test_tool_failure_cannot_pass(self):
-        module = _load("layout/drc/deck_negative_control.py")
+        module = load("layout/drc/deck_negative_control.py")
         r = _cli([], payload=_flagged_payload(), control=module, tool_rc=1)
         self.assertEqual(r.rc, 1)
         self.assertEqual(r.calls["store"], [], "a failed klt drc run must store nothing")
         self.assertNotIn("ok:", r.out)
 
     def test_storage_failure_cannot_pass(self):
-        module = _load("layout/drc/deck_negative_control.py")
+        module = load("layout/drc/deck_negative_control.py")
         r = _cli([], payload=_flagged_payload(), control=module,
                  store_fail=SystemExit(signoff_store.EXIT_NOT_STORED))
         self.assertEqual(
@@ -628,7 +617,7 @@ class DeckControlDrcLegTest(unittest.TestCase):
         self.assertNotIn("ok:", r.out)
 
     def test_preflight_failure_cannot_pass(self):
-        module = _load("layout/drc/deck_negative_control.py")
+        module = load("layout/drc/deck_negative_control.py")
         r = _cli([], payload=_flagged_payload(), control=module,
                  preflight_fail=SystemExit(signoff_store.EXIT_NOT_STORED))
         self.assertEqual(r.rc, 1)
