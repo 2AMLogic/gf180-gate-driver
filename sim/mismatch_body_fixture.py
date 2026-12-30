@@ -11,14 +11,13 @@ Four runners are covered. The three transient ones (``indrv``, ``inb``,
 builder and ``render_ronw`` (issue #442, which replaced that runner's private
 copy of ``campaign.control_table_rows`` with the shared helper -- a change
 whose whole point is that it must not move a single byte of generated
-markdown). The scenario behind the outcomes and the patched render are the
-same for both families, so each is written once below, over the per-family
-differences.
+markdown). The scenario behind the outcomes and the reference-patched render
+are the same for both families, so each is written once below, over the
+per-family differences.
 """
 
 from __future__ import annotations
 
-import contextlib
 import datetime as _dt
 import functools
 import importlib.util
@@ -156,26 +155,25 @@ def build_outcomes(module, scenario: str, points=None):
 
 
 # --------------------------------------------------------------------------
-# Patched renders. Every runner resolves the committed reference record's log
-# for a point through `script_helpers.reference_log_path`, directly or via
-# `reference_measurements`, and reads `None` there as "no reference for this
-# point". The scoped patch below answers at that one seam, so each runner's
-# own reference reader and the shared subtraction -- the real code -- run on
-# the absent (issue #442), the partly-compared (#447) and the zero-residual
-# (#670) inputs, without deleting or editing committed evidence to do it.
+# Reference-patched renders. Every runner resolves the committed reference
+# record's log for a point through `script_helpers.reference_log_path`,
+# directly or via `reference_measurements`, and reads `None` there as "no
+# reference for this point". The scoped patch below answers at that one seam,
+# so each runner's own reference reader and the shared subtraction -- the real
+# code -- run on the absent (issue #442), the partly-compared (#447) and the
+# zero-residual (#670) inputs, without deleting or editing committed evidence
+# to do it.
 # --------------------------------------------------------------------------
 
 
-def _render_patched(build_body, *, compared=None, logs=None, pin_reltol=False):
-    """`build_body()` under scoped patches, undone on exit.
+def _render_patched(build_body, *, compared=None, logs=None):
+    """`build_body()` with the reference-log lookup patched, undone on exit.
 
     `compared` and `logs` stand in for the shared reference-log lookup: it
     returns `None` -- no reference log for this point -- outside the
     `compared` corner ids, the stand-in log `logs[corner_id]` where one is
     given, and otherwise delegates to the real lookup and its committed
-    record. `pin_reltol` pins `harness_runner.effective_reltol`, which the
-    transient runners' record body reads through the option-less `TB`
-    stand-in.
+    record.
     """
     lookup = script_helpers.reference_log_path
 
@@ -186,31 +184,24 @@ def _render_patched(build_body, *, compared=None, logs=None, pin_reltol=False):
             return logs[corner_id]
         return lookup(source_experiment, reference_record, corner_id)
 
-    with contextlib.ExitStack() as patches:
-        patches.enter_context(
-            mock.patch.object(script_helpers, "reference_log_path", reference_log_path)
-        )
-        if pin_reltol:
-            patches.enter_context(
-                mock.patch.object(harness_runner, "effective_reltol", lambda tb: _RELTOL)
-            )
+    with mock.patch.object(script_helpers, "reference_log_path", reference_log_path):
         return build_body()
 
 
 def _transient_body(module, outcomes, smoke):
-    body, verdict = module.build_record_body(
-        _RECORD, STAMP, PDK, NGSPICE, TB, outcomes, _N_SAMPLES, _WALL,
-        SimpleNamespace(smoke=smoke),
-    )
+    # The record body reads `effective_reltol` through the option-less `TB`
+    # stand-in, so pin it for the duration of the render.
+    with mock.patch.object(harness_runner, "effective_reltol", lambda tb: _RELTOL):
+        body, verdict = module.build_record_body(
+            _RECORD, STAMP, PDK, NGSPICE, TB, outcomes, _N_SAMPLES, _WALL,
+            SimpleNamespace(smoke=smoke),
+        )
     return f"verdict={verdict}\n{body}"
 
 
 def render(key: str, scenario: str, smoke: bool) -> str:
     module = load_runner(key)
-    return _render_patched(
-        lambda: _transient_body(module, build_outcomes(module, scenario), smoke),
-        pin_reltol=True,
-    )
+    return _transient_body(module, build_outcomes(module, scenario), smoke)
 
 
 def render_without_reference(key: str, smoke: bool = False) -> str:
@@ -218,7 +209,7 @@ def render_without_reference(key: str, smoke: bool = False) -> str:
     module = load_runner(key)
     return _render_patched(
         lambda: _transient_body(module, build_outcomes(module, "clean"), smoke),
-        compared=frozenset(), pin_reltol=True,
+        compared=frozenset(),
     )
 
 
@@ -236,7 +227,7 @@ def render_with_partial_reference(
     points = None if corners is None else points_by_corner_id(module, corners)
     return _render_patched(
         lambda: _transient_body(module, build_outcomes(module, "clean", points), smoke),
-        compared=compared, pin_reltol=True,
+        compared=compared,
     )
 
 
@@ -261,16 +252,13 @@ def render_with_zero_residual(key: str) -> str:
             )
             logs[outcome.corner_id] = log
         return _render_patched(
-            lambda: _transient_body(module, outcomes, False), logs=logs, pin_reltol=True,
+            lambda: _transient_body(module, outcomes, False), logs=logs,
         )
 
 
 def render_outcomes(key: str, outcomes, smoke: bool = False) -> str:
     """Render over `outcomes` the caller built with `build_outcomes` and edited."""
-    module = load_runner(key)
-    return _render_patched(
-        lambda: _transient_body(module, outcomes, smoke), pin_reltol=True,
-    )
+    return _transient_body(load_runner(key), outcomes, smoke)
 
 
 # --------------------------------------------------------------------------
