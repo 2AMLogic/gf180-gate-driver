@@ -1167,7 +1167,6 @@ class StartupBrownoutReRampOnsetHasOneDefinition(StartupBrownoutSandbox):
     it, and one left after a shorter hold could miss the recovery crossing.
     """
 
-    BODY = "body-startup-brownout.spice"
     COMMITTED = "BROWNOUT_RERAMP_ONSET_US = 110\n"
     PATCHED = "BROWNOUT_RERAMP_ONSET_US = 112\n"
 
@@ -1184,26 +1183,41 @@ class StartupBrownoutReRampOnsetHasOneDefinition(StartupBrownoutSandbox):
             self.assertEqual(source.count(self.COMMITTED), 1)
             script.write_text(source.replace(self.COMMITTED, self.PATCHED))
 
-        request, before = self._regenerate_brownout(delay_reramp)
+        self._regenerate_brownout(delay_reramp)
         (tmp,) = staged
-        self.assertEqual(
-            request,
-            {
-                **before,
-                "measurements": [
-                    {**row, "spice": row["spice"].replace("TD=110u", "TD=112u")}
-                    for row in before["measurements"]
-                ],
-            },
-        )
-        self.assertNotEqual(request, before)
-        self.assertEqual(
-            _deck_cards(tmp / self.DIRECTORY / self.BODY),
-            [
-                card.replace("110u 1.5 130u 6", "112u 1.5 132u 6")
-                for card in _deck_cards(STARTUP_KLT / self.BODY)
-            ],
-        )
+        # All four brown-out pairs: the committed one and its three twins.
+        for name in (self.BROWNOUT, *_twins(self.BROWNOUT)):
+            with self.subTest(request=name):
+                before = json.loads((STARTUP_KLT / name).read_text())
+                request = json.loads((tmp / self.DIRECTORY / name).read_text())
+                self.assertEqual(
+                    request,
+                    {
+                        **before,
+                        "measurements": [
+                            {
+                                **row,
+                                "spice": row["spice"].replace("TD=110u", "TD=112u"),
+                            }
+                            for row in before["measurements"]
+                        ],
+                    },
+                )
+                self.assertNotEqual(request, before)
+                body = before["netlist"]
+                self.assertEqual(
+                    _deck_cards(tmp / self.DIRECTORY / body),
+                    [
+                        card.replace("110u 1.5 130u 6", "112u 1.5 132u 6")
+                        for card in _deck_cards(STARTUP_KLT / body)
+                    ],
+                )
+                (supply,) = [
+                    card
+                    for card in _deck_cards(tmp / self.DIRECTORY / body)
+                    if card.startswith("vsup ")
+                ]
+                self.assertIn("112u 1.5 132u 6", supply)
 
 
 class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
