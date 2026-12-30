@@ -11,8 +11,40 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #1503**: Use the reported tolerance source when composing ngspice decks
+- **PR #1486**: refactor(sim): compute mismatch reference deltas in the shared control table
+- **PR #1484**: refactor(sim): share ordered dispatch for device mismatch draws
+- **Issue #1479** (closed): Reuse the harness executor for R_on·W mismatch draws
+- **Issue #1475** (closed): Use the reported tolerance source when composing ngspice decks
+- **Issue #1472** (closed): Calculate mismatch reference deltas in the shared control table
+
 ### 2026-12-29
 
+- **PR #1505**: refactor: inline the single Git command in layout short_sha
+- **PR #1501**: Remove the unused staged evidence exclusion filter
+- **PR #1499**: refactor: derive the Challenge #5 crossing check from the generated grid
+- **PR #1494**: refactor: share expression and SPICE measurement row construction
+- **PR #1493**: test: drop the second output-list comparison in the 3 V hold rename test
+- **PR #1492**: Simplify December extracted-value lookup in rail-history tables
+- **PR #1491**: refactor(sim): define the output-stage taper nodes once
+- **PR #1489**: Limit the item 7 projection to the two hot stretch rows
+- **PR #1485**: Remove unused harness overrides for the PDK variant and klt executable
+- **PR #1483**: refactor: format UVLO startup transient arguments once in tran
+- **PR #1473**: refactor: share one evidence ID formatter across layout and sim
+- **PR #1470**: docs: Guide document maintenance update
+- **Issue #1490** (closed): Collect staged evidence without the unused exclusion filter
+- **Issue #1488** (closed): Drop the second output-list comparison in the 3 V hold rename test
+- **Issue #1487** (closed): Define the output-stage taper nodes once for request generation and yield conversion
+- **Issue #1482** (closed): Drop the never-passed find_pdk variant and preflight klt parameters
+- **Issue #1481** (closed): Derive the Challenge #5 crossing check from the generated grid
+- **Issue #1480** (closed): Inline the single Git command in layout short_sha
+- **Issue #1478** (closed): Limit the item 7 projection to the two hot stretch rows
+- **Issue #1476** (closed): Use the shared request scaffold for expression and SPICE measurement rows
+- **Issue #1474** (closed): Keep only the December extracted values used by the rail-history tables
+- **Issue #1471** (closed): Format UVLO startup transient arguments once in tran
+- **Issue #1469** (closed): Share one evidence ID formatter across layout and simulation
 - **PR #1468**: refactor(sim): read the UVLO device budget once per mirror-length sweep
 - **PR #1466**: chore(loom): resync installed Loom to v0.20.203
 - **PR #1465**: refactor(sim): share the corner-id formatter with Challenge #5 timing tables
