@@ -100,11 +100,12 @@ class Pdk:
         """open_pdks commit recorded by volare, or 'unknown'."""
         sources = self.path / "SOURCES"
         if sources.is_file():
-            for line in sources.read_text().splitlines():
+            text = sources.read_text()
+            for line in text.splitlines():
                 parts = line.split()
                 if len(parts) >= 2 and parts[0] == "open_pdks":
                     return parts[1]
-            text = sources.read_text().strip()
+            text = text.strip()
             if text:
                 return text.splitlines()[0].strip()
         return "unknown"

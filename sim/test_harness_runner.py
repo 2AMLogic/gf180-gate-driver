@@ -82,6 +82,7 @@ import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SIM_DIR.parent
@@ -655,6 +656,25 @@ class DeviceScalarsFromCommittedLogsTests(unittest.TestCase):
         text = (_DEVICE_CORNERS / "typical_27c_nosupply.log").read_text()
         self.assertEqual(harness_runner.parse_scalars(text), _DEVICE_SCALARS)
         self.assertEqual(harness_runner.parse_measurements(text), {})
+
+
+class PdkVersionTests(unittest.TestCase):
+    """``Pdk.version`` reads ``SOURCES`` once per lookup (issue #1537)."""
+
+    def test_precedence_and_one_read_per_lookup(self):
+        cases = (
+            ("open_pdks abc123\nopen_pdks later\n", "abc123"),
+            ("magic 1\n\nopen_pdks abc123\n", "abc123"),
+            ("\n  open_pdks  \r\nmagic 1\r\n", "open_pdks"),
+            ("\n  magic 1  \nnetgen 2\n", "magic 1"),
+            (" \n\n", "unknown"),
+        )
+        for text, expected in cases:
+            with self.subTest(text=text), mock.patch.object(
+                Path, "is_file", return_value=True
+            ), mock.patch.object(Path, "read_text", return_value=text) as read:
+                self.assertEqual(_PDK.version, expected)
+                read.assert_called_once_with()
 
 
 if __name__ == "__main__":
