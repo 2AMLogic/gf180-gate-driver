@@ -52,13 +52,6 @@ def load(case, reports, requests, prefix):
     return request, report
 
 
-def excursion(rows, spec):
-    """(start s, stop s, duration s, open-ended) of the peak's excursion."""
-    start, stop, duration = peak_interval(rows, spec)
-    open_ended = start is not None and (stop >= spec["to"] or start <= spec["from"])
-    return start, stop, duration, open_ended
-
-
 def sequence_summary(request, report):
     spec = crossing_spec(request)
     points = []
@@ -69,7 +62,8 @@ def sequence_summary(request, report):
         statuses[corner["status"]] = statuses.get(corner["status"], 0) + 1
         missing += [f"{corner['corner_id']}:{m['name']}" for m in request["measurements"]
                     if rows.get(m["name"], {}).get("value") is None]
-        start, _, duration, open_ended = excursion(rows, spec)
+        start, stop, duration = peak_interval(rows, spec)
+        open_ended = start is not None and (stop >= spec["to"] or start <= spec["from"])
         point = (corner, rows, duration, open_ended)
         points.append(point)
         open_ends += open_ended
