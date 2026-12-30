@@ -194,7 +194,7 @@ def grid_table(flat, points, zero, stretch, drive):
         print("| " + " | ".join(cells) + " |")
 
 
-def leg_table(flat, legs, points, drive):
+def leg_table(flat, schematic, extracted, points, drive):
     """One row per point and approach: state columns, or drive and timing columns."""
     head = ["Point", "Approach"]
     if drive:
@@ -206,17 +206,17 @@ def leg_table(flat, legs, points, drive):
     print("|---|" + "---|" * (len(head) - 1))
     for corner_id in points:
         point, rail = label(corner_id)
-        for stem in ("from-zero", "from-stretch"):
-            row = legs[f"extracted-{stem}"].get(corner_id)
+        for stem, approach in APPROACH.items():
+            row = extracted[stem].get(corner_id)
             if row is None:
                 continue
-            cells = [f"{point}, {rail} V", APPROACH[stem]]
+            cells = [f"{point}, {rail} V", approach]
             was = flat.get(corner_id, {})
             if drive:
                 cells += drive_cells(was) + drive_cells(row)
             else:
                 cells += state_cells(was, OUT_ONLY) + state_cells(row)
-                cells += state_cells(legs["schematic-" + stem].get(corner_id, {}), STATE_AT_IN_HIGH)
+                cells += state_cells(schematic[stem].get(corner_id, {}), STATE_AT_IN_HIGH)
             print("| " + " | ".join(cells) + " |")
 
 
@@ -229,11 +229,11 @@ def rate_table(main, slow, points):
     print("|---|" + "---|" * (len(head) - 1))
     for corner_id in points:
         point, rail = label(corner_id)
-        for stem in ("from-zero", "from-stretch"):
+        for stem, approach in APPROACH.items():
             row, rate = main[stem].get(corner_id), slow[stem].get(corner_id)
             if row is None or rate is None:
                 continue
-            cells = [f"{point}, {rail} V", APPROACH[stem]]
+            cells = [f"{point}, {rail} V", approach]
             for r in (row, rate):
                 cells += state_cells(r)
                 cells.append(currents(r))
@@ -248,7 +248,9 @@ def main():
     flat = flat_schematic()
     december = flat_december()
     grid = expected("from-zero")
-    zero, stretch = load("from-zero", envelopes), load("from-stretch", envelopes)
+    schematic = {stem: load(stem, envelopes) for stem in APPROACH}
+    zero, stretch = schematic["from-zero"], schematic["from-stretch"]
+    grid_coverage = [(approach, schematic[stem], grid) for stem, approach in APPROACH.items()]
     compared = [c for c in grid if measured(zero, c) and measured(stretch, c)]
     disagree = [c for c in compared if locked(zero[c]) != locked(stretch[c])]
 
@@ -258,55 +260,54 @@ def main():
         f"the {len(compared)} points with both approaches (**incomplete**: the grid has {len(grid)})")
     print(f"Points whose state depends on the approach: **{len(disagree)}** of {of}"
           + (": " + "; ".join(point_name(c) for c in disagree) if disagree else "") + ".\n")
-    coverage([("from 0 V", zero, grid), ("from 6.0 V", stretch, grid)])
+    coverage(grid_coverage)
     grid_table(flat, grid, zero, stretch, drive=False)
     print("\n## Schematic grid: drive and timing\n")
     print("Peak load current and crossings over the graded 700 ns window; the flat-rail columns are the item-5 envelopes the sign-off manifest cites.\n")
-    coverage([("from 0 V", zero, grid), ("from 6.0 V", stretch, grid)])
+    coverage(grid_coverage)
     grid_table(flat, grid, zero, stretch, drive=True)
 
-    legs = {
-        "schematic-from-zero": zero,
-        "schematic-from-stretch": stretch,
-    }
+    extracted = {}
     points = []
     wanted = []
-    for stem in ("from-zero", "from-stretch"):
-        leg = legs.setdefault(f"extracted-{stem}", {})
+    for stem, approach in APPROACH.items():
+        leg = {}
         ids = []
         for name, *_ in POINTS:
             request = f"extracted-{stem}-{name}"
             leg.update(load(request, envelopes))
             ids += expected(request)
-        wanted.append((f"extracted, {APPROACH[stem]}", leg, ids))
+        extracted[stem] = leg
+        wanted.append((f"extracted, {approach}", leg, ids))
         points += [c for c in ids if c not in points]
     print("\n## Extracted leg: state\n")
     print("December extraction, the same approach as the grid, with the schematic grid's row beside it.\n")
     coverage(wanted)
-    leg_table(december, legs, points, drive=False)
+    leg_table(december, schematic, extracted, points, drive=False)
     print("\n## Extracted leg: drive and timing\n")
     coverage(wanted)
-    leg_table(december, legs, points, drive=True)
+    leg_table(december, schematic, extracted, points, drive=True)
 
     print("\n## Rate controls\n")
-    main_rows = {"from-zero": zero, "from-stretch": stretch}
-    slow = {stem: load(f"slow-{stem}", envelopes) for stem in main_rows}
+    slow = {stem: load(f"slow-{stem}", envelopes) for stem in APPROACH}
     slow_ids = expected("slow-from-zero")
     rate_points = [c for c in grid if c in slow_ids]
     print("Schematic, 100 µs ramp against the grid's 2 µs:\n")
-    coverage([(f"{ramp}, {APPROACH[stem]}", rows[stem], rate_points)
-              for stem in main_rows for ramp, rows in (("2 µs", main_rows), ("100 µs", slow))])
-    rate_table(main_rows, slow, rate_points)
+    coverage([(f"{ramp}, {approach}", rows[stem], rate_points)
+              for stem, approach in APPROACH.items()
+              for ramp, rows in (("2 µs", schematic), ("100 µs", slow))])
+    rate_table(schematic, slow, rate_points)
     print("\nExtracted, 10 µs ramp from 0 V against the 2 µs:\n")
+    extracted_zero = extracted["from-zero"]
     for name, *_ in POINTS:
         if name not in BETWEEN_TRIPS:
             continue
         request = f"extracted-slow-from-zero-{name}"
         rows = load(request, envelopes)
         ids = expected(request)
-        coverage([("2 µs, from 0 V", legs["extracted-from-zero"], ids), ("10 µs, from 0 V", rows, ids)])
+        coverage([("2 µs, from 0 V", extracted_zero, ids), ("10 µs, from 0 V", rows, ids)])
         for corner_id in ids:
-            was, row = legs["extracted-from-zero"].get(corner_id), rows.get(corner_id)
+            was, row = extracted_zero.get(corner_id), rows.get(corner_id)
             if was is None or row is None:
                 continue
             state = ", ".join(f"{label} {volts(was.get(key))} → {volts(row.get(key))} V"
