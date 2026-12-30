@@ -67,7 +67,16 @@ DEFAULT_SUPPLY_TOLERANCE: float = 0.10  # +/-10 %
 NO_SUPPLY = "nosupply"
 
 
-def _bundle(mos: str, bjt: str, diode: str, res: str, moscap: str, mimcap: str) -> tuple[str, ...]:
+def _bundle(
+    mos: str = "typical",
+    *,
+    bjt: str = "bjt_typical",
+    diode: str = "diode_typical",
+    res: str = "res_typical",
+    moscap: str = "moscap_typical",
+    mimcap: str = "mimcap_typical",
+) -> tuple[str, ...]:
+    """Ordered sections for one corner; any family not named is typical."""
     return (mos, res, bjt, diode, moscap, mimcap)
 
 
@@ -97,40 +106,18 @@ def _all(skew: str, description: str) -> Corner:
     )
 
 
-_TYPICAL = _bundle(
-    mos="typical",
-    bjt="bjt_typical",
-    diode="diode_typical",
-    res="res_typical",
-    moscap="moscap_typical",
-    mimcap="mimcap_typical",
-)
-
-
-def _mos_only(name: str, mos_section: str, description: str) -> Corner:
-    """MOS skewed, passives at typical."""
-    sections = (mos_section,) + _TYPICAL[1:]
-    return Corner(name=name, sections=sections, description=description)
-
-
-def _passive_only(name: str, family_index: int, section: str, description: str) -> Corner:
-    sections = list(_TYPICAL)
-    sections[family_index] = section
-    return Corner(name=name, sections=tuple(sections), description=description)
-
-
 CORNERS: dict[str, Corner] = {
-    "tt": Corner("tt", _TYPICAL, "all device families typical"),
+    "tt": Corner("tt", _bundle(), "all device families typical"),
     "ff": _all("ff", "all device families fast (incl. thick-oxide 06v0, see module docstring)"),
     "ss": _all("ss", "all device families slow (incl. thick-oxide 06v0, see module docstring)"),
-    "fs": _mos_only("fs", "fs", "fast NMOS / slow PMOS, passives typical"),
-    "sf": _mos_only("sf", "sf", "slow NMOS / fast PMOS, passives typical"),
+    "fs": Corner("fs", _bundle(mos="fs"), "fast NMOS / slow PMOS, passives typical"),
+    "sf": Corner("sf", _bundle(mos="sf"), "slow NMOS / fast PMOS, passives typical"),
     # Passive-dominated corners: the level-shifter's clamp and the output
     # stage's drive strength ride on resistor sheet rho as well as MOS skew.
-    "res_ff": _passive_only("res_ff", 1, "res_ff", "resistors fast (low rho), rest typical"),
-    "res_ss": _passive_only("res_ss", 1, "res_ss", "resistors slow (high rho), rest typical"),
-    "bjt_ff": _passive_only("bjt_ff", 2, "bjt_ff", "BJTs fast, rest typical"),
-    "bjt_ss": _passive_only("bjt_ss", 2, "bjt_ss", "BJTs slow, rest typical"),
+    "res_ff": Corner("res_ff", _bundle(res="res_ff"), "resistors fast (low rho), rest typical"),
+    "res_ss": Corner("res_ss", _bundle(res="res_ss"), "resistors slow (high rho), rest typical"),
+    "bjt_ff": Corner("bjt_ff", _bundle(bjt="bjt_ff"), "BJTs fast, rest typical"),
+    "bjt_ss": Corner("bjt_ss", _bundle(bjt="bjt_ss"), "BJTs slow, rest typical"),
 }
 
 CORNER_SETS: dict[str, tuple[str, ...]] = {
