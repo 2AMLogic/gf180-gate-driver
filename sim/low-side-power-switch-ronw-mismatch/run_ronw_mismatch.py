@@ -518,13 +518,15 @@ def build_record_body(
         value = o.baseline_value(primary_name)
         if value is not None:
             by_corner.setdefault(o.point.corner.name, {})[o.point.temp_c] = value
-    same_corner_gaps = [
-        abs(temps[TEMPS[i + 1]] - temps[TEMPS[i]])
-        for temps in by_corner.values()
-        for i in range(len(TEMPS) - 1)
-        if TEMPS[i] in temps and TEMPS[i + 1] in temps
-    ]
-    min_same_corner_step = min(same_corner_gaps) if same_corner_gaps else None
+    min_same_corner_step = min(
+        (
+            abs(temps[high] - temps[low])
+            for temps in by_corner.values()
+            for low, high in zip(TEMPS, TEMPS[1:])
+            if low in temps and high in temps
+        ),
+        default=None,
+    )
 
     # --- non-converged draws ---
     lines.extend(
