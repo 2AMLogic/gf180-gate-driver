@@ -254,6 +254,20 @@ INVENTORY_SUFFIX = ".inventory.md"
 _LISTED_HASH = re.compile(r"`([\w./-]+)`[\s(|]*(?:sha256\s+)?`(sha256:[0-9a-f]{64})`")
 
 
+def _resolve_within_repo(name: object, base: Path, repo_root: Path, field: str) -> tuple[Path | None, str | None]:
+    """Resolve a declared relative path from ``base``, confined to the repository.
+
+    Returns ``(path, None)``, or ``(None, error)`` naming ``field``. Existence
+    is the caller's check.
+    """
+    if not isinstance(name, str) or not name or Path(name).is_absolute():
+        return None, f"{field} names no usable relative path: {name!r}"
+    path = (base / name).resolve()
+    if not path.is_relative_to(repo_root.resolve()):
+        return None, f"{field} resolves outside the repository: {path}"
+    return path, None
+
+
 def resolve_declared_input(envelope: dict, envelope_path: Path, repo_root: Path) -> tuple[Path | None, str | None]:
     """Resolve an explicit ``provenance.input.path`` binding.
 
@@ -278,14 +292,7 @@ def resolve_declared_input(envelope: dict, envelope_path: Path, repo_root: Path)
         base = repo_root
     else:
         return None, f"provenance.input.path must be a string or a {{path, scope}} object, got {type(declared).__name__}"
-    if not isinstance(name, str) or not name or Path(name).is_absolute():
-        return None, f"provenance.input.path names no usable relative path: {name!r}"
-    artifact = (base / name).resolve()
-    try:
-        artifact.relative_to(repo_root.resolve())
-    except ValueError:
-        return None, f"provenance.input.path resolves outside the repository: {artifact}"
-    return artifact, None
+    return _resolve_within_repo(name, base, repo_root, "provenance.input.path")
 
 
 def records_reference_error(envelope: dict, repo_root: Path) -> str | None:
@@ -303,14 +310,9 @@ def records_reference_error(envelope: dict, repo_root: Path) -> str | None:
         return "record-format envelope declares no provenance.input.records {path, scope} object"
     if declared.get("scope") != "repo":
         return f"provenance.input.records must carry scope 'repo', got {declared.get('scope')!r}"
-    name = declared.get("path")
-    if not isinstance(name, str) or not name or Path(name).is_absolute():
-        return f"provenance.input.records names no usable relative path: {name!r}"
-    records = (repo_root / name).resolve()
-    try:
-        records.relative_to(repo_root.resolve())
-    except ValueError:
-        return f"provenance.input.records resolves outside the repository: {records}"
+    records, error = _resolve_within_repo(declared.get("path"), repo_root, repo_root, "provenance.input.records")
+    if error:
+        return error
     if not records.is_file():
         return f"records file does not exist: {records}"
     return None
