@@ -103,8 +103,11 @@ def last_window_idrv(windows):
     return f"hold.{window_name('idrv', windows[-1][0], 'a')}"
 
 
-def hold_body(out):
-    """The schematic deck with the hold stimulus, its includes re-pointed at ``out``."""
+def hold_body(out, *, dut=HERE / DUT_INCLUDE):
+    """The schematic deck with the hold stimulus, its includes re-pointed at ``out``.
+
+    ``dut`` is the DUT the body includes, the schematic one unless given.
+    """
     deck = (HERE / "body.spice").read_text()
     switch_at, dut_at = source_includes(deck)
     lines = deck.split("\n")
@@ -119,8 +122,8 @@ def hold_body(out):
                 f"{card!r} exactly once, found {found}"
             )
         lines[lines.index(card)] = replacement
-    for at, path in ((switch_at, SWITCH_INCLUDE), (dut_at, DUT_INCLUDE)):
-        lines[at] = f'.include "{os.path.relpath(HERE / path, out)}"'
+    for at, path in ((switch_at, HERE / SWITCH_INCLUDE), (dut_at, dut)):
+        lines[at] = f'.include "{os.path.relpath(path, out)}"'
     return "\n".join((NOTE, *lines))
 
 

@@ -123,23 +123,37 @@ class OverrideStudyGenerator(unittest.TestCase):
         self.assertEqual(Counter(body), Counter(committed) - removed + added)
 
     def test_each_body_includes_its_arm_dut_and_the_switch_deck(self) -> None:
-        for path in sorted(self.out.glob("body-*.spice")):
+        self.assert_bodies_include_their_sources(self.out, self.root)
+
+    def test_an_output_directory_beside_the_dut_still_includes_each_arm_dut(self) -> None:
+        # There the relative DUT path is "../gate_driver_core.spice" (issue #1581).
+        adjacent = self.root / "adjacent"
+        mirror(adjacent)
+        out = adjacent / DUT.parent / "study"
+        run = run_output_generator(adjacent / "sim", SCRIPT, out)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assert_bodies_include_their_sources(out, adjacent)
+
+    def assert_bodies_include_their_sources(self, out: pathlib.Path, root: pathlib.Path) -> None:
+        bodies = sorted(out.glob("body-*.spice"))
+        self.assertEqual(len(bodies), 9)
+        for path in bodies:
             if path.stem == "body-mpd-bleed":
                 continue  # one card and no DUT include: tested below
             arm = path.stem.rsplit("-", 1)[1]
             included = [
-                (self.out / target.strip('"')).resolve()
+                (out / target.strip('"')).resolve()
                 for target in map(include_target, cards(path.read_text()))
                 if target is not None
             ]
             with self.subTest(body=path.name):
-                self.assertEqual(included[0], (self.root / "sim" / CORE_KLT / "design.ngspice").resolve())
+                self.assertEqual(included[0], (root / "sim" / CORE_KLT / "design.ngspice").resolve())
                 self.assertEqual(
                     included[1],
                     (
-                        self.root / "sim" / STUDY / "dut-gated.spice"
+                        root / "sim" / STUDY / "dut-gated.spice"
                         if arm == "gated"
-                        else self.root / DUT
+                        else root / DUT
                     ).resolve(),
                 )
 

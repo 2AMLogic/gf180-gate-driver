@@ -72,7 +72,7 @@ from harness.klt_request import (  # noqa: E402
     steps_envelope,
     write_request,
 )
-from harness.schematic_deck import include_target, source_includes  # noqa: E402
+from harness.schematic_deck import source_includes  # noqa: E402
 from harness.uvlo_limits import FALLING_TYP, RESPONSE_MAX_S  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 
@@ -257,18 +257,6 @@ def _include(path, out):
     return f'.include "{os.path.relpath(path, out)}"'
 
 
-def _dut_line(lines):
-    """The one active include of the committed DUT fragment, as ``lines`` index."""
-    found = [
-        i
-        for i, line in enumerate(lines)
-        if (include_target(line) or "").strip('"').endswith("design/netlist/gate_driver_core.spice")
-    ]
-    if len(found) != 1:
-        raise ValueError(f"Cannot identify the DUT include in the hold body: found {len(found)}")
-    return found[0]
-
-
 RAMP_BODY = """{note}
 * VDD_DRV ramps 0 -> {top} -> 0 V (the request's steps set the rate); the
 * logic rail is present from t=0 and IN is high from t=0, the worst case
@@ -356,10 +344,8 @@ def bodies(out, files):
         lines[dut_at] = _include(dut, out)
         names[arm]["drive"] = f"body-drive-{arm}.spice"
         files[names[arm]["drive"]] = "\n".join((NOTE, *lines))
-        hold = lockout_hold.hold_body(out).split("\n")
-        hold[_dut_line(hold)] = _include(dut, out)
         names[arm]["hold"] = f"body-hold-{arm}.spice"
-        files[names[arm]["hold"]] = "\n".join(hold)
+        files[names[arm]["hold"]] = lockout_hold.hold_body(out, dut=dut)
         for bench, template in (("ramp", RAMP_BODY), ("response", RESPONSE_BODY)):
             names[arm][bench] = f"body-{bench}-{arm}.spice"
             files[names[arm][bench]] = (
