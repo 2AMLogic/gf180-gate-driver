@@ -184,6 +184,21 @@ def hold_transient():
     }
 
 
+def lockout_hold_steps(op_rows=()):
+    """The corner's three solves in order: both operating points, then the hold.
+
+    ``op_rows`` are extra readings appended to each operating point, which
+    gets its own copy of every row.
+    """
+    steps = []
+    for name, hold in (("op_low", 0), ("op_high", 1)):
+        step = operating_point(name, hold)
+        step["measurements"] += [dict(row) for row in op_rows]
+        steps.append(step)
+    steps.append(hold_transient())
+    return steps
+
+
 def hold_current_comparisons():
     return [
         expr(
@@ -207,11 +222,7 @@ def request(process, temperature, logic, drive):
             "temperature_c": [temperature],
             "supply_v": {"vsup_logic": list(logic), "vsup_drv": list(drive)},
         },
-        [
-            operating_point("op_low", 0),
-            operating_point("op_high", 1),
-            hold_transient(),
-        ],
+        lockout_hold_steps(),
         hold_current_comparisons(),
     )
     # A corner takes about two minutes; the shared 3000 s allowance would put
