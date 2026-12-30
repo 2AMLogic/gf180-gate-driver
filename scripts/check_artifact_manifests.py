@@ -116,7 +116,6 @@ NAME_ROOTS = ("sim/", "layout/")
 def canonical_name(name) -> bool:
     return (isinstance(name, str) and name.startswith(NAME_ROOTS)
             and "\\" not in name and "\0" not in name
-            and posixpath.normpath(name) == name
             and not {"", ".", ".."} & set(name.split("/")))
 
 
