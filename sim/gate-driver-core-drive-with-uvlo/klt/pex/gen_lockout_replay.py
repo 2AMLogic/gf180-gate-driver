@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -25,6 +26,13 @@ REPORT = (
     / "pex-report-gate_driver_core-15fa5b645815-klt0.10.1.dev157-g08a0865f98be.json"
 )
 SCHEMATIC_SHA256 = "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
+OUT_PROBE = "uvlo_vout_at_in_high_v"
+# The whole OUT row, with a literal number (and optional SPICE suffix) after AT=.
+OUT_PROBE_SPICE = re.compile(
+    rf"\.meas\s+tran\s+{OUT_PROBE}\s+FIND\s+v\(OUT\)\s+"
+    r"(AT=(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?[a-z]*)\s*",
+    re.IGNORECASE,
+)
 
 
 def check_digest(path, expected, actual=None):
@@ -38,6 +46,18 @@ def read_checked(path, expected):
     data = path.read_bytes()
     check_digest(path, expected, hashlib.sha256(data).hexdigest())
     return data
+
+
+def out_sample_time(request, path):
+    """Return the ``AT=`` token of the request's one fixed-time OUT probe."""
+    rows = [row for row in request["measurements"] if row["name"] == OUT_PROBE]
+    match = len(rows) == 1 and OUT_PROBE_SPICE.fullmatch(rows[0].get("spice", ""))
+    if not match:
+        raise ValueError(
+            f"{path}: expected exactly one {OUT_PROBE} measurement "
+            "of the form 'FIND v(OUT) AT=<time>'"
+        )
+    return match.group(1)
 
 
 def generate(out):
@@ -57,6 +77,7 @@ def generate(out):
     check_digest(ROOT / "design/netlist/gate_driver_core.spice", SCHEMATIC_SHA256)
 
     base = json.loads(nominal_bytes)
+    at = out_sample_time(base, nominal)
     ss = next(
         process for process in base["corners"]["process"] if process["name"] == "ss"
     )
@@ -70,8 +91,8 @@ def generate(out):
             req["netlist_source"] = "extracted"
         req["measurements"] = [
             *base["measurements"],
-            measurement("uvlo_lockout_at_in_high", f"FIND v({gate}) AT=200n", "V"),
-            measurement("uvlo_vdrv_at_in_high_v", "FIND v(VDD_DRV) AT=200n", "V"),
+            measurement("uvlo_lockout_at_in_high", f"FIND v({gate}) {at}", "V"),
+            measurement("uvlo_vdrv_at_in_high_v", f"FIND v(VDD_DRV) {at}", "V"),
         ]
         for point, logic, drive in (("low", 2.97, 4.50), ("control", 3.30, 5.00)):
             req["corners"] = {
