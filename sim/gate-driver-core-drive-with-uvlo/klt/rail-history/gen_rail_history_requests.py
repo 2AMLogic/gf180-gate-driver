@@ -114,10 +114,13 @@ def swap(lines, old, new):
 
 def in_start_ns(hold_end_ns):
     """Return the shifted pulse start, allowing for the saved pre-IN sample."""
-    if IN_DELAY_NS < LOCKOUT_LEAD_NS:
+    # Equality is refused too: ngspice's first saved step can land just after
+    # TSTART, which leaves a probe at TSTART with nothing to measure.
+    if IN_DELAY_NS <= LOCKOUT_LEAD_NS:
         raise ValueError(
             f"An IN delay of {IN_DELAY_NS} ns puts the {LOCKOUT_LEAD_NS} ns "
-            "pre-IN lockout sample before the saved transient window"
+            "pre-IN lockout sample at or before the start of the saved "
+            "transient window"
         )
     return hold_end_ns + IN_DELAY_NS
 

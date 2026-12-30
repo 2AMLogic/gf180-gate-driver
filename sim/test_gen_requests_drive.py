@@ -1897,8 +1897,8 @@ class RailHistoryPulseTiming(unittest.TestCase):
         return sim
 
     def test_probe_precedes_shifted_pulse_by_ten_ns(self):
-        # At 10 ns the probe falls exactly at the start of the saved window.
-        for delay_ns in (32, 10):
+        # At 11 ns the probe is 1 ns inside the saved window.
+        for delay_ns in (32, 11):
             with self.subTest(delay_ns=delay_ns):
                 sim = self._stage_delay(delay_ns)
                 proc = _run_generator(sim, self.SCRIPT, "--extracted", "dut.spice")
@@ -1919,15 +1919,17 @@ class RailHistoryPulseTiming(unittest.TestCase):
                     )
                     self.assertEqual(probe.split()[-1], f"AT={pulse_start - 10}n", filename)
 
-    def test_probe_before_saved_window_refuses_before_writing(self):
-        sim = self._stage_delay(8)
-        for args in ((), ("--extracted", "dut.spice")):
-            with self.subTest(args=args):
-                proc = _run_generator(sim, self.SCRIPT, *args)
-                self.assertNotEqual(proc.returncode, 0)
-                self.assertIn("before the saved transient window", proc.stderr)
-                script = sim / self.SCRIPT
-                self.assertEqual(list(script.parent.iterdir()), [script])
+    def test_probe_not_inside_saved_window_refuses_before_writing(self):
+        # 10 ns puts the probe on the window's start, 8 ns before it.
+        for delay_ns in (10, 8):
+            sim = self._stage_delay(delay_ns)
+            for args in ((), ("--extracted", "dut.spice")):
+                with self.subTest(delay_ns=delay_ns, args=args):
+                    proc = _run_generator(sim, self.SCRIPT, *args)
+                    self.assertNotEqual(proc.returncode, 0)
+                    self.assertIn("start of the saved transient window", proc.stderr)
+                    script = sim / self.SCRIPT
+                    self.assertEqual(list(script.parent.iterdir()), [script])
 
 
 class UnshardedDriveRequestsFollowTheHarnessGrid(unittest.TestCase):
