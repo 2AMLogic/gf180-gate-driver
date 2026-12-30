@@ -42,7 +42,12 @@ RUNNERS = {
     "taper": ("output-stage-taper-mismatch", "run_output_stage_mismatch.py"),
 }
 
-RONW_RUNNER = ("low-side-power-switch-ronw-mismatch", "run_ronw_mismatch.py")
+# Everything `load_runner` can load. `ronw` stays out of `RUNNERS`, whose loops
+# assume the transient renderer and a supply grid.
+_LOADABLE = {
+    **RUNNERS,
+    "ronw": ("low-side-power-switch-ronw-mismatch", "run_ronw_mismatch.py"),
+}
 
 _MEASUREMENTS = ("indrv_max_v", "vinb_max_v", "n1_max_v", "n2_max_v", "n3_max_v", "n4_max_v", "n5_max_v")
 
@@ -65,7 +70,7 @@ _RELTOL = ("1e-4", "harness default")
 
 
 def load_runner(key: str):
-    directory, script = RUNNERS[key]
+    directory, script = _LOADABLE[key]
     path = SIM_DIR / directory / script
     spec = importlib.util.spec_from_file_location(f"_golden_{key}", path)
     module = importlib.util.module_from_spec(spec)
@@ -274,15 +279,6 @@ def render_outcomes(key: str, outcomes, smoke: bool = False) -> str:
 # --------------------------------------------------------------------------
 
 
-def load_ronw():
-    directory, script = RONW_RUNNER
-    path = SIM_DIR / directory / script
-    spec = importlib.util.spec_from_file_location("_golden_ronw", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def build_ronw_outcomes(module, scenario: str):
     """Deterministic outcomes over the first four of the runner's grid points.
 
@@ -310,13 +306,13 @@ def _ronw_body(module, outcomes, smoke):
 
 
 def render_ronw(scenario: str, smoke: bool) -> str:
-    module = load_ronw()
+    module = load_runner("ronw")
     return _ronw_body(module, build_ronw_outcomes(module, scenario), smoke)
 
 
 def render_ronw_without_reference(smoke: bool = False) -> str:
     """`render_ronw("clean", smoke)` with no reference available at any point."""
-    module = load_ronw()
+    module = load_runner("ronw")
     return _render_patched(
         lambda: _ronw_body(module, build_ronw_outcomes(module, "clean"), smoke),
         compared=frozenset(),
