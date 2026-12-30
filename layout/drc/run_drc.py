@@ -81,6 +81,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "layout" / "common"))
 
+import cli_args  # noqa: E402
 import klt_env  # noqa: E402
 import klt_report  # noqa: E402
 import signoff_store  # noqa: E402
@@ -101,22 +102,14 @@ NATIVE_OK_CODES = (0, 3, 4)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("gds", type=Path, help="path to the GDS/OASIS file to check")
-    parser.add_argument(
-        "--fixture",
-        help="report subdirectory name (default: the GDS file's stem)",
-    )
+    parser = cli_args.build_check_parser(__doc__)
     parser.add_argument("--deck", default="gf180mcu", help="DRC deck (default: gf180mcu)")
     parser.add_argument(
         "--store-envelope",
         action="store_true",
         help="store the json envelope too instead of committing it (negative controls)",
     )
-    parser.add_argument(
-        "--klt",
-        help="path to the klt binary (default: 'klt' on PATH)",
-    )
+    cli_args.add_klt(parser)
     parser.add_argument(
         "--engine",
         choices=ENGINES,
