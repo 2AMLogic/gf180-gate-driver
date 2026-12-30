@@ -28,9 +28,8 @@ Subcommands:
 The repo-scoped closure selection and live-file hashing behind the rehash
 come from ``sim/harness/netlist_closure.py`` (issue #887), which
 ``verification/signoff/check_tier_report.py`` anchors the cited item-5
-envelopes with too. This script imports it on the ``report`` path only, so
-``generate`` still runs from a copy of this file beside its request inputs
-with no harness package present.
+envelopes with too. ``generate`` writes its requests with the shared writer in
+``sim/harness/klt_request.py``. Both paths import the harness lazily.
 """
 
 from __future__ import annotations
@@ -84,7 +83,7 @@ EXPECTED_CLOSURE = {
 
 
 def _ensure_sim_on_path() -> None:
-    """Make harness imports available when reporting from the simulation tree."""
+    """Make harness imports available when running from the simulation tree."""
     if str(SIM) not in sys.path:
         sys.path.insert(0, str(SIM))
 
@@ -270,11 +269,14 @@ def generate(
     }
     payloads.append(("request-uvlo-trip-cold.json", uvlo_trip))
 
+    _ensure_sim_on_path()
+    from harness.klt_request import write_request
+
     outdir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
     for filename, payload in payloads:
         dest = outdir / filename
-        dest.write_text(json.dumps(payload, indent=2) + "\n")
+        write_request(dest, payload)
         written[filename] = dest
     return written
 
