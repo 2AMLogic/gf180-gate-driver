@@ -47,6 +47,11 @@ SIM = HERE.parents[1]
 REPO_ROOT = HERE.parents[2]
 UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
 
+# Source requests, named once for both reads and diagnostics.
+NOMINAL_MAIN_REQUEST = "request-nominal-main.json"
+SS_COLD_LOW_REQUEST = "request-nominal-ss-cold-low.json"
+UVLO_TRIP_REQUEST = "request-trip.json"
+
 TARGET_TEMP_C = -40.0
 OPERATING_POINTS = (
     ("sf", 2.97, 4.5),
@@ -169,8 +174,8 @@ def _validate_drive_measurements(
     ss_by_name = _meas_map(ss_cold_low)
 
     for label, by_name in (
-        ("request-nominal-main.json", main_by_name),
-        ("request-nominal-ss-cold-low.json", ss_by_name),
+        (NOMINAL_MAIN_REQUEST, main_by_name),
+        (SS_COLD_LOW_REQUEST, ss_by_name),
     ):
         for timing in TIMING_ROWS:
             row = by_name.get(timing)
@@ -189,24 +194,24 @@ def _validate_drive_measurements(
 
     if set(main_by_name) != set(ss_by_name):
         raise ValueError(
-            "request-nominal-ss-cold-low.json measurement set differs from request-nominal-main.json"
+            f"{SS_COLD_LOW_REQUEST} measurement set differs from {NOMINAL_MAIN_REQUEST}"
         )
     for name, main_row in main_by_name.items():
         ss_row = ss_by_name[name]
         if name == "ipeak_source_a":
             if "limits" not in ss_row or "min" not in ss_row["limits"]:
                 raise ValueError(
-                    "request-nominal-ss-cold-low.json: ipeak_source_a must keep a min limit"
+                    f"{SS_COLD_LOW_REQUEST}: ipeak_source_a must keep a min limit"
                 )
             main_wo = {k: v for k, v in main_row.items() if k != "limits"}
             ss_wo = {k: v for k, v in ss_row.items() if k != "limits"}
             if main_wo != ss_wo:
                 raise ValueError(
-                    "request-nominal-ss-cold-low.json: ipeak_source_a differs outside limits"
+                    f"{SS_COLD_LOW_REQUEST}: ipeak_source_a differs outside limits"
                 )
         elif ss_row != main_row:
             raise ValueError(
-                f"request-nominal-ss-cold-low.json: {name!r} differs from request-nominal-main.json "
+                f"{SS_COLD_LOW_REQUEST}: {name!r} differs from {NOMINAL_MAIN_REQUEST} "
                 "(DR-0020 applies only to ipeak_source_a)"
             )
 
@@ -216,9 +221,9 @@ def _validate_uvlo_trip_measurements(uvlo_trip: dict[str, Any]) -> None:
     for name in (FALLING_TRIP_ROW, RISING_TRIP_ROW):
         row = by_name.get(name)
         if row is None or "limits" not in row:
-            raise ValueError(f"request-trip.json: {name!r} must exist with limits")
+            raise ValueError(f"{UVLO_TRIP_REQUEST}: {name!r} must exist with limits")
     if HYSTERESIS_ROW not in by_name:
-        raise ValueError(f"request-trip.json: missing {HYSTERESIS_ROW}")
+        raise ValueError(f"{UVLO_TRIP_REQUEST}: missing {HYSTERESIS_ROW}")
 
 
 def generate(
@@ -227,19 +232,19 @@ def generate(
     core_klt: Path = HERE,
     uvlo_klt: Path = UVLO_KLT,
 ) -> dict[str, Path]:
-    nominal_main = json.loads((core_klt / "request-nominal-main.json").read_text())
-    ss_cold_low = json.loads((core_klt / "request-nominal-ss-cold-low.json").read_text())
-    uvlo_trip = json.loads((uvlo_klt / "request-trip.json").read_text())
+    nominal_main = json.loads((core_klt / NOMINAL_MAIN_REQUEST).read_text())
+    ss_cold_low = json.loads((core_klt / SS_COLD_LOW_REQUEST).read_text())
+    uvlo_trip = json.loads((uvlo_klt / UVLO_TRIP_REQUEST).read_text())
 
     _validate_drive_measurements(nominal_main, ss_cold_low)
     _validate_uvlo_trip_measurements(uvlo_trip)
 
     drive_sources = (
-        ("sf", nominal_main, "request-nominal-main.json", "request-drive-sf-cold.json"),
+        ("sf", nominal_main, NOMINAL_MAIN_REQUEST, "request-drive-sf-cold.json"),
         (
             "ss",
             ss_cold_low,
-            "request-nominal-ss-cold-low.json",
+            SS_COLD_LOW_REQUEST,
             "request-drive-ss-cold-low.json",
         ),
     )
@@ -262,10 +267,10 @@ def generate(
     uvlo_trip["netlist"] = os.path.relpath(uvlo_klt / uvlo_trip["netlist"], outdir)
     uvlo_trip["corners"] = {
         "process": _select_process(
-            uvlo_trip["corners"]["process"], uvlo_processes, "request-trip.json"
+            uvlo_trip["corners"]["process"], uvlo_processes, UVLO_TRIP_REQUEST
         ),
         "temperature_c": _select_temperature(
-            uvlo_trip["corners"]["temperature_c"], TARGET_TEMP_C, "request-trip.json"
+            uvlo_trip["corners"]["temperature_c"], TARGET_TEMP_C, UVLO_TRIP_REQUEST
         ),
     }
     payloads.append(("request-uvlo-trip-cold.json", uvlo_trip))
