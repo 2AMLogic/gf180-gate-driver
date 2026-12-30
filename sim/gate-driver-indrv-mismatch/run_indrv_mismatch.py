@@ -45,7 +45,6 @@ Usage:
 
 from __future__ import annotations
 
-import statistics
 import sys
 from pathlib import Path
 
@@ -136,7 +135,13 @@ def build_points() -> list[harness_corners.PvtPoint]:
 def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall, args):
     lines: list[str] = []
     add = lines.append
-    stats = _campaign_stats(outcomes)
+    distribution_rows, worst_overall, point_sigmas = campaign.distribution_table_rows(
+        outcomes,
+        CLAIM_MEASUREMENT,
+        metric_of=lambda hi: GATE_CEILING_V - hi,
+        within_of=lambda margin: margin >= -EXCEPTION3_BOUND_V,
+    )
+    stats = _campaign_stats(outcomes, point_sigmas)
 
     add(f"# Record {record}")
     add("")
@@ -270,13 +275,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "| MC max (V) | worst margin (mV) | Δ vs control (mV) | vs ≤ 10 mV bound |"
     )
     add("  |---|---|---|---|---|---|---|---|---|---|")
-    rows, worst_overall = campaign.distribution_table_rows(
-        outcomes,
-        CLAIM_MEASUREMENT,
-        metric_of=lambda hi: GATE_CEILING_V - hi,
-        within_of=lambda margin: margin >= -EXCEPTION3_BOUND_V,
-    )
-    lines.extend(rows)
+    lines.extend(distribution_rows)
     add("")
 
     # --- non-converged draws (disclosed, never silently dropped) ---
@@ -574,9 +573,8 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     return "\n".join(lines), verdict
 
 
-def _campaign_stats(outcomes) -> dict:
+def _campaign_stats(outcomes, sigmas: list[float]) -> dict:
     """Campaign-wide extrema the narrative quotes, computed once."""
-    sigmas = []
     worst_delta = 0.0
     worst_delta_at = "n/a"
     worst_margin = None
@@ -586,8 +584,6 @@ def _campaign_stats(outcomes) -> dict:
     for outcome in outcomes:
         values = outcome.values(CLAIM_MEASUREMENT)
         control = outcome.control_value(CLAIM_MEASUREMENT)
-        if len(values) > 1:
-            sigmas.append(statistics.stdev(values))
         if values:
             hi = max(values)
             margin = GATE_CEILING_V - hi
