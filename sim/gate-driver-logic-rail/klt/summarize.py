@@ -14,7 +14,7 @@ import json
 import sys
 from pathlib import Path
 
-from excursions import peak_interval, validate_report
+from excursions import crossing_spec, peak_interval, rows_of, validate_report
 from gen_requests import GRID, SENSITIVITY
 
 HERE = Path(__file__).resolve().parent
@@ -50,15 +50,6 @@ def load(case, reports, requests, prefix):
     except ValueError as exc:
         sys.exit(f"{case}: {exc}")
     return request, report
-
-
-def rows_of(corner):
-    return {m["name"]: m for m in corner["measurements"]}
-
-
-def crossing_spec(request):
-    return next(m["crossings"] for m in request["measurements"]
-                if m["name"] == "out_crossings")
 
 
 def excursion(rows, spec):
