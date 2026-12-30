@@ -31,6 +31,14 @@ GEN_SRC = b"import argparse\nimport klt_env\nimport klt_report\n"
 KLT_ENV_SRC = b"import shutil\n"
 KLT_REPORT_SRC = b"import json\nimport klt_env\n"
 
+ARTIFACTS = {
+    "layout/gate_driver_core.gds": b"GDS-BYTES",
+    "design/netlist/gate_driver_core.spice": b"NETLIST-BYTES",
+    "layout/gen_gate_driver_core.py": GEN_SRC,
+    "layout/common/klt_env.py": KLT_ENV_SRC,
+    "layout/common/klt_report.py": KLT_REPORT_SRC,
+}
+
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -50,38 +58,21 @@ class Repo:
         return path
 
     def artifacts(self) -> None:
-        self.write("layout/gate_driver_core.gds", b"GDS-BYTES")
-        self.write("design/netlist/gate_driver_core.spice", b"NETLIST-BYTES")
-        self.write("layout/gen_gate_driver_core.py", GEN_SRC)
-        self.write("layout/common/klt_env.py", KLT_ENV_SRC)
-        self.write("layout/common/klt_report.py", KLT_REPORT_SRC)
+        for path, data in ARTIFACTS.items():
+            self.write(path, data)
 
     def provenance(self, *drops: str, **overrides) -> str:
+        def pin(path: str) -> dict[str, str]:
+            return {"path": path, "sha256": sha(ARTIFACTS[path])}
+
         doc: dict = {
             "top_cell": "gate_driver_core",
-            "layout": {
-                "path": "layout/gate_driver_core.gds",
-                "sha256": sha(b"GDS-BYTES"),
-            },
-            "source_netlist": {
-                "path": "design/netlist/gate_driver_core.spice",
-                "sha256": sha(b"NETLIST-BYTES"),
-            },
-            "generator": {
-                "path": "layout/gen_gate_driver_core.py",
-                "sha256": sha(GEN_SRC),
-            },
+            "layout": pin("layout/gate_driver_core.gds"),
+            "source_netlist": pin("design/netlist/gate_driver_core.spice"),
+            "generator": pin("layout/gen_gate_driver_core.py"),
             "generator_deps": [
-                {
-                    "module": "klt_env",
-                    "path": "layout/common/klt_env.py",
-                    "sha256": sha(KLT_ENV_SRC),
-                },
-                {
-                    "module": "klt_report",
-                    "path": "layout/common/klt_report.py",
-                    "sha256": sha(KLT_REPORT_SRC),
-                },
+                {"module": "klt_env", **pin("layout/common/klt_env.py")},
+                {"module": "klt_report", **pin("layout/common/klt_report.py")},
             ],
             "tools": {"klt_version": "klt 0.7.1.dev2599+geaf26f00df36"},
         }
