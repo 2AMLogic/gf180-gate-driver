@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import itertools
 import statistics
 import time
 from collections.abc import Callable, Iterable, Sequence
@@ -344,12 +345,7 @@ def write_sample_csv(
             ["baseline", "", "unset (plain harness deck)", outcome.baseline.status]
             + [outcome.baseline.measurements.get(n, "") for n in names]
         )
-        for mc, result in outcome.controls:
-            writer.writerow(
-                [mc.sample, mc.seed, int(mc.enabled), result.status]
-                + [result.measurements.get(n, "") for n in names]
-            )
-        for mc, result in outcome.samples:
+        for mc, result in itertools.chain(outcome.controls, outcome.samples):
             writer.writerow(
                 [mc.sample, mc.seed, int(mc.enabled), result.status]
                 + [result.measurements.get(n, "") for n in names]
