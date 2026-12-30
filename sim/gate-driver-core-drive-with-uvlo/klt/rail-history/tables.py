@@ -24,6 +24,8 @@ import json
 import re
 from pathlib import Path
 
+from gen_rail_history_requests import BETWEEN_TRIPS, POINTS
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 ENVELOPES = HERE.parent / "envelopes"
@@ -258,7 +260,7 @@ def main():
     for stem in ("from-zero", "from-stretch"):
         leg = legs.setdefault(f"extracted-{stem}", {})
         ids = []
-        for name in ("ss-27c-low", "ss-27c-mid", "ss-m40c-mid", "ss-m40c-high"):
+        for name, *_ in POINTS:
             request = f"extracted-{stem}-{name}"
             leg.update(load(request, envelopes))
             ids += expected(request)
@@ -282,7 +284,9 @@ def main():
               for stem in main_rows for ramp, rows in (("2 µs", main_rows), ("100 µs", slow))])
     rate_table(main_rows, slow, rate_points)
     print("\nExtracted, 10 µs ramp from 0 V against the 2 µs:\n")
-    for name in ("ss-27c-low", "ss-m40c-mid"):
+    for name, *_ in POINTS:
+        if name not in BETWEEN_TRIPS:
+            continue
         request = f"extracted-slow-from-zero-{name}"
         rows = load(request, envelopes)
         ids = expected(request)
