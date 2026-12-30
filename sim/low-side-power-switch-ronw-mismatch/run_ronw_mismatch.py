@@ -60,7 +60,6 @@ from __future__ import annotations
 import statistics
 import sys
 import time
-from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -121,25 +120,6 @@ DEFAULT_SAMPLES = 200
 
 
 # --------------------------------------------------------------------------
-# The campaign's point identity: the device-level (no supply rail) sibling of
-# `harness.corners.PvtPoint`. Only needs `.corner_id` for
-# `campaign.run_device_point_campaign`, and only needs a `.corner` field for
-# `montecarlo.mc_point` (which relabels it via `dataclasses.replace` and
-# never assumes it is specifically a `PvtPoint`).
-# --------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class DevicePoint:
-    corner: harness_corners.Corner
-    temp_c: float
-
-    @property
-    def corner_id(self) -> str:
-        return harness_corners.device_corner_id(self.corner.name, self.temp_c)
-
-
-# --------------------------------------------------------------------------
 # Deck composition / ngspice execution (device-style: DC sweep, not transient)
 # --------------------------------------------------------------------------
 
@@ -178,7 +158,7 @@ def _run_sample(
     return "ok", log, flat
 
 
-def _make_run_sample(pdk, point: DevicePoint):
+def _make_run_sample(pdk, point: harness_corners.PvtPoint):
     """The "run one sample" callable `campaign.run_device_point_campaign`
     parameterizes over: `mc=None` for the plain baseline leg, otherwise `mc`
     selects a zero-sigma control or a mismatch draw."""
@@ -776,7 +756,7 @@ def main(argv=None) -> int:
     wall_start = time.monotonic()
     outcomes: list[campaign.PointOutcome] = []
     for index, corner, temp in points:
-        point = DevicePoint(corner=corner, temp_c=temp)
+        point = harness_corners.PvtPoint(corner=corner, temp_c=temp, supplies={})
         outcomes.append(
             campaign.run_device_point_campaign(
                 point, index, n_samples, args.jobs, progress,

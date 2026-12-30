@@ -679,7 +679,7 @@ class EvidenceWriterTests(unittest.TestCase):
         every leg's raw output distinct so a log written from the wrong leg
         shows. `converged=False`: every draw failed, so there is no worst."""
         corner, temp = module.GRID[0]
-        point = module.DevicePoint(corner=corner, temp_c=temp)
+        point = PvtPoint(corner=corner, temp_c=temp, supplies={})
 
         def leg(sample, seed, value):
             status = "failed" if value is None else "ok"
@@ -2381,7 +2381,7 @@ class MismatchSelectionTests(_PatchedEnvCase):
     def _point_id(module, index):
         if hasattr(module, "build_points"):
             return module.build_points()[index].corner_id
-        return module.DevicePoint(*module.GRID[index]).corner_id
+        return PvtPoint(*module.GRID[index], supplies={}).corner_id
 
     def _drive(self, module, *argv):
         body = ("# body\n", "PASS", ()) if hasattr(module, "FLATTEN_NAMES") else ("# body\n", "PASS")
