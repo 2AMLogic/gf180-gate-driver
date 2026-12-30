@@ -63,8 +63,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
-from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
-from harness.klt_drive import DEFAULT_RAILS  # noqa: E402
+from harness.corners import DEFAULT_RAILS, DEFAULT_TEMPERATURES_C, supply_points  # noqa: E402
 from harness.klt_request import envelope, measurement, process_entries  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
@@ -82,10 +81,7 @@ WINDOW_EDGE_V = FALLING_RANGE[0]
 
 # The logic rail's own points, read off the harness rail: nominal and +/-10 %.
 _VLOGIC = next(rail for rail in DEFAULT_RAILS if rail.name == "vlogic")
-LOGIC_RAILS_V = tuple(
-    round(_VLOGIC.nominal_v * (1.0 + sign * _VLOGIC.tolerance), 6)
-    for sign in (-1.0, 0.0, 1.0)
-)
+LOGIC_RAILS_V = tuple(supply_points(_VLOGIC.nominal_v, _VLOGIC.tolerance))
 
 # The stimulus on OUT: a resistor from a fixed source beside the 1 nF load.
 # 100 kOhm is the pull-up the standalone `uvlo` benches put on OUT; the source
