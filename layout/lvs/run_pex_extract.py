@@ -78,19 +78,6 @@ def build_parser() -> argparse.ArgumentParser:
     return extract_cli.build_parser(__doc__)
 
 
-def routed_to_batch() -> bool:
-    """Whether ``klt`` will send this runner's invocation to the batch backend.
-
-    Resolved the way ``klt extract`` resolves a command that carries no
-    ``--backend`` of its own: ``$KLT_EXTRACT_BACKEND`` (:data:`BACKEND_ENV`),
-    stripped, is ``batch`` -- otherwise the run is local. Reading the same
-    variable with the same rule keeps the runner and ``klt`` from choosing
-    different backends for the one invocation. A value ``klt`` refuses is
-    ``klt``'s own error to raise.
-    """
-    return os.environ.get(BACKEND_ENV, "").strip() == "batch"
-
-
 def build_extract_argv(
     klt: str, gds: Path, *, deck: str, top: str, spice_path: Path
 ) -> list[str]:
@@ -109,7 +96,8 @@ def build_extract_argv(
         "--parasitics",
         "--format", "json",
     ]
-    if routed_to_batch():
+    # Without an explicit --backend, klt selects its backend from the environment.
+    if os.environ.get(BACKEND_ENV, "").strip() == "batch":
         return [*argv, "-o", str(spice_path)]
     return [*argv, "--no-netlist"]
 
