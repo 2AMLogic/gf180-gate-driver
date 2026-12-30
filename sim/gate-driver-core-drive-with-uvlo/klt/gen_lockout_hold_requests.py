@@ -92,6 +92,12 @@ PDRV = "-v(VDD_DRV)*i(vsup_drv)"
 ILOAD = "i(vimeas)"
 LOCKOUT = "v(x3.lockout)"
 
+CURRENT_AND_POWER = (
+    ("idrv", "A", IDRV),
+    ("pdrv", "W", PDRV),
+    ("iload", "A", ILOAD),
+)
+
 
 def window_name(stem, window, suffix):
     """One signal's average over one window: its JSON name and its SPICE label alike."""
@@ -127,15 +133,16 @@ def hold_body(out, *, dut=HERE / DUT_INCLUDE):
 
 
 def operating_point(name, hold):
+    rows = [
+        expr(f"{stem}_{unit.lower()}", unit, expression)
+        for stem, unit, expression in CURRENT_AND_POWER
+    ]
     return {
         "name": name,
         "analysis": {"kind": "op", "args": ""},
         "reset": True,
         "alter": {"vhold": hold},
-        "measurements": [
-            expr("idrv_a", "A", IDRV),
-            expr("pdrv_w", "W", PDRV),
-            expr("iload_a", "A", ILOAD),
+        "measurements": rows + [
             expr("vout_v", "V", "v(OUT)"),
             expr("lockout_v", "V", LOCKOUT),
             expr("vin_v", "V", "v(IN)"),
@@ -146,27 +153,20 @@ def operating_point(name, hold):
 
 
 def hold_transient():
-    # par() is file-scope only, so the three products are helper vectors.
-    signals = (
-        ("idrv", "a", "A", "idrv"),
-        ("pdrv", "w", "W", "pdrv"),
-        ("iload", "a", "A", "iload"),
-        ("vout", "v", "V", "v(OUT)"),
-        ("lockout", "v", "V", LOCKOUT),
-    )
+    # par() is file-scope only, so average these expressions via named vectors.
     rows = [
-        dict(expr(name, unit, expression), intermediate=True)
-        for name, unit, expression in (
-            ("idrv", "A", IDRV),
-            ("pdrv", "W", PDRV),
-            ("iload", "A", ILOAD),
-        )
+        dict(expr(stem, unit, expression), intermediate=True)
+        for stem, unit, expression in CURRENT_AND_POWER
+    ]
+    signals = [(stem, unit, stem) for stem, unit, _ in CURRENT_AND_POWER] + [
+        ("vout", "V", "v(OUT)"),
+        ("lockout", "V", LOCKOUT),
     ]
     for window, start, stop in HIGH_WINDOWS + LOW_WINDOWS:
-        for stem, suffix, unit, vector in signals:
+        for stem, unit, vector in signals:
             rows.append(
                 measurement(
-                    window_name(stem, window, suffix),
+                    window_name(stem, window, unit.lower()),
                     f"AVG {vector} FROM={start}n TO={stop}n",
                     unit,
                 )
