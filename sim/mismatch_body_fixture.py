@@ -22,7 +22,6 @@ import contextlib
 import datetime as _dt
 import functools
 import importlib.util
-import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -30,6 +29,7 @@ from unittest import mock
 
 from harness import campaign, script_helpers
 from harness import runner as harness_runner
+from harness.corners import PvtPoint
 from harness.montecarlo import CONTROL_SAMPLE, MismatchSample
 from harness.runner import PointResult
 
@@ -279,9 +279,6 @@ def load_ronw():
     path = SIM_DIR / directory / script
     spec = importlib.util.spec_from_file_location("_golden_ronw", path)
     module = importlib.util.module_from_spec(spec)
-    # Registered before exec: this runner defines a `@dataclass`, and
-    # `dataclasses` resolves annotations through `sys.modules[cls.__module__]`.
-    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -292,7 +289,9 @@ def build_ronw_outcomes(module, scenario: str):
     Values sit inside `RATIFIED_WINDOW_OHMMM`'s `n06`/3.6 V window so the
     record exercises its normal (non-excursion) prose.
     """
-    points = [module.DevicePoint(corner=corner, temp_c=temp) for corner, temp in module.GRID[:4]]
+    points = [
+        PvtPoint(corner=corner, temp_c=temp, supplies={}) for corner, temp in module.GRID[:4]
+    ]
     return _synthetic_outcomes(
         module, points, scenario, base_start=2.0, base_step=0.1, sample_step=0.001,
         make_result=functools.partial(
