@@ -69,7 +69,7 @@ class ProjectionError(Exception):
 
 def cited_report_path(manifest: Path = MANIFEST, repo_root: Path = REPO_ROOT) -> Path:
     """The report `manifest.json` cites as T1 item 7's evidence."""
-    citation = json.loads(Path(manifest).read_text()).get("evidence", {}).get("7")
+    citation = json.loads(manifest.read_text()).get("evidence", {}).get("7")
     if not isinstance(citation, dict) or not isinstance(citation.get("file"), str):
         raise ProjectionError(f"{manifest}: no single file is cited for item 7")
     return repo_root / citation["file"]
