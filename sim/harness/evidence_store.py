@@ -50,6 +50,8 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from .netlist_closure import sha256_file_with_size as sha256_file
+
 ENV_BROKER = "KLT_ARTIFACT_BROKER"
 ENV_REPO = "KLT_ARTIFACT_REPO"
 MANIFEST_DIR = Path("manifests") / "artifacts"
@@ -81,16 +83,6 @@ def manifest_path(repo_root: Path, bench: str, rid: str) -> Path:
         if not _RID_RE.match(part):
             raise ValueError(f"invalid bench or run id {part!r}")
     return repo_root / MANIFEST_DIR / f"{bench}-{rid}.manifest.json"
-
-
-def sha256_file(path: Path) -> tuple[str, int]:
-    h = hashlib.sha256()
-    n = 0
-    with open(path, "rb") as fh:
-        while chunk := fh.read(1 << 20):
-            h.update(chunk)
-            n += len(chunk)
-    return h.hexdigest(), n
 
 
 # --------------------------------------------------------------------------

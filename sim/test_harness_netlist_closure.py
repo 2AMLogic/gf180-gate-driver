@@ -28,7 +28,9 @@ now rest on, so a drift in it cannot pass as "the other command's business":
   the working directory, and is live only when it is a file there;
 * the digest is the bare 64-hex form ``netlist_closure[].sha256`` records --
   no ``sha256:`` prefix (the signoff checker adds its own) -- and it holds
-  for a file larger than one read of the streaming hasher.
+  for a file larger than one read of the streaming hasher;
+* the evidence writer's view of the same read returns that digest with the
+  number of bytes read (issue #1698).
 """
 
 from __future__ import annotations
@@ -43,7 +45,7 @@ from pathlib import Path
 SIM_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM_DIR))
 
-from harness import netlist_closure  # noqa: E402
+from harness import evidence_store, netlist_closure  # noqa: E402
 
 BIG = bytes(range(256)) * (3 * 1024) + b".end\n"
 
@@ -150,6 +152,17 @@ class Sha256FileTests(unittest.TestCase):
         self.assertEqual(
             netlist_closure.sha256_file(self.path), hashlib.sha256(BIG).hexdigest()
         )
+
+    def test_digest_and_count_through_both_interfaces(self):
+        # Empty, and longer than two of the reader's 1 MiB chunks.
+        for data in (b"", BIG * 3):
+            with self.subTest(size=len(data)):
+                self.path.write_bytes(data)
+                digest = hashlib.sha256(data).hexdigest()
+                self.assertEqual(netlist_closure.sha256_file(self.path), digest)
+                self.assertEqual(
+                    evidence_store.sha256_file(self.path), (digest, len(data))
+                )
 
 
 if __name__ == "__main__":
