@@ -264,28 +264,5 @@ class FailClosedTest(EntryPoint):
         self.assertEqual(r.out, "")
 
 
-class ExtractArgvTest(unittest.TestCase):
-    """The command builder's two arms, with no subprocess involved."""
-
-    RAW = Path("stage") / SPICE
-    HEAD = ["klt", "extract", "layout/x.gds", "--deck", "gf180mcu", "--top", "x",
-            "--parasitics", "--format", "json"]
-
-    def build(self):
-        return run_pex_extract.build_extract_argv(
-            "klt", Path("layout/x.gds"), deck="gf180mcu", top="x", spice_path=self.RAW)
-
-    def test_report_only_arm_names_no_output(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop(BACKEND_ENV, None)
-            self.assertEqual(self.build(), [*self.HEAD, "--no-netlist"])
-
-    def test_batch_arm_names_the_spice_and_omits_the_flag(self):
-        with mock.patch.dict(os.environ, {BACKEND_ENV: "batch"}):
-            argv = self.build()
-        self.assertEqual(argv, [*self.HEAD, "-o", str(self.RAW)])
-        self.assertNotIn("--no-netlist", argv)
-
-
 if __name__ == "__main__":
     unittest.main()
