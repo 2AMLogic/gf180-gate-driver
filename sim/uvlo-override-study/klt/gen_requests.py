@@ -250,16 +250,6 @@ def gated_dut():
     return header + "\n" + text
 
 
-def check_gated_dut():
-    """Refuse a committed variant that no longer matches the committed design."""
-    rendered = gated_dut()
-    if not GATED_DUT.exists() or GATED_DUT.read_text() != rendered:
-        raise ValueError(
-            f"{GATED_DUT.name} does not match the variant rendered from "
-            f"{COMMITTED_DUT.relative_to(COMMITTED_DUT.parents[2])}; rerun with --refresh-dut"
-        )
-
-
 # --- circuit bodies ----------------------------------------------------------
 
 
@@ -342,9 +332,9 @@ cload      OUT GND_DRV        1n
 """
 
 
-def bleed_body(out):
+def bleed_body(out, rendered):
     """The stand-alone body, its device card cut from the rendered variant."""
-    lines = gated_dut().split("\n")
+    lines = rendered.split("\n")
     at = next(i for i, line in enumerate(lines) if line.startswith("XMPD "))
     return BLEED_BODY.format(
         note=NOTE,
@@ -613,12 +603,17 @@ def drive_requests(tb, body_by_arm):
 
 def generate(out, refresh_dut=False):
     """Render everything, then write: a refusal leaves no output directory."""
+    rendered = gated_dut()
     if refresh_dut:
-        GATED_DUT.write_text(gated_dut())
-    check_gated_dut()
+        GATED_DUT.write_text(rendered)
+    if not GATED_DUT.exists() or GATED_DUT.read_text() != rendered:
+        raise ValueError(
+            f"{GATED_DUT.name} does not match the variant rendered from "
+            f"{COMMITTED_DUT.relative_to(COMMITTED_DUT.parents[2])}; rerun with --refresh-dut"
+        )
     files = {}
     names = bodies(out, files)
-    files["body-mpd-bleed.spice"] = bleed_body(out)
+    files["body-mpd-bleed.spice"] = bleed_body(out, rendered)
     requests = {"request-mpd-bleed.json": bleed_request("body-mpd-bleed.spice")}
     for stem, logic, drive in HOLD_RAILS:
         for arm in ARMS:

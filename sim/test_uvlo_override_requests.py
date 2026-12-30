@@ -79,7 +79,7 @@ class OverrideStudyGenerator(unittest.TestCase):
         cls.root = pathlib.Path(cls._tmp.name)
         mirror(cls.root)
         cls.out = cls.root / "out"
-        # This run also holds the committed dut-gated.spice to the committed design (check_gated_dut).
+        # Generation also checks the committed dut-gated.spice against the committed design.
         run = run_output_generator(cls.root / "sim", SCRIPT, cls.out)
         assert run.returncode == 0, run.stderr
         cls.requests = {
