@@ -345,11 +345,13 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         tracked = gen_requests_testlib._tracked_paths
         self.assertNotIn(
             retired,
-            tracked(),
+            tracked(retired),
             f"{retired} is committed; this test needs an unused name",
         )
         with mock.patch.object(
-            gen_requests_testlib, "_tracked_paths", lambda: [*tracked(), retired]
+            gen_requests_testlib,
+            "_tracked_paths",
+            lambda pathspec: [*tracked(pathspec), retired],
         ):
             bodies = _generated_bodies(self.STARTUP)
         self.assertIn(
