@@ -110,21 +110,6 @@ def grid_request(tb):
     )
 
 
-def crossing_rows():
-    """klt `crossings` rows at the timing cards' fractions, on the pins."""
-    return [
-        {
-            "name": name,
-            "crossings": {
-                "signal": f"v({pin})",
-                "level": {"frac_of": SUPPLY_KEYS[rail], "fraction": fraction},
-                "edge": edge,
-            },
-        }
-        for name, pin, rail, fraction, edge in CROSSING_ROWS
-    ]
-
-
 def crossings_request(grid):
     """The two-point check: the grid request's rows plus the pin crossings.
 
@@ -142,7 +127,17 @@ def crossings_request(grid):
         {**row, "on_unreached": "null"} if row["name"] in TIMING_ROWS else dict(row)
         for row in grid["measurements"]
     ]
-    measurements.extend(crossing_rows())
+    for name, pin, rail, fraction, edge in CROSSING_ROWS:
+        measurements.append(
+            {
+                "name": name,
+                "crossings": {
+                    "signal": f"v({pin})",
+                    "level": {"frac_of": SUPPLY_KEYS[rail], "fraction": fraction},
+                    "edge": edge,
+                },
+            }
+        )
     return {**grid, "corners": corners, "measurements": measurements}
 
 
