@@ -369,26 +369,33 @@ def levels_body() -> str:
                 lambda line: not line.strip() or line.lstrip().startswith("*"), deck
             )
         )
+    # Find the source by device name before checking its form, so a definition
+    # the replacement cannot handle (a trailing comment, say) still counts.
+    lines = circuit.split("\n")
+    found = [
+        index
+        for index, line in enumerate(lines)
+        if line.split()[:1] and line.split()[0].lower() == "vpls"
+    ]
+    if len(found) != 1:
+        raise ValueError(f"{source.name}: expected one vpls PWL card, found {len(found)}")
+    (at,) = found
+    plain = r"[ \t]*vpls[ \t]+pls[ \t]+0[ \t]+pwl\([^)]*\)[ \t]*"
     # ngspice joins a '+' line to the preceding card across blanks and comments.
     # A continued delay would shift the plateaux past the request's samples.
-    active = [
+    following = [
         card.lstrip()
-        for card in cards(circuit)
+        for card in cards("\n".join(lines[at + 1 :]))
         if not card.lstrip().startswith(("$", "//", "#"))
     ]
-    for card, following in zip(active, active[1:]):
-        if card.split()[0].lower() == "vpls" and following.startswith("+"):
-            raise ValueError(f"{source.name}: vpls must be a single-line PWL card")
+    continued = bool(following) and following[0].startswith("+")
+    if continued or not re.fullmatch(plain, lines[at], flags=re.IGNORECASE):
+        raise ValueError(f"{source.name}: vpls must be a single-line PWL card")
 
     # Replace the source and its attached stimulus comment.
-    circuit, count = re.subn(
-        r"^(?:\*.*\n)?[ \t]*vpls[ \t]+pls[ \t]+0[ \t]+pwl\([^\n)]*\)[ \t]*$",
-        f"vpls pls 0 pwl({pwl})",
-        circuit,
-        flags=re.MULTILINE | re.IGNORECASE,
-    )
-    if count != 1:
-        raise ValueError(f"{source.name}: expected one vpls PWL card, found {count}")
+    first = at - 1 if at and lines[at - 1].startswith("*") else at
+    lines[first : at + 1] = [f"vpls pls 0 pwl({pwl})"]
+    circuit = "\n".join(lines)
     return (
         "* input-transfer-characteristic -- `klt sim` circuit BODY for the\n"
         "* guaranteed input-level rows (issue #1210, decision record 0001\n"

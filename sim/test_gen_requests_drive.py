@@ -217,6 +217,19 @@ class LevelsBodyFollowsHysteresisCircuit(unittest.TestCase):
             (waveform + "+ td=10u\n", continued),
             (waveform + "\n* delay\n  + td=10u\n", continued),
             (waveform + "  // delay\n+ td=10u\n", continued),
+            # A trailing comment must not hide a definition from the count:
+            # the .if branch ngspice takes would keep the placeholder.
+            (
+                ".param variant=1\n.if (variant)\n"
+                + waveform.rstrip("\n")
+                + " $ nominal\n.else\n"
+                + waveform
+                + ".endif\n",
+                "expected one vpls PWL card, found 2",
+            ),
+            (waveform.rstrip("\n") + " $ nominal\n", continued),
+            ("  " + waveform.upper().rstrip("\n") + " ; x\n" + waveform,
+             "expected one vpls PWL card, found 2"),
         )
         for replacement, diagnostic in cases:
             with self.subTest(replacement=replacement):
