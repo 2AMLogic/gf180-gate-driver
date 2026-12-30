@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.corners import DEFAULT_RAILS  # noqa: E402
 from harness.corners import supply_points  # noqa: E402
+from harness.klt_request import expr_measurement  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
 from harness.klt_uvlo import base  # noqa: E402
 from harness.klt_uvlo import response  # noqa: E402
@@ -34,15 +35,9 @@ from harness.klt_uvlo import trip  # noqa: E402
 
 
 def rail(vdrv, limits):
-    meas = [
-        {
-            "name": "drive_rail_v",
-            "unit": "V",
-            "spec_row": "drive_rail",
-            "expr": "v(VDD_DRV)",
-            "limits": limits,
-        }
-    ]
+    row = expr_measurement("drive_rail_v", "V", "v(VDD_DRV)", spec_row="drive_rail")
+    row["limits"] = limits
+    meas = [row]
     return base("body-rail.spice", {"kind": "op", "args": ""}, meas, supply_v={"vsup_drv": vdrv})
 
 

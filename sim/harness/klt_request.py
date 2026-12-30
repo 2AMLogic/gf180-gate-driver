@@ -107,12 +107,18 @@ def expr_measurement(
     unit: str,
     expr: str,
     limits: Mapping[str, Any] | None = None,
+    *,
+    spec_row: str | None = None,
 ) -> dict[str, Any]:
     """One expression measurement row: klt evaluates ``expr`` and reports it
     as ``name``. ``limits`` grades the row and is left out when ``None`` or
-    empty.
+    empty. ``spec_row`` names the spec table row it is reported against; it is
+    left out when ``None`` and otherwise goes between ``unit`` and ``expr``.
     """
-    row: dict[str, Any] = {"name": name, "unit": unit, "expr": expr}
+    row: dict[str, Any] = {"name": name, "unit": unit}
+    if spec_row is not None:
+        row["spec_row"] = spec_row
+    row["expr"] = expr
     if limits:
         row["limits"] = limits
     return row

@@ -85,6 +85,7 @@ from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
 from harness.klt_drive import nominal_supply_v  # noqa: E402
 from harness.klt_drive import supply_v  # noqa: E402
 from harness.klt_request import envelope  # noqa: E402
+from harness.klt_request import expr_measurement  # noqa: E402
 from harness.klt_request import measurement  # noqa: E402
 from harness.klt_request import process_entries  # noqa: E402
 from harness.klt_request import steps_envelope  # noqa: E402
@@ -237,23 +238,20 @@ def hysteresis_request(
     for name, _edge in RAMP_EDGES:
         graded = name == QUASI_STATIC_NAME
         for node in ("indrv", "out"):
-            width: dict = {"name": f"{name}_{node}_width_v", "unit": "V"}
-            if graded and spec_row is not None:
-                width["spec_row"] = spec_row
-            width["expr"] = f"({name}.{node}_r - {name}.{node}_f) * {name}.vlogic"
-            if graded:
-                width["limits"] = {"min": HYSTERESIS_TYP_V}
+            width = expr_measurement(
+                f"{name}_{node}_width_v",
+                "V",
+                f"({name}.{node}_r - {name}.{node}_f) * {name}.vlogic",
+                limits={"min": HYSTERESIS_TYP_V} if graded else None,
+                spec_row=spec_row if graded else None,
+            )
             derived += [
-                {
-                    "name": f"{name}_{node}_rise_v",
-                    "unit": "V",
-                    "expr": f"{name}.{node}_r * {name}.vlogic",
-                },
-                {
-                    "name": f"{name}_{node}_fall_v",
-                    "unit": "V",
-                    "expr": f"{name}.{node}_f * {name}.vlogic",
-                },
+                expr_measurement(
+                    f"{name}_{node}_rise_v", "V", f"{name}.{node}_r * {name}.vlogic"
+                ),
+                expr_measurement(
+                    f"{name}_{node}_fall_v", "V", f"{name}.{node}_f * {name}.vlogic"
+                ),
                 width,
             ]
     nominal = supply_v([{rail.name: rail.nominal_v for rail in DEFAULT_RAILS}])
