@@ -247,11 +247,9 @@ def run(args: argparse.Namespace) -> int:
 
     jobs = args.jobs or min(8, (os.cpu_count() or 2))
     started = _dt.datetime.now(_dt.timezone.utc)
-    # Sample git state *before* the run: the harness writes its own per-corner
-    # logs into the tracked evidence tree, so sampling afterwards would mark
-    # every record as taken against a dirty tree.
+    # Use the same pre-run input tree for the record ID and its provenance.
     git = report.git_provenance(REPO_ROOT)
-    record_id = report.allocate_record_id(REPO_ROOT, records_dir, started, git=git)
+    record_id = report.allocate_record_id(records_dir, started, git=git)
     # Issue #541: same dirty-tree disclosure the campaign envelope prints,
     # via campaign.disclose_dirty_tree -- one wording for every recorded run.
     campaign.disclose_dirty_tree(git, record_id)
@@ -323,7 +321,6 @@ def run(args: argparse.Namespace) -> int:
         points=points,
         results=results,
         ngspice=ngspice,
-        repo_root=REPO_ROOT,
         record_id=record_id,
         started_utc=started.isoformat(timespec="seconds"),
         wall_seconds=wall,

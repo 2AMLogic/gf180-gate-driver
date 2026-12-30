@@ -101,10 +101,10 @@ def git_provenance(repo_root: Path) -> dict:
 
 
 def allocate_record_id(
-    repo_root: Path,
     records_dir: Path,
     when: _dt.datetime | None = None,
-    git: dict | None = None,
+    *,
+    git: dict,
 ) -> str:
     """Mint a fresh, unused ``<record-id>``.
 
@@ -113,7 +113,7 @@ def allocate_record_id(
     overwriting or inventing a non-conforming suffix.
     """
     when = when or _dt.datetime.now(_dt.timezone.utc)
-    short_sha = (git or git_provenance(repo_root))["short"]
+    short_sha = git["short"]
     while True:
         record_id = format_record_id(short_sha, when)
         if not (records_dir / f"{record_id}.md").exists():
@@ -264,27 +264,19 @@ def evaluate_checks(
     return failures
 
 
-def environment(
-    pdk: Pdk, ngspice: str, repo_root: Path, git: dict | None = None, tb: Testbench | None = None
-) -> dict:
+def environment(pdk: Pdk, ngspice: str, *, git: dict, tb: Testbench) -> dict:
     """Reproducibility provenance for the record.
 
-    ``git`` should be sampled *before* the run starts. The harness writes its
-    own per-corner logs into the tracked evidence tree, so sampling afterwards
-    would report every record as taken against a dirty tree.
-
-    ``tb`` -- when given -- adds the transient tolerance this record's decks
-    actually ran at (issue #156: every recorded §2.3 gate-ceiling peak comes
-    from a narrow capacitive-coupling spike whose measured height depends on
-    the deck's ``reltol``, so a later reader needs that value on the record
-    to tell which convention produced a given number, not just the ngspice
-    version and PDK this block already carried).
+    The caller samples ``git`` before the run so the record describes the
+    input tree. The testbench supplies the transient tolerance used to
+    measure the §2.3 gate-ceiling peaks (issue #156).
     """
     try:
         user = getpass.getuser()
     except Exception:  # pragma: no cover - unusual environments
         user = "unknown"
-    env: dict = {
+    reltol, reltol_source = effective_reltol(tb)
+    return {
         "harness_version": HARNESS_VERSION,
         "ngspice": ngspice,
         "python": sys.version.split()[0],
@@ -292,11 +284,10 @@ def environment(
         "host": socket.gethostname(),
         "user": user,
         "pdk": pdk.provenance(),
-        "git": git if git is not None else git_provenance(repo_root),
+        "git": git,
+        "tran_reltol": reltol,
+        "tran_reltol_source": reltol_source,
     }
-    if tb is not None:
-        env["tran_reltol"], env["tran_reltol_source"] = effective_reltol(tb)
-    return env
 
 
 def matrix_conformance(tb: Testbench, points: list[PvtPoint]) -> dict:
@@ -345,7 +336,6 @@ def build_record(
     points: list[PvtPoint],
     results: list[PointResult],
     ngspice: str,
-    repo_root: Path,
     record_id: str,
     started_utc: str,
     wall_seconds: float,
@@ -353,7 +343,8 @@ def build_record(
     supersedes: str = "",
     statistical_convention: str = "",
     subset_reason: str = "",
-    git: dict | None = None,
+    *,
+    git: dict,
     matrix: dict | None = None,
 ) -> dict:
     measure_names = list(tb.measure)
@@ -399,7 +390,7 @@ def build_record(
         "subset_reason": subset_reason,
         "matrix": matrix if matrix is not None else matrix_conformance(tb, points),
         "testbench": tb.provenance(),
-        "environment": environment(pdk, ngspice, repo_root, git, tb=tb),
+        "environment": environment(pdk, ngspice, git=git, tb=tb),
         "grid": {
             "corners": corners,
             "temperatures_c": sorted({p.temp_c for p in points}),
