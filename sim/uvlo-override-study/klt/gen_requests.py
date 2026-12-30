@@ -397,12 +397,7 @@ def _currents():
 
 def hold_request(body, arm, logic, drive):
     """The issue #1208 three-step corner over the 15 process x temperature points."""
-    steps = []
-    for name, hold in (("op_low", 0), ("op_high", 1)):
-        step = lockout_hold.operating_point(name, hold)
-        step["measurements"].append(expr("uvlo_ok_v", "V", f"v({UVLO_OK[arm]})"))
-        steps.append(step)
-    steps.append(lockout_hold.hold_transient())
+    uvlo_ok = expr("uvlo_ok_v", "V", f"v({UVLO_OK[arm]})")
     return _split(
         steps_envelope(
             body,
@@ -411,7 +406,7 @@ def hold_request(body, arm, logic, drive):
                 "temperature_c": list(TEMPS),
                 "supply_v": {"vsup_logic": [logic], "vsup_drv": [drive]},
             },
-            steps,
+            lockout_hold.lockout_hold_steps([uvlo_ok]),
             lockout_hold.hold_current_comparisons(),
         )
     )
