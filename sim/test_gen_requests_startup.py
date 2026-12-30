@@ -1380,7 +1380,7 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
     START = "HOLD_SETTLED_START"
     STOP = "HOLD_TRAN_STOP"
     # The edits: the window start is the issue's own, 120 us -> 130 us; the
-    # stop, 220 us -> 200 us, inside the bodies' own 220 us parking; the
+    # stop, 220 us -> 200 us; the
     # step, 10 ns -> 5 ns, #976's.
     EDITS = ((STEP, "5n"), (START, "130u"), (STOP, "200u"))
 
@@ -1425,6 +1425,48 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
                 _rewindowed(row, start, end) for row in before["measurements"]
             ],
         }
+
+    def test_a_stop_definition_edit_moves_each_deck_with_its_request(
+        self,
+    ) -> None:
+        """The generator, run once with the stop's definition edited to
+        240 us: in each hold, on every grid, the deck's active PWL card ends
+        where its request's transient does, its header says so, and no other
+        card of the deck moves. The definition is edited where it stands:
+        the decks are declared at import, ahead of any override installed
+        above the entry point."""
+        committed = f'{self.STOP} = "220u"\n'
+
+        def lengthen_stop(tmp: pathlib.Path) -> None:
+            script = tmp / self.GENERATOR
+            source = script.read_text()
+            self.assertEqual(source.count(committed), 1)
+            script.write_text(
+                source.replace(committed, f'{self.STOP} = "240u"\n')
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, lengthen_stop)
+        documents = _compare_regenerated(
+            self, tmp, self.DIRECTORY, self.HOLDS + _all_twins(self.HOLDS)
+        )
+        for name, (before, after) in documents.items():
+            with self.subTest(request=name):
+                self.assertEqual(
+                    after, self._replayed(before, self.STOP, "240u")
+                )
+                body = before["netlist"]
+                cards = _deck_cards(STARTUP_KLT / body)
+                (supply,) = [card for card in cards if card.startswith("vsup ")]
+                volts = supply.removesuffix(")").split()[-1]
+                moved = supply.replace(f" 220u {volts})", f" 240u {volts})")
+                self.assertNotEqual(moved, supply)
+                self.assertEqual(
+                    _deck_cards(tmp / self.DIRECTORY / body),
+                    [moved if card == supply else card for card in cards],
+                )
+                text = (tmp / self.DIRECTORY / body).read_text()
+                self.assertIn(f"hold {volts} V to 240 us.", text)
+                self.assertNotIn("220 us", text)
 
     def test_a_shared_timing_edit_moves_all_three_holds(self) -> None:
         """The generator, run once per shared value edited: in all three

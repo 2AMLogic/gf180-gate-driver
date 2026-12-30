@@ -265,11 +265,13 @@ def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
 
 # The timing of the three stuck-rail holds (issue #1002): one step, one
 # settled-window start and one transient stop for the 2 V, 3 V and 5 V
-# requests alike -- all three DUT bodies park at 20 us and carry the rail to
-# 220 us -- so a timing edit cannot leave one of them reporting a different
-# slice of the same hold protocol. The stop ends the settled window too
-# (issue #972). The ramps', the brownout's and the dead-init runs' timings
-# belong to other stimuli.
+# requests alike -- all three DUT bodies park at HOLD_RAMP_END and carry the
+# rail to HOLD_TRAN_STOP, their supply cards and headers rendered from those
+# two values (issue #1786) -- so a timing edit cannot leave one of them
+# reporting a different slice of the same hold protocol. The stop ends the
+# settled window too (issue #972). The ramps', the brownout's and the
+# dead-init runs' timings belong to other stimuli.
+HOLD_RAMP_END = "20u"
 HOLD_TRAN_STEP = "10n"
 HOLD_SETTLED_START = "120u"
 HOLD_TRAN_STOP = "220u"
@@ -874,6 +876,21 @@ class StartupCase:
     build_request: Callable[[], dict]
 
 
+def _hold_deck(title, volts, state):
+    """One stuck-rail hold's deck: the supply card ramps to ``volts`` by
+    ``HOLD_RAMP_END`` and parks there to ``HOLD_TRAN_STOP``, the stop its
+    request runs to (issue #1786). ``state`` closes the header's stimulus
+    paragraph with what that parked level must show."""
+    ramp_us = HOLD_RAMP_END.removesuffix("u")
+    stop_us = HOLD_TRAN_STOP.removesuffix("u")
+    return StartupDeck(
+        title,
+        f"vsup VDD_DRV 0 pwl(0 0 {HOLD_RAMP_END} {volts} {HOLD_TRAN_STOP} {volts})",
+        f"pwl 0 -> {volts} V over {ramp_us} us, then hold {volts} V to "
+        f"{stop_us} us. {state}",
+    )
+
+
 # The twelve startup stimuli of the plan (../README.md "Gate 3: startup
 # path"), one declaration per case: the deck its body renders beside the
 # direct request-builder call that runs it, whose ``netlist`` is the body's
@@ -955,30 +972,30 @@ STARTUP_CASES = (
     ),
     # Stuck rails: the dynamic form of 0024's settled table.
     StartupCase(
-        StartupDeck(
+        _hold_deck(
             "startup grid, power-on to a stuck 2.0 V rail (below the falling-trip\n"
             "window, the 0024 'released at 2 V' failure level).",
-            "vsup VDD_DRV 0 pwl(0 0 20u 2 220u 2)",
-            "pwl 0 -> 2 V over 20 us, then hold 2 V to 220 us. Settled `lockout` must\n"
+            2,
+            "Settled `lockout` must\n"
             "be HIGH and OUT low: with MKICK deleted this exact level released OUT at\n"
             "27 C in record 0024's table.",
         ),
         lambda: _hold("body-startup-hold-2v0.spice", hold_below),
     ),
     StartupCase(
-        StartupDeck(
+        _hold_deck(
             "startup grid, power-on to a stuck 3.0 V rail (inside/below the window).",
-            "vsup VDD_DRV 0 pwl(0 0 20u 3 220u 3)",
-            "pwl 0 -> 3 V over 20 us, then hold 3 V to 220 us. The middle row of\n"
+            3,
+            "The middle row of\n"
             "record 0024's 27 C table (lockout must stay HIGH).",
         ),
         lambda: _hold("body-startup-hold-3v0.spice", hold_below),
     ),
     StartupCase(
-        StartupDeck(
+        _hold_deck(
             "startup grid, power-on to a normal 5.0 V rail.",
-            "vsup VDD_DRV 0 pwl(0 0 20u 5 220u 5)",
-            "pwl 0 -> 5 V over 20 us, then hold 5 V to 220 us. 5 V is above every\n"
+            5,
+            "5 V is above every\n"
             "corner's rising trip, so the settled state must be RELEASED (lockout low)\n"
             "with the core alive -- the 0024 5 V row, now at 15 corners.",
         ),
