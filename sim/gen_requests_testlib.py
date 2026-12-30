@@ -54,6 +54,15 @@ UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
 STARTUP_KLT = SIM / "uvlo-reference-study" / "klt"
 GUARANTEED_OFF_KLT = SIM / "gate-driver-core-uvlo-guaranteed-off" / "klt"
 
+# Inherited Git settings that change what a pathspec matches, kept out of
+# ``_tracked_paths``'s query (the set ``scripts/run_tests.py`` drops).
+PATHSPEC_OVERRIDES = (
+    "GIT_LITERAL_PATHSPECS",
+    "GIT_GLOB_PATHSPECS",
+    "GIT_NOGLOB_PATHSPECS",
+    "GIT_ICASE_PATHSPECS",
+)
+
 # The schematic bench's files the two item-7 generators reach, relative to
 # sim/: its manifest, which builds the PEX requests and the attribution
 # controls; the circuit body each renders its own from; and the PDK switch
@@ -231,16 +240,23 @@ POSTLAYOUT_DRIVE_FACETS = (
 )
 
 
-def _tracked_paths() -> list[str]:
-    """Every path git tracks under ``sim/``, relative to ``sim/``.
+def _tracked_paths(pathspec: str) -> list[str]:
+    """The paths git tracks under ``sim/`` that ``pathspec`` selects,
+    relative to ``sim/``.
 
-    The one enumeration behind each tracked-fixture selector: the committed
+    The one index query behind each tracked-fixture selector: the committed
     requests and campaign specs (``_tracked_requests`` and
-    ``_tracked_campaigns``) file these by directory, and the circuit bodies
-    beside a generator (``_tracked_files``) are read straight off it.
+    ``_tracked_campaigns``) and the circuit bodies beside a generator
+    (``_generated_bodies``). Inherited ``PATHSPEC_OVERRIDES`` are dropped,
+    so the pathspec's magic is honoured and matching stays case-sensitive.
     """
+    env = {k: v for k, v in os.environ.items() if k not in PATHSPEC_OVERRIDES}
     listing = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=SIM, capture_output=True, check=True
+        ["git", "ls-files", "-z", "--", pathspec],
+        cwd=SIM,
+        capture_output=True,
+        check=True,
+        env=env,
     )
     return [os.fsdecode(raw) for raw in listing.stdout.split(b"\0") if raw]
 
@@ -255,10 +271,8 @@ def _tracked_json(prefix: str) -> dict[str, list[str]]:
     being committed, not by being listed here as well.
     """
     tracked: dict[str, list[str]] = {}
-    for rel in _tracked_paths():
-        path = pathlib.Path(rel)
-        if path.name.startswith(prefix) and path.name.endswith(".json"):
-            tracked.setdefault(path.parent.as_posix(), []).append(rel)
+    for rel in _tracked_paths(f":(glob)**/{prefix}*.json"):
+        tracked.setdefault(pathlib.Path(rel).parent.as_posix(), []).append(rel)
     return {directory: sorted(files) for directory, files in tracked.items()}
 
 
@@ -387,27 +401,6 @@ def _tracked_startup_requests(infix: str = "") -> list[pathlib.Path]:
     ]
 
 
-def _tracked_files(directory: pathlib.Path, suffix: str) -> list[pathlib.Path]:
-    """The ``*<suffix>`` files git tracks directly under ``directory``, sorted.
-
-    Globbed off the working directory, an untracked draft beside the
-    committed files would become a fixture before anyone had reviewed it.
-    ``directory`` is under ``sim/``; which files are fixtures is the
-    index's (``_tracked_paths``), and each comes back as its working-tree
-    path, so a caller reads a staged addition or an edit as it stands
-    there. The order is the glob's, and which files a caller reads, and
-    what it holds them to, stay the caller's.
-    """
-    prefix = directory.relative_to(SIM).as_posix() + "/"
-    return [
-        SIM / rel
-        for rel in sorted(_tracked_paths())
-        if rel.startswith(prefix)
-        and "/" not in rel[len(prefix) :]
-        and rel.endswith(suffix)
-    ]
-
-
 def _generated_bodies(script_rel: str) -> tuple[str, ...]:
     """The circuit bodies a generator renders, relative to ``sim/``.
 
@@ -418,18 +411,18 @@ def _generated_bodies(script_rel: str) -> tuple[str, ...]:
     hold a generator to: for the study's, a body is pinned by being
     committed, not by being listed here as well, so a deck retired from the
     generator and left in the index is one it did not write rather than one
-    no check names. Which files is the index's (``_tracked_files``), as
+    no check names. Which files is the index's (``_tracked_paths``), as
     for the requests; the bytes are read where each check reads them.
     """
     sources = SOURCE_DECKS.get(script_rel)
     if sources is None:
         return GENERATED_BODIES.get(script_rel, ())
     kept = {pathlib.Path(rel).name for rel in sources}
-    directory = (SIM / script_rel).parent
+    directory = pathlib.Path(script_rel).parent.as_posix()
     return tuple(
-        path.relative_to(SIM).as_posix()
-        for path in _tracked_files(directory, ".spice")
-        if path.name.startswith("body-") and path.name not in kept
+        rel
+        for rel in sorted(_tracked_paths(f":(glob){directory}/body-*.spice"))
+        if pathlib.Path(rel).name not in kept
     )
 
 
