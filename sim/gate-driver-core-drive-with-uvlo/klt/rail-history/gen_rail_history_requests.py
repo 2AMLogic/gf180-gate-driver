@@ -8,8 +8,8 @@ from 0 V (``from-zero``) and from the 6.0 V stretch rail (``from-stretch``)
 -- two slower-ramp rate controls at the points the trip table puts between
 their trips, and the ten extracted-leg requests (four points, both
 approaches, and the slower ramp from 0 V at the two between-trips points).
-``--extracted PATH`` also stages, under ``extracted/``, the two bodies the
-extracted requests name around the extracted DUT at PATH.
+``--extracted PATH`` also stages four bodies under ``extracted/``, one for
+each approach and ramp rate, with the extracted DUT at PATH.
 
 Each body is the graded deck with three stimulus cards changed. The drive
 rail keeps the deck's scaling trick for IN: ``vsup_drv`` keeps the swept grid
@@ -48,7 +48,12 @@ from harness.klt_request import (  # noqa: E402
     measurement,
     write_request,
 )
-from harness.schematic_deck import DUT_INCLUDE, SWITCH_INCLUDE  # noqa: E402
+from harness.schematic_deck import (  # noqa: E402
+    DUT_INCLUDE,
+    SWITCH_INCLUDE,
+    include_indices,
+    source_includes,
+)
 
 # The deck's IN pulse, in ns; the approach is laid in front of it unchanged.
 DELAY_NS, EDGE_NS, HIGH_NS, PERIOD_NS = 20, 1, 300, 700
@@ -107,10 +112,13 @@ def swap(lines, old, new):
     lines[lines.index(old)] = new
 
 
-def rail_body(deck, expression, start, ramp_ns, hold_ns, out, includes):
-    """The drive deck with the rail history; ``includes`` maps each deck
-    include target to the path its card names, relative to ``out``."""
-    lines = deck.split("\n")
+def relative_include(path, directory):
+    return f'.include "{os.path.relpath(path, directory)}"'
+
+
+def rail_body(deck, expression, start, ramp_ns, hold_ns):
+    """Apply the three stimulus changes to a copy of the relocated deck lines."""
+    lines = deck.copy()
     swap(
         lines,
         PULSE,
@@ -135,8 +143,6 @@ def rail_body(deck, expression, start, ramp_ns, hold_ns, out, includes):
             )
         ),
     )
-    for target, path in includes.items():
-        swap(lines, f'.include "{target}"', f'.include "{os.path.relpath(path, out)}"')
     return "\n".join(lines)
 
 
@@ -192,28 +198,32 @@ def generate(out, extracted):
     tb = klt_drive.manifest(HERE.parent)
     # Both decks are read, and every body rendered, before any write: a deck
     # that lost a card refuses the run with nothing on disk.
-    schematic = (HERE.parent / "body.spice").read_text()
-    pex = (HERE.parent / "pex" / "body.spice").read_text()
-    includes = {
-        SWITCH_INCLUDE: HERE.parent / SWITCH_INCLUDE,
-        DUT_INCLUDE: HERE.parent / DUT_INCLUDE,
-    }
+    schematic = (HERE.parent / "body.spice").read_text().split("\n")
+    switch_at, dut_at = source_includes(schematic)
+    schematic[switch_at] = relative_include(HERE.parent / SWITCH_INCLUDE, out)
+    schematic[dut_at] = relative_include(HERE.parent / DUT_INCLUDE, out)
+
     staged = out / "extracted"
-    # The extracted bodies are rendered from the documented staging path when
-    # nothing is staged, so the PEX deck's three cards are checked either way.
+    # Use the documented DUT path to validate the PEX deck in default mode too.
     target = DEFAULT_EXTRACTED if extracted is None else extracted
+    pex = (HERE.parent / "pex" / "body.spice").read_text().split("\n")
+    (pex_dut_at,) = include_indices(
+        pex,
+        "PEX deck gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
+        ("DUT include", "dut.spice"),
+    )
+    pex[pex_dut_at] = relative_include(target, staged)
+
     # Path relative to ``out`` -> (deck text, the ramp it was rendered with);
     # a request over a deck is timed from that entry.
     bodies = {}
-    for leg, deck, deck_dir, deck_includes, slow_ramp_ns in (
-        ("", schematic, out, includes, SLOW_RAMP_NS),
-        ("extracted/", pex, staged, {"dut.spice": target}, EXTRACTED_SLOW_RAMP_NS),
+    for leg, deck, slow_ramp_ns in (
+        ("", schematic, SLOW_RAMP_NS),
+        ("extracted/", pex, EXTRACTED_SLOW_RAMP_NS),
     ):
         for stem, start, expression in APPROACHES:
             for name, ramp_ns in ((stem, RAMP_NS), (f"slow-{stem}", slow_ramp_ns)):
-                text = rail_body(
-                    deck, expression, start, ramp_ns, HOLD_NS, deck_dir, deck_includes
-                )
+                text = rail_body(deck, expression, start, ramp_ns, HOLD_NS)
                 bodies[f"{leg}body-{name}.spice"] = (text, ramp_ns)
     for name, (text, _) in bodies.items():
         if name.startswith("extracted/"):

@@ -1,7 +1,7 @@
 """The schematic drive deck's two source includes, located by their active
 cards (issue #1078).
 
-Two generators render a circuit body from the schematic drive deck,
+The item-7 generators render a circuit body from the schematic drive deck,
 ``gate-driver-core-drive-with-uvlo/klt/body.spice`` -- the item-5 bench's
 `klt sim` body -- and each swaps the deck's two includes for cards of its
 own:
@@ -25,6 +25,9 @@ attribution write four controls with no active DUT include while the PEX
 generator refused; and a switch directive spelled ``.inc`` rendered the PEX
 body and failed attribution. Both now locate the two cards here, by the one
 lookup, and put their own cards at the lines it returns.
+
+The rail-history generator uses the same lookup for the schematic deck
+and locates the PEX deck's single DUT include with ``include_indices``.
 
 The card model is the one the PEX generator has read since #1069: a line is
 a comment when its first character is ``*``, and an include card is one
@@ -66,25 +69,27 @@ def include_target(line):
     return None
 
 
-def source_includes(lines):
-    """Return the indices of the switch and DUT include cards in ``lines``.
-
-    Raise ``ValueError`` naming the include if its active card is missing
-    or appears more than once.
-    """
+def include_indices(lines, deck, *includes):
+    """Locate one active card per (description, path) pair, in the given order."""
     targets = [include_target(line) for line in lines]
     found_at = []
-    for what, path in (
-        ("switch include", SWITCH_INCLUDE),
-        ("schematic DUT include", DUT_INCLUDE),
-    ):
+    for what, path in includes:
         target = f'"{path}"'
         found = targets.count(target)
         if found != 1:
             raise ValueError(
-                f"Cannot identify the {what} in the schematic deck "
-                f"gate-driver-core-drive-with-uvlo/klt/body.spice: expected "
+                f"Cannot identify the {what} in the {deck}: expected "
                 f"one active .include {target}, found {found}"
             )
         found_at.append(targets.index(target))
     return tuple(found_at)
+
+
+def source_includes(lines):
+    """Return the indices of the schematic deck's unique switch and DUT includes."""
+    return include_indices(
+        lines,
+        "schematic deck gate-driver-core-drive-with-uvlo/klt/body.spice",
+        ("switch include", SWITCH_INCLUDE),
+        ("schematic DUT include", DUT_INCLUDE),
+    )
