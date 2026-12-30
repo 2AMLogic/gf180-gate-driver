@@ -1626,7 +1626,7 @@
                 "path": "verification/signoff/repo-hygiene.inventory.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:2c72c5efd63492edc1445bbe81e38cc389b6ff1a00a026b89b157127b3150982",
+              "content_hash": "sha256:bed6e012014a0987bb81ec273cc92288a206a0544ba36f2147515dd900298bd4",
               "status": "verified"
             },
             {
@@ -1634,7 +1634,7 @@
                 "path": ".github/workflows/ci.yml",
                 "scope": "repo"
               },
-              "content_hash": "sha256:d6a0c97a5e805c2b9e16885a01057028b150673ffa1f453562a9e475693b48de",
+              "content_hash": "sha256:a258331eb94cce3e2fbf124341abd6cfcc6961b5fab969786f708bde674d4e6c",
               "status": "verified"
             }
           ],

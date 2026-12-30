@@ -1061,24 +1061,16 @@ must move with it, and CI enforces that:
    ```
 
 `klt` install for grading-only (no PDK — this is what the
-`signoff` CI job does; `klayout` is installed only because the CLI entry
-imports it eagerly, the module itself is unused by grading). The pin is the exact source commit the committed
+`signoff` CI job does). The pin is the exact source commit the committed
 report was graded with (klayout-tools commit `8dd067e1…`, moved from merge `33df0b12…` by issue #1446 for klayout-tools #5945's per-file records format, which the item-10 attest envelope uses; `33df0b12` was reached from `879d39ba…` by issue #511 for klayout-tools #5862's canonical-YAML attest mode, itself moved from `3a75c3ae…` by issues #367 and #368; see "Grader pin move, 33df0b12 to 8dd067e1"); the PyPI
 `0.5.0` wheel predates it (it bundles the 10-item tiers doc and lacks the
 `source_doc_content_hash` report field, so its render can never match
-`tier-report.json`). `jsonschema` is required
-because `klt`'s CLI entry imports it eagerly, `pyyaml` because the
-canonical-YAML attest module #5862 added imports it at module level, and
-`klayout` because that same entry imports `erc_islands` (`klayout.db`)
-before parsing any argument — at this pin the CLI eagerly imports all
-three and no more (klayout-tools declares `jsonschema>=4.0`, `klayout>=0.30` and
-`pyyaml>=6`; `--no-deps` skips them, so each is listed by hand; re-checked
-against `8dd067e1` by installing exactly those and running the grading
-path, see the #1446 pin-move section below):
+`tier-report.json`). pip resolves the runtime
+dependencies from the pinned package's own metadata, so there is no list here
+to keep in step with a pin move (issue #570):
 
 ```bash
-pip install --no-deps "git+https://github.com/2AMLogic/klayout-tools@8dd067e180a92e3ed92d5a3b73642545a50f7c5a"
-pip install 'jsonschema>=4.0' 'pyyaml>=6' 'klayout>=0.30'
+pip install "git+https://github.com/2AMLogic/klayout-tools@8dd067e180a92e3ed92d5a3b73642545a50f7c5a"
 ```
 
 On a shared host with provisioned tool paths (e.g. a fleet worker), run that
