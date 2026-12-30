@@ -183,9 +183,9 @@ class EntryPoints(sandbox.EntryPointSandbox):
             self.root / "layout" / "build" / "gate_driver_core.ref.one-device-short.spice")
         self.control = sandbox.load("layout/lvs/lvs_negative_control.py")
 
-    def request_target(self, bench: str, request: dict, side: str, key: str) -> Path:
+    def request_target(self, result: SimpleNamespace, side: str, key: str) -> Path:
         """Where a staged request's ``side.key`` path resolves to."""
-        return (self.stage(bench) / request[side][key]).resolve()
+        return (result.stage / result.request[side][key]).resolve()
 
     def runner_paths(self) -> dict:
         """``run_lvs``'s module constants, redirected into the temp tree."""
@@ -420,16 +420,12 @@ class SharedComparisonTest(EntryPoints):
                 [[str(self.klt), "lvs", request_arg, "--format", "json"], str(self.root)],
                 [[str(self.klt), "lvs", request_arg, "--format", "text"], str(self.root)],
             ])
-        self.assertEqual(self.request_target(RUNNER_BENCH, runner.request, "layout", "file"),
-                         self.gds)
+        self.assertEqual(self.request_target(runner, "layout", "file"), self.gds)
         self.assertEqual(
-            self.request_target(RUNNER_BENCH, runner.request, "reference", "netlist"),
-            self.reference)
+            self.request_target(runner, "reference", "netlist"), self.reference)
+        self.assertEqual(self.request_target(control, "layout", "file"), self.gds)
         self.assertEqual(
-            self.request_target(CONTROL_BENCH, control.request, "layout", "file"), self.gds)
-        self.assertEqual(
-            self.request_target(CONTROL_BENCH, control.request, "reference", "netlist"),
-            self.perturbed)
+            self.request_target(control, "reference", "netlist"), self.perturbed)
 
     def test_rejected_tool_exit_fails_both_without_storing(self):
         for name, run in (("runner", lambda **kw: self.run_runner(_match(), **kw)),

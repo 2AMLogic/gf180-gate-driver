@@ -270,10 +270,6 @@ class EntryPoints(sandbox.EntryPointSandbox):
         prefix = f"layout/erc/reports/negative-control/{arm}/{RID}.erc"
         return [f"{prefix}-request.json", f"{prefix}.json", f"{prefix}.txt"]
 
-    def arm_stages(self) -> dict:
-        """Each control arm's stage dir, by arm name (never made by this)."""
-        return {arm: self.stage(self.arm_bench(arm)) for arm in ARMS}
-
     def pinned_klt(self) -> Path:
         """A second copy of the stub under another name, for ``--klt``."""
         pinned = self.klt.parent / "klt-pinned"
@@ -433,7 +429,7 @@ class ControlArmsTest(EntryPoints):
         self.assertEqual(r.puts, [[], [], []], "a control arm commits nothing")
         for arm in ARMS:
             with self.subTest(arm=arm):
-                stage = self.arm_stages()[arm]
+                stage = self.stage(self.arm_bench(arm))
                 self.assertEqual(r.stages[self.arm_bench(arm)], [
                     f"{RID}.erc-request.json", f"{RID}.erc.json", f"{RID}.erc.txt",
                 ])
@@ -504,7 +500,7 @@ class SharedInvocationTest(EntryPoints):
         ])
         self.assertEqual(
             runner_envelope,
-            (self.arm_stages()["deck-clean"] / f"{RID}.erc.json").read_text(),
+            (self.stage(self.arm_bench("deck-clean")) / f"{RID}.erc.json").read_text(),
             "the same command, so the same report",
         )
 
