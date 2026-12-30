@@ -445,18 +445,18 @@ class RecordExists(RuntimeError):
     """Refused to overwrite an existing append-only record."""
 
 
-def _refuse_if_exists(path: Path, message: str) -> None:
-    """Shared append-only guard: raise :class:`RecordExists` if ``path`` exists.
+def _snapshot_path(directory: Path, record: str) -> Path:
+    """Prepare the destination for the netlist snapshot of ``record``.
 
-    Every evidence writer in this module (netlist snapshots, records, both
-    the ``tb.json``-grid and ``device-*`` flavors) mints a fresh path and
-    must refuse to overwrite it rather than clobber existing evidence -- see
-    the module docstring's "append-only" contract. Factored out so all
-    writers share one guard instead of re-implementing the
-    exists-check-then-raise a few lines apart.
+    Creates ``directory`` if needed and returns ``<directory>/<record>.spice``,
+    raising :class:`RecordExists` if that file already exists -- see the module
+    docstring's "append-only" contract. Shared by both snapshot writers.
     """
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{record}.spice"
     if path.exists():
-        raise RecordExists(message)
+        raise RecordExists(f"{path} already exists; append-only evidence is never rewritten")
+    return path
 
 
 def write_netlist_snapshot(
@@ -468,9 +468,7 @@ def write_netlist_snapshot(
     DUT netlist used for this record", so later edits to ``testbench/`` never
     change what an existing record refers to.
     """
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{record_id}.spice"
-    _refuse_if_exists(path, f"{path} already exists; append-only evidence is never rewritten")
+    path = _snapshot_path(out_dir, record_id)
     header = "\n".join(
         [
             f"* Frozen netlist snapshot for record {record_id}",
@@ -811,8 +809,6 @@ def write_device_netlist_snapshot(snapshot_dir: Path, record: str, deck: Path) -
     A device testbench is a single self-contained file with no separate DUT to
     fold in, so unlike :func:`write_netlist_snapshot` this is a verbatim copy.
     """
-    snapshot_dir.mkdir(parents=True, exist_ok=True)
-    path = snapshot_dir / f"{record}.spice"
-    _refuse_if_exists(path, f"{path} already exists; append-only evidence is never rewritten")
+    path = _snapshot_path(snapshot_dir, record)
     shutil.copyfile(deck, path)
     return path
