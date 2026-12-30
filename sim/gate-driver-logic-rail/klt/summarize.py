@@ -14,7 +14,7 @@ import json
 import sys
 from pathlib import Path
 
-from excursions import crossing_spec, peak_interval, rows_of, validate_report
+from excursions import corner_key, crossing_spec, peak_interval, rows_of, validate_report
 from gen_requests import GRID, SENSITIVITY
 
 HERE = Path(__file__).resolve().parent
@@ -27,10 +27,6 @@ DRIFT = (("zero", "at zero"), ("hold_100us", "+0.1 ms"), ("hold_1ms", "+1 ms"),
 
 def volts(v):
     return f"{v:.4f}" if abs(v) >= 1e-3 else f"{v * 1e6:.1f} µV"
-
-
-def corner_key(c):
-    return c["process"], c["supply_v"]["vtarget"], c["temperature_c"]
 
 
 def load(case, reports, requests, prefix):

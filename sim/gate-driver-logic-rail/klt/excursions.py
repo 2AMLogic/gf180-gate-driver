@@ -45,15 +45,18 @@ def peak_interval(rows, crossing_spec):
     return start, stop, stop - start
 
 
+def corner_key(corner):
+    return corner["process"], corner["supply_v"]["vtarget"], corner["temperature_c"]
+
+
 def validate_report(request, report):
     """Check the deck and exact PVT coverage before interpreting measurements."""
     if Path(report["netlist"]["path"]).name != Path(request["netlist"]).name:
         raise ValueError("report names a different sequence deck")
     grid = request["corners"]
     expected = set(product((p["name"] for p in grid["process"]),
-                           grid["temperature_c"], grid["supply_v"]["vtarget"]))
-    points = [(c["process"], c["temperature_c"], c["supply_v"]["vtarget"])
-              for c in report["corners"]]
+                           grid["supply_v"]["vtarget"], grid["temperature_c"]))
+    points = [corner_key(corner) for corner in report["corners"]]
     if len(points) != len(expected) or set(points) != expected:
         raise ValueError("report does not cover the request's PVT points exactly once")
 
