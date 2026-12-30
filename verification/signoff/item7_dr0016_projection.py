@@ -96,11 +96,8 @@ def in_proposed_scope(row: dict) -> bool:
     return row["testbench"] == TESTBENCH and row["measurement"] == MEASUREMENT and row["corner_id"] in CORNERS
 
 
-def grade(row: dict, limits: dict, proposed: bool) -> dict:
-    """`row` with its three statuses re-derived; `proposed` applies the floor in scope."""
-    bounds = limits[(row["testbench"], row["measurement"])]
-    if proposed and in_proposed_scope(row):
-        bounds = {**bounds, "min": FLOOR_A}
+def grade(row: dict, bounds: dict) -> dict:
+    """`row` with its three statuses re-derived against `bounds`."""
 
     def leg(value):
         if value is None:
@@ -124,7 +121,7 @@ def project(report: dict, limits: dict) -> dict:
     """Official counts, projected counts and every row with both classifications."""
     recorded = report["delta"]
     for was in recorded:
-        now = grade(was, limits, proposed=False)
+        now = grade(was, limits[(was["testbench"], was["measurement"])])
         for key in ("schematic_status", "extracted_status", "status"):
             if was[key] != now[key]:
                 raise ProjectionError(
@@ -136,10 +133,13 @@ def project(report: dict, limits: dict) -> dict:
     if official != declared:
         raise ProjectionError(f"control: the rows count {official}, which does not reproduce the report's {declared}")
     # The control vouches for every recorded classification, so only rows the proposal names are graded again.
-    rows = [
-        {**(grade(was, limits, proposed=True) if in_proposed_scope(was) else was), "recorded_status": was["status"]}
-        for was in recorded
-    ]
+    rows = []
+    for was in recorded:
+        now = was
+        if in_proposed_scope(was):
+            bounds = limits[(was["testbench"], was["measurement"])]
+            now = grade(was, {**bounds, "min": FLOOR_A})
+        rows.append({**now, "recorded_status": was["status"]})
     return {
         "official": official,
         "projected": counts(rows),
