@@ -106,6 +106,7 @@ bytes.
 import re
 import sys
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 from math import sqrt
 from pathlib import Path
@@ -1225,11 +1226,13 @@ def budget_requests(trip_deck):
     budget deck beside the prior run's requests."""
     probes, deck = mismatch_probes(trip_deck)
     grid = trip(BUDGET_BODY)
+    # Copied before either probe axis is assigned: the two requests differ
+    # in their ``corners`` alone.
+    diagnostic = deepcopy(grid)
     grid["corners"]["params"] = {"probe": list(probe_axis(probes))}
 
     # Nonlinear mirror check at the one outlier in the first-order grid.
     # 3- and 5-point Gauss-Hermite abscissas for a standard normal variable.
-    diagnostic = trip(BUDGET_BODY)
     corners = diagnostic["corners"]
     corners["process"] = process_entries(["ss"])
     corners["temperature_c"] = [-40.0]
