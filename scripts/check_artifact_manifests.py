@@ -399,9 +399,8 @@ def verify_entry(broker: Broker, entry: dict) -> dict:
     return {**result, "status": "ok"}
 
 
-def verify(paths: list[str], env=None) -> int:
-    env = os.environ if env is None else env
-    base = env.get(ENV_BROKER)
+def verify(paths: list[str]) -> int:
+    base = os.environ.get(ENV_BROKER)
     if not base:
         raise ToolError(f"no artifact broker configured: set ${ENV_BROKER}. Hash "
                         "verification needs the broker; this is not a pass")
