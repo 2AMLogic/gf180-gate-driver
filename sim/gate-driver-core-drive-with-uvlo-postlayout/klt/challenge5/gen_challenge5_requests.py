@@ -16,8 +16,8 @@ the same bench as the spec-rail RC record:
     temperatures x 3 tied rail pairs). It is ``harness.klt_drive.request``
     over ``../body-rc.spice`` at the nominal tier -- the measurement rows,
     bounds and transient command of ``../request-nominal-rc.json``, read from
-    ``../../testbench/tb.json`` the same way -- with the supply axis replaced
-    and nothing else. The timing rows are the rail-normalised 10 / 50 / 90 %
+    ``../../testbench/tb.json`` the same way -- built directly on the
+    Challenge supply axis, passed as ``supply_override``. The timing rows are the rail-normalised 10 / 50 / 90 %
     crossings, so a point whose OUT never reaches a threshold reports no
     value; the three 200 ns probes (lockout, OUT, VDD_DRV) and ``vout_max_v``
     return a value at every point and say why.
@@ -105,10 +105,10 @@ def challenge_supply_v():
 
 
 def grid_request(tb):
-    """The 45-point request: the nominal RC request on the Challenge axis."""
-    req = request(BODY, tb, False, uvlo_probes(tb))
-    req["corners"]["supply_v"] = challenge_supply_v()
-    return req
+    """The 45-point request: nominal RC bounds, built on the Challenge axis."""
+    return request(
+        BODY, tb, False, uvlo_probes(tb), supply_override=challenge_supply_v()
+    )
 
 
 def crossing_rows():
