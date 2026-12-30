@@ -237,7 +237,8 @@ def build_reference() -> tuple[str, dict]:
 
     lines: list[str] = []
     counts = {"nfet": 0, "pfet": 0, "cap": 0, "res": 0}
-    used_nets: set[str] = set()
+    # MOS terminal nets only: these become the pins (see "Pins" below).
+    named_nets: set[str] = set()
 
     for device in devices:
         # d/g/s keep their own schematic name unchanged -- `GND_DRV` and
@@ -249,13 +250,16 @@ def build_reference() -> tuple[str, dict]:
         # identity, `BODY_NET`.
         d, g, s = device.d, device.g, device.s
         body = _body_net(device.b)
-        used_nets.update((d, g, s, body))
+        named_nets.update((d, g, s, body))
         counts[device.flavor] += device.fingers
         for finger in range(device.fingers):
             lines.append(
                 f"M{device.name}_{finger} {d} {g} {s} {body} "
                 f"{device.flavor} L={device.l_um:g}U W={device.w_um:g}U"
             )
+
+    # The full net inventory also takes the passive nets added below.
+    used_nets = set(named_nets)
 
     # Transform 6: the MiM stack. Written in the plain-element form
     # `NetlistSpiceReader` turns into a device class named after the model
@@ -334,8 +338,6 @@ def build_reference() -> tuple[str, dict]:
     # them as internal, unnamed nets. They still have to *match*, which is the
     # point -- the comparer has to find the four-deep series chain
     # topologically, anchored at the two named ends.
-    named_nets = {d.d for d in devices} | {d.g for d in devices} | {d.s for d in devices}
-    named_nets |= {_body_net(d.b) for d in devices}
     pins = sorted(named_nets)
 
     header = [
