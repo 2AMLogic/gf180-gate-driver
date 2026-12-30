@@ -148,9 +148,24 @@ def project(report: dict, limits: dict) -> dict:
     }
 
 
+def amps(bound: float) -> str:
+    """A heading's bound: two decimals, or every digit when two would round it."""
+    short = f"{bound:.2f}"
+    return short if float(short) == bound else str(bound)
+
+
 def render(report: dict, limits: dict, projection: dict, source: str) -> str:
-    spec_min = limits[(TESTBENCH, MEASUREMENT)]["min"]
-    rows = {row["corner_id"]: row for row in projection["rows"] if in_proposed_scope(row)}
+    bounds = limits[(TESTBENCH, MEASUREMENT)]
+    ceiling = f", <= {amps(bounds['max'])} A" if "max" in bounds else ""
+    at_spec = f">= {amps(bounds['min'])} A{ceiling}"
+    at_floor = f">= {amps(FLOOR_A)} A{ceiling}"
+    width = max(10, len(at_spec))
+    # `project()` keeps the report's row order, and its control has verified the recorded leg statuses.
+    pairs = {
+        was["corner_id"]: (was, now)
+        for was, now in zip(report["delta"], projection["rows"])
+        if in_proposed_scope(was)
+    }
     kept = [row for row in projection["rows"] if row["status"] == row["recorded_status"]]
     out = [
         "T1 item 7, offline projection for proposed decision record 0027",
@@ -161,14 +176,15 @@ def render(report: dict, limits: dict, projection: dict, source: str) -> str:
         "hashed reproduces all three recorded statuses of every row.",
         "",
         f"{TESTBENCH}.{MEASUREMENT}, both legs against both limits",
-        f"{'corner':<42} {'leg':<10} {'value (A)':<14} {f'>= {spec_min:.2f} A':<10} >= {FLOOR_A:.2f} A",
+        f"{'corner':<42} {'leg':<10} {'value (A)':<14} {at_spec:<{width}} {at_floor}",
     ]
     for corner in CORNERS:
+        was, now = pairs[corner]
         for name in LEGS:
-            value = rows[corner][f"{name}_value"]
-            at_spec = "pass" if value >= spec_min else "fail"
-            at_floor = "pass" if value >= FLOOR_A else "fail"
-            out.append(f"{corner:<42} {name:<10} {value:<14.11g} {at_spec:<10} {at_floor}")
+            value = was[f"{name}_value"]
+            shown = "absent" if value is None else f"{value:.11g}"
+            status = f"{name}_status"
+            out.append(f"{corner:<42} {name:<10} {shown:<14} {was[status]:<{width}} {now[status]}")
     out += ["", f"{'':<30} {'pass':>5} {'fail':>5} {'error':>5}"]
     for label, key in (("official (recorded)", "official"), ("PROJECTION (record 0027)", "projected")):
         out.append(f"{label:<30} " + " ".join(f"{projection[key][status]:>5}" for status in STATUSES))
