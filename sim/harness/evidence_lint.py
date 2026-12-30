@@ -878,10 +878,6 @@ def check_append_only(root: Path, base_ref: str) -> tuple[list, str | None]:
 # --- CLI --------------------------------------------------------------------
 
 
-def default_root() -> Path:
-    return Path(__file__).resolve().parents[2]
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="check_records.py",
@@ -907,7 +903,7 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
 
-    root = Path(args.root).resolve() if args.root else default_root()
+    root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[2]
     paths, source = list_evidence_paths(root)
     experiments = collect_experiments(paths)
     record_count = sum(len(e.records) for e in experiments.values())
