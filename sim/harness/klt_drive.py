@@ -303,7 +303,7 @@ def uvlo_probes(tb):
     return rows
 
 
-def schematic_measurements(tb, tier, overrides=None):
+def schematic_measurements(tb, tier, overrides=None, *, include_vdrv_probe=False):
     """The schematic drive bench's measurement rows, at one tier's bounds.
 
     The six drive rows (:func:`drive_measurement_rows`), each graded at its
@@ -326,11 +326,14 @@ def schematic_measurements(tb, tier, overrides=None):
     # UVLO end-to-end behaviour (decision record 0001 Decision 5): reported, not
     # graded -- the harness record scores these informational too, and the UVLO
     # trip points are an open finding (spec Sec.5, DR-0018), not a ratified bound.
-    # The schematic requests sample lockout and OUT, not VDD_DRV.
-    return rows + uvlo_probes(tb)[:2]
+    # Validate all three probes even when only lockout and OUT are requested.
+    probes = uvlo_probes(tb)
+    return rows + (probes if include_vdrv_probe else probes[:2])
 
 
-def schematic_request(tb, processes, temps, supply, tier, *, overrides=None):
+def schematic_request(
+    tb, processes, temps, supply, tier, *, overrides=None, include_vdrv_probe=False
+):
     """One `klt sim` request of the schematic drive bench, over ``body.spice``.
 
     The builder of the seven item-5 shards (:func:`item5_shard_requests`)
@@ -342,7 +345,8 @@ def schematic_request(tb, processes, temps, supply, tier, *, overrides=None):
     one point. Everything else comes from ``tb``, the schematic bench's
     manifest, whoever the caller is: the bounds
     (:func:`schematic_measurements`), the probe rows and the transient
-    command (:func:`transient_analysis`).
+    command (:func:`transient_analysis`). Set ``include_vdrv_probe`` to include
+    the VDD_DRV row after the default lockout and OUT rows.
     """
     return envelope(
         "body.spice",
@@ -352,7 +356,9 @@ def schematic_request(tb, processes, temps, supply, tier, *, overrides=None):
             "supply_v": dict(supply),
         },
         transient_analysis(tb),
-        schematic_measurements(tb, tier, overrides),
+        schematic_measurements(
+            tb, tier, overrides, include_vdrv_probe=include_vdrv_probe
+        ),
     )
 
 
