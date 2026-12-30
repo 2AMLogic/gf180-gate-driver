@@ -349,7 +349,8 @@ def bleed_body(out, rendered):
 
 def bodies(out, files):
     """Render every body for ``out`` into ``files``; return {arm: {bench: name}}."""
-    drive_lines = (CORE_KLT / "body.spice").read_text().split("\n")
+    source = (CORE_KLT / "body.spice").read_text()
+    drive_lines = source.split("\n")
     switch_at, dut_at = source_includes(drive_lines)
     drive_lines[switch_at] = _include(CORE_KLT / "design.ngspice", out)
     names = {}
@@ -360,7 +361,7 @@ def bodies(out, files):
         names[arm]["drive"] = f"body-drive-{arm}.spice"
         files[names[arm]["drive"]] = "\n".join((NOTE, *drive_lines))
         names[arm]["hold"] = f"body-hold-{arm}.spice"
-        files[names[arm]["hold"]] = lockout_hold.hold_body(out, dut=dut)
+        files[names[arm]["hold"]] = lockout_hold.hold_body(out, source, dut=dut)
         for bench in TRANSIENT_BENCHES:
             names[arm][bench] = f"body-{bench}-{arm}.spice"
             files[names[arm][bench]] = transient_body(out, dut, bench)

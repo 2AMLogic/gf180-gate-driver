@@ -110,12 +110,12 @@ def last_window_idrv(windows):
     return f"hold.{window_name('idrv', windows[-1][0], 'a')}"
 
 
-def hold_body(out, *, dut=HERE / DUT_INCLUDE):
-    """The schematic deck with the hold stimulus, its includes re-pointed at ``out``.
+def hold_body(out, source, *, dut=HERE / DUT_INCLUDE):
+    """Render the hold body from schematic text, with includes relative to ``out``.
 
     ``dut`` is the DUT the body includes, the schematic one unless given.
     """
-    lines = (HERE / "body.spice").read_text().split("\n")
+    lines = source.split("\n")
     switch_at, dut_at = source_includes(lines)
     for what, card, replacement in (
         ("IN pulse", PULSE, HOLD),
@@ -233,7 +233,7 @@ def request(process, temperature, rail_pairs):
 
 
 def generate(out):
-    body = hold_body(out)
+    body = hold_body(out, (HERE / "body.spice").read_text())
     out.mkdir(parents=True, exist_ok=True)
     (out / BODY).write_text(body)
     for stem, *corner in CASES:
