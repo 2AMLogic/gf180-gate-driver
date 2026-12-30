@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import getpass
+import operator
 import platform
 import re
 import shutil
@@ -228,31 +229,21 @@ def evaluate_checks(
                     continue
                 value = result.measurements[name]
                 at_stretch = has_override and is_stretch_point(result.point, rails)
-                low = (stretched if at_stretch else nominal).get("min")
-                high = (stretched if at_stretch else nominal).get("max")
+                limits = stretched if at_stretch else nominal
                 bound = "stretch" if at_stretch else "nominal"
-                if low is not None and value < low:
-                    failures.append(
-                        {
-                            "measurement": name,
-                            "kind": "min",
-                            "bound": bound,
-                            "limit": low,
-                            "value": value,
-                            "at": result.point.corner_id,
-                        }
-                    )
-                if high is not None and value > high:
-                    failures.append(
-                        {
-                            "measurement": name,
-                            "kind": "max",
-                            "bound": bound,
-                            "limit": high,
-                            "value": value,
-                            "at": result.point.corner_id,
-                        }
-                    )
+                for kind, violates in (("min", operator.lt), ("max", operator.gt)):
+                    limit = limits.get(kind)
+                    if limit is not None and violates(value, limit):
+                        failures.append(
+                            {
+                                "measurement": name,
+                                "kind": kind,
+                                "bound": bound,
+                                "limit": limit,
+                                "value": value,
+                                "at": result.point.corner_id,
+                            }
+                        )
         # Grid-level spread checks. max_spread_pct is the usual "this must be
         # stable over PVT" assertion; min_spread_pct is its inverse and exists
         # to prove the harness is actually *moving* the corner -- a measurement
