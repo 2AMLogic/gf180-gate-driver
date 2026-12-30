@@ -335,13 +335,6 @@ def worst_across_points(outcomes, names, ceiling: float) -> list[NodeWorstCase]:
     return worst
 
 
-def claim_sigma_summary(outcomes, measurement: str) -> str:
-    """`campaign.point_sigma_summary` over one named claim measurement."""
-    return campaign.point_sigma_summary(
-        outcomes, lambda outcome: outcome.values(measurement)
-    )
-
-
 def reference_log_path(
     source_experiment: str, reference_record: str, corner_id: str
 ) -> Path | None:

@@ -315,7 +315,9 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         "decision record 0015 left open."
     )
     add("")
-    stats_sigma = script_helpers.claim_sigma_summary(outcomes, CLAIM_MEASUREMENT)
+    stats_sigma = campaign.point_sigma_summary(
+        outcomes, lambda outcome: outcome.values(CLAIM_MEASUREMENT)
+    )
     add(f"  - **Spread**: σ(`inb` peak) = {stats_sigma} per PVT point.")
     if worst_overall is not None:
         outcome, hi, over_rail = worst_overall
