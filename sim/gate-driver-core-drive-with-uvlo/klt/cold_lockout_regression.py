@@ -368,19 +368,19 @@ def _find_corner(
     envelope: dict[str, Any],
     *,
     process: str,
-    vlogic: float | None = None,
-    vdrv: float | None = None,
+    rails: tuple[float, float] | None = None,
 ) -> dict[str, Any]:
+    vlogic, vdrv = rails if rails is not None else (None, None)
     for corner in envelope.get("corners", []):
         if corner.get("process") != process:
             continue
         if abs(float(corner.get("temperature_c", 0.0)) - TARGET_TEMP_C) > 1e-9:
             continue
-        if vlogic is not None or vdrv is not None:
+        if rails is not None:
             sup = corner.get("supply_v") or {}
             if (
-                abs(float(sup.get("vsup_logic", -999.0)) - float(vlogic)) > 1e-9
-                or abs(float(sup.get("vsup_drv", -999.0)) - float(vdrv)) > 1e-9
+                abs(float(sup.get("vsup_logic", -999.0)) - vlogic) > 1e-9
+                or abs(float(sup.get("vsup_drv", -999.0)) - vdrv) > 1e-9
             ):
                 continue
         return corner
@@ -506,8 +506,7 @@ def _analyze_cases(
         corner = _find_corner(
             drive_envelopes[proc],
             process=proc,
-            vlogic=vlogic,
-            vdrv=vdrv,
+            rails=(vlogic, vdrv),
         )
         mm = _meas_map(corner)
         timing = {
