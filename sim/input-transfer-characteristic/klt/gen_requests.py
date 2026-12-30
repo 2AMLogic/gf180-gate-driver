@@ -89,6 +89,7 @@ from harness.klt_request import measurement  # noqa: E402
 from harness.klt_request import process_entries  # noqa: E402
 from harness.klt_request import steps_envelope  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
+from harness.schematic_deck import cards  # noqa: E402
 
 # Decision record 0001 Decision 2: typical input hysteresis band >= 10 % of
 # VDD_LOGIC, graded on the quasi-static row. The volts figure is that fraction
@@ -368,7 +369,18 @@ def levels_body() -> str:
                 lambda line: not line.strip() or line.lstrip().startswith("*"), deck
             )
         )
-    # Replace the single-line source and its attached stimulus comment.
+    # ngspice joins a '+' line to the preceding card across blanks and comments.
+    # A continued delay would shift the plateaux past the request's samples.
+    active = [
+        card.lstrip()
+        for card in cards(circuit)
+        if not card.lstrip().startswith(("$", "//", "#"))
+    ]
+    for card, following in zip(active, active[1:]):
+        if card.split()[0].lower() == "vpls" and following.startswith("+"):
+            raise ValueError(f"{source.name}: vpls must be a single-line PWL card")
+
+    # Replace the source and its attached stimulus comment.
     circuit, count = re.subn(
         r"^(?:\*.*\n)?[ \t]*vpls[ \t]+pls[ \t]+0[ \t]+pwl\([^\n)]*\)[ \t]*$",
         f"vpls pls 0 pwl({pwl})",

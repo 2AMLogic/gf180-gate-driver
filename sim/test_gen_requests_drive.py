@@ -203,18 +203,30 @@ class LevelsBodyFollowsHysteresisCircuit(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.levels.read_text(), original.replace(load, edited))
 
-    def test_missing_or_duplicate_placeholder_fails_generation(self) -> None:
+    def test_invalid_placeholder_writes_nothing(self) -> None:
         source = self.source.read_text()
         (waveform,) = (
             line for line in source.splitlines(keepends=True) if line.startswith("vpls ")
         )
-        for count in (0, 2):
-            with self.subTest(count=count):
-                self.source.write_text(source.replace(waveform, waveform * count))
+        # A delay on the levels source would shift the first 0.7 plateau
+        # past the request's 9.95 us sample, even across a blank or comment.
+        continued = "vpls must be a single-line PWL card"
+        cases = (
+            ("", "expected one vpls PWL card, found 0"),
+            (waveform * 2, "expected one vpls PWL card, found 2"),
+            (waveform + "+ td=10u\n", continued),
+            (waveform + "\n* delay\n  + td=10u\n", continued),
+            (waveform + "  // delay\n+ td=10u\n", continued),
+        )
+        for replacement, diagnostic in cases:
+            with self.subTest(replacement=replacement):
+                self.source.write_text(source.replace(waveform, replacement))
                 result = _run_generator(self.sim, self.SCRIPT)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn(f"expected one vpls PWL card, found {count}", result.stderr)
-                self.assertFalse(self.levels.exists())
+                self.assertIn(diagnostic, result.stderr)
+                self.assertEqual(
+                    _written_files(self.source.parent), [self.source.name, "gen_requests.py"]
+                )
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
