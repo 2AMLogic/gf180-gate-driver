@@ -7,6 +7,7 @@ the original PEX directory on the schematic leg and extracted/ on the PEX leg.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -26,10 +27,17 @@ REPORT = (
 SCHEMATIC_SHA256 = "1d44250367d95eaa935645036a80f682c2e31770f908b90b46b9cc7c26dcb83c"
 
 
-def check_digest(path, expected):
-    actual = sha256_file(path)
+def check_digest(path, expected, actual=None):
+    actual = actual or sha256_file(path)
     if actual != expected.removeprefix("sha256:"):
         raise ValueError(f"{path}: expected {expected}, got {actual}")
+
+
+def read_checked(path, expected):
+    """Return the bytes of an input the replay consumes, checked in memory."""
+    data = path.read_bytes()
+    check_digest(path, expected, hashlib.sha256(data).hexdigest())
+    return data
 
 
 def generate(out):
@@ -43,16 +51,16 @@ def generate(out):
     body = HERE / "body.spice"
     extracted = out / "extracted"
     check_digest(extracted / "dut.spice", report["extraction"]["netlist_sha256"])
-    check_digest(nominal, bench["request_sha256"])
-    check_digest(body, bench["netlist_sha256"])
+    nominal_bytes = read_checked(nominal, bench["request_sha256"])
+    body_bytes = read_checked(body, bench["netlist_sha256"])
     check_digest(HERE / "dut.spice", bench["schematic_netlist_sha256"])
     check_digest(ROOT / "design/netlist/gate_driver_core.spice", SCHEMATIC_SHA256)
 
-    base = json.loads(nominal.read_text())
+    base = json.loads(nominal_bytes)
     ss = next(
         process for process in base["corners"]["process"] if process["name"] == "ss"
     )
-    (extracted / body.name).write_bytes(body.read_bytes())
+    (extracted / body.name).write_bytes(body_bytes)
     for leg, netlist, gate in (
         ("schematic", os.path.relpath(body, out), "xdut.x3.lockout"),
         ("extracted", f"extracted/{body.name}", "xdut.x3_lockout"),
