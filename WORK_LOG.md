@@ -13,6 +13,28 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-30
 
+- **Issue #1934** (closed): Derive the mismatch simulation directory from the repository root
+- **PR #1942**: Derive the mismatch simulation directory from the repository root
+- **Issue #1933** (closed): Reuse the layout sandbox put_over adapter in SignoffStore tests
+- **PR #1940**: Reuse the layout sandbox put_over adapter in SignoffStore tests
+- **Issue #1922** (closed): Remove the single-module test:layout and test:harness npm aliases
+- **PR #1931**: Remove single-module layout and harness npm test aliases
+- **Issue #1920** (closed): Tie the reference-study triangle anchor to its trip edge
+- **PR #1925**: Tie the reference-study triangle anchor to its trip edge
+- **Issue #1914** (closed): Use the shared klt flag in the ERC negative control
+- **PR #1927**: Use the shared klt flag in the ERC negative control
+- **Issue #1919** (closed): Pass UVLO drive-rail limits directly to expr_measurement
+- **PR #1930**: Pass UVLO drive-rail limits directly to expr_measurement
+- **Issue #1917** (closed): Remove the unused SOURCE_DECKS import from the startup generator tests
+- **PR #1928**: Remove unused SOURCE_DECKS import from startup generator tests
+- **Issue #1921** (closed): Remove unread Idsat and Ioff bias fields from the device runner
+- **PR #1929**: Remove unused Idsat and Ioff bias fields from the device runner
+- **Issue #1918** (closed): Use Pdk.model_lib to validate PDK discovery candidates
+- **PR #1926**: Use Pdk.model_lib to validate PDK discovery candidates
+- **Issue #1880** (closed): Define the nominal IN pulse once for UVLO deck rendering
+- **PR #1904**: Share nominal IN pulse timing across UVLO deck generators
+- **Issue #1913** (closed): Centralize seed-A and optional worst-draw selection in PointOutcome
+- **PR #1916**: Centralize seed-A and worst-draw log selection in PointOutcome.log_draws
 - **PR #1911**: Derive layout sandbox and DRC stub filenames with manifest_path
 - **PR #1910**: Normalize Markdown field text as the evidence linter parses it
 - **PR #1915**: Read the item 7 projection manifest directly from its Path
