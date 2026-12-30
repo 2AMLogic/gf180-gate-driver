@@ -69,6 +69,7 @@ from harness.klt_drive import (  # noqa: E402
 from harness.klt_request import (  # noqa: E402
     envelope,
     expr_measurement as _expr,
+    measurement,
     process_entries,
     write_request,
 )
@@ -219,16 +220,8 @@ def measurements(tier, thinox_ceiling, mim_rating):
         _expr("out_brd_max_v", "V", "vecmax(v(brd_out))"),
         _expr("out_brd_min_v", "V", "vecmin(v(brd_out))"),
         _expr("lockout_max_v", "V", "vecmax(v(x3.lockout)-v(GND_DRV))"),
-        {
-            "name": "lockout_pre_edge_v",
-            "unit": "V",
-            "spice": ".meas tran lockout_pre_edge_v FIND v(x3.lockout) AT=15n",
-        },
-        {
-            "name": "lockout_at_in_high",
-            "unit": "V",
-            "spice": ".meas tran lockout_at_in_high FIND v(x3.lockout) AT=200n",
-        },
+        measurement("lockout_pre_edge_v", "FIND v(x3.lockout) AT=15n", "V"),
+        measurement("lockout_at_in_high", "FIND v(x3.lockout) AT=200n", "V"),
         _edges("out_die_rises", "((v(OUT)-v(GND_DRV)) gt v(thref))", 1),
         _edges("out_die_falls", "((v(OUT)-v(GND_DRV)) gt v(thref))", -1),
         _edges("out_brd_rises", "(v(brd_out) gt v(thref))", 1),
