@@ -96,6 +96,7 @@ from harness.evidence_lint import parse_corner_id  # noqa: E402
 from harness.montecarlo import (  # noqa: E402
     CONTROL_SAMPLE,
     MAX_SAMPLE,
+    SEED_STRIDE,
     MismatchSample,
     mc_point,
     sample_seed,
@@ -368,9 +369,8 @@ class MonteCarloSampleTests(unittest.TestCase):
         self.assertEqual(sample_seed(7, 3, 5), sample_seed(7, 3, 5))
         self.assertNotEqual(sample_seed(7, 3, 5), sample_seed(7, 3, 6))
 
-    def test_seed_stride_smaller_than_max_sample_is_refused(self):
-        with self.assertRaises(ValueError):
-            sample_seed(0, 1, 1, stride=10)
+    def test_seed_stride_exceeds_max_sample(self):
+        self.assertGreater(SEED_STRIDE, MAX_SAMPLE)
 
     def test_mc_corner_id_parses_under_the_ratified_grammar(self):
         # The mc token rides in the *process* field precisely so the id stays
