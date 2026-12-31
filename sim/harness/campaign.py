@@ -780,10 +780,12 @@ def run_mismatch_main(
         return 2
 
     failed = sum(
-        1
+        (outcome.baseline.status != "ok")
+        + sum(
+            result.status != "ok"
+            for _, result in itertools.chain(outcome.samples, outcome.controls)
+        )
         for outcome in outcomes
-        for result in [outcome.baseline] + [r for _, r in outcome.samples + outcome.controls]
-        if result.status != "ok"
     )
     print()
     print(f"completed {total - failed}/{total} runs in {wall / 60:.1f} min")
