@@ -73,6 +73,18 @@ from gen_requests_testlib import (  # noqa: E402
 )
 
 
+def _committed_startup_outputs(
+    generator: str, directory: str
+) -> tuple[tuple[str, ...], set[str]]:
+    """Ordered decks and the full set of committed output paths, relative to sim/."""
+    decks = _generated_bodies(generator)
+    return decks, {
+        *decks,
+        *_tracked_requests()[directory],
+        *_tracked_campaigns()[directory],
+    }
+
+
 def _replace_once(
     case: unittest.TestCase, script: pathlib.Path, old: str, new: str
 ) -> None:
@@ -900,25 +912,37 @@ class StartupRampsShareOneStop(unittest.TestCase):
     def _check_stop_edit(self, ramp, constant, stop, patched, edge, holds) -> None:
         request = f"request-startup-ramp-{ramp}.json"
         body = f"body-startup-ramp-{ramp}.spice"
-        requests = (request, *_twins(request))
-        decks = (body, *_twins(body, _grid_deck))
+        edited_requests = tuple(
+            f"{self.DIRECTORY}/{name}" for name in (request, *_twins(request))
+        )
+        edited_decks = (body, *_twins(body, _grid_deck))
         tmp = _run_in_sandbox(
             self, self.GENERATOR,
             _install_above_entry_point(
                 self.GENERATOR, f"{constant} = {patched}"
             ),
         )
-        _compare_regenerated(
-            self, tmp, self.DIRECTORY, requests, campaigns=True
+        decks, pinned = _committed_startup_outputs(self.GENERATOR, self.DIRECTORY)
+        staged = {
+            rel for rel in (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
+            if rel.startswith(f"{self.DIRECTORY}/")
+        }
+        self.assertEqual(
+            sorted(
+                f"{self.DIRECTORY}/{name}"
+                for name in _written_files(tmp / self.DIRECTORY)
+            ),
+            sorted(staged | pinned),
         )
-        for name in requests:
-            with self.subTest(request=name):
+        for rel in sorted(pinned.difference(decks, edited_requests)):
+            with self.subTest(file=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+        for rel in edited_requests:
+            with self.subTest(request=rel):
+                self.assertIn(rel, pinned)
                 # Type-aware, so a ``false`` rewritten as ``0`` does not pass.
-                committed = SIM / self.DIRECTORY / name
-                before = _parse_request(committed.read_bytes())
-                after = _parse_request(
-                    (tmp / self.DIRECTORY / name).read_bytes()
-                )
+                before = _parse_request((SIM / rel).read_bytes())
+                after = _parse_request((tmp / rel).read_bytes())
                 self.assertEqual(before["analysis"]["args"].split()[1], f"{stop}u")
                 step = before["analysis"]["args"].split()[0]
                 self.assertEqual(
@@ -933,31 +957,14 @@ class StartupRampsShareOneStop(unittest.TestCase):
                     },
                 )
                 ends = _window_ends(after)
-                self.assertTrue(ends, f"{name} carries no settled window")
+                self.assertTrue(ends, f"{rel} carries no settled window")
                 self.assertEqual(set(ends), {f"{patched}u"})
 
-        # Everything under the study directory, subdirectories included: the
-        # staged inputs, and exactly the tracked requests, campaigns and
-        # decks this run wrote.
-        written = _generated_bodies(self.GENERATOR)
-        staged = (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
-        self.assertEqual(
-            sorted(
-                f"{self.DIRECTORY}/{name}"
-                for name in _written_files(tmp / self.DIRECTORY)
-            ),
-            sorted({
-                *(rel for rel in staged if rel.startswith(f"{self.DIRECTORY}/")),
-                *written,
-                *_tracked_requests()[self.DIRECTORY],
-                *_tracked_campaigns()[self.DIRECTORY],
-            }),
-        )
-        for rel in written:
+        for rel in decks:
             name = pathlib.Path(rel).name
             with self.subTest(deck=name):
                 expected = (SIM / rel).read_bytes()
-                if name in decks:
+                if name in edited_decks:
                     for text, moved in (
                         (f"{edge}{stop}u 6)", f"{edge}{patched}u 6)"),
                         *(
@@ -2048,11 +2055,7 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             for name in _written_files(tmp / self.DIRECTORY)
             if name not in staged
         )
-        pinned = {
-            *_generated_bodies(self.GENERATOR),
-            *_tracked_requests()[self.DIRECTORY],
-            *_tracked_campaigns()[self.DIRECTORY],
-        }
+        _, pinned = _committed_startup_outputs(self.GENERATOR, self.DIRECTORY)
         gone = {f"{self.DIRECTORY}/{name}" for name in old}
         moved = {f"{self.DIRECTORY}/{name}" for name in renamed}
         expected = (pinned - gone) | moved
