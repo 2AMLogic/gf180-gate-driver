@@ -46,6 +46,23 @@ RESPONSE_STEP_S: float = 0.05e-9
 RESPONSE_STOP_S: float = 2000e-9
 
 
+def spice_time(seconds: float) -> str:
+    """Render seconds in microseconds below 1 ms and milliseconds from 1 ms onward."""
+    if seconds < 1e-3:
+        return f"{seconds * 1e6:g}u"
+    return f"{seconds * 1e3:g}m"
+
+
+def find_at(expr: str, seconds: float) -> str:
+    """Sample a SPICE expression at the given time in seconds."""
+    return f"FIND {expr} AT={spice_time(seconds)}"
+
+
+def time_window(window: tuple[float, float]) -> str:
+    """Render a SPICE measurement window with both endpoints in seconds."""
+    return f"FROM={spice_time(window[0])} TO={spice_time(window[1])}"
+
+
 def trip_tran_args(ramp_end_s: float | None = None) -> str:
     """The hysteresis ramp's ``tran`` step and stop, as one ``tran`` argument tail.
 

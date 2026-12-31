@@ -52,7 +52,7 @@ from harness.klt_request import envelope, measurement, process_entries  # noqa: 
 from harness.klt_request import write_request  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
-from harness.uvlo_transient import TRIP_STEP_S  # noqa: E402
+from harness.uvlo_transient import TRIP_STEP_S, find_at, spice_time, time_window  # noqa: E402
 
 NETLIST = "body-guaranteed-off.spice"
 BELOW_WINDOW = "below-window"
@@ -97,18 +97,6 @@ STOP_S = 60e-6
 LOCKOUT = "v(x3.lockout)"
 
 
-def _us(seconds: float) -> str:
-    return f"{seconds * 1e6:g}u"
-
-
-def _at(node: str, seconds: float) -> str:
-    return f"FIND {node} AT={_us(seconds)}"
-
-
-def _over(window: tuple[float, float]) -> str:
-    return f"FROM={_us(window[0])} TO={_us(window[1])}"
-
-
 def _case_axis(cases: tuple[tuple[float, float], ...]) -> dict[str, list[float]]:
     return {
         "v_start": [start for start, _ in cases],
@@ -122,20 +110,22 @@ def _measurements(grade: dict[str, tuple[dict, str]]) -> list[dict]:
         "min": round(VDD_LOGIC_V - CONDITION_TOL_V, 9),
         "max": round(VDD_LOGIC_V + CONDITION_TOL_V, 9),
     }
+    start = time_window(START_WINDOW_S)
+    hold = time_window(HOLD_WINDOW_S)
     settled = {"max": SETTLED_PP_MAX_V}
 
     def state(name: str, reduction: str, node: str) -> dict:
         limits, spec_row = grade.get(name, (None, None))
         return measurement(
-            name, f"{reduction} {node} {_over(HOLD_WINDOW_S)}", "V", limits, spec_row
+            name, f"{reduction} {node} {hold}", "V", limits, spec_row
         )
 
     return [
-        measurement("vlogic_at_hold_v", _at("v(VDD_LOGIC)", HOLD_SAMPLE_S), "V", dict(condition)),
-        measurement("vin_at_hold_v", _at("v(IN)", HOLD_SAMPLE_S), "V", dict(condition)),
-        measurement("vdrv_start_v", _at("v(VDD_DRV)", START_SAMPLE_S), "V"),
-        measurement("lockout_start_v", _at(LOCKOUT, START_SAMPLE_S), "V"),
-        measurement("out_start_v", _at("v(OUT)", START_SAMPLE_S), "V"),
+        measurement("vlogic_at_hold_v", find_at("v(VDD_LOGIC)", HOLD_SAMPLE_S), "V", dict(condition)),
+        measurement("vin_at_hold_v", find_at("v(IN)", HOLD_SAMPLE_S), "V", dict(condition)),
+        measurement("vdrv_start_v", find_at("v(VDD_DRV)", START_SAMPLE_S), "V"),
+        measurement("lockout_start_v", find_at(LOCKOUT, START_SAMPLE_S), "V"),
+        measurement("out_start_v", find_at("v(OUT)", START_SAMPLE_S), "V"),
         measurement(
             "release_v", f"FIND v(VDD_DRV) WHEN {level} FALL=1", "V", on_unreached="null"
         ),
@@ -143,20 +133,20 @@ def _measurements(grade: dict[str, tuple[dict, str]]) -> list[dict]:
             "assert_v", f"FIND v(VDD_DRV) WHEN {level} RISE=1", "V", on_unreached="null"
         ),
         measurement(
-            "lockout_start_pp", f"PP {LOCKOUT} {_over(START_WINDOW_S)}", "V", dict(settled)
+            "lockout_start_pp", f"PP {LOCKOUT} {start}", "V", dict(settled)
         ),
-        measurement("out_start_pp", f"PP v(OUT) {_over(START_WINDOW_S)}", "V", dict(settled)),
+        measurement("out_start_pp", f"PP v(OUT) {start}", "V", dict(settled)),
         state("lockout_hold_min", "MIN", LOCKOUT),
         state("lockout_hold_max", "MAX", LOCKOUT),
         measurement(
-            "lockout_hold_pp", f"PP {LOCKOUT} {_over(HOLD_WINDOW_S)}", "V", dict(settled)
+            "lockout_hold_pp", f"PP {LOCKOUT} {hold}", "V", dict(settled)
         ),
         state("out_hold_min", "MIN", "v(OUT)"),
         state("out_hold_max", "MAX", "v(OUT)"),
-        measurement("out_hold_pp", f"PP v(OUT) {_over(HOLD_WINDOW_S)}", "V", dict(settled)),
-        measurement("vdrv_hold_v", _at("v(VDD_DRV)", HOLD_SAMPLE_S), "V"),
-        measurement("lockout_hold_v", _at(LOCKOUT, HOLD_SAMPLE_S), "V"),
-        measurement("out_hold_v", _at("v(OUT)", HOLD_SAMPLE_S), "V"),
+        measurement("out_hold_pp", f"PP v(OUT) {hold}", "V", dict(settled)),
+        measurement("vdrv_hold_v", find_at("v(VDD_DRV)", HOLD_SAMPLE_S), "V"),
+        measurement("lockout_hold_v", find_at(LOCKOUT, HOLD_SAMPLE_S), "V"),
+        measurement("out_hold_v", find_at("v(OUT)", HOLD_SAMPLE_S), "V"),
     ]
 
 
@@ -166,7 +156,7 @@ def _request(cases: tuple[tuple[float, float], ...], grade: dict[str, tuple[dict
         "temperature_c": [TEMP_C],
         "params": _case_axis(cases),
     }
-    analysis = {"kind": "tran", "args": f"{TRIP_STEP_S * 1e9:g}n {_us(STOP_S)}"}
+    analysis = {"kind": "tran", "args": f"{TRIP_STEP_S * 1e9:g}n {spice_time(STOP_S)}"}
     return envelope(NETLIST, corners, analysis, _measurements(grade))
 
 
