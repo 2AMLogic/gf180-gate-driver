@@ -161,6 +161,16 @@ MANIFEST_PATH_RE = re.compile(
 )
 
 
+def manifest_relpath(bench: str, rid: str) -> str:
+    """Repository-relative POSIX path of one run's stored-evidence manifest.
+
+    Pure formatting, shared with the writer (``evidence_store.manifest_path``,
+    which validates the identifiers first). Nothing is validated here: lint
+    formats the names it finds on disk and diagnoses bad ones itself.
+    """
+    return f"{MANIFEST_DIR}/{bench}-{rid}{MANIFEST_SUFFIX}"
+
+
 @dataclass(frozen=True)
 class Problem:
     """One failure, reported as ``<path>: <message>``."""
@@ -675,7 +685,7 @@ def merge_manifest_evidence(root: Path, experiment: Experiment) -> list:
     problems: list = []
     prefix = f"sim/{experiment.slug}/"
     for record_id in sorted(experiment.records):
-        mpath = f"{MANIFEST_DIR}/{experiment.slug}-{record_id}{MANIFEST_SUFFIX}"
+        mpath = manifest_relpath(experiment.slug, record_id)
         full = root / mpath
         if not full.is_file():
             continue
