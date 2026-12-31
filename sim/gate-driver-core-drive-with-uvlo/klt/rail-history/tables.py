@@ -167,6 +167,15 @@ def flat_december():
     return rows
 
 
+def print_row(cells):
+    print("| " + " | ".join(cells) + " |")
+
+
+def print_header(head):
+    print_row(head)
+    print("|---|" + "---|" * (len(head) - 1))
+
+
 def grid_table(flat, points, schematic, drive):
     """The 45-point schematic grid: state columns, or drive and timing columns."""
     groups = [("Flat rail", flat, STATE_AT_IN_HIGH)]
@@ -178,8 +187,7 @@ def grid_table(flat, points, schematic, drive):
             head += drive_head(f"{title}: ")
         else:
             head += state_head(f"{title}: ", columns)
-    print("| " + " | ".join(head) + " |")
-    print("|---|" + "---|" * (len(head) - 1))
+    print_header(head)
     for corner_id in points:
         point, rail = label(corner_id)
         cells = [point, rail]
@@ -189,7 +197,7 @@ def grid_table(flat, points, schematic, drive):
                 cells += drive_cells(row)
             else:
                 cells += state_cells(row, columns)
-        print("| " + " | ".join(cells) + " |")
+        print_row(cells)
 
 
 def leg_table(flat, schematic, extracted, points, drive):
@@ -200,8 +208,7 @@ def leg_table(flat, schematic, extracted, points, drive):
     else:
         head += state_head("December, flat rail: ", OUT_ONLY) + state_head()
         head += state_head("Schematic: ", STATE_AT_IN_HIGH)
-    print("| " + " | ".join(head) + " |")
-    print("|---|" + "---|" * (len(head) - 1))
+    print_header(head)
     for corner_id in points:
         point = point_name(corner_id)
         for stem, approach in APPROACH.items():
@@ -215,7 +222,7 @@ def leg_table(flat, schematic, extracted, points, drive):
             else:
                 cells += state_cells(was, OUT_ONLY) + state_cells(row)
                 cells += state_cells(schematic[stem].get(corner_id, {}), STATE_AT_IN_HIGH)
-            print("| " + " | ".join(cells) + " |")
+            print_row(cells)
 
 
 def rate_table(main, slow, points):
@@ -223,8 +230,7 @@ def rate_table(main, slow, points):
     for prefix in ("", "slower ramp: "):
         head += state_head(prefix)
         head.append(f"{prefix}source / sink (A)")
-    print("| " + " | ".join(head) + " |")
-    print("|---|" + "---|" * (len(head) - 1))
+    print_header(head)
     for corner_id in points:
         point = point_name(corner_id)
         for stem, approach in APPROACH.items():
@@ -235,7 +241,7 @@ def rate_table(main, slow, points):
             for r in (row, rate):
                 cells += state_cells(r)
                 cells.append(currents(r))
-            print("| " + " | ".join(cells) + " |")
+            print_row(cells)
 
 
 def main():
