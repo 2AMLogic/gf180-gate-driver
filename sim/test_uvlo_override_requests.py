@@ -304,6 +304,31 @@ class OverrideStudyGenerator(unittest.TestCase):
             study.generate(out)
         self.assert_default_ramps(out, edge_s=23.75e-6, peak_v=5.75)
 
+    def test_default_response_follows_named_deep_step(self) -> None:
+        study = _load_by_path(self.root / "sim" / SCRIPT, "uvlo_override_for_test")
+        out = self.root / "changed-response"
+        response_steps = (
+            ("lowline", 5.5, 4.5, 5.0),
+            ("deep", 5.9, 1.7, study.FALLING_TYP),
+        )
+        with mock.patch.object(study, "RESPONSE_STEPS", response_steps):
+            study.generate(out)
+
+        for arm in ARMS:
+            with self.subTest(arm=arm):
+                name = f"request-response-{arm}.json"
+                steps = json.loads((out / name).read_text())["analysis_steps"]
+                self.assertEqual([step["name"] for step in steps], ["lowline", "deep"])
+                pwl = steps[1]["alter"]["vsup_drv"]["pwl"]
+                self.assertEqual(pwl[1::2], [0, 5.9, 5.9, 1.7, 1.7])
+
+                body = (out / f"body-response-{arm}.spice").read_text()
+                card = next(line for line in cards(body) if line.startswith("vsup_drv "))
+                literals = card.split("pwl(")[1].removesuffix(")").split()
+                self.assertEqual(len(literals), len(pwl))
+                for literal, value in zip(literals, pwl):
+                    self.assertAlmostEqual(float(literal.replace("n", "e-9")), value, delta=1e-15)
+
     def test_drive_requests_restate_the_item5_shards_on_both_arms(self) -> None:
         rows = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s", "ipeak_source_a", "ipeak_sink_a")
         for arm in ARMS:
