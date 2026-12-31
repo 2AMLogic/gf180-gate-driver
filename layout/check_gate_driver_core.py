@@ -259,46 +259,6 @@ def _clean_net(token: str) -> str:
     return token.replace("\\", "")
 
 
-class _Mos(NamedTuple):
-    """One transistor ``klt extract`` recognized, with its four terminals.
-
-    KLayout writes a 4-terminal MOS as ``X<id> <t1> <gate> <t3> <bulk>
-    <model>``.  ``terminals`` keeps that order, each name through
-    :func:`_clean_net`.  ``t1``/``t3`` are the drain/source pair, whose order
-    is not meaningful for a symmetric MOS (a folded device alternates them
-    finger to finger), so the device key compares them as an unordered pair --
-    while all four terminals, ``bulk`` included, land in the MOS net set.
-    """
-
-    flavor: str
-    w_um: float
-    l_um: float
-    terminals: tuple[str, str, str, str]
-
-
-def _recognized_mos(instance_cards: list[list[str]]):
-    """Yield the transistors recognized in the extracted instance cards.
-
-    A MOS card has at least six tokens and its sixth names an ``nfet*`` or
-    ``pfet*`` model.  klt writes capacitors and resistors as ``X`` instances
-    too, and they are excluded here -- once, for every reader (issue #600).
-    """
-    for tokens in instance_cards:
-        if len(tokens) < 6:
-            continue
-        model = tokens[5]
-        if not (model.startswith("nfet") or model.startswith("pfet")):
-            continue
-        params = dict(_PARAM_RE.findall(" ".join(tokens[6:])))
-        t1, gate, t3, bulk = (_clean_net(token) for token in tokens[1:5])
-        yield _Mos(
-            "pfet" if model.startswith("pfet") else "nfet",
-            _spice_number(params["W"]) * 1e6,
-            _spice_number(params["L"]) * 1e6,
-            (t1, gate, t3, bulk),
-        )
-
-
 def _extracted_capacitors(instance_cards: list[list[str]]) -> list[dict]:
     """Every extracted capacitor: ``{name, model, a, b, params}``, in file order.
 
@@ -369,20 +329,40 @@ def parse_extraction(spice_path: str) -> ExtractedNetlist:
     """Read one ``klt extract`` netlist into every fact the checks need.
 
     The file is opened and its ``+`` continuations joined exactly once,
-    however many verdicts consume it.  ``mos_nets`` is every net a transistor
-    terminal lands on, bulk included -- which is what lets ``mim_stack`` rule
-    that a stack's interior node touches no transistor at all.
+    however many verdicts consume it.
+
+    KLayout writes a 4-terminal MOS as ``X<id> <t1> <gate> <t3> <bulk>
+    <model>``.  A MOS card has at least six tokens and its sixth names an
+    ``nfet*`` or ``pfet*`` model.  klt writes capacitors and resistors as
+    ``X`` instances too, and they are excluded from both MOS facts here --
+    once, for every reader (issue #600).  ``t1``/``t3`` are the drain/source
+    pair, whose order is not meaningful for a symmetric MOS (a folded device
+    alternates them finger to finger), so the device key compares them as an
+    unordered pair.  ``mos_nets`` is every net a transistor terminal lands on,
+    bulk included -- which is what lets ``mim_stack`` rule that a stack's
+    interior node touches no transistor at all.
     """
     lines = _extracted_lines(spice_path)
     instance_cards = [line.split() for line in lines if line.startswith(("X", "x"))]
     devices: collections.Counter = collections.Counter()
     mos_nets: set[str] = set()
-    for mos in _recognized_mos(instance_cards):
-        t1, gate, t3, _bulk = mos.terminals
-        devices[
-            _device_key(mos.flavor, mos.w_um, mos.l_um, gate, frozenset({t1, t3}))
-        ] += 1
-        mos_nets.update(mos.terminals)
+    for tokens in instance_cards:
+        if len(tokens) < 6:
+            continue
+        model = tokens[5]
+        if not (model.startswith("nfet") or model.startswith("pfet")):
+            continue
+        params = dict(_PARAM_RE.findall(" ".join(tokens[6:])))
+        t1, gate, t3, bulk = (_clean_net(token) for token in tokens[1:5])
+        key = _device_key(
+            "pfet" if model.startswith("pfet") else "nfet",
+            _spice_number(params["W"]) * 1e6,
+            _spice_number(params["L"]) * 1e6,
+            gate,
+            frozenset({t1, t3}),
+        )
+        devices[key] += 1
+        mos_nets.update((t1, gate, t3, bulk))
     return ExtractedNetlist(
         spice_path,
         devices,
