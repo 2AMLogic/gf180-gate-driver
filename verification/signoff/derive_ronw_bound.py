@@ -58,7 +58,7 @@ def build_rows(corners_dir) -> list[dict]:
     """
     allowed = allowed_excursion()
     rows = []
-    for path in mc.sample_csvs(corners_dir):
+    for pvt, path in mc.sample_csvs(corners_dir):
         header, csv_rows = mc.load_csv(path)  # one read: draws and control agree
         samples, _seeds = mc.select_draws(path, header, csv_rows, [COLUMN])
         converged = [s for s in samples if s is not None]
@@ -70,7 +70,7 @@ def build_rows(corners_dir) -> list[dict]:
         limit = control + allowed
         rows.append(
             {
-                "pvt": mc.pvt_of(path),
+                "pvt": pvt,
                 "control": control,
                 "limit": limit,
                 "samples": samples,

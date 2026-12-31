@@ -182,19 +182,15 @@ def select_control(
     raise ConversionError(f"{path}: no {BASELINE_SAMPLE!r} control row")
 
 
-def pvt_of(path: Path) -> str:
-    stem = path.stem
-    if not stem.startswith("samples-"):
-        raise ConversionError(f"{path}: not a samples-<pvt>.csv file")
-    return stem[len("samples-"):]
+def sample_csvs(corners_dir: Path | str) -> list[tuple[str, Path]]:
+    """Return (pvt, path) for each `samples-<pvt>.csv` in `corners_dir`.
 
-
-def sample_csvs(corners_dir: Path | str) -> list[Path]:
-    """Return the `samples-*.csv` files in `corners_dir`, sorted; at least one."""
+    Sorted by path; at least one.
+    """
     csvs = sorted(Path(corners_dir).glob("samples-*.csv"))
     if not csvs:
         raise ConversionError(f"{corners_dir}: no samples-*.csv")
-    return csvs
+    return [(path.stem.removeprefix("samples-"), path) for path in csvs]
 
 
 def build_sample_set(campaign: str, corners_dir: Path) -> dict:
@@ -202,8 +198,7 @@ def build_sample_set(campaign: str, corners_dir: Path) -> dict:
         raise ConversionError(f"no yield mapping for {campaign!r}; known: {sorted(CAMPAIGNS)}")
     spec = CAMPAIGNS[campaign]
     measurements = []
-    for path in sample_csvs(corners_dir):
-        pvt = pvt_of(path)
+    for pvt, path in sample_csvs(corners_dir):
         samples, seeds = read_draws(path, spec["columns"])
         measurements.append({
             "name": f"{spec['measurement']}@{pvt}",
