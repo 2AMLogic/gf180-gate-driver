@@ -315,6 +315,7 @@ def generate(
     per_row = fold_rows(fingers, rows)
     os.makedirs(out_dir, exist_ok=True)
     s_name, d_name, g_name = net_names
+    labels_by_role = {"s": s_name, "d": d_name, "g": g_name}
 
     row_params: dict = {
         "w_um": round(w_um, 4),
@@ -361,9 +362,9 @@ def generate(
             "l_um": l_um,
             "flavor": flavor,
             "voltage_flavor": voltage_flavor,
-            "net_names": {"s": s_name, "d": d_name, "g": g_name},
+            "net_names": labels_by_role,
             "bbox_um": row_report["bbox_um"],
-            "ports": {role: roles[role] for role in ("s", "d", "g")},
+            "ports": {role: roles[role] for role in labels_by_role},
             "generator_report": row_report,
         }
 
@@ -411,9 +412,8 @@ def generate(
             "origins_um": {block["id"]: block["offset_um"] for block in blocks},
         },
         "pins": [
-            {"net": s_name, "block": "row0", "port": "U0_S"},
-            {"net": d_name, "block": "row0", "port": "U0_D"},
-            {"net": g_name, "block": "row0", "port": "U0_G"},
+            {"net": label, "block": "row0", "port": f"U0_{role.upper()}"}
+            for role, label in labels_by_role.items()
         ],
         "options": {"cell_name": cell_name, "output": gds_path},
     }
@@ -435,7 +435,7 @@ def generate(
         "voltage_flavor": voltage_flavor,
         "gap_um": gap_um,
         "trunk_margin_um": trunk_margin_um,
-        "net_names": {"s": s_name, "d": d_name, "g": g_name},
+        "net_names": labels_by_role,
         "bbox_um": compose_report["bbox_um"],
         "compose_report": compose_report,
         "row_report": row_report,
