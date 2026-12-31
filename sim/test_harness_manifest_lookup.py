@@ -45,6 +45,18 @@ class ManifestLookupTests(unittest.TestCase):
             self.assertEqual(cli.main([str(argument)]), cli.EXIT_ENVIRONMENT)
         return stderr.getvalue().strip()
 
+    def test_provenance_class_uses_the_recorded_dut_path(self):
+        tb = testbench.load(self.manifest(Path("drive")))
+        # Model a symlink switching from an external frozen copy to a layout.
+        frozen = Path.cwd() / "frozen" / "dut.spice"
+        targets = (frozen, self.sim / "layout" / "extracted.spice")
+        with patch.object(testbench, "REPO_ROOT", self.sim):
+            with patch.object(Path, "resolve", autospec=True, side_effect=targets) as resolve:
+                record = tb.provenance()
+        self.assertEqual(record["dut"], str(frozen))
+        self.assertEqual(record["dut_provenance_class"], "frozen schematic")
+        resolve.assert_called_once_with(tb.dut)
+
     def test_local_nested_match_owns_loading_errors(self):
         flat = self.manifest(Path("drive"))
         nested = self.manifest(flat.parent / "testbench")

@@ -156,7 +156,7 @@ class Testbench:
 
     @property
     def dut_provenance_class(self) -> str:
-        """``schematic`` / ``extracted`` / ``frozen`` -- read off the DUT path.
+        """``schematic`` / ``extracted`` / ``frozen schematic`` -- read off the DUT path.
 
         ``sim/README.md`` requires every record to say whether it was taken
         against the schematic netlist or a post-layout extracted one. The
@@ -164,23 +164,17 @@ class Testbench:
         post-layout re-run reports itself correctly with no flag to forget:
         anything under ``layout/`` is extracted.
         """
-        if self.dut is None:
-            return "schematic"
-        path = self.dut_path
-        if path.startswith("layout/"):
-            return "extracted"
-        if "/frozen/" in path:
-            return "frozen schematic"
-        return "schematic"
+        return _classify_dut_path(self.dut_path)
 
     def provenance(self) -> dict:
+        dut_path = self.dut_path
         return {
             "netlist": self.netlist.name,
             "netlist_sha256": self.netlist_sha256,
             "manifest_sha256": self.manifest_sha256,
-            "dut": self.dut_path,
+            "dut": dut_path,
             "dut_sha256": self.dut_sha256,
-            "dut_provenance_class": self.dut_provenance_class,
+            "dut_provenance_class": _classify_dut_path(dut_path),
         }
 
 
@@ -288,10 +282,19 @@ def _require(manifest: dict, key: str, path: Path):
 
 
 def _repo_relative(path: Path) -> str:
+    resolved = path.resolve()
     try:
-        return str(path.resolve().relative_to(REPO_ROOT))
+        return str(resolved.relative_to(REPO_ROOT))
     except ValueError:
-        return str(path.resolve())
+        return str(resolved)
+
+
+def _classify_dut_path(path: str) -> str:
+    if path.startswith("layout/"):
+        return "extracted"
+    if "/frozen/" in path:
+        return "frozen schematic"
+    return "schematic"
 
 
 def resolve_dut(value: str | Path, manifest_dir: Path) -> Path:
