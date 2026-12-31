@@ -143,16 +143,6 @@ def measured(envelope):
     return stats
 
 
-def _corners(stats):
-    return {
-        (process, temp): (
-            stats[(process, temp)][FALLING_TRIP_NAME],
-            stats[(process, temp)][RISING_TRIP_NAME],
-        )
-        for process, temp in CORNERS
-    }
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     mode = parser.add_mutually_exclusive_group()
@@ -183,33 +173,37 @@ def main(argv=None):
             print(f"| {length} | {mirror:.4f} | {load:.4f} | {' / '.join(ranges)} |")
         return 0
     length = 20 if args.length is None else args.length
-    stats = _corners(measured(args.compare)) if args.compare else None
+    stats = measured(args.compare) if args.compare else None
     header = [
         "Corner", "Budget F/R (V)", "Area only F/R (V)", f"Predicted F/R at {length} um (V)"
     ]
-    if stats:
+    if stats is not None:
         header += [
             "Measured mean ± sigma falling (V)",
             "Measured mean ± sigma rising (V)",
             "Measured / predicted F/R",
         ]
-    print("| " + " | ".join(header) + " |")
-    print("|---" * len(header) + "|")
     table = predicted(
         rows(), area_only=args.area_only, pre_run=args.pre_run, length=length
     )
+    lines = []
     for process, temp, row in table:
         cells = [
             f"`{process}/{temp}C`",
             *(f"{a:.3f} / {b:.3f}" for a, b in (row["budget"], row["area"], row["predicted"])),
         ]
-        if stats:
-            (fm, fs), (rm, rs) = stats[(process, temp)]
+        if stats is not None:
+            point = stats[(process, temp)]
+            fm, fs = point[FALLING_TRIP_NAME]
+            rm, rs = point[RISING_TRIP_NAME]
             pf, pr = row["predicted"]
             cells += [
                 f"{fm:.3f} ± {fs:.3f}", f"{rm:.3f} ± {rs:.3f}", f"{fs / pf:.2f} / {rs / pr:.2f}",
             ]
-        print("| " + " | ".join(cells) + " |")
+        lines.append("| " + " | ".join(cells) + " |")
+    print("| " + " | ".join(header) + " |")
+    print("|---" * len(header) + "|")
+    print("\n".join(lines))
     if not args.area_only:
         print()
         headings = ["Corner", *(f"{label} (mV)" for _, label, _ in GROUPS)]
