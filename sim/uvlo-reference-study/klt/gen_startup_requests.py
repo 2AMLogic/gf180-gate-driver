@@ -617,9 +617,11 @@ BANDGAP_TRIP_DECK = HERE / "body-bandgap-trip.spice"
 BANDGAP_RESPONSE_DECK = HERE / "body-bandgap-response.spice"
 IDEAL_DUT = "uvlo_bandgap_ref.spice"
 IDEAL_DUT_INCLUDE = f'.include "../{IDEAL_DUT}"'
-STACKED_INCLUDE = '.include "../uvlo_stacked_ref.spice"'
+STACKED_DUT = "uvlo_stacked_ref.spice"
+STACKED_INCLUDE = f'.include "../{STACKED_DUT}"'
 STACKED_TRIP_DECK = "body-trip.spice"
-BIGPAIR_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"'
+BIGPAIR_DUT = "uvlo_bandgap_ref_pdk_r_bigpair.spice"
+BIGPAIR_INCLUDE = f'.include "../{BIGPAIR_DUT}"'
 BIGPAIR_TRIP_DECK = "body-bandgap-pdk-r-bigpair-trip.spice"
 BIGMIRROR_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror.spice"
 BIGMIRROR_INCLUDE = f'.include "../{BIGMIRROR_DUT}"'
@@ -639,21 +641,21 @@ SLOW_RAMP = _triangle_card(SLOW_TRIP_EDGE_S)
 
 # Each variant deck's own header, as committed: the study's preamble, the
 # cards it documents, and the bare ``*`` the original header follows.
-_STACKED_HEADER = """\
+_STACKED_HEADER = f"""\
 * uvlo-reference-study (issue #412): copy of ../../uvlo-trip-verification/klt/body-trip.spice;
-* ONLY the DUT .include differs (candidate ../uvlo_stacked_ref.spice). Original header follows.
+* ONLY the DUT .include differs (candidate ../{STACKED_DUT}). Original header follows.
 *
 """
-_PDK_R_HEADER = """\
+_PDK_R_HEADER = f"""\
 * uvlo-reference-study (issue #555, DR-0024 gate 2): copy of
 * body-bandgap-trip.spice; ONLY the DUT .include differs (the PDK-resistor
-* candidate ../uvlo_bandgap_ref_pdk_r.spice). Original header follows.
+* candidate ../{BUDGET_CANDIDATE.name}). Original header follows.
 *
 """
-_BIGPAIR_HEADER = """\
+_BIGPAIR_HEADER = f"""\
 * uvlo-reference-study (issue #1183, input-pair sizing experiment): copy of
 * body-bandgap-pdk-r-trip.spice; ONLY the DUT .include differs (the
-* enlarged-input-pair variant ../uvlo_bandgap_ref_pdk_r_bigpair.spice).
+* enlarged-input-pair variant ../{BIGPAIR_DUT}).
 * Original header follows.
 *
 """
@@ -693,10 +695,10 @@ _LMOS_SLOW_HEADER = f"""\
 * Original header follows, its 20 us being this deck's 200 us.
 *
 """ + _PDK_R_HEADER
-_PDK_R_RESPONSE_HEADER = """\
+_PDK_R_RESPONSE_HEADER = f"""\
 * uvlo-reference-study (issue #1202): copy of body-bandgap-response.spice;
 * ONLY the DUT .include differs (the PDK-resistor candidate
-* ../uvlo_bandgap_ref_pdk_r.spice). Original header follows.
+* ../{BUDGET_CANDIDATE.name}). Original header follows.
 *
 """
 
