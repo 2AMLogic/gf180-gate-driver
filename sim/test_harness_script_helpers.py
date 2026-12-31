@@ -29,11 +29,13 @@ unnoticed.
 from __future__ import annotations
 
 import importlib.util
+import math
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent
@@ -189,18 +191,14 @@ class TestCampaignGlue(unittest.TestCase):
         self.assertEqual(script_helpers.claim_progress_detail(Result(), "other"), "no data")
 
 
-class _WorstCaseOutcome:
-    """A `PointOutcome` stand-in: canned draws and control value per name."""
-
-    def __init__(self, values: dict, controls: dict | None = None):
-        self._values = values
-        self._controls = controls or {}
-
-    def values(self, name):
-        return self._values.get(name, [])
-
-    def control_value(self, name):
-        return self._controls.get(name)
+def _point_outcome(*draws, control=None):
+    """Build an outcome from (status, measurements) draws and a control reading."""
+    controls = [(None, SimpleNamespace(measurements=control or {}))]
+    samples = [
+        (None, SimpleNamespace(status=status, measurements=measurements))
+        for status, measurements in draws
+    ]
+    return campaign.PointOutcome(point=None, baseline=None, controls=controls, samples=samples)
 
 
 class TestWorstAcrossPoints(unittest.TestCase):
@@ -213,8 +211,9 @@ class TestWorstAcrossPoints(unittest.TestCase):
 
     def test_reduces_max_over_every_outcome(self):
         outcomes = [
-            _WorstCaseOutcome({"a": [1.0, 5.5]}, {"a": 4.0}),
-            _WorstCaseOutcome({"a": [6.1, 2.0]}, {"a": 4.5}),
+            _point_outcome(("ok", {"a": 1.0}), ("ok", {"a": 5.5}), control={"a": 4.0}),
+            _point_outcome(("ok", {"a": 6.1}), ("ok", {"a": 2.0})),
+            _point_outcome(("failed", {"a": 9.0}), control={"a": 4.5}),
         ]
         (worst,) = script_helpers.worst_across_points(outcomes, ("a",), 6.0)
         self.assertEqual(worst.name, "a")
@@ -224,9 +223,26 @@ class TestWorstAcrossPoints(unittest.TestCase):
         # Above the ceiling, so the margin is negative.
         self.assertAlmostEqual(worst.margin, -0.1)
 
+    def test_equal_maxima_keep_the_first_draw_and_point(self):
+        outcomes = [
+            _point_outcome(("ok", {"a": -0.0}), ("ok", {"a": 0.0})),
+            _point_outcome(("ok", {"a": 0.0})),
+        ]
+        (row,) = script_helpers.worst_across_points(outcomes, ("a",), 6.0)
+        self.assertEqual(math.copysign(1.0, row.mc_worst), -1.0)
+
+    def test_reduces_each_point_before_comparing_points(self):
+        # The leading NaN wins within the second point. A flat max would pick 2.0.
+        outcomes = [
+            _point_outcome(("ok", {"a": 1.0})),
+            _point_outcome(("ok", {"a": math.nan}), ("ok", {"a": 2.0})),
+        ]
+        (row,) = script_helpers.worst_across_points(outcomes, ("a",), 6.0)
+        self.assertEqual(row.mc_worst, 1.0)
+
     def test_name_with_no_converged_draw_is_omitted(self):
         # `b` has a control value but no draw anywhere: no worst case to report.
-        outcomes = [_WorstCaseOutcome({"a": [1.0]}, {"a": 1.0, "b": 2.0})]
+        outcomes = [_point_outcome(("ok", {"a": 1.0}), control={"a": 1.0, "b": 2.0})]
         got = script_helpers.worst_across_points(outcomes, ("a", "b"), 6.0)
         self.assertEqual([worst.name for worst in got], ["a"])
 
@@ -235,14 +251,14 @@ class TestWorstAcrossPoints(unittest.TestCase):
 
     def test_name_with_no_control_leaves_ctrl_worst_and_delta_none(self):
         (worst,) = script_helpers.worst_across_points(
-            [_WorstCaseOutcome({"a": [5.0]})], ("a",), 6.0
+            [_point_outcome(("ok", {"a": 5.0}))], ("a",), 6.0
         )
         self.assertIsNone(worst.ctrl_worst)
         self.assertIsNone(worst.delta)
         self.assertAlmostEqual(worst.margin, 1.0)
 
     def test_rows_follow_the_order_of_the_names_argument(self):
-        outcomes = [_WorstCaseOutcome({"a": [1.0], "b": [2.0]})]
+        outcomes = [_point_outcome(("ok", {"a": 1.0, "b": 2.0}))]
         got = script_helpers.worst_across_points(outcomes, ("b", "a"), 6.0)
         self.assertEqual([worst.name for worst in got], ["b", "a"])
 
@@ -250,7 +266,7 @@ class TestWorstAcrossPoints(unittest.TestCase):
         # Both runners unpack the row positionally, so the field order is part
         # of the contract, not an implementation detail.
         (row,) = script_helpers.worst_across_points(
-            [_WorstCaseOutcome({"a": [5.0]}, {"a": 4.0})], ("a",), 6.0
+            [_point_outcome(("ok", {"a": 5.0}), control={"a": 4.0})], ("a",), 6.0
         )
         name, ctrl_worst, mc_worst, delta, margin = row
         self.assertEqual((name, ctrl_worst, mc_worst), ("a", 4.0, 5.0))

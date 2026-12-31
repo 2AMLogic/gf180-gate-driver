@@ -336,9 +336,10 @@ def worst_across_points(outcomes, names, ceiling: float) -> list[NodeWorstCase]:
         mc_worst = None
         ctrl_worst = None
         for outcome in outcomes:
-            values = outcome.values(name)
-            if values:
-                mc_worst = max(values) if mc_worst is None else max(mc_worst, max(values))
+            draw = outcome.worst(name)
+            if draw is not None:
+                value = draw[1].measurements[name]
+                mc_worst = value if mc_worst is None else max(mc_worst, value)
             control = outcome.control_value(name)
             if control is not None:
                 ctrl_worst = control if ctrl_worst is None else max(ctrl_worst, control)
