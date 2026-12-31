@@ -109,7 +109,20 @@ class TestFormattingAndLogParsing(unittest.TestCase):
             ],
         )
         header, rows = tables[0]
-        self.assertEqual(script_helpers.column(header, rows, "v(b)"), [2.0, 4.0])
+        raw = script_helpers.column(header, rows, "v(b)")
+        self.assertEqual(raw, [2.0, 4.0])
+        unit = script_helpers.column(header, rows, "v(b)", scale=1)
+        for index, row in enumerate(rows):
+            self.assertIs(raw[index], row[1])
+            self.assertIs(unit[index], row[1])
+        self.assertEqual(
+            script_helpers.column(header, rows, "v(b)", scale=-1), [-2.0, -4.0]
+        )
+        self.assertEqual(
+            script_helpers.column(header, rows, "v(a)", scale=0.5), [0.5, 1.5]
+        )
+        with self.assertRaises(ValueError):
+            script_helpers.column(header, [], "missing", scale=0.5)
 
     def test_chord_resistances_at_second_row_in_bias_order(self):
         header = ["i(high)", "v(vfracds)", "i(low)"]

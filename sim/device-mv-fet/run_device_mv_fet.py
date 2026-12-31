@@ -185,7 +185,7 @@ def extract(log: str) -> dict:
         spec = DEVICES[suf]
         sign = spec["sign"]
         vgs = [f * spec["vmax"] for f in vfrac]
-        idv = [sign * v for v in _column(vt_header, vt_rows, f"id_vt_{suf}")]
+        idv = _column(vt_header, vt_rows, f"id_vt_{suf}", scale=sign)
         icrit = VT_ICRIT_DENSITY * (spec["w"] / spec["l"])
         vt = _first_crossing(vgs, idv, icrit)
         out["vt"][suf] = sign * vt if vt is not None else None

@@ -107,9 +107,14 @@ def parse_dc_tables(log: str) -> list[tuple[list[str], list[list[float]]]]:
     return tables
 
 
-def column(header: list[str], rows: list[list[float]], name: str) -> list[float]:
+def column(
+    header: list[str], rows: list[list[float]], name: str, *, scale: float = 1.0
+) -> list[float]:
     idx = header.index(name)
-    return [row[idx] for row in rows]
+    # Reuse the parsed floats when no scaling is needed.
+    if scale == 1.0:
+        return [row[idx] for row in rows]
+    return [row[idx] * scale for row in rows]
 
 
 def chord_resistances(
