@@ -309,7 +309,7 @@ class OverrideStudyGenerator(unittest.TestCase):
         study = _load_by_path(self.root / "sim" / SCRIPT, "uvlo_override_for_test")
         out = self.root / "changed-response"
         response_steps = (
-            ("lowline", 5.5, 4.5, 5.0),
+            ("lowline", 4.8, 4.2, None),
             ("deep", 5.9, 1.7, study.FALLING_TYP),
         )
         with mock.patch.object(study, "RESPONSE_STEPS", response_steps):
@@ -320,6 +320,8 @@ class OverrideStudyGenerator(unittest.TestCase):
                 name = f"request-response-{arm}.json"
                 steps = json.loads((out / name).read_text())["analysis_steps"]
                 self.assertEqual([step["name"] for step in steps], ["lowline", "deep"])
+                low_line = measurements(steps[0], {"response_s": 0})["response_s"]
+                self.assertIn("TRIG v(VDD_DRV) VAL=4.5 FALL=1", low_line["spice"])
                 pwl = steps[1]["alter"]["vsup_drv"]["pwl"]
                 self.assertEqual(pwl[1::2], [0, 5.9, 5.9, 1.7, 1.7])
 
