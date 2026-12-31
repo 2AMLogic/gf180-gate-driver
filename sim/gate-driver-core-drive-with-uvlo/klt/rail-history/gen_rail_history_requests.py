@@ -44,7 +44,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))  # sim/, for the harness package
 from harness import klt_drive  # noqa: E402
 from harness.klt_request import (  # noqa: E402
-    TIMEOUT_S,
     measurement,
     write_request,
 )
@@ -170,7 +169,7 @@ def shifted(row, hold_end_ns, lockout):
     return out
 
 
-def request(tb, body, lockout, processes, temps, supply, hold_end_ns, timeout_s=TIMEOUT_S):
+def request(tb, body, lockout, processes, temps, supply, hold_end_ns):
     """The graded bench's rows over one rail-history body and corner set."""
     base = klt_drive.schematic_request(
         tb, processes, temps, supply, "nominal", include_vdrv_probe=True
@@ -194,7 +193,6 @@ def request(tb, body, lockout, processes, temps, supply, hold_end_ns, timeout_s=
         "args": f"{STEP} {hold_end_ns + IN_PERIOD_NS}n {hold_end_ns}n",
     }
     base["measurements"] = rows
-    base["options"]["timeout_s"] = timeout_s
     return base
 
 
@@ -234,12 +232,10 @@ def generate(out, extracted):
             staged.mkdir(parents=True, exist_ok=True)
         (out / name).write_text(text)
 
-    def over(body, lockout, processes, temps, supply, **options):
+    def over(body, lockout, processes, temps, supply):
         """``request`` over ``body``, timed by the hold end that deck was given."""
         hold_end_ns = bodies[body][1]
-        return request(
-            tb, body, lockout, processes, temps, supply, hold_end_ns, **options
-        )
+        return request(tb, body, lockout, processes, temps, supply, hold_end_ns)
 
     def write_extracted(stem, points):
         """One extracted-DUT request per point over the ``stem`` body."""
@@ -261,17 +257,15 @@ def generate(out, extracted):
     rate_supply = klt_drive.paired_supply_v(rate_rails)
     nominal = klt_drive.nominal_supply_v()
     for stem, _, _ in APPROACHES:
-        write_request(
-            out / f"request-{stem}.json",
-            over(
-                f"body-{stem}.spice",
-                SCHEMATIC_LOCKOUT,
-                klt_drive.PROCESSES,
-                klt_drive.TEMPS_C,
-                nominal,
-                timeout_s=GRID_TIMEOUT_S,
-            ),
+        grid = over(
+            f"body-{stem}.spice",
+            SCHEMATIC_LOCKOUT,
+            klt_drive.PROCESSES,
+            klt_drive.TEMPS_C,
+            nominal,
         )
+        grid["options"]["timeout_s"] = GRID_TIMEOUT_S
+        write_request(out / f"request-{stem}.json", grid)
         write_request(
             out / f"request-slow-{stem}.json",
             over(
