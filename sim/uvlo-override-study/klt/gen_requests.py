@@ -174,7 +174,7 @@ def _swap(text, old, new, what):
 
 
 def gated_dut():
-    """The committed DUT with the four edits, as text."""
+    """The committed DUT with the four edits, and the edited XMPD card, as text."""
     committed = COMMITTED_DUT.read_text()
     lines = committed.split("\n")
 
@@ -210,6 +210,7 @@ def gated_dut():
 
     hold_off_at = card("XMPD OUT lockout GND_DRV GND_DRV nfet_06v0 ")
     lines[hold_off_at + 1] = _swap(lines[hold_off_at + 1], " m=800", f" m={HOLD_OFF_M}", "the MPD multiplier")
+    hold_off_card = "\n".join(lines[hold_off_at : hold_off_at + 2])
 
     text = "\n".join(lines)
     for old, new, what in (
@@ -243,7 +244,7 @@ def gated_dut():
         "*   uvlo: uvlo_ok, the second buffer's output, becomes the fourth port.\n"
         f"*   x2, x3: the uvlo_ok net joins the instances. MPD: m=800 -> m={HOLD_OFF_M}.\n"
     )
-    return header + "\n" + text
+    return header + "\n" + text, hold_off_card
 
 
 # --- circuit bodies ----------------------------------------------------------
@@ -330,15 +331,13 @@ cload      OUT GND_DRV        1n
 """
 
 
-def bleed_body(out, rendered):
-    """The stand-alone body, its device card cut from the rendered variant."""
-    lines = rendered.split("\n")
-    at = next(i for i, line in enumerate(lines) if line.startswith("XMPD "))
+def bleed_body(out, card):
+    """The stand-alone body around ``card``, the variant's XMPD card."""
     return BLEED_BODY.format(
         note=NOTE,
         switch=relative_include(SWITCH_DECK, out),
         start=BLEED_FROM_V,
-        card="\n".join(lines[at : at + 2]),
+        card=card,
     )
 
 
@@ -571,7 +570,7 @@ def drive_requests(tb, body_by_arm):
 
 def generate(out, refresh_dut=False):
     """Render everything, then write: a refusal leaves no output directory."""
-    rendered = gated_dut()
+    rendered, hold_off_card = gated_dut()
     if refresh_dut:
         GATED_DUT.write_text(rendered)
     if not GATED_DUT.exists() or GATED_DUT.read_text() != rendered:
@@ -581,7 +580,7 @@ def generate(out, refresh_dut=False):
         )
     files = {}
     names = bodies(out, files)
-    files["body-mpd-bleed.spice"] = bleed_body(out, rendered)
+    files["body-mpd-bleed.spice"] = bleed_body(out, hold_off_card)
     requests = {"request-mpd-bleed.json": bleed_request("body-mpd-bleed.spice")}
     for stem, logic, drive in HOLD_RAILS:
         for arm in ARMS:
