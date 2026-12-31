@@ -270,15 +270,6 @@ class PvtPoint:
         """
         return format_corner_id(self.corner.name, self.temp_c, self.supplies)
 
-    def as_dict(self) -> dict:
-        return {
-            "corner": self.corner.name,
-            "corner_sections": list(self.corner.sections),
-            "temp_c": self.temp_c,
-            "supplies": dict(self.supplies),
-            "corner_id": self.corner_id,
-        }
-
 
 def format_corner_id(process: str, temp_c: float, supplies: dict[str, float]) -> str:
     """Render a corner id -- see ``PvtPoint.corner_id``. ``supplies`` insertion
