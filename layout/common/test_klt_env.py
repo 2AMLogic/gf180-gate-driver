@@ -25,6 +25,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -56,18 +57,11 @@ class RequireKltTest(unittest.TestCase):
     """The resolver contract in klt_env.require_klt()."""
 
     def setUp(self) -> None:
-        self._old_path = os.environ.get("PATH")
-        self._empty = tempfile.mkdtemp(prefix="klt-env-test-empty-")
-        # A PATH with nothing named `klt` on it, so which() returns None
-        # deterministically regardless of the host's real install.
-        os.environ["PATH"] = self._empty
-        self.addCleanup(self._restore_path)
-
-    def _restore_path(self) -> None:
-        if self._old_path is None:
-            os.environ.pop("PATH", None)
-        else:
-            os.environ["PATH"] = self._old_path
+        self.bin_dir = tempfile.TemporaryDirectory(prefix="klt-env-test-")
+        self.addCleanup(self.bin_dir.cleanup)
+        path_patch = patch.dict(os.environ, PATH=self.bin_dir.name)
+        path_patch.start()
+        self.addCleanup(path_patch.stop)
 
     def test_override_wins_without_path(self):
         # The contract --klt depends on: an explicit override is returned
@@ -87,11 +81,9 @@ class RequireKltTest(unittest.TestCase):
         self.assertIn("Reproducibility: pin the klt install", message)
 
     def test_klt_on_path_is_returned(self):
-        bindir = tempfile.mkdtemp(prefix="klt-env-test-bin-")
-        stub = Path(bindir, "klt")
+        stub = Path(self.bin_dir.name, "klt")
         stub.write_text("#!/bin/sh\n")
         stub.chmod(stub.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-        os.environ["PATH"] = bindir
         self.assertEqual(klt_env.require_klt(), str(stub))
 
 
