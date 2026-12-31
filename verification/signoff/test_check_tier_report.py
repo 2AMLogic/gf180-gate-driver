@@ -745,6 +745,16 @@ class ReportDriftDiff(unittest.TestCase):
         self.assertIn("klt signoff --manifest verification/signoff/manifest.json --format json", notices[0])
         self.assert_hunks_are_complete(diff_lines)
 
+    def test_complete_hunk_ending_at_the_bound_is_kept(self):
+        committed = {"items": list(range(70))}
+        fresh = copy.deepcopy(committed)
+        # Each 11-line replacement gives a 29-line hunk. Two hunks plus the file labels fit exactly.
+        for start in (5, 25, 45):
+            fresh["items"][start:start + 11] = range(-11, 0)
+        diff_lines = c.first_difference(fresh, committed).splitlines()[1:]
+        self.assertEqual(len(diff_lines) - 1, c.DIFF_MAX_LINES)
+        self.assert_hunks_are_complete(diff_lines)
+
     def test_single_oversized_hunk_is_cut_at_the_bound(self):
         committed = {"items": [{"id": i, "status": "met"} for i in range(200)]}
         fresh = {"items": [{"id": i, "status": "unmet"} for i in range(200)]}
