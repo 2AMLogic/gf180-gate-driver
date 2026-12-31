@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -136,6 +137,18 @@ def _expand(path: str) -> Path:
     return Path(os.path.expandvars(os.path.expanduser(path)))
 
 
+def _parent_roots(config: dict) -> Iterator[tuple[str, str]]:
+    """Yield ``(root, source)`` pairs for variant parents, in priority order.
+
+    Lazy: the configured roots are not read unless ``PDK_ROOT`` misses.
+    """
+    pdk_root = os.environ.get("PDK_ROOT")
+    if pdk_root:
+        yield pdk_root, "PDK_ROOT"
+    for root in list(config.get("search_roots") or ()) + list(BUILTIN_SEARCH_ROOTS):
+        yield root, f"search_root:{root}"
+
+
 def find_pdk() -> Pdk:
     """Locate a gf180mcu install, or raise :class:`PdkNotFound`."""
     config = _load_config()
@@ -156,20 +169,10 @@ def find_pdk() -> Pdk:
         return candidate
 
     tried: list[str] = []
-
-    pdk_root = os.environ.get("PDK_ROOT")
-    if pdk_root:
-        path = _expand(pdk_root) / variant
-        tried.append(str(path))
-        candidate = Pdk(path=path, variant=variant, source="PDK_ROOT")
-        if candidate.model_lib.is_file():
-            return candidate
-
-    roots = list(config.get("search_roots") or ()) + list(BUILTIN_SEARCH_ROOTS)
-    for root in roots:
+    for root, source in _parent_roots(config):
         path = _expand(root) / variant
         tried.append(str(path))
-        candidate = Pdk(path=path, variant=variant, source=f"search_root:{root}")
+        candidate = Pdk(path=path, variant=variant, source=source)
         if candidate.model_lib.is_file():
             return candidate
 
