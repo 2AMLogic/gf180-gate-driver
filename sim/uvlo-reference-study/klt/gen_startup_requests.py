@@ -832,27 +832,24 @@ def _substituted(text, replaced, source):
     return text
 
 
-def render_deck(deck, source_text):
-    """The variant body of ``deck``, a ``VariantDeck``, from
-    ``source_text``, the text of its source deck: that deck's shared text
-    under its own header, each documented card replaced where it occurred --
-    exactly once in the source, or the source no longer carries the card the
-    comparison is defined against and generation stops."""
-    return deck.header + _substituted(
-        _shared_deck(source_text, deck.source.name),
-        deck.replaced,
-        deck.source.name,
-    )
+def render_deck(deck, shared_text):
+    """Render the shared source text under the variant's own header,
+    replacing each documented card exactly once."""
+    return deck.header + _substituted(shared_text, deck.replaced, deck.source.name)
 
 
 def variant_decks(sources):
     """Every variant body, by file name, from ``sources``, the text of each
     source deck by path -- all rendered before any is written, so a source
     deck short of a documented card writes nothing."""
-    return {
-        name: render_deck(deck, sources[deck.source])
-        for name, deck in VARIANT_DECKS.items()
-    }
+    shared_by_source = {}
+    decks = {}
+    for name, deck in VARIANT_DECKS.items():
+        source = deck.source
+        if source not in shared_by_source:
+            shared_by_source[source] = _shared_deck(sources[source], source.name)
+        decks[name] = render_deck(deck, shared_by_source[source])
+    return decks
 
 
 # The DUT of the negative control (issue #943): the #457 candidate with
@@ -1220,7 +1217,8 @@ def mismatch_probes(trip_deck=None):
     # standalone trip_budget.py replay needs only the source deck.
     if trip_deck is None:
         variant = VARIANT_DECKS[PDK_R_TRIP_DECK]
-        trip_deck = render_deck(variant, variant.source.read_text())
+        source = variant.source
+        trip_deck = render_deck(variant, _shared_deck(source.read_text(), source.name))
     circuit = "\n".join(
         line for line in trip_deck.splitlines() if not line.startswith("*")
     )
