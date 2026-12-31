@@ -40,7 +40,7 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
-| `sim/harness/README.md` | `sha256:baa7507cb033e98be1d6b73e159ca034bb9b7276afb1306922347f218f93beef` |
+| `sim/harness/README.md` | `sha256:ae1655010d6da675b4d38e123f99124efca6ca722bf3665b7260b4da0dc69ecb` |
 | `layout/README.md` | `sha256:ac5decd692566ef399c4399f5ded77fcf081462a27f4c7c318c90b99c1a57466` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
@@ -2745,3 +2745,12 @@ tests and `python3 sim/test_harness_checks.py` ran 48.
 
 The CI-pinned grader (`8dd067e1`) identified both README records as stale
 before the refresh. Re-attestation ran the three declared audit checks.
+
+## Re-audit for issue #2028 (2026-12-31)
+
+The device-runner example in `sim/harness/README.md` now returns the raw
+log and parsed measurements. Its description of `corner_key` matches
+`campaign.run_device_main`, which derives the log filename and progress ID
+from the same corner name and temperature used for the results key.
+Replaying the archived simulator output through both device runners
+reproduced all 30 log files byte for byte and printed their IDs in grid order.
