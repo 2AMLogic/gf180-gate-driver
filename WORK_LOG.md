@@ -13,6 +13,26 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-31
 
+- **PR #2221**: Use PVT summary keys for the record measurement columns
+- **PR #2222**: Derive the input pull-down PWL endpoints from their 1 ns edge duration
+- **PR #2223**: Count Challenge 5 within-target points in the rail summary
+- **PR #2224**: test(signoff): consolidate item-10 tests for edits outside the signoff job
+- **PR #2225**: Build the item-5 drive shards once for both UVLO override arms
+- **PR #2226**: Reuse one nominal request across rail-history corner sets
+- **PR #2220**: Use the MV FET device mapping to index output tables
+- **PR #2219**: Share the rail-history filename formatter with the coverage renderer
+- **PR #2205**: Derive the DUT provenance class from the recorded path
+- **PR #2208**: Require resolved DRC options in drc_argv
+- **PR #2210**: Read shared simulation envelopes once during evidence lint
+- **PR #2200**: Require an expected netlist closure for each cold-lockout input
+- **PR #2203**: fix(harness): use the shared default supply tolerance for named manifest rails
+- **PR #2201**: Apply the rail-history timeout override only to nominal grids
+- **PR #2199**: sim: name each UVLO candidate DUT once for include and header
+- **PR #2202**: Share the generator’s default PDK across layout tools
+- **PR #2198**: test: reuse the fresh module loader in UVLO and timing tests
+- **PR #2204**: Clean up the temporary PATH in klt resolver tests
+- **PR #2187**: Use the drive rail key mapping for explicit supply pairs
+- **PR #2189**: Collect unverifiable item 10 paths and reasons in one pass
 - **PR #2182**: Share the ratified VIH and VIL fractions across both input benches
 - **PR #2178**: Discover the remaining four generator deck inventories from Git
 - **PR #2179**: Share the JSON extraction command between the LVS and PEX runners
@@ -47,6 +67,26 @@ Maintained automatically by the Guide role's document maintenance phase.
 - **PR #2104**: Keep each pull-down waveform with its generated deck description
 - **PR #2112**: Apply UVLO override fleet limits once when assembling requests
 - **PR #2114**: Derive the PDK-resistor response from the ideal-resistor request
+- **Issue #2217** (closed): Use PVT summary keys for the record measurement columns
+- **Issue #2215** (closed): Derive the input pull-down PWL endpoints from their 1 ns edge duration
+- **Issue #2213** (closed): Count Challenge 5 within-target points in the rail summary
+- **Issue #2212** (closed): Consolidate item-10 tests for edits outside the signoff job
+- **Issue #2214** (closed): Build the item-5 drive shards once for both UVLO override arms
+- **Issue #2218** (closed): Reuse manifest probe validation across rail-history corner sets
+- **Issue #2211** (closed): Use the MV FET device mapping to index output tables
+- **Issue #2216** (closed): Share the rail-history filename formatter with the coverage renderer
+- **Issue #2184** (closed): Derive the DUT provenance class from the path the record reports
+- **Issue #2206** (closed): Require resolved DRC options in drc_argv
+- **Issue #2207** (closed): Read shared simulation envelopes once during evidence lint
+- **Issue #2191** (closed): Require an expected netlist closure for each cold-lockout report input
+- **Issue #2186** (closed): Use the shared default supply tolerance when parsing named manifest rails
+- **Issue #2194** (closed): Apply the rail-history timeout override only to nominal grids
+- **Issue #2197** (closed): Use one DUT filename for each UVLO candidate include and deck header
+- **Issue #2195** (closed): Use one default PDK for layout generation, checking, and folded arrays
+- **Issue #2192** (closed): Reuse the fresh module loader in UVLO and timing tests
+- **Issue #2193** (closed): Use one managed temporary directory per klt resolver test and drop manual PATH restoration
+- **Issue #2166** (closed): Use the drive rail key mapping for explicit supply pairs
+- **Issue #2164** (closed): Collect unverifiable item 10 paths and reasons in one pass
 - **Issue #2171** (closed): Share the ratified VIH and VIL fractions across both input benches
 - **Issue #2173** (closed): Discover the remaining four generator deck inventories from Git
 - **Issue #2168** (closed): Share the JSON extraction command between the LVS and PEX runners
