@@ -349,6 +349,21 @@ def _tracked_startup_requests(infix: str = "") -> list[pathlib.Path]:
     ]
 
 
+# The file name of a circuit body, rendered or hand-written: the one pattern
+# the index selection (``_generated_bodies``) and the sandbox selection
+# (``_written_bodies``) both glob for directly beside a generator.
+BODY_PATTERN = "body*.spice"
+
+
+def _less_source_decks(rels: Iterable[str], script_rel: str) -> tuple[str, ...]:
+    """``rels`` less the source decks ``SOURCE_DECKS`` names for
+    ``script_rel``, sorted: the one exclusion behind ``_generated_bodies``
+    and ``_written_bodies``, so the two cannot disagree on which paths are
+    sources. Both sides are relative to the tree's root, ``sim/`` or a
+    sandbox of it."""
+    return tuple(sorted(set(rels).difference(SOURCE_DECKS[script_rel])))
+
+
 def _generated_bodies(script_rel: str) -> tuple[str, ...]:
     """The circuit bodies a generator renders, relative to ``sim/``.
 
@@ -361,15 +376,11 @@ def _generated_bodies(script_rel: str) -> tuple[str, ...]:
     no check names. Which files is the index's (``_tracked_paths``), as
     for the requests; the bytes are read where each check reads them.
     """
-    sources = SOURCE_DECKS.get(script_rel)
-    if sources is None:
+    if script_rel not in SOURCE_DECKS:
         return ()
-    kept = {pathlib.Path(rel).name for rel in sources}
     directory = pathlib.Path(script_rel).parent.as_posix()
-    return tuple(
-        rel
-        for rel in sorted(_tracked_paths(f":(glob){directory}/body*.spice"))
-        if pathlib.Path(rel).name not in kept
+    return _less_source_decks(
+        _tracked_paths(f":(glob){directory}/{BODY_PATTERN}"), script_rel
     )
 
 
@@ -384,15 +395,13 @@ def _written_bodies(root: pathlib.Path, script_rel: str) -> tuple[str, ...]:
     are left out because the sandbox holds staged copies the generator did
     not write.
     """
-    sources = SOURCE_DECKS[script_rel]
-    kept = {pathlib.Path(rel).name for rel in sources}
     directory = root / pathlib.Path(script_rel).parent
-    return tuple(
-        sorted(
+    return _less_source_decks(
+        (
             path.relative_to(root).as_posix()
-            for path in directory.glob("body*.spice")
-            if path.name not in kept
-        )
+            for path in directory.glob(BODY_PATTERN)
+        ),
+        script_rel,
     )
 
 
