@@ -16,7 +16,6 @@ committed reports. Stdlib only; needs no PDK, ngspice or klt.
 import importlib.util
 import math
 import pathlib
-import subprocess
 import sys
 import unittest
 
@@ -27,6 +26,7 @@ ENVELOPES = FACET / "klt" / "envelopes"
 RECORDS = FACET / "records"
 
 sys.path.insert(0, str(SIM))
+from gen_requests_testlib import _tracked_paths  # noqa: E402
 from harness.evidence_lint import parse_corner_id  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("challenge5_timing", SCRIPT)
@@ -250,17 +250,8 @@ class TheTwoPointCheckComparesPinCrossingsWithTheCards(unittest.TestCase):
 
 
 def _tracked(directory, suffix):
-    listing = subprocess.run(
-        ["git", "ls-files", "-z", "--", directory.relative_to(SIM).as_posix()],
-        cwd=SIM,
-        capture_output=True,
-        check=True,
-    )
-    return sorted(
-        SIM / raw.decode()
-        for raw in listing.stdout.split(b"\0")
-        if raw and raw.decode().endswith(suffix)
-    )
+    paths = _tracked_paths(directory.relative_to(SIM).as_posix())
+    return sorted(SIM / path for path in paths if path.endswith(suffix))
 
 
 class TheCommittedRecordCarriesTheScriptsOutput(unittest.TestCase):
