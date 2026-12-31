@@ -283,11 +283,25 @@ def ramp_points(edge_ns, peak_v):
     )
 
 
-def transient_benches(default_ramp):
+def response_points(start_v, end_v):
+    """The response step's ordered (time in ns, level in V) breakpoints."""
+    return (
+        (0, 0),
+        (STARTUP_NS, start_v),
+        (STEP_AT_NS, start_v),
+        (STEP_AT_NS + STEP_EDGE_NS, end_v),
+        (RESPONSE_STOP_NS, end_v),
+    )
+
+
+def transient_benches(default_ramp, default_response):
     """The description and default drive-rail PWL for each transient bench."""
     _, peak_v = default_ramp[1]
     ramp_pwl = " ".join(
         f"{ns / 1000:.15g}u {volts}" if ns else f"0 {volts}" for ns, volts in default_ramp
+    )
+    response_pwl = " ".join(
+        f"{ns}n {volts}" if ns else f"0 {volts}" for ns, volts in default_response
     )
     return {
         "ramp": (
@@ -301,7 +315,7 @@ def transient_benches(default_ramp):
 * steps down with a {STEP_EDGE_NS}n edge (the request's steps set the levels); IN is
 * high throughout and the 1 nF load is charged to the rail before the step.
 * Logic rail, ground tie and load are the ramp body's.""",
-            f"0 0 {STARTUP_NS}n 6.0 {STEP_AT_NS}n 6.0 {STEP_AT_NS + STEP_EDGE_NS}n 1.8 {RESPONSE_STOP_NS}n 1.8",
+            response_pwl,
         ),
     }
 
@@ -340,13 +354,13 @@ def bleed_body(out, card):
     )
 
 
-def bodies(out, files, default_ramp):
+def bodies(out, files, default_ramp, default_response):
     """Render every body for ``out`` into ``files``; return {arm: {bench: name}}."""
     source = (CORE_KLT / "body.spice").read_text()
     drive_lines = source.split("\n")
     switch_at, dut_at = source_includes(drive_lines)
     drive_lines[switch_at] = relative_include(SWITCH_DECK, out)
-    benches = transient_benches(default_ramp)
+    benches = transient_benches(default_ramp, default_response)
     names = {}
     for arm, dut in ARMS.items():
         names[arm] = {}
@@ -448,14 +462,7 @@ def ramp_request(body, ramps, probe_v):
     )
 
 
-def response_step(arm, name, start, end, trig):
-    pwl = _pwl((
-        (0, 0),
-        (STARTUP_NS, start),
-        (STEP_AT_NS, start),
-        (STEP_AT_NS + STEP_EDGE_NS, end),
-        (RESPONSE_STOP_NS, end),
-    ))
+def response_step(arm, name, points, trig):
     since = f" TD={STEP_AT_NS}n"
     rows = current_vectors() + [
         dict(
@@ -489,16 +496,16 @@ def response_step(arm, name, start, end, trig):
         "name": name,
         "analysis": {"kind": "tran", "args": f"0.05n {RESPONSE_STOP_NS}n"},
         "reset": True,
-        "alter": {"vsup_drv": {"pwl": pwl}},
+        "alter": {"vsup_drv": {"pwl": _pwl(points)}},
         "measurements": rows,
     }
 
 
-def response_request(body, arm):
+def response_request(body, arm, responses):
     return steps_envelope(
         body,
         {"process": process_entries(PROCESSES), "temperature_c": list(TEMPS)},
-        [response_step(arm, *step) for step in RESPONSE_STEPS],
+        [response_step(arm, name, points, trig) for name, (points, trig) in responses.items()],
         [],
     )
 
@@ -581,7 +588,12 @@ def generate(out, refresh_dut=False):
         stem: {name: ramp_points(ns, peak_v) for name, ns in RAMP_NS}
         for stem, peak_v, _ in RAMP_TOPS
     }
-    names = bodies(out, files, ramps["full"]["slow"])
+    responses = {
+        name: (response_points(start, end), trig)
+        for name, start, end, trig in RESPONSE_STEPS
+    }
+    default_response, _ = responses["deep"]
+    names = bodies(out, files, ramps["full"]["slow"], default_response)
     files["body-mpd-bleed.spice"] = bleed_body(out, hold_off_card)
     requests = {}
     for stem, logic, drive in HOLD_RAILS:
@@ -590,7 +602,7 @@ def generate(out, refresh_dut=False):
     for arm in ARMS:
         for stem, _, probe_v in RAMP_TOPS:
             requests[f"request-ramp-{arm}-{stem}.json"] = ramp_request(names[arm]["ramp"], ramps[stem], probe_v)
-        requests[f"request-response-{arm}.json"] = response_request(names[arm]["response"], arm)
+        requests[f"request-response-{arm}.json"] = response_request(names[arm]["response"], arm, responses)
     requests.update(drive_requests(manifest(CORE_KLT), {arm: names[arm]["drive"] for arm in ARMS}))
     # Bound a unit and split each job under the fleet's whole-job ceiling.
     for req in requests.values():
