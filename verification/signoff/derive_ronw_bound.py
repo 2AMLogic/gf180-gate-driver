@@ -8,7 +8,7 @@ nothing is re-simulated. For each PVT point the control is the baseline row
 
 Which CSV files are read and which of their rows are samples is **not** defined
 here. File discovery, draws and the control come from `sim/mc_to_yield.py`
-(`sample_csvs` / `read_draws` / `read_control`), the converter
+(`sample_csvs` / `load_csv` / `select_draws` / `select_control`), the converter
 `sim/test_mc_to_yield.py` pins and CI runs, so this campaign and the three in
 `mc_to_yield.CAMPAIGNS` share one definition. In particular a non-converged
 draw is kept as a `null` sample -- counted `errored` by `klt yield` -- instead
@@ -59,13 +59,14 @@ def build_rows(corners_dir) -> list[dict]:
     allowed = allowed_excursion()
     rows = []
     for path in mc.sample_csvs(corners_dir):
-        samples, _seeds = mc.read_draws(path, [COLUMN])
+        header, csv_rows = mc.load_csv(path)  # one read: draws and control agree
+        samples, _seeds = mc.select_draws(path, header, csv_rows, [COLUMN])
         converged = [s for s in samples if s is not None]
         if len(converged) < 2:
             raise mc.ConversionError(
                 f"{path}: fewer than two converged mismatch draws"
             )
-        control = mc.read_control(path, [COLUMN])
+        control = mc.select_control(path, header, csv_rows, [COLUMN])
         limit = control + allowed
         rows.append(
             {

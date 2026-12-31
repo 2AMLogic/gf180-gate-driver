@@ -12,6 +12,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from harness import script_helpers
 
@@ -50,6 +51,9 @@ class ConvertTest(unittest.TestCase):
         path = self.dir / name
         path.write_text(HEADER + "".join(rows))
         return path
+
+    def control(self, path: Path, columns: list[str]) -> float:
+        return m.select_control(path, *m.load_csv(path), columns)
 
     def test_baseline_and_control_rows_are_excluded(self):
         samples, seeds = m.read_draws(self.write("samples-p.csv"), ["indrv_max_v"])
@@ -153,15 +157,15 @@ class ConvertTest(unittest.TestCase):
 
     def test_control_is_the_baseline_row_and_is_never_a_sample(self):
         path = self.write("samples-p.csv")
-        self.assertEqual(m.read_control(path, ["indrv_max_v"]), 6.0)
-        self.assertEqual(m.read_control(path, ["n1_max_v", "n2_max_v"]), 6.2)
+        self.assertEqual(self.control(path, ["indrv_max_v"]), 6.0)
+        self.assertEqual(self.control(path, ["n1_max_v", "n2_max_v"]), 6.2)
         samples, _ = m.read_draws(path, ["indrv_max_v"])
         self.assertNotIn(6.0, samples)
 
     def test_missing_baseline_row_is_an_error(self):
         path = self.write("samples-p.csv", ROWS[1:])
         with self.assertRaises(m.ConversionError):
-            m.read_control(path, ["indrv_max_v"])
+            self.control(path, ["indrv_max_v"])
 
 
 RONW_HEADER = "sample,seed,sw_stat_mismatch,status,ronw_n06_3.6\n"
@@ -226,6 +230,16 @@ class RonwEmitterTest(unittest.TestCase):
         (self.dir / "samples-ss_125c.csv").write_text(RONW_HEADER + "".join(dead))
         with self.assertRaises(m.ConversionError):
             self.rows()
+
+    def test_draws_and_control_come_from_one_read_of_each_csv(self):
+        """Issue #1988: a second open could pair one revision's draws with
+        another revision's baseline."""
+        with mock.patch.object(Path, "open", autospec=True, side_effect=Path.open) as opened:
+            self.rows()
+        self.assertEqual(
+            [c.args[0] for c in opened.call_args_list],
+            [self.dir / "samples-ss_125c.csv"],
+        )
 
     def test_emitter_reuses_the_converter_module_rather_than_a_second_copy(self):
         self.assertIs(derive.mc, m)
