@@ -717,8 +717,9 @@ def main(argv: list[str] | None = None) -> int:
         )
     errors = _evidence_errors(summary, baseline)
     if args.format == "json":
-        payload = {"errors": errors}
-        if not errors:
+        if errors:
+            payload = {"errors": errors}
+        else:
             payload = {"replay": summary}
             if baseline is not None:
                 payload["baseline"] = baseline
