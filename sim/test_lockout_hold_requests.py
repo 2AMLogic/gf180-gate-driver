@@ -112,10 +112,27 @@ class LockoutHoldRequests(unittest.TestCase):
         )
 
     def test_each_window_lies_inside_its_input_state(self) -> None:
-        delay, rise, fall, high, _period = map(int, PULSE.search(self.body).groups())
+        self.assert_windows(self.out, bench.HOLD_HIGH_NS)
+
+    def test_windows_follow_a_shorter_hold(self) -> None:
+        sim = self.stage_generator("short-hold")
+        # The pulse and window table are both built when the bench is imported.
+        source = sim / "harness/klt_lockout_hold.py"
+        width = f"HOLD_HIGH_NS = {bench.HOLD_HIGH_NS}"
+        source.write_text(source.read_text().replace(width, "HOLD_HIGH_NS = 4900"))
+        out = sim.parent / "out"
+        run = run_output_generator(sim, SCRIPT, out)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assert_windows(out, 4900)
+
+    def assert_windows(self, out: pathlib.Path, high_ns: int) -> None:
+        body = (out / BODY).read_text()
+        delay, rise, fall, high, _period = map(int, PULSE.search(body).groups())
+        self.assertEqual(high, high_ns)
         high_from, high_to = delay + rise, delay + rise + high
         low_from = high_to + fall
-        for name, request in self.requests.items():
+        for name in self.requests:
+            request = json.loads((out / name).read_text())
             low, high_op, hold = request["analysis_steps"]
             self.assertEqual(
                 [(step["name"], step["alter"]) for step in (low, high_op)],
@@ -141,6 +158,10 @@ class LockoutHoldRequests(unittest.TestCase):
                     else:
                         self.assertGreater(start, low_from)
                         self.assertLessEqual(end, stop)
+            h5_stops = [
+                row["spice"].split()[-1] for row in hold["measurements"] if "_h5_" in row["name"]
+            ]
+            self.assertEqual(h5_stops, [f"TO={high}n"] * 5, name)
             last_low_end = max(end for state, _start, end in windows if state == "l")
             self.assertEqual(last_low_end, stop, name)
 
@@ -205,13 +226,20 @@ class LockoutHoldRequests(unittest.TestCase):
             ],
         )
 
-    def test_a_moved_stimulus_card_refuses_before_anything_is_written(self) -> None:
-        sim = pathlib.Path(self._tmp.name) / "edited" / "sim"
-        shutil.copytree(SIM / "harness", sim / "harness")
+    def stage_generator(self, name: str) -> pathlib.Path:
+        sim = pathlib.Path(self._tmp.name) / name / "sim"
+        shutil.copytree(
+            SIM / "harness", sim / "harness", ignore=shutil.ignore_patterns("__pycache__")
+        )
         (sim / KLT).mkdir(parents=True)
         shutil.copy(SIM / SCRIPT, sim / SCRIPT)
-        deck = (SIM / KLT / "body.spice").read_text()
-        (sim / KLT / "body.spice").write_text(deck.replace("300n 700n", "200n 700n"))
+        shutil.copy(SIM / KLT / "body.spice", sim / KLT)
+        return sim
+
+    def test_a_moved_stimulus_card_refuses_before_anything_is_written(self) -> None:
+        sim = self.stage_generator("edited")
+        deck = sim / KLT / "body.spice"
+        deck.write_text(deck.read_text().replace("300n 700n", "200n 700n"))
         out = sim.parent / "out"
         run = run_output_generator(sim, SCRIPT, out)
         self.assertEqual(run.returncode, 1)
