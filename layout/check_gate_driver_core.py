@@ -534,28 +534,6 @@ def mim_stack_verdict(
 # --------------------------------------------------------------------------- #
 
 
-def extract_layout(gds: str, pdk: str, spice_path: str) -> dict:
-    """``klt extract`` the layout with the gf180mcu deck into ``spice_path``.
-
-    Returns the run's JSON report.  The netlist it describes is read with
-    :func:`parse_extraction`.
-    """
-    return klt_report.run_klt_json(
-        [
-            "extract",
-            gds,
-            "--deck",
-            "gf180mcu",
-            "--pdk",
-            pdk,
-            "--top",
-            TOP_CELL,
-            "-o",
-            spice_path,
-        ]
-    )
-
-
 def devices_verdict(devices: list[Device], extraction: ExtractedNetlist, report: dict) -> dict:
     """Rule on the extracted transistors: exactly the schematic's multiset.
 
@@ -855,7 +833,20 @@ def run(gds: str, pdk: str, work_dir: str) -> dict:
     # ground_rail_isolation/voltage_domain) need the resistor list.
     _, devices, passives, _resistors = parse_netlist_full(NETLIST_PATH)
     spice_path = os.path.join(work_dir, f"{TOP_CELL}.extracted.spice")
-    extract_report = extract_layout(gds, pdk, spice_path)
+    extract_report = klt_report.run_klt_json(
+        [
+            "extract",
+            gds,
+            "--deck",
+            "gf180mcu",
+            "--pdk",
+            pdk,
+            "--top",
+            TOP_CELL,
+            "-o",
+            spice_path,
+        ]
+    )
     extraction = parse_extraction(spice_path)
     checks = [
         devices_verdict(devices, extraction, extract_report),
