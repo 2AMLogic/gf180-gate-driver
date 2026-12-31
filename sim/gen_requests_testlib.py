@@ -412,6 +412,29 @@ def _generated_bodies(script_rel: str) -> tuple[str, ...]:
     )
 
 
+def _written_bodies(root: pathlib.Path, script_rel: str) -> tuple[str, ...]:
+    """The ``body-*.spice`` files under ``root`` directly beside
+    ``script_rel``, less its ``SOURCE_DECKS`` entry, relative to ``root`` in
+    posix form and sorted.
+
+    ``_generated_bodies``' counterpart for a sandbox. That selection is the
+    index's, so a deck removed from Git and still rendered is not in it;
+    comparing the two sets is what names it (issue #1993). The source decks
+    are left out because the sandbox holds staged copies the generator did
+    not write.
+    """
+    sources = SOURCE_DECKS[script_rel]
+    kept = {pathlib.Path(rel).name for rel in sources}
+    directory = root / pathlib.Path(script_rel).parent
+    return tuple(
+        sorted(
+            path.relative_to(root).as_posix()
+            for path in directory.glob("body-*.spice")
+            if path.name not in kept
+        )
+    )
+
+
 def _written_json(
     root: pathlib.Path, prefix: str, directory: str = ""
 ) -> list[str]:
