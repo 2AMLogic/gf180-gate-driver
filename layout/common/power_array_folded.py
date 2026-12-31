@@ -156,8 +156,6 @@ GAP_UM_DEFAULT = 4.0
 #: source/drain trunk column on that side.
 TRUNK_MARGIN_UM_DEFAULT = 1.0
 
-_DIRECTION_MIRROR_Y = {0: 0, 180: 180, 90: 270, 270: 90}
-
 
 class FoldError(GenError):
     """A folded-array generation or connectivity-check step could not be completed."""
@@ -205,20 +203,6 @@ def fold_rows(fingers: int, rows: int) -> list[int]:
     return [fingers // 2, fingers // 2]
 
 
-def _mirror_y(x: float, y: float, direction_deg: int) -> tuple[float, float, int]:
-    """``klt gen-compose``'s own ``orientation: "mirror_y"`` point transform.
-
-    ``(x, y) -> (x, -y)``, direction ``90 <-> 270``, ``0``/``180`` unchanged --
-    see ``klayout-tools`` ``docs/cli/gen-compose.md``'s "Block orientation
-    (mirror/rotate, #1166)" section, "Transform semantics" table. Applied here
-    purely in Python (no ``klt`` call) so :func:`build_tie_shapes` can compute
-    row1's absolute pad coordinates directly, matching exactly what ``klt
-    gen-compose`` will draw when the caller places row1 with that same
-    orientation.
-    """
-    return x, -y, _DIRECTION_MIRROR_Y[direction_deg]
-
-
 def row_offset_y(row_report: dict, gap_um: float) -> float:
     """Y-offset for row1 (``mirror_y``-oriented) placed above row0 (offset 0).
 
@@ -231,45 +215,27 @@ def row_offset_y(row_report: dict, gap_um: float) -> float:
     return bbox["y1"] + gap_um + bbox["y1"]
 
 
-def row_pads(
-    report: dict, orientation: str, offset_y: float
-) -> dict[str, tuple[float, float, int, float, dict]]:
-    """One row's S/D/G pad ``(x_um, y_um, direction_deg, width_um, layer)``.
-
-    ``orientation`` is ``"none"`` (row0) or ``"mirror_y"`` (row1) -- the same
-    two values a ``klt gen-compose`` ``blocks[].orientation`` field accepts
-    for this scheme. Both rows share one X origin (this generator applies no
-    X offset or X mirroring between rows), so a role's ``x_um`` is identical
-    across rows by construction -- :func:`build_tie_shapes` asserts this
-    rather than assuming it.
-    """
-    if orientation not in ("none", "mirror_y"):
-        raise FoldError(f"unsupported row orientation {orientation!r}")
-    roles = _ports_by_role(report, error_cls=FoldError)
-    out: dict[str, tuple[float, float, int, float, dict]] = {}
-    for role, port in roles.items():
-        x, y, direction = port["x_um"], port["y_um"], port["direction_deg"]
-        if orientation == "mirror_y":
-            x, y, direction = _mirror_y(x, y, direction)
-        out[role] = (x, y + offset_y, direction, port["width_um"], port["layer"])
-    return out
-
-
 def build_tie_shapes(
     row_report: dict,
     gap_um: float = GAP_UM_DEFAULT,
     trunk_margin_um: float = TRUNK_MARGIN_UM_DEFAULT,
-) -> tuple[list[dict], dict, dict, float]:
+) -> tuple[list[dict], float]:
     """Build the ``klt draw`` cross-row tie shapes for a two-row mirrored fold.
 
-    Returns ``(shapes, row0_pads, row1_pads, offset_y)``. ``shapes`` is a
-    ``klt draw`` ``params.shapes`` list: three rectangles per source/drain
-    net (a stub from each row's own pad out to a shared trunk column beyond
-    the block's left/right edge, plus the trunk column itself) and one plain
-    box directly tying the two rows' gate pads across the inter-row gap ("a
-    plain box -- nothing else is drawn in that gap", per the module
-    docstring). Every shape is on the row's own S/D/G metal layer, which must
-    be a single shared layer across all three ports (requires ``mos_array``'s
+    Returns ``(shapes, offset_y)``. ``shapes`` is a ``klt draw``
+    ``params.shapes`` list: three rectangles per source/drain net (a stub from
+    each row's own pad out to a shared trunk column beyond the block's
+    left/right edge, plus the trunk column itself) and one plain box directly
+    tying the two rows' gate pads across the inter-row gap ("a plain box --
+    nothing else is drawn in that gap", per the module docstring).
+
+    Both rows are the same ``row_report``: row1 is placed with ``klt
+    gen-compose``'s ``orientation: "mirror_y"`` (``(x, y) -> (x, -y)``) at
+    ``offset_y``, so each of its pads keeps row0's X, width and layer and sits
+    at ``offset_y - y``.
+
+    Every shape is on the row's own S/D/G metal layer, which must be a single
+    shared layer across all three ports (requires ``mos_array``'s
     ``gate_contact: true`` -- a bare-poly gate lands on a different layer than
     source/drain, and a plain metal box cannot tie a poly gate without a via,
     so that case raises here rather than drawing a silently-non-electrical
@@ -277,10 +243,9 @@ def build_tie_shapes(
     """
     bbox = row_report["bbox_um"]
     offset_y = row_offset_y(row_report, gap_um)
-    row0 = row_pads(row_report, "none", 0.0)
-    row1 = row_pads(row_report, "mirror_y", offset_y)
+    roles = _ports_by_role(row_report, error_cls=FoldError)
 
-    layers = {(v[4]["layer"], v[4]["datatype"]) for v in (*row0.values(), *row1.values())}
+    layers = {(p["layer"]["layer"], p["layer"]["datatype"]) for p in roles.values()}
     if len(layers) != 1:
         raise FoldError(
             f"power_array_folded's cross-row tie needs source/drain/gate on "
@@ -292,36 +257,23 @@ def build_tie_shapes(
         )
     layer = list(next(iter(layers)))
 
-    for role in ("s", "d", "g"):
-        x0, x1 = row0[role][0], row1[role][0]
-        if x0 != x1:
-            raise FoldError(
-                f"row0/row1 {role!r} pad x-positions disagree ({x0} vs "
-                f"{x1}) -- both rows must come from the *same* mos_array "
-                f"report (this function's own contract) for the shared "
-                f"trunk columns this scheme relies on to line up"
-            )
-
     trunk_x_left = bbox["x0"] - trunk_margin_um
     trunk_x_right = bbox["x1"] + trunk_margin_um
 
-    sx0, sy0, _sd0, sw0, _sl0 = row0["s"]
-    sx1, sy1, _sd1, sw1, _sl1 = row1["s"]
-    dx0, dy0, _dd0, dw0, _dl0 = row0["d"]
-    dx1, dy1, _dd1, dw1, _dl1 = row1["d"]
-    gx0, gy0, _gd0, gw0, _gl0 = row0["g"]
-    gx1, gy1, _gd1, gw1, _gl1 = row1["g"]
+    (sx, sy, sw), (dx, dy, dw), (gx, gy, gw) = (
+        (roles[r]["x_um"], roles[r]["y_um"], roles[r]["width_um"]) for r in "sdg"
+    )
 
     shapes = [
-        _hbar(layer, trunk_x_left, sx0, sy0, sw0),
-        _vbar(layer, sy0, sy1, trunk_x_left, max(sw0, sw1)),
-        _hbar(layer, trunk_x_left, sx1, sy1, sw1),
-        _hbar(layer, dx0, trunk_x_right, dy0, dw0),
-        _vbar(layer, dy0, dy1, trunk_x_right, max(dw0, dw1)),
-        _hbar(layer, dx1, trunk_x_right, dy1, dw1),
-        _vbar(layer, gy0, gy1, gx0, max(gw0, gw1)),
+        _hbar(layer, trunk_x_left, sx, sy, sw),
+        _vbar(layer, sy, offset_y - sy, trunk_x_left, sw),
+        _hbar(layer, trunk_x_left, sx, offset_y - sy, sw),
+        _hbar(layer, dx, trunk_x_right, dy, dw),
+        _vbar(layer, dy, offset_y - dy, trunk_x_right, dw),
+        _hbar(layer, dx, trunk_x_right, offset_y - dy, dw),
+        _vbar(layer, gy, offset_y - gy, gx, gw),
     ]
-    return shapes, row0, row1, offset_y
+    return shapes, offset_y
 
 
 def generate(
@@ -415,7 +367,7 @@ def generate(
             "generator_report": row_report,
         }
 
-    shapes, _row0_pads, _row1_pads, offset_y = build_tie_shapes(
+    shapes, offset_y = build_tie_shapes(
         row_report, gap_um=gap_um, trunk_margin_um=trunk_margin_um
     )
     tie_cell_name = f"{cell_name}_tie"
