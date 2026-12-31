@@ -895,7 +895,7 @@ What the item-6 evidence is, and is not:
   populations of `ronw_n06_3.6`, N = 200, one `max` limit each); all 15 grade
   `sufficient` and pass. That script computes the per-PVT limit, but it does
   **not** decide which CSV rows are samples: it reads its draws and its control
-  through `sim/mc_to_yield.py` (`read_draws` / `read_control`), so all four
+  through `sim/mc_to_yield.py` (`select_draws` / `select_control`), so all four
   campaigns share the one row-selection rule `sim/test_mc_to_yield.py` pins —
   including the convention that a non-converged draw stays in the population as
   a `null` sample (`klt yield` counts it `errored`) instead of silently

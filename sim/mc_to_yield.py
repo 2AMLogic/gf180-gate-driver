@@ -12,8 +12,8 @@ value, and `build_sample_set` assembles their whole document. The fourth,
 `low-side-power-switch-ronw-mismatch`, is graded against a per-PVT
 control-relative bound (decision record 0021) and is assembled by
 `verification/signoff/derive_ronw_bound.py` -- but that script selects its rows
-through `sample_csvs`, `read_draws` and `read_control` here, so "which CSV rows are samples"
-is defined once, in this file, for all four campaigns.
+through `sample_csvs`, `load_csv`, `select_draws` and `select_control` here, so
+"which CSV rows are samples" is defined once, in this file, for all four campaigns.
 
 Conventions (each one is a claim about the evidence, so they are explicit):
 
@@ -27,7 +27,7 @@ Conventions (each one is a claim about the evidence, so they are explicit):
 * A draw whose `status` is not `ok` (non-converged) is kept as a `null`
   sample, so `klt yield` counts it as `errored` rather than it vanishing.
 * The deterministic control, where a bound is relative to one, is the
-  `baseline` row (`read_control`). It is a control, never a sample.
+  `baseline` row (`select_control`). It is a control, never a sample.
 * Limits are the ratified bounds, never adjusted here (spec/gate-driver.md
   section 5 Exceptions 1-3).
 
@@ -42,6 +42,7 @@ import argparse
 import csv
 import json
 import sys
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -109,55 +110,75 @@ class ConversionError(Exception):
     pass
 
 
+def load_csv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    """Return (header, rows) from a single read of one samples CSV.
+
+    For a caller that needs both the draws and the control: handing one
+    snapshot to both selectors keeps them on the same revision of the file.
+    """
+    with path.open(newline="") as fh:
+        reader = csv.DictReader(fh)
+        return list(reader.fieldnames or []), list(reader)
+
+
 def read_draws(path: Path, columns: list[str]) -> tuple[list[float | None], list[int]]:
-    """Return (samples, seeds) for the mismatch draws in one samples CSV.
+    """`select_draws` over one samples CSV, streamed (draws only, no control)."""
+    with path.open(newline="") as fh:
+        reader = csv.DictReader(fh)
+        return select_draws(path, reader.fieldnames or [], reader, columns)
+
+
+def select_draws(
+    path: Path, header: Sequence[str], rows: Iterable[dict[str, str]], columns: list[str]
+) -> tuple[list[float | None], list[int]]:
+    """Return (samples, seeds) for the mismatch draws among one CSV's rows.
 
     A non-`ok` draw becomes a `None` sample (counted as errored downstream).
+    `path` only names the file in errors; it is not opened.
     """
     samples: list[float | None] = []
     seeds: list[int] = []
-    with path.open(newline="") as fh:
-        reader = csv.DictReader(fh)
-        missing = [c for c in ["sw_stat_mismatch", "status", "seed", *columns] if c not in (reader.fieldnames or [])]
-        if missing:
-            raise ConversionError(f"{path}: missing column(s) {missing}")
-        for row in reader:
-            if row["sw_stat_mismatch"].strip() != "1":
-                continue  # baseline / zero-sigma control row
-            seeds.append(int(row["seed"]))
-            if row["status"].strip() != "ok":
-                samples.append(None)
-                continue
-            try:
-                samples.append(max(float(row[c]) for c in columns))
-            except ValueError as exc:
-                raise ConversionError(f"{path}: sample {row['sample']}: {exc}") from exc
+    missing = [c for c in ["sw_stat_mismatch", "status", "seed", *columns] if c not in header]
+    if missing:
+        raise ConversionError(f"{path}: missing column(s) {missing}")
+    for row in rows:
+        if row["sw_stat_mismatch"].strip() != "1":
+            continue  # baseline / zero-sigma control row
+        seeds.append(int(row["seed"]))
+        if row["status"].strip() != "ok":
+            samples.append(None)
+            continue
+        try:
+            samples.append(max(float(row[c]) for c in columns))
+        except ValueError as exc:
+            raise ConversionError(f"{path}: sample {row['sample']}: {exc}") from exc
     if not samples:
         raise ConversionError(f"{path}: no mismatch draws (sw_stat_mismatch == 1)")
     return samples, seeds
 
 
-def read_control(path: Path, columns: list[str]) -> float:
-    """Return the deterministic control value from one samples CSV.
+def select_control(
+    path: Path, header: Sequence[str], rows: Iterable[dict[str, str]], columns: list[str]
+) -> float:
+    """Return the deterministic control value among one CSV's rows.
 
     The control is the `baseline` row (plain deck, mismatch off) -- the same
-    row `read_draws` excludes. Its value is the max over `columns`, so it is
+    row `select_draws` excludes. Its value is the max over `columns`, so it is
     comparable with the draws for a control-relative bound (decision record
     0021). The `baseline` row's `sw_stat_mismatch` cell is prose, not a
     number, so it is found by `sample`, never by parsing that column.
+    `path` only names the file in errors; it is not opened.
     """
-    with path.open(newline="") as fh:
-        reader = csv.DictReader(fh)
-        missing = [c for c in ["sample", *columns] if c not in (reader.fieldnames or [])]
-        if missing:
-            raise ConversionError(f"{path}: missing column(s) {missing}")
-        for row in reader:
-            if row["sample"].strip() != BASELINE_SAMPLE:
-                continue
-            try:
-                return max(float(row[c]) for c in columns)
-            except ValueError as exc:
-                raise ConversionError(f"{path}: baseline row: {exc}") from exc
+    missing = [c for c in ["sample", *columns] if c not in header]
+    if missing:
+        raise ConversionError(f"{path}: missing column(s) {missing}")
+    for row in rows:
+        if row["sample"].strip() != BASELINE_SAMPLE:
+            continue
+        try:
+            return max(float(row[c]) for c in columns)
+        except ValueError as exc:
+            raise ConversionError(f"{path}: baseline row: {exc}") from exc
     raise ConversionError(f"{path}: no {BASELINE_SAMPLE!r} control row")
 
 
