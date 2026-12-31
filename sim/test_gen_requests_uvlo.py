@@ -503,7 +503,7 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
         "uvlo-reference-study/klt/gen_startup_requests.py",
     )
     # The study's negative control: the one request that names its point
-    # (`process=["tt"], temps=[27.0]`) and must keep it -- and its twin on the
+    # (tt at 27 C, in its own `corners` mapping) and must keep it -- and its twin on the
     # 1k-flavour candidate's grid (issue #1234), the same single point.
     CONTROL = "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
     CONTROLS = (
