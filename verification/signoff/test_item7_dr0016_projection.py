@@ -21,6 +21,7 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 import item7_dr0016_projection as p
 
@@ -269,6 +270,16 @@ class LegTable(unittest.TestCase):
         self.assertNotIn("<=", heading)
         self.assertEqual(legs["schematic"], ["absent", "error", "error"])
         self.assertEqual(legs["extracted"], ["0.8668", "fail", "pass"])
+
+
+class LegOrder(unittest.TestCase):
+    def test_leg_statuses_follow_their_names_not_the_table_order(self):
+        unrecorded = row("request-stretch", "ipeak_sink_a", SS_HOT, 0.8, 0.9)
+        with mock.patch.object(p, "LEGS", p.LEGS[::-1]):
+            graded = p.grade(unrecorded, {"min": 0.85})
+        self.assertEqual(
+            (graded["schematic_status"], graded["extracted_status"], graded["status"]), ("fail", "pass", "fail")
+        )
 
 
 class Refusals(unittest.TestCase):

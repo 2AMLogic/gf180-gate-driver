@@ -108,9 +108,9 @@ def grade(row: dict, bounds: dict) -> dict:
             return "fail"
         return "pass"
 
-    statuses = [leg(row[f"{name}_value"]) for name in LEGS]
-    worst = next(s for s in reversed(STATUSES) if s in statuses)
-    return {**row, "schematic_status": statuses[0], "extracted_status": statuses[1], "status": worst}
+    statuses = {f"{name}_status": leg(row[f"{name}_value"]) for name in LEGS}
+    worst = next(s for s in reversed(STATUSES) if s in statuses.values())
+    return {**row, **statuses, "status": worst}
 
 
 def counts(rows: list) -> dict:
