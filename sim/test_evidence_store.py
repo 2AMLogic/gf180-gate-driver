@@ -631,16 +631,17 @@ class EnvelopeBackedLint(LintBase):
     DUT = "layout/lvs/gate_driver_core.extracted.spice"
     DUT_SHA = "21fe85db36867ddd40a254a3a960998e9d4830f707cd4079b7891bf33be7ffca"
 
-    def record(self, provenance=None, links_extra=""):
+    def record(self, provenance=None, links_extra="", rid=None):
+        rid = rid or self.RID
         fields = {
-            "Record ID": self.RID,
+            "Record ID": rid,
             "Netlist provenance": provenance
             or f"extracted — DUT `{self.DUT}` (sha256 `{self.DUT_SHA}`)",
             "Links": f"sim/b/klt/envelopes/env.json{links_extra}",
             "Supersedes": "(none)",
         }
         lines = [f"- **{f}**: {fields.get(f, 'x')}" for f in self.FIELDS]
-        (self.records / f"{self.RID}.md").write_text("\n".join(lines) + "\n")
+        (self.records / f"{rid}.md").write_text("\n".join(lines) + "\n")
 
     def envelope(self, corners=1, closure=None, raw=None):
         env = self.root / "sim/b/klt/envelopes"
@@ -692,6 +693,43 @@ class EnvelopeBackedLint(LintBase):
             provenance=f"extracted — DUT `layout/lvs/other.spice` (sha256 `{self.DUT_SHA}`)"
         )
         self.assertTrue(any("netlist_closure" in str(p) for p in self.lint()))
+
+    def test_shared_envelope_is_read_once_per_run(self):
+        from unittest import mock
+
+        other = "20261122-000000-abc1234"
+        self.record()
+        self.record(
+            provenance=f"extracted — DUT `{self.DUT}` (sha256 `{'f' * 64}`)",
+            rid=other,
+        )
+        self.envelope()
+
+        original = Path.read_text
+        reads: list = []
+
+        def read_text(path, *args, **kwargs):
+            if path.name == "env.json":
+                reads.append(path)
+            return original(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", read_text):
+            problems = [str(p) for p in self.lint()]
+        self.assertEqual(len(reads), 1, reads)
+        # Each citation is still judged against its own record's provenance,
+        # and only the record whose citation passes is exempted.
+        self.assertEqual(len(problems), 3, problems)
+        self.assertTrue(all(f"{other}.md: " in p for p in problems), problems)
+        self.assertIn("netlist_closure", problems[0])
+        self.assertIn("no frozen netlist", problems[1])
+        self.assertIn("no raw per-corner logs", problems[2])
+
+        # The cache does not outlive the run.
+        self.envelope(raw="{")
+        unreadable = [str(p) for p in self.lint() if "is unreadable" in str(p)]
+        self.assertEqual(len(unreadable), 2, unreadable)
+        self.assertIn(f"{self.RID}.md: ", unreadable[0])
+        self.assertIn(f"{other}.md: ", unreadable[1])
 
     def test_envelope_of_another_facet_is_a_problem(self):
         self.record(links_extra=" and sim/other/klt/envelopes/env.json")

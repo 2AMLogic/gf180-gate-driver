@@ -68,6 +68,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import functools
 import json
 import os
 import re
@@ -430,12 +431,55 @@ def _superseded_record_ids(loaded: dict) -> set[str]:
     return {record.predecessor for record in loaded.values() if record.predecessor}
 
 
+def _read_envelope(root: Path, slug: str, name: str) -> tuple[str | None, tuple]:
+    """Read one cited envelope; return (diagnostic, closure_pairs).
+
+    ``diagnostic`` says why the file itself cannot back any record (missing,
+    unreadable, or without corner-identified units) and is ``None`` otherwise,
+    when ``closure_pairs`` holds the usable ``(path, sha256)`` entries of its
+    ``environment.netlist_closure``. Only these are returned so that a caller
+    memoizing this function does not retain the measurement arrays.
+    """
+    epath = root / "sim" / slug / "klt" / "envelopes" / name
+    try:
+        doc = json.loads(epath.read_text(encoding="utf-8"))
+    except OSError:
+        return f"cites a missing envelope: {epath} does not exist", ()
+    except ValueError as exc:
+        return f"cited envelope {epath} is unreadable: {exc}", ()
+    corners = doc.get("corners")
+    if (
+        not isinstance(corners, list)
+        or not corners
+        or not all(isinstance(c, dict) and isinstance(c.get("corner_id"), str)
+                   for c in corners)
+    ):
+        return (
+            f"cited envelope klt/envelopes/{name} carries no corners[] "
+            "of corner-identified units",
+            (),
+        )
+    closure = doc.get("environment", {})
+    closure = closure.get("netlist_closure", []) if isinstance(closure, dict) else []
+    if not isinstance(closure, list):
+        closure = []
+    return None, tuple(
+        (entry["path"], entry["sha256"])
+        for entry in closure
+        if isinstance(entry, dict)
+        and isinstance(entry.get("path"), str)
+        and isinstance(entry.get("sha256"), str)
+        and entry["path"] != ""
+        and len(entry["sha256"]) == 64
+    )
+
+
 def _check_cited_envelopes(
-    root: Path,
     experiment,
     path: str,
     text: str,
     fields: dict,
+    read_envelope,
 ) -> tuple[list, bool]:
     """Validate every envelope a record cites; return (problems, backed).
 
@@ -448,6 +492,10 @@ def _check_cited_envelopes(
     ran fails here rather than passing on prose. An envelope-backed record is
     exempt from the snapshot / per-corner-log requirements (see
     ``sim/README.md`` "Envelope-backed records").
+
+    ``read_envelope(slug, name)`` is ``_read_envelope`` bound to the repo root
+    and memoized for one lint run, so records sharing a report are judged
+    against the same read of it.
     """
     problems: list = []
     backed = False
@@ -464,45 +512,13 @@ def _check_cited_envelopes(
                 )
             )
             continue
-        epath = root / "sim" / slug / "klt" / "envelopes" / name
-        try:
-            doc = json.loads(epath.read_text(encoding="utf-8"))
-        except OSError:
-            problems.append(
-                Problem(path, f"cites a missing envelope: {epath} does not exist")
-            )
+        diagnostic, closure_pairs = read_envelope(slug, name)
+        if diagnostic is not None:
+            problems.append(Problem(path, diagnostic))
             continue
-        except ValueError as exc:
-            problems.append(
-                Problem(path, f"cited envelope {epath} is unreadable: {exc}")
-            )
-            continue
-        corners = doc.get("corners")
-        if (
-            not isinstance(corners, list)
-            or not corners
-            or not all(isinstance(c, dict) and isinstance(c.get("corner_id"), str)
-                       for c in corners)
-        ):
-            problems.append(
-                Problem(
-                    path,
-                    f"cited envelope klt/envelopes/{name} carries no corners[] "
-                    "of corner-identified units",
-                )
-            )
-            continue
-        closure = doc.get("environment", {})
-        closure = closure.get("netlist_closure", []) if isinstance(closure, dict) else []
         stated = any(
-            isinstance(entry, dict)
-            and isinstance(entry.get("path"), str)
-            and isinstance(entry.get("sha256"), str)
-            and entry["path"] != ""
-            and len(entry["sha256"]) == 64
-            and entry["path"] in provenance_text
-            and entry["sha256"] in provenance_text
-            for entry in closure
+            dut_path in provenance_text and sha256 in provenance_text
+            for dut_path, sha256 in closure_pairs
         )
         if not stated:
             problems.append(
@@ -520,12 +536,12 @@ def _check_cited_envelopes(
 
 
 def check_record(
-    root: Path,
     experiment: Experiment,
     record_id: str,
     record: LoadedRecord,
     *,
     is_chain_head: bool,
+    read_envelope,
 ) -> list:
     """Every problem with one ``records/<record-id>.md`` and its siblings.
 
@@ -571,7 +587,7 @@ def check_record(
     problems += record.supersedes_problems
 
     envelope_problems, envelope_backed = _check_cited_envelopes(
-        root, experiment, path, record.text, fields
+        experiment, path, record.text, fields, read_envelope
     )
     problems += envelope_problems
 
@@ -711,6 +727,8 @@ def merge_manifest_evidence(root: Path, experiment: Experiment) -> list:
 def check_experiments(root: Path, experiments: dict) -> list:
     """Every problem across every experiment, in a stable order."""
     problems: list = []
+    # One cache per call, so a later run sees edited envelopes.
+    read_envelope = functools.cache(functools.partial(_read_envelope, root))
     for slug in sorted(experiments):
         experiment = experiments[slug]
         problems += experiment.strays
@@ -719,11 +737,11 @@ def check_experiments(root: Path, experiments: dict) -> list:
         superseded_ids = _superseded_record_ids(loaded)
         for record_id in sorted(experiment.records):
             problems += check_record(
-                root,
                 experiment,
                 record_id,
                 loaded[record_id],
                 is_chain_head=record_id not in superseded_ids,
+                read_envelope=read_envelope,
             )
         # Orphans: evidence with no record is evidence nobody can cite.
         for record_id in sorted(experiment.snapshots):
