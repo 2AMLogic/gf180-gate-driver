@@ -1142,6 +1142,43 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             {**campaign, "netlist": "body-bandgap-pdk-r-bigpair-trip.spice"},
         )
 
+    def test_a_pdk_r_trip_timing_edit_reaches_both_mismatch_diagnostics(
+        self,
+    ) -> None:
+        """A timing edit on the PDK-resistor candidate's grading request
+        alone reaches the device-budget and mirror requests, which keep
+        their own deck and corner mappings.
+        """
+        generator = _load_startup_generator()
+        shared_trip = generator.trip
+        edited = {"tstep": "7n", "tstop": "77u"}
+
+        def trip(netlist="body-trip.spice", edge_s=None):
+            request = shared_trip(netlist, edge_s)
+            if netlist == generator.PDK_R_TRIP_DECK:
+                request["analysis"] = {**request["analysis"], "args": edited}
+            return request
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = pathlib.Path(tmp)
+            with mock.patch.object(generator, "trip", trip), mock.patch.object(
+                generator, "HERE", output
+            ):
+                generator.main()
+            for name, axis in (("budget", "probe"), ("mirror", "mirror_delta")):
+                with self.subTest(request=name):
+                    file = f"request-bandgap-pdk-r-{name}.json"
+                    written = json.loads((output / file).read_text())
+                    committed = json.loads((STARTUP_KLT / file).read_text())
+                    self.assertEqual(list(written["corners"]["params"]), [axis])
+                    self.assertEqual(
+                        written,
+                        {
+                            **committed,
+                            "analysis": {**committed["analysis"], "args": edited},
+                        },
+                    )
+
     def test_every_committed_response_request_is_the_signoff_request_over_its_body(
         self,
     ) -> None:
