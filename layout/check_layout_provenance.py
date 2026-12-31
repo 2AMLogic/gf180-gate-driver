@@ -241,22 +241,27 @@ def check_generator_deps(
     return failures, list(live)
 
 
-def klt_drift_advisory(provenance: dict, host_version: str | None) -> str | None:
-    """The advisory sentence for a host klt differing from the recorded build."""
+def klt_version_lines(provenance: dict, host_version: str | None) -> list[str]:
+    """Report lines comparing the host klt with the recorded build (advisory)."""
+    if host_version is None:
+        return ["klt version    : no klt on PATH -- version-drift advisory arm skipped (not a failure)"]
     recorded = (provenance.get("tools") or {}).get("klt_version")
-    if host_version is None or not isinstance(recorded, str) or not recorded:
-        return None
+    if not isinstance(recorded, str) or not recorded:
+        return [f"klt version    : {host_version} (no recorded klt_version to compare)"]
     if host_version == recorded:
-        return None
-    return (
-        f"ADVISORY: klt drift -- provenance records '{recorded}' (the build that "
-        f"generated the committed GDS) but the host runs '{host_version}'. "
-        f"Byte-equality against the committed gate_driver_core.gds is NOT expected "
-        f"to hold under a different klt build (0.9.2 renames generated sub-cells, "
-        f"issue #463); the pinned-input hashes above are unaffected. This arm is "
-        f"advisory by design (#470): the host tool moving ahead of committed "
-        f"evidence is the normal condition, not an error."
-    )
+        return [f"klt version    : {host_version} matches the recorded build"]
+    return [
+        f"klt version    : {host_version}",
+        (
+            f"ADVISORY: klt drift -- provenance records '{recorded}' (the build that "
+            f"generated the committed GDS) but the host runs '{host_version}'. "
+            f"Byte-equality against the committed gate_driver_core.gds is NOT expected "
+            f"to hold under a different klt build (0.9.2 renames generated sub-cells, "
+            f"issue #463); the pinned-input hashes above are unaffected. This arm is "
+            f"advisory by design (#470): the host tool moving ahead of committed "
+            f"evidence is the normal condition, not an error."
+        ),
+    ]
 
 
 def run_check(
@@ -296,22 +301,7 @@ def run_check(
     except KltVersionError as exc:
         lines.append(f"klt version    : skipped ({exc}) -- advisory arm only")
     else:
-        if host_version is None:
-            lines.append(
-                "klt version    : no klt on PATH -- version-drift advisory arm skipped (not a failure)"
-            )
-        else:
-            advisory = klt_drift_advisory(provenance, host_version)
-            if advisory:
-                lines.append(f"klt version    : {host_version}")
-                lines.append(advisory)
-            else:
-                recorded = (provenance.get("tools") or {}).get("klt_version")
-                lines.append(
-                    f"klt version    : {host_version} matches the recorded build"
-                    if host_version == recorded
-                    else f"klt version    : {host_version} (no recorded klt_version to compare)"
-                )
+        lines.extend(klt_version_lines(provenance, host_version))
 
     if failures:
         for failure in failures:

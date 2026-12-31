@@ -196,6 +196,19 @@ class KltVersionArm(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertNotIn("drift", out.lower())
 
+    def test_unrecorded_version_reports_no_comparison(self):
+        host = lambda binary: "klt 0.9.2"  # noqa: E731
+        for label, tools in (("absent", {}), ("empty", {"klt_version": ""})):
+            with self.subTest(label):
+                self.r.provenance(tools=tools)
+                code, out = self.r.check(klt_runner=host)
+                self.assertEqual(code, 0, out)
+                self.assertIn(
+                    "klt version    : klt 0.9.2 (no recorded klt_version to compare)\n",
+                    out,
+                )
+                self.assertNotIn("drift", out.lower())
+
     def test_absent_klt_is_skipped_cleanly(self):
         code, out = self.r.check(klt_runner=NO_KLT)
         self.assertEqual(code, 0, out)
