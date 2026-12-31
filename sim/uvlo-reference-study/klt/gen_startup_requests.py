@@ -339,18 +339,6 @@ def brownout(to_s):
     ]
 
 
-def _brownout(netlist, step, to_s):
-    """One brown-out and re-ramp (issue #990), as ``_ramp_or_hold`` and
-    ``_deadinit`` do the ramps, holds and dead-init runs: the transient runs
-    to ``to_s`` and the recovery window ``brownout`` builds ends at the same
-    ``to_s``, so the two endpoints that must agree are one value, not one
-    per builder."""
-    return base(
-        netlist, tran(step, to_s),
-        brownout(to_s),
-    )
-
-
 def _t_alive():
     # Reported, not graded: time for the core to reach the alive floor
     # (crossing exists because the transient starts with nvref at 0 V -- uic
@@ -914,6 +902,7 @@ def startup_cases():
     harness_edge_us = 20
     fast_edge_us = 2
     vfast_edge_ns = 200
+    brownout_stop = f"{BROWNOUT_TRAN_STOP_US}u"
     return [
         # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
         (
@@ -1025,7 +1014,7 @@ def startup_cases():
             StartupDeck(
                 "startup grid, brown-out and re-ramp from a partially discharged rail.",
                 "vsup VDD_DRV 0 pwl(0 0 20u 6 60u 6 60.000001u 1.5 "
-                f"{BROWNOUT_RERAMP_ONSET_US}u 1.5 {BROWNOUT_RERAMP_END_US}u 6 {BROWNOUT_TRAN_STOP_US}u 6)",
+                f"{BROWNOUT_RERAMP_ONSET_US}u 1.5 {BROWNOUT_RERAMP_END_US}u 6 {brownout_stop} 6)",
                 "0 -> 6 V (20 us), hold to 60 us; 6 -> 1.5 V in 1 ns (body-response.spice's\n"
                 "edge rate -- 1.5 V is below the core's regulation headroom but not 0, the\n"
                 "partial-discharge state); hold 1.5 V to "
@@ -1033,8 +1022,10 @@ def startup_cases():
                 f"{BROWNOUT_RERAMP_SLEW_US} us; hold to {BROWNOUT_TRAN_STOP_US} us. OUT must stay low through the hold and the re-ramp\n"
                 "release must sit at/above the falling-window floor.",
             ),
-            _brownout(
-                "body-startup-brownout.spice", "5n", f"{BROWNOUT_TRAN_STOP_US}u"
+            base(
+                "body-startup-brownout.spice",
+                tran("5n", brownout_stop),
+                brownout(brownout_stop),
             ),
         ),
         # Dead-initialised core, 0024's adverse initial condition.
