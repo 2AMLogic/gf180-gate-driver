@@ -61,14 +61,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_drive  # noqa: E402
+from harness.input_levels import VIH_FRAC, VIL_FRAC  # noqa: E402
 from harness.klt_request import envelope, measurement, process_entries, write_request  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 
-# --- ratified and shared levels -------------------------------------------------
-# DR-0001 Decision 2: VIL <= 0.3 x VDD_LOGIC, VIH >= 0.7 x VDD_LOGIC. Graded on
-# the rail-normalised monitor in_n, so the fraction is the literal in the card.
-VIL_FRAC = 0.3
-VIH_FRAC = 0.7
 # This study's own levels: the drive-rail fraction OUT must reach to count as
 # fully on (the driven control), and the level its falling 50 % crossing is
 # reported at, the switching instant the drive facets time against.
@@ -238,7 +234,7 @@ def body(variant, sequence):
 * logic, 4.5/5.0/5.5 V drive); vdrv is rescaled to the logic rail by
 * corners.supply_waveforms, so IN always charges to VDD_LOGIC. The monitors
 * in_n and out_n are rail-normalised copies (measurement only), so the
-* ratified VIL boundary, 0.3 x VDD_LOGIC, is the literal 0.3 in the cards at
+* ratified VIL boundary, {VIL_FRAC:g} x VDD_LOGIC, is the literal {VIL_FRAC:g} in the cards at
 * every rail point.
 *
 * Harness-wide transient tolerance (sim/harness/runner.py DEFAULT_TRAN_RELTOL),
