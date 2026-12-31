@@ -394,7 +394,6 @@ def build_record(
             "points": len(points),
             "points_ok": n_ok,
         },
-        "measure": dict(tb.measure),
         "checks": {
             "spec": tb.checks,
             "failures": failures,
@@ -527,7 +526,7 @@ def _corner_matrix_lines(record: dict) -> list[str]:
 
 
 def _result_lines(record: dict) -> list[str]:
-    measure_names = list(record["measure"])
+    measure_names = list(record["summary"])
     failures_at: dict[str, list[str]] = {}
     for failure in record["checks"]["failures"]:
         stretch_tag = " [stretch]" if failure.get("bound") == "stretch" else ""

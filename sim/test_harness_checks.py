@@ -494,7 +494,6 @@ class RecordRenderingTests(unittest.TestCase):
         summary = report.summarize(results, ["ipeak_sink_a"])
         failures = report.evaluate_checks(checks, results, summary, (VDRV,))
         record = {
-            "measure": {"ipeak_sink_a": "-minimum(i(vimeas))"},
             "checks": {"spec": checks, "passed": not failures, "failures": failures},
             "summary": summary,
             "results": tuple(results),
