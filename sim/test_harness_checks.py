@@ -449,7 +449,7 @@ class RecordRenderingTests(unittest.TestCase):
             "measure": {"ipeak_sink_a": "-minimum(i(vimeas))"},
             "checks": {"spec": checks, "passed": not failures, "failures": failures},
             "summary": summary,
-            "points": [r.as_dict() for r in results],
+            "results": tuple(results),
             "status": "fail" if failures else "pass",
         }
         return "\n".join(report._result_lines(record))

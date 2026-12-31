@@ -409,7 +409,7 @@ def build_record(
             "failures": failures,
         },
         "summary": summary,
-        "points": [r.as_dict() for r in results],
+        "results": tuple(results),
     }
 
 
@@ -550,16 +550,17 @@ def _result_lines(record: dict) -> list[str]:
     lines = ["- **Result**:", ""]
     lines.append("  | corner-id | " + " | ".join(measure_names) + " | pass/fail |")
     lines.append("  |---|" + "---|" * (len(measure_names) + 1))
-    for point in record["points"]:
-        cells = [sigfig(point["measurements"].get(name), 6) for name in measure_names]
-        problems = failures_at.get(point["corner_id"], [])
-        if point["status"] != "ok":
-            verdict = f"ERROR — {point.get('message', point['status'])}"
+    for result in record["results"]:
+        corner_id = result.point.corner_id
+        cells = [sigfig(result.measurements.get(name), 6) for name in measure_names]
+        problems = failures_at.get(corner_id, [])
+        if result.status != "ok":
+            verdict = f"ERROR — {result.message or result.status}"
         elif problems:
             verdict = "FAIL — " + "; ".join(problems)
         else:
             verdict = "PASS"
-        lines.append(f"  | `{point['corner_id']}` | " + " | ".join(cells) + f" | {verdict} |")
+        lines.append(f"  | `{corner_id}` | " + " | ".join(cells) + f" | {verdict} |")
 
     grid_failures = failures_at.get("grid", [])
     if grid_failures:

@@ -214,25 +214,9 @@ class PointResult:
     seconds: float = 0.0
     message: str = ""
     #: Raw ngspice output, populated only when ``run_point(keep_output=True)``
-    #: asked for it. Never serialized into a record -- ``as_dict`` omits it --
-    #: because the raw text belongs in ``corners/<record-id>/<corner-id>.log``,
-    #: not inline in the record.
+    #: asked for it. Never rendered into a record, because the raw text belongs
+    #: in ``corners/<record-id>/<corner-id>.log``, not inline.
     output: str = field(default="", compare=False, repr=False)
-
-    def as_dict(self) -> dict:
-        record = self.point.as_dict()
-        record.update(
-            {
-                "status": self.status,
-                "measurements": self.measurements,
-                "seconds": round(self.seconds, 3),
-            }
-        )
-        if self.missing:
-            record["missing_measurements"] = self.missing
-        if self.message:
-            record["message"] = self.message
-        return record
 
 
 def _parse_scalar_assignments(
