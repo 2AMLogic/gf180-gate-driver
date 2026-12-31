@@ -144,10 +144,10 @@ RAMP_TOPS = (
 
 # (step, start V, end V, trigger V): the sign-off response step and the
 # low line. The trigger is the ratified typical falling trip for the step
-# that crosses it and the step's midpoint for the one that does not.
+# that crosses it; None selects the step's midpoint, for the one that does not.
 RESPONSE_STEPS = (
     ("deep", 6.0, 1.8, FALLING_TYP),
-    ("lowline", 5.5, 4.5, 5.0),
+    ("lowline", 5.5, 4.5, None),
 )
 # The response bench brings VDD_DRV up from 0 V over STARTUP_NS before the
 # step: from a cold operating point with IN high and the UVLO released, the
@@ -586,7 +586,7 @@ def generate(out, refresh_dut=False):
         for stem, peak_v, _ in RAMP_TOPS
     }
     responses = {
-        name: (response_points(start, end), trig)
+        name: (response_points(start, end), (start + end) / 2 if trig is None else trig)
         for name, start, end, trig in RESPONSE_STEPS
     }
     default_response, _ = responses["deep"]
