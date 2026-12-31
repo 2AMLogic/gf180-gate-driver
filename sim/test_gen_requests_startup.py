@@ -275,6 +275,76 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         )
 
 
+class StartupResponseWindowsEndWhereTheRailStartsFalling(unittest.TestCase):
+    """The candidate response requests' released-state windows end at the
+    onset of the step in the study's source deck (issue #1987).
+
+    The byte comparison holds them to the committed 500 ns, which a second
+    copy of that time would satisfy too. So the step is moved in the sandbox
+    source deck and the requests are read back.
+    """
+
+    GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
+    DIRECTORY = "uvlo-reference-study/klt"
+    SOURCE = "body-bandgap-response.spice"
+    CARD = "vsup VDD_DRV 0 pwl(0 6 500n 6 501n 1.8 2000n 1.8)"
+    MOVED = "vsup VDD_DRV 0 pwl(0 6 600n 6 601n 1.8 2000n 1.8)"
+    REQUESTS = (
+        "request-bandgap-pdk-r-response.json",
+        "request-bandgap-response.json",
+    )
+    DECKS = (SOURCE, "body-bandgap-pdk-r-response.spice")
+
+    def test_an_onset_edit_moves_the_decks_and_the_released_windows(self) -> None:
+        def move_step(tmp: pathlib.Path) -> None:
+            _replace_once(
+                self, tmp / self.DIRECTORY / self.SOURCE, self.CARD, self.MOVED
+            )
+
+        tmp = _run_in_sandbox(self, self.GENERATOR, move_step)
+        documents = _compare_regenerated(
+            self, tmp, self.DIRECTORY, self.REQUESTS
+        )
+        for name, (before, after) in documents.items():
+            with self.subTest(request=name):
+                expected = json.loads(json.dumps(before))
+                moved = 0
+                for row in expected["measurements"]:
+                    if row["name"] in ("start_lockout_max", "start_out_min"):
+                        self.assertEqual(row["spice"].count("TO=500n"), 1)
+                        row["spice"] = row["spice"].replace("TO=500n", "TO=600n")
+                        moved += 1
+                self.assertEqual(moved, 2)
+                self.assertEqual(after, expected)
+        for deck in self.DECKS:
+            with self.subTest(deck=deck):
+                committed = (SIM / self.DIRECTORY / deck).read_text()
+                self.assertEqual(committed.count(self.CARD), 1)
+                self.assertEqual(
+                    (tmp / self.DIRECTORY / deck).read_text(),
+                    committed.replace(self.CARD, self.MOVED),
+                )
+
+    def test_an_absent_or_ambiguous_step_card_writes_nothing(self) -> None:
+        edits = (
+            f"* {self.CARD}",
+            f"{self.CARD}\n{self.CARD}",
+            "vsup VDD_DRV 0 pwl(0 6 500n 1.8 2000n 1.8)",
+            "vsup VDD_DRV 0 pwl(0 1.8 500n 1.8 501n 6 2000n 6)",
+        )
+        for edited in edits:
+            with self.subTest(edit=edited):
+                tmp = _stage_generator(self, self.GENERATOR)
+                _replace_once(
+                    self, tmp / self.DIRECTORY / self.SOURCE, self.CARD, edited
+                )
+                before = _written_files(tmp / self.DIRECTORY)
+                proc = _run_generator(tmp, self.GENERATOR)
+                self.assertNotEqual(proc.returncode, 0, proc.stdout)
+                self.assertIn("vsup VDD_DRV 0 pwl card", proc.stderr)
+                self.assertEqual(_written_files(tmp / self.DIRECTORY), before)
+
+
 class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
     """Each slow trip deck ramps on the edge its request is timed to.
 
