@@ -94,7 +94,6 @@ DEVICES = {
         vt=(-0.85, -0.73, -0.61), idsat=(-290.0, -250.0, -210.0), ioff=(-20.0, -1.0, None),
     ),
 }
-DEVICE_ORDER = ["n06", "p06", "n05", "p05", "n33", "p33"]
 
 
 # --------------------------------------------------------------------------
@@ -117,25 +116,25 @@ def _control_block() -> str:
         "* --- Section A: linear-region Vt sweep ---",
         "dc vfrac 0 1 0.002",
     ]
-    for suf in DEVICE_ORDER:
+    for suf in DEVICES:
         lines.append(f"let id_vt_{suf} = -i(Vdvt_{suf})")
-    lines.append("print v(vfrac) " + " ".join(f"id_vt_{suf}" for suf in DEVICE_ORDER))
+    lines.append("print v(vfrac) " + " ".join(f"id_vt_{suf}" for suf in DEVICES))
     lines += [
         "",
         "* --- Section B/B2: op point (Idsat/Cgg/Cgd + Ioff) ---",
         "op",
     ]
-    for suf in DEVICE_ORDER:
+    for suf in DEVICES:
         lines.append(f"let idsat_{suf} = -i(Vdis_{suf})")
-    lines.append("print " + " ".join(f"idsat_{suf}" for suf in DEVICE_ORDER))
-    for suf in DEVICE_ORDER:
+    lines.append("print " + " ".join(f"idsat_{suf}" for suf in DEVICES))
+    for suf in DEVICES:
         lines.append(f"let ioff_{suf} = -i(Vdio_{suf})")
-    lines.append("print " + " ".join(f"ioff_{suf}" for suf in DEVICE_ORDER))
-    for suf in DEVICE_ORDER:
+    lines.append("print " + " ".join(f"ioff_{suf}" for suf in DEVICES))
+    for suf in DEVICES:
         lines.append(f"let cgg_{suf} = @m.xis_{suf}.m0[cgg]")
         lines.append(f"let cgd_{suf} = @m.xis_{suf}.m0[cgd]")
     lines.append(
-        "print " + " ".join(f"cgg_{suf} cgd_{suf}" for suf in DEVICE_ORDER)
+        "print " + " ".join(f"cgg_{suf} cgd_{suf}" for suf in DEVICES)
     )
     lines += [
         "",
@@ -143,7 +142,7 @@ def _control_block() -> str:
         "so each 101-row table stays under ngspice's column-wrap width) ---",
         "dc vfracds 0 1 0.01",
     ]
-    for suf in DEVICE_ORDER:
+    for suf in DEVICES:
         names = []
         for pct in (75, 90, 100):
             name = f"ioc_{suf}_r{pct}"
@@ -176,13 +175,11 @@ def _run_corner(deck: Path, pdk: harness_pdk.Pdk, section: str, temp_c: float) -
 def extract(log: str) -> dict:
     tables = _parse_dc_tables(log)
     vt_header, vt_rows = tables[0]
-    oc_tables = tables[1:7]  # one per device, in DEVICE_ORDER
     scalars = _parse_scalars(log)
 
     out: dict = {"vt": {}, "idsat_a": {}, "ioff_a": {}, "cgg_f": {}, "cgd_f": {}, "ron_ohm": {}}
     vfrac = _column(vt_header, vt_rows, "v(vfrac)")
-    for suf in DEVICE_ORDER:
-        spec = DEVICES[suf]
+    for table_index, (suf, spec) in enumerate(DEVICES.items(), start=1):
         sign = spec["sign"]
         vgs = [f * spec["vmax"] for f in vfrac]
         idv = _column(vt_header, vt_rows, f"id_vt_{suf}", scale=sign)
@@ -195,7 +192,7 @@ def extract(log: str) -> dict:
         out["cgg_f"][suf] = scalars[f"cgg_{suf}"] * 1e15
         out["cgd_f"][suf] = scalars[f"cgd_{suf}"] * 1e15
 
-        header, rows = oc_tables[DEVICE_ORDER.index(suf)]
+        header, rows = tables[table_index]
         columns = ((pct, f"ioc_{suf}_r{pct}") for pct in (75, 90, 100))
         out["ron_ohm"][suf] = chord_resistances(header, rows, spec["vmax"], columns)
     return out
@@ -210,7 +207,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     """Returns (markdown body, per-device/per-quantity pass-fail summary)."""
     lines: list[str] = []
     add = lines.append
-    verdicts: dict[str, dict[str, str]] = {suf: {} for suf in DEVICE_ORDER}
+    verdicts: dict[str, dict[str, str]] = {suf: {} for suf in DEVICES}
 
     add(f"# Record {record}")
     add("")
@@ -309,8 +306,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "| pass/fail (`typical`,27C) | sim min..max (full grid) |"
     )
     add("|---|---|---|---|---|---|---|")
-    for suf in DEVICE_ORDER:
-        spec = DEVICES[suf]
+    for suf, spec in DEVICES.items():
         lo, typ, hi = spec["vt"]
         vals = [results[(s, t)]["vt"][suf] for s in SECTIONS for t in TEMPS]
         vals = [v for v in vals if v is not None]
@@ -336,8 +332,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "| pass/fail (`typical`,27C) | sim min..max (full grid) |"
     )
     add("|---|---|---|---|---|")
-    for suf in DEVICE_ORDER:
-        spec = DEVICES[suf]
+    for suf, spec in DEVICES.items():
         lo, typ, hi = spec["idsat"]
         vals = [
             results[(s, t)]["idsat_a"][suf] * 1e6 / spec["w"] for s in SECTIONS for t in TEMPS
@@ -363,8 +358,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "| pass/fail (`typical`,27C) | sim min..max (full grid, incl. -40/125C and ff/ss) |"
     )
     add("|---|---|---|---|---|")
-    for suf in DEVICE_ORDER:
-        spec = DEVICES[suf]
+    for suf, spec in DEVICES.items():
         lo, typ, hi = spec["ioff"]
         val_27 = results[("typical", 27.0)]["ioff_a"][suf] * 1e12 / spec["w"]
         vals_all = [
@@ -400,7 +394,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     add("")
     add("| device | Cgg typ (`typical`,27C) | Cgg min..max (grid) | Cgd typ | Cgd min..max (grid) |")
     add("|---|---|---|---|---|")
-    for suf in DEVICE_ORDER:
+    for suf in DEVICES:
         cgg_vals = [results[(s, t)]["cgg_f"][suf] for s in SECTIONS for t in TEMPS]
         cgd_vals = [results[(s, t)]["cgd_f"][suf] for s in SECTIONS for t in TEMPS]
         cgg_typ = results[("typical", 27.0)]["cgg_f"][suf]
@@ -427,7 +421,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     add("")
     add("| device | Vgs=75% Vidsat | Vgs=90% Vidsat | Vgs=100% Vidsat (= PDK's Idsat bias) |")
     add("|---|---|---|---|")
-    for suf in DEVICE_ORDER:
+    for suf in DEVICES:
         ron = results[("typical", 27.0)]["ron_ohm"][suf]
         add(
             f"| `{suf}` | {fixed(ron[75], 1)} | {fixed(ron[90], 1)} | {fixed(ron[100], 1)} |"
