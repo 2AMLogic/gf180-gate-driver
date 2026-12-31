@@ -32,7 +32,9 @@ from __future__ import annotations
 import contextlib
 import csv
 import datetime as _dt
+import hashlib
 import io
+import os
 import re
 import statistics
 import sys
@@ -590,6 +592,46 @@ class LogBannerTests(unittest.TestCase):
 
 
 class EvidenceWriterTests(unittest.TestCase):
+    def test_snapshot_hashes_and_renders_each_source_from_the_same_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            experiment = Path(tmp) / "sim" / "bench"
+            directory = experiment / "testbench"
+            directory.mkdir(parents=True)
+            netlist = directory / "tb.spice"
+            dut = directory / "dut.spice"
+            sources = {netlist: b"* bench\r\n.end\n", dut: b"* dut\r.ends\r\n"}
+            for path, raw in sources.items():
+                path.write_bytes(raw)
+            tb = Testbench(directory=directory, name="bench", netlist=netlist, dut=dut)
+
+            original_open = Path.open
+            reads = []
+
+            @contextlib.contextmanager
+            def replace_after_read(path, *args, **kwargs):
+                with original_open(path, *args, **kwargs) as handle:
+                    yield handle
+                if path in sources:
+                    reads.append(path)
+                    with original_open(path, "wb") as handle:
+                        handle.write(b"* replacement\n")
+
+            with mock.patch.object(Path, "open", replace_after_read):
+                snapshot = harness_report.write_netlist_snapshot(
+                    tb, experiment, "rec", out_dir=experiment / "netlist-snapshots"
+                )
+            frozen = snapshot.read_bytes().replace(os.linesep.encode(), b"\n")
+            bench_section, dut_section = frozen.split(b"* DUT netlist included")
+            self.assertIn(
+                hashlib.sha256(sources[netlist]).hexdigest().encode(), bench_section
+            )
+            self.assertIn(b"* bench\n.end\n", bench_section)
+            self.assertIn(
+                hashlib.sha256(sources[dut]).hexdigest().encode(), dut_section
+            )
+            self.assertIn(b"* dut\n.ends\n", dut_section)
+            self.assertCountEqual(reads, sources)
+
     def test_sample_csv_layout_is_exact(self):
         outcome = _outcome([5.1, 5.2], control=5.0, baseline=5.0)
         with tempfile.TemporaryDirectory() as tmp:

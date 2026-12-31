@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import datetime as _dt
 import getpass
+import hashlib
+import io
 import operator
 import platform
 import shutil
@@ -447,6 +449,13 @@ def _snapshot_path(directory: Path, record: str) -> Path:
     return path
 
 
+def _read_snapshot_source(path: Path) -> tuple[str, str]:
+    """Return the raw-byte digest and text as decoded by Path.read_text()."""
+    raw = path.read_bytes()
+    with io.TextIOWrapper(io.BytesIO(raw)) as text:
+        return hashlib.sha256(raw).hexdigest(), text.read()
+
+
 def write_netlist_snapshot(
     tb: Testbench, experiment_dir: Path, record_id: str, *, out_dir: Path
 ) -> Path:
@@ -457,31 +466,32 @@ def write_netlist_snapshot(
     change what an existing record refers to.
     """
     path = _snapshot_path(out_dir, record_id)
+    netlist_sha256, body = _read_snapshot_source(tb.netlist)
     header = "\n".join(
         [
             f"* Frozen netlist snapshot for record {record_id}",
             f"* source     : {tb.netlist.relative_to(experiment_dir.parent.parent)}",
-            f"* sha256     : {tb.netlist_sha256}",
+            f"* sha256     : {netlist_sha256}",
             "* This is a verbatim copy taken at record time. Do not edit.",
             "",
         ]
     )
-    body = tb.netlist.read_text()
     if tb.dut is not None:
         # The DUT is a separate file the testbench only .includes, so a
         # testbench-only snapshot would not actually freeze the circuit this
         # record measured. sim/README.md calls this file "the frozen DUT
         # netlist used for this record", so the DUT belongs inside it.
+        dut_sha256, dut_text = _read_snapshot_source(tb.dut)
         body += "\n".join(
             [
                 "",
                 "* ---------------------------------------------------------------",
                 f"* DUT netlist included by this testbench ({tb.dut_provenance_class})",
                 f"* source     : {tb.dut_path}",
-                f"* sha256     : {tb.dut_sha256}",
+                f"* sha256     : {dut_sha256}",
                 "* ---------------------------------------------------------------",
                 "",
-                tb.dut.read_text(),
+                dut_text,
             ]
         )
     path.write_text(header + body)
