@@ -178,6 +178,10 @@ class TestCampaignGlue(unittest.TestCase):
         got = script_helpers.build_points(names, temps, supplies)
         self.assertEqual(got, expected)
         self.assertEqual(len(got), len(names) * len(temps))
+        got[0].supplies.clear()
+        self.assertEqual(supplies, {"vdd": 5.0})
+        for point in got[1:]:
+            self.assertEqual(point.supplies, {"vdd": 5.0})
 
     def test_claim_progress_detail_formats_measurement_or_falls_back(self):
         class Result:

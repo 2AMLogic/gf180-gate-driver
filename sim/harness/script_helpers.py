@@ -300,9 +300,7 @@ def build_points(
 ) -> list[harness_corners.PvtPoint]:
     """A mismatch campaign's PVT points, in the order `sample_seed` indexes."""
     corner_list = [harness_corners.CORNERS[name] for name in process_corners]
-    return harness_corners.build_grid(
-        corner_list, list(temperatures_c), [dict(supplies)]
-    )
+    return harness_corners.build_grid(corner_list, temperatures_c, [supplies])
 
 
 class NodeWorstCase(NamedTuple):
