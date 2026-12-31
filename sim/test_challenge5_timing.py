@@ -208,14 +208,14 @@ class TheTwoPointCheckComparesPinCrossingsWithTheCards(unittest.TestCase):
             crossing("in_rise_50pct", 1.65, [20.5e-9]),
             crossing("in_fall_50pct", 1.65, [321.5e-9]),
             crossing("out_rise_10pct", 0.415, [31.0e-9]),
-            crossing("out_rise_50pct", 2.075, [34.0e-9]),
+            crossing("out_rise_50pct", 2.075, [34.0e-9, 80.0e-9]),
             crossing("out_rise_90pct", 3.735, [37.0e-9]),
             crossing("out_fall_90pct", 3.735, [329.0e-9]),
             crossing("out_fall_50pct", 2.075, [331.75e-9]),
             crossing("out_fall_10pct", 0.415, [334.0e-9]),
         ]
         lines = timing.render_crossings(report([corner]))
-        self.assertIn("| `out_rise_50pct` | 2.0750 V | 1 | 34.0000 ns |", lines)
+        self.assertIn("| `out_rise_50pct` | 2.0750 V | 2 | 34.0000 ns |", lines)
         self.assertIn("| `trise_s` | 6.0000 ns | 6.0000 ns | +0.00 ps |", lines)
         self.assertIn("| `tfall_s` | 5.0000 ns | 5.0000 ns | +0.00 ps |", lines)
         self.assertIn("| `tpdlh_s` | 13.5000 ns | 13.5000 ns | +0.00 ps |", lines)

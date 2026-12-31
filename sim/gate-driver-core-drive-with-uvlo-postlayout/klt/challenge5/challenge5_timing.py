@@ -302,12 +302,6 @@ def render_table(report):
     return lines
 
 
-def crossing_times(row):
-    """The crossing times klt reported for one `crossings` row, and its level."""
-    series = row.get("crossings") or {}
-    return list(series.get("times") or []), series.get("level")
-
-
 def render_crossings(report):
     """The two-point check as Markdown lines: pin crossings against the cards."""
     lines = []
@@ -327,10 +321,12 @@ def render_crossings(report):
         for name in crossings:
             if name not in rows:
                 continue
-            times, level = crossing_times(rows[name])
+            series = rows[name].get("crossings") or {}
+            times = series.get("times") or []
             first[name] = times[0] if times else None
+            level = series.get("level")
             level_cell = f"{level:.4f} V" if isinstance(level, (int, float)) else "n/a"
-            when = f"{ns(times[0], 4)} ns" if times else "none"
+            when = f"{ns(first[name], 4)} ns" if times else "none"
             lines.append(f"| `{name}` | {level_cell} | {len(times)} | {when} |")
         lines += [
             "",
