@@ -1451,7 +1451,19 @@ class SkippedReferenceCrossCheckTests(unittest.TestCase):
         )
 
 
-class PartialReferenceCrossCheckTests(unittest.TestCase):
+class _IndrvReferenceFindingCase(unittest.TestCase):
+    FINDING = "### Finding: the committed-reference cross-check\n"
+    NEXT_SECTION = "### What the open PDK does and does not model"
+
+    def finding_section(self, body):
+        """Just the reference-cross-check Finding section, so an assertion about
+        its own disclosure cannot be satisfied by the Overall verdict line's."""
+        self.assertIn(self.FINDING, body)
+        start = body.index(self.FINDING)
+        return body[start:body.index(self.NEXT_SECTION, start)]
+
+
+class PartialReferenceCrossCheckTests(_IndrvReferenceFindingCase):
     """What the `indrv` record writes when the cross-check reached *some* points.
 
     Issue #442 closed the `compared == 0` end: a cross-check that never ran no
@@ -1470,9 +1482,6 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
     sample.
     """
 
-    FINDING = "### Finding: the committed-reference cross-check\n"
-    NEXT_SECTION = "### What the open PDK does and does not model"
-
     def setUp(self):
         self.module = fixture.load_runner("indrv")
         self.binding = self.module.BINDING_CORNER_ID
@@ -1482,13 +1491,6 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         self.corners = [
             point.corner_id for point in self.module.build_points()[:3]
         ] + [self.binding]
-
-    def finding_section(self, body):
-        """Just the reference-cross-check Finding section, so an assertion about
-        its own disclosure cannot be satisfied by the Overall verdict line's."""
-        self.assertIn(self.FINDING, body)
-        start = body.index(self.FINDING)
-        return body[start:body.index(self.NEXT_SECTION, start)]
 
     def control_table(self, body):
         start = body.index("### Deterministic negative control")
@@ -1589,7 +1591,7 @@ class PartialReferenceCrossCheckTests(unittest.TestCase):
         self.assertIn("the committed-reference cross-check did not run", skipped)
 
 
-class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
+class IndrvReferenceCrossCheckFindingTests(_IndrvReferenceFindingCase):
     """What the `indrv` reference-cross-check finding states once a residual was
     measured (issue #670).
 
@@ -1602,8 +1604,6 @@ class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
     estimated, and leaves the interpretation to the historical record.
     """
 
-    FINDING = "### Finding: the committed-reference cross-check\n"
-    NEXT_SECTION = "### What the open PDK does and does not model"
     RESIDUAL = "differs from that record by up to **3000124 µV** at the worst point."
     SPREAD = "The largest per-point mismatch σ this campaign measured is **63246 µV**."
     NOT_ESTIMABLE = (
@@ -1613,10 +1613,6 @@ class IndrvReferenceCrossCheckFindingTests(unittest.TestCase):
 
     def setUp(self):
         self.module = fixture.load_runner("indrv")
-
-    def finding_section(self, body):
-        start = body.index(self.FINDING)
-        return body[start:body.index(self.NEXT_SECTION, start)]
 
     def assert_reported_without_interpretation(self, section):
         self.assertNotIn("×", section)
