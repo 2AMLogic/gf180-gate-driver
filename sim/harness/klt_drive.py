@@ -106,11 +106,11 @@ def paired_supply_v(points):
     attribution controls and the rail-history runs -- rather than take a
     harness point list (:func:`supply_v`). Logic key first, tied by index.
     """
-    points = tuple(points)
-    return {
-        "vsup_logic": [logic for logic, _ in points],
-        "vsup_drv": [drive for _, drive in points],
-    }
+    logic_v, drive_v = [], []
+    for logic, drive in points:
+        logic_v.append(logic)
+        drive_v.append(drive)
+    return {"vsup_logic": logic_v, "vsup_drv": drive_v}
 
 
 def nominal_supply_v():
