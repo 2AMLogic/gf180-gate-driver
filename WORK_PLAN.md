@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T04:46:41Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T09:33:30Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -39,34 +39,22 @@ _None._
 
 ## In Progress
 
+Issues currently being built (`loom:building`).
+
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#2008**: Reuse probe variances in the UVLO trip-budget replay
-- **#2010**: Mark slow-ramp eligibility on each rail-history point
-- **#2022**: Derive folded-array placement from its compose blocks
-- **#2023**: Make the December PEX replay digest check compare supplied hashes only
-- **#2024**: Require explicit chain-head status in evidence-record validation
-- **#2027**: Render simulation record rows directly from PointResult
-- **#2028**: Derive device corner IDs once in campaign.run_device_main
-- **#2029**: Count failed mismatch runs without copying sample lists
-- **#2030**: Return only the artifact verification status from verify_entry
-- **#2032**: Reuse the checked deck names in the generator byte comparison
-- **#2034**: Read component shape counts with one lookup
-- **#2035**: Index oxide-safety let definitions once per request
+- **#2095**: Partition collapse measurements by temperature in summarize.py
 
 ## PRs Awaiting Review
 
-- **#2040**: Read component shape counts with one lookup — closes #2034
-- **#2041**: Index oxide-safety let definitions once per request — closes #2035
-- **#2042**: Reuse probe variances in the UVLO trip-budget replay — closes #2008
-- **#2043**: Require explicit chain-head status in evidence-record validation — closes #2024
-- **#2045**: Count mismatch failures without copying sample lists — closes #2029
-- **#2047**: Require an explicit digest for PEX replay checks — closes #2023
-- **#2048**: Render simulation record rows directly from PointResult — closes #2027
-- **#2049**: Derive device corner IDs in the shared campaign driver — closes #2028
+PRs waiting on Judge (`loom:review-requested`).
+
+_None._
 
 ## Approved (Awaiting Merge)
 
-_None._
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
+
+- **#2120**: Partition collapse measurements by temperature in summarize.py — closes #2095
 
 ## Proposed
 
@@ -95,8 +83,22 @@ Issues carrying `loom:curated`.
 - **#2025**: Use the existing artifact-writer test seam for layout signoff *(hermit)* *(held)*
 - **#2031**: Should the harness retain the campaign.sigfig compatibility name from #640? *(hermit)* *(held)*
 - **#2033**: Use the recorded PWL for the UVLO brownout edge *(hermit)* *(held)*
-- **#2044**: Compare normalized drive measurements directly in the manifest edit test *(hermit)*
-- **#2046**: Use one PDK discovery loop for parent roots *(hermit)*
+- **#2054**: Pass the ordered PVT grid directly to run_mismatch_main *(hermit)* *(held)*
+- **#2095**: Partition collapse measurements by temperature in summarize.py *(hermit)*
+- **#2109**: Reuse the point selector for mismatch node maxima *(hermit)*
+- **#2110**: Use one step-and-dwell loop for both UVLO closure staircase directions *(hermit)*
+- **#2115**: Drop unused fields from the local PVT record builder *(hermit)*
+- **#2124**: Share the generated-file byte check in sim/test_gen_requests.py *(hermit)*
+- **#2126**: Derive the snapshot source path from the testbench *(hermit)*
+- **#2127**: Count matching transient commands without collecting them *(hermit)*
+- **#2128**: Share scratch repository setup across layout provenance tests *(hermit)*
+- **#2129**: Skip redundant Git probes in the append-only evidence check *(hermit)*
+- **#2130**: Count superseded corner logs without copying their names *(hermit)*
+- **#2131**: Describe Markdown delta columns by measurement, label and unit *(hermit)*
+- **#2132**: Derive the UVLO override response deck from its deep step *(hermit)*
+- **#2133**: Keep UVLO-only generator loaders and guaranteed-off deck checks in the UVLO test module *(hermit)*
+- **#2134**: Reuse prepared drive lines for UVLO override hold decks *(hermit)*
+- **#2135**: Compare full file inventories when UVLO startup generation is refused *(hermit)*
 
 ## Epics
 
@@ -110,11 +112,11 @@ _None._
 | Very important | 0 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 13 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 8 |
-| Approved PRs awaiting merge | 0 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 1 |
-| Architect / Hermit proposals | 21 |
+| Architect / Hermit proposals | 35 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
