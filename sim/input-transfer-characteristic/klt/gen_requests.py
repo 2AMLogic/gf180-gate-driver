@@ -301,14 +301,15 @@ def hysteresis_typical() -> dict:
     )
 
 
-def levels_pwl() -> list[float]:
-    """The levels stimulus as a flat PWL vector: (t, v) pairs, unit volts."""
+def levels_pwl() -> list[tuple[float, float]]:
+    """PWL points in seconds and normalized volts for the levels stimulus."""
     drive = [level for level, _label, _limits in PLATEAUS]
-    points = [0.0, drive[0]]
+    points = [(0.0, drive[0])]
     for index in range(1, len(drive)):
         edge = index * PLATEAU_S
-        points += [edge - LEVEL_EDGE_S, drive[index - 1], edge, drive[index]]
-    points += [len(drive) * PLATEAU_S, drive[-1]]
+        points.append((edge - LEVEL_EDGE_S, drive[index - 1]))
+        points.append((edge, drive[index]))
+    points.append((len(drive) * PLATEAU_S, drive[-1]))
     return points
 
 
@@ -362,10 +363,7 @@ def levels_body() -> str:
     Everything but `vpls` is body-hysteresis.spice's, so the two requests run
     the same DUT, rails, load and monitors; only IN's waveform differs.
     """
-    pwl = " ".join(
-        _t(point) if index % 2 == 0 else f"{point:g}"
-        for index, point in enumerate(levels_pwl())
-    )
+    pwl = " ".join(f"{_t(time_s)} {voltage:g}" for time_s, voltage in levels_pwl())
     source = HERE / "body-hysteresis.spice"
     with source.open() as deck:
         circuit = "".join(
