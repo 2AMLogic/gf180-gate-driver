@@ -20,6 +20,9 @@ SENSITIVITY = ("absent-fast", "absent-slow", "open")
 HOLD = {"collapse-low": (["ff", "sf", "ss"], [27, 125], [4.5, 5, 5.5])}
 HOLD_CASES = tuple(f"{sequence}-hold" for sequence in HOLD)
 HOLD_STOP_S = 1.0002
+COLLAPSE_ZERO_S = 200e-6
+DRIFT_OFFSETS_MS = (("zero", 0), ("hold_100us", 0.1), ("hold_1ms", 1), ("hold_10ms", 10))
+HOLD_DRIFT_OFFSETS_MS = DRIFT_OFFSETS_MS + (("hold_100ms", 100),)
 
 
 def request(case, *, nominal=False):
@@ -42,12 +45,10 @@ def request(case, *, nominal=False):
     ]
     samples = {"end": stop}
     if collapse:
-        # Establish the driven state, then sample both latch nodes over four
-        # decades after the logic rail reaches zero at 200 us.
-        samples.update(before=100e-6, zero=200e-6, hold_100us=300e-6,
-                       hold_1ms=1.2e-3, hold_10ms=10.2e-3)
-    if hold:
-        samples["hold_100ms"] = 100.2e-3
+        samples["before"] = 100e-6
+        offsets = HOLD_DRIFT_OFFSETS_MS if hold else DRIFT_OFFSETS_MS
+        for label, offset_ms in offsets:
+            samples[label] = COLLAPSE_ZERO_S + offset_ms / 1e3
     if sequence == "late-rise":
         samples.update(before=1e-3, logic_valid=1.1e-3)
     for label, at in samples.items():

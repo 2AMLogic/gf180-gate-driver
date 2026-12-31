@@ -15,14 +15,12 @@ import sys
 from pathlib import Path
 
 from excursions import corner_key, crossing_spec, peak_interval, rows_of, validate_report
-from gen_requests import GRID, SENSITIVITY
+from gen_requests import GRID, HOLD_DRIFT_OFFSETS_MS, SENSITIVITY
 
 HERE = Path(__file__).resolve().parent
 CASES = GRID + SENSITIVITY
 NODES = ("out", "in_drv", "nca", "ncb", "lockout")
 PRETTY = {"out": "OUT", "in_drv": "IN_DRV", "nca": "nca", "ncb": "ncb", "lockout": "lockout"}
-DRIFT = (("zero", "at zero"), ("hold_100us", "+0.1 ms"), ("hold_1ms", "+1 ms"),
-         ("hold_10ms", "+10 ms"), ("hold_100ms", "+100 ms"))
 
 
 def volts(v):
@@ -83,7 +81,8 @@ def summary_row(s, report, case):
 
 def drift_labels(request, node):
     names = {m["name"] for m in request["measurements"]}
-    return [(label, head) for label, head in DRIFT if f"{node}_{label}_v" in names]
+    return [(label, "at zero" if offset_ms == 0 else f"+{offset_ms:g} ms")
+            for label, offset_ms in HOLD_DRIFT_OFFSETS_MS if f"{node}_{label}_v" in names]
 
 
 def drift_table(request, points, node, temperature):
