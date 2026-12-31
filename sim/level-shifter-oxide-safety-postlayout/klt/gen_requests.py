@@ -125,20 +125,33 @@ MAX_TOKEN = re.compile(LABEL.pattern + r"|[^ \t]", LABEL.flags)
 LET_TARGET = re.compile(r"\s*let\s+(" + LABEL.pattern + r")\s*(?:=|\[)", LABEL.flags)
 
 
-def let_definition(tb, name):
+def let_index(tb):
+    """Every scalar ``let`` in the manifest's ``analyses``, by lowercased name.
+
+    Each entry keeps all of a name's definitions in command order, as
+    (position in ``analyses``, stripped right-hand side), bare and empty ones
+    included. Nothing is validated here: :func:`let_definition` does that for
+    the names a request asks for.
+    """
+    lets = {}
+    for index, command in enumerate(tb["analyses"]):
+        lhs, _, rhs = command.partition("=")
+        words = lhs.lower().split()
+        if len(words) == 2 and words[0] == "let":
+            lets.setdefault(words[1], []).append((index, rhs.strip()))
+    return lets
+
+
+def let_definition(lets, name):
     """The position and expression of the manifest's one ``let <name>`` command.
 
     ``analyses`` is the control block the harness renders into every local
     deck. Exactly one ``let <name>`` must stand in it, with a non-empty
     expression: the request restates that definition, so with none, with
     two, or with nothing on the right of the ``=``, nothing would say which
-    formula the request should carry.
+    formula the request should carry. ``lets`` is :func:`let_index`'s table.
     """
-    definitions = []
-    for index, command in enumerate(tb["analyses"]):
-        lhs, _, rhs = command.partition("=")
-        if lhs.lower().split() == ["let", name]:
-            definitions.append((index, rhs.strip()))
+    definitions = lets.get(name, [])
     if len(definitions) != 1:
         raise SystemExit(
             f"tb.json analyses must define `let {name}` exactly once, "
@@ -150,7 +163,7 @@ def let_definition(tb, name):
     return index, expression
 
 
-def sample_ratio(tb, name):
+def sample_ratio(lets, name):
     """The request expression for the manifest's ``let <name>``, a sampled
     ratio: one of the `wave` step's FIND samples over another, as
     ``wave.<alias> / wave.<alias>``.
@@ -168,7 +181,7 @@ def sample_ratio(tb, name):
     generation rather than leave the request dividing something the harness
     does not.
     """
-    _, expression = let_definition(tb, name)
+    _, expression = let_definition(lets, name)
     numerator, slash, denominator = expression.partition("/")
     if not slash:
         raise SystemExit(
@@ -261,10 +274,10 @@ def translate_max(name, expression, resolve):
     return result
 
 
-def aggregate_max(tb, column, waveforms):
+def aggregate_max(tb, lets, column, waveforms):
     """Translate the aggregate using the measurements in scope at its ``let``."""
     name = tb["measure"][column]
-    position, expression = let_definition(tb, name)
+    position, expression = let_definition(lets, name)
     prior = [
         line for entry in tb["analyses"][:position] for line in entry.splitlines()
     ]
@@ -317,7 +330,7 @@ def aggregate_max(tb, column, waveforms):
     return translate_max(name, expression, resolve)
 
 
-def step_measurements(tb):
+def step_measurements(tb, lets):
     """The `wave` step's own measurements, over the manifest's one `tran` solve.
 
     Each thin-oxide, MiM leg and full-stack maximum wraps the corresponding
@@ -332,7 +345,7 @@ def step_measurements(tb):
     """
 
     def waveform_max(name):
-        _, expression = let_definition(tb, name)
+        _, expression = let_definition(lets, name)
         return f"vecmax({expression})"
 
     index = meas_tran_index(tb)
@@ -368,9 +381,9 @@ def step_measurements(tb):
         # max()/min() are the two-argument control-language forms; a plain
         # max(x) over a vector is vecmax(x) (klt sim docs, "Functions expr
         # does not have").
-        expr("vgate_thinox_max", aggregate_max(tb, "vgate_thinox_max", waveforms)),
+        expr("vgate_thinox_max", aggregate_max(tb, lets, "vgate_thinox_max", waveforms)),
         *(expr(name, peak_max(name)) for name in ("vna_peak", "vnb_peak")),
-        expr("vccomp_dev_max", aggregate_max(tb, "vccomp_dev_max", waveforms)),
+        expr("vccomp_dev_max", aggregate_max(tb, lets, "vccomp_dev_max", waveforms)),
         expr("vccomp_stack_max", waveform_max("dvcstack")),
         *(
             spice(name, meas_card(tb, index, name, label, kind))
@@ -379,7 +392,7 @@ def step_measurements(tb):
     ]
 
 
-def measurements(tb):
+def measurements(tb, lets):
     """The nine record columns as derived expressions over `wave.*` results.
 
     The two sampled ratios are rendered from the manifest's own ``let``
@@ -390,7 +403,7 @@ def measurements(tb):
     out = []
     for name, unit, measure, request_expr in COLUMNS:
         if callable(request_expr):
-            request_expr = request_expr(tb, measure)
+            request_expr = request_expr(lets, measure)
         entry = {"name": name, "unit": unit, "expr": request_expr}
         # The checked bounds come from the manifest itself, never re-typed:
         # vgate_thinox_max / vccomp_dev_max / vout_hi_ratio / vout_lo_ratio
@@ -430,6 +443,9 @@ def request(netlist, tb):
     # opt-in stretch extra. This facet's checks have no stretch override, so
     # the 6 V row is graded at the same bounds as every other row.
     nominal, stretch = nominal_supply_v(), stretch_supply_v()
+    # The transient command is checked before any ``let`` is looked up.
+    analysis = transient_analysis(tb)
+    lets = let_index(tb)
     return klt_request.steps_envelope(
         netlist,
         {
@@ -439,10 +455,10 @@ def request(netlist, tb):
         },
         [{
             "name": "wave",
-            "analysis": transient_analysis(tb),
-            "measurements": step_measurements(tb),
+            "analysis": analysis,
+            "measurements": step_measurements(tb, lets),
         }],
-        measurements(tb),
+        measurements(tb, lets),
     )
 
 
