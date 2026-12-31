@@ -13,6 +13,94 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-31
 
+- **PR #2111**: Scale device sweep columns during extraction
+- **PR #2113**: Use one pin mapping for folded-array composition and connectivity
+- **PR #2125**: Build cold-lockout replay JSON only for valid evidence
+- **PR #2107**: Share Markdown formatting across rail-history tables
+- **PR #2116**: Reuse UVLO source text across deck variants
+- **PR #2123**: Share the IN_DRV finding section reader between campaign tests
+- **PR #2121**: Derive cross-row tie rectangles directly from the source pads
+- **PR #2122**: Read the Ron·W reference value without building a CSV row
+- **PR #2117**: Return only recalculated statuses from the item 7 grader
+- **PR #2118**: Report the layout klt version from one comparison
+- **PR #2119**: Reuse nominal bounds for checks without stretch overrides
+- **PR #2105**: Call the shared extraction runner directly from the layout checker
+- **PR #2108**: Use hunk headers to bound tier-report diffs
+- **PR #2106**: Reuse control-line tokens in oxide-safety aggregate validation
+- **PR #2102**: Test evidence field presence from parsed parts, not joined text
+- **PR #2103**: Remove the unused process override from the shared UVLO request builder
+- **PR #2073**: Build the 1 ns UVLO startup rows in one callback
+- **PR #2072**: Reuse the validated XMPD card in the UVLO override bleed bench
+- **PR #2084**: refactor: use the approach map for rail-history schematic grids
+- **PR #2071**: Filter low-side power-switch grid measurements in one pass
+- **PR #2064**: Compare normalized drive measurements directly in the manifest edit test
+- **PR #2065**: Collect logic-rail missing readings only for detailed reports
+- **PR #2069**: Use one flat-path rule for simulation records and snapshots
+- **PR #2090**: Select the worst mismatch draw without a candidate list
+- **PR #2075**: Share the circuit cards across UVLO closure decks
+- **PR #2082**: Restore item-10 scratch records only in the cases that mutate them
+- **PR #2066**: Use one PDK discovery loop for parent roots
+- **PR #2074**: Derive UVLO ramp decks from the slow full-scale stimulus
+- **PR #2067**: sim: use one longest-prefix rule for UVLO startup request grids
+- **PR #2063**: Format only the extrema corner IDs in PVT summaries
+- **PR #2070**: Drop unused per-point timing and missing-reading fields
+- **PR #2068**: Derive the UVLO no-kick request from the graded 2 V dead-init request
+- **PR #2038**: Return only the artifact verification status from verify_entry
+- **PR #2048**: Render simulation record rows directly from PointResult
+- **PR #2042**: Reuse probe variances in the UVLO trip-budget replay
+- **PR #2040**: Read component shape counts with one lookup
+- **PR #2049**: Derive device corner IDs in the shared campaign driver
+- **PR #2047**: Require an explicit digest for PEX replay checks
+- **PR #2043**: Require explicit chain-head status in evidence-record validation
+- **PR #2045**: Count mismatch failures without copying sample lists
+- **PR #2041**: Index oxide-safety let definitions once per request
+- **PR #2037**: Derive folded-array placement from its compose blocks
+- **PR #2039**: Reuse the checked deck names in generator byte comparisons
+- **PR #2036**: Keep rail-history slow controls with their eligible points
+- **Issue #2100** (closed): Scale device sweep columns while reading the parsed DC rows
+- **Issue #2097** (closed): Use one folded-array pin mapping for composition and connectivity
+- **Issue #2079** (closed): Build cold-lockout replay JSON only for valid evidence
+- **Issue #2094** (closed): Print Markdown rows and column separators once in the rail-history renderer
+- **Issue #2087** (closed): Reuse the header-free source text across UVLO trip variants
+- **Issue #2092** (closed): Share the IN_DRV reference finding section reader between campaign tests
+- **Issue #2099** (closed): Derive cross-row tie rectangles directly from the source pads
+- **Issue #2098** (closed): Read the Ron·W reference value without building a CSV row
+- **Issue #2080** (closed): Return only recalculated statuses from the item 7 projection grader
+- **Issue #2096** (closed): Report the layout klt version from one comparison
+- **Issue #2088** (closed): Resolve stretch bounds only for checks with an override
+- **Issue #2085** (closed): Call the shared extraction runner directly from the layout checker
+- **Issue #2086** (closed): Use the next hunk header as the tier-report diff cutoff
+- **Issue #2091** (closed): Reuse control-line tokens in oxide-safety aggregate validation
+- **Issue #2081** (closed): Check required record fields without rebuilding their text
+- **Issue #2089** (closed): Remove the unused process override from the shared UVLO request builder
+- **Issue #2051** (closed): Build the 1 ns UVLO startup rows in one measurement callback
+- **Issue #2058** (closed): Reuse the validated XMPD card in the UVLO override bleed bench
+- **Issue #2078** (closed): Use the ordered approach map for both rail-history schematic grids
+- **Issue #2053** (closed): Filter low-side power-switch grid measurements in one pass
+- **Issue #2044** (closed): Compare normalized drive measurements directly in the manifest edit test
+- **Issue #2055** (closed): Collect logic-rail missing readings only for detailed reports
+- **Issue #2061** (closed): Use one flat-path rule for simulation records and snapshots
+- **Issue #2077** (closed): Select the worst mismatch draw without a candidate list
+- **Issue #2052** (closed): Share the circuit cards across UVLO closure decks
+- **Issue #2076** (closed): Restore the item-10 scratch records only in the cases that mutate them
+- **Issue #2046** (closed): Use one PDK discovery loop for parent roots
+- **Issue #2062** (closed): Derive the UVLO override ramp deck from its slow full-scale stimulus
+- **Issue #2057** (closed): Use one longest-prefix rule for UVLO startup request grids
+- **Issue #2056** (closed): Format only the extrema corner IDs in PVT summaries
+- **Issue #2060** (closed): Drop unused per-point timing and missing-reading fields
+- **Issue #2059** (closed): Derive the UVLO no-kick request from the graded 2 V dead-init request
+- **Issue #2030** (closed): Return only the artifact verification status from verify_entry
+- **Issue #2027** (closed): Render simulation record rows directly from PointResult
+- **Issue #2008** (closed): Reuse probe variances in the UVLO trip-budget replay
+- **Issue #2034** (closed): Read component shape counts with one lookup
+- **Issue #2028** (closed): Derive device corner IDs once in campaign.run_device_main
+- **Issue #2023** (closed): Make the December PEX replay digest check compare supplied hashes only
+- **Issue #2024** (closed): Require explicit chain-head status in evidence-record validation
+- **Issue #2029** (closed): Count failed mismatch runs without copying sample lists
+- **Issue #2035** (closed): Index oxide-safety let definitions once per request
+- **Issue #2022** (closed): Derive folded-array placement from its compose blocks
+- **Issue #2032** (closed): Reuse the checked deck names in the generator byte comparison
+- **Issue #2010** (closed): Mark slow-ramp eligibility on each rail-history point
 - **Issue #1981** (closed): Share manifest paths between evidence storage and record lint
 - **PR #2018**: Share manifest paths between evidence storage and record lint
 - **Issue #1984** (closed): Key item 7 projection statuses by leg name instead of position
