@@ -101,7 +101,7 @@ def report_bounds(report):
     return limits, {name: limits[name]["max"] for name in TIMING_ROWS}
 
 
-def point(corner, target):
+def point(corner):
     """Raw measurements and timing disposition for one report corner."""
     values = {row["name"]: row.get("value") for row in corner["measurements"]}
     vdrv = corner["supply_v"][DRIVE_SUPPLY]
@@ -128,8 +128,6 @@ def point(corner, target):
         "values": values,
         "timing": timing,
         "disposition": disposition,
-        "within_target": disposition == SWITCHING
-        and all(timing[name] <= target[name] for name in TIMING_ROWS),
         "out_peak_fraction": peak / vdrv if isinstance(peak, (int, float)) else None,
     }
 
@@ -144,7 +142,7 @@ def rail_summaries(report, target=None):
         _, target = report_bounds(report)
     grouped = {}
     for corner in report["corners"]:
-        entry = point(corner, target)
+        entry = point(corner)
         grouped.setdefault((entry["vdrv"], entry["vlogic"]), []).append(entry)
     summaries = []
     for (vdrv, vlogic), entries in sorted(grouped.items()):
@@ -176,7 +174,10 @@ def rail_summaries(report, target=None):
                 "vdrv": vdrv,
                 "points": len(entries),
                 "switching": len(by[SWITCHING]),
-                "within_target": sum(e["within_target"] for e in entries),
+                "within_target": sum(
+                    all(e["timing"][name] <= target[name] for name in TIMING_ROWS)
+                    for e in by[SWITCHING]
+                ),
                 "inhibited": [e["corner_id"] for e in by[INHIBITED]],
                 "no_crossing": [e["corner_id"] for e in by[NO_CROSSING]],
                 "partial": [e["corner_id"] for e in by[PARTIAL]],
@@ -283,16 +284,17 @@ def verdict(corner, limits):
 def render_table(report):
     """The per-point table as Markdown lines, in the report's corner order.
 
-    Disposition and verdict text share one ``report_bounds(report)`` reading.
+    ``report_bounds(report)`` validates the timing maxima and gives the
+    verdict text its limits.
     """
     names = [row["name"] for row in report["measurements"]]
-    limits, target = report_bounds(report)
+    limits, _ = report_bounds(report)
     lines = [
         "| corner-id | " + " | ".join(names) + " | timing disposition | report verdict |",
         "|---|" + "---|" * (len(names) + 2),
     ]
     for corner in report["corners"]:
-        entry = point(corner, target)
+        entry = point(corner)
         cells = [sigfig(entry["values"].get(name)) for name in names]
         lines.append(
             f"| `{entry['corner_id']}` | "
