@@ -347,16 +347,15 @@ def _check_closure(
         else:
             malformed.append(f"{label}: malformed closure entry {entry!r}")
     mismatches: list[str] = []
-    expected_paths = EXPECTED_CLOSURE.get(label)
-    if expected_paths is not None:
-        recorded = {entry["path"] for entry in well_formed}
-        if recorded != expected_paths:
-            wrong = sorted(recorded - expected_paths)
-            missing = sorted(expected_paths - recorded)
-            mismatches.append(
-                f"{label}: wrong bench, closure is not the expected netlist"
-                f" (unexpected: {wrong or 'none'}; missing: {missing or 'none'})"
-            )
+    expected_paths = EXPECTED_CLOSURE[label]
+    recorded = {entry["path"] for entry in well_formed}
+    if recorded != expected_paths:
+        wrong = sorted(recorded - expected_paths)
+        missing = sorted(expected_paths - recorded)
+        mismatches.append(
+            f"{label}: wrong bench, closure is not the expected netlist"
+            f" (unexpected: {wrong or 'none'}; missing: {missing or 'none'})"
+        )
     mismatches.extend(malformed)
     for entry in well_formed:
         target = netlist_closure.live_file(repo_root, entry)
@@ -582,7 +581,7 @@ def _evidence_errors(
 ) -> list[str]:
     errors = []
     if baseline is not None:
-        for key in ("drive_sf", "drive_ss", "uvlo_trip"):
+        for key in EXPECTED_CLOSURE:
             ids = (
                 summary["provenance"][key]["netlist_identity"],
                 baseline["provenance"][key]["netlist_identity"],
