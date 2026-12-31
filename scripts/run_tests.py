@@ -20,12 +20,8 @@ from tracked_paths import tracked_paths
 TEST_PATHSPECS = (":(glob)**/test_*.py", ":!.loom", ":!.claude", ":!.agents")
 
 
-def tracked_test_modules():
-    return tracked_paths(*TEST_PATHSPECS)
-
-
 def main():
-    modules = tracked_test_modules()
+    modules = tracked_paths(*TEST_PATHSPECS)
     if not modules:
         print("run_tests: no tracked test_*.py modules found", file=sys.stderr)
         return 1
