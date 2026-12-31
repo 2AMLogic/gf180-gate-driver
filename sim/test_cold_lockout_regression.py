@@ -292,10 +292,24 @@ klt() { return "$klt_status"; }
 
 
 class ColdLockoutAnalysisTests(unittest.TestCase):
+    def _analyze_ss_case(self, drive_ss: dict) -> dict:
+        """Analyze an edited SS payload against the committed companions."""
+        mod = _load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            p_ss = pathlib.Path(tmp) / "ss.json"
+            p_ss.write_text(json.dumps(drive_ss))
+
+            summary = mod.analyze_run(
+                drive_sf_path=BASELINE_DRIVE_MAIN,
+                drive_ss_path=p_ss,
+                uvlo_trip_path=BASELINE_UVLO_TRIP,
+                repo_root=REPO,
+            )
+        return next(c for c in summary["cases"] if c["process"] == "ss")
+
     def test_distinguishes_measurement_discrepancy_from_physical_lockout(
         self,
     ) -> None:
-        mod = _load_module()
         drive_ss = json.loads(BASELINE_DRIVE_SS.read_text())
 
         for corner in drive_ss["corners"]:
@@ -305,21 +319,10 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                 elif meas["name"] == "uvlo_vout_at_in_high_v":
                     meas["value"] = 4.499
 
-        with tempfile.TemporaryDirectory() as tmp:
-            p_ss = pathlib.Path(tmp) / "ss.json"
-            p_ss.write_text(json.dumps(drive_ss))
-
-            summary = mod.analyze_run(
-                drive_sf_path=BASELINE_DRIVE_MAIN,
-                drive_ss_path=p_ss,
-                uvlo_trip_path=BASELINE_UVLO_TRIP,
-                repo_root=REPO,
-            )
-            ss_low = next(c for c in summary["cases"] if c["process"] == "ss")
-            self.assertEqual(ss_low["diagnosis"], "input_or_measurement_discrepancy")
+        ss_low = self._analyze_ss_case(drive_ss)
+        self.assertEqual(ss_low["diagnosis"], "input_or_measurement_discrepancy")
 
     def test_flags_absent_timing_marked_as_pass(self) -> None:
-        mod = _load_module()
         drive_ss = json.loads(BASELINE_DRIVE_SS.read_text())
 
         for corner in drive_ss["corners"]:
@@ -327,19 +330,9 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                 if meas["name"] == "trise_s":
                     meas["status"] = "pass"
 
-        with tempfile.TemporaryDirectory() as tmp:
-            p_ss = pathlib.Path(tmp) / "ss.json"
-            p_ss.write_text(json.dumps(drive_ss))
-
-            summary = mod.analyze_run(
-                drive_sf_path=BASELINE_DRIVE_MAIN,
-                drive_ss_path=p_ss,
-                uvlo_trip_path=BASELINE_UVLO_TRIP,
-                repo_root=REPO,
-            )
-            ss_low = next(c for c in summary["cases"] if c["process"] == "ss")
-            self.assertEqual(ss_low["diagnosis"], "input_or_measurement_discrepancy")
-            self.assertTrue(ss_low["absent_timing_not_failed"])
+        ss_low = self._analyze_ss_case(drive_ss)
+        self.assertEqual(ss_low["diagnosis"], "input_or_measurement_discrepancy")
+        self.assertTrue(ss_low["absent_timing_not_failed"])
 
     def test_one_input_name_reaches_both_generation_and_reporting(self) -> None:
         mod = _load_module()
