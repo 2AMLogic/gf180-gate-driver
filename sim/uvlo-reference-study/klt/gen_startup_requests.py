@@ -628,6 +628,7 @@ BANDGAP_RESPONSE_DECK = HERE / "body-bandgap-response.spice"
 IDEAL_DUT = "uvlo_bandgap_ref.spice"
 IDEAL_DUT_INCLUDE = f'.include "../{IDEAL_DUT}"'
 STACKED_INCLUDE = '.include "../uvlo_stacked_ref.spice"'
+STACKED_TRIP_DECK = "body-trip.spice"
 BIGPAIR_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"'
 BIGMIRROR_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror.spice"
 BIGMIRROR_INCLUDE = f'.include "../{BIGMIRROR_DUT}"'
@@ -773,7 +774,7 @@ class VariantDeck:
 
 
 VARIANT_DECKS = {
-    "body-trip.spice": VariantDeck(
+    STACKED_TRIP_DECK: VariantDeck(
         BANDGAP_TRIP_DECK, _STACKED_HEADER, ((IDEAL_DUT_INCLUDE, STACKED_INCLUDE),)
     ),
     PDK_R_TRIP_DECK: VariantDeck(
@@ -1516,8 +1517,6 @@ def main():
     trips = {
         "request-bandgap-pdk-r-budget.json": budget,
         "request-bandgap-pdk-r-mirror.json": mirror,
-        "request-trip.json": trip(),
-        "request-bandgap-trip.json": trip("body-bandgap-trip.spice"),
         _startup_request_name(PDK_R_TRIP_SLOW_DECK): slow_trip,
         # The mirror-length sweep's headroom request (issue #1219): the
         # slow trip request above over the sweep's own slow deck, at every
@@ -1530,6 +1529,8 @@ def main():
             "measurements": [*slow_trip["measurements"], *regulation_rails()],
         },
     }
+    for deck in (STACKED_TRIP_DECK, BANDGAP_TRIP_DECK.name):
+        trips[_startup_request_name(deck)] = trip(deck)
     # The candidates a seeded mismatch campaign runs on (README gate 1,
     # studies 4 and 5, issue #1317): the PDK-resistor candidate, its
     # enlarged-input-pair variant, the resized-mirror variant and that
