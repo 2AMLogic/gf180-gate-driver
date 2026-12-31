@@ -239,9 +239,10 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
 
     def assert_writes_exactly_the_tracked_bodies(
         self, tmp: pathlib.Path, script_rel: str
-    ) -> None:
+    ) -> tuple[str, ...]:
         written = set(_written_bodies(tmp, script_rel))
-        expected = set(_generated_bodies(script_rel))
+        bodies = _generated_bodies(script_rel)
+        expected = set(bodies)
         self.assertEqual(
             written,
             expected,
@@ -251,6 +252,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             "written. A committed request may name an uncommitted one as its "
             "netlist.",
         )
+        return bodies
 
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
@@ -329,8 +331,12 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         "and re-cited.",
                     )
                 if script_rel in SOURCE_DECKS:
-                    self.assert_writes_exactly_the_tracked_bodies(tmp, script_rel)
-                for rel in _generated_bodies(script_rel):
+                    bodies = self.assert_writes_exactly_the_tracked_bodies(
+                        tmp, script_rel
+                    )
+                else:
+                    bodies = _generated_bodies(script_rel)
+                for rel in bodies:
                     produced = tmp / rel
                     committed = SIM / rel
                     self.assertTrue(
