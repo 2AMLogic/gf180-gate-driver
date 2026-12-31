@@ -276,18 +276,14 @@ class _Mos(NamedTuple):
     terminals: tuple[str, str, str, str]
 
 
-def _recognized_mos(lines: list[str]):
-    """Yield every line in ``lines`` that is a transistor, parsed.
+def _recognized_mos(instance_cards: list[list[str]]):
+    """Yield the transistors recognized in the extracted instance cards.
 
-    The one place the extraction's MOS syntax is decided: a line starting
-    with ``X``, at least six tokens long, whose sixth names an ``nfet*`` or
+    A MOS card has at least six tokens and its sixth names an ``nfet*`` or
     ``pfet*`` model.  klt writes capacitors and resistors as ``X`` instances
     too, and they are excluded here -- once, for every reader (issue #600).
     """
-    for line in lines:
-        if not line.upper().startswith("X"):
-            continue
-        tokens = line.split()
+    for tokens in instance_cards:
         if len(tokens) < 6:
             continue
         model = tokens[5]
@@ -303,7 +299,7 @@ def _recognized_mos(lines: list[str]):
         )
 
 
-def _extracted_capacitors(lines: list[str]) -> list[dict]:
+def _extracted_capacitors(instance_cards: list[list[str]]) -> list[dict]:
     """Every extracted capacitor: ``{name, model, a, b, params}``, in file order.
 
     ``klt extract --pdk`` writes a two-terminal PDK device as
@@ -312,15 +308,11 @@ def _extracted_capacitors(lines: list[str]) -> list[dict]:
     schematic states it with -- which is what makes a per-device geometry
     comparison possible here rather than only a count.
 
-    A rule of its own, not a case of :func:`_recognized_mos`: the model is the
-    token *before* the first parameter, which for a capacitor is one token
-    earlier than a MOS's.
+    The capacitor model follows the two terminals and immediately precedes
+    the first parameter, if present.
     """
     found: list[dict] = []
-    for line in lines:
-        if not line.upper().startswith("X"):
-            continue
-        tokens = line.split()
+    for tokens in instance_cards:
         if len(tokens) < 4:
             continue
         param_start = next(
@@ -382,16 +374,21 @@ def parse_extraction(spice_path: str) -> ExtractedNetlist:
     that a stack's interior node touches no transistor at all.
     """
     lines = _extracted_lines(spice_path)
+    instance_cards = [line.split() for line in lines if line.startswith(("X", "x"))]
     devices: collections.Counter = collections.Counter()
     mos_nets: set[str] = set()
-    for mos in _recognized_mos(lines):
+    for mos in _recognized_mos(instance_cards):
         t1, gate, t3, _bulk = mos.terminals
         devices[
             _device_key(mos.flavor, mos.w_um, mos.l_um, gate, frozenset({t1, t3}))
         ] += 1
         mos_nets.update(mos.terminals)
     return ExtractedNetlist(
-        spice_path, devices, mos_nets, _extracted_capacitors(lines), _extracted_pins(lines)
+        spice_path,
+        devices,
+        mos_nets,
+        _extracted_capacitors(instance_cards),
+        _extracted_pins(lines),
     )
 
 
