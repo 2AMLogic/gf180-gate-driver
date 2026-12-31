@@ -211,10 +211,9 @@ def evaluate_checks(
     """
     failures: list[dict] = []
     for name, spec in checks.items():
-        # Both tiers resolve once per check; each point then reads its own.
         nominal = effective_limits(spec, stretch=False)
-        stretched = effective_limits(spec, stretch=True)
         has_override = bool(spec.get("stretch"))
+        stretched = effective_limits(spec, stretch=True) if has_override else nominal
         if nominal or stretched:
             for result in results:
                 if result.status != "ok" or name not in result.measurements:
