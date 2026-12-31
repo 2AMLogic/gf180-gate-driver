@@ -218,9 +218,10 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     the ones the index tracks in its directory, wherever in the sandbox
     they land, each byte for byte from a sandbox that held none of them
     before the run. The circuit bodies a generator renders are pinned like
-    the requests: ``GENERATED_BODIES`` names them, and the study's are the
-    ``body-*.spice`` files the index tracks beside its generator less its
-    two source decks (issue #1336; ``_generated_bodies``), so a deck
+    the requests: ``GENERATED_BODIES`` names them, and those of each
+    generator in ``SOURCE_DECKS`` are the ``body-*.spice`` files the index
+    tracks beside it less its source decks (issues #1336 and #1993;
+    ``_generated_bodies``), so a deck
     retired from the generator and left committed fails as not written.
     The PEX generator's sandbox holds no item-5 CLI: the schematic request
     builder and PEX probe filter it needs are ``harness/klt_drive.py``'s.
