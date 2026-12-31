@@ -468,12 +468,12 @@ class TestRangeVerdict(unittest.TestCase):
         self.assertEqual(rv(-1, 0, None), "FAIL")
 
 
-class TestRonwMismatchErrorDisclosure(_TempDirCase):
-    def test_ronw_mismatch_run_sample_discloses_ngspice_error(self):
-        """A non-converged Monte Carlo draw is reported as ``"error"`` (with the
-        shared runner's message), not raised -- the campaign must not abort."""
-        self.stub_ngspice("echo 'Error: timestep too small'\n")
+class TestRonwMismatchRunSample(_TempDirCase):
+    """The Ron.W mismatch campaign's sample callable returns the shared
+    ``PointResult`` for the baseline leg and for a mismatch draw alike."""
 
+    def setUp(self):
+        super().setUp()
         sibling = str(SIM_DIR / "low-side-power-switch")
         sys.path.insert(0, sibling)
         self.addCleanup(lambda: sys.path.remove(sibling))
@@ -482,16 +482,69 @@ class TestRonwMismatchErrorDisclosure(_TempDirCase):
             "run_ronw_mismatch",
             SIM_DIR / "low-side-power-switch-ronw-mismatch" / "run_ronw_mismatch.py",
         )
-        ronw = importlib.util.module_from_spec(spec)
-        self.patch(mock.patch.dict(sys.modules, {spec.name: ronw}))
-        spec.loader.exec_module(ronw)
+        self.ronw = importlib.util.module_from_spec(spec)
+        self.patch(mock.patch.dict(sys.modules, {spec.name: self.ronw}))
+        spec.loader.exec_module(self.ronw)
 
-        corner = harness_corners.CORNERS["tt"]
-        status, log, flat = ronw._run_sample(_RelativePdk(), corner, 27.0, None)
-        self.assertEqual(status, "error")
-        self.assertIn("reported an error for", log)
-        self.assertIn("tt @ 27.0 C", log)
-        self.assertEqual(flat, {})
+        self.point = harness_corners.PvtPoint(
+            corner=harness_corners.CORNERS["tt"], temp_c=27.0, supplies={}
+        )
+        draw = self.ronw.mc_mod.MismatchSample(sample=3, seed=1234)
+        #: (mc argument, the point identity its result must carry)
+        self.samples = [
+            (None, self.point),
+            (draw, self.ronw.mc_mod.mc_point(self.point, draw)),
+        ]
+
+    def test_success(self):
+        self.stub_ngspice("echo 'raw ngspice text'\n")
+        flat = {"ronw_n06_3.6": 4.0}
+        self.patch(mock.patch.object(self.ronw.base, "extract", lambda log: {}))
+        self.patch(mock.patch.object(self.ronw, "flatten", lambda extracted: flat))
+
+        for mc, expected_point in self.samples:
+            with self.subTest(mc=mc):
+                result = self.ronw._run_sample(_RelativePdk(), self.point, mc)
+                self.assertEqual(result.point, expected_point)
+                self.assertEqual(result.status, "ok")
+                self.assertEqual(result.measurements, flat)
+                self.assertEqual(result.message, "")
+                self.assertIn("raw ngspice text", result.output)
+
+    def test_ngspice_error_is_disclosed(self):
+        """A non-converged Monte Carlo draw is reported as ``"error"`` (with the
+        shared runner's message), not raised -- the campaign must not abort."""
+        self.stub_ngspice("echo 'Error: timestep too small'\n")
+
+        for mc, expected_point in self.samples:
+            with self.subTest(mc=mc):
+                result = self.ronw._run_sample(_RelativePdk(), self.point, mc)
+                self.assertEqual(result.point, expected_point)
+                self.assertEqual(result.status, "error")
+                self.assertEqual(result.measurements, {})
+                self.assertIn("reported an error for", result.message)
+                self.assertIn("tt @ 27.0 C", result.message)
+                self.assertEqual(result.output, result.message)
+
+    def test_extraction_error_is_disclosed_with_raw_log(self):
+        self.stub_ngspice("echo 'raw ngspice text'\n")
+
+        def extract(log):
+            raise ValueError("no table")
+
+        self.patch(mock.patch.object(self.ronw.base, "extract", extract))
+
+        for mc, expected_point in self.samples:
+            with self.subTest(mc=mc):
+                result = self.ronw._run_sample(_RelativePdk(), self.point, mc)
+                self.assertEqual(result.point, expected_point)
+                self.assertEqual(result.status, "error")
+                self.assertEqual(result.measurements, {})
+                self.assertTrue(
+                    result.message.startswith("extraction failed: no table\n")
+                )
+                self.assertIn("raw ngspice text", result.message)
+                self.assertEqual(result.output, result.message)
 
 
 class TestReferenceMeasurements(_TempDirCase):
