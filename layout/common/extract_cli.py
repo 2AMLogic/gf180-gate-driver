@@ -1,4 +1,7 @@
-"""Command-line arguments shared by the LVS and PEX extraction runners."""
+"""Command lines shared by the LVS and PEX extraction runners.
+
+Both the arguments the runners accept and the ``klt extract`` argv they send.
+"""
 
 from __future__ import annotations
 
@@ -25,3 +28,26 @@ def build_parser(
         )
     cli_args.add_klt(parser)
     return parser
+
+
+def build_extract_argv(
+    klt: str,
+    gds: Path,
+    *,
+    deck: str,
+    top: str,
+    spice_path: Path | None,
+    parasitics: bool = False,
+) -> list[str]:
+    """The ``klt extract`` command for one run, always asking for the JSON report.
+
+    ``spice_path`` names the netlist ``klt`` is to write; ``None`` passes
+    ``--no-netlist`` instead (``klt`` refuses the two together).
+    """
+    argv = [klt, "extract", str(gds), "--deck", deck, "--top", top]
+    if parasitics:
+        argv.append("--parasitics")
+    argv += ["--format", "json"]
+    if spice_path is None:
+        return [*argv, "--no-netlist"]
+    return [*argv, "-o", str(spice_path)]
