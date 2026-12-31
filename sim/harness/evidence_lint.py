@@ -100,9 +100,11 @@ REQUIRED_FIELDS: tuple[str, ...] = (
 )
 
 #: ``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``.
-RECORD_ID_RE = re.compile(r"^(?P<date>\d{8})-(?P<time>\d{6})-(?P<sha>[0-9a-f]{7,40})$")
+_RECORD_ID_PATTERN = r"(?P<date>\d{8})-(?P<time>\d{6})-(?P<sha>[0-9a-f]{7,40})"
+RECORD_ID_RE = re.compile(rf"^{_RECORD_ID_PATTERN}$")
 #: The same shape, found inside free text (used to read a Supersedes value).
-RECORD_ID_IN_TEXT_RE = re.compile(r"\d{8}-\d{6}-[0-9a-f]{7,40}")
+#: It has capture groups, so take whole matches (``group(0)``), not ``findall``.
+RECORD_ID_IN_TEXT_RE = re.compile(_RECORD_ID_PATTERN)
 
 #: A top-level record field: ``- **Name**: value``. Nested bullets (two-space
 #: indented) are continuation of the field above, not new fields.
@@ -633,7 +635,7 @@ def _check_supersedes(
     """
     if _NO_SUPERSESSION_RE.match(value):
         return None, []
-    referenced = RECORD_ID_IN_TEXT_RE.findall(value)
+    referenced = [m.group(0) for m in RECORD_ID_IN_TEXT_RE.finditer(value)]
     if not referenced:
         return None, [
             Problem(
