@@ -50,12 +50,6 @@ SOURCE, SINK = "ipeak_source_a", "ipeak_sink_a"
 APPROACH = {"from-zero": "from 0 V", "from-stretch": "from 6.0 V"}
 
 
-def latest(stem, envelopes):
-    """The newest envelope of one rail-history request; None before it exists."""
-    found = sorted(envelopes.glob(f"*-{RAIL_HISTORY}{stem}.json"))
-    return found[-1] if found else None
-
-
 def read(path):
     """``{corner_id: {measurement: value}}``, a missing value staying missing."""
     report = json.loads(Path(path).read_text())
@@ -67,7 +61,7 @@ def read(path):
 
 def load(stem, envelopes):
     """One rail-history envelope's rows; empty when there is no envelope."""
-    path = latest(stem, envelopes)
+    path = max(envelopes.glob(f"*-{RAIL_HISTORY}{stem}.json"), default=None)
     return read(path) if path else {}
 
 
