@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import contextlib
 import importlib
-import importlib.util
 import json
 import pathlib
 import subprocess
@@ -44,6 +43,9 @@ from operator import setitem
 from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(SIM))
+from gen_requests_testlib import _load_by_path  # noqa: E402
+
 STUDY_KLT = SIM / "uvlo-reference-study" / "klt"
 ENVELOPES = STUDY_KLT.parent / "envelopes"
 SCRIPT = STUDY_KLT / "trip_budget.py"
@@ -68,10 +70,7 @@ def _load_tabulator():
     for entry in (STUDY_KLT, SIM):
         if str(entry) not in sys.path:
             sys.path.insert(0, str(entry))
-    spec = importlib.util.spec_from_file_location("trip_budget_for_test", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _load_by_path(SCRIPT, "trip_budget_for_test")
 
 
 def _shared_limits():
