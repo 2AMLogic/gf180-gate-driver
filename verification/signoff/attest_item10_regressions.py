@@ -252,16 +252,9 @@ class KltAttestItem10Records(KltAttestItem10Inventory):
 
     RECORDS = "attest/item10-envelope.records"
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.records_path = cls.root / cls.RECORDS
-        cls.records_bytes = cls.records_path.read_bytes()
-
-    def setUp(self):
-        super().setUp()
-        self.records_path.write_bytes(self.records_bytes)
-        self._git("add", self.RECORDS)
+    @property
+    def records_path(self):
+        return self.root / self.RECORDS
 
     def records_lines(self):
         lines = [json.loads(line) for line in self.records_path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -323,6 +316,9 @@ class KltAttestItem10Records(KltAttestItem10Inventory):
         self.assertEqual(self.unverifiable(row), [(self.RECORDS, "records_untracked")])
 
     def test_hand_edited_rule_on_a_records_line_is_refused(self):
+        # Cleanups run last-in, first-out: restore the bytes, then stage them.
+        self.addCleanup(self._git, "add", self.RECORDS)
+        self.addCleanup(self.records_path.write_bytes, self.records_path.read_bytes())
         self.rewrite_records(".github/workflows/ci.yml", select="jobs.test")
         row = self.row10()
         self.assertEqual((row["status"], row["reason"]), ("unmet", "unverifiable_provenance"))
