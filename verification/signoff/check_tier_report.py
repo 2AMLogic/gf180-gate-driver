@@ -190,7 +190,6 @@ def check_pex_testbenches(envelope: dict, repo_root: Path) -> list[str]:
     if not isinstance(benches, list) or not benches:
         return ["PEX report records no testbenches to anchor"]
     failures: list[str] = []
-    repo_root = repo_root.resolve()
     for index, bench in enumerate(benches):
         label = f"PEX testbenches[{index}]"
         if not isinstance(bench, dict):
@@ -204,21 +203,14 @@ def check_pex_testbenches(envelope: dict, repo_root: Path) -> list[str]:
                 )
                 continue
             rel = ref.get("path")
-            if not isinstance(rel, str) or not rel or Path(rel).is_absolute():
-                failures.append(
-                    f"{label}: {field} has no usable repository-relative path: {rel!r}"
-                )
-                continue
-            pin = bench.get(f"{field}_sha256")
-            if not isinstance(pin, str) or not pin:
-                failures.append(f"{label}: missing {field}_sha256 for {rel}")
-                continue
             try:
-                target = (repo_root / rel).resolve()
-                if not target.is_relative_to(repo_root):
-                    failures.append(
-                        f"{label}: {field} resolves outside the repository: {rel}"
-                    )
+                target, error = _resolve_within_repo(rel, repo_root, repo_root, f"{label}: {field}")
+                if error:
+                    failures.append(error)
+                    continue
+                pin = bench.get(f"{field}_sha256")
+                if not isinstance(pin, str) or not pin:
+                    failures.append(f"{label}: missing {field}_sha256 for {rel}")
                     continue
                 actual = sha256_file(target)
             except FileNotFoundError:

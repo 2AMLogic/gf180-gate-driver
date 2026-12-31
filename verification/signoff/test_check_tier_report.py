@@ -440,6 +440,19 @@ class PexTestbenchInputs(unittest.TestCase):
         self.assertIn("sim/body.spice", failures[0])
         self.assertIn("netlist_sha256", failures[0])
 
+    def test_unusable_paths_are_refused_with_item_bench_and_field(self):
+        for path, problem in [
+            (str(self.r.root / "sim/body.spice"), "no usable relative path"),
+            ("../outside.spice", "resolves outside the repository"),
+        ]:
+            with self.subTest(path=path):
+                self.report["testbenches"][1]["netlist"]["path"] = path
+                self.r.write("sig/selected.json", json.dumps(self.report))
+                failures = self.r.anchor(self.manifest)
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn("item 7: PEX testbenches[1]: netlist", failures[0])
+                self.assertIn(problem, failures[0])
+
     def test_unusable_testbench_records_fail_with_the_item_label(self):
         for benches in ([], [None], [{"request": {"scope": "repo", "path": ""}}]):
             with self.subTest(benches=benches):
