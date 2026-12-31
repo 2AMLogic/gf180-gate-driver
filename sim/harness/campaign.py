@@ -131,10 +131,11 @@ class PointOutcome:
 
     def worst(self, name: str):
         """The sample with the highest `name`, as `(MismatchSample, result)`."""
-        candidates = [(mc, r) for mc, r in self.ok if name in r.measurements]
-        if not candidates:
-            return None
-        return max(candidates, key=lambda pair: pair[1].measurements[name])
+        return max(
+            ((mc, r) for mc, r in self.ok if name in r.measurements),
+            key=lambda pair: pair[1].measurements[name],
+            default=None,
+        )
 
     def log_draws(self, worst):
         """The sample pairs whose raw logs are kept: seed-A control, then `worst`.
