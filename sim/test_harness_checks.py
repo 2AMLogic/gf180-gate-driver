@@ -40,7 +40,6 @@ were recorded PASS under the old single-bound behavior and must now fail.
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -441,39 +440,36 @@ class ManifestValidationTests(unittest.TestCase):
 class NamedRailToleranceTests(unittest.TestCase):
     """A named rail's implicit tolerance is the harness's shared default."""
 
+    # The shared default is set before harness.testbench is first imported,
+    # so the probe sees whatever that module binds at import time.
     PROBE = (
         "import json, sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from harness import corners\n"
+        "corners.DEFAULT_SUPPLY_TOLERANCE = float(sys.argv[2])\n"
         "from harness import testbench\n"
-        "rails = testbench._parse_rails(json.loads(sys.argv[1]))\n"
-        "print(json.dumps([r.tolerance for r in rails]))\n"
+        "rails = testbench.load(sys.argv[3]).rails\n"
+        "print(json.dumps({r.name: r.tolerance for r in rails}))\n"
     )
 
     def tolerances(self, default):
-        """Parse in a fresh interpreter over a harness copy using ``default``."""
+        """Load a manifest in a fresh interpreter using ``default``."""
         manifest = {
+            "name": "unit-test",
+            "netlist": "tb.spice",
             "rails": {
                 "omitted": {"nominal_v": 5.0},
                 "zero": {"nominal_v": 5.0, "tolerance": 0},
                 "override": {"nominal_v": 5.0, "tolerance": 0.2},
-            }
+            },
+            "measure": {"ipeak_sink_a": "-minimum(i(vimeas))"},
         }
         with tempfile.TemporaryDirectory() as tmp:
-            harness = Path(tmp) / "harness"
-            shutil.copytree(
-                REPO_ROOT / "sim" / "harness",
-                harness,
-                ignore=shutil.ignore_patterns("__pycache__"),
-            )
-            corners = harness / "corners.py"
-            source = corners.read_text()
-            committed = "DEFAULT_SUPPLY_TOLERANCE: float = 0.10"
-            self.assertEqual(source.count(committed), 1)
-            corners.write_text(
-                source.replace(committed, f"DEFAULT_SUPPLY_TOLERANCE: float = {default}")
-            )
+            directory = Path(tmp)
+            (directory / "tb.spice").write_text("* fragment\nR1 a 0 1k\n")
+            (directory / "tb.json").write_text(json.dumps(manifest))
             proc = subprocess.run(
-                [sys.executable, "-B", "-c", self.PROBE, json.dumps(manifest)],
-                cwd=tmp,
+                [sys.executable, "-c", self.PROBE, str(SIM_DIR), str(default), tmp],
                 check=True,
                 stdout=subprocess.PIPE,
                 text=True,
@@ -483,7 +479,10 @@ class NamedRailToleranceTests(unittest.TestCase):
     def test_omitted_tolerance_follows_the_shared_default(self):
         for default in (0.10, 0.05):
             with self.subTest(default=default):
-                self.assertEqual(self.tolerances(default), [default, 0.0, 0.2])
+                self.assertEqual(
+                    self.tolerances(default),
+                    {"omitted": default, "zero": 0.0, "override": 0.2},
+                )
 
 
 class RecordRenderingTests(unittest.TestCase):
