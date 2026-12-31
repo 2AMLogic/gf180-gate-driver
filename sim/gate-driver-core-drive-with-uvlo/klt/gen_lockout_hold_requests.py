@@ -33,12 +33,7 @@ sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.klt_drive import paired_supply_v  # noqa: E402
 from harness.klt_lockout_hold import hold_body, lockout_hold_request  # noqa: E402
 from harness.klt_request import process_entries, write_request  # noqa: E402
-from harness.schematic_deck import (  # noqa: E402
-    DUT_INCLUDE,
-    SWITCH_INCLUDE,
-    relative_include,
-    source_includes,
-)
+from harness.schematic_deck import relocated_source_lines  # noqa: E402
 
 BODY = "body-lockout-hold.spice"
 UNIT_TIMEOUT_S = 900
@@ -66,11 +61,7 @@ def request(process, temperature, rail_pairs):
 
 
 def generate(out):
-    drive_lines = (HERE / "body.spice").read_text().split("\n")
-    switch_at, dut_at = source_includes(drive_lines)
-    drive_lines[switch_at] = relative_include(HERE / SWITCH_INCLUDE, out)
-    drive_lines[dut_at] = relative_include(HERE / DUT_INCLUDE, out)
-    body = hold_body(drive_lines)
+    body = hold_body(relocated_source_lines(HERE / "body.spice", out))
     out.mkdir(parents=True, exist_ok=True)
     (out / BODY).write_text(body)
     for stem, *corner in CASES:

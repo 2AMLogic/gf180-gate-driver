@@ -28,7 +28,13 @@ WINDOW = re.compile(r"\.meas tran (\w+)_([hl])\d_\w AVG \S+ FROM=(\d+)n TO=(\d+)
 sys.path.insert(0, str(SIM))
 from gen_requests_testlib import _load_by_path, run_output_generator  # noqa: E402
 from harness import klt_lockout_hold as bench  # noqa: E402
-from harness.schematic_deck import cards, include_target  # noqa: E402
+from harness.schematic_deck import (  # noqa: E402
+    DUT_INCLUDE,
+    SWITCH_INCLUDE,
+    cards,
+    include_target,
+    relocated_source_lines,
+)
 
 
 def derived_exprs(request: dict) -> list[str]:
@@ -184,6 +190,20 @@ class LockoutHoldRequests(unittest.TestCase):
             self.assertEqual(
                 (other / name).read_bytes(), (self.out / name).read_bytes(), name
             )
+
+    def test_relocated_includes_follow_the_source_deck(self) -> None:
+        root = pathlib.Path(self._tmp.name) / "moved"
+        deck = root / "a" / "b" / "c" / "deck.spice"
+        deck.parent.mkdir(parents=True)
+        deck.write_text(f'.include "{SWITCH_INCLUDE}"\n.include "{DUT_INCLUDE}"\n')
+        self.assertEqual(
+            relocated_source_lines(deck, root / "out"),
+            [
+                '.include "../a/b/c/design.ngspice"',
+                '.include "../design/netlist/gate_driver_core.spice"',
+                "",
+            ],
+        )
 
     def test_a_moved_stimulus_card_refuses_before_anything_is_written(self) -> None:
         sim = pathlib.Path(self._tmp.name) / "edited" / "sim"
