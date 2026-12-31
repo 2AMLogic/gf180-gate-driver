@@ -342,8 +342,7 @@ def bleed_body(out, card):
 
 def bodies(out, files, default_ramp):
     """Render every body for ``out`` into ``files``; return {arm: {bench: name}}."""
-    source = (CORE_KLT / "body.spice").read_text()
-    drive_lines = source.split("\n")
+    drive_lines = (CORE_KLT / "body.spice").read_text().split("\n")
     switch_at, dut_at = source_includes(drive_lines)
     drive_lines[switch_at] = relative_include(SWITCH_DECK, out)
     benches = transient_benches(default_ramp)
@@ -355,7 +354,7 @@ def bodies(out, files, default_ramp):
         names[arm]["drive"] = f"body-drive-{arm}.spice"
         files[names[arm]["drive"]] = "\n".join((NOTE, *drive_lines))
         names[arm]["hold"] = f"body-hold-{arm}.spice"
-        files[names[arm]["hold"]] = hold_body(out, source, switch=SWITCH_DECK, dut=dut)
+        files[names[arm]["hold"]] = hold_body(drive_lines)
         for bench, (description, pwl) in benches.items():
             name = f"body-{bench}-{arm}.spice"
             names[arm][bench] = name
