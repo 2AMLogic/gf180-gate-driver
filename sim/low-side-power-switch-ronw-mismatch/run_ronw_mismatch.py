@@ -200,16 +200,19 @@ def flatten(extracted: dict) -> dict[str, float]:
     return out
 
 
-def reference_flat(corner_id: str) -> dict[str, float]:
-    """The committed corner-matrix record's own numbers at `corner_id`,
-    re-parsed from its raw log at run time (not hardcoded)."""
+def reference_primary(corner_id: str) -> float | None:
+    """The committed corner-matrix record's primary Ron.W at `corner_id`,
+    re-parsed from its raw log at run time (not hardcoded). `None` when there
+    is no reference log for the point or the log carries no such measurement.
+    """
     log_path = script_helpers.reference_log_path(SOURCE_EXPERIMENT, REFERENCE_RECORD, corner_id)
     if log_path is None:
-        return {}
-    # Deliberately NOT wrapped in `except Exception: return {}` -- a corrupt or
+        return None
+    # Deliberately NOT wrapped in `except Exception: return None` -- a corrupt or
     # unparseable reference log must fail loudly, not masquerade as "this point
     # has no reference" and be silently dropped from the cross-check (#442).
-    return flatten(base.extract(log_path.read_text(encoding="utf-8")))
+    extracted = base.extract(log_path.read_text(encoding="utf-8"))
+    return extracted["ron_w_ohmmm"][PRIMARY_DEV][PRIMARY_VGS]
 
 
 # --------------------------------------------------------------------------
@@ -397,7 +400,7 @@ def build_record_body(
         lambda o: (
             None,
             o.control_value(primary_name),
-            reference_flat(o.corner_id).get(primary_name),
+            reference_primary(o.corner_id),
         ),
         value_fmt=lambda value: fixed(value, 6),
         delta_fmt="+.3f",
