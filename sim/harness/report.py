@@ -623,16 +623,13 @@ def render_record(record: dict, experiment: str) -> str:
             "not citable as a clean-tree result"
         )
 
-    if "tran_reltol" in env:
-        # The source is carried explicitly by environment() above, never
-        # re-derived by comparing the value against DEFAULT_TRAN_RELTOL: a
-        # manifest that deliberately pins the same string as the current
-        # default is still an override, and a value comparison would label
-        # it "harness default".
-        source = env["tran_reltol_source"]
-        reltol_line = f"- Transient tolerance: reltol={env['tran_reltol']} ({source})"
-    else:
-        reltol_line = "- Transient tolerance: n/a (device-level testbench, no tb.json)"
+    # The source is carried explicitly by environment() above, never
+    # re-derived by comparing the value against DEFAULT_TRAN_RELTOL: a
+    # manifest that deliberately pins the same string as the current
+    # default is still an override, and a value comparison would label
+    # it "harness default".
+    source = env["tran_reltol_source"]
+    reltol_line = f"- Transient tolerance: reltol={env['tran_reltol']} ({source})"
 
     lines = [
         f"# Record {record_id}",
