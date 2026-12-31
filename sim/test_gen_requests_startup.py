@@ -225,6 +225,18 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                     "a refused generator must write nothing",
                 )
 
+    def test_a_bad_trip_card_is_reported_before_a_missing_response_header(self) -> None:
+        tmp = _stage_generator(self, self.GENERATOR)
+        directory = tmp / self.DIRECTORY
+        _replace_once(self, directory / self.SOURCE, self.IDEAL_DUT, "")
+        (directory / self.RESPONSE_SOURCE).write_text("")
+        before = _written_files(directory)
+
+        proc = _run_generator(tmp, self.GENERATOR)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn(f"expected one active {self.IDEAL_DUT} in {self.SOURCE}", proc.stderr)
+        self.assertEqual(_written_files(directory), before)
+
     def test_a_trip_edge_edit_without_the_source_card_writes_nothing(self) -> None:
         """``TRIP_EDGE_S`` moved to 25 us while the source deck still drives
         the 20 us triangle is refused, naming the 25/50 us card expected."""
