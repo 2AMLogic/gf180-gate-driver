@@ -252,16 +252,10 @@ def tran(step, to_s):
     return {"kind": "tran", "args": f"{step} {to_s}"}
 
 
-def _ramp_or_hold(netlist, step, from_s, to_s, meas, extra=()):
-    """One power-on ramp or stuck-rail hold (issue #972): the transient
-    runs to ``to_s`` and the settled window ``meas`` builds ends at the same
-    ``to_s``, so the two endpoints that must agree -- the plan grades the
-    settled state after the ramp or during the hold -- are one value, not
-    one per builder. ``extra`` rows follow the settled ones."""
-    return base(
-        netlist, tran(step, to_s),
-        meas(from_s, to_s) + list(extra),
-    )
+def _ramp_or_hold(netlist, step, from_s, to_s, meas):
+    """End the transient and its settled measurement window at the same
+    ``to_s`` for each power-on ramp or stuck-rail hold (issue #972)."""
+    return base(netlist, tran(step, to_s), meas(from_s, to_s))
 
 
 # The timing of the three stuck-rail holds (issue #1002): one step, one
@@ -923,6 +917,9 @@ def startup_cases():
     The base and derived grids reuse this list. Each request's netlist
     supplies both the body filename and the corresponding request filename.
     """
+    def ramp_1ns(from_s, to_s):
+        return _settled(from_s, to_s) + [_t_alive()]
+
     # Each zero-origin ramp's edge duration: its PWL point and every header
     # reference to that stimulus render from it (issue #1939). One per ramp,
     # so each rate can be edited alone.
@@ -1002,8 +999,7 @@ def startup_cases():
             ),
             _ramp_or_hold(
                 "body-startup-ramp-1ns.spice", "0.1n", "30u", f"{RAMP_1NS_STOP_US}u",
-                _settled,
-                [_t_alive()],
+                ramp_1ns,
             ),
         ),
         # Stuck rails: the dynamic form of 0024's settled table.
