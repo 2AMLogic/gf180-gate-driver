@@ -1571,8 +1571,10 @@ def main():
     reqs.update(requests)
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.
-    for deck in (BANDGAP_RESPONSE_DECK.name, PDK_R_RESPONSE_DECK):
-        reqs[_startup_request_name(deck)] = candidate_response(deck, step_start)
+    ideal_response = candidate_response(BANDGAP_RESPONSE_DECK.name, step_start)
+    pdk_response = {**ideal_response, "netlist": PDK_R_RESPONSE_DECK}
+    for request in (ideal_response, pdk_response):
+        reqs[_startup_request_name(request["netlist"])] = request
     for name, text in decks.items():
         (HERE / name).write_text(text)
     for name, req in reqs.items():
