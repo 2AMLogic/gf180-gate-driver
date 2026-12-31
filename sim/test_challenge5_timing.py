@@ -13,7 +13,6 @@ no "within target" count, that a lockout is told apart from a drive failure,
 and that the committed record still carries the script's output for the
 committed reports. Stdlib only; needs no PDK, ngspice or klt.
 """
-import importlib.util
 import math
 import pathlib
 import sys
@@ -26,12 +25,10 @@ ENVELOPES = FACET / "klt" / "envelopes"
 RECORDS = FACET / "records"
 
 sys.path.insert(0, str(SIM))
-from gen_requests_testlib import _tracked_paths  # noqa: E402
+from gen_requests_testlib import _load_by_path, _tracked_paths  # noqa: E402
 from harness.evidence_lint import parse_corner_id  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("challenge5_timing", SCRIPT)
-timing = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(timing)
+timing = _load_by_path(SCRIPT, "challenge5_timing")
 
 TARGET_S = 50e-9
 SWITCHING_NS = (5.0, 4.5, 12.0, 9.0)  # trise, tfall, tpdlh, tpdhl

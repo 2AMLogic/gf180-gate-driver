@@ -6,10 +6,10 @@ synthetic extracted DUT whose digest is pinned in the scratch report.
 
 import builtins
 import hashlib
-import importlib.util
 import io
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,11 +19,10 @@ SIM = Path(__file__).resolve().parent
 ROOT = SIM.parent
 PEX = SIM / "gate-driver-core-drive-with-uvlo/klt/pex"
 
-spec = importlib.util.spec_from_file_location(
-    "gen_lockout_replay", PEX / "gen_lockout_replay.py"
-)
-gen = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gen)
+sys.path.insert(0, str(SIM))
+from gen_requests_testlib import _load_by_path  # noqa: E402
+
+gen = _load_by_path(PEX / "gen_lockout_replay.py", "gen_lockout_replay")
 
 
 class GenLockoutReplayTest(unittest.TestCase):

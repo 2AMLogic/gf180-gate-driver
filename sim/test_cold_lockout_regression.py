@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import importlib.util
 import io
 import json
 import pathlib
@@ -18,6 +17,9 @@ from itertools import combinations
 from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(SIM))
+from gen_requests_testlib import _load_by_path  # noqa: E402
+
 REPO = SIM.parent
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
 UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
@@ -44,12 +46,7 @@ REPLAY_UVLO_TRIP = (
 
 
 def _load_module():
-    spec = importlib.util.spec_from_file_location(
-        "cold_lockout_regression_for_test", SCRIPT
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _load_by_path(SCRIPT, "cold_lockout_regression_for_test")
 
 
 def _report_argv(

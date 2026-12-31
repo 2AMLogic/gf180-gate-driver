@@ -9,13 +9,16 @@ the sweep against the committed device budget. The tests run without a PDK.
 
 from __future__ import annotations
 
-import importlib.util
 import math
 import pathlib
+import sys
 import tempfile
 import unittest
 
 SIM = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(SIM))
+from gen_requests_testlib import _load_by_path  # noqa: E402
+
 STUDY_KLT = SIM / "uvlo-reference-study" / "klt"
 SCRIPT = STUDY_KLT / "mirror_budget.py"
 ENVELOPES = STUDY_KLT.parent / "envelopes"
@@ -25,10 +28,7 @@ TRIPS = ("F", "R")
 
 def _load():
     """A fresh ``mirror_budget.py``, never a cached module."""
-    spec = importlib.util.spec_from_file_location("mirror_budget", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _load_by_path(SCRIPT, "mirror_budget")
 
 
 class PredictionReadsTheCommittedBudget(unittest.TestCase):
