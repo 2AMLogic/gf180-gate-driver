@@ -165,11 +165,6 @@ jobs:
     def test_baseline_envelope_is_met(self):
         self.assertEqual(self.item10(), ("met", None))
 
-    def test_comment_only_ci_edit_stays_met_with_no_chain_edit(self):
-        path = self.root / ".github/workflows/ci.yml"
-        path.write_bytes(self.SCRATCH_CI.encode() + b"\n# a pure comment\n")
-        self.assertEqual(self.item10(), ("met", None))
-
     def test_comment_inside_the_signoff_job_stays_met(self):
         # The claim is scoped to jobs.signoff, so the comment has to be inside it:
         # between a step's keys it is a YAML comment the canonical parse never sees.
@@ -193,22 +188,25 @@ jobs:
         (self.root / ".github/workflows/ci.yml").write_text(text)
         self.assertEqual(self.item10(), ("unmet", "stale_evidence"))
 
-    def test_key_reorder_stays_met(self):
+    def test_key_reorder_inside_the_signoff_job_stays_met(self):
+        # Swap one step's mapping keys; the step stays put and its command is unchanged.
         text = self.SCRATCH_CI.replace(
-            "  push:\n  pull_request:\n", "  pull_request:\n  push:\n"
+            "      - name: Grade\n        run: python3 verification/signoff/check_tier_report.py\n",
+            "      - run: python3 verification/signoff/check_tier_report.py\n        name: Grade\n",
         )
         self.assertNotEqual(text, self.SCRATCH_CI)
         (self.root / ".github/workflows/ci.yml").write_text(text)
         self.assertEqual(self.item10(), ("met", None))
 
-    def test_step_added_to_an_unrelated_job_stays_met(self):
+    def test_edits_outside_the_signoff_job_stay_met_with_no_chain_edit(self):
+        # One render covers both: a step added to an unrelated job and a trailing comment.
         text = self.SCRATCH_CI.replace(
             "      - name: Unit tests\n        run: echo unit-tests",
             "      - name: Unit tests\n        run: echo unit-tests\n"
             "      - name: One more suite\n        run: echo more",
         )
         self.assertNotEqual(text, self.SCRATCH_CI)
-        (self.root / ".github/workflows/ci.yml").write_text(text)
+        (self.root / ".github/workflows/ci.yml").write_text(text + "\n# a pure comment\n")
         self.assertEqual(self.item10(), ("met", None))
 
     def test_gate_change_inside_signoff_job_is_stale_evidence(self):
