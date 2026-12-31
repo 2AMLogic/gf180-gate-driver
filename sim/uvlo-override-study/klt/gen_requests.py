@@ -197,6 +197,7 @@ def gated_dut():
     if f"W={PARALLEL_P_W} " not in pull_up:
         raise ValueError(f"XMP1 is not W={PARALLEL_P_W}: the pull-up sizing moved")
     second_p = _swap(pull_up, "XMP1 n1 IN_DRV ", "XMP1B n1 UVLO_OK ", "the XMP1 gate")
+    lines[pull_up_at : pull_up_at + 2] = [pull_up, lines[pull_up_at + 1], second_p, lines[pull_up_at + 1]]
 
     series_at = card("XMN1 n1 IN_DRV GND_DRV GND_DRV nfet_06v0 ")
     first_n = _swap(
@@ -207,7 +208,6 @@ def gated_dut():
     )
     second_n = _swap(first_n, "XMN1 n1 IN_DRV n1s GND_DRV ", "XMN1B n1s UVLO_OK GND_DRV GND_DRV ", "the series nfet")
     lines[series_at : series_at + 2] = [first_n, lines[series_at + 1], second_n, lines[series_at + 1]]
-    lines[pull_up_at : pull_up_at + 2] = [pull_up, lines[pull_up_at + 1], second_p, lines[pull_up_at + 1]]
 
     hold_off_at = card("XMPD OUT lockout GND_DRV GND_DRV nfet_06v0 ")
     lines[hold_off_at + 1] = _swap(lines[hold_off_at + 1], " m=800", f" m={HOLD_OFF_M}", "the MPD multiplier")

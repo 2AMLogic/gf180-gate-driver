@@ -219,6 +219,34 @@ class OverrideStudyGenerator(unittest.TestCase):
         bleed = "body-mpd-bleed.spice"
         self.assertEqual((out / bleed).read_bytes(), (self.out / bleed).read_bytes())
 
+    def test_swapped_pull_up_and_series_cards_are_each_edited_in_place(self) -> None:
+        swapped = self.root / "swapped"
+        mirror(swapped)
+        dut = swapped / DUT
+        lines = dut.read_text().split("\n")
+        at = next(i for i, line in enumerate(lines) if line.startswith("XMP1 n1 "))
+        self.assertTrue(lines[at + 2].startswith("XMN1 n1 "), "the two cards are adjacent")
+        lines[at : at + 4] = lines[at + 2 : at + 4] + lines[at : at + 2]
+        dut.write_text("\n".join(lines))
+        out = swapped / "out"
+        run = run_output_generator(swapped / "sim", SCRIPT, out)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("does not match", run.stderr)
+        self.assertFalse(out.exists())
+
+        study = _load_by_path(swapped / "sim" / SCRIPT, "uvlo_override_for_test")
+        study.generate(out.resolve(), refresh_dut=True)
+        variant = (swapped / "sim" / STUDY / "dut-gated.spice").read_text()
+        reviewed = (self.root / "sim" / STUDY / "dut-gated.spice").read_text()
+        # Same cards, each with its continuation, whatever their order.
+        for head in ("XMP1 ", "XMP1B ", "XMN1 ", "XMN1B "):
+            with self.subTest(card=head.strip()):
+                found = [card for card in cards(variant) if card.startswith(head)]
+                self.assertEqual(found, [card for card in cards(reviewed) if card.startswith(head)])
+                self.assertEqual(len(found), 1)
+        bleed = "body-mpd-bleed.spice"
+        self.assertEqual((out / bleed).read_bytes(), (self.out / bleed).read_bytes())
+
     def test_the_hold_bench_runs_on_both_arms_over_the_fifteen_corners(self) -> None:
         grid = {(process, temperature) for process in ("tt", "ff", "ss", "fs", "sf") for temperature in (-40.0, 27.0, 125.0)}
         for arm in ARMS:
