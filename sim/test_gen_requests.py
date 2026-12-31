@@ -78,6 +78,7 @@ from gen_requests_testlib import (  # noqa: E402
     SCHEMATIC_BENCH_INPUTS,
     SCRIPT_INPUTS,
     SCRIPTS,
+    SOURCE_DECKS,
     _generated_bodies,
     _mirror_attribution,
     _mirror_generators,
@@ -85,6 +86,7 @@ from gen_requests_testlib import (  # noqa: E402
     _stage_generator,
     _tracked_campaigns,
     _tracked_requests,
+    _written_bodies,
     _written_campaigns,
     _written_files,
     _written_requests,
@@ -218,10 +220,13 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     the ones the index tracks in its directory, wherever in the sandbox
     they land, each byte for byte from a sandbox that held none of them
     before the run. The circuit bodies a generator renders are pinned like
-    the requests: ``GENERATED_BODIES`` names them, and the study's are the
-    ``body-*.spice`` files the index tracks beside its generator less its
-    two source decks (issue #1336; ``_generated_bodies``), so a deck
-    retired from the generator and left committed fails as not written.
+    the requests: ``GENERATED_BODIES`` names them, and those of each
+    generator in ``SOURCE_DECKS`` are the ``body-*.spice`` files the index
+    tracks beside it less its source decks (issues #1336 and #1993;
+    ``_generated_bodies``), so a deck
+    retired from the generator and left committed fails as not written,
+    and one removed from Git but still rendered fails as not committed
+    (``_written_bodies``).
     The PEX generator's sandbox holds no item-5 CLI: the schematic request
     builder and PEX probe filter it needs are ``harness/klt_drive.py``'s.
 
@@ -231,6 +236,21 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
 
     #: The study's generator, whose bodies are the index's (issue #1336).
     STARTUP = "uvlo-reference-study/klt/gen_startup_requests.py"
+
+    def assert_writes_exactly_the_tracked_bodies(
+        self, tmp: pathlib.Path, script_rel: str
+    ) -> None:
+        written = set(_written_bodies(tmp, script_rel))
+        expected = set(_generated_bodies(script_rel))
+        self.assertEqual(
+            written,
+            expected,
+            f"{script_rel} does not write exactly the body-*.spice files "
+            f"tracked beside it: {sorted(written - expected)} written but not "
+            f"committed; {sorted(expected - written)} committed but no longer "
+            "written. A committed request may name an uncommitted one as its "
+            "netlist.",
+        )
 
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
@@ -308,6 +328,8 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         "evidence measured against the old request must be re-run "
                         "and re-cited.",
                     )
+                if script_rel in SOURCE_DECKS:
+                    self.assert_writes_exactly_the_tracked_bodies(tmp, script_rel)
                 for rel in _generated_bodies(script_rel):
                     produced = tmp / rel
                     committed = SIM / rel
@@ -368,6 +390,25 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             ),
             sorted(bodies),
         )
+
+    def test_a_rendered_body_removed_from_git_is_one_too_many(self) -> None:
+        """A deck the generator still renders but the index no longer
+        tracks drops out of ``_generated_bodies``, so the byte comparison
+        alone would skip it (issue #1993). The index is patched to omit one
+        of the pull-down study's decks, which its committed request still
+        names; the filename comparison must fail and name it."""
+        script = "input-pulldown-study/klt/gen_requests.py"
+        removed = "input-pulldown-study/klt/body-driven-candidate.spice"
+        tracked = gen_requests_testlib._tracked_paths
+        tmp = _run_in_sandbox(self, script)
+        self.assert_writes_exactly_the_tracked_bodies(tmp, script)
+        with mock.patch.object(
+            gen_requests_testlib,
+            "_tracked_paths",
+            lambda pathspec: [rel for rel in tracked(pathspec) if rel != removed],
+        ):
+            with self.assertRaisesRegex(AssertionError, "body-driven-candidate"):
+                self.assert_writes_exactly_the_tracked_bodies(tmp, script)
 
     def test_pex_requests_carry_the_unsharded_matrix(self) -> None:
         pex = CORE_KLT / "pex"
