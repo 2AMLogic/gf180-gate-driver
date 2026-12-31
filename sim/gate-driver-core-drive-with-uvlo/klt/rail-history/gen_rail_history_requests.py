@@ -37,6 +37,7 @@ settle takes, which is why the lockout is also read before IN moves.
 import argparse
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -87,16 +88,26 @@ APPROACHES = (
     ("from-stretch", "the 6.0 V stretch rail", "6.0+(v(VDD_SET)-6.0)*v(ramp)"),
 )
 
-# (stem, process, temperature, logic rail, drive rail). The two points the
-# standalone trip table puts between a corner's trips, and at each of their
-# process and temperature one point both approaches should leave released.
-BETWEEN_TRIPS = ("ss-27c-low", "ss-m40c-mid")
+
+@dataclass(frozen=True)
+class Point:
+    name: str
+    process: str
+    temperature_c: float
+    logic_v: float
+    drive_v: float
+    between_trips: bool
+
+
+# Each point between the standalone falling and rising trips is paired with
+# a point at the same process and temperature that both approaches release.
 POINTS = (
-    ("ss-27c-low", "ss", 27.0, 2.97, 4.50),  # 4.352 / 4.726 V
-    ("ss-27c-mid", "ss", 27.0, 3.30, 5.00),
-    ("ss-m40c-mid", "ss", -40.0, 3.30, 5.00),  # 4.737 / 5.115 V
-    ("ss-m40c-high", "ss", -40.0, 3.63, 5.50),
+    Point("ss-27c-low", "ss", 27.0, 2.97, 4.50, between_trips=True),  # 4.352 / 4.726 V
+    Point("ss-27c-mid", "ss", 27.0, 3.30, 5.00, between_trips=False),
+    Point("ss-m40c-mid", "ss", -40.0, 3.30, 5.00, between_trips=True),  # 4.737 / 5.115 V
+    Point("ss-m40c-high", "ss", -40.0, 3.63, 5.50, between_trips=False),
 )
+SLOW_POINTS = tuple(point for point in POINTS if point.between_trips)
 
 SCHEMATIC_LOCKOUT = "v(x3.lockout)"
 EXTRACTED_LOCKOUT = "v(xdut.x3_lockout)"
@@ -237,22 +248,21 @@ def generate(out, extracted):
 
     def write_extracted(stem, points):
         """One extracted-DUT request per point over the ``stem`` body."""
-        for name, process, temperature, logic, drive in points:
+        for point in points:
             req = over(
                 f"extracted/body-{stem}.spice",
                 EXTRACTED_LOCKOUT,
-                (process,),
-                [temperature],
-                klt_drive.paired_supply_v([(logic, drive)]),
+                (point.process,),
+                [point.temperature_c],
+                klt_drive.paired_supply_v([(point.logic_v, point.drive_v)]),
             )
             req["netlist_source"] = "extracted"
-            write_request(out / f"request-extracted-{stem}-{name}.json", req)
+            write_request(out / f"request-extracted-{stem}-{point.name}.json", req)
 
-    rate_points = [point for point in POINTS if point[0] in BETWEEN_TRIPS]
     # Cross the selected axes for the schematic controls, keeping each rail pair tied.
-    rate_processes = sorted({process for _, process, _, _, _ in rate_points})
-    rate_temps = sorted({temp for _, _, temp, _, _ in rate_points})
-    rate_rails = sorted({(logic, drive) for _, _, _, logic, drive in rate_points})
+    rate_processes = sorted({point.process for point in SLOW_POINTS})
+    rate_temps = sorted({point.temperature_c for point in SLOW_POINTS})
+    rate_rails = sorted({(point.logic_v, point.drive_v) for point in SLOW_POINTS})
     rate_supply = klt_drive.paired_supply_v(rate_rails)
     nominal = klt_drive.nominal_supply_v()
     for stem, _, _ in APPROACHES:
@@ -278,7 +288,7 @@ def generate(out, extracted):
             ),
         )
         write_extracted(stem, POINTS)
-    write_extracted("slow-from-zero", rate_points)
+    write_extracted("slow-from-zero", SLOW_POINTS)
 
 
 if __name__ == "__main__":
