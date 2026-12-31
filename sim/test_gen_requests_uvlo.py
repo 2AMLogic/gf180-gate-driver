@@ -385,7 +385,7 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
                 "hold_5v": by_name(startup.hold_5v("0", "1n")),
                 "brownout": by_name(startup.brownout("1n")),
                 "deadinit": by_name(startup.deadinit(True, "1n")),
-                "response_state": by_name(startup.response_state()),
+                "response_state": by_name(startup.response_state("500n")),
             }
 
         committed = snapshot(self.gen, self.startup)

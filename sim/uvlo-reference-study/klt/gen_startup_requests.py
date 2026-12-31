@@ -523,18 +523,46 @@ def campaign(req):
 SLOW_TRIP_EDGE_S = 200e-6
 
 
-# The response step's own timing (issue #1202). The rail leaves 6 V at 500 ns
-# -- the source card of ../../uvlo-trip-verification/klt/body-response.spice,
-# which both candidate bodies copy -- so the released state is read up to
-# there; the locked-out state is read over the last 100 ns of the run, which
-# ends at the shared response stop.
-RESPONSE_STEP_START = "500n"
+# The response run's own windows (issue #1202). The released state is read up
+# to where the rail leaves its 6 V plateau, taken from the source deck's own
+# supply card (response_step_start()); the locked-out state is read over the
+# last 100 ns of the run, which ends at the shared response stop.
 RESPONSE_END_WINDOW_S = 100e-9
 
 
-def response_state():
+def response_step_start(deck_text):
+    """The time token at which the rail starts falling in ``deck_text``, the
+    study's response source deck: the second point of its one active
+    ``vsup VDD_DRV 0 pwl`` card, whose shape is plateau, step, hold --
+    ``pwl(0 high onset high end_of_step low stop low)``. A deck with no such
+    card, several, or another shape is refused."""
+    name = BANDGAP_RESPONSE_DECK.name
+    cards = re.findall(
+        r"^[ \t]*vsup[ \t]+VDD_DRV[ \t]+0[ \t]+pwl\b(.*)$",
+        deck_text,
+        flags=re.MULTILINE | re.IGNORECASE,
+    )
+    if len(cards) != 1:
+        raise ValueError(
+            f"{name}: expected one active vsup VDD_DRV 0 pwl card, found {len(cards)}"
+        )
+    points = re.fullmatch(
+        r"[ \t]*\([ \t]*0[ \t]+(\S+)[ \t]+(\S+)[ \t]+\1[ \t]+\S+"
+        r"[ \t]+(\S+)[ \t]+\S+[ \t]+\3[ \t]*\)[ \t]*(?:(?:;|//|\$).*)?",
+        cards[0],
+    )
+    if points is None or float(points[3]) >= float(points[1]):
+        raise ValueError(
+            f"{name}: the vsup VDD_DRV 0 pwl card is not a plateau, falling step "
+            f"and hold: {cards[0].strip()}"
+        )
+    return points[2]
+
+
+def response_state(step_start):
     """The two states the response stimulus assumes, read off the same run
-    as the graded delay: released at 6 V before the step, locked out at
+    as the graded delay: released at 6 V before the step (up to
+    ``step_start``, the source deck's own onset), locked out at
     1.8 V at its end. A corner that started locked out, or released again
     after ``OUT`` first went low, would otherwise report a delay that means
     nothing. Released is graded on ``lockout`` at the harness's fixed level,
@@ -544,7 +572,7 @@ def response_state():
     ``lockout`` there is reported, not graded."""
     stop_s = f"{RESPONSE_STOP_S * 1e9:g}n"
     end_s = f"{(RESPONSE_STOP_S - RESPONSE_END_WINDOW_S) * 1e9:g}n"
-    start_window = f"FROM=0 TO={RESPONSE_STEP_START}"
+    start_window = f"FROM=0 TO={step_start}"
     end_window = f"FROM={end_s} TO={stop_s}"
     return [
         measurement(
@@ -570,12 +598,12 @@ def response_state():
     ]
 
 
-def candidate_response(netlist):
+def candidate_response(netlist, step_start):
     """The sign-off response request over a ``Vbe``/``dVbe`` candidate's body
     (issue #1202): ``harness/klt_uvlo.py``'s ``response()`` -- its stimulus,
     analysis, grid and graded row unchanged -- with the study's own rows
     appended after the graded one: the two assumed states and the divider-tap
-    time."""
+    time. ``step_start`` is the stimulus's onset, response_step_start()."""
     req = response(netlist)
     # Reported, not graded: how long after the response trigger the divider
     # tap falls to the reference, i.e. when the comparator's two inputs
@@ -586,7 +614,7 @@ def candidate_response(netlist):
     tap_cross = response_delay(
         "tap_cross_s", "par('v(ndiv)-v(nvref)') VAL=0", on_unreached="null",
     )
-    req["measurements"] += response_state() + [tap_cross]
+    req["measurements"] += response_state(step_start) + [tap_cross]
     return req
 
 
@@ -1459,6 +1487,8 @@ def main():
         for path in (BANDGAP_TRIP_DECK, BANDGAP_RESPONSE_DECK)
     }
     decks = variant_decks(sources)
+    # Both candidate response decks share the source deck's supply card.
+    step_start = response_step_start(sources[BANDGAP_RESPONSE_DECK])
     # One startup request per deck (issue #1034), each case naming its deck
     # once -- in the builder call paired with the deck it renders -- and
     # written to the file _startup_request_name() makes of the request's own
@@ -1552,7 +1582,7 @@ def main():
     # The lockout response-time request over each Vbe/dVbe candidate (issue
     # #1202): the sign-off response request with the study's rows appended.
     for deck in (BANDGAP_RESPONSE_DECK.name, PDK_R_RESPONSE_DECK):
-        reqs[_startup_request_name(deck)] = candidate_response(deck)
+        reqs[_startup_request_name(deck)] = candidate_response(deck, step_start)
     for name, text in decks.items():
         (HERE / name).write_text(text)
     for name, req in reqs.items():
