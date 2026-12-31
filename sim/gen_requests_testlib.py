@@ -156,12 +156,10 @@ GENERATED_BODIES = {
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
     ),
-    # The UVLO guaranteed-off closure test (issue #1387) renders its two
-    # staircase decks -- the DUT's and the negative control's -- from one
-    # template, so the rail's 136-point PWL is never typed twice.
     "gate-driver-core-uvlo-closure-test/klt/gen_requests.py": (
         "gate-driver-core-uvlo-closure-test/klt/body-closure-staircase.spice",
         "gate-driver-core-uvlo-closure-test/klt/body-closure-staircase-control.spice",
+        "gate-driver-core-uvlo-closure-test/klt/body-closure-trip.spice",
     ),
     "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py": tuple(
         f"gate-driver-core-drive-with-uvlo/klt/rail-history/body-{name}.spice"
