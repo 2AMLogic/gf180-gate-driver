@@ -91,25 +91,35 @@ T_END = "100u"
 # RC releases, and a local single-corner step check (tt / 27 C / 3.3 / 5.0 V,
 # ideal 1 Mohm, 2 pF) moved the IN crossing by 10 ps and the OUT crossing by
 # 12 ps between 1 ns, 2 ns and 5 ns steps (README, "Method").
-TRAN_ARGS = "5n 101u"
 TRAN_STOP = "101u"
+TRAN_ARGS = f"5n {TRAN_STOP}"
 
-# The controller's own output, per sequence: (PWL of vdrv, control of s1). vdrv's
-# peak is the 3.3 V nominal rail and is rescaled to the corner's logic rail by
-# corners.supply_waveforms, so IN always charges to VDD_LOGIC. The switch is
-# closed while ctl is above the model's Vt; each edge is 1 ns.
+# The controller's own output, per sequence: (PWL of vdrv, control of s1, the
+# sequence's description in the deck header). vdrv's peak is the 3.3 V nominal
+# rail and is rescaled to the corner's logic rail by corners.supply_waveforms,
+# so IN always charges to VDD_LOGIC. The switch is closed while ctl is above the
+# model's Vt; each edge is 1 ns. Both disconnect cases share one control card.
+DISCONNECT_CONTROL = f"vctl ctl 0 pwl(0 5 {T_DISCONNECT} 5 {T_DISCONNECT_EDGE} 0)"
 SEQUENCES = {
     "hi-disc": (
         f"vdrv drv_src 0 pwl(0 3.3 {T_SOURCE_RETURN} 3.3 {T_SOURCE_RETURN_EDGE} 0)",
-        f"vctl ctl 0 pwl(0 5 {T_DISCONNECT} 5 {T_DISCONNECT_EDGE} 0)",
+        DISCONNECT_CONTROL,
+        "the retained-charge case: the controller holds IN at the\n"
+        f"* logic rail from t=0, disconnects at {T_DISCONNECT} (s1 opens) and returns its own\n"
+        f"* output to 0 V at {T_SOURCE_RETURN}.",
     ),
     "lo-disc": (
         f"vdrv drv_src 0 pwl(0 0 {T_SOURCE_RETURN} 0 {T_SOURCE_RETURN_EDGE} 3.3)",
-        f"vctl ctl 0 pwl(0 5 {T_DISCONNECT} 5 {T_DISCONNECT_EDGE} 0)",
+        DISCONNECT_CONTROL,
+        "the controller holds IN at 0 V from t=0,\n"
+        f"* disconnects at {T_DISCONNECT} and returns its own output to the logic rail at\n"
+        f"* {T_SOURCE_RETURN}: IN must stay low and OUT off throughout.",
     ),
     "driven": (
         f"vdrv drv_src 0 pwl(0 3.3 {TRAN_STOP} 3.3)",
         "vctl ctl 0 dc 5",
+        "the driven-high control: the\n"
+        "* controller holds IN at the logic rail for the whole run and s1 never opens.",
     ),
 }
 
@@ -204,26 +214,10 @@ def corners(params=None):
 def body(variant, sequence):
     """One circuit body: the shared bench around the variant's pull-down block
     and the sequence's two stimulus sources."""
-    driver, control = SEQUENCES[sequence]
-    docs = {
-        "hi-disc": (
-            "the retained-charge case: the controller holds IN at the\n"
-            f"* logic rail from t=0, disconnects at {T_DISCONNECT} (s1 opens) and returns its own\n"
-            f"* output to 0 V at {T_SOURCE_RETURN}."
-        ),
-        "lo-disc": (
-            "the controller holds IN at 0 V from t=0,\n"
-            f"* disconnects at {T_DISCONNECT} and returns its own output to the logic rail at\n"
-            f"* {T_SOURCE_RETURN}: IN must stay low and OUT off throughout."
-        ),
-        "driven": (
-            "the driven-high control: the\n"
-            "* controller holds IN at the logic rail for the whole run and s1 never opens."
-        ),
-    }
+    driver, control, doc = SEQUENCES[sequence]
     return f"""\
 * input-pulldown-study (issue #1209) -- `klt sim` circuit BODY, {variant} DUT, {sequence} sequence:
-* {docs[sequence]}
+* {doc}
 *
 * The DUT is the live fragment design/netlist/gate_driver_core.spice (its top
 * .subckt line is commented out, so x1/x2/x3 sit at this deck's top level),
