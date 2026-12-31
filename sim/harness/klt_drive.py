@@ -509,18 +509,20 @@ def item5_shard_requests(tb):
 # committed requests' row order. A row is named <node>_max_v / <node>_min_v,
 # and that suffix is the reduction its manifest expression must apply.
 _EXTREMUM_NODES = ("vout", "vin", "indrv", "n1", "n2", "n3", "n4", "n5")
-_EXTREMUM_SIDES = (("max", "maximum"), ("min", "minimum"))
-_VEC = {"maximum": "vecmax", "minimum": "vecmin"}
+_EXTREMUM_REDUCTIONS = (
+    ("max", "maximum", "vecmax"),
+    ("min", "minimum", "vecmin"),
+)
 # Match one single-line voltage reduction, allowing horizontal whitespace
 # around tokens. Preserve the node's spelling, including hierarchical dots.
 _EXTREMUM = re.compile(
-    r"[ \t]*(maximum|minimum)[ \t]*\([ \t]*v[ \t]*"
+    r"[ \t]*(\w+)[ \t]*\([ \t]*v[ \t]*"
     r"\([ \t]*(\w[\w.]*)[ \t]*\)[ \t]*\)[ \t]*",
     re.IGNORECASE,
 )
 
 
-def _extremum(tb, name, reduction):
+def _extremum(tb, name, reduction, klt_function):
     """The ``name`` voltage-extremum row, its expression the manifest's own.
 
     ``measure`` carries the expression the local harness evaluates -- it
@@ -542,7 +544,7 @@ def _extremum(tb, name, reduction):
             f"{reduction}(v(<node>)), found "
             f"{repr(expr) if expr is not None else 'nothing'}"
         )
-    return {"name": name, "unit": "V", "expr": f"{_VEC[reduction]}(v({found[2]}))"}
+    return {"name": name, "unit": "V", "expr": f"{klt_function}(v({found[2]}))"}
 
 
 def voltage_extrema(tb):
@@ -554,9 +556,9 @@ def voltage_extrema(tb):
     are graded by :func:`measurements` like every other row.
     """
     return [
-        _extremum(tb, f"{node}_{side}_v", reduction)
+        _extremum(tb, f"{node}_{suffix}_v", reduction, klt_function)
         for node in _EXTREMUM_NODES
-        for side, reduction in _EXTREMUM_SIDES
+        for suffix, reduction, klt_function in _EXTREMUM_REDUCTIONS
     ]
 
 
