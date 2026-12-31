@@ -52,16 +52,13 @@ class Repo:
         path.write_bytes(data if isinstance(data, bytes) else data.encode())
         return path
 
-    def envelope(self, rel: str, item: int | None, input_path, artifact_rel: str | None, source: str | None = None,
-                 hash_override: str | None = None) -> str:
+    def envelope(self, rel: str, item: int | None, input_path, source: str | None = None) -> str:
         env: dict = {"schema_version": 1, "kind": "generic", "status": "pass"}
         if item is not None:
             env["t1_item"] = item
         if source is not None:
             env["source"] = source
         inp: dict = {}
-        if artifact_rel is not None:
-            inp["content_hash"] = hash_override or sha((self.root / artifact_rel).read_bytes())
         if input_path is not None:
             inp["path"] = input_path
         env["provenance"] = {"input": inp}
@@ -90,30 +87,30 @@ class ArtifactBoundGeneric(unittest.TestCase):
         return self.r.manifest(**{str(item): entry})
 
     def test_repo_scoped_object_path_passes(self):
-        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds")
+        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"})
         self.assertEqual(self.r.anchor(self.cite(2, env)), [])
 
     def test_string_path_resolves_beside_envelope(self):
         self.r.write("sig/inv.md", "x")
         pin = sha(b"x")
-        env = self.r.envelope("sig/e.json", 1, "inv.md", "sig/inv.md")
+        env = self.r.envelope("sig/e.json", 1, "inv.md")
         self.assertEqual(self.r.anchor(self.cite(1, env, pin)), [])
 
     def test_string_path_is_not_repo_relative(self):
         # "layout/a.gds" beside sig/ does not exist -> missing, not silently repo-relative.
-        env = self.r.envelope("sig/e.json", 2, "layout/a.gds", "layout/a.gds")
+        env = self.r.envelope("sig/e.json", 2, "layout/a.gds")
         failures = self.r.anchor(self.cite(2, env))
         self.assertTrue(any("does not exist" in f for f in failures), failures)
 
     def test_stale_artifact_fails(self):
-        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds")
+        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"})
         manifest = self.cite(2, env)
         self.r.write("layout/a.gds", b"EDITED")
         failures = self.r.anchor(manifest)
         self.assertTrue(any("stale citation" in f for f in failures), failures)
 
     def test_restoring_artifact_passes_again(self):
-        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds")
+        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"})
         manifest = self.cite(2, env)
         self.r.write("layout/a.gds", b"EDITED")
         self.assertTrue(self.r.anchor(manifest))
@@ -121,23 +118,23 @@ class ArtifactBoundGeneric(unittest.TestCase):
         self.assertEqual(self.r.anchor(manifest), [])
 
     def test_missing_artifact_fails(self):
-        env = self.r.envelope("sig/e.json", 2, {"path": "layout/gone.gds", "scope": "repo"}, None)
+        env = self.r.envelope("sig/e.json", 2, {"path": "layout/gone.gds", "scope": "repo"})
         failures = self.r.anchor(self.cite(2, env))
         self.assertTrue(any("does not exist" in f for f in failures), failures)
 
     def test_missing_manifest_pin_fails(self):
-        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds")
+        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"})
         failures = self.r.anchor(self.cite(2, env, pin=False))
         self.assertTrue(any("pins no content_hash" in f for f in failures), failures)
 
     def test_wrong_t1_item_fails(self):
-        env = self.r.envelope("sig/e.json", 10, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds")
+        env = self.r.envelope("sig/e.json", 10, {"path": "layout/a.gds", "scope": "repo"})
         failures = self.r.anchor(self.cite(2, env))
         self.assertTrue(any("declares t1_item" in f for f in failures), failures)
 
     def test_missing_or_nonint_t1_item_fails(self):
         for item in (None, True):
-            env = self.r.envelope("sig/e.json", None, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds")
+            env = self.r.envelope("sig/e.json", None, {"path": "layout/a.gds", "scope": "repo"})
             if item is True:
                 data = json.loads((self.r.root / env).read_text())
                 data["t1_item"] = True
@@ -159,14 +156,13 @@ class ArtifactBoundGeneric(unittest.TestCase):
         for declared in bad:
             # `source` points at a perfectly valid, correctly pinned file: a
             # malformed declared binding must still fail rather than fall back.
-            env = self.r.envelope("sig/e.json", 2, declared, "layout/a.gds", source="layout/a.gds")
+            env = self.r.envelope("sig/e.json", 2, declared, source="layout/a.gds")
             failures = self.r.anchor(self.cite(2, env))
             self.assertTrue(failures, f"declared path {declared!r} was accepted")
 
     def test_source_cannot_redirect_an_explicit_binding(self):
         self.r.write("layout/other.gds", b"OTHER")
-        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds",
-                              source="layout/other.gds")
+        env = self.r.envelope("sig/e.json", 2, {"path": "layout/a.gds", "scope": "repo"}, source="layout/other.gds")
         # pin matches the declared artifact; passes and is unaffected by `source`.
         self.assertEqual(self.r.anchor(self.cite(2, env)), [])
         # a pin of the `source` file must NOT be accepted for the declared artifact.
@@ -198,7 +194,7 @@ class LegacyAndCompound(unittest.TestCase):
 
     def test_compound_item_anchors_each_half(self):
         self.r.write("layout/a.gds", b"GDS")
-        a = self.r.envelope("sig/a.json", 11, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds")
+        a = self.r.envelope("sig/a.json", 11, {"path": "layout/a.gds", "scope": "repo"})
         legacy = {"schema_version": 1, "kind": "generic", "status": "pass", "source": "design/report.md",
                   "provenance": {"input": {"content_hash": sha(b"report")}}}
         self.r.write("sig/b.json", json.dumps(legacy))
@@ -214,7 +210,7 @@ class LegacyAndCompound(unittest.TestCase):
 
     def test_anchor_pass_counts_each_compound_member(self):
         self.r.write("layout/a.gds", b"GDS")
-        a = self.r.envelope("sig/a.json", 11, {"path": "layout/a.gds", "scope": "repo"}, "layout/a.gds")
+        a = self.r.envelope("sig/a.json", 11, {"path": "layout/a.gds", "scope": "repo"})
         manifest = self.r.manifest(**{"11": [
             {"file": a, "content_hash": sha(b"GDS")},
             7,
@@ -467,13 +463,8 @@ class InventoryListedHashes(unittest.TestCase):
         )
         self.r.write("sig/d.inventory.md", inv)
         self.pin = sha(inv.encode())
-        env = self.r.envelope("sig/d.generic.json", 1,
-                              {"path": "sig/d.inventory.md", "scope": "repo"}, "sig/d.inventory.md")
+        env = self.r.envelope("sig/d.generic.json", 1, {"path": "sig/d.inventory.md", "scope": "repo"})
         self.manifest = self.r.manifest(**{"1": {"file": env, "content_hash": self.pin}})
-
-    def refresh_pin(self):
-        self.manifest["evidence"]["1"]["content_hash"] = sha((self.r.root / "sig/d.inventory.md").read_bytes())
-        self.r.envelope("sig/d.generic.json", 1, {"path": "sig/d.inventory.md", "scope": "repo"}, "sig/d.inventory.md")
 
     def test_clean_inventory_passes(self):
         self.assertEqual(self.r.anchor(self.manifest), [])
@@ -490,7 +481,7 @@ class InventoryListedHashes(unittest.TestCase):
 
     def test_inventory_with_no_listed_hashes_fails(self):
         self.r.write("sig/d.inventory.md", "nothing hashed here")
-        self.refresh_pin()
+        self.manifest["evidence"]["1"]["content_hash"] = sha((self.r.root / "sig/d.inventory.md").read_bytes())
         failures = self.r.anchor(self.manifest)
         self.assertTrue(any("lists no" in f for f in failures), failures)
 
