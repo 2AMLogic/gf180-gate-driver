@@ -767,13 +767,12 @@ def _compare_regenerated(
 def _regenerate_under_edit(
     case: unittest.TestCase,
     script_rel: str,
-    directory: str,
     edit: Callable[[pathlib.Path], None],
     moved: tuple[str, ...],
     *,
     campaigns: bool = False,
 ) -> dict[str, tuple[dict, dict]]:
-    """A generator run once in a sandbox under ``edit``, and compared.
+    """Run the edited generator once and compare the fixtures in its directory.
 
     The one sequence behind every edit-a-shared-input regression: the
     startup timing edits (the dead-init pair's step, the slow ramp's stop,
@@ -799,6 +798,7 @@ def _regenerate_under_edit(
     sandbox back calls ``_run_in_sandbox`` and that comparison itself.
     """
     tmp = _run_in_sandbox(case, script_rel, edit)
+    directory = pathlib.PurePosixPath(script_rel).parent.as_posix()
     return _compare_regenerated(case, tmp, directory, moved, campaigns)
 
 

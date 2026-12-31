@@ -885,7 +885,7 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
             self.GENERATOR, f"{self.STEP} = {self.PATCHED!r}"
         )
         documents = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, install_step,
+            self, self.GENERATOR, install_step,
             self.PAIR + _all_twins(self.PAIR),
         )
         for name, (before, after) in documents.items():
@@ -1253,7 +1253,6 @@ class EditedDeadInitWindow(unittest.TestCase):
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    DIRECTORY = "uvlo-reference-study/klt"
 
     def _assert_window_edit(
         self,
@@ -1276,9 +1275,7 @@ class EditedDeadInitWindow(unittest.TestCase):
         the request are named in every assertion.
         """
         install = _install_above_entry_point(self.GENERATOR, above_guard)
-        documents = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, install, moved
-        )
+        documents = _regenerate_under_edit(self, self.GENERATOR, install, moved)
         for name, (before, after) in documents.items():
             with self.subTest(scenario=scenario, request=name):
                 step, committed_stop = before["analysis"]["args"].split()
@@ -1759,7 +1756,7 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
                 # The 1k-grid holds (issue #1234) share the three timings:
                 # that grid is this one with the deck swapped.
                 documents = _regenerate_under_edit(
-                    self, self.GENERATOR, self.DIRECTORY, install,
+                    self, self.GENERATOR, install,
                     self.HOLDS + _all_twins(self.HOLDS),
                 )
                 for name, (before, after) in documents.items():
@@ -1835,7 +1832,6 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    DIRECTORY = "uvlo-reference-study/klt"
     SLOW = "request-startup-ramp-slow.json"
     HARNESS = "request-startup-ramp-harness.json"
     RAMPS = (SLOW, HARNESS)
@@ -1972,7 +1968,7 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
         # The 1k-grid twins of the three (issue #1234) move with them: that
         # grid is the committed one with the deck swapped.
         documents = _regenerate_under_edit(
-            self, self.GENERATOR, self.DIRECTORY, take_second_edge,
+            self, self.GENERATOR, take_second_edge,
             self.CARRYING + _all_twins(self.CARRYING) + (self.EXIT,),
         )
         for name, (before, after) in documents.items():
