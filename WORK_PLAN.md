@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T18:30:19Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T18:44:33Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -42,25 +42,31 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#2227**: Remove the unreachable flat-pair fallback in linear first_crossing interpolation
 - **#2228**: Share Git index discovery between the test runner and generator fixtures
 - **#2229**: Accumulate extracted MOS facts without the intermediate record
 - **#2230**: Reuse the signoff path resolver for PEX testbench inputs
 - **#2231**: Use the UVLO hold duration for the final IN-high averaging window
-- **#2232**: Keep the staged campaign check in the generator reproduction test
 - **#2233**: Share Challenge 5 crossing identities between the request and timing report
+- **#2242**: Let build_grid own the per-point supply copies in mismatch campaigns
+- **#2243**: Keep only parsed envelope citations in loaded simulation records
+- **#2244**: Restore the scratch workflow and README in the item-10 cases that edit them
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#2234**: Remove unreachable flat-pair fallback in linear first_crossing — closes #2227
+- **#2246**: refactor(sim): let build_grid own per-point supply copies
+- **#2247**: Keep only parsed envelope citations in loaded simulation records
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-_None._
+- **#2235**: Share Git index discovery between the test runner and generator fixtures — closes #2228
+- **#2236**: Accumulate extracted MOS facts without the intermediate record — closes #2229
+- **#2238**: Reuse the signoff path resolver for PEX testbench inputs — closes #2230
+- **#2240**: End the final UVLO high window at the hold duration — closes #2231
+- **#2241**: Share Challenge 5 pin crossings between request and timing report — closes #2233
 
 ## Proposed
 
@@ -90,6 +96,9 @@ Issues carrying `loom:curated`.
 - **#2031**: Should the harness retain the campaign.sigfig compatibility name from #640? *(hermit)* *(held)*
 - **#2033**: Use the recorded PWL for the UVLO brownout edge *(hermit)* *(held)*
 - **#2054**: Pass the ordered PVT grid directly to run_mismatch_main *(hermit)* *(held)*
+- **#2190**: Declare --reference in the LVS runner and drop the shared extraction parser switch *(hermit)* *(held)*
+- **#2209**: Remove the obsolete temps keyword from the UVLO request builder *(hermit)* *(held)*
+- **#2245**: Apply each UVLO override card edit before finding the next card *(hermit)*
 
 ## Epics
 
@@ -103,11 +112,11 @@ _None._
 | Very important | 0 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 8 |
+| In Progress (`loom:building`) | 9 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 0 |
+| PRs awaiting review | 2 |
+| Approved PRs awaiting merge | 5 |
 | Curated | 1 |
-| Architect / Hermit proposals | 21 |
+| Architect / Hermit proposals | 23 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
