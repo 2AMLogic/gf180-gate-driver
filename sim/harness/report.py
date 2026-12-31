@@ -29,9 +29,7 @@ import getpass
 import hashlib
 import io
 import operator
-import platform
 import shutil
-import socket
 import sys
 from pathlib import Path
 
@@ -281,8 +279,6 @@ def environment(pdk: Pdk, ngspice: str, *, git: dict, tb: Testbench) -> dict:
         "harness_version": HARNESS_VERSION,
         "ngspice": ngspice,
         "python": sys.version.split()[0],
-        "platform": platform.platform(),
-        "host": socket.gethostname(),
         "user": user,
         "pdk": pdk.provenance(),
         "git": git,
@@ -369,7 +365,6 @@ def build_record(
                 {
                     "name": point.corner.name,
                     "sections": list(point.corner.sections),
-                    "description": point.corner.description,
                 }
             )
 
@@ -381,7 +376,6 @@ def build_record(
 
     return {
         "record_id": record_id,
-        "experiment": tb.experiment,
         "status": status,
         "started_utc": started_utc,
         "wall_seconds": round(wall_seconds, 2),
@@ -403,7 +397,6 @@ def build_record(
         "measure": dict(tb.measure),
         "checks": {
             "spec": tb.checks,
-            "passed": not failures,
             "failures": failures,
         },
         "summary": summary,
