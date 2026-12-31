@@ -18,7 +18,7 @@ from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM))
-from gen_requests_testlib import _load_by_path  # noqa: E402
+from gen_requests_testlib import _load_by_path, _load_harness  # noqa: E402
 
 REPO = SIM.parent
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
@@ -333,23 +333,23 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
 
     def test_one_input_name_reaches_both_generation_and_reporting(self) -> None:
         mod = _load_module()
-        requests = {
-            "drive": (
-                (CORE_KLT / "request-nominal-main.json", "core-klt"),
-                (CORE_KLT / "request-nominal-ss-cold-low.json", "core-klt"),
-            ),
-            "uvlo": ((UVLO_KLT / "request-trip.json", "uvlo-klt"),),
-        }
+        # Drive probe labels belong to the replay; trip labels belong to the
+        # request builder, so those are renamed at the producer.
+        klt_uvlo = _load_harness("klt_uvlo")
+        drive_requests = (
+            CORE_KLT / "request-nominal-main.json",
+            CORE_KLT / "request-nominal-ss-cold-low.json",
+        )
         envelopes = {
             "drive": (("drive_sf", REPLAY_DRIVE_SF), ("drive_ss", REPLAY_DRIVE_SS)),
             "uvlo": (("uvlo_trip", REPLAY_UVLO_TRIP),),
         }
-        for attribute, old, new, group in (
-            ("LOCKOUT_PROBE", "uvlo_lockout_at_in_high", "scratch_lockout_v", "drive"),
-            ("VOUT_PROBE", "uvlo_vout_at_in_high_v", "scratch_vout_v", "drive"),
-            ("FALLING_TRIP_ROW", "falling_trip_v", "scratch_falling_v", "uvlo"),
-            ("RISING_TRIP_ROW", "rising_trip_v", "scratch_rising_v", "uvlo"),
-            ("HYSTERESIS_ROW", "hysteresis_v", "scratch_hysteresis_v", "uvlo"),
+        for owner, attribute, old, new, group in (
+            (mod, "LOCKOUT_PROBE", "uvlo_lockout_at_in_high", "scratch_lockout_v", "drive"),
+            (mod, "VOUT_PROBE", "uvlo_vout_at_in_high_v", "scratch_vout_v", "drive"),
+            (klt_uvlo, "FALLING_TRIP_NAME", "falling_trip_v", "scratch_falling_v", "uvlo"),
+            (klt_uvlo, "RISING_TRIP_NAME", "rising_trip_v", "scratch_rising_v", "uvlo"),
+            (klt_uvlo, "HYSTERESIS_NAME", "hysteresis_v", "scratch_hysteresis_v", "uvlo"),
         ):
             with self.subTest(name=old), tempfile.TemporaryDirectory() as tmp:
                 root = pathlib.Path(tmp)
@@ -359,14 +359,16 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                     "drive_ss": REPLAY_DRIVE_SS,
                     "uvlo_trip": REPLAY_UVLO_TRIP,
                 }
-                for source, slot in requests[group]:
-                    directory = root / slot
-                    directory.mkdir(exist_ok=True)
-                    request_dirs[slot] = directory
-                    payload = json.loads(source.read_text())
-                    (directory / source.name).write_text(
-                        json.dumps(_rename_measurement(payload, old, new))
-                    )
+                slot = {"drive": "core-klt", "uvlo": "uvlo-klt"}[group]
+                directory = root / slot
+                directory.mkdir()
+                request_dirs[slot] = directory
+                if group == "drive":
+                    for source in drive_requests:
+                        payload = json.loads(source.read_text())
+                        (directory / source.name).write_text(
+                            json.dumps(_rename_measurement(payload, old, new))
+                        )
                 for slot, source in envelopes[group]:
                     envelope_paths[slot] = root / f"{slot}.json"
                     payload = json.loads(source.read_text())
@@ -374,7 +376,11 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
                         _rename_measurement(corner, old, new)
                     envelope_paths[slot].write_text(json.dumps(payload))
 
-                with mock.patch.object(mod, attribute, new):
+                with mock.patch.object(owner, attribute, new):
+                    if group == "uvlo":
+                        (directory / "request-trip.json").write_text(
+                            json.dumps(klt_uvlo.trip())
+                        )
                     mod.generate(
                         root / "out",
                         core_klt=request_dirs["core-klt"],

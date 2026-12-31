@@ -61,9 +61,6 @@ OPERATING_POINTS = (
 TIMING_ROWS = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s")
 LOCKOUT_PROBE = "uvlo_lockout_at_in_high"
 VOUT_PROBE = "uvlo_vout_at_in_high_v"
-FALLING_TRIP_ROW = "falling_trip_v"
-RISING_TRIP_ROW = "rising_trip_v"
-HYSTERESIS_ROW = "hysteresis_v"
 # Repo-scoped netlist closure each input slot must record. Hash closure alone
 # only proves an envelope's files are intact, not that it is the expected bench.
 EXPECTED_DRIVE_CLOSURE = frozenset(
@@ -217,13 +214,16 @@ def _validate_drive_measurements(
 
 
 def _validate_uvlo_trip_measurements(uvlo_trip: dict[str, Any]) -> None:
+    _ensure_sim_on_path()
+    from harness.klt_uvlo import FALLING_TRIP_NAME, HYSTERESIS_NAME, RISING_TRIP_NAME
+
     by_name = _meas_map(uvlo_trip)
-    for name in (FALLING_TRIP_ROW, RISING_TRIP_ROW):
+    for name in (FALLING_TRIP_NAME, RISING_TRIP_NAME):
         row = by_name.get(name)
         if row is None or "limits" not in row:
             raise ValueError(f"{UVLO_TRIP_REQUEST}: {name!r} must exist with limits")
-    if HYSTERESIS_ROW not in by_name:
-        raise ValueError(f"{UVLO_TRIP_REQUEST}: missing {HYSTERESIS_ROW}")
+    if HYSTERESIS_NAME not in by_name:
+        raise ValueError(f"{UVLO_TRIP_REQUEST}: missing {HYSTERESIS_NAME}")
 
 
 def generate(
@@ -495,17 +495,19 @@ def _analyze_cases(
         "ss": drive_ss,
     }
     uvlo_processes = _uvlo_processes(drive_envelopes.keys())
+    _ensure_sim_on_path()
+    from harness.klt_uvlo import FALLING_TRIP_NAME, HYSTERESIS_NAME, RISING_TRIP_NAME
 
     trip_by_proc: dict[str, dict[str, float]] = {}
     for proc in uvlo_processes:
         corner = _find_corner(uvlo_trip, process=proc)
         mm = _meas_map(corner)
         trip_by_proc[proc] = {
-            "falling_trip_v": float(mm[FALLING_TRIP_ROW]["value"]),
-            "rising_trip_v": float(mm[RISING_TRIP_ROW]["value"]),
-            "hysteresis_v": float(mm[HYSTERESIS_ROW]["value"]),
-            "falling_status": mm[FALLING_TRIP_ROW]["status"],
-            "rising_status": mm[RISING_TRIP_ROW]["status"],
+            "falling_trip_v": float(mm[FALLING_TRIP_NAME]["value"]),
+            "rising_trip_v": float(mm[RISING_TRIP_NAME]["value"]),
+            "hysteresis_v": float(mm[HYSTERESIS_NAME]["value"]),
+            "falling_status": mm[FALLING_TRIP_NAME]["status"],
+            "rising_status": mm[RISING_TRIP_NAME]["status"],
         }
 
     cases: list[dict[str, Any]] = []

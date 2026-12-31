@@ -62,11 +62,13 @@ from .uvlo_transient import TRIP_EDGE_S
 from .uvlo_transient import response_tran_args
 from .uvlo_transient import trip_tran_args
 
-# The trip request's two graded measurement names (issue #1016): each is its
-# row's JSON name and ``.meas`` label alike, and an operand of the hysteresis
-# row's expression, so the three cannot be edited apart.
+# The trip request's measurement names (issue #1016): each is its row's JSON
+# name and ``.meas`` label alike. The two graded names are also the operands
+# of the hysteresis row's expression, so the three cannot be edited apart. The
+# cold-lockout replay validates and reads its trip rows by these names too.
 FALLING_TRIP_NAME = "falling_trip_v"
 RISING_TRIP_NAME = "rising_trip_v"
+HYSTERESIS_NAME = "hysteresis_v"
 
 # The response request's one graded measurement name: its row's JSON name and
 # ``.meas`` label alike (issue #1016), and the name a study row that reads the
@@ -164,7 +166,7 @@ def trip(
         # Reported, not graded: 0001 Decision 4 gives hysteresis a typical value
         # (300 mV) and no ratified worst-case range.
         measurement(
-            "hysteresis_v",
+            HYSTERESIS_NAME,
             f"PARAM='{RISING_TRIP_NAME}-{FALLING_TRIP_NAME}'",
             "V",
         ),
