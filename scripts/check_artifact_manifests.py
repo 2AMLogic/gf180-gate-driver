@@ -237,7 +237,7 @@ def check(repo: str, rev: str) -> int:
             continue
         try:
             manifest = json.loads(git(repo, "show", f"{tree}:{path}").decode("utf-8"))
-        except (ValueError, UnicodeDecodeError) as exc:
+        except ValueError as exc:
             errors.append(f"{path}: not valid JSON: {exc}")
             continue
         problems = manifest_problems(manifest)
