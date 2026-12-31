@@ -383,17 +383,15 @@ def deadinit(graded_output, to_s):
     return meas
 
 
-def _deadinit(netlist, step, to_s, graded_output, rail, **overrides):
+def _deadinit(netlist, step, to_s, graded_output, rail):
     """One dead-initialised run (issue #987), as ``_ramp_or_hold`` does the
     ramps and holds: the transient runs to ``to_s`` and the settled window
     ``deadinit`` builds ends at the same ``to_s``. ``rail`` is the voltage
-    ``nfb`` starts at; ``overrides`` are the shared envelope's per-request
-    grid overrides."""
+    ``nfb`` starts at."""
     return base(
         netlist, tran(step, to_s),
         deadinit(graded_output, to_s),
         initial_conditions={"nfb": rail},
-        **overrides,
     )
 
 
@@ -410,24 +408,6 @@ DEADINIT_2V0_TRAN_STOP = "200u"
 # the second the 5 V case's.
 DEADINIT_2V0_RAIL_V = 2.0
 DEADINIT_5V0_RAIL_V = 5.0
-
-
-def deadinit_2v0(netlist, **overrides):
-    """The 2.0 V dead-init request: the graded case and its negative control.
-
-    The transient, the graded measurements and the dead initial condition
-    are stated here once for the matched pair (issue #943): the README holds
-    the control to the 2.0 V dead-init case's stimulus and checks, and typed
-    into two separate requests an edit and a regeneration could move them
-    apart. The 5.0 V dead-init case has its own grading and is not this
-    request. ``netlist`` is the DUT body, the candidate's or the MKICK-deleted
-    copy; ``overrides`` are the shared envelope's per-request grid overrides,
-    which only the control passes (its single tt / 27 C point).
-    """
-    return _deadinit(
-        netlist, DEADINIT_2V0_TRAN_STEP, DEADINIT_2V0_TRAN_STOP,
-        graded_output=True, rail=DEADINIT_2V0_RAIL_V, **overrides,
-    )
 
 
 # The determinism control (README "Controls"): a candidate's trip grid at
@@ -931,6 +911,13 @@ def startup_cases():
     fast_edge_us = 2
     vfast_edge_ns = 200
     brownout_stop = f"{BROWNOUT_TRAN_STOP_US}u"
+    # The graded 2.0 V dead-init request, built once: its MKICK-deleted
+    # negative control below is derived from it (issue #943).
+    deadinit_2v0 = _deadinit(
+        "body-startup-deadinit-2v0.spice",
+        DEADINIT_2V0_TRAN_STEP, DEADINIT_2V0_TRAN_STOP,
+        graded_output=True, rail=DEADINIT_2V0_RAIL_V,
+    )
     return [
         # Power-on ramp rates, slow to the 1 ns edge. Slow: crossings graded.
         (
@@ -1066,7 +1053,7 @@ def startup_cases():
                 "other node -- record 0024's adverse initial condition, at 15 corners.\n"
                 "The core must restart (nvref ~1.2 V) and lockout must stay HIGH.",
             ),
-            deadinit_2v0("body-startup-deadinit-2v0.spice"),
+            deadinit_2v0,
         ),
         (
             StartupDeck(
@@ -1095,10 +1082,16 @@ def startup_cases():
                 "the same checks that pass the MKICK-present grid must FAIL it.",
                 dut=NOKICK_DUT,
             ),
-            deadinit_2v0(
-                "body-startup-deadinit-2v0-nokick.spice",
-                process=["tt"], temps=[27.0],
-            ),
+            # Only the deck and the grid differ from the graded request.
+            {
+                **deadinit_2v0,
+                "netlist": "body-startup-deadinit-2v0-nokick.spice",
+                "corners": {
+                    **deadinit_2v0["corners"],
+                    "process": process_entries(["tt"]),
+                    "temperature_c": [27.0],
+                },
+            },
         ),
     ]
 

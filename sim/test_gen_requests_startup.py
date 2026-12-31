@@ -741,12 +741,12 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
     """The 2 V dead-init case and its no-kick control are one request.
 
     ``uvlo-reference-study/klt/gen_startup_requests.py`` builds
-    ``request-startup-deadinit-2v0.json`` and its MKICK-deleted negative
-    control as the pair ``deadinit_2v0()``: the transient, the graded
-    measurements and the initial condition are stated once there, and each
-    body -- the control's single point -- is passed in. The byte comparison
-    above pins each request to its own committed file, so a pair built from
-    two ``base()`` calls could be edited and regenerated to move the case
+    ``request-startup-deadinit-2v0.json`` once and derives its MKICK-deleted
+    negative control from it, replacing only the netlist and the grid (the
+    single point), so every other request field is the case's own. The byte
+    comparison above pins each request to its own committed file, so a pair
+    built from two ``base()`` calls could be edited and regenerated to move
+    the case
     and leave the control on the old stimulus with every test green, while
     the README holds the control to the case's stimulus and checks.
 
@@ -1556,11 +1556,11 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
             f"_unshortened = {HELPER}"
             + "\n\n\ndef "
             + HELPER
-            + "(netlist, step, to_s, graded_output, rail, **overrides):\n"
+            + "(netlist, step, to_s, graded_output, rail):\n"
             + f"    if netlist == {FIVE_VOLT_BODY!r}:\n"
             + f"        to_s = {PATCHED_FIVE_VOLT!r}\n"
             + "    return _unshortened("
-            + "netlist, step, to_s, graded_output, rail, **overrides)",
+            + "netlist, step, to_s, graded_output, rail)",
             (FIVE_VOLT, *_twins(FIVE_VOLT)),
             None,
             PATCHED_FIVE_VOLT,
