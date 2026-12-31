@@ -9,7 +9,8 @@ from .schematic_deck import IN_HIGH_NS, IN_PERIOD_NS, in_pulse, replace_card
 
 # The schematic deck's two stimulus cards, and the hold that replaces them.
 DRIVE = "bin IN GND_LOGIC V='v(VDD_LOGIC)*v(pls)'"
-HOLD_HIGH_NS, STOP_NS = 5000, 6000
+HOLD_HIGH_NS = 5000
+STOP_NS = 6000
 HOLD = (
     "* IN held high for 5 us; vhold lifts IN for the IN-high operating point only\n"
     f"{in_pulse(high_ns=HOLD_HIGH_NS, period_ns=2 * STOP_NS)}\n"
@@ -32,7 +33,7 @@ HIGH_WINDOWS = (
     ("h2", 1000, 2000),
     ("h3", 2000, 3000),
     ("h4", 3000, 4000),
-    ("h5", 4000, 5000),
+    ("h5", 4000, HOLD_HIGH_NS),
 )
 LOW_WINDOWS = (
     ("l1", 5200, 5600),
