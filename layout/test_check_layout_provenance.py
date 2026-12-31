@@ -93,13 +93,15 @@ class Repo:
 NO_KLT = lambda binary: None  # noqa: E731 - klt absent from PATH
 
 
-class HashFreshness(unittest.TestCase):
+class ScratchRepoTestCase(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.r = Repo(self._tmp.name)
         self.r.artifacts()
 
+
+class HashFreshness(ScratchRepoTestCase):
     def test_all_match_passes(self):
         self.r.provenance()
         code, out = self.r.check(klt_runner=NO_KLT)
@@ -171,12 +173,9 @@ class HashFreshness(unittest.TestCase):
         self.assertIn("generator", out)
 
 
-class KltVersionArm(unittest.TestCase):
+class KltVersionArm(ScratchRepoTestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.r = Repo(self._tmp.name)
-        self.r.artifacts()
+        super().setUp()
         self.r.provenance()  # records klt 0.7.1.dev2599+geaf26f00df36
 
     def test_drift_is_advisory_only(self):
@@ -225,7 +224,7 @@ class KltVersionArm(unittest.TestCase):
         self.assertNotIn("no klt on PATH", out)
 
 
-class GeneratorDepsPin(unittest.TestCase):
+class GeneratorDepsPin(ScratchRepoTestCase):
     """The #528 arm: the generator's ``layout/common/`` import closure is pinned.
 
     After PR #517 the generator's klt argv assembly lives in
@@ -235,12 +234,6 @@ class GeneratorDepsPin(unittest.TestCase):
     The checker must derive the closure from the live generator (not trust a
     hand-listed record) and fail on every drift direction.
     """
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.r = Repo(self._tmp.name)
-        self.r.artifacts()
 
     def test_fresh_deps_pass(self):
         self.r.provenance()
