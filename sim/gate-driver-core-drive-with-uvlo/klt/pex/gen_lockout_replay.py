@@ -36,8 +36,7 @@ OUT_PROBE_SPICE = re.compile(
 )
 
 
-def check_digest(path, expected, actual=None):
-    actual = actual or sha256_file(path)
+def check_digest(path, expected, actual):
     if actual != expected.removeprefix("sha256:"):
         raise ValueError(f"{path}: expected {expected}, got {actual}")
 
@@ -71,11 +70,18 @@ def generate(out):
     )
     body = HERE / "body.spice"
     extracted = out / "extracted"
-    check_digest(extracted / "dut.spice", report["extraction"]["netlist_sha256"])
+    extracted_dut = extracted / "dut.spice"
+    wrapper = HERE / "dut.spice"
+    schematic = ROOT / "design/netlist/gate_driver_core.spice"
+    check_digest(
+        extracted_dut,
+        report["extraction"]["netlist_sha256"],
+        sha256_file(extracted_dut),
+    )
     nominal_bytes = read_checked(nominal, bench["request_sha256"])
     body_bytes = read_checked(body, bench["netlist_sha256"])
-    check_digest(HERE / "dut.spice", bench["schematic_netlist_sha256"])
-    check_digest(ROOT / "design/netlist/gate_driver_core.spice", SCHEMATIC_SHA256)
+    check_digest(wrapper, bench["schematic_netlist_sha256"], sha256_file(wrapper))
+    check_digest(schematic, SCHEMATIC_SHA256, sha256_file(schematic))
 
     base = json.loads(nominal_bytes)
     at = out_sample_time(base, nominal)
