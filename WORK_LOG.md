@@ -11,8 +11,64 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Entries
 
+### 2026-12-31
+
+- **Issue #1980** (closed): Use one committed file set in the startup stop and rename tests
+- **PR #2017**: Share the committed output lookup in startup ramp and rename tests
+- **Issue #1983** (closed): Tokenize extracted SPICE instance cards once for layout checks
+- **PR #2016**: Tokenize extracted SPICE instance cards once in the layout checker
+- **Issue #1986** (closed): Share the exact stimulus-card replacement in the UVLO deck renderers
+- **PR #2015**: Share exact stimulus-card replacement across UVLO deck renderers
+- **Issue #1978** (closed): Derive Challenge 5 report row order from the interval map
+- **PR #2002**: Derive Challenge 5 report row order from the interval map
+- **Issue #1987** (closed): Derive the UVLO study’s pre-step probe window from its response deck
+- **PR #2003**: Derive the UVLO study's pre-step probe window from its response deck
+- **Issue #1992** (closed): Reuse validated MAX tokens in oxide-safety peak diagnostics
+- **PR #2006**: Reuse validated MAX tokens in oxide peak diagnostics
+- **Issue #1982** (closed): Define the Supersedes record-ID grammar once
+- **PR #1997**: Define the Supersedes record-ID grammar once
+- **Issue #1976** (closed): Catch OSError once when launching klt signoff
+- **PR #1998**: Catch OSError once when launching klt signoff
+- **Issue #1953** (closed): Name the stacked and ideal-resistor UVLO trip requests from their study decks
+- **PR #1968**: fix: derive baseline UVLO trip requests from their study decks
+- **Issue #1969** (closed): Build each December PEX replay corner once for both DUT legs
+- **PR #1974**: Build each December PEX replay corner once for both DUT legs
+- **Issue #1970** (closed): Share transient current vector rows across the UVLO generators
+- **PR #1975**: Share transient current vector rows across the UVLO generators
+- **Issue #1957** (closed): Build the brownout request beside its startup deck
+- **PR #1963**: refactor: build the brownout request beside its startup deck
+- **Issue #1951** (closed): Define each post-layout voltage reduction once
+- **PR #1964**: Define each post-layout voltage reduction once
+- **Issue #1958** (closed): Simplify manifest parsing by dropping redundant UnicodeDecodeError catch
+- **PR #1962**: Simplify manifest parse error handling
+- **Issue #1954** (closed): Carry completed logic-rail reports into the optional tables
+- **PR #1965**: Reuse completed logic-rail summaries in optional tables
+- **Issue #1952** (closed): Build both supply lists in one pass over rail pairs
+- **PR #1961**: sim: build both supply lists in one pass over rail pairs
+- **Issue #1960** (closed): Remove the intermediate trips dictionary from gen_startup_requests.py
+- **PR #1967**: Collect each UVLO trip request with its control and campaign
+- **Issue #1959** (closed): Return PointResult directly from the Ron·W mismatch sample runner
+- **PR #1966**: Return PointResult directly from the Ron·W mismatch sample runner
+
 ### 2026-12-30
 
+- **Issue #1948** (closed): Build UVLO temperature and trip-limit containers directly from their defaults
+- **PR #1955**: Build UVLO request containers from canonical defaults
+- **Issue #1949** (closed): Remove the UVLO override generator’s dependency on the lockout-hold CLI
+- **PR #1956**: Share the UVLO lockout-hold bench between request generators
+- **Issue #1937** (closed): Define the input pull-down sweep grid once in corners
+- **PR #1943**: Define the input pull-down sweep grid once in corners
+- **PR #1950**: docs: Guide document maintenance update
+- **Issue #1935** (closed): Bind transient mismatch fixture results directly with functools.partial
+- **PR #1944**: Bind transient mismatch fixture results directly with functools.partial
+- **Issue #1938** (closed): Reuse point_name for combined corner labels in rail-history tables
+- **PR #1947**: Reuse point_name in rail-history leg and rate tables
+- **Issue #1924** (closed): Reuse the runner that built each edited mismatch outcome
+- **PR #1946**: Reuse each mismatch outcome's runner when rendering
+- **Issue #1932** (closed): Exclude the primary Ron·W column directly from context tables
+- **PR #1941**: sim: derive ronw context-table exclusion from PRIMARY_NAME
+- **Issue #1939** (closed): Define each UVLO startup ramp edge once
+- **PR #1945**: Define each UVLO startup ramp edge once
 - **Issue #1934** (closed): Derive the mismatch simulation directory from the repository root
 - **PR #1942**: Derive the mismatch simulation directory from the repository root
 - **Issue #1933** (closed): Reuse the layout sandbox put_over adapter in SignoffStore tests
