@@ -212,15 +212,18 @@ class Experiment:
 class LoadedRecord:
     """One ``records/<record-id>.md`` as read and parsed once per lint run.
 
-    ``error`` is set when the file could not be read; ``text``, ``fields`` and
-    ``duplicates`` are then empty, the record contributes no supersession
+    ``error`` is set when the file could not be read; ``citations``, ``fields``
+    and ``duplicates`` are then empty, the record contributes no supersession
     link, and ``check_record`` reports it in record order.
 
     ``predecessor`` and ``supersedes_problems`` are what one scan of the
     **Supersedes** field found (see ``_check_supersedes``).
+
+    ``citations`` is the sorted, unique ``(slug, filename)`` envelope pairs
+    found anywhere in the record; the text itself is not retained.
     """
 
-    text: str = ""
+    citations: list = field(default_factory=list)    # [(slug, filename)]
     fields: dict = field(default_factory=dict)       # name -> RecordField
     duplicates: list[str] = field(default_factory=list)
     error: str | None = None
@@ -408,7 +411,11 @@ def load_records(root: Path, experiment: Experiment) -> dict:
             loaded[record_id] = LoadedRecord(error=str(exc))
             continue
         fields, duplicates = parse_fields(text)
-        record = LoadedRecord(text=text, fields=fields, duplicates=duplicates)
+        record = LoadedRecord(
+            citations=sorted(set(ENVELOPE_RE.findall(text))),
+            fields=fields,
+            duplicates=duplicates,
+        )
         supersedes = fields.get("Supersedes")
         if supersedes is not None and supersedes.parts:
             record.predecessor, record.supersedes_problems = _check_supersedes(
@@ -477,7 +484,7 @@ def _read_envelope(root: Path, slug: str, name: str) -> tuple[str | None, tuple]
 def _check_cited_envelopes(
     experiment,
     path: str,
-    text: str,
+    citations: list,
     fields: dict,
     read_envelope,
 ) -> tuple[list, bool]:
@@ -501,7 +508,7 @@ def _check_cited_envelopes(
     backed = False
     provenance = fields.get("Netlist provenance")
     provenance_text = provenance.value if provenance is not None else ""
-    for slug, name in sorted(set(ENVELOPE_RE.findall(text))):
+    for slug, name in citations:
         if slug != experiment.slug:
             problems.append(
                 Problem(
@@ -587,7 +594,7 @@ def check_record(
     problems += record.supersedes_problems
 
     envelope_problems, envelope_backed = _check_cited_envelopes(
-        experiment, path, record.text, fields, read_envelope
+        experiment, path, record.citations, fields, read_envelope
     )
     problems += envelope_problems
 
