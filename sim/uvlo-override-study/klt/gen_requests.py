@@ -268,42 +268,41 @@ vimeas OUT outcap
 cload outcap GND_DRV 1n
 """
 
-# bench: (description, default drive-rail PWL)
-TRANSIENT_BENCHES = {
-    "ramp": (
-        """* VDD_DRV ramps 0 -> {top} -> 0 V (the request's steps set the rate); the
+
+def ramp_points(edge_ns, peak_v):
+    """The ramp's ordered (time in ns, level in V) breakpoints."""
+    plateau_end = edge_ns + PLATEAU_NS
+    down_end = plateau_end + edge_ns
+    return (
+        (0, 0),
+        (edge_ns, peak_v),
+        (plateau_end, peak_v),
+        (down_end, 0),
+        (down_end + PLATEAU_NS, 0),
+    )
+
+
+def transient_benches(default_ramp):
+    """The description and default drive-rail PWL for each transient bench."""
+    _, peak_v = default_ramp[1]
+    ramp_pwl = " ".join(
+        f"{ns / 1000:.15g}u {volts}" if ns else f"0 {volts}" for ns, volts in default_ramp
+    )
+    return {
+        "ramp": (
+            f"""* VDD_DRV ramps 0 -> {peak_v} -> 0 V (the request's steps set the rate); the
 * logic rail is present from t=0 and IN is high from t=0, the worst case
 * for a ramp. 1 nF load and ground tie are the item-5 bench's.""",
-        "0 0 20u 5.5 25u 5.5 45u 0 50u 0",
-    ),
-    "response": (
-        """* VDD_DRV rises from 0 V to the rail over {startup}n, holds to {at}n, then
-* steps down with a {edge}n edge (the request's steps set the levels); IN is
+            ramp_pwl,
+        ),
+        "response": (
+            f"""* VDD_DRV rises from 0 V to the rail over {STARTUP_NS}n, holds to {STEP_AT_NS}n, then
+* steps down with a {STEP_EDGE_NS}n edge (the request's steps set the levels); IN is
 * high throughout and the 1 nF load is charged to the rail before the step.
 * Logic rail, ground tie and load are the ramp body's.""",
-        "0 0 {startup}n 6.0 {at}n 6.0 {after}n 1.8 {stop}n 1.8",
-    ),
-}
-
-
-def transient_body(out, dut, bench):
-    """One bench of TRANSIENT_BENCHES around ``dut``, as written into ``out``."""
-    values = {
-        "top": 5.5,
-        "startup": STARTUP_NS,
-        "at": STEP_AT_NS,
-        "edge": STEP_EDGE_NS,
-        "after": STEP_AT_NS + STEP_EDGE_NS,
-        "stop": RESPONSE_STOP_NS,
+            f"0 0 {STARTUP_NS}n 6.0 {STEP_AT_NS}n 6.0 {STEP_AT_NS + STEP_EDGE_NS}n 1.8 {RESPONSE_STOP_NS}n 1.8",
+        ),
     }
-    description, pwl = TRANSIENT_BENCHES[bench]
-    return TRANSIENT_BODY.format(
-        note=NOTE,
-        description=description.format(**values),
-        switch=relative_include(SWITCH_DECK, out),
-        dut=relative_include(dut, out),
-        pwl=pwl.format(**values),
-    )
 
 
 # The stand-alone bleed: the load starts at BLEED_FROM_V and XMPD's gate is
@@ -342,12 +341,13 @@ def bleed_body(out, rendered):
     )
 
 
-def bodies(out, files):
+def bodies(out, files, default_ramp):
     """Render every body for ``out`` into ``files``; return {arm: {bench: name}}."""
     source = (CORE_KLT / "body.spice").read_text()
     drive_lines = source.split("\n")
     switch_at, dut_at = source_includes(drive_lines)
     drive_lines[switch_at] = relative_include(SWITCH_DECK, out)
+    benches = transient_benches(default_ramp)
     names = {}
     for arm, dut in ARMS.items():
         names[arm] = {}
@@ -357,9 +357,16 @@ def bodies(out, files):
         files[names[arm]["drive"]] = "\n".join((NOTE, *drive_lines))
         names[arm]["hold"] = f"body-hold-{arm}.spice"
         files[names[arm]["hold"]] = hold_body(out, source, switch=SWITCH_DECK, dut=dut)
-        for bench in TRANSIENT_BENCHES:
-            names[arm][bench] = f"body-{bench}-{arm}.spice"
-            files[names[arm][bench]] = transient_body(out, dut, bench)
+        for bench, (description, pwl) in benches.items():
+            name = f"body-{bench}-{arm}.spice"
+            names[arm][bench] = name
+            files[name] = TRANSIENT_BODY.format(
+                note=NOTE,
+                description=description,
+                pwl=pwl,
+                switch=drive_lines[switch_at],
+                dut=drive_lines[dut_at],
+            )
     return names
 
 
@@ -374,12 +381,8 @@ def _split(req):
 
 
 def _pwl(points):
-    """A PWL as klt's ``alter`` wants it: times in seconds, levels in volts.
-
-    ``points`` alternate time in ns and level in V, the body's own spelling;
-    klt emits ``alter @vsup_drv[pwl] = [...]`` as one flat vector in seconds.
-    """
-    return [value * 1e-9 if i % 2 == 0 else value for i, value in enumerate(points)]
+    """Flatten (ns, V) points into the (s, V) vector for klt's ``alter``."""
+    return [value for ns, volts in points for value in (ns * 1e-9, volts)]
 
 
 def hold_request(body, arm, logic, drive):
@@ -398,21 +401,17 @@ def hold_request(body, arm, logic, drive):
     )
 
 
-def ramp_step(name, ramp_ns, ramp_top, probe_v):
-    top = ramp_ns
-    plateau_end = ramp_ns + PLATEAU_NS
-    down_end = plateau_end + ramp_ns
-    stop = down_end + PLATEAU_NS
-    pwl = _pwl((0, 0, top, ramp_top, plateau_end, ramp_top, down_end, 0, stop, 0))
+def ramp_step(name, points, probe_v):
+    _, rise_end, plateau_end, _, stop = (ns for ns, _ in points)
     probe = f"v(VDD_DRV)={probe_v:g}"
     rows = current_vectors() + [
-        measurement("vout_max_up_v", f"MAX v(OUT) FROM=0 TO={top}n", "V"),
+        measurement("vout_max_up_v", f"MAX v(OUT) FROM=0 TO={rise_end}n", "V"),
         measurement("vout_at_probe_up_v", f"FIND v(OUT) WHEN {probe} RISE=1", "V"),
         measurement("vout_at_probe_dn_v", f"FIND v(OUT) WHEN {probe} FALL=1", "V"),
         measurement("idrv_at_probe_up_a", f"FIND idrv WHEN {probe} RISE=1", "A"),
         measurement("idrv_at_probe_dn_a", f"FIND idrv WHEN {probe} FALL=1", "A"),
-        measurement("idrv_max_up_a", f"MAX idrv FROM=0 TO={top}n", "A"),
-        measurement("pdrv_avg_up_w", f"AVG pdrv FROM=0 TO={top}n", "W"),
+        measurement("idrv_max_up_a", f"MAX idrv FROM=0 TO={rise_end}n", "A"),
+        measurement("pdrv_avg_up_w", f"AVG pdrv FROM=0 TO={rise_end}n", "W"),
         measurement("t_lockout_fall_s", f"WHEN v(x3.lockout)={LOCKOUT_LEVEL_V:g} FALL=1", "s", on_unreached="null"),
         dict(
             measurement(
@@ -439,24 +438,36 @@ def ramp_step(name, ramp_ns, ramp_top, probe_v):
         "name": name,
         "analysis": {"kind": "tran", "args": f"0.1n {stop}n"},
         "reset": True,
-        "alter": {"vsup_drv": {"pwl": pwl}},
+        "alter": {"vsup_drv": {"pwl": _pwl(points)}},
         "measurements": rows,
     }
 
 
-def ramp_request(body, ramp_top, probe_v):
+def ramp_request(body, ramps, probe_v):
+    steps = []
+    energies = []
+    for name, points in ramps.items():
+        steps.append(ramp_step(name, points, probe_v))
+        rise_ns, _ = points[1]
+        energies.append(expr(f"e_ramp_up_{name}_j", "J", f"{name}.pdrv_avg_up_w * {rise_ns * 1e-9:g}"))
     return _split(
         steps_envelope(
             body,
             {"process": process_entries(RAMP_PROCESSES), "temperature_c": list(TEMPS)},
-            [ramp_step(name, ns, ramp_top, probe_v) for name, ns in RAMP_NS],
-            [expr(f"e_ramp_up_{name}_j", "J", f"{name}.pdrv_avg_up_w * {ns * 1e-9:g}") for name, ns in RAMP_NS],
+            steps,
+            energies,
         )
     )
 
 
 def response_step(arm, name, start, end, trig):
-    pwl = _pwl((0, 0, STARTUP_NS, start, STEP_AT_NS, start, STEP_AT_NS + STEP_EDGE_NS, end, RESPONSE_STOP_NS, end))
+    pwl = _pwl((
+        (0, 0),
+        (STARTUP_NS, start),
+        (STEP_AT_NS, start),
+        (STEP_AT_NS + STEP_EDGE_NS, end),
+        (RESPONSE_STOP_NS, end),
+    ))
     since = f" TD={STEP_AT_NS}n"
     rows = current_vectors() + [
         dict(
@@ -580,15 +591,19 @@ def generate(out, refresh_dut=False):
             f"{COMMITTED_DUT.relative_to(COMMITTED_DUT.parents[2])}; rerun with --refresh-dut"
         )
     files = {}
-    names = bodies(out, files)
+    ramps = {
+        stem: {name: ramp_points(ns, peak_v) for name, ns in RAMP_NS}
+        for stem, peak_v, _ in RAMP_TOPS
+    }
+    names = bodies(out, files, ramps["full"]["slow"])
     files["body-mpd-bleed.spice"] = bleed_body(out, rendered)
     requests = {"request-mpd-bleed.json": bleed_request("body-mpd-bleed.spice")}
     for stem, logic, drive in HOLD_RAILS:
         for arm in ARMS:
             requests[f"request-hold-{arm}-{stem}.json"] = hold_request(names[arm]["hold"], arm, logic, drive)
     for arm in ARMS:
-        for stem, ramp_top, probe_v in RAMP_TOPS:
-            requests[f"request-ramp-{arm}-{stem}.json"] = ramp_request(names[arm]["ramp"], ramp_top, probe_v)
+        for stem, _, probe_v in RAMP_TOPS:
+            requests[f"request-ramp-{arm}-{stem}.json"] = ramp_request(names[arm]["ramp"], ramps[stem], probe_v)
         requests[f"request-response-{arm}.json"] = response_request(names[arm]["response"], arm)
     requests.update(drive_requests(manifest(CORE_KLT), {arm: names[arm]["drive"] for arm in ARMS}))
     out.mkdir(parents=True, exist_ok=True)
