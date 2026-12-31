@@ -160,10 +160,11 @@ def measurements(stretch, thinox_ceiling, mim_rating):
     ``oxide_bounds()``'s."""
     rows = list(drive_measurement_rows())
 
+    die_rail = "v(VDD_DRV)-v(GND_DRV)"
     rows += [
-        _expr("rail_die_max_v", "V", "vecmax(v(VDD_DRV)-v(GND_DRV))"),
-        _expr("rail_die_min_v", "V", "vecmin(v(VDD_DRV)-v(GND_DRV))"),
-        _duration("rail_below_3v3_s", "(v(VDD_DRV)-v(GND_DRV)) lt 3.3"),
+        _expr("rail_die_max_v", "V", f"vecmax({die_rail})"),
+        _expr("rail_die_min_v", "V", f"vecmin({die_rail})"),
+        _duration("rail_below_3v3_s", f"({die_rail}) lt 3.3"),
         _expr("gnd_drv_bounce_min_v", "V", "vecmin(v(GND_DRV))"),
         _expr("gnd_drv_bounce_max_v", "V", "vecmax(v(GND_DRV))"),
         _expr("gnd_logic_bounce_min_v", "V", "vecmin(v(GND_LOGIC))"),
@@ -211,20 +212,24 @@ def measurements(stretch, thinox_ceiling, mim_rating):
     add_pair_maxima(XCCOMP_PAIRS, "xccomp_dev", "xccomp_dev_max", mim_rating)
 
     band = f"{EXCURSION_BAND_V:g}"
+    out_above_rail = "v(OUT)-v(VDD_DRV)"
+    out_below_rail = "v(GND_DRV)-v(OUT)"
+    die_out_high = "((v(OUT)-v(GND_DRV)) gt v(thref))"
+    board_out_high = "(v(brd_out) gt v(thref))"
     rows += [
-        _expr("out_above_rail_v", "V", "vecmax(v(OUT)-v(VDD_DRV))"),
-        _expr("out_below_rail_v", "V", "vecmax(v(GND_DRV)-v(OUT))"),
-        _duration("out_above_rail_s", f"(v(OUT)-v(VDD_DRV)) gt {band}"),
-        _duration("out_below_rail_s", f"(v(GND_DRV)-v(OUT)) gt {band}"),
+        _expr("out_above_rail_v", "V", f"vecmax({out_above_rail})"),
+        _expr("out_below_rail_v", "V", f"vecmax({out_below_rail})"),
+        _duration("out_above_rail_s", f"({out_above_rail}) gt {band}"),
+        _duration("out_below_rail_s", f"({out_below_rail}) gt {band}"),
         _expr("out_brd_max_v", "V", "vecmax(v(brd_out))"),
         _expr("out_brd_min_v", "V", "vecmin(v(brd_out))"),
         _expr("lockout_max_v", "V", "vecmax(v(x3.lockout)-v(GND_DRV))"),
         measurement("lockout_pre_edge_v", "FIND v(x3.lockout) AT=15n", "V"),
         measurement("lockout_at_in_high", "FIND v(x3.lockout) AT=200n", "V"),
-        _edges("out_die_rises", "((v(OUT)-v(GND_DRV)) gt v(thref))", 1),
-        _edges("out_die_falls", "((v(OUT)-v(GND_DRV)) gt v(thref))", -1),
-        _edges("out_brd_rises", "(v(brd_out) gt v(thref))", 1),
-        _edges("out_brd_falls", "(v(brd_out) gt v(thref))", -1),
+        _edges("out_die_rises", die_out_high, 1),
+        _edges("out_die_falls", die_out_high, -1),
+        _edges("out_brd_rises", board_out_high, 1),
+        _edges("out_brd_falls", board_out_high, -1),
     ]
     return rows
 
