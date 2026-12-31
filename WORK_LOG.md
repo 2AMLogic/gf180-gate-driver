@@ -13,6 +13,74 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-31
 
+- **PR #2182**: Share the ratified VIH and VIL fractions across both input benches
+- **PR #2178**: Discover the remaining four generator deck inventories from Git
+- **PR #2179**: Share the JSON extraction command between the LVS and PEX runners
+- **PR #2176**: uvlo: derive the mismatch diagnostics from the graded PDK-resistor request
+- **PR #2183**: Share SPICE time and measurement formatters across UVLO generators
+- **PR #2175**: Share the UVLO startup ramp-to-hold supply card
+- **PR #2177**: Reuse the selected corner in logic-rail peak summaries
+- **PR #2188**: Define the enlarged-input-pair UVLO trip deck name once
+- **PR #2185**: test: share the SS case setup in the cold-lockout classification tests
+- **PR #2180**: Share schematic deck relocation between lockout hold and rail history
+- **PR #2181**: Deduplicate extracted rail-history corners once in request order
+- **PR #2174**: Drop the unreachable missing-reltol fallback from render_record
+- **PR #2159**: Count matching transient commands in the label bucket
+- **PR #2150**: refactor: move UVLO-only helpers into the UVLO request tests
+- **PR #2147**: Reuse prepared drive lines for UVLO hold decks
+- **PR #2155**: Share folded power-array report metadata across row modes
+- **PR #2162**: Derive the netlist snapshot source path from the testbench
+- **PR #2160**: refactor: define cold-lockout baseline delta columns once
+- **PR #2143**: Use one UVLO trip sigma reduction for the corner, pair and residual
+- **PR #2148**: Reuse the point selector for mismatch node maxima
+- **PR #2158**: Read Challenge 5 crossing arrays directly in the timing renderer
+- **PR #2144**: Skip redundant Git probes in the append-only evidence check
+- **PR #2161**: Derive UVLO override response bodies from the deep step
+- **PR #2142**: test: compare full file inventories when UVLO startup generation is refused
+- **PR #2157**: Share scratch repository setup across layout provenance tests
+- **PR #2154**: Share the step-and-dwell loop across both UVLO staircase directions
+- **PR #2149**: Count predecessor corner logs without collecting filenames
+- **PR #2152**: refactor(sim): share the generated-file byte check in test_gen_requests
+- **PR #2145**: Keep recorded and projected item 7 rows together
+- **PR #2146**: Drop unused fields from the local PVT record builder
+- **PR #2120**: Partition collapse measurements by temperature in summarize.py
+- **PR #2104**: Keep each pull-down waveform with its generated deck description
+- **PR #2112**: Apply UVLO override fleet limits once when assembling requests
+- **PR #2114**: Derive the PDK-resistor response from the ideal-resistor request
+- **Issue #2171** (closed): Share the ratified VIH and VIL fractions across both input benches
+- **Issue #2173** (closed): Discover the remaining four generator deck inventories from Git
+- **Issue #2168** (closed): Share the JSON extraction command between the LVS and PEX runners
+- **Issue #2163** (closed): Derive the UVLO mismatch diagnostics from the graded PDK-resistor request
+- **Issue #2170** (closed): Share UVLO SPICE time and measurement formatters across the closure and guaranteed-off generators
+- **Issue #2151** (closed): Render the UVLO startup ramp-to-hold supply card once
+- **Issue #2156** (closed): Reuse the selected corner row for the logic-rail peak summary
+- **Issue #2169** (closed): Define the enlarged-input-pair UVLO trip deck name once
+- **Issue #2165** (closed): Share the SS case setup in the cold-lockout classification tests
+- **Issue #2172** (closed): Share schematic deck relocation between lockout hold and rail history
+- **Issue #2153** (closed): Deduplicate extracted rail-history corners once in request order
+- **Issue #2167** (closed): Drop the unreachable missing-reltol fallback from render_record
+- **Issue #2127** (closed): Count matching transient commands without collecting them
+- **Issue #2133** (closed): Keep UVLO-only generator loaders and guaranteed-off deck checks in the UVLO test module
+- **Issue #2134** (closed): Reuse prepared drive lines for UVLO override hold decks
+- **Issue #2137** (closed): Define folded power-array report metadata once
+- **Issue #2126** (closed): Derive the snapshot source path from the testbench
+- **Issue #2131** (closed): Describe Markdown delta columns by measurement, label and unit
+- **Issue #2138** (closed): Use one UVLO trip sigma reduction for the corner, pair and residual
+- **Issue #2109** (closed): Reuse the point selector for mismatch node maxima
+- **Issue #2140** (closed): Read Challenge 5 crossing arrays directly in the timing renderer
+- **Issue #2129** (closed): Skip redundant Git probes in the append-only evidence check
+- **Issue #2132** (closed): Derive the UVLO override response deck from its deep step
+- **Issue #2135** (closed): Compare full file inventories when UVLO startup generation is refused
+- **Issue #2128** (closed): Share scratch repository setup across layout provenance tests
+- **Issue #2110** (closed): Use one step-and-dwell loop for both UVLO closure staircase directions
+- **Issue #2130** (closed): Count superseded corner logs without copying their names
+- **Issue #2124** (closed): Share the generated-file byte check in sim/test_gen_requests.py
+- **Issue #2139** (closed): Keep recorded and projected item 7 rows together
+- **Issue #2115** (closed): Drop unused fields from the local PVT record builder
+- **Issue #2095** (closed): Partition collapse measurements by temperature in summarize.py
+- **Issue #2083** (closed): Keep each pull-down waveform with its generated deck description
+- **Issue #2101** (closed): Apply UVLO override fleet limits once when assembling requests
+- **Issue #2093** (closed): Derive the PDK-resistor response from the ideal-resistor request
 - **PR #2111**: Scale device sweep columns during extraction
 - **PR #2113**: Use one pin mapping for folded-array composition and connectivity
 - **PR #2125**: Build cold-lockout replay JSON only for valid evidence
