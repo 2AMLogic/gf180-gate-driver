@@ -261,6 +261,13 @@ def meas_words(tb, index, name, label, kind):
     return found[0]
 
 
+def format_meas_card(name, words):
+    """Render validated ``meas tran`` tokens under the request's measurement name."""
+    return "." + " ".join(
+        ["meas", "tran", name, *(_spelled(word) for word in words[3:])]
+    )
+
+
 def meas_card(tb, index, name, label, kind):
     """The manifest's one ``meas tran <label> <kind>`` command as the ``name`` card.
 
@@ -273,9 +280,7 @@ def meas_card(tb, index, name, label, kind):
     by :func:`meas_words`.
     """
     words = meas_words(tb, index, name, label, kind)
-    return "." + " ".join(
-        ["meas", "tran", name, *(_spelled(word) for word in words[3:])]
-    )
+    return format_meas_card(name, words)
 
 
 def uvlo_probes(tb):

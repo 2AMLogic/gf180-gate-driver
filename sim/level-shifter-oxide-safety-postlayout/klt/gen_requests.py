@@ -97,6 +97,7 @@ from harness import klt_request  # noqa: E402
 from harness.klt_drive import (  # noqa: E402
     PROCESSES,
     TEMPS_C,
+    format_meas_card,
     manifest as load_manifest,
     meas_card,
     meas_tran_index,
@@ -338,11 +339,12 @@ def step_measurements(tb):
 
     def peak_max(name):
         label = tb["measure"][name]
-        operands = meas_words(tb, index, name, label, "MAX")[4:]
+        words = meas_words(tb, index, name, label, "MAX")
+        operands = words[4:]
         if len(operands) != 1 or not re.fullmatch(
             r"[vV]\([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*\)", operands[0]
         ):
-            card = meas_card(tb, index, name, label, "MAX")
+            card = format_meas_card(name, words)
             raise SystemExit(
                 f"tb.json `meas tran {label} MAX` behind `{name}` must take "
                 f"one unwindowed `v(node)` voltage probe, found `{card}`"
