@@ -943,12 +943,14 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 with self.subTest(peak=name, case=case):
                     edit = partial(self._restated, command=command, lines=lines)
                     _, sim = self._sandbox((self.SLUG, edit))
+                    expected = f"meas tran {label}"
+                    if case == "windowed":
+                        expected = f"found `.{lines[0].replace(label, name, 1)}`"
                     self._assert_refusal_writes_no_requests(
                         sim,
                         self.GENERATOR,
                         f"`meas tran {label}` made {case}",
-                        "meas tran",
-                        label,
+                        expected,
                     )
 
     def test_generator_refuses_a_drifted_measure_expression(self) -> None:
