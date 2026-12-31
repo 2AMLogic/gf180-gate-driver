@@ -157,7 +157,7 @@ def first_crossing(
                 return x0
             frac = (math.log(thresh) - math.log(y0)) / (math.log(y1) - math.log(y0))
             return x0 + (x1 - x0) * frac
-        return x0 if y1 == y0 else x0 + (x1 - x0) * (thresh - y0) / (y1 - y0)
+        return x0 + (x1 - x0) * (thresh - y0) / (y1 - y0)
     return None
 
 
