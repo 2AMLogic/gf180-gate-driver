@@ -59,7 +59,7 @@ from . import pdk as harness_pdk
 from . import report
 from . import runner as harness_runner
 from . import testbench as tb_mod
-from .corners import PvtPoint
+from .corners import PvtPoint, device_corner_id
 from .evidence_lint import RECORDS_DIR, RECORD_SUFFIX
 from .pdk import Pdk
 from .report import sigfig
@@ -822,7 +822,7 @@ def run_device_main(
     deck: Path,
     process_corners: Sequence[Any],
     temperatures_c: Sequence[float],
-    run_point: Callable[[Pdk, Any, float], tuple[str, str, dict]],
+    run_point: Callable[[Pdk, Any, float], tuple[str, dict]],
     build_record_body: Callable[..., tuple[str, Any]],
     summarize: Callable[[Any], Sequence[str]],
     corner_key: Callable[[Any], str] = lambda corner: corner,
@@ -841,14 +841,14 @@ def run_device_main(
     * `process_corners` / `temperatures_c` -- the two grid axes, traversed
       corner-outer and temperature-inner. That is the order every committed
       record was written in, so it is the order kept here.
-    * `run_point(pdk, corner, temp_c) -> (corner_id, log, extracted)` -- runs
+    * `run_point(pdk, corner, temp_c) -> (log, extracted)` -- runs
       one grid point and parses it. A runner that drives *several* decks per
       point concatenates their logs inside its own `run_point` rather than
       teaching the driver about it (the retired UVLO trip runner did, for
       its hysteresis and response decks); the `log` it returns is the bytes
       that land in the corner log.
-    * `corner_key(corner)` -- the corner's name, used both as the `results`
-      key and as the log banner's `corner` field. The default suits a runner
+    * `corner_key(corner)` -- the corner name used in the `results` key,
+      log banner and device corner ID. The default suits a runner
       whose axis is already a `.LIB` section name; a runner iterating
       :class:`corners.Corner` objects passes `lambda c: c.name`.
     * `progress_detail(corner_id, extracted)` -- the text after `<cid>: ` on
@@ -877,8 +877,9 @@ def run_device_main(
     results: dict[tuple[str, float], dict] = {}
     for corner in process_corners:
         for temp in temperatures_c:
-            cid, log, extracted = run_point(pdk, corner, temp)
+            log, extracted = run_point(pdk, corner, temp)
             name = corner_key(corner)
+            cid = device_corner_id(name, temp)
             report.write_corner_log(
                 stage / report.CORNERS_DIR,
                 run.record,

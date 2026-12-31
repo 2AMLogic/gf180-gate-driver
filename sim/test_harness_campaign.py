@@ -2141,7 +2141,6 @@ class RunDeviceMainTests(_PatchedEnvCase):
             points.append((pdk, corner, temp_c))
             name = getattr(corner, "name", corner)
             return (
-                f"{name}_{temp_c:g}c_nosupply",
                 f"raw log for {name} @ {temp_c:g} C\n",
                 {"index": len(points)},
             )
@@ -2196,12 +2195,13 @@ class RunDeviceMainTests(_PatchedEnvCase):
         corners = [SimpleNamespace(name="tt"), SimpleNamespace(name="ff")]
         run = self._run(
             process_corners=corners,
-            temperatures_c=[27.0],
+            temperatures_c=[27.5],
             corner_key=lambda corner: corner.name,
         )
-        self.assertEqual(list(run.bodies[0][4]), [("tt", 27.0), ("ff", 27.0)])
-        log = (self.stage / "corners" / self.RECORD / "tt_27c_nosupply.log").read_text()
+        self.assertEqual(list(run.bodies[0][4]), [("tt", 27.5), ("ff", 27.5)])
+        log = (self.stage / "corners" / self.RECORD / "tt_27.5c_nosupply.log").read_text()
         self.assertIn("* corner    : tt\n", log)
+        self.assertIn("  tt_27.5c_nosupply: ok\n", run.out)
 
     def test_the_point_count_header_is_the_full_grid_size(self):
         self.assertIn(f"record {self.RECORD}: 4 corner points\n", self._run().out)

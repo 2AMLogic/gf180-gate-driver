@@ -33,7 +33,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from harness import campaign as harness_campaign  # noqa: E402
-from harness import corners as harness_corners  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
 from harness.evidence_lint import CORNERS_DIR, SNAPSHOT_DIR, SNAPSHOT_SUFFIX  # noqa: E402
 from harness.runner import parse_scalars as _parse_scalars  # noqa: E402
@@ -459,10 +458,10 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
 
 def _run_point(
     pdk: harness_pdk.Pdk, section: str, temp_c: float
-) -> tuple[str, str, dict]:
+) -> tuple[str, dict]:
     """One grid point: run the deck at `(section, temp_c)` and parse it."""
     log = _run_corner(DECK, pdk, section, temp_c)
-    return harness_corners.device_corner_id(section, temp_c), log, extract(log)
+    return log, extract(log)
 
 
 def _summarize(verdicts: dict[str, dict[str, str]]) -> list[str]:
