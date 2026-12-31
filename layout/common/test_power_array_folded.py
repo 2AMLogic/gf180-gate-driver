@@ -6,8 +6,8 @@
 Standard-library ``unittest`` only, and deliberately **PDK-free and
 klt-free** -- same convention ``layout/test_gen_gate_driver_core.py``
 documents for exactly the same reason: everything under test here is either
-pure arithmetic (the fold split, the ``mirror_y`` point transform, the
-cross-row tie geometry) or a pure verdict function over an already-captured
+pure arithmetic (the fold split, the row offset, the cross-row tie
+geometry) or a pure verdict function over an already-captured
 ``klt extract``-shaped dict, so this suite runs on a bare runner (the `test`
 job in ``.github/workflows/ci.yml``) with nothing but ``python3``.
 
@@ -44,12 +44,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from power_array_folded import (  # noqa: E402  (path set above)
     FoldError,
-    _mirror_y,
     build_tie_shapes,
     fold_connectivity_verdict,
     fold_rows,
     row_offset_y,
-    row_pads,
 )
 
 #: A real ``klt gen mos_array`` response, captured against a real `klt`
@@ -131,57 +129,12 @@ class FoldRowsTest(unittest.TestCase):
             fold_rows(4, 0)
 
 
-class MirrorYTest(unittest.TestCase):
-    """Pins ``klt gen-compose``'s own ``orientation: "mirror_y"`` transform.
-
-    ``(x, y) -> (x, -y)``, direction ``90 <-> 270``, ``0``/``180`` unchanged
-    -- klayout-tools docs/cli/gen-compose.md's "Transform semantics" table.
-    """
-
-    def test_horizontal_directions_unchanged(self):
-        self.assertEqual(_mirror_y(1.0, 2.0, 180), (1.0, -2.0, 180))
-        self.assertEqual(_mirror_y(1.0, 2.0, 0), (1.0, -2.0, 0))
-
-    def test_vertical_directions_swap(self):
-        self.assertEqual(_mirror_y(1.0, 2.0, 90), (1.0, -2.0, 270))
-        self.assertEqual(_mirror_y(1.0, 2.0, 270), (1.0, -2.0, 90))
-
-    def test_applying_twice_returns_to_start(self):
-        for direction in (0, 90, 180, 270):
-            x, y, d = _mirror_y(3.0, -5.0, direction)
-            self.assertEqual(_mirror_y(x, y, d), (3.0, -5.0, direction))
-
-
 class RowOffsetYTest(unittest.TestCase):
     def test_offset_matches_hand_computation(self):
         # row0 occupies [0, 4.46]; row1 (mirrored) needs gap_um clear space
         # above row0's own top, then its own (mirrored) 4.46um height.
         self.assertAlmostEqual(row_offset_y(REAL_ROW_REPORT, 4.0), 4.46 + 4.0 + 4.46)
         self.assertAlmostEqual(row_offset_y(REAL_ROW_REPORT, 0.0), 4.46 + 4.46)
-
-
-class RowPadsTest(unittest.TestCase):
-    def test_row0_unchanged(self):
-        pads = row_pads(REAL_ROW_REPORT, "none", 0.0)
-        self.assertEqual(pads["s"][:3], (0.21, 0.21, 180))
-        self.assertEqual(pads["d"][:3], (4.93, 3.43, 0))
-        self.assertEqual(pads["g"][:3], (2.57, 4.25, 90))
-
-    def test_row1_mirrored_and_offset(self):
-        offset_y = row_offset_y(REAL_ROW_REPORT, 4.0)
-        pads = row_pads(REAL_ROW_REPORT, "mirror_y", offset_y)
-        # x unchanged by a Y-mirror; y negated then shifted by offset_y;
-        # 90 <-> 270, 0/180 unchanged. Compared with assertAlmostEqual on the
-        # y term since offset_y itself carries float rounding noise.
-        for role, (x, y, d) in (("s", (0.21, 12.71, 180)), ("d", (4.93, 9.49, 0)), ("g", (2.57, 8.67, 270))):
-            got_x, got_y, got_d = pads[role][:3]
-            self.assertAlmostEqual(got_x, x)
-            self.assertAlmostEqual(got_y, y)
-            self.assertEqual(got_d, d)
-
-    def test_rejects_unknown_orientation(self):
-        with self.assertRaises(FoldError):
-            row_pads(REAL_ROW_REPORT, "mirror_x", 0.0)
 
 
 class BuildTieShapesTest(unittest.TestCase):
@@ -195,7 +148,7 @@ class BuildTieShapesTest(unittest.TestCase):
     """
 
     def test_shapes_match_hand_computation(self):
-        shapes, row0, row1, offset_y = build_tie_shapes(
+        shapes, offset_y = build_tie_shapes(
             REAL_ROW_REPORT, gap_um=4.0, trunk_margin_um=1.0
         )
         self.assertAlmostEqual(offset_y, 12.92)
@@ -219,15 +172,6 @@ class BuildTieShapesTest(unittest.TestCase):
         # mask.
         got_rects = [shape["rect_um"] for shape in shapes]
         self.assertEqual(got_rects, expected_rects)
-
-        # row0/row1 pads returned alongside the shapes match row_pads()'s own
-        # output for the same inputs (no silent second, divergent copy of the
-        # placement math).
-        self.assertEqual(row0["g"][:3], (2.57, 4.25, 90))
-        got_x, got_y, got_d = row1["g"][:3]
-        self.assertAlmostEqual(got_x, 2.57)
-        self.assertAlmostEqual(got_y, 8.67)
-        self.assertEqual(got_d, 270)
 
     def test_bare_poly_gate_raises(self):
         # gate_contact=False's real reported shape (gate on Poly2, source/
