@@ -78,30 +78,6 @@ def build_parser() -> argparse.ArgumentParser:
     return extract_cli.build_parser(__doc__)
 
 
-def build_extract_argv(
-    klt: str, gds: Path, *, deck: str, top: str, spice_path: Path
-) -> list[str]:
-    """The ``klt extract`` command for one run: the JSON report, plus the raw
-    deck only where the batch collector checks it.
-
-    A local run passes ``--no-netlist`` and names no output (``klt`` refuses
-    the two together). A batch-routed run names ``spice_path`` instead and
-    omits the flag: the collector writes the deck there after matching it to
-    the runner's ``netlist_sha256``, a check it skips under ``--no-netlist``.
-    """
-    argv = [
-        klt, "extract", str(gds),
-        "--deck", deck,
-        "--top", top,
-        "--parasitics",
-        "--format", "json",
-    ]
-    # Without an explicit --backend, klt selects its backend from the environment.
-    if os.environ.get(BACKEND_ENV, "").strip() == "batch":
-        return [*argv, "-o", str(spice_path)]
-    return [*argv, "--no-netlist"]
-
-
 def main() -> int:
     args = build_parser().parse_args()
 
@@ -117,13 +93,19 @@ def main() -> int:
     record_id = signoff_store.new_record_id(REPO_ROOT, bench, reports_dir)
     stage = signoff_store.stage_dir(REPO_ROOT, bench, record_id)
     gds_rel = gds_path.relative_to(REPO_ROOT)
-    spice_path = stage / f"{record_id}.pex-extract.spice"
+    # A local run keeps the JSON report alone. The batch collector writes the
+    # deck to ``-o`` after matching it to the runner's ``netlist_sha256``, a
+    # check it skips under ``--no-netlist``. Without an explicit --backend,
+    # klt selects its backend from the environment.
+    batch = os.environ.get(BACKEND_ENV, "").strip() == "batch"
+    spice_path = stage / f"{record_id}.pex-extract.spice" if batch else None
 
     try:
         proc = klt_report.run_klt(
             REPO_ROOT,
-            build_extract_argv(
-                klt, gds_rel, deck=args.deck, top=top, spice_path=spice_path),
+            extract_cli.build_extract_argv(
+                klt, gds_rel, deck=args.deck, top=top, spice_path=spice_path,
+                parasitics=True),
         )
     except klt_report.KltRunError:
         return 1

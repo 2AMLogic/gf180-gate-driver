@@ -186,13 +186,8 @@ def main() -> int:
     try:
         extract_proc = klt_report.run_klt(
             REPO_ROOT,
-            [
-                klt, "extract", str(gds_rel),
-                "--deck", args.deck,
-                "--top", top,
-                "--format", "json",
-                "-o", str(extracted),
-            ],
+            extract_cli.build_extract_argv(
+                klt, gds_rel, deck=args.deck, top=top, spice_path=extracted),
         )
     except klt_report.KltRunError:
         return 1
