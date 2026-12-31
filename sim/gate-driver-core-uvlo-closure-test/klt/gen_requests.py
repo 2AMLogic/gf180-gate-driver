@@ -59,6 +59,7 @@ sim/test_gen_requests_closure.py holds the committed bytes to this file.
 from __future__ import annotations
 
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -165,23 +166,22 @@ def _staircase_pwl() -> tuple[list[tuple[float, float]], float, float]:
     step_s = STEP_V / RATE_V_PER_S
     levels = _levels()
     points = [(0.0, 0.0), (END_HOLD_S, 0.0)]
-    now = END_HOLD_S
-    for level in levels[1:]:
-        now += step_s
-        edge_start = now  # the last one kept is the arrival at the edge
-        points.append((now, level))
-        now += DWELL_S
-        points.append((now, level))
-    now += END_HOLD_S - DWELL_S
-    edge_end = now
-    points.append((now, WINDOW_EDGE_V))
-    for level in reversed(levels[:-1]):
-        now += step_s
-        points.append((now, level))
-        now += DWELL_S
-        points.append((now, level))
-    now += END_HOLD_S - DWELL_S
-    points.append((now, 0.0))
+
+    def append_steps(ordered_levels: Iterable[float]) -> float:
+        """Append the ramp and dwell for each level and return the last arrival time."""
+        arrival = points[-1][0]
+        for level in ordered_levels:
+            arrival = points[-1][0] + step_s
+            points.append((arrival, level))
+            points.append((arrival + DWELL_S, level))
+        return arrival
+
+    edge_start = append_steps(levels[1:])
+    extra_hold_s = END_HOLD_S - DWELL_S
+    edge_end = points[-1][0] + extra_hold_s
+    points.append((edge_end, WINDOW_EDGE_V))
+    append_steps(reversed(levels[:-1]))
+    points.append((points[-1][0] + extra_hold_s, 0.0))
     return points, edge_start, edge_end
 
 
