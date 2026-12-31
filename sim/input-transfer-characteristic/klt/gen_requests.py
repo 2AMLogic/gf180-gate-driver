@@ -82,6 +82,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.corners import DEFAULT_RAILS  # noqa: E402
 from harness.corners import DEFAULT_TEMPERATURES_C  # noqa: E402
+from harness.input_levels import VIH_FRAC, VIL_FRAC  # noqa: E402
 from harness.klt_drive import nominal_supply_v  # noqa: E402
 from harness.klt_drive import supply_v  # noqa: E402
 from harness.klt_request import envelope  # noqa: E402
@@ -106,10 +107,6 @@ TYPICAL_TEMPERATURE_C = 27.0
 # The T1 item-5 spec row the graded request's two width rows are tagged with
 # (verification/signoff/manifest.json, spec_rows."5").
 INPUT_HYSTERESIS_ROW = "input_hysteresis"
-
-# Decision record 0001 Decision 2: the guaranteed ratiometric input levels.
-VIH_FRAC = 0.7
-VIL_FRAC = 0.3
 
 # The bench's reading of "reads high" / "reads low" at IN_DRV and OUT, as a
 # fraction of the drive rail those nodes swing over.
@@ -137,7 +134,7 @@ _READS_LOW = {"max": READS_LOW_MAX}
 # A labelled plateau is sampled; one with a limit is a graded level, one
 # without is a full-swing reference. The PWL, the stop time and every sample
 # time follow from this table, so an inserted or moved row carries its sample.
-# Both 0.7 and 0.3 are approached first from 0, then from 1.
+# Both VIH and VIL are approached first from 0, then from 1.
 PLATEAUS = (
     (0.0, None, None),
     (VIH_FRAC, "hi_up", _READS_HIGH),
@@ -408,7 +405,7 @@ def levels_body() -> str:
         "*\n"
         "* Same DUT, rails, ground tie, 1 nF reference load and rail-normalised\n"
         "* monitors as body-hysteresis.spice; only IN's waveform differs. An\n"
-        "* external source actively drives IN to 0.7 and 0.3 of VDD_LOGIC, each\n"
+        f"* external source actively drives IN to {VIH_FRAC:g} and {VIL_FRAC:g} of VDD_LOGIC, each\n"
         "* approached from the opposite state as well as from zero, with\n"
         "* full-swing plateaux between for the block's own reference levels.\n"
         "* The unit levels ride `pls`, scaled by v(VDD_LOGIC) in `bin`, because\n"
