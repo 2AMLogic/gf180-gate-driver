@@ -433,33 +433,30 @@ def generate(
     )
 
     gds_path = os.path.join(out_dir, f"{cell_name}.gds")
+    blocks = [
+        {
+            "id": "row0",
+            "generator_report": row_report,
+            "offset_um": {"x": 0.0, "y": 0.0},
+        },
+        {
+            "id": "row1",
+            "generator_report": row_report,
+            "orientation": "mirror_y",
+            "offset_um": {"x": 0.0, "y": offset_y},
+        },
+        {
+            "id": "tie",
+            "generator_report": tie_report,
+            "offset_um": {"x": 0.0, "y": 0.0},
+        },
+    ]
     compose_request = {
-        "blocks": [
-            {
-                "id": "row0",
-                "generator_report": row_report,
-                "offset_um": {"x": 0.0, "y": 0.0},
-            },
-            {
-                "id": "row1",
-                "generator_report": row_report,
-                "orientation": "mirror_y",
-                "offset_um": {"x": 0.0, "y": offset_y},
-            },
-            {
-                "id": "tie",
-                "generator_report": tie_report,
-                "offset_um": {"x": 0.0, "y": 0.0},
-            },
-        ],
+        "blocks": blocks,
         "placement": {
             "strategy": "explicit",
-            "order": ["row0", "row1", "tie"],
-            "origins_um": {
-                "row0": {"x": 0.0, "y": 0.0},
-                "row1": {"x": 0.0, "y": offset_y},
-                "tie": {"x": 0.0, "y": 0.0},
-            },
+            "order": [block["id"] for block in blocks],
+            "origins_um": {block["id"]: block["offset_um"] for block in blocks},
         },
         "pins": [
             {"net": s_name, "block": "row0", "port": "U0_S"},
