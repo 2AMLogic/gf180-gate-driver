@@ -55,6 +55,7 @@ ngspice.
 import argparse
 import hashlib
 import sys
+from copy import deepcopy
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -557,15 +558,12 @@ def oxide_rows(arm):
 
 
 def drive_requests(tb, body_by_arm):
-    """The item-5 shards on each arm: the signoff CLI's own seven, not a copy.
-
-    One call of ``item5_shard_requests`` per arm, so each arm's requests are
-    built afresh and the deck and the oxide probes this lays on them touch
-    that arm alone (issue #1416).
-    """
+    """Build the item-5 shards once and give each arm an independent copy of each shard."""
+    shards = item5_shard_requests(tb)
     reqs = {}
     for arm in ARMS:
-        for stem, req in item5_shard_requests(tb):
+        for stem, base in shards:
+            req = deepcopy(base)
             req["netlist"] = body_by_arm[arm]
             req["measurements"] += oxide_rows(arm)
             reqs[f"request-drive-{arm}-{stem}.json"] = req

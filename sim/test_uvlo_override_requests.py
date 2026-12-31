@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import pathlib
 from collections import Counter
+from copy import deepcopy
 import shutil
 import sys
 import tempfile
@@ -343,6 +344,30 @@ class OverrideStudyGenerator(unittest.TestCase):
                     for row in rows:
                         self.assertEqual(measurements(study, {row: 0})[row], measurements(item5, {row: 0})[row])
                     self.assertEqual(study["netlist"], f"body-drive-{arm}.spice")
+
+    def test_drive_requests_build_shards_once_and_isolate_arm_edits(self) -> None:
+        study = _load_by_path(SIM / SCRIPT, "uvlo_override_for_test")
+        tb = study.manifest(study.CORE_KLT)
+        bases = study.item5_shard_requests(tb)
+        original_bases = deepcopy(bases)
+        decks = {arm: f"body-drive-{arm}.spice" for arm in ARMS}
+        with mock.patch.object(study, "item5_shard_requests", return_value=bases) as build:
+            requests = study.drive_requests(tb, decks)
+        build.assert_called_once_with(tb)
+        self.assertEqual(
+            list(requests),
+            [f"request-drive-{arm}-{stem}.json" for arm in ARMS for stem, _ in bases],
+        )
+
+        committed = requests["request-drive-committed-nominal-main.json"]
+        gated = requests["request-drive-gated-nominal-main.json"]
+        original_gated = deepcopy(gated)
+        committed["corners"]["temperature_c"].clear()
+        committed["measurements"][0]["limits"].clear()
+        committed["options"]["timeout_s"] = 1
+        committed["batch"]["max_units_per_job"] = 1
+        self.assertEqual(gated, original_gated)
+        self.assertEqual(bases, original_bases)
 
     def test_the_new_gate_nodes_are_probed_ungraded(self) -> None:
         gated = self.requests["request-drive-gated-nominal-main.json"]["measurements"]
