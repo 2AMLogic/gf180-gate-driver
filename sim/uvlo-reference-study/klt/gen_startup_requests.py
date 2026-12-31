@@ -873,6 +873,10 @@ class StartupDeck:
     dut: str = IDEAL_DUT
 
 
+def _ramp_to_hold_supply(edge, stop, volts):
+    return f"vsup VDD_DRV 0 pwl(0 0 {edge} {volts} {stop} {volts})"
+
+
 def _hold_deck(title, volts, state):
     """One stuck-rail hold's deck: the supply card ramps to ``volts`` by
     ``HOLD_RAMP_END`` and parks there to ``HOLD_TRAN_STOP``, the stop its
@@ -882,7 +886,7 @@ def _hold_deck(title, volts, state):
     stop_us = HOLD_TRAN_STOP.removesuffix("u")
     return StartupDeck(
         title,
-        f"vsup VDD_DRV 0 pwl(0 0 {HOLD_RAMP_END} {volts} {HOLD_TRAN_STOP} {volts})",
+        _ramp_to_hold_supply(HOLD_RAMP_END, HOLD_TRAN_STOP, volts),
         f"pwl 0 -> {volts} V over {ramp_us} us, then hold {volts} V to "
         f"{stop_us} us. {state}",
     )
@@ -917,7 +921,7 @@ def startup_cases():
         (
             StartupDeck(
                 f"startup grid, power-on ramp 0 -> 6 V at {slow_edge_us} us per edge (slowest rate).",
-                f"vsup VDD_DRV 0 pwl(0 0 {slow_edge_us}u 6 {RAMP_SLOW_STOP_US}u 6)",
+                _ramp_to_hold_supply(f"{slow_edge_us}u", f"{RAMP_SLOW_STOP_US}u", 6),
                 f"pwl 0 -> 6 V over {slow_edge_us} us, then hold 6 V to {RAMP_SLOW_STOP_US} us. Quasi-static end of the\n"
                 "rate axis; the release/assert crossings of `lockout` are graded on it.",
             ),
@@ -929,7 +933,7 @@ def startup_cases():
         (
             StartupDeck(
                 f"startup grid, power-on ramp 0 -> 6 V at {harness_edge_us} us per edge (harness rate).",
-                f"vsup VDD_DRV 0 pwl(0 0 {harness_edge_us}u 6 {RAMP_HARNESS_STOP_US}u 6)",
+                _ramp_to_hold_supply(f"{harness_edge_us}u", f"{RAMP_HARNESS_STOP_US}u", 6),
                 f"pwl 0 -> 6 V over {harness_edge_us} us, then hold to {RAMP_HARNESS_STOP_US} us -- the same edge rate the\n"
                 "trip envelopes (0024 and the DR-0018 baseline) ramp at.",
             ),
@@ -944,7 +948,7 @@ def startup_cases():
         (
             StartupDeck(
                 f"startup grid, power-on ramp 0 -> 6 V at {fast_edge_us} us per edge (fast).",
-                f"vsup VDD_DRV 0 pwl(0 0 {fast_edge_us}u 6 {RAMP_FAST_STOP_US}u 6)",
+                _ramp_to_hold_supply(f"{fast_edge_us}u", f"{RAMP_FAST_STOP_US}u", 6),
                 f"pwl 0 -> 6 V over {fast_edge_us} us, then hold to {RAMP_FAST_STOP_US} us. Fast enough that the core\n"
                 "(XCC 3.2 pF, ~2 us startup) is still settling while VDD crosses the trip\n"
                 "window; graded on the settled end state, crossings reported where they\n"
@@ -958,7 +962,7 @@ def startup_cases():
         (
             StartupDeck(
                 f"startup grid, power-on ramp 0 -> 6 V at {vfast_edge_ns} ns per edge (very fast).",
-                f"vsup VDD_DRV 0 pwl(0 0 {vfast_edge_ns}n 6 {RAMP_VFAST_STOP_US}u 6)",
+                _ramp_to_hold_supply(f"{vfast_edge_ns}n", f"{RAMP_VFAST_STOP_US}u", 6),
                 f"pwl 0 -> 6 V over {vfast_edge_ns} ns, then hold to {RAMP_VFAST_STOP_US} us. No UVLO comparator can\n"
                 f"assert inside a {vfast_edge_ns} ns cold ramp; graded on the settled end state only.",
             ),
