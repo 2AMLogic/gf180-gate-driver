@@ -138,6 +138,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "com
 
 import klt_report  # noqa: E402  (path set above)
 from gen_gate_driver_core import (  # noqa: E402  (path set above)
+    DEFAULT_PDK,
     HERE,
     L_METAL1,
     L_METAL2,
@@ -159,7 +160,6 @@ L_DNWELL = (12, 0)
 L_COMP = (22, 0)
 L_POLY = (30, 0)
 DEFAULT_GDS = os.path.join(HERE, f"{TOP_CELL}.gds")
-DEFAULT_PDK = "gf180mcuD"
 
 
 # --------------------------------------------------------------------------- #
