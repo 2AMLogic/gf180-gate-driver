@@ -81,6 +81,7 @@ WINDOW_EDGE_V = FALLING_RANGE[0]
 
 # The logic rail's own points, read off the harness rail: nominal and +/-10 %.
 _VLOGIC = next(rail for rail in DEFAULT_RAILS if rail.name == "vlogic")
+LOGIC_PARAM = f".param v_logic={_VLOGIC.nominal_v:g}"
 LOGIC_RAILS_V = tuple(supply_points(_VLOGIC.nominal_v, _VLOGIC.tolerance))
 
 # The stimulus on OUT: a resistor from a fixed source beside the 1 nF load.
@@ -187,7 +188,7 @@ def _staircase_pwl() -> tuple[list[tuple[float, float]], float, float]:
 def staircase_deck(points: list[tuple[float, float]]) -> str:
     """The staircase deck, its rail driven through `points`."""
     pwl = " ".join(f"{_time(t)} {v:.2f}" for t, v in points)
-    return f"""* gate-driver-core-uvlo-closure-test -- `klt sim` circuit BODY of the
+    header = f"""* gate-driver-core-uvlo-closure-test -- `klt sim` circuit BODY of the
 * quasi-static staircase leg of the UVLO guaranteed-off closure test (decision
 * record 0036, issue #1387). Rendered by gen_requests.py; do not edit.
 *
@@ -212,7 +213,13 @@ def staircase_deck(points: list[tuple[float, float]]) -> str:
 * A pull-down that is missing lets OUT rise; the discharged 1 nF alone does not.
 * The request grades the pull-down's own current and OUT's voltage.
 *
-* GND_LOGIC and GND_DRV are two pins but one electrical node by design intent
+"""
+    return header + _circuit(LOGIC_PARAM, pwl)
+
+
+def _circuit(params: str, pwl: str) -> str:
+    """Shared closure circuit with the leg's drive-rail parameters and PWL points."""
+    return f"""* GND_LOGIC and GND_DRV are two pins but one electrical node by design intent
 * (decision record 0001, Decision 1), tied as every sibling bench ties them.
 *
 * Harness-wide transient tolerance (sim/harness/runner.py DEFAULT_TRAN_RELTOL),
@@ -227,7 +234,7 @@ def staircase_deck(points: list[tuple[float, float]]) -> str:
 * current through a transient only when the deck saves it.
 .save {XMPD_I}
 
-.param v_logic=3.3
+{params}
 
 vsup_drv VDD_DRV 0 pwl({pwl})
 vsup_logic VDD_LOGIC 0 dc {{v_logic}}
@@ -244,6 +251,45 @@ cload outcap GND_DRV 1n
 vpull outpull 0 dc {PULLUP_SOURCE_V:.1f}
 rpull outpull OUT {PULLUP_OHMS / 1e3:g}k
 """
+
+
+def trip_deck() -> str:
+    """The falling and rising requests select the rail's start and hold levels."""
+    header = f"""* gate-driver-core-uvlo-closure-test -- `klt sim` circuit BODY of the two
+* trip legs of the UVLO guaranteed-off closure test (decision record 0036,
+* issue #1387).
+*
+* Same DUT and 1 nF reference load as
+* ../../gate-driver-core-uvlo-guaranteed-off/klt/body-guaranteed-off.spice: the
+* live fragment design/netlist/gate_driver_core.spice, pulled in by .include so
+* its sha256 lands in the report's environment.netlist_closure. x1
+* level_shifter, x2 output_stage and x3 uvlo sit flat at deck level, so the
+* clamp state is read at v(x3.lockout) and at the drain current of its
+* pull-down, @m.x3.xmpd[id]. No models/.lib/.temp/.control/.end -- klt owns
+* those.
+*
+* VDD_DRV is the quantity under test, so it is not a corners.supply_v target.
+* Its supply history is the request's case axis, corners.params over three
+* top-level parameters this deck reads:
+*   v_start -- the level held from the DC operating point at t = 0 to 20 us,
+*              the settled state a hold is approached from;
+*   v_hold  -- the level the rail is then ramped to at 0.3 V/us (the
+*              standalone trip sweep's edge rate) and held to the {TRIP_STOP_S * 1e6:g} us stop;
+*   v_logic -- VDD_LOGIC, with IN tied to it.
+* A ramp is stretched to 1 us when the two levels are equal, so the PWL keeps
+* strictly increasing time points. Every case is its own transient.
+*
+* OUT carries a stimulus beside the 1 nF load: rpull, {PULLUP_OHMS / 1e3:g} kOhm to vpull, a
+* fixed {PULLUP_SOURCE_V:.1f} V source that does not collapse with VDD_DRV. The settled holds are
+* graded on the pull-down's own current as well as on OUT's voltage.
+*
+"""
+    params = f""".param v_start={FALLING_START_V:.1f}
+.param v_hold={WINDOW_EDGE_V:g}
+{LOGIC_PARAM}
+.param t_ramp={{max(abs(v_hold-v_start)/300k, 1u)}}"""
+    pwl = "0 {v_start} 20u {v_start} {20u+t_ramp} {v_hold} " + _time(TRIP_STOP_S) + " {v_hold}"
+    return header + _circuit(params, pwl)
 
 
 #: What the control's deck appends to the staircase deck: the note and the card.
@@ -395,6 +441,7 @@ def main() -> None:
     deck = staircase_deck(points)
     (HERE / STAIRCASE).write_text(deck)
     (HERE / STAIRCASE_CONTROL).write_text(deck + CONTROL_BLOCK)
+    (HERE / TRIP).write_text(trip_deck())
 
     stop = points[-1][0]
     analysis = {"kind": "tran", "args": f"1u {_time(stop)}"}

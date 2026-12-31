@@ -21,7 +21,7 @@ Two things separate this bench from the probe beside it:
 
 | File | What |
 |---|---|
-| `gen_requests.py` | Renders the two staircase decks and emits the six requests (deterministic). The window edge, the lockout level, `OUT`'s low proxy and the trip step are the shared definitions (`harness/uvlo_limits.py`, `harness/uvlo_levels.py`, `harness/uvlo_transient.py`); the process and temperature axes and the logic rail's ±10 % points come from `harness/corners.py`; the envelope from `harness/klt_request.py`. |
+| `gen_requests.py` | Generates all three circuit decks and eight requests. The window edge, the lockout level, `OUT`'s low proxy and the trip step are the shared definitions (`harness/uvlo_limits.py`, `harness/uvlo_levels.py`, `harness/uvlo_transient.py`); the process and temperature axes and the logic rail's ±10 % points come from `harness/corners.py`; the envelope from `harness/klt_request.py`. |
 | `body-closure-staircase.spice` | Quasi-static staircase: every drive-domain node opens at a 0 V rail with the pull-up live; the rail climbs to 3.30 V in 100 mV steps at 1 V/ms, dwelling 500 µs on each, holds 1 ms on the 3.30 V bound and descends the same way to 0 V. `VDD_LOGIC` and `IN` are the request's `v_logic` case axis. |
 | `body-closure-staircase-control.spice` | The negative control: the same deck and one card, a 0 V source on `x3.lockout`, which holds `XMPD` off and leaves every other device connected. |
 | `body-closure-trip.spice` | The two trip legs at 0.3 V/µs; the case axis is `v_start`, `v_hold` and `v_logic`. |
