@@ -717,10 +717,13 @@ def main(argv: list[str] | None = None) -> int:
         )
     errors = _evidence_errors(summary, baseline)
     if args.format == "json":
-        payload = {"replay": summary}
-        if baseline is not None:
-            payload["baseline"] = baseline
-        print(json.dumps({"errors": errors} if errors else payload, indent=2))
+        if errors:
+            payload = {"errors": errors}
+        else:
+            payload = {"replay": summary}
+            if baseline is not None:
+                payload["baseline"] = baseline
+        print(json.dumps(payload, indent=2))
     else:
         report = (
             _render_invalid_evidence(errors)
