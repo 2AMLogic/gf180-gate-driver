@@ -45,6 +45,7 @@ sys.path.insert(0, str(HERE.parents[2]))  # sim/, for the harness package
 from harness import klt_drive  # noqa: E402
 from harness.klt_request import (  # noqa: E402
     measurement,
+    process_entries,
     write_request,
 )
 from harness.schematic_deck import (  # noqa: E402
@@ -169,13 +170,9 @@ def shifted(row, hold_end_ns, lockout):
     return out
 
 
-def request(tb, body, lockout, processes, temps, supply, hold_end_ns):
-    """The graded bench's rows over one rail-history body and corner set."""
-    base = klt_drive.schematic_request(
-        tb, processes, temps, supply, "nominal", include_vdrv_probe=True
-    )
+def shifted_measurements(graded_rows, hold_end_ns, lockout):
     rows = []
-    for row in base["measurements"]:
+    for row in graded_rows:
         if "spice" in row:
             rows.append(shifted(row, hold_end_ns, lockout))
         else:
@@ -187,13 +184,18 @@ def request(tb, body, lockout, processes, temps, supply, hold_end_ns):
             "V",
         )
     )
-    base["netlist"] = body
-    base["analysis"] = {
-        "kind": "tran",
-        "args": f"{STEP} {hold_end_ns + IN_PERIOD_NS}n {hold_end_ns}n",
+    return rows
+
+
+def point_corners(points):
+    """Cross the selected processes, temperatures and tied rail pairs."""
+    return {
+        "process": process_entries(sorted({point.process for point in points})),
+        "temperature_c": sorted({point.temperature_c for point in points}),
+        "supply_v": klt_drive.paired_supply_v(
+            sorted({(point.logic_v, point.drive_v) for point in points})
+        ),
     }
-    base["measurements"] = rows
-    return base
 
 
 def generate(out, extracted):
@@ -232,10 +234,31 @@ def generate(out, extracted):
             staged.mkdir(parents=True, exist_ok=True)
         (out / name).write_text(text)
 
-    def over(body, lockout, processes, temps, supply):
-        """``request`` over ``body``, timed by the hold end that deck was given."""
+    template = klt_drive.schematic_request(
+        tb,
+        klt_drive.PROCESSES,
+        klt_drive.TEMPS_C,
+        klt_drive.nominal_supply_v(),
+        "nominal",
+        include_vdrv_probe=True,
+    )
+
+    def over(body, lockout, corners):
+        """Time the request from the end of the hold in this body."""
         hold_end_ns = bodies[body][1]
-        return request(tb, body, lockout, processes, temps, supply, hold_end_ns)
+        return {
+            **template,
+            "netlist": body,
+            "corners": corners,
+            "analysis": {
+                "kind": "tran",
+                "args": f"{STEP} {hold_end_ns + IN_PERIOD_NS}n {hold_end_ns}n",
+            },
+            "measurements": shifted_measurements(
+                template["measurements"], hold_end_ns, lockout
+            ),
+            "options": template["options"].copy(),
+        }
 
     def write_extracted(stem, points):
         """One extracted-DUT request per point over the ``stem`` body."""
@@ -243,38 +266,19 @@ def generate(out, extracted):
             req = over(
                 f"extracted/body-{stem}.spice",
                 EXTRACTED_LOCKOUT,
-                (point.process,),
-                [point.temperature_c],
-                klt_drive.paired_supply_v([(point.logic_v, point.drive_v)]),
+                point_corners((point,)),
             )
             req["netlist_source"] = "extracted"
             write_request(out / f"request-extracted-{stem}-{point.name}.json", req)
 
-    # Cross the selected axes for the schematic controls, keeping each rail pair tied.
-    rate_processes = sorted({point.process for point in SLOW_POINTS})
-    rate_temps = sorted({point.temperature_c for point in SLOW_POINTS})
-    rate_rails = sorted({(point.logic_v, point.drive_v) for point in SLOW_POINTS})
-    rate_supply = klt_drive.paired_supply_v(rate_rails)
-    nominal = klt_drive.nominal_supply_v()
+    rate_corners = point_corners(SLOW_POINTS)
     for stem, _, _ in APPROACHES:
-        grid = over(
-            f"body-{stem}.spice",
-            SCHEMATIC_LOCKOUT,
-            klt_drive.PROCESSES,
-            klt_drive.TEMPS_C,
-            nominal,
-        )
+        grid = over(f"body-{stem}.spice", SCHEMATIC_LOCKOUT, template["corners"])
         grid["options"]["timeout_s"] = GRID_TIMEOUT_S
         write_request(out / f"request-{stem}.json", grid)
         write_request(
             out / f"request-slow-{stem}.json",
-            over(
-                f"body-slow-{stem}.spice",
-                SCHEMATIC_LOCKOUT,
-                rate_processes,
-                rate_temps,
-                rate_supply,
-            ),
+            over(f"body-slow-{stem}.spice", SCHEMATIC_LOCKOUT, rate_corners),
         )
         write_extracted(stem, POINTS)
     write_extracted("slow-from-zero", SLOW_POINTS)
