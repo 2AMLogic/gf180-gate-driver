@@ -76,7 +76,8 @@ def projected_status(testbench, measurement, corner_id, schematic, extracted):
     unrecorded = row(testbench, measurement, corner_id, schematic, extracted)
     statuses = p.grade(unrecorded, LIMITS[(testbench, measurement)])
     report = report_of([{**unrecorded, **statuses}])
-    return p.project(report, LIMITS)["rows"][0]["status"]
+    _, now = p.project(report, LIMITS)["rows"][0]
+    return now["status"]
 
 
 class DecemberReport(unittest.TestCase):
@@ -87,7 +88,8 @@ class DecemberReport(unittest.TestCase):
         cls.report = json.loads(DECEMBER_REPORT.read_text())
         cls.limits = p.recorded_limits(cls.report, REPO_ROOT)
         cls.projection = p.project(cls.report, cls.limits)
-        cls.rows = {(r["spec_row"], r["corner_id"]): r for r in cls.projection["rows"]}
+        cls.projected = [now for _, now in cls.projection["rows"]]
+        cls.rows = {(was["spec_row"], was["corner_id"]): (was, now) for was, now in cls.projection["rows"]}
 
     def test_limits_come_from_the_requests_the_report_hashed(self):
         self.assertEqual(len(self.limits), 14)  # 7 measurements x 2 requests
@@ -108,7 +110,7 @@ class DecemberReport(unittest.TestCase):
 
     def test_four_current_values_against_both_limits(self):
         values = {
-            (corner, leg): self.rows[(SINK, corner)][f"{leg}_value"]
+            (corner, leg): self.rows[(SINK, corner)][0][f"{leg}_value"]
             for corner in (SS_HOT, SF_HOT)
             for leg in ("schematic", "extracted")
         }
@@ -127,13 +129,15 @@ class DecemberReport(unittest.TestCase):
 
     def test_projection_moves_exactly_the_two_named_rows(self):
         self.assertEqual(self.projection["projected"], PROJECTED)
-        moved = [(r["spec_row"], r["corner_id"], r["recorded_status"], r["status"]) for r in self.projection["moved"]]
+        moved = [(w["spec_row"], w["corner_id"], w["status"], n["status"]) for w, n in self.projection["moved"]]
         self.assertEqual(moved, [(SINK, SS_HOT, "fail", "pass"), (SINK, SF_HOT, "fail", "pass")])
-        unchanged = [r for r in self.projection["rows"] if r["status"] == r["recorded_status"]]
+        unchanged = [(was, now) for was, now in self.projection["rows"] if now["status"] == was["status"]]
         self.assertEqual(len(unchanged), 418)
+        self.assertTrue(all(now is was for was, now in unchanged))  # out of scope: one row, not a copy
+        self.assertEqual([was for was, _ in self.projection["rows"]], self.report["delta"])
 
     def test_three_failures_remain_and_none_is_a_stretch_row(self):
-        failing = [r for r in self.projection["rows"] if r["status"] == "fail"]
+        failing = [r for r in self.projected if r["status"] == "fail"]
         still_failing = sorted((r["spec_row"], r["corner_id"]) for r in failing)
         self.assertEqual(
             still_failing,
@@ -147,15 +151,15 @@ class DecemberReport(unittest.TestCase):
     def test_nominal_cold_source_row_keeps_its_fail(self):
         # Both legs sit above DR-0020's 0.45 A floor. This record does not
         # propose DR-0020 for item 7, so the row is graded at 0.5 A as recorded.
-        cold = self.rows[("request-nominal.ipeak_source_a", "ss/vsup_drv=4.500_vsup_logic=2.970V/-40C")]
+        cold, projected = self.rows[("request-nominal.ipeak_source_a", "ss/vsup_drv=4.500_vsup_logic=2.970V/-40C")]
         self.assertEqual((cold["schematic_value"], cold["extracted_value"]), (0.49943587739, 0.46547893927))
-        self.assertEqual((cold["recorded_status"], cold["status"]), ("fail", "fail"))
+        self.assertEqual((cold["status"], projected["status"]), ("fail", "fail"))
 
     def test_every_timing_row_keeps_its_recorded_classification(self):
-        timing = [r for r in self.projection["rows"] if r["measurement"] in TIMING]
+        timing = [(was, now) for was, now in self.projection["rows"] if was["measurement"] in TIMING]
         self.assertEqual(len(timing), 240)  # 4 rows x 60 corners
-        self.assertTrue(all(r["status"] == r["recorded_status"] for r in timing))
-        errors = Counter(r["corner_id"] for r in self.projection["rows"] if r["status"] == "error")
+        self.assertTrue(all(now["status"] == was["status"] for was, now in timing))
+        errors = Counter(r["corner_id"] for r in self.projected if r["status"] == "error")
         self.assertEqual(
             errors,
             {
@@ -164,16 +168,16 @@ class DecemberReport(unittest.TestCase):
                 "sf/vsup_drv=4.500_vsup_logic=2.970V/-40C": 4,
             },
         )
-        self.assertTrue(all(r["measurement"] in TIMING for r in self.projection["rows"] if r["status"] == "error"))
+        self.assertTrue(all(r["measurement"] in TIMING for r in self.projected if r["status"] == "error"))
 
     def test_other_stretch_corners_keep_their_recorded_classification(self):
-        stretch = [r for r in self.projection["rows"] if r["testbench"] == "request-stretch"]
+        stretch = [(was, now) for was, now in self.projection["rows"] if was["testbench"] == "request-stretch"]
         self.assertEqual(len(stretch), 105)  # 7 measurements x 15 corners
-        others = [r for r in stretch if not (r["spec_row"] == SINK and r["corner_id"] in (SS_HOT, SF_HOT))]
+        others = [(w, n) for w, n in stretch if not (w["spec_row"] == SINK and w["corner_id"] in (SS_HOT, SF_HOT))]
         self.assertEqual(len(others), 103)
-        self.assertTrue(all(r["status"] == r["recorded_status"] == "pass" for r in others))
+        self.assertTrue(all(n["status"] == w["status"] == "pass" for w, n in others))
         # The other 13 sink rows pass at 1.00 A on both legs, with no help from the floor.
-        other_sink = [r for r in others if r["measurement"] == "ipeak_sink_a"]
+        other_sink = [w for w, _ in others if w["measurement"] == "ipeak_sink_a"]
         self.assertEqual(len(other_sink), 13)
         self.assertGreaterEqual(min(min(r["schematic_value"], r["extracted_value"]) for r in other_sink), 1.0)
 

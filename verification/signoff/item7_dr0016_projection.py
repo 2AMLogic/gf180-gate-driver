@@ -118,7 +118,7 @@ def counts(rows: list) -> dict:
 
 
 def project(report: dict, limits: dict) -> dict:
-    """Official counts, projected counts and every row with both classifications."""
+    """Official and projected counts, and every row as a `(recorded, projected)` pair in report order."""
     recorded = report["delta"]
     for was in recorded:
         statuses = grade(was, limits[(was["testbench"], was["measurement"])])
@@ -135,15 +135,15 @@ def project(report: dict, limits: dict) -> dict:
     # The control vouches for every recorded classification, so only rows the proposal names are graded again.
     rows = []
     for was in recorded:
-        now = {**was, "recorded_status": was["status"]}
+        now = was
         if in_proposed_scope(was):
             bounds = limits[(was["testbench"], was["measurement"])]
-            now.update(grade(was, {**bounds, "min": FLOOR_A}))
-        rows.append(now)
+            now = {**was, **grade(was, {**bounds, "min": FLOOR_A})}
+        rows.append((was, now))
     return {
         "official": official,
-        "projected": counts(rows),
-        "moved": [row for row in rows if row["status"] != row["recorded_status"]],
+        "projected": counts([now for _, now in rows]),
+        "moved": [(was, now) for was, now in rows if now["status"] != was["status"]],
         "rows": rows,
     }
 
@@ -160,13 +160,9 @@ def render(report: dict, limits: dict, projection: dict, source: str) -> str:
     at_spec = f">= {amps(bounds['min'])} A{ceiling}"
     at_floor = f">= {amps(FLOOR_A)} A{ceiling}"
     width = max(10, len(at_spec))
-    # `project()` keeps the report's row order, and its control has verified the recorded leg statuses.
-    pairs = {
-        was["corner_id"]: (was, now)
-        for was, now in zip(report["delta"], projection["rows"])
-        if in_proposed_scope(was)
-    }
-    kept = [row for row in projection["rows"] if row["status"] == row["recorded_status"]]
+    # `project()`'s control has verified the recorded leg statuses.
+    scoped = {was["corner_id"]: (was, now) for was, now in projection["rows"] if in_proposed_scope(was)}
+    kept = [was for was, now in projection["rows"] if now["status"] == was["status"]]
     out = [
         "T1 item 7, offline projection for proposed decision record 0027",
         f"report: {source}",
@@ -179,7 +175,7 @@ def render(report: dict, limits: dict, projection: dict, source: str) -> str:
         f"{'corner':<42} {'leg':<10} {'value (A)':<14} {at_spec:<{width}} {at_floor}",
     ]
     for corner in CORNERS:
-        was, now = pairs[corner]
+        was, now = scoped[corner]
         for name in LEGS:
             value = was[f"{name}_value"]
             shown = "absent" if value is None else f"{value:.11g}"
@@ -190,8 +186,8 @@ def render(report: dict, limits: dict, projection: dict, source: str) -> str:
         out.append(f"{label:<30} " + " ".join(f"{projection[key][status]:>5}" for status in STATUSES))
     out += ["", f"Rows the proposed rule would move: {len(projection['moved'])}"]
     out += [
-        f"  {row['spec_row']}  {row['corner_id']}  {row['recorded_status']} -> {row['status']}"
-        for row in projection["moved"]
+        f"  {was['spec_row']}  {was['corner_id']}  {was['status']} -> {now['status']}"
+        for was, now in projection["moved"]
     ]
     out.append(f"Rows that keep their recorded classification: {len(kept)}")
     for status in ("fail", "error"):
