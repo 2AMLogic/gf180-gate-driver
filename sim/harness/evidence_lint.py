@@ -796,6 +796,25 @@ def default_base_ref() -> str:
     return f"origin/{base}" if base else "origin/main"
 
 
+def _no_merge_base_reason(root: Path, base_ref: str) -> str:
+    """Why ``git merge-base`` ran but found no base; the probe order matters."""
+    inside = _git(root, "rev-parse", "--is-inside-work-tree")
+    if inside is None:
+        return "git is not available"
+    if inside.returncode != 0:
+        return f"{root} is not a git checkout"
+    head = _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    if head is None or head.returncode != 0:
+        return "no commits to compare (unborn HEAD)"
+    resolved = _git(root, "rev-parse", "--verify", "--quiet", f"{base_ref}^{{commit}}")
+    if resolved is None or resolved.returncode != 0:
+        return (
+            f"{base_ref} does not resolve here (shallow clone, or no such remote "
+            "branch) -- run `git fetch origin main` for the full check"
+        )
+    return f"no merge base between HEAD and {base_ref}"
+
+
 def check_append_only(root: Path, base_ref: str) -> tuple[list, str | None]:
     """Evidence modified or deleted since the merge base with ``base_ref``.
 
@@ -808,23 +827,15 @@ def check_append_only(root: Path, base_ref: str) -> tuple[list, str | None]:
     not read as this branch modifying evidence, and an uncommitted edit to a
     committed record is exactly the mistake this check exists to catch.
     """
-    inside = _git(root, "rev-parse", "--is-inside-work-tree")
-    if inside is None:
+    # A successful lookup proves both revisions resolve to commits in a
+    # repository, so the probes that name a failure run only after one.
+    merge_base = _git(
+        root, "merge-base", "--", f"{base_ref}^{{commit}}", "HEAD^{commit}"
+    )
+    if merge_base is None:
         return [], "git is not available"
-    if inside.returncode != 0:
-        return [], f"{root} is not a git checkout"
-    head = _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-    if head is None or head.returncode != 0:
-        return [], "no commits to compare (unborn HEAD)"
-    resolved = _git(root, "rev-parse", "--verify", "--quiet", f"{base_ref}^{{commit}}")
-    if resolved is None or resolved.returncode != 0:
-        return [], (
-            f"{base_ref} does not resolve here (shallow clone, or no such remote "
-            "branch) -- run `git fetch origin main` for the full check"
-        )
-    merge_base = _git(root, "merge-base", base_ref, "HEAD")
-    if merge_base is None or merge_base.returncode != 0:
-        return [], f"no merge base between HEAD and {base_ref}"
+    if merge_base.returncode != 0:
+        return [], _no_merge_base_reason(root, base_ref)
     base_sha = merge_base.stdout.strip()
 
     # --no-renames so a rename surfaces as delete+add and trips the D filter;

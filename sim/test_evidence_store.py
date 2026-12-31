@@ -801,6 +801,39 @@ class AppendOnlyManifests(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertIsNotNone(skip)
 
+    def test_clean_run_invokes_only_merge_base_and_diff(self):
+        from unittest import mock
+
+        with mock.patch.object(el, "_git", wraps=el._git) as git:
+            self.assertEqual(self.check(), [])
+        self.assertEqual(
+            [c.args[1] for c in git.call_args_list], ["merge-base", "diff"]
+        )
+
+    def test_failed_lookups_keep_their_diagnostics(self):
+        from unittest import mock
+
+
+        def reason(base_ref, root=self.root):
+            problems, skip = el.check_append_only(root, base_ref)
+            self.assertEqual(problems, [])
+            return skip
+
+        for base_ref in ("0" * 40, "--all"):
+            self.assertIn(f"{base_ref} does not resolve here", reason(base_ref))
+        with mock.patch.object(el.subprocess, "run", side_effect=OSError):
+            self.assertEqual(reason("base"), "git is not available")
+        with tempfile.TemporaryDirectory() as outside:
+            self.assertEqual(
+                reason("base", Path(outside)), f"{outside} is not a git checkout"
+            )
+        self.git("checkout", "-q", "--orphan", "other")
+        self.assertEqual(
+            reason("base"), "no commits to compare (unborn HEAD)"
+        )
+        self.git("commit", "-qm", "unrelated root")
+        self.assertEqual(reason("base"), "no merge base between HEAD and base")
+
     def test_non_ascii_sim_record_edit_is_reported(self):
         # Issue #577: git C-quotes non-ASCII paths in display-format diff
         # output, so the quoted path failed EVIDENCE_PATH_RE's ^sim/ anchor
