@@ -620,6 +620,7 @@ IDEAL_DUT_INCLUDE = f'.include "../{IDEAL_DUT}"'
 STACKED_INCLUDE = '.include "../uvlo_stacked_ref.spice"'
 STACKED_TRIP_DECK = "body-trip.spice"
 BIGPAIR_INCLUDE = '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"'
+BIGPAIR_TRIP_DECK = "body-bandgap-pdk-r-bigpair-trip.spice"
 BIGMIRROR_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror.spice"
 BIGMIRROR_INCLUDE = f'.include "../{BIGMIRROR_DUT}"'
 BIGMIRROR_TRIP_DECK = "body-bandgap-pdk-r-bigmirror-trip.spice"
@@ -658,7 +659,7 @@ _BIGPAIR_HEADER = """\
 """
 _BIGMIRROR_HEADER = f"""\
 * uvlo-reference-study (issue #1219, core-mirror sizing experiment): copy of
-* body-bandgap-pdk-r-bigpair-trip.spice; ONLY the DUT .include differs (the
+* {BIGPAIR_TRIP_DECK}; ONLY the DUT .include differs (the
 * resized-mirror variant ../{BIGMIRROR_DUT}).
 * Original header follows.
 *
@@ -770,7 +771,7 @@ VARIANT_DECKS = {
     PDK_R_TRIP_DECK: VariantDeck(
         BANDGAP_TRIP_DECK, _PDK_R_HEADER, ((IDEAL_DUT_INCLUDE, PDK_R_INCLUDE),)
     ),
-    "body-bandgap-pdk-r-bigpair-trip.spice": VariantDeck(
+    BIGPAIR_TRIP_DECK: VariantDeck(
         BANDGAP_TRIP_DECK, _BIGPAIR_HEADER, ((IDEAL_DUT_INCLUDE, BIGPAIR_INCLUDE),)
     ),
     BIGMIRROR_TRIP_DECK: VariantDeck(
@@ -1550,7 +1551,7 @@ def main():
     # ``request-<candidate>-trip-mc0.json`` and ``campaign-<candidate>.json``.
     for deck in (
         PDK_R_TRIP_DECK,
-        "body-bandgap-pdk-r-bigpair-trip.spice",
+        BIGPAIR_TRIP_DECK,
         BIGMIRROR_TRIP_DECK,
         *(lmos_trip_deck(length) for length in LMOS_CAMPAIGN_LENGTHS),
     ):
