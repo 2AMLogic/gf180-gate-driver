@@ -50,11 +50,11 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from .evidence_lint import manifest_relpath
 from .netlist_closure import sha256_file_with_size as sha256_file
 
 ENV_BROKER = "KLT_ARTIFACT_BROKER"
 ENV_REPO = "KLT_ARTIFACT_REPO"
-MANIFEST_DIR = Path("manifests") / "artifacts"
 #: klayout-tools merge commit (PR #4070) from which ``klt artifact`` writes
 #: logical ``artifact:<key>`` uris and has no bucket setting. The writer needs
 #: a ``klt`` at or after it (:func:`check_klt_uri_scheme`); the signoff/layout
@@ -82,7 +82,7 @@ def manifest_path(repo_root: Path, bench: str, rid: str) -> Path:
     for part in (bench, rid):
         if not _RID_RE.match(part):
             raise ValueError(f"invalid bench or run id {part!r}")
-    return repo_root / MANIFEST_DIR / f"{bench}-{rid}.manifest.json"
+    return repo_root / manifest_relpath(bench, rid)
 
 
 # --------------------------------------------------------------------------
