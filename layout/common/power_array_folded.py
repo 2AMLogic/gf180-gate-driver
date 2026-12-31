@@ -349,19 +349,22 @@ def generate(
         ]
     )
 
+    device_metadata = {
+        "cell_name": cell_name,
+        "pdk": pdk,
+        "rows": len(per_row),
+        "fingers": fingers,
+        "fingers_per_row": per_row,
+        "w_um": w_um,
+        "l_um": l_um,
+        "flavor": flavor,
+        "voltage_flavor": voltage_flavor,
+    }
     if rows == 1:
         roles = _ports_by_role(row_report, error_cls=FoldError)
         return {
             "gds_path": row_gds,
-            "cell_name": cell_name,
-            "pdk": pdk,
-            "rows": 1,
-            "fingers": fingers,
-            "fingers_per_row": per_row,
-            "w_um": w_um,
-            "l_um": l_um,
-            "flavor": flavor,
-            "voltage_flavor": voltage_flavor,
+            **device_metadata,
             "net_names": labels_by_role,
             "bbox_um": row_report["bbox_um"],
             "ports": {role: roles[role] for role in labels_by_role},
@@ -424,15 +427,7 @@ def generate(
 
     return {
         "gds_path": gds_path,
-        "cell_name": cell_name,
-        "pdk": pdk,
-        "rows": 2,
-        "fingers": fingers,
-        "fingers_per_row": per_row,
-        "w_um": w_um,
-        "l_um": l_um,
-        "flavor": flavor,
-        "voltage_flavor": voltage_flavor,
+        **device_metadata,
         "gap_um": gap_um,
         "trunk_margin_um": trunk_margin_um,
         "net_names": labels_by_role,
