@@ -279,8 +279,14 @@ class KltAttestItem10Records(KltAttestItem10Inventory):
     def unverifiable(row):
         binding = (row.get("detail") or {}).get("artifact_binding") or {}
         members = binding.get("members", [])
-        names = [m["path"]["path"] if isinstance(m["path"], dict) else m["path"] for m in members]
-        return [(name, member.get("reason")) for name, member in zip(names, members) if member.get("status") == "unverifiable"]
+        found = []
+        for member in members:
+            path = member["path"]
+            if isinstance(path, dict):
+                path = path["path"]
+            if member.get("status") == "unverifiable":
+                found.append((path, member.get("reason")))
+        return found
 
     def _remove(self, *rels):
         for rel in rels:
