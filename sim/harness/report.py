@@ -129,21 +129,20 @@ def summarize(results: list[PointResult], measure_names: list[str]) -> dict:
     summary: dict[str, dict] = {}
     ok = [r for r in results if r.status == "ok"]
     for name in measure_names:
-        samples = [(r.measurements[name], r.point.corner_id) for r in ok if name in r.measurements]
+        samples = [(r.measurements[name], r.point) for r in ok if name in r.measurements]
         if not samples:
             summary[name] = {"n": 0}
             continue
-        values = [v for v, _ in samples]
-        lo_value, lo_at = min(samples, key=lambda s: s[0])
-        hi_value, hi_at = max(samples, key=lambda s: s[0])
-        mean = sum(values) / len(values)
+        lo_value, lo_point = min(samples, key=lambda s: s[0])
+        hi_value, hi_point = max(samples, key=lambda s: s[0])
+        mean = sum(v for v, _ in samples) / len(samples)
         spread_pct = (hi_value - lo_value) / abs(mean) * 100.0 if mean else None
         summary[name] = {
-            "n": len(values),
+            "n": len(samples),
             "min": lo_value,
-            "min_at": lo_at,
+            "min_at": lo_point.corner_id,
             "max": hi_value,
-            "max_at": hi_at,
+            "max_at": hi_point.corner_id,
             "mean": mean,
             "spread_pct": spread_pct,
         }
