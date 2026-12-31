@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 from collections import Counter
 from copy import deepcopy
 import shutil
@@ -340,7 +341,13 @@ class OverrideStudyGenerator(unittest.TestCase):
             ("lowline", 4.8, 4.2, None),
             ("deep", 5.9, 1.7, study.FALLING_TYP),
         )
-        with mock.patch.object(study, "RESPONSE_STEPS", response_steps):
+
+        # Timing that differs from the module's settings: the renderers must
+        # take it from the points they are given.
+        def edited_points(start_v, end_v):
+            return ((0, 0), (1200, start_v), (2400, start_v), (2402, end_v), (4000, end_v))
+
+        with mock.patch.multiple(study, RESPONSE_STEPS=response_steps, response_points=edited_points):
             study.generate(out)
 
         for arm in ARMS:
@@ -352,8 +359,23 @@ class OverrideStudyGenerator(unittest.TestCase):
                 self.assertIn("TRIG v(VDD_DRV) VAL=4.5 FALL=1", low_line["spice"])
                 pwl = steps[1]["alter"]["vsup_drv"]["pwl"]
                 self.assertEqual(pwl[1::2], [0, 5.9, 5.9, 1.7, 1.7])
+                for step in steps:
+                    self.assertEqual(step["analysis"]["args"], "0.05n 4000n")
+                    rows = {row["name"]: row["spice"] for row in step["measurements"] if "spice" in row}
+                    for row in ("response_s", "t_uvlo_ok_fall_s", "t_vout_fall_s"):
+                        self.assertEqual(
+                            re.findall(r"TD=(\S+)", rows[row]),
+                            ["2400n"] * (2 if row == "response_s" else 1),
+                            row,
+                        )
+                    for row in ("vout_start_v", "lockout_start_v"):
+                        self.assertTrue(rows[row].endswith(" AT=2300n"), rows[row])
+                    for row in ("vout_end_v", "lockout_end_v", "uvlo_ok_end_v", "idrv_end_a"):
+                        self.assertTrue(rows[row].endswith(" AT=3900n"), rows[row])
 
                 body = (out / f"body-response-{arm}.spice").read_text()
+                self.assertIn("to the rail over 1200n, holds to 2400n, then", body)
+                self.assertIn("steps down with a 2n edge", body)
                 card = next(line for line in cards(body) if line.startswith("vsup_drv "))
                 literals = card.split("pwl(")[1].removesuffix(")").split()
                 self.assertEqual(len(literals), len(pwl))

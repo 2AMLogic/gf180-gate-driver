@@ -155,7 +155,8 @@ RESPONSE_STEPS = (
 # no current), and a transient started from that point aborts; a ramp lets
 # the circuit reach the released state the way it would on a supply.
 STARTUP_NS, STEP_AT_NS, STEP_EDGE_NS, RESPONSE_STOP_NS = 1000, 2000, 1, 3500
-PROBE_BEFORE_NS, PROBE_AFTER_NS = 1900, 3400
+# The response bench reads this long before the step and before the stop.
+PROBE_MARGIN_NS = 100
 
 # Per-unit ceiling and the job split it implies under the fleet's 3600 s
 # whole-job ceiling: 300 s x 11 units + 120 s = 3420 s. The hold corner
@@ -298,6 +299,7 @@ def response_points(start_v, end_v):
 def transient_benches(default_ramp, default_response):
     """The description and default drive-rail PWL for each transient bench."""
     _, peak_v = default_ramp[1]
+    _, (startup_ns, _), (step_ns, _), (edge_end_ns, _), _ = default_response
     ramp_pwl = " ".join(
         f"{ns / 1000:.15g}u {volts}" if ns else f"0 {volts}" for ns, volts in default_ramp
     )
@@ -312,8 +314,8 @@ def transient_benches(default_ramp, default_response):
             ramp_pwl,
         ),
         "response": (
-            f"""* VDD_DRV rises from 0 V to the rail over {STARTUP_NS}n, holds to {STEP_AT_NS}n, then
-* steps down with a {STEP_EDGE_NS}n edge (the request's steps set the levels); IN is
+            f"""* VDD_DRV rises from 0 V to the rail over {startup_ns}n, holds to {step_ns}n, then
+* steps down with a {edge_end_ns - step_ns}n edge (the request's steps set the levels); IN is
 * high throughout and the 1 nF load is charged to the rail before the step.
 * Logic rail, ground tie and load are the ramp body's.""",
             response_pwl,
@@ -463,7 +465,10 @@ def ramp_request(body, ramps, probe_v):
 
 
 def response_step(arm, name, points, trig):
-    since = f" TD={STEP_AT_NS}n"
+    _, _, (step_ns, _), _, (stop_ns, _) = points
+    before_ns = step_ns - PROBE_MARGIN_NS
+    after_ns = stop_ns - PROBE_MARGIN_NS
+    since = f" TD={step_ns}n"
     rows = current_vectors() + [
         dict(
             measurement(
@@ -477,13 +482,13 @@ def response_step(arm, name, points, trig):
             plausible_range={"min": 0},
             limits={"max": RESPONSE_MAX_S},
         ),
-        measurement("vout_start_v", f"FIND v(OUT) AT={PROBE_BEFORE_NS}n", "V"),
-        measurement("vout_end_v", f"FIND v(OUT) AT={PROBE_AFTER_NS}n", "V"),
-        measurement("lockout_start_v", f"FIND v(x3.lockout) AT={PROBE_BEFORE_NS}n", "V"),
-        measurement("lockout_end_v", f"FIND v(x3.lockout) AT={PROBE_AFTER_NS}n", "V"),
-        measurement("uvlo_ok_end_v", f"FIND v({UVLO_OK[arm]}) AT={PROBE_AFTER_NS}n", "V"),
+        measurement("vout_start_v", f"FIND v(OUT) AT={before_ns}n", "V"),
+        measurement("vout_end_v", f"FIND v(OUT) AT={after_ns}n", "V"),
+        measurement("lockout_start_v", f"FIND v(x3.lockout) AT={before_ns}n", "V"),
+        measurement("lockout_end_v", f"FIND v(x3.lockout) AT={after_ns}n", "V"),
+        measurement("uvlo_ok_end_v", f"FIND v({UVLO_OK[arm]}) AT={after_ns}n", "V"),
         measurement("idrv_max_a", "MAX idrv", "A"),
-        measurement("idrv_end_a", f"FIND idrv AT={PROBE_AFTER_NS}n", "A"),
+        measurement("idrv_end_a", f"FIND idrv AT={after_ns}n", "A"),
         measurement(
             "t_uvlo_ok_fall_s",
             f"WHEN v({UVLO_OK[arm]})={LOCKOUT_LEVEL_V:g} FALL=1{since}",
@@ -494,7 +499,7 @@ def response_step(arm, name, points, trig):
     ]
     return {
         "name": name,
-        "analysis": {"kind": "tran", "args": f"0.05n {RESPONSE_STOP_NS}n"},
+        "analysis": {"kind": "tran", "args": f"0.05n {stop_ns}n"},
         "reset": True,
         "alter": {"vsup_drv": {"pwl": _pwl(points)}},
         "measurements": rows,
