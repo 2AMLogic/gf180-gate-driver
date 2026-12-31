@@ -44,28 +44,24 @@ def sequence_summary(request, report):
     spec = crossing_spec(request)
     points = []
     statuses, durations, open_ends, clamped = {}, [], 0, []
-    worst = None
     for corner in sorted(report["corners"], key=corner_key):
         rows = rows_of(corner)
         statuses[corner["status"]] = statuses.get(corner["status"], 0) + 1
         start, stop, duration = peak_interval(rows, spec)
         open_ended = start is not None and (stop >= spec["to"] or start <= spec["from"])
-        point = (corner, rows, duration, open_ended)
-        points.append(point)
+        points.append((corner, rows, duration, open_ended))
         open_ends += open_ended
         if start is not None:
             durations.append(duration)
         if rows["lockout_end_v"]["value"] > 0.5:
             clamped.append(corner["corner_id"])
-        peak = rows["out_peak_v"]["value"]
-        if worst is None or peak > worst[0]:
-            worst = (peak, *point)
+    worst = max(points, key=lambda point: point[1]["out_peak_v"]["value"], default=None)
     return dict(points=points, statuses=statuses, durations=durations,
                 open_ends=open_ends, clamped=clamped, worst=worst)
 
 
 def summary_row(s, report, case):
-    peak, corner, rows, duration, open_ended = s["worst"]
+    corner, rows, *_ = s["worst"]
     remote = report["environment"].get("remote") or {}
     if s["durations"]:
         dur = f"{min(s['durations']) * 1e3:.3g} to {max(s['durations']) * 1e3:.4g}"
@@ -73,8 +69,8 @@ def summary_row(s, report, case):
         dur = "0"
     return (f"| `{case}` | {report['corner_count']} | {report['passed']}/{report['failed']}/"
             f"{report['errored']}/{report['inconclusive']} | {len(s['durations'])} | "
-            f"{peak:.6f} | `{corner['corner_id']}` | {rows['out_peak_at_s']['value'] * 1e3:.4g} | "
-            f"{dur} | {s['open_ends']} | `{remote.get('job_id', '?')}` |")
+            f"{rows['out_peak_v']['value']:.6f} | `{corner['corner_id']}` | "
+            f"{rows['out_peak_at_s']['value'] * 1e3:.4g} | {dur} | {s['open_ends']} | `{remote.get('job_id', '?')}` |")
 
 
 def drift_labels(request, node):
@@ -185,8 +181,9 @@ def main():
                   f"launched {remote.get('client_launched_at', '?')[:19]}Z, {remote.get('elapsed_seconds')} s on "
                   f"{remote.get('worker_max_workers')} workers; report `{report['status']}`; {counts}; "
                   f"diagnostics {diag['by_code'] or 'none'}")
-            peak, corner, rows, duration, open_ended = s["worst"]
-            print(f"- Worst peak {peak:.6f} V at `{corner['corner_id']}`, {rows['out_peak_at_s']['value'] * 1e3:.4g} ms; "
+            corner, rows, duration, open_ended = s["worst"]
+            print(f"- Worst peak {rows['out_peak_v']['value']:.6f} V at `{corner['corner_id']}`, "
+                  f"{rows['out_peak_at_s']['value'] * 1e3:.4g} ms; "
                   f"excursion {duration * 1e3:.4g} ms{' (open-ended)' if open_ended else ''}")
             missing = [f"{corner['corner_id']}:{m['name']}" for corner, rows, _, _ in s["points"]
                        for m in request["measurements"] if rows.get(m["name"], {}).get("value") is None]
