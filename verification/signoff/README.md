@@ -1232,9 +1232,9 @@ formats is exercised against the pinned build by
 `attest_item10_regressions.py`'s two classes (in
 `test_check_tier_report.py` until issue #927), which run the same
 cases on a classic and on a records envelope in a scratch git repo:
-comment-only (at the end of the file and between a step's keys inside
-`jobs.signoff`), key-reorder and unrelated-job edits stay `met` with no
-chain edit; a gate change inside `jobs.signoff` — including a `#` line
+a trailing comment plus an unrelated-job step (combined in one edit), a
+comment between a step's keys inside `jobs.signoff`, and a reorder of that
+step's mapping keys stay `met` with no chain edit; a gate change inside `jobs.signoff` — including a `#` line
 added inside a `run: |` block, which is script text — and an un-refreshed
 raw-byte entry go `unmet` / `stale_evidence`; a records file the index does
 not track is `unverifiable_provenance` / `records_untracked`; a rule
