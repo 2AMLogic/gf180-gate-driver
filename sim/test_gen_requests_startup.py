@@ -206,6 +206,7 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                 text = source.read_text()
                 self.assertEqual(text.count(committed), 1)
                 source.write_text(text.replace(committed, edited))
+                before = _written_files(tmp / self.DIRECTORY)
                 proc = _run_generator(tmp, self.GENERATOR)
                 self.assertNotEqual(
                     proc.returncode,
@@ -214,14 +215,9 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                     f"it exited 0:\n{proc.stdout}\n{proc.stderr}",
                 )
                 self.assertIn(expected, proc.stderr)
-                written = _written_files(tmp / self.DIRECTORY)
                 self.assertEqual(
-                    [
-                        name
-                        for name in written
-                        if name.startswith(("body-", "request-", "campaign-"))
-                    ],
-                    sorted((self.SOURCE, self.RESPONSE_SOURCE)),
+                    _written_files(tmp / self.DIRECTORY),
+                    before,
                     "a refused generator must write nothing",
                 )
 
@@ -279,6 +275,7 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
             end += 1
         del lines[second:end]
         dut.write_text("".join(lines))
+        before = _written_files(tmp / self.DIRECTORY)
         proc = _run_generator(tmp, self.GENERATOR)
         self.assertNotEqual(
             proc.returncode,
@@ -287,14 +284,9 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
             f"exited 0:\n{proc.stdout}\n{proc.stderr}",
         )
         self.assertIn("two matched devices", proc.stderr)
-        written = _written_files(tmp / self.DIRECTORY)
         self.assertEqual(
-            [
-                name
-                for name in written
-                if name.startswith(("body-", "request-", "campaign-"))
-            ],
-            sorted((self.SOURCE, self.RESPONSE_SOURCE)),
+            _written_files(tmp / self.DIRECTORY),
+            before,
             f"a refused generator must write nothing, {self.BUDGET_BODY} included",
         )
 
