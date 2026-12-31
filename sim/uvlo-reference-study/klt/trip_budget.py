@@ -118,7 +118,7 @@ def budget(path):
             sigmas = ("", "")
             if probe.sigma is not None:
                 sigmas = tuple(abs(slope) * probe.sigma for slope in slopes)
-                terms.append((probe.device, sigmas))
+                terms.append((probe.device, tuple(s**2 for s in sigmas)))
             devices.append(
                 (
                     *key,
@@ -134,18 +134,18 @@ def budget(path):
             )
 
         total = [
-            math.sqrt(sum(sigmas[i] ** 2 for _, sigmas in terms)) for i in range(2)
+            math.sqrt(sum(variances[i] for _, variances in terms)) for i in range(2)
         ]
         measured = [mc[name][point] for name in TRIPS]
         errors = [(a / b - 1) * 100 for a, b in zip(total, measured)]
         corners.append((*key, *control, *placed, *total, *measured, *errors))
         for pair in PAIRS:
             contribution = [
-                math.sqrt(sum(s[i] ** 2 for d, s in terms if d in pair))
+                math.sqrt(sum(v[i] for d, v in terms if d in pair))
                 for i in range(2)
             ]
             residual = [
-                math.sqrt(sum(s[i] ** 2 for d, s in terms if d not in pair))
+                math.sqrt(sum(v[i] for d, v in terms if d not in pair))
                 for i in range(2)
             ]
             share = [100 * (s / t) ** 2 for s, t in zip(contribution, total)]
