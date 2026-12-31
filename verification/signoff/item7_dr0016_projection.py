@@ -97,7 +97,7 @@ def in_proposed_scope(row: dict) -> bool:
 
 
 def grade(row: dict, bounds: dict) -> dict:
-    """`row` with its three statuses re-derived against `bounds`."""
+    """The schematic, extracted and aggregate statuses of `row` at `bounds`."""
 
     def leg(value):
         if value is None:
@@ -109,8 +109,8 @@ def grade(row: dict, bounds: dict) -> dict:
         return "pass"
 
     statuses = {f"{name}_status": leg(row[f"{name}_value"]) for name in LEGS}
-    worst = next(s for s in reversed(STATUSES) if s in statuses.values())
-    return {**row, **statuses, "status": worst}
+    statuses["status"] = next(s for s in reversed(STATUSES) if s in statuses.values())
+    return statuses
 
 
 def counts(rows: list) -> dict:
@@ -121,11 +121,11 @@ def project(report: dict, limits: dict) -> dict:
     """Official counts, projected counts and every row with both classifications."""
     recorded = report["delta"]
     for was in recorded:
-        now = grade(was, limits[(was["testbench"], was["measurement"])])
-        for key in ("schematic_status", "extracted_status", "status"):
-            if was[key] != now[key]:
+        statuses = grade(was, limits[(was["testbench"], was["measurement"])])
+        for key, status in statuses.items():
+            if was[key] != status:
                 raise ProjectionError(
-                    f"control: re-grading {was['spec_row']} at {was['corner_id']} gives {key} {now[key]}, "
+                    f"control: re-grading {was['spec_row']} at {was['corner_id']} gives {key} {status}, "
                     f"which does not reproduce the recorded {was[key]}"
                 )
     official = counts(recorded)
@@ -135,11 +135,11 @@ def project(report: dict, limits: dict) -> dict:
     # The control vouches for every recorded classification, so only rows the proposal names are graded again.
     rows = []
     for was in recorded:
-        now = was
+        now = {**was, "recorded_status": was["status"]}
         if in_proposed_scope(was):
             bounds = limits[(was["testbench"], was["measurement"])]
-            now = grade(was, {**bounds, "min": FLOOR_A})
-        rows.append({**now, "recorded_status": was["status"]})
+            now.update(grade(was, {**bounds, "min": FLOOR_A}))
+        rows.append(now)
     return {
         "official": official,
         "projected": counts(rows),

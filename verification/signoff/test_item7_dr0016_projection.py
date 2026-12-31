@@ -74,7 +74,8 @@ def report_of(delta):
 def projected_status(testbench, measurement, corner_id, schematic, extracted):
     """The status `project()` gives a row first recorded at the `LIMITS` bounds."""
     unrecorded = row(testbench, measurement, corner_id, schematic, extracted)
-    report = report_of([p.grade(unrecorded, LIMITS[(testbench, measurement)])])
+    statuses = p.grade(unrecorded, LIMITS[(testbench, measurement)])
+    report = report_of([{**unrecorded, **statuses}])
     return p.project(report, LIMITS)["rows"][0]["status"]
 
 
@@ -231,7 +232,7 @@ class RuleScope(unittest.TestCase):
     def test_without_the_proposal_the_named_rows_fail_at_one_amp(self):
         unrecorded = row("request-stretch", "ipeak_sink_a", SS_HOT, 0.8776, 0.8668)
         graded = p.grade(unrecorded, LIMITS[("request-stretch", "ipeak_sink_a")])
-        self.assertEqual((graded["schematic_status"], graded["extracted_status"], graded["status"]), ("fail",) * 3)
+        self.assertEqual(graded, {"schematic_status": "fail", "extracted_status": "fail", "status": "fail"})
 
 
 class LegTable(unittest.TestCase):
@@ -241,7 +242,8 @@ class LegTable(unittest.TestCase):
         delta = []
         for corner, values in ((SS_HOT, ss_values), (SF_HOT, (0.92, 0.92))):
             unrecorded = row("request-stretch", "ipeak_sink_a", corner, *values)
-            delta.append(p.grade(unrecorded, limits[("request-stretch", "ipeak_sink_a")]))
+            statuses = p.grade(unrecorded, limits[("request-stretch", "ipeak_sink_a")])
+            delta.append({**unrecorded, **statuses})
         report = report_of(delta)
         lines = p.render(report, limits, p.project(report, limits), "synthetic").splitlines()
         heading = next(line for line in lines if line.startswith("corner"))
@@ -293,9 +295,12 @@ class Refusals(unittest.TestCase):
     def test_report_the_regrade_cannot_reproduce_is_refused(self):
         tampered = copy.deepcopy(self.report)
         target = next(r for r in tampered["delta"] if r["spec_row"] == SINK and r["corner_id"] == SS_HOT)
-        target["status"] = "pass"  # the recorded values still fail at 1.00 A
-        with self.assertRaisesRegex(p.ProjectionError, "does not reproduce"):
-            p.project(tampered, self.limits)
+        # Accumulate mismatches to check which one the control reports first.
+        for key in ("status", "extracted_status", "schematic_status"):
+            target[key] = "pass"  # both recorded values still fail at 1.00 A
+            message = f"gives {key} fail, which does not reproduce"
+            with self.subTest(key=key), self.assertRaisesRegex(p.ProjectionError, message):
+                p.project(tampered, self.limits)
 
     def test_request_that_no_longer_matches_the_report_hash_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
