@@ -175,21 +175,12 @@ class Testbench:
 
     def provenance(self) -> dict:
         return {
-            "name": self.name,
-            "description": self.description,
-            "claim": self.claim,
-            "experiment": self.experiment,
-            "directory": self.directory.name,
             "netlist": self.netlist.name,
             "netlist_sha256": self.netlist_sha256,
             "manifest_sha256": self.manifest_sha256,
             "dut": self.dut_path,
             "dut_sha256": self.dut_sha256,
             "dut_provenance_class": self.dut_provenance_class,
-            "rails": [
-                {"name": r.name, "nominal_v": r.nominal_v, "tolerance": r.tolerance}
-                for r in self.rails
-            ],
         }
 
 
