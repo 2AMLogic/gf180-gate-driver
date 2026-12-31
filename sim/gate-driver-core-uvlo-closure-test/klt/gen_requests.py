@@ -69,7 +69,7 @@ from harness.klt_request import envelope, measurement, process_entries  # noqa: 
 from harness.klt_request import write_request  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
-from harness.uvlo_transient import TRIP_STEP_S  # noqa: E402
+from harness.uvlo_transient import TRIP_STEP_S, find_at, spice_time, time_window  # noqa: E402
 
 STAIRCASE = "body-closure-staircase.spice"
 STAIRCASE_CONTROL = "body-closure-staircase-control.spice"
@@ -137,21 +137,6 @@ XMPD_I = "@m.x3.xmpd.m0[id]"
 CONTROL_CARD = "vclamphold x3.lockout GND_DRV 0 dc 0"
 
 
-def _time(seconds: float) -> str:
-    """Seconds as one plain SPICE number: `u` below a millisecond, else `m`."""
-    if seconds < 1e-3:
-        return f"{seconds * 1e6:g}u"
-    return f"{seconds * 1e3:g}m"
-
-
-def _at(expr: str, seconds: float) -> str:
-    return f"FIND {expr} AT={_time(seconds)}"
-
-
-def _over(window: tuple[float, float]) -> str:
-    return f"FROM={_time(window[0])} TO={_time(window[1])}"
-
-
 def _levels() -> list[float]:
     """The staircase's levels from the 0 V floor to the window edge, ascending."""
     count = round(WINDOW_EDGE_V / STEP_V)
@@ -187,7 +172,7 @@ def _staircase_pwl() -> tuple[list[tuple[float, float]], float, float]:
 
 def staircase_deck(points: list[tuple[float, float]]) -> str:
     """The staircase deck, its rail driven through `points`."""
-    pwl = " ".join(f"{_time(t)} {v:.2f}" for t, v in points)
+    pwl = " ".join(f"{spice_time(t)} {v:.2f}" for t, v in points)
     header = f"""* gate-driver-core-uvlo-closure-test -- `klt sim` circuit BODY of the
 * quasi-static staircase leg of the UVLO guaranteed-off closure test (decision
 * record 0036, issue #1387). Rendered by gen_requests.py; do not edit.
@@ -288,7 +273,7 @@ def trip_deck() -> str:
 .param v_hold={WINDOW_EDGE_V:g}
 {LOGIC_PARAM}
 .param t_ramp={{max(abs(v_hold-v_start)/300k, 1u)}}"""
-    pwl = "0 {v_start} 20u {v_start} {20u+t_ramp} {v_hold} " + _time(TRIP_STOP_S) + " {v_hold}"
+    pwl = "0 {v_start} 20u {v_start} {20u+t_ramp} {v_hold} " + spice_time(TRIP_STOP_S) + " {v_hold}"
     return header + _circuit(params, pwl)
 
 
@@ -313,18 +298,19 @@ def _corners(params: dict[str, list[float]], process=None, temperatures=None) ->
 def _staircase_measurements(edge_start: float, edge_end: float, stop: float) -> list[dict]:
     # Ascent then descent: row name, formatted window, crossing probe's edge.
     directions = (
-        ("up", _over((SETTLE_S, edge_end)), "RISE=1"),
-        ("down", _over((edge_end, stop)), "FALL=1"),
+        ("up", time_window((SETTLE_S, edge_end)), "RISE=1"),
+        ("down", time_window((edge_end, stop)), "FALL=1"),
     )
     limit = {"min": IPD_MIN_A}
     low = {"max": OUT_LOW_V}
     edge = {"min": round(WINDOW_EDGE_V - 1e-2, 6), "max": round(WINDOW_EDGE_V + 1e-2, 6)}
+    settled_window = time_window((edge_start + SETTLE_S, edge_end))
     settled_v = {"max": SETTLED_PP_MAX_V}
     settled_a = {"max": SETTLED_PP_MAX_A}
     return [
-        measurement("vlogic_at_edge_v", _at("v(VDD_LOGIC)", edge_end), "V"),
-        measurement("vin_at_edge_v", _at("v(IN)", edge_end), "V"),
-        measurement("vdrv_at_edge_v", _at("v(VDD_DRV)", edge_end), "V", dict(edge)),
+        measurement("vlogic_at_edge_v", find_at("v(VDD_LOGIC)", edge_end), "V"),
+        measurement("vin_at_edge_v", find_at("v(IN)", edge_end), "V"),
+        measurement("vdrv_at_edge_v", find_at("v(VDD_DRV)", edge_end), "V", dict(edge)),
         *[
             measurement(f"ipd_min_{name}_a", f"MIN {XMPD_I} {over}", "A", dict(limit), "uvlo")
             for name, over, _ in directions
@@ -346,19 +332,19 @@ def _staircase_measurements(edge_start: float, edge_end: float, stop: float) -> 
             measurement(f"lockout_min_{name}_v", f"MIN {LOCKOUT} {over}", "V")
             for name, over, _ in directions
         ],
-        measurement("out_at_dead_start_v", _at("v(OUT)", SETTLE_S), "V"),
-        measurement("ipd_at_dead_start_a", _at(XMPD_I, SETTLE_S), "A"),
-        measurement("out_at_edge_up_v", _at("v(OUT)", edge_end), "V"),
-        measurement("ipd_at_edge_up_a", _at(XMPD_I, edge_end), "A"),
+        measurement("out_at_dead_start_v", find_at("v(OUT)", SETTLE_S), "V"),
+        measurement("ipd_at_dead_start_a", find_at(XMPD_I, SETTLE_S), "A"),
+        measurement("out_at_edge_up_v", find_at("v(OUT)", edge_end), "V"),
+        measurement("ipd_at_edge_up_a", find_at(XMPD_I, edge_end), "A"),
         measurement(
             "out_pp_on_edge_v",
-            f"PP v(OUT) FROM={_time(edge_start + SETTLE_S)} TO={_time(edge_end)}",
+            f"PP v(OUT) {settled_window}",
             "V",
             dict(settled_v),
         ),
         measurement(
             "ipd_pp_on_edge_a",
-            f"PP {XMPD_I} FROM={_time(edge_start + SETTLE_S)} TO={_time(edge_end)}",
+            f"PP {XMPD_I} {settled_window}",
             "A",
             dict(settled_a),
         ),
@@ -373,29 +359,30 @@ def _trip_measurements(
     crossing_edge: str,
 ) -> list[dict]:
     level = f"{LOCKOUT}={LOCKOUT_LEVEL_V:g}"
-    hold = _over(HOLD_WINDOW_S)
+    start = time_window(START_WINDOW_S)
+    hold = time_window(HOLD_WINDOW_S)
     settled = {"max": SETTLED_PP_MAX_V}
     return [
-        measurement("vlogic_at_hold_v", _at("v(VDD_LOGIC)", HOLD_SAMPLE_S), "V"),
-        measurement("vin_at_hold_v", _at("v(IN)", HOLD_SAMPLE_S), "V"),
-        measurement("vdrv_start_v", _at("v(VDD_DRV)", START_SAMPLE_S), "V"),
-        measurement("lockout_start_v", _at(LOCKOUT, START_SAMPLE_S), "V", lockout_start),
-        measurement("out_start_v", _at("v(OUT)", START_SAMPLE_S), "V", out_start),
-        measurement("ipd_start_a", _at(XMPD_I, START_SAMPLE_S), "A", ipd_start),
+        measurement("vlogic_at_hold_v", find_at("v(VDD_LOGIC)", HOLD_SAMPLE_S), "V"),
+        measurement("vin_at_hold_v", find_at("v(IN)", HOLD_SAMPLE_S), "V"),
+        measurement("vdrv_start_v", find_at("v(VDD_DRV)", START_SAMPLE_S), "V"),
+        measurement("lockout_start_v", find_at(LOCKOUT, START_SAMPLE_S), "V", lockout_start),
+        measurement("out_start_v", find_at("v(OUT)", START_SAMPLE_S), "V", out_start),
+        measurement("ipd_start_a", find_at(XMPD_I, START_SAMPLE_S), "A", ipd_start),
         measurement(
             "crossing_v", f"FIND v(VDD_DRV) WHEN {level} {crossing_edge}", "V",
             {"min": WINDOW_EDGE_V}, "uvlo", on_unreached="null",
         ),
-        measurement("lockout_start_pp", f"PP {LOCKOUT} {_over(START_WINDOW_S)}", "V", dict(settled)),
-        measurement("out_start_pp", f"PP v(OUT) {_over(START_WINDOW_S)}", "V", dict(settled)),
+        measurement("lockout_start_pp", f"PP {LOCKOUT} {start}", "V", dict(settled)),
+        measurement("out_start_pp", f"PP v(OUT) {start}", "V", dict(settled)),
         measurement("ipd_hold_min_a", f"MIN {XMPD_I} {hold}", "A", {"min": IPD_MIN_A}, "uvlo"),
         measurement("out_hold_max_v", f"MAX v(OUT) {hold}", "V", {"max": OUT_LOW_V}, "uvlo"),
         measurement(
             "lockout_hold_min_v", f"MIN {LOCKOUT} {hold}", "V", {"min": LOCKOUT_LEVEL_V}, "uvlo"
         ),
-        measurement("vdrv_hold_v", _at("v(VDD_DRV)", HOLD_SAMPLE_S), "V"),
-        measurement("lockout_hold_v", _at(LOCKOUT, HOLD_SAMPLE_S), "V"),
-        measurement("out_hold_v", _at("v(OUT)", HOLD_SAMPLE_S), "V"),
+        measurement("vdrv_hold_v", find_at("v(VDD_DRV)", HOLD_SAMPLE_S), "V"),
+        measurement("lockout_hold_v", find_at(LOCKOUT, HOLD_SAMPLE_S), "V"),
+        measurement("out_hold_v", find_at("v(OUT)", HOLD_SAMPLE_S), "V"),
     ]
 
 
@@ -405,7 +392,7 @@ def _trip_request(start_v: float, measurements: list[dict]) -> dict:
         "v_hold": [WINDOW_EDGE_V] * len(LOGIC_RAILS_V),
         "v_logic": list(LOGIC_RAILS_V),
     }
-    analysis = {"kind": "tran", "args": f"{TRIP_STEP_S * 1e9:g}n {_time(TRIP_STOP_S)}"}
+    analysis = {"kind": "tran", "args": f"{TRIP_STEP_S * 1e9:g}n {spice_time(TRIP_STOP_S)}"}
     return envelope(TRIP, _corners(params), analysis, measurements)
 
 
@@ -444,7 +431,7 @@ def main() -> None:
     (HERE / TRIP).write_text(trip_deck())
 
     stop = points[-1][0]
-    analysis = {"kind": "tran", "args": f"1u {_time(stop)}"}
+    analysis = {"kind": "tran", "args": f"1u {spice_time(stop)}"}
     measurements = _staircase_measurements(edge_start, edge_end, stop)
 
     full_grid = _corners({"v_logic": list(LOGIC_RAILS_V)})
