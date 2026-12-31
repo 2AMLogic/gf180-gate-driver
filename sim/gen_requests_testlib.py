@@ -11,8 +11,8 @@ Top to bottom:
 - the paths and the registry: ``SIM`` and the testbenches' ``klt/`` trees,
   and ``SCRIPT_INPUTS``, every generator relative to ``sim/`` keyed to the
   files it reads that the harness does not carry, with the ``SCRIPTS``,
-  ``GENERATED_BODIES``, ``SOURCE_DECKS`` and ``*_INPUTS`` listings derived
-  from or standing beside it;
+  ``SOURCE_DECKS`` and ``*_INPUTS`` listings derived from or standing beside
+  it;
 - the tracked-tree readers (``_tracked_*``, ``_written_*``), the request
   comparison (``_parse_request``) and the sandbox staging and launching
   helpers (``_mirror_*``, ``_run_*``, ``run_output_generator``,
@@ -143,59 +143,40 @@ SCRIPTS = tuple(SCRIPT_INPUTS)
 # campaign's with ``netlist`` changed.
 LMOS_CAMPAIGN_LENGTHS = (6, 8)
 
-# The circuit bodies a generator renders from its inputs, relative to sim/,
-# by generator, for the generators whose bodies are listed: the PEX body is
-# the schematic bench's body with its two includes swapped (issue #1057).
-# Pinned like the requests, and read off the generator's committed outputs
-# the same way: the cited item-7 report records the committed body's sha256
-# beside its request's. The reference study's generator and the IN
-# pull-down study's are not listed here -- their bodies are the index's
-# (``SOURCE_DECKS``, ``_generated_bodies``, issues #1336 and #1993).
-GENERATED_BODIES = {
-    "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
-        "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
-    ),
-    "gate-driver-core-uvlo-closure-test/klt/gen_requests.py": (
-        "gate-driver-core-uvlo-closure-test/klt/body-closure-staircase.spice",
-        "gate-driver-core-uvlo-closure-test/klt/body-closure-staircase-control.spice",
-        "gate-driver-core-uvlo-closure-test/klt/body-closure-trip.spice",
-    ),
-    "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py": tuple(
-        f"gate-driver-core-drive-with-uvlo/klt/rail-history/body-{name}.spice"
-        for name in (
-            "from-zero",
-            "from-stretch",
-            "slow-from-zero",
-            "slow-from-stretch",
-        )
-    ),
-    "input-transfer-characteristic/klt/gen_requests.py": (
-        "input-transfer-characteristic/klt/body-levels.spice",
-    ),
-}
-
-# The generators whose rendered bodies are the index's rather than
-# ``GENERATED_BODIES``' list, keyed to the hand-written source decks beside
-# them, relative to sim/, that each reads and does not render (issue
-# #1336). The reference study's generator reads two: its #457 pair's trip and
-# response bodies (issue #1273), the text its trip and response variants
-# take under each deck's own header and the boundary cards its startup
-# grids take under theirs, the 1k, resized-mirror and mirror-length
-# derivations included (issues #1293 and #1219). The IN pull-down study's
-# (issues #1209 and #1993) renders every circuit body from its own template,
-# so it reads none. The bodies each renders are every ``body-*.spice`` the
-# index tracks directly beside it less its source decks
-# (``_generated_bodies``), so a deck it retires is not left committed
-# unseen, and a new one needs no entry here. Typed apart from the reference
-# generator's ``SCRIPT_INPUTS`` entry, which stages the same two: a
-# rendered deck added there is still one of the bodies, so it fails the
-# staging check instead of passing as a source.
+# The generators registered for deck comparison, keyed to the hand-written
+# source decks beside them, relative to sim/, that each reads and does not
+# render (issue #1336). The bodies each renders are every ``body*.spice``
+# the index tracks directly beside it less its source decks
+# (``_generated_bodies``), so which decks those are is Git's to say and no
+# list here names them (issue #2173): a deck it retires is not left
+# committed unseen, and a new one needs no entry. They are pinned like the
+# requests, since committed reports cite their exact bytes. The glob takes
+# the PEX generator's ``body.spice``, the schematic bench's body with its two
+# includes swapped (issue #1057), and the named variants; the PEX
+# ``dut.spice`` wrapper falls outside it, and rail history's extracted decks
+# sit one level below. The reference study's generator reads two source
+# decks: its #457 pair's trip and response bodies (issue #1273), the text its
+# trip and response variants take under each deck's own header and the
+# boundary cards its startup grids take under theirs, the 1k, resized-mirror
+# and mirror-length derivations included (issues #1293 and #1219). The
+# input-transfer generator's hysteresis body is hand-written. The IN
+# pull-down study's (issues #1209 and #1993) renders every circuit body from
+# its own template, and the PEX, closure and rail-history generators read
+# none beside them. Typed apart from the ``SCRIPT_INPUTS`` entries, which
+# stage the source decks: a rendered deck added there is still one of the
+# bodies, so it fails the staging check instead of passing as a source.
 SOURCE_DECKS = {
     "uvlo-reference-study/klt/gen_startup_requests.py": (
         "uvlo-reference-study/klt/body-bandgap-trip.spice",
         "uvlo-reference-study/klt/body-bandgap-response.spice",
     ),
     "input-pulldown-study/klt/gen_requests.py": (),
+    "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (),
+    "gate-driver-core-uvlo-closure-test/klt/gen_requests.py": (),
+    "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py": (),
+    "input-transfer-characteristic/klt/gen_requests.py": (
+        "input-transfer-characteristic/klt/body-hysteresis.spice",
+    ),
 }
 
 # What the attribution generator reaches from the repository root, relative to
@@ -385,11 +366,10 @@ def _tracked_startup_requests(infix: str = "") -> list[pathlib.Path]:
 def _generated_bodies(script_rel: str) -> tuple[str, ...]:
     """The circuit bodies a generator renders, relative to ``sim/``.
 
-    ``GENERATED_BODIES``' entry for a generator it lists; for one
-    ``SOURCE_DECKS`` names, every ``body-*.spice`` the index tracks
-    directly beside it less its source decks (issue #1336). The one set
-    the byte comparison, the staging check and the startup rename checks
-    hold a generator to: for the study's, a body is pinned by being
+    For a generator ``SOURCE_DECKS`` names, every ``body*.spice`` the index
+    tracks directly beside it less its source decks (issue #1336); none for
+    any other. The one set the byte comparison, the staging check and the
+    startup rename checks hold a generator to: a body is pinned by being
     committed, not by being listed here as well, so a deck retired from the
     generator and left in the index is one it did not write rather than one
     no check names. Which files is the index's (``_tracked_paths``), as
@@ -397,18 +377,18 @@ def _generated_bodies(script_rel: str) -> tuple[str, ...]:
     """
     sources = SOURCE_DECKS.get(script_rel)
     if sources is None:
-        return GENERATED_BODIES.get(script_rel, ())
+        return ()
     kept = {pathlib.Path(rel).name for rel in sources}
     directory = pathlib.Path(script_rel).parent.as_posix()
     return tuple(
         rel
-        for rel in sorted(_tracked_paths(f":(glob){directory}/body-*.spice"))
+        for rel in sorted(_tracked_paths(f":(glob){directory}/body*.spice"))
         if pathlib.Path(rel).name not in kept
     )
 
 
 def _written_bodies(root: pathlib.Path, script_rel: str) -> tuple[str, ...]:
-    """The ``body-*.spice`` files under ``root`` directly beside
+    """The ``body*.spice`` files under ``root`` directly beside
     ``script_rel``, less its ``SOURCE_DECKS`` entry, relative to ``root`` in
     posix form and sorted.
 
@@ -424,7 +404,7 @@ def _written_bodies(root: pathlib.Path, script_rel: str) -> tuple[str, ...]:
     return tuple(
         sorted(
             path.relative_to(root).as_posix()
-            for path in directory.glob("body-*.spice")
+            for path in directory.glob("body*.spice")
             if path.name not in kept
         )
     )

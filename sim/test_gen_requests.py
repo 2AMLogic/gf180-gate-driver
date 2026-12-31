@@ -220,10 +220,9 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     the ones the index tracks in its directory, wherever in the sandbox
     they land, each byte for byte from a sandbox that held none of them
     before the run. The circuit bodies a generator renders are pinned like
-    the requests: ``GENERATED_BODIES`` names them, and those of each
-    generator in ``SOURCE_DECKS`` are the ``body-*.spice`` files the index
-    tracks beside it less its source decks (issues #1336 and #1993;
-    ``_generated_bodies``), so a deck
+    the requests: those of each generator in ``SOURCE_DECKS`` are the
+    ``body*.spice`` files the index tracks beside it less its source decks
+    (issues #1336, #1993 and #2173; ``_generated_bodies``), so a deck
     retired from the generator and left committed fails as not written,
     and one removed from Git but still rendered fails as not committed
     (``_written_bodies``).
@@ -246,7 +245,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         self.assertEqual(
             written,
             expected,
-            f"{script_rel} does not write exactly the body-*.spice files "
+            f"{script_rel} does not write exactly the body*.spice files "
             f"tracked beside it: {sorted(written - expected)} written but not "
             f"committed; {sorted(expected - written)} committed but no longer "
             "written. A committed request may name an uncommitted one as its "
@@ -344,27 +343,22 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                     "and re-cited.",
                 )
                 if script_rel in SOURCE_DECKS:
-                    bodies = self.assert_writes_exactly_the_tracked_bodies(
-                        tmp, script_rel
+                    self.assert_reproduces_committed_files(
+                        tmp,
+                        script_rel,
+                        self.assert_writes_exactly_the_tracked_bodies(tmp, script_rel),
+                        "The committed body is an input of cited, append-only "
+                        "sign-off evidence, its sha256 recorded in the report that "
+                        "measured it: either the generator regressed, or the "
+                        "schematic deck it renders from moved, or the change is "
+                        "deliberate and the evidence measured against the old body "
+                        "must be re-run and re-cited.",
                     )
-                else:
-                    bodies = _generated_bodies(script_rel)
-                self.assert_reproduces_committed_files(
-                    tmp,
-                    script_rel,
-                    bodies,
-                    "The committed body is an input of cited, append-only "
-                    "sign-off evidence, its sha256 recorded in the report that "
-                    "measured it: either the generator regressed, or the "
-                    "schematic deck it renders from moved, or the change is "
-                    "deliberate and the evidence measured against the old body "
-                    "must be re-run and re-cited.",
-                )
 
     def test_a_body_tracked_beside_the_study_s_generator_is_one_it_must_render(
         self,
     ) -> None:
-        """The study's generator is held to the ``body-*.spice`` files the
+        """The study's generator is held to the ``body*.spice`` files the
         index tracks directly beside it, its two source decks excepted
         (issue #1336). A list of its outputs typed beside ``SCRIPTS`` could
         not see a deck retired from the generator and left committed: the
@@ -373,7 +367,7 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         patched to carry such a deck under a name no committed file has;
         it is among the bodies, the two hand-kept sources -- read by the
         generator, not rendered -- are not, and nothing outside the
-        directory's ``body-*.spice`` is."""
+        directory's ``body*.spice`` is."""
         directory = f"{pathlib.Path(self.STARTUP).parent.as_posix()}/"
         retired = f"{directory}body-retired-variant.spice"
         tracked = gen_requests_testlib._tracked_paths
