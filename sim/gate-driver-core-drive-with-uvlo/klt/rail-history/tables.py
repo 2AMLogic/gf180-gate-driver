@@ -167,13 +167,11 @@ def flat_december():
     return rows
 
 
-def grid_table(flat, points, zero, stretch, drive):
+def grid_table(flat, points, schematic, drive):
     """The 45-point schematic grid: state columns, or drive and timing columns."""
-    groups = (
-        ("Flat rail", flat, STATE_AT_IN_HIGH),
-        ("From 0 V", zero, STATE),
-        ("From 6.0 V", stretch, STATE),
-    )
+    groups = [("Flat rail", flat, STATE_AT_IN_HIGH)]
+    for stem, approach in APPROACH.items():
+        groups.append((approach[:1].upper() + approach[1:], schematic[stem], STATE))
     head = ["Point", "Rail (V)"]
     for title, _, columns in groups:
         if drive:
@@ -261,11 +259,11 @@ def main():
     print(f"Points whose state depends on the approach: **{len(disagree)}** of {of}"
           + (": " + "; ".join(point_name(c) for c in disagree) if disagree else "") + ".\n")
     coverage(grid_coverage)
-    grid_table(flat, grid, zero, stretch, drive=False)
+    grid_table(flat, grid, schematic, drive=False)
     print("\n## Schematic grid: drive and timing\n")
     print("Peak load current and crossings over the graded 700 ns window; the flat-rail columns are the item-5 envelopes the sign-off manifest cites.\n")
     coverage(grid_coverage)
-    grid_table(flat, grid, zero, stretch, drive=True)
+    grid_table(flat, grid, schematic, drive=True)
 
     extracted = {}
     points = []
