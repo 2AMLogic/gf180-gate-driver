@@ -110,14 +110,9 @@ THIN_OXIDE_PAIRS = (
     ("x1.inb", "GND_LOGIC"),
 )
 
-#: The four series XCCOMP devices (decision record 0014): node pairs across
-#: each MiM capacitor of the stack from ncb to IN_DRV.
-XCCOMP_PAIRS = (
-    ("x1.ncb", "x1.nccomp1"),
-    ("x1.nccomp1", "x1.nccomp2"),
-    ("x1.nccomp2", "x1.nccomp3"),
-    ("x1.nccomp3", "IN_DRV"),
-)
+#: The four series XCCOMP devices (decision record 0014): the stack's nodes in
+#: order from ncb to IN_DRV; each adjacent pair spans one MiM capacitor.
+XCCOMP_NODES = ("x1.ncb", "x1.nccomp1", "x1.nccomp2", "x1.nccomp3", "IN_DRV")
 
 _N = "length(time)"
 _DT = f"(time[1,{_N}-1] - time[0,{_N}-2])"
@@ -209,7 +204,12 @@ def measurements(stretch, thinox_ceiling, mim_rating):
     )
     rows.append(_expr("inb_max_v", "V", "vecmax(v(x1.inb)-v(GND_LOGIC))"))
 
-    add_pair_maxima(XCCOMP_PAIRS, "xccomp_dev", "xccomp_dev_max", mim_rating)
+    add_pair_maxima(
+        zip(XCCOMP_NODES, XCCOMP_NODES[1:]),
+        "xccomp_dev",
+        "xccomp_dev_max",
+        mim_rating,
+    )
 
     band = f"{EXCURSION_BAND_V:g}"
     out_above_rail = "v(OUT)-v(VDD_DRV)"
