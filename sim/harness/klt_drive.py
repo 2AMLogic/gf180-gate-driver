@@ -488,8 +488,7 @@ def item5_shard_requests(tb):
     row's overrides, the two probe rows and the transient command. Built on
     every call, never shared: a caller may edit the request it is handed --
     the netlist, the rows, the options, the batch split -- and no other
-    caller, nor a later call, sees the edit. The override study stands each
-    arm's deck on a call of its own that way (issue #1416).
+    caller, nor a later call, sees the edit.
     """
     return [
         (
