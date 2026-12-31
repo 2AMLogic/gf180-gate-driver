@@ -63,6 +63,14 @@ def window_name(stem, window, suffix):
     return f"{stem}_{window}_{suffix}"
 
 
+def current_vectors(signals=DRIVE_CURRENT_AND_POWER):
+    """Currents and powers as fresh named vectors for a transient's cards to read."""
+    return [
+        dict(expr(stem, unit, expression), intermediate=True)
+        for stem, unit, expression in signals
+    ]
+
+
 def hold_body(out, source, *, switch, dut):
     """Render the hold stimulus with switch and DUT includes relative to ``out``."""
     lines = source.split("\n")
@@ -105,10 +113,7 @@ def operating_point(name, hold):
 
 def hold_transient():
     # par() is file-scope only, so average these expressions via named vectors.
-    rows = [
-        dict(expr(stem, unit, expression), intermediate=True)
-        for stem, unit, expression in CURRENT_AND_POWER
-    ]
+    rows = current_vectors(CURRENT_AND_POWER)
     signals = [(stem, unit, stem) for stem, unit, _ in CURRENT_AND_POWER] + [
         ("vout", "V", "v(OUT)"),
         ("lockout", "V", LOCKOUT),
