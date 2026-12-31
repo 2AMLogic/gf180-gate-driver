@@ -283,7 +283,8 @@ def main():
             ids += expected(request)
         extracted[stem] = leg
         wanted.append((f"extracted, {approach}", leg, ids))
-        points += [c for c in ids if c not in points]
+        points.extend(ids)
+    points = list(dict.fromkeys(points))
     print("\n## Extracted leg: state\n")
     print("December extraction, the same approach as the grid, with the schematic grid's row beside it.\n")
     coverage(wanted)
