@@ -198,8 +198,7 @@ def extract(log: str) -> dict:
         }
 
     header, rows = tables[len(DEVICE_ORDER)]
-    vfrac = _column(header, rows, "v(vfracdi)")
-    vfwd = [f * FB_SPAN_V for f in vfrac]
+    vfwd = _column(header, rows, "v(vfracdi)", scale=FB_SPAN_V)
     ifwd = _column(header, rows, "ifb")
     for target in FB_CURRENTS_A:
         out["fb_vf_v"][target] = _first_crossing(vfwd, ifwd, target, log=True)
