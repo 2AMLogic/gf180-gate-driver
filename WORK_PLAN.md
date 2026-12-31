@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T03:15:06Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T04:46:41Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -39,42 +39,34 @@ _None._
 
 ## In Progress
 
-Issues currently being built (`loom:building`).
-
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#1971**: Read each simulation snapshot input once
-- **#1977**: Build the LVS request relative to the file that carries it
-- **#1979**: Use the declared UVLO variant source for standalone budget replay
-- **#1981**: Share manifest paths between evidence storage and record lint
-- **#1984**: Key item 7 projection statuses by leg name instead of position
-- **#1988**: Read each RonW sample CSV once for draws and baseline
-- **#1989**: Reuse the simulation test fixture selector for Challenge 5
-- **#1990**: Use one device-class table for T5, T7, and T9 in mk_extracted_dut
-- **#1994**: Share the latch-drift sample schedule with the logic-rail reports
-- **#1995**: Read mirror budget comparisons directly from measured trip names
-- **#1996**: Strip the bandgap trip header once before the Gate 3 case loop
+- **#2008**: Reuse probe variances in the UVLO trip-budget replay
+- **#2010**: Mark slow-ramp eligibility on each rail-history point
+- **#2022**: Derive folded-array placement from its compose blocks
+- **#2023**: Make the December PEX replay digest check compare supplied hashes only
+- **#2024**: Require explicit chain-head status in evidence-record validation
+- **#2027**: Render simulation record rows directly from PointResult
+- **#2028**: Derive device corner IDs once in campaign.run_device_main
+- **#2029**: Count failed mismatch runs without copying sample lists
+- **#2030**: Return only the artifact verification status from verify_entry
+- **#2032**: Reuse the checked deck names in the generator byte comparison
+- **#2034**: Read component shape counts with one lookup
+- **#2035**: Index oxide-safety let definitions once per request
 
 ## PRs Awaiting Review
 
-PRs waiting on Judge (`loom:review-requested`).
-
-_None._
+- **#2040**: Read component shape counts with one lookup — closes #2034
+- **#2041**: Index oxide-safety let definitions once per request — closes #2035
+- **#2042**: Reuse probe variances in the UVLO trip-budget replay — closes #2008
+- **#2043**: Require explicit chain-head status in evidence-record validation — closes #2024
+- **#2045**: Count mismatch failures without copying sample lists — closes #2029
+- **#2047**: Require an explicit digest for PEX replay checks — closes #2023
+- **#2048**: Render simulation record rows directly from PointResult — closes #2027
+- **#2049**: Derive device corner IDs in the shared campaign driver — closes #2028
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
-
-- **#1999**: Build the LVS request relative to the file that carries it — closes #1977
-- **#2001**: fix: hash and render each snapshot source from one read — closes #1971
-- **#2004**: test(sim): isolate Challenge 5 fixture lookup from Git overrides — closes #1989
-- **#2005**: Key item 7 projection statuses by leg name instead of position — closes #1984
-- **#2009**: refactor(sim): strip the trip header once for Gate 3 — closes #1996
-- **#2011**: Declare passive device classes once in mk_extracted_dut — closes #1990
-- **#2012**: Use the declared UVLO variant source for standalone budget replay — closes #1979
-- **#2013**: Read mirror budget comparisons directly from measured trip names — closes #1995
-- **#2018**: Share manifest paths between evidence storage and record lint — closes #1981
-- **#2019**: refactor(sim): derive latch-drift probes and headings from shared offsets — closes #1994
-- **#2021**: fix(signoff): read each RonW sample CSV once for draws and baseline — closes #1988
+_None._
 
 ## Proposed
 
@@ -100,14 +92,11 @@ Issues carrying `loom:curated`.
 - **#1898**: Return ordered simulation results without a second filtering pass *(hermit)* *(held)*
 - **#1936**: Remove the historical SUBSTRATE_NET constant from the LVS reference generator *(hermit)* *(held)*
 - **#1973**: Keep taper reductions local and retire the mismatch outcome class hook *(hermit)* *(held)*
-- **#2008**: Reuse probe variances in the UVLO trip-budget replay *(hermit)*
-- **#2010**: Mark slow-ramp eligibility on each rail-history point *(hermit)*
-- **#2022**: Derive folded-array placement from its compose blocks *(hermit)*
-- **#2023**: Make the December PEX replay digest check compare supplied hashes only *(hermit)*
-- **#2024**: Require explicit chain-head status in evidence-record validation *(hermit)*
-- **#2025**: Use the existing artifact-writer test seam for layout signoff *(hermit)*
-- **#2027**: Render simulation record rows directly from PointResult *(hermit)*
-- **#2028**: Derive device corner IDs once in campaign.run_device_main *(hermit)*
+- **#2025**: Use the existing artifact-writer test seam for layout signoff *(hermit)* *(held)*
+- **#2031**: Should the harness retain the campaign.sigfig compatibility name from #640? *(hermit)* *(held)*
+- **#2033**: Use the recorded PWL for the UVLO brownout edge *(hermit)* *(held)*
+- **#2044**: Compare normalized drive measurements directly in the manifest edit test *(hermit)*
+- **#2046**: Use one PDK discovery loop for parent roots *(hermit)*
 
 ## Epics
 
@@ -121,11 +110,11 @@ _None._
 | Very important | 0 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 12 |
+| In Progress (`loom:building`) | 13 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 11 |
+| PRs awaiting review | 8 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 1 |
-| Architect / Hermit proposals | 24 |
+| Architect / Hermit proposals | 21 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

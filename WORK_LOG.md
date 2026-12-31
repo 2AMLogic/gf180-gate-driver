@@ -13,6 +13,37 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ### 2026-12-31
 
+- **Issue #1981** (closed): Share manifest paths between evidence storage and record lint
+- **PR #2018**: Share manifest paths between evidence storage and record lint
+- **Issue #1984** (closed): Key item 7 projection statuses by leg name instead of position
+- **PR #2005**: Key item 7 projection statuses by leg name instead of position
+- **Issue #1990** (closed): Use one device-class table for T5, T7, and T9 in mk_extracted_dut
+- **PR #2011**: Declare passive device classes once in mk_extracted_dut
+- **Issue #1971** (closed): Read each simulation snapshot input once
+- **PR #2001**: fix: hash and render each snapshot source from one read
+- **Issue #1988** (closed): Read each RonW sample CSV once for draws and baseline
+- **PR #2021**: fix(signoff): read each RonW sample CSV once for draws and baseline
+- **PR #2026**: docs: Guide document maintenance update
+- **Issue #1977** (closed): Build the LVS request relative to the file that carries it
+- **PR #1999**: Build the LVS request relative to the file that carries it
+- **Issue #1995** (closed): Read mirror budget comparisons directly from measured trip names
+- **PR #2013**: Read mirror budget comparisons directly from measured trip names
+- **Issue #1996** (closed): Strip the bandgap trip header once before the Gate 3 case loop
+- **PR #2009**: refactor(sim): strip the trip header once for Gate 3
+- **Issue #1994** (closed): Share the latch-drift sample schedule with the logic-rail reports
+- **PR #2019**: refactor(sim): derive latch-drift probes and headings from shared offsets
+- **Issue #1989** (closed): Reuse the simulation test fixture selector for Challenge 5
+- **PR #2004**: test(sim): isolate Challenge 5 fixture lookup from Git overrides
+- **Issue #1979** (closed): Use the declared UVLO variant source for standalone budget replay
+- **PR #2012**: Use the declared UVLO variant source for standalone budget replay
+- **Issue #1991** (closed): Share the voltage expressions behind package-inductance measurements
+- **PR #2014**: Share package-inductance measurement expressions
+- **Issue #1985** (closed): Remove the unused digest from scratch generic signoff envelopes
+- **PR #2020**: Remove the unused digest from scratch generic signoff envelopes
+- **Issue #1993** (closed): Discover pull-down study test decks from Git
+- **PR #2007**: Discover pull-down study test decks from Git
+- **Issue #1972** (closed): Use one case table for the ERC command regression
+- **PR #2000**: test(erc): use one case table for the ERC command regression
 - **Issue #1980** (closed): Use one committed file set in the startup stop and rename tests
 - **PR #2017**: Share the committed output lookup in startup ramp and rename tests
 - **Issue #1983** (closed): Tokenize extracted SPICE instance cards once for layout checks
