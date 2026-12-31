@@ -2692,17 +2692,15 @@ class DriveRequestsFollowTheManifestUvloProbes(
         tier = "stretch" if name.startswith("request-stretch") else "nominal"
         return {"ipeak_source_a": cls.TIGHTENED_SOURCE[tier]}
 
-    @classmethod
-    def _without_probes(cls, request: dict) -> dict:
-        """A request with its probe commands blanked, so two requests that
-        differ only in where the probes sample compare equal."""
-        return {
-            **request,
-            "measurements": [
-                {**m, "spice": ""} if m["name"].startswith("uvlo_") else m
-                for m in request["measurements"]
-            ],
-        }
+    @staticmethod
+    def _normalized_measurements(request: dict) -> list:
+        """A request's measurements with their probe commands blanked, so
+        two requests that differ only in where the probes sample compare
+        equal."""
+        return [
+            {**m, "spice": ""} if m["name"].startswith("uvlo_") else m
+            for m in request["measurements"]
+        ]
 
     @classmethod
     def _edited(cls, committed: dict, probes: dict, limits: dict) -> dict:
@@ -2869,8 +2867,8 @@ class DriveRequestsFollowTheManifestUvloProbes(
                 self.assertEqual(req["analysis"], self.MOVED)
                 self.assertEqual(self._probes(req), expected)
                 self.assertEqual(
-                    self._without_probes(req)["measurements"],
-                    self._without_probes(stretch)["measurements"],
+                    self._normalized_measurements(req),
+                    self._normalized_measurements(stretch),
                 )
                 for key in ("engine", "models", "options"):
                     self.assertEqual(req[key], stretch[key], key)
