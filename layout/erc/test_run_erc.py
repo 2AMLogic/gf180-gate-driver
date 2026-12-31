@@ -701,11 +701,12 @@ class SharedFunctionTest(EntryPoints):
         with contextlib.ExitStack() as stack:
             self.redirect(stack, run_erc, self.runner_paths())
             self.reset_tree(every)
-            for kwargs, expected in (
+            cases = (
                 ({}, base + ["--deck", "gf180mcu"]),
                 ({"deck": "other"}, base + ["--deck", "other"]),
                 ({"deck": None}, base),
-            ):
+            )
+            for kwargs, _ in cases:
                 with self.subTest(kwargs=kwargs):
                     report = check(klt, gds, spec, **kwargs)
                     self.assertEqual(report.payload, _clean())
@@ -713,8 +714,7 @@ class SharedFunctionTest(EntryPoints):
                     self.assertEqual(report.json, json.dumps(_clean()) + "\n")
             self.assertEqual(self.logged_calls(), [
                 [[*expected, "--format", leg], root]
-                for expected in (base + ["--deck", "gf180mcu"],
-                                 base + ["--deck", "other"], base)
+                for _, expected in cases
                 for leg in ("json", "text")
             ])
             for code in (0, 3, 4):
