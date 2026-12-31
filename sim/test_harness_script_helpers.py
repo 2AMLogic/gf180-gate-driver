@@ -109,7 +109,12 @@ class TestFormattingAndLogParsing(unittest.TestCase):
             ],
         )
         header, rows = tables[0]
-        self.assertEqual(script_helpers.column(header, rows, "v(b)"), [2.0, 4.0])
+        raw = script_helpers.column(header, rows, "v(b)")
+        self.assertEqual(raw, [2.0, 4.0])
+        unit = script_helpers.column(header, rows, "v(b)", scale=1)
+        for index, row in enumerate(rows):
+            self.assertIs(raw[index], row[1])
+            self.assertIs(unit[index], row[1])
         self.assertEqual(
             script_helpers.column(header, rows, "v(b)", scale=-1), [-2.0, -4.0]
         )

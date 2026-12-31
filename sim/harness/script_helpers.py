@@ -111,6 +111,9 @@ def column(
     header: list[str], rows: list[list[float]], name: str, *, scale: float = 1.0
 ) -> list[float]:
     idx = header.index(name)
+    # Reuse the parsed floats when no scaling is needed.
+    if scale == 1.0:
+        return [row[idx] for row in rows]
     return [row[idx] * scale for row in rows]
 
 
