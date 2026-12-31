@@ -64,6 +64,7 @@ from harness import klt_drive  # noqa: E402
 from harness.input_levels import VIH_FRAC, VIL_FRAC  # noqa: E402
 from harness.klt_request import envelope, measurement, process_entries, write_request  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
+from harness.uvlo_transient import spice_time  # noqa: E402
 
 # This study's own levels: the drive-rail fraction OUT must reach to count as
 # fully on (the driven control), and the level its falling 50 % crossing is
@@ -77,10 +78,14 @@ OUT_OFF_FRAC = 0.1
 # disconnect at 1 us, the controller's own output returns at 1.1 us, and the
 # run ends at 101 us with the end-state samples at 100 us. The transient runs
 # to TRAN_STOP; the hold samples are taken just before the disconnect.
-T_DISCONNECT = "1u"
-T_DISCONNECT_EDGE = "1.001u"
-T_SOURCE_RETURN = "1.1u"
-T_SOURCE_RETURN_EDGE = "1.101u"
+# Edge starts and the edges' common duration, in nanoseconds; the ends derive.
+T_DISCONNECT_NS = 1000
+T_SOURCE_RETURN_NS = 1100
+T_EDGE_NS = 1
+T_DISCONNECT = spice_time(T_DISCONNECT_NS * 1e-9)
+T_DISCONNECT_EDGE = spice_time((T_DISCONNECT_NS + T_EDGE_NS) * 1e-9)
+T_SOURCE_RETURN = spice_time(T_SOURCE_RETURN_NS * 1e-9)
+T_SOURCE_RETURN_EDGE = spice_time((T_SOURCE_RETURN_NS + T_EDGE_NS) * 1e-9)
 T_HOLD = "0.9u"
 T_END = "100u"
 # The largest timestep is 5 ns: the quantities read off this deck are us-scale
@@ -94,7 +99,7 @@ TRAN_ARGS = f"5n {TRAN_STOP}"
 # sequence's description in the deck header). vdrv's peak is the 3.3 V nominal
 # rail and is rescaled to the corner's logic rail by corners.supply_waveforms,
 # so IN always charges to VDD_LOGIC. The switch is closed while ctl is above the
-# model's Vt; each edge is 1 ns. Both disconnect cases share one control card.
+# model's Vt; each edge lasts T_EDGE_NS. Both disconnect cases share one control card.
 DISCONNECT_CONTROL = f"vctl ctl 0 pwl(0 5 {T_DISCONNECT} 5 {T_DISCONNECT_EDGE} 0)"
 SEQUENCES = {
     "hi-disc": (
