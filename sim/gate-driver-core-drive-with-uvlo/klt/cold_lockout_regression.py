@@ -640,20 +640,22 @@ def _render_table(
         }
         lines.append("")
         lines.append("Baseline deltas (replay minus supplied baseline):")
+        delta_columns = (
+            ("falling_trip_v", "d_fall", "mV"),
+            ("rising_trip_v", "d_rise", "mV"),
+            ("uvlo_vout_at_in_high_v", "d_vout", "mV"),
+            ("ipeak_source_a", "d_isrc", "mA"),
+            ("ipeak_sink_a", "d_isnk", "mA"),
+        )
         for case in summary["cases"]:
             ref = base_cases[(case["process"], case["vsup_logic"], case["vsup_drv"])]
-            d_fall = (case["falling_trip_v"] - ref["falling_trip_v"]) * 1e3
-            d_rise = (case["rising_trip_v"] - ref["rising_trip_v"]) * 1e3
-            d_vout = (
-                case["uvlo_vout_at_in_high_v"] - ref["uvlo_vout_at_in_high_v"]
-            ) * 1e3
-            d_src = (case["ipeak_source_a"] - ref["ipeak_source_a"]) * 1e3
-            d_snk = (case["ipeak_sink_a"] - ref["ipeak_sink_a"]) * 1e3
+            deltas = ", ".join(
+                f"{label}={(case[key] - ref[key]) * 1e3:+.4f} {unit}"
+                for key, label, unit in delta_columns
+            )
             lines.append(
                 f"- `{case['process']}` {case['vsup_logic']:.2f}/{case['vsup_drv']:.2f} V: "
-                f"d_fall={d_fall:+.4f} mV, d_rise={d_rise:+.4f} mV, "
-                f"d_vout={d_vout:+.4f} mV, "
-                f"d_isrc={d_src:+.4f} mA, d_isnk={d_snk:+.4f} mA"
+                f"{deltas}"
             )
     return "\n".join(lines) + "\n"
 
