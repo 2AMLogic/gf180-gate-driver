@@ -138,15 +138,12 @@ sys.path.insert(0, LAYOUT_DIR)
 
 import klt_report  # noqa: E402  (same directory as this module)
 from gen_gate_driver_core import (  # noqa: E402  (path set above)
+    DEFAULT_PDK,
     GenError,
     _hbar,
     _ports_by_role,
     _vbar,
 )
-
-#: Same default as gen_gate_driver_core.py / check_gate_driver_core.py — the
-#: 5-metal gf180mcu Option-D build this repo's own layout flow targets.
-DEFAULT_PDK = "gf180mcuD"
 
 #: Vertical clear space between the two rows (F-023's own measured cost),
 #: holding the gate tie box and the two side channels' vertical runs.
