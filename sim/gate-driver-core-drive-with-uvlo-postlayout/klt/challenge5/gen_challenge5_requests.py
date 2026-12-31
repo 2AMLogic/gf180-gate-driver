@@ -47,6 +47,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 KLT_DIR = HERE.parent  # the facet's klt/ directory: body-rc.spice, ../testbench
 sys.path.insert(0, str(HERE.parents[2]))  # sim/, for the harness package
+from harness.challenge5_crossings import CROSSING_ROWS, TIMING_ROWS  # noqa: E402
 from harness.corners import DEFAULT_RAILS, Rail, tied_supply_grid  # noqa: E402
 from harness.klt_drive import (  # noqa: E402
     SUPPLY_KEYS,
@@ -82,21 +83,6 @@ CHALLENGE_RAILS = tuple(
 CHECK_PROCESSES = ("sf", "tt")
 CHECK_TEMPS_C = (27.0,)
 CHECK_RAIL_INDEX = 1
-
-TIMING_ROWS = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s")
-
-# (row name, pin, supply the level is a fraction of, fraction, edge). The
-# fractions and edges are those of the four timing cards.
-CROSSING_ROWS = (
-    ("in_rise_50pct", "IN", "vlogic", 0.5, "rise"),
-    ("in_fall_50pct", "IN", "vlogic", 0.5, "fall"),
-    ("out_rise_10pct", "OUT", "vdrv", 0.1, "rise"),
-    ("out_rise_50pct", "OUT", "vdrv", 0.5, "rise"),
-    ("out_rise_90pct", "OUT", "vdrv", 0.9, "rise"),
-    ("out_fall_90pct", "OUT", "vdrv", 0.9, "fall"),
-    ("out_fall_50pct", "OUT", "vdrv", 0.5, "fall"),
-    ("out_fall_10pct", "OUT", "vdrv", 0.1, "fall"),
-)
 
 
 def grid_request(tb):

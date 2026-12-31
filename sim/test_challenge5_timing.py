@@ -218,6 +218,24 @@ class TheTwoPointCheckComparesPinCrossingsWithTheCards(unittest.TestCase):
         self.assertIn("| `tpdlh_s` | 13.5000 ns | 13.5000 ns | +0.00 ps |", lines)
         self.assertIn("| `tpdhl_s` | 10.2500 ns | 10.2500 ns | +0.00 ps |", lines)
 
+    def test_missing_endpoints_leave_present_crossings_in_interval_order(self):
+        corner = unit("tt", 27.0, 3.3, 4.15, SWITCHING_NS)
+        corner["measurements"] += [
+            crossing("in_rise_50pct", 1.65, [20.5e-9]),
+            crossing("out_rise_90pct", 3.735, [37.0e-9]),
+            crossing("out_rise_10pct", 0.415, [31.0e-9]),
+        ]
+        lines = timing.render_crossings(report([corner]))
+        self.assertEqual(
+            [line.split("`")[1] for line in lines if line.startswith("| `")],
+            [
+                "out_rise_10pct", "out_rise_90pct", "in_rise_50pct",
+                "trise_s", "tfall_s", "tpdlh_s", "tpdhl_s",
+            ],
+        )
+        self.assertIn("| `trise_s` | 6.0000 ns | 5.0000 ns | +1000.00 ps |", lines)
+        self.assertIn("| `tpdlh_s` | no crossing pair | 12.0000 ns | n/a |", lines)
+
     def test_a_point_that_never_crosses_reports_no_pair_and_no_value(self):
         corner = locked("sf", 27.0, 3.3, 4.15, peak_v=0.350584)
         for row in corner["measurements"][:4]:
