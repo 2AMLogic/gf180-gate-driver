@@ -376,14 +376,6 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
 # --------------------------------------------------------------------------
 
 
-def _alias_claim_measurement(tb) -> None:
-    # Compose-time-only measurement alias -- see the module docstring. Not a
-    # tb.json edit: this mutates the in-memory Testbench.measure dict this
-    # process loaded, so it affects only decks this script's own run_point /
-    # run_samples calls generate.
-    tb.measure[CLAIM_MEASUREMENT] = INB_ALIAS_EXPR
-
-
 def main(argv=None) -> int:
     return campaign.run_mismatch_main(
         argv,
@@ -399,8 +391,7 @@ def main(argv=None) -> int:
         progress_detail=lambda r: script_helpers.claim_progress_detail(r, CLAIM_MEASUREMENT),
         corner_width=45,
         worst_sample=lambda outcome: outcome.worst(CLAIM_MEASUREMENT),
-        testbench_note=f" + {CLAIM_MEASUREMENT} alias",
-        prepare_testbench=_alias_claim_measurement,
+        measurement_alias=(CLAIM_MEASUREMENT, INB_ALIAS_EXPR),
         check_result=_confirm_inb_alias,
         check_failure_message=(
             f"ERROR: {CLAIM_MEASUREMENT} was missing, or did not equal the raw "

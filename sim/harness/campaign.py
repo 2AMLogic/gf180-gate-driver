@@ -683,8 +683,7 @@ def run_mismatch_main(
         [PointOutcome], tuple[mc_mod.MismatchSample, harness_runner.PointResult] | None
     ],
     baseline_note_lines: Sequence[str] = (),
-    testbench_note: str = "",
-    prepare_testbench: Callable[[Testbench], None] | None = None,
+    measurement_alias: tuple[str, str] | None = None,
     check_result: Callable[[harness_runner.PointResult], bool] | None = None,
     check_failure_message: str = "",
 ) -> int:
@@ -701,7 +700,8 @@ def run_mismatch_main(
       column width of a progress line.
     * `worst_sample` -- the `(MismatchSample, result)` draw whose raw log is
       written for each point, or `None`.
-    * `prepare_testbench` -- an in-memory edit of the loaded testbench.
+    * `measurement_alias` -- a `(name, expression)` measurement added to the
+      loaded testbench in memory and named in the printed testbench header.
     * `check_result` -- called on every converged result; if it ever returns
       false the run prints `check_failure_message` and exits 2 unrecorded.
 
@@ -724,8 +724,11 @@ def run_mismatch_main(
     ngspice = run.ngspice
     sim_dir = repo_root / "sim"
     tb = tb_mod.load(sim_dir / source_experiment)
-    if prepare_testbench is not None:
-        prepare_testbench(tb)
+    alias_note = ""
+    if measurement_alias is not None:
+        name, expression = measurement_alias
+        tb.measure[name] = expression
+        alias_note = f" + {name} alias"
 
     points = [
         (index, point)
@@ -738,7 +741,7 @@ def run_mismatch_main(
     total = len(points) * (n_samples + 3)  # + baseline + 2 zero-sigma controls
 
     print(f"experiment : {here.name}")
-    print(f"testbench  : sim/{source_experiment} (reused verbatim{testbench_note})")
+    print(f"testbench  : sim/{source_experiment} (reused verbatim{alias_note})")
     print(f"dut        : {tb.dut_path}  sha256 {tb.dut_sha256[:12]}")
     print(f"pdk        : {pdk.variant} @ {pdk.version}")
     print(f"ngspice    : {ngspice}")
