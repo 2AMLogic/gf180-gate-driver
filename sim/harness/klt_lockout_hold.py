@@ -5,14 +5,7 @@ points, hold transient and drive-current comparisons for a caller's corners.
 """
 
 from .klt_request import expr_measurement as expr, measurement, steps_envelope
-from .schematic_deck import (
-    IN_HIGH_NS,
-    IN_PERIOD_NS,
-    in_pulse,
-    relative_include,
-    replace_card,
-    source_includes,
-)
+from .schematic_deck import IN_HIGH_NS, IN_PERIOD_NS, in_pulse, replace_card
 
 # The schematic deck's two stimulus cards, and the hold that replaces them.
 DRIVE = "bin IN GND_LOGIC V='v(VDD_LOGIC)*v(pls)'"
@@ -72,14 +65,11 @@ def current_vectors(signals=DRIVE_CURRENT_AND_POWER):
     ]
 
 
-def hold_body(out, source, *, switch, dut):
-    """Render the hold stimulus with switch and DUT includes relative to ``out``."""
-    lines = source.split("\n")
-    switch_at, dut_at = source_includes(lines)
+def hold_body(drive_lines):
+    """Render the hold stimulus on a copy of the prepared drive deck."""
+    lines = drive_lines.copy()
     replace_card(lines, in_pulse(), HOLD, name="IN pulse")
     replace_card(lines, DRIVE, HOLD_DRIVE, name="IN drive")
-    for at, path in ((switch_at, switch), (dut_at, dut)):
-        lines[at] = relative_include(path, out)
     return "\n".join((NOTE, *lines))
 
 
