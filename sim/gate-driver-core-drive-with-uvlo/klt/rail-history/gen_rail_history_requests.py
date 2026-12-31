@@ -114,6 +114,11 @@ DEFAULT_EXTRACTED = HERE.parents[2] / ".work" / "rail-history" / "extracted" / "
 AT = re.compile(r"AT=(\d+)n\b")
 
 
+def extracted_stem(approach, point):
+    """The stem of one extracted-leg request, shared with ``tables.py``."""
+    return f"extracted-{approach}-{point.name}"
+
+
 def in_start_ns(hold_end_ns):
     """Return the shifted pulse start, allowing for the saved pre-IN sample."""
     # ngspice saves its first point up to one step after TSTART, and a probe
@@ -248,7 +253,7 @@ def generate(out, extracted):
                 klt_drive.paired_supply_v([(point.logic_v, point.drive_v)]),
             )
             req["netlist_source"] = "extracted"
-            write_request(out / f"request-extracted-{stem}-{point.name}.json", req)
+            write_request(out / f"request-{extracted_stem(stem, point)}.json", req)
 
     # Cross the selected axes for the schematic controls, keeping each rail pair tied.
     rate_processes = sorted({point.process for point in SLOW_POINTS})
