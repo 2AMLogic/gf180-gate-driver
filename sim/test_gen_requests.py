@@ -254,6 +254,26 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         )
         return bodies
 
+    def assert_reproduces_committed_files(
+        self,
+        tmp: pathlib.Path,
+        script_rel: str,
+        rels: tuple[str, ...] | list[str],
+        mismatch: str,
+    ) -> None:
+        for rel in rels:
+            produced = tmp / rel
+            committed = SIM / rel
+            self.assertTrue(
+                produced.is_file(),
+                f"{script_rel} did not write {rel}",
+            )
+            self.assertEqual(
+                produced.read_bytes(),
+                committed.read_bytes(),
+                f"{script_rel} no longer reproduces {rel} byte-for-byte. {mismatch}",
+            )
+
     def test_each_generator_reproduces_its_committed_files_byte_for_byte(self) -> None:
         tracked = _tracked_requests()
         campaigns = _tracked_campaigns()
@@ -312,48 +332,34 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         "input of sign-off evidence; a committed one its generator "
                         "no longer writes is one nobody can regenerate.",
                     )
-                for rel in (*outputs, *specs):
-                    produced = tmp / rel
-                    committed = SIM / rel
-                    self.assertTrue(
-                        produced.is_file(),
-                        f"{script_rel} did not write {rel}",
-                    )
-                    self.assertEqual(
-                        produced.read_bytes(),
-                        committed.read_bytes(),
-                        f"{script_rel} no longer reproduces {rel} byte-for-byte. "
-                        "The committed requests and campaign specs are inputs of "
-                        "cited, append-only sign-off evidence: either the generator "
-                        "(or the shared harness/klt_request.py scaffolding it "
-                        "builds on) regressed, or the change is deliberate and the "
-                        "evidence measured against the old request must be re-run "
-                        "and re-cited.",
-                    )
+                self.assert_reproduces_committed_files(
+                    tmp,
+                    script_rel,
+                    (*outputs, *specs),
+                    "The committed requests and campaign specs are inputs of "
+                    "cited, append-only sign-off evidence: either the generator "
+                    "(or the shared harness/klt_request.py scaffolding it "
+                    "builds on) regressed, or the change is deliberate and the "
+                    "evidence measured against the old request must be re-run "
+                    "and re-cited.",
+                )
                 if script_rel in SOURCE_DECKS:
                     bodies = self.assert_writes_exactly_the_tracked_bodies(
                         tmp, script_rel
                     )
                 else:
                     bodies = _generated_bodies(script_rel)
-                for rel in bodies:
-                    produced = tmp / rel
-                    committed = SIM / rel
-                    self.assertTrue(
-                        produced.is_file(),
-                        f"{script_rel} did not write {rel}",
-                    )
-                    self.assertEqual(
-                        produced.read_bytes(),
-                        committed.read_bytes(),
-                        f"{script_rel} no longer reproduces {rel} byte-for-byte. "
-                        "The committed body is an input of cited, append-only "
-                        "sign-off evidence, its sha256 recorded in the report that "
-                        "measured it: either the generator regressed, or the "
-                        "schematic deck it renders from moved, or the change is "
-                        "deliberate and the evidence measured against the old body "
-                        "must be re-run and re-cited.",
-                    )
+                self.assert_reproduces_committed_files(
+                    tmp,
+                    script_rel,
+                    bodies,
+                    "The committed body is an input of cited, append-only "
+                    "sign-off evidence, its sha256 recorded in the report that "
+                    "measured it: either the generator regressed, or the "
+                    "schematic deck it renders from moved, or the change is "
+                    "deliberate and the evidence measured against the old body "
+                    "must be re-run and re-cited.",
+                )
 
     def test_a_body_tracked_beside_the_study_s_generator_is_one_it_must_render(
         self,
