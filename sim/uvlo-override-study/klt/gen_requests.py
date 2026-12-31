@@ -62,7 +62,7 @@ SIM = HERE.parents[1]  # sim/, for the harness package
 sys.path.insert(0, str(SIM))
 from harness.klt_drive import item5_shard_requests, manifest, paired_supply_v  # noqa: E402
 from harness.klt_lockout_hold import (  # noqa: E402
-    DRIVE_CURRENT_AND_POWER,
+    current_vectors,
     hold_body,
     lockout_hold_request,
 )
@@ -382,14 +382,6 @@ def _pwl(points):
     return [value * 1e-9 if i % 2 == 0 else value for i, value in enumerate(points)]
 
 
-def _currents():
-    """The drive-rail current and power as vectors the step's cards read."""
-    return [
-        dict(expr(stem, unit, expression), intermediate=True)
-        for stem, unit, expression in DRIVE_CURRENT_AND_POWER
-    ]
-
-
 def hold_request(body, arm, logic, drive):
     """The issue #1208 three-step corner over the 15 process x temperature points."""
     uvlo_ok = expr("uvlo_ok_v", "V", f"v({UVLO_OK[arm]})")
@@ -413,7 +405,7 @@ def ramp_step(name, ramp_ns, ramp_top, probe_v):
     stop = down_end + PLATEAU_NS
     pwl = _pwl((0, 0, top, ramp_top, plateau_end, ramp_top, down_end, 0, stop, 0))
     probe = f"v(VDD_DRV)={probe_v:g}"
-    rows = _currents() + [
+    rows = current_vectors() + [
         measurement("vout_max_up_v", f"MAX v(OUT) FROM=0 TO={top}n", "V"),
         measurement("vout_at_probe_up_v", f"FIND v(OUT) WHEN {probe} RISE=1", "V"),
         measurement("vout_at_probe_dn_v", f"FIND v(OUT) WHEN {probe} FALL=1", "V"),
@@ -466,7 +458,7 @@ def ramp_request(body, ramp_top, probe_v):
 def response_step(arm, name, start, end, trig):
     pwl = _pwl((0, 0, STARTUP_NS, start, STEP_AT_NS, start, STEP_AT_NS + STEP_EDGE_NS, end, RESPONSE_STOP_NS, end))
     since = f" TD={STEP_AT_NS}n"
-    rows = _currents() + [
+    rows = current_vectors() + [
         dict(
             measurement(
                 "response_s",

@@ -82,6 +82,15 @@ def generate(out):
     ss = next(
         process for process in base["corners"]["process"] if process["name"] == "ss"
     )
+    # Each operating point is shared by both legs; only the DUT fields vary.
+    corners = {
+        point: {
+            "process": [ss],
+            "temperature_c": [27.0],
+            "supply_v": paired_supply_v([(logic, drive)]),
+        }
+        for point, logic, drive in (("low", 2.97, 4.50), ("control", 3.30, 5.00))
+    }
     (extracted / body.name).write_bytes(body_bytes)
     for leg, netlist, gate in (
         ("schematic", os.path.relpath(body, out), "xdut.x3.lockout"),
@@ -95,13 +104,9 @@ def generate(out):
             measurement("uvlo_lockout_at_in_high", f"FIND v({gate}) {at}", "V"),
             measurement("uvlo_vdrv_at_in_high_v", f"FIND v(VDD_DRV) {at}", "V"),
         ]
-        for point, logic, drive in (("low", 2.97, 4.50), ("control", 3.30, 5.00)):
-            req["corners"] = {
-                "process": [ss],
-                "temperature_c": [27.0],
-                "supply_v": paired_supply_v([(logic, drive)]),
-            }
-            write_request(out / f"request-{leg}-{point}.json", req)
+        for point, corner in corners.items():
+            path = out / f"request-{leg}-{point}.json"
+            write_request(path, dict(req, corners=corner))
 
 
 if __name__ == "__main__":
