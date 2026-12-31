@@ -593,7 +593,7 @@ class LogBannerTests(unittest.TestCase):
 class EvidenceWriterTests(unittest.TestCase):
     def test_snapshot_hashes_and_renders_each_source_from_the_same_read(self):
         with tempfile.TemporaryDirectory() as tmp:
-            experiment = Path(tmp) / "sim" / "bench"
+            experiment = Path(tmp) / "repo" / "sim" / "bench"
             directory = experiment / "testbench"
             directory.mkdir(parents=True)
             netlist = directory / "tb.spice"
@@ -617,10 +617,13 @@ class EvidenceWriterTests(unittest.TestCase):
 
             with mock.patch.object(Path, "open", replace_after_read):
                 snapshot = harness_report.write_netlist_snapshot(
-                    tb, experiment, "rec", out_dir=experiment / "netlist-snapshots"
+                    tb, "rec", out_dir=Path(tmp) / "stage" / "netlist-snapshots"
                 )
             frozen = snapshot.read_bytes().replace(os.linesep.encode(), b"\n")
             bench_section, dut_section = frozen.split(b"* DUT netlist included")
+            self.assertIn(
+                b"* source     : sim/bench/testbench/tb.spice", bench_section.splitlines()
+            )
             self.assertIn(
                 hashlib.sha256(sources[netlist]).hexdigest().encode(), bench_section
             )

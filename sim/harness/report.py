@@ -447,9 +447,7 @@ def _read_snapshot_source(path: Path) -> tuple[str, str]:
         return hashlib.sha256(raw).hexdigest(), text.read()
 
 
-def write_netlist_snapshot(
-    tb: Testbench, experiment_dir: Path, record_id: str, *, out_dir: Path
-) -> Path:
+def write_netlist_snapshot(tb: Testbench, record_id: str, *, out_dir: Path) -> Path:
     """Freeze the DUT netlist for this record.
 
     ``sim/README.md``: ``netlist-snapshots/<record-id>.spice`` is "the frozen
@@ -461,7 +459,7 @@ def write_netlist_snapshot(
     header = "\n".join(
         [
             f"* Frozen netlist snapshot for record {record_id}",
-            f"* source     : {tb.netlist.relative_to(experiment_dir.parent.parent)}",
+            f"* source     : {tb.netlist.relative_to(tb.experiment_dir.parent.parent)}",
             f"* sha256     : {netlist_sha256}",
             "* This is a verbatim copy taken at record time. Do not edit.",
             "",

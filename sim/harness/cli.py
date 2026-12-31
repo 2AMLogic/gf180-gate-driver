@@ -354,9 +354,7 @@ def run(args: argparse.Namespace) -> int:
         )
 
     if not args.no_write:
-        report.write_netlist_snapshot(
-            tb, experiment_dir, record_id, out_dir=stage / report.SNAPSHOT_DIR
-        )
+        report.write_netlist_snapshot(tb, record_id, out_dir=stage / report.SNAPSHOT_DIR)
         record_path = records_dir / f"{record_id}{RECORD_SUFFIX}"
         try:
             manifest = evidence_store.commit_run(
