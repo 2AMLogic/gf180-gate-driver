@@ -279,13 +279,14 @@ def aggregate_max(tb, lets, column, waveforms):
     name = tb["measure"][column]
     position, expression = let_definition(lets, name)
     prior = [
-        line for entry in tb["analyses"][:position] for line in entry.splitlines()
+        (line, line.lower().split())
+        for entry in tb["analyses"][:position]
+        for line in entry.splitlines()
     ]
     measurements = {}
-    for index, command in enumerate(prior):
-        words = command.lower().split()
+    for index, (_, words) in enumerate(prior):
         if len(words) >= 3 and words[0] == "meas":
-            measurements.setdefault(words[2], []).append((index, words))
+            measurements.setdefault(words[2], []).append(index)
 
     def resolve(label):
         key = label.lower()
@@ -296,7 +297,8 @@ def aggregate_max(tb, lets, column, waveforms):
                 f"{context}, which must have exactly one prior `meas` command, "
                 f"found {len(named)}"
             )
-        index, words = named[0]
+        index = named[0]
+        command, words = prior[index]
         if (
             len(words) != 5
             or words[1] != "tran"
@@ -305,15 +307,14 @@ def aggregate_max(tb, lets, column, waveforms):
         ):
             raise SystemExit(
                 f"{context}, which must have an unwindowed `meas tran {label} "
-                f"max <waveform>` over a `wave` intermediate, found `{prior[index]}`"
+                f"max <waveform>` over a `wave` intermediate, found `{command}`"
             )
 
         # The measurement must still be the source of the value when the let
         # runs. Cross ordinary writes to other vectors, but fail closed on a
         # command whose effect on this operand we cannot establish.
-        for command in prior[index + 1:]:
-            parts = command.lower().split()
-            if not parts or command.lstrip().startswith("*"):
+        for command, parts in prior[index + 1:]:
+            if not parts or parts[0].startswith("*"):
                 continue
             if parts[0] in ("echo", "print"):
                 continue
