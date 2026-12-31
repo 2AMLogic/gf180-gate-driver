@@ -43,13 +43,11 @@ def load(case, reports, requests, prefix):
 def sequence_summary(request, report):
     spec = crossing_spec(request)
     points = []
-    statuses, missing, durations, open_ends, clamped = {}, [], [], 0, []
+    statuses, durations, open_ends, clamped = {}, [], 0, []
     worst = None
     for corner in sorted(report["corners"], key=corner_key):
         rows = rows_of(corner)
         statuses[corner["status"]] = statuses.get(corner["status"], 0) + 1
-        missing += [f"{corner['corner_id']}:{m['name']}" for m in request["measurements"]
-                    if rows.get(m["name"], {}).get("value") is None]
         start, stop, duration = peak_interval(rows, spec)
         open_ended = start is not None and (stop >= spec["to"] or start <= spec["from"])
         point = (corner, rows, duration, open_ended)
@@ -62,7 +60,7 @@ def sequence_summary(request, report):
         peak = rows["out_peak_v"]["value"]
         if worst is None or peak > worst[0]:
             worst = (peak, *point)
-    return dict(points=points, statuses=statuses, missing=missing, durations=durations,
+    return dict(points=points, statuses=statuses, durations=durations,
                 open_ends=open_ends, clamped=clamped, worst=worst)
 
 
@@ -186,8 +184,10 @@ def main():
             peak, corner, rows, duration, open_ended = s["worst"]
             print(f"- Worst peak {peak:.6f} V at `{corner['corner_id']}`, {rows['out_peak_at_s']['value'] * 1e3:.4g} ms; "
                   f"excursion {duration * 1e3:.4g} ms{' (open-ended)' if open_ended else ''}")
-            if s["missing"]:
-                print(f"- MISSING: {s['missing']}")
+            missing = [f"{corner['corner_id']}:{m['name']}" for corner, rows, _, _ in s["points"]
+                       for m in request["measurements"] if rows.get(m["name"], {}).get("value") is None]
+            if missing:
+                print(f"- MISSING: {missing}")
             if s["clamped"]:
                 print(f"- UVLO clamping OUT at the end: {', '.join(f'`{c}`' for c in s['clamped'])}")
             if drift_node(request):
