@@ -530,13 +530,15 @@ def check_record(
     experiment: Experiment,
     record_id: str,
     record: LoadedRecord,
-    superseded_ids: frozenset = frozenset(),
+    *,
+    is_chain_head: bool,
 ) -> list:
     """Every problem with one ``records/<record-id>.md`` and its siblings.
 
     ``record`` is the one copy ``load_records`` read -- the same the
     supersession prepass saw -- so an unreadable record is reported here, in
-    record order, and never re-read.
+    record order, and never re-read. ``is_chain_head`` is False when another
+    record supersedes this one, which exempts it from the log-count rule.
     """
     path = experiment.records[record_id]
     problems: list = []
@@ -610,7 +612,7 @@ def check_record(
             problems.append(Problem(corner_dir + name, reason))
 
     predecessor = record.predecessor
-    if record_id not in superseded_ids and predecessor is not None:
+    if is_chain_head and predecessor is not None:
         predecessor_logs = [
             name
             for name in experiment.corner_files.get(predecessor, [])
@@ -723,7 +725,11 @@ def check_experiments(root: Path, experiments: dict) -> list:
         superseded_ids = _superseded_record_ids(loaded)
         for record_id in sorted(experiment.records):
             problems += check_record(
-                root, experiment, record_id, loaded[record_id], superseded_ids
+                root,
+                experiment,
+                record_id,
+                loaded[record_id],
+                is_chain_head=record_id not in superseded_ids,
             )
         # Orphans: evidence with no record is evidence nobody can cite.
         for record_id in sorted(experiment.snapshots):
