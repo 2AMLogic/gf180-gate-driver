@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import pathlib
 import re
 import shutil
@@ -53,14 +52,9 @@ UVLO_KLT = SIM / "uvlo-trip-verification" / "klt"
 STARTUP_KLT = SIM / "uvlo-reference-study" / "klt"
 GUARANTEED_OFF_KLT = SIM / "gate-driver-core-uvlo-guaranteed-off" / "klt"
 
-# Inherited Git settings that change what a pathspec matches, kept out of
-# ``_tracked_paths``'s query (the set ``scripts/run_tests.py`` drops).
-PATHSPEC_OVERRIDES = (
-    "GIT_LITERAL_PATHSPECS",
-    "GIT_GLOB_PATHSPECS",
-    "GIT_NOGLOB_PATHSPECS",
-    "GIT_ICASE_PATHSPECS",
-)
+# Found from SIM, so a test module run directly from any cwd resolves it.
+sys.path.append(str(SIM.parent / "scripts"))
+from tracked_paths import tracked_paths  # noqa: E402
 
 # The schematic bench's files the two item-7 generators reach, relative to
 # sim/: its manifest, which builds the PEX requests and the attribution
@@ -208,21 +202,13 @@ def _tracked_paths(pathspec: str) -> list[str]:
     """The paths git tracks under ``sim/`` that ``pathspec`` selects,
     relative to ``sim/``.
 
-    The one index query behind each tracked-fixture selector: the committed
+    The one selection behind each tracked-fixture selector: the committed
     requests and campaign specs (``_tracked_requests`` and
     ``_tracked_campaigns``) and the circuit bodies beside a generator
-    (``_generated_bodies``). Inherited ``PATHSPEC_OVERRIDES`` are dropped,
-    so the pathspec's magic is honoured and matching stays case-sensitive.
+    (``_generated_bodies``). The query is ``scripts/tracked_paths.py``'s,
+    shared with ``scripts/run_tests.py``.
     """
-    env = {k: v for k, v in os.environ.items() if k not in PATHSPEC_OVERRIDES}
-    listing = subprocess.run(
-        ["git", "ls-files", "-z", "--", pathspec],
-        cwd=SIM,
-        capture_output=True,
-        check=True,
-        env=env,
-    )
-    return [os.fsdecode(raw) for raw in listing.stdout.split(b"\0") if raw]
+    return tracked_paths(pathspec, cwd=SIM)
 
 
 def _tracked_json(prefix: str) -> dict[str, list[str]]:

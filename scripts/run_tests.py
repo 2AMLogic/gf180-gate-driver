@@ -10,30 +10,18 @@ picked up with no workflow edit and no second list to maintain.
 Stdlib only, no virtualenv required.
 """
 
-import os
 import subprocess
 import sys
+
+from tracked_paths import tracked_paths
 
 # The same selection .github/workflows/ci.yml tells maintainers to compare
 # the run's headers against.
 TEST_PATHSPECS = (":(glob)**/test_*.py", ":!.loom", ":!.claude", ":!.agents")
-# Inherited overrides that change what those pathspecs match (literal matching
-# silently matches nothing).
-PATHSPEC_OVERRIDES = (
-    "GIT_LITERAL_PATHSPECS",
-    "GIT_GLOB_PATHSPECS",
-    "GIT_NOGLOB_PATHSPECS",
-    "GIT_ICASE_PATHSPECS",
-)
 
 
 def tracked_test_modules():
-    env = {k: v for k, v in os.environ.items() if k not in PATHSPEC_OVERRIDES}
-    listing = subprocess.run(
-        ["git", "ls-files", "-z", "--", *TEST_PATHSPECS],
-        capture_output=True, check=True, env=env,
-    )
-    return [os.fsdecode(path) for path in listing.stdout.split(b"\0") if path]
+    return tracked_paths(*TEST_PATHSPECS)
 
 
 def main():
