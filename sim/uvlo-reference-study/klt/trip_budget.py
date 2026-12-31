@@ -40,6 +40,14 @@ def values(corner):
     return trips
 
 
+def combined_sigma(terms):
+    """Root sum of squares of (device, variances) terms, one per TRIPS entry."""
+    return [
+        math.sqrt(sum(variances[i] for _, variances in terms))
+        for i in range(len(TRIPS))
+    ]
+
+
 def reduction(pair, floor, limits):
     """Smallest factor >=1 dividing the pair's sigmas that fits both windows."""
     factors = [1.0]
@@ -133,21 +141,16 @@ def budget(path):
                 )
             )
 
-        total = [
-            math.sqrt(sum(variances[i] for _, variances in terms)) for i in range(2)
-        ]
+        total = combined_sigma(terms)
         measured = [mc[name][point] for name in TRIPS]
         errors = [(a / b - 1) * 100 for a, b in zip(total, measured)]
         corners.append((*key, *control, *placed, *total, *measured, *errors))
         for pair in PAIRS:
-            contribution = [
-                math.sqrt(sum(v[i] for d, v in terms if d in pair))
-                for i in range(2)
-            ]
-            residual = [
-                math.sqrt(sum(v[i] for d, v in terms if d not in pair))
-                for i in range(2)
-            ]
+            members, others = [], []
+            for term in terms:
+                (members if term[0] in pair else others).append(term)
+            contribution = combined_sigma(members)
+            residual = combined_sigma(others)
             share = [100 * (s / t) ** 2 for s, t in zip(contribution, total)]
             pairs.append(
                 (
