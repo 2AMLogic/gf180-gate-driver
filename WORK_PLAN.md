@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T09:33:30Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T10:30:02Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -29,7 +29,15 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#2131**: Describe Markdown delta columns by measurement, label and unit
+- **#2132**: Derive the UVLO override response deck from its deep step
+- **#2133**: Keep UVLO-only generator loaders and guaranteed-off deck checks in the UVLO test module
+- **#2134**: Reuse prepared drive lines for UVLO override hold decks
+- **#2135**: Compare full file inventories when UVLO startup generation is refused
+- **#2137**: Define folded power-array report metadata once
+- **#2138**: Use one UVLO trip sigma reduction for the corner, pair and residual
+- **#2139**: Keep recorded and projected item 7 rows together
+- **#2140**: Read Challenge 5 crossing arrays directly in the timing renderer
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -42,7 +50,6 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1206**: layout: 403 tap pads are under the DF.9 minimum COMP area and the stream DBU is 0.0005 um in gate_driver_core
-- **#2095**: Partition collapse measurements by temperature in summarize.py
 
 ## PRs Awaiting Review
 
@@ -54,7 +61,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#2120**: Partition collapse measurements by temperature in summarize.py — closes #2095
+_None._
 
 ## Proposed
 
@@ -84,7 +91,6 @@ Issues carrying `loom:curated`.
 - **#2031**: Should the harness retain the campaign.sigfig compatibility name from #640? *(hermit)* *(held)*
 - **#2033**: Use the recorded PWL for the UVLO brownout edge *(hermit)* *(held)*
 - **#2054**: Pass the ordered PVT grid directly to run_mismatch_main *(hermit)* *(held)*
-- **#2095**: Partition collapse measurements by temperature in summarize.py *(hermit)*
 - **#2109**: Reuse the point selector for mismatch node maxima *(hermit)*
 - **#2110**: Use one step-and-dwell loop for both UVLO closure staircase directions *(hermit)*
 - **#2115**: Drop unused fields from the local PVT record builder *(hermit)*
@@ -94,11 +100,6 @@ Issues carrying `loom:curated`.
 - **#2128**: Share scratch repository setup across layout provenance tests *(hermit)*
 - **#2129**: Skip redundant Git probes in the append-only evidence check *(hermit)*
 - **#2130**: Count superseded corner logs without copying their names *(hermit)*
-- **#2131**: Describe Markdown delta columns by measurement, label and unit *(hermit)*
-- **#2132**: Derive the UVLO override response deck from its deep step *(hermit)*
-- **#2133**: Keep UVLO-only generator loaders and guaranteed-off deck checks in the UVLO test module *(hermit)*
-- **#2134**: Reuse prepared drive lines for UVLO override hold decks *(hermit)*
-- **#2135**: Compare full file inventories when UVLO startup generation is refused *(hermit)*
 
 ## Epics
 
@@ -111,12 +112,12 @@ _None._
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 9 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 1 |
-| Architect / Hermit proposals | 35 |
+| Architect / Hermit proposals | 29 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
