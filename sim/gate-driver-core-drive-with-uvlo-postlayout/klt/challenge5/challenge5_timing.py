@@ -50,7 +50,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # sim/, for the ha
 from harness.corners import format_corner_id  # noqa: E402
 from harness.report import sigfig  # noqa: E402
 
-TIMING_ROWS = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s")
 LOCKOUT_ROW = "uvlo_lockout_at_in_high"
 OUT_PEAK_ROW = "vout_max_v"
 LOGIC_SUPPLY = "vsup_logic"
@@ -68,6 +67,7 @@ CHECK_INTERVALS = {
     "tpdlh_s": ("in_rise_50pct", "out_rise_50pct"),
     "tpdhl_s": ("in_fall_50pct", "out_fall_50pct"),
 }
+TIMING_ROWS = tuple(CHECK_INTERVALS)
 
 
 def corner_id(corner):
@@ -311,6 +311,8 @@ def crossing_times(row):
 def render_crossings(report):
     """The two-point check as Markdown lines: pin crossings against the cards."""
     lines = []
+    # Each distinct interval endpoint once, in order of first appearance.
+    crossings = dict.fromkeys(name for pair in CHECK_INTERVALS.values() for name in pair)
     for corner in report["corners"]:
         rows = {row["name"]: row for row in corner["measurements"]}
         supply = corner["supply_v"]
@@ -322,15 +324,14 @@ def render_crossings(report):
             "|---|---|---|---|",
         ]
         first = {}
-        for names in CHECK_INTERVALS.values():
-            for name in names:
-                if name in first or name not in rows:
-                    continue
-                times, level = crossing_times(rows[name])
-                first[name] = times[0] if times else None
-                level_cell = f"{level:.4f} V" if isinstance(level, (int, float)) else "n/a"
-                when = f"{ns(times[0], 4)} ns" if times else "none"
-                lines.append(f"| `{name}` | {level_cell} | {len(times)} | {when} |")
+        for name in crossings:
+            if name not in rows:
+                continue
+            times, level = crossing_times(rows[name])
+            first[name] = times[0] if times else None
+            level_cell = f"{level:.4f} V" if isinstance(level, (int, float)) else "n/a"
+            when = f"{ns(times[0], 4)} ns" if times else "none"
+            lines.append(f"| `{name}` | {level_cell} | {len(times)} | {when} |")
         lines += [
             "",
             "| timing row | from the pin crossings | timing card | difference |",
