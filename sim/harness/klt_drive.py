@@ -110,7 +110,7 @@ def paired_supply_v(points):
     for logic, drive in points:
         logic_v.append(logic)
         drive_v.append(drive)
-    return {"vsup_logic": logic_v, "vsup_drv": drive_v}
+    return {SUPPLY_KEYS["vlogic"]: logic_v, SUPPLY_KEYS["vdrv"]: drive_v}
 
 
 def nominal_supply_v():
