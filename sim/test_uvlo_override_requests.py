@@ -202,6 +202,22 @@ class OverrideStudyGenerator(unittest.TestCase):
         self.assertEqual(len(request["corners"]["process"]) * len(request["corners"]["temperature_c"]), 15)
         self.assertIn(1.8, request["corners"]["supply_v"]["vgate"])
 
+    def test_an_earlier_local_xmpd_does_not_change_the_bleed_bench(self) -> None:
+        edited = self.root / "local-xmpd"
+        mirror(edited)
+        dut = edited / DUT
+        dut.write_text(
+            ".subckt other out gate gnd\n"
+            "XMPD out gate gnd gnd nfet_06v0 L=0.7u W=1u\n"
+            "+ m=1\n"
+            ".ends\n" + dut.read_text()
+        )
+        study = _load_by_path(edited / "sim" / SCRIPT, "uvlo_override_for_test")
+        out = (edited / "out").resolve()
+        study.generate(out, refresh_dut=True)
+        bleed = "body-mpd-bleed.spice"
+        self.assertEqual((out / bleed).read_bytes(), (self.out / bleed).read_bytes())
+
     def test_the_hold_bench_runs_on_both_arms_over_the_fifteen_corners(self) -> None:
         grid = {(process, temperature) for process in ("tt", "ff", "ss", "fs", "sf") for temperature in (-40.0, 27.0, 125.0)}
         for arm in ARMS:
