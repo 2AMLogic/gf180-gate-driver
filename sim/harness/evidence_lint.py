@@ -594,32 +594,31 @@ def check_record(
 
     corner_dir = f"sim/{experiment.slug}/{CORNERS_DIR}/{record_id}/"
     names = experiment.corner_files.get(record_id, [])
-    logs = [name for name in names if name.endswith(LOG_SUFFIX)]
+    logs = sorted(name for name in names if name.endswith(LOG_SUFFIX))
     if not names:
         problems.append(Problem(path, f"no raw per-corner logs at {corner_dir}"))
     elif not logs:
         problems.append(
             Problem(path, f"{corner_dir} holds no <corner-id>{LOG_SUFFIX} file")
         )
-    for name in sorted(logs):
+    for name in logs:
         reason = parse_corner_id(name[: -len(LOG_SUFFIX)])
         if reason:
             problems.append(Problem(corner_dir + name, reason))
 
     predecessor = record.predecessor
     if is_chain_head and predecessor is not None:
-        predecessor_logs = [
-            name
+        predecessor_log_count = sum(
+            name.endswith(LOG_SUFFIX)
             for name in experiment.corner_files.get(predecessor, [])
-            if name.endswith(LOG_SUFFIX)
-        ]
-        if len(logs) < len(predecessor_logs):
+        )
+        if len(logs) < predecessor_log_count:
             problems.append(
                 Problem(
                     path,
                     f"{corner_dir} holds {len(logs)} log(s), fewer than its "
                     f"Supersedes predecessor {predecessor} "
-                    f"({len(predecessor_logs)} log(s)) -- the current head "
+                    f"({predecessor_log_count} log(s)) -- the current head "
                     "of a supersession chain must carry at least as many "
                     "raw per-corner logs as the record it supersedes, so it "
                     "stays hand-checkable on its own (sim/README.md); mint "
