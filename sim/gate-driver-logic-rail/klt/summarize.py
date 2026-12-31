@@ -83,19 +83,23 @@ def drift_labels(request, node):
             for label, offset_ms in HOLD_DRIFT_OFFSETS_MS if f"{node}_{label}_v" in names]
 
 
-def drift_table(request, points, node, temperature):
+def drift_tables(request, points, node):
+    """(temperature, table) pairs by rising temperature; rows keep the order of `points`."""
     stop_ms = float(request["analysis"]["args"].split()[1].rstrip("m")) * 1e3
     labels = drift_labels(request, node) + [("end", f"end ({stop_ms:g} ms)")]
-    lines = ["| Corner | " + " | ".join(head for _, head in labels) + " | OUT peak | OUT end | IN_DRV end |",
-             "|---|" + "---:|" * (len(labels) + 3)]
+    head = ["| Corner | " + " | ".join(head for _, head in labels) + " | OUT peak | OUT end | IN_DRV end |",
+            "|---|" + "---:|" * (len(labels) + 3)]
+    groups = {}
     for corner, rows, _, _ in points:
-        if corner["temperature_c"] != temperature:
-            continue
-        cells = [f"{rows[f'{node}_{label}_v']['value']:.4f}" for label, _ in labels]
-        lines.append(f"| `{corner['corner_id']}` | " + " | ".join(cells)
-                     + f" | {rows['out_peak_v']['value']:.4f} | {volts(rows['out_end_v']['value'])} | "
-                     f"{volts(rows['in_drv_end_v']['value'])} |")
-    return "\n".join(lines)
+        groups.setdefault(corner["temperature_c"], []).append((corner, rows))
+    for temperature in sorted(groups):
+        lines = list(head)
+        for corner, rows in groups[temperature]:
+            cells = [f"{rows[f'{node}_{label}_v']['value']:.4f}" for label, _ in labels]
+            lines.append(f"| `{corner['corner_id']}` | " + " | ".join(cells)
+                         + f" | {rows['out_peak_v']['value']:.4f} | {volts(rows['out_end_v']['value'])} | "
+                         f"{volts(rows['in_drv_end_v']['value'])} |")
+        yield temperature, "\n".join(lines)
 
 
 def drift_node(request):
@@ -190,12 +194,12 @@ def main():
                 print(f"- MISSING: {missing}")
             if s["clamped"]:
                 print(f"- UVLO clamping OUT at the end: {', '.join(f'`{c}`' for c in s['clamped'])}")
-            if drift_node(request):
-                node = drift_node(request)
-                for temperature in sorted({c["temperature_c"] for c in report["corners"]}):
+            node = drift_node(request)
+            if node:
+                for temperature, table in drift_tables(request, s["points"], node):
                     label = f"{temperature:g}".replace("-", "\u2212")
                     print(f"\n`x1.{node}` at {label} °C (V):\n")
-                    print(drift_table(request, s["points"], node, temperature))
+                    print(table)
 
 
 if __name__ == "__main__":
