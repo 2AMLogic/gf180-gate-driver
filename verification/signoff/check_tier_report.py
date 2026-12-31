@@ -482,15 +482,13 @@ def _bounded_drift_diff(committed: object, fresh: object) -> list[str]:
     )
     if len(diff) <= DIFF_MAX_LINES:
         return diff
-    starts = [i for i, line in enumerate(diff) if line.startswith("@@")] + [len(diff)]
-    kept = starts[0]
-    for start, stop in zip(starts, starts[1:]):
-        if kept + stop - start > DIFF_MAX_LINES:
-            break
-        kept += stop - start
-    shown = diff[:kept] if kept > starts[0] else diff[:DIFF_MAX_LINES]
-    return shown + [
-        f"[diff truncated: {len(shown)} of {len(diff)} diff lines shown, {len(diff) - len(shown)} omitted -- "
+    cutoff = DIFF_MAX_LINES
+    # After the two file labels and first hunk header, each header ends the preceding hunk.
+    for i in range(3, DIFF_MAX_LINES + 1):
+        if diff[i].startswith("@@"):
+            cutoff = i
+    return diff[:cutoff] + [
+        f"[diff truncated: {cutoff} of {len(diff)} diff lines shown, {len(diff) - cutoff} omitted -- "
         f"re-render with `klt signoff --manifest {MANIFEST.relative_to(REPO_ROOT)} --format json` for the rest]"
     ]
 
