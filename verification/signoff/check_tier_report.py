@@ -451,7 +451,7 @@ def render_fresh_report(klt: str) -> tuple[int, dict | None, str]:
             text=True,
             check=False,
         )
-    except (FileNotFoundError, OSError) as exc:
+    except OSError as exc:
         return 127, None, f"cannot launch klt {klt!r}: {exc}"
     if proc.returncode not in RENDER_EXIT_CODES:
         detail = (proc.stderr or proc.stdout).strip() or f"exit {proc.returncode}"
