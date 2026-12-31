@@ -160,21 +160,19 @@ def main():
     print("| Sequence | Points | Pass/fail/error/inconclusive | Points above 0.5 V | Worst peak (V) | "
           "Worst corner | Peak at (ms) | Excursion duration (ms) | Open-ended | Job |")
     print("|---|---:|---|---:|---:|---|---:|---:|---:|---|")
-    summaries = {}
+    completed = []
     for case, (request, report) in loaded.items():
         if report is None:
             print(f"| `{case}` | not run | | | | | | | | |")
             continue
-        summaries[case] = sequence_summary(request, report)
-        print(summary_row(summaries[case], report, case))
+        summary = sequence_summary(request, report)
+        print(summary_row(summary, report, case))
+        completed.append((case, request, report, summary))
     for section, flag in (("details", args.details), ("points", args.points)):
         if not flag:
             continue
         print(f"\n<!-- {section} -->\n")
-        for case, (request, report) in loaded.items():
-            if report is None:
-                continue
-            s = summaries[case]
+        for case, request, report, s in completed:
             print(f"\n### {case}\n")
             if section == "points":
                 print(points_table(request, s["points"]))
