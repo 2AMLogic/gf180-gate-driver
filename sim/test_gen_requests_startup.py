@@ -1252,10 +1252,10 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
     """The brown-out transient's stop is the end of its recovery window and
     of its deck's supply card.
 
-    ``uvlo-reference-study/klt/gen_startup_requests.py`` states the stop once,
-    ``BROWNOUT_TRAN_STOP_US``: the deck's final PWL point and header, and the
-    ``to_s`` that ``_brownout()`` hands to both the transient and the end of
-    the post-ramp ``nvref_settled`` window (issue #990), all render from it.
+    ``startup_cases()`` formats ``BROWNOUT_TRAN_STOP_US`` once for the final
+    supply PWL point, the transient stop and the end of the post-ramp
+    ``nvref_settled`` window (issue #990). The deck header describes the
+    same stop in microseconds.
     The byte comparison above holds each file to what its generator writes
     today, so a stop typed twice could be edited and regenerated to leave the
     deck describing a different run from the one its request asks for, or the
