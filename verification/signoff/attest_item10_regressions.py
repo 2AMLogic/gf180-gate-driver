@@ -158,9 +158,11 @@ jobs:
         row = cls.row10(manifest)
         return row.get("status"), row.get("reason")
 
-    def setUp(self):
-        (self.root / ".github/workflows/ci.yml").write_bytes(self.SCRATCH_CI.encode())
-        (self.root / "README.md").write_bytes(self.SCRATCH_README)
+    def edit_ci(self, text):
+        """Write the scratch workflow, restoring its bytes when the case ends."""
+        path = self.root / ".github/workflows/ci.yml"
+        self.addCleanup(path.write_bytes, path.read_bytes())
+        path.write_text(text)
 
     def test_baseline_envelope_is_met(self):
         self.assertEqual(self.item10(), ("met", None))
@@ -173,7 +175,7 @@ jobs:
             "      - name: Grade\n        # a pure YAML comment inside jobs.signoff\n        run:",
         )
         self.assertNotEqual(text, self.SCRATCH_CI)
-        (self.root / ".github/workflows/ci.yml").write_text(text)
+        self.edit_ci(text)
         self.assertEqual(self.item10(), ("met", None))
 
     def test_hash_line_inside_a_run_block_is_a_gate_change(self):
@@ -185,7 +187,7 @@ jobs:
             "          python3 verification/signoff/check_tier_report.py",
         )
         self.assertNotEqual(text, self.SCRATCH_CI)
-        (self.root / ".github/workflows/ci.yml").write_text(text)
+        self.edit_ci(text)
         self.assertEqual(self.item10(), ("unmet", "stale_evidence"))
 
     def test_key_reorder_inside_the_signoff_job_stays_met(self):
@@ -195,7 +197,7 @@ jobs:
             "      - run: python3 verification/signoff/check_tier_report.py\n        name: Grade\n",
         )
         self.assertNotEqual(text, self.SCRATCH_CI)
-        (self.root / ".github/workflows/ci.yml").write_text(text)
+        self.edit_ci(text)
         self.assertEqual(self.item10(), ("met", None))
 
     def test_edits_outside_the_signoff_job_stay_met_with_no_chain_edit(self):
@@ -206,7 +208,7 @@ jobs:
             "      - name: One more suite\n        run: echo more",
         )
         self.assertNotEqual(text, self.SCRATCH_CI)
-        (self.root / ".github/workflows/ci.yml").write_text(text + "\n# a pure comment\n")
+        self.edit_ci(text + "\n# a pure comment\n")
         self.assertEqual(self.item10(), ("met", None))
 
     def test_gate_change_inside_signoff_job_is_stale_evidence(self):
@@ -215,11 +217,13 @@ jobs:
             "      - name: Grade\n        continue-on-error: true\n",
         )
         self.assertNotEqual(text, self.SCRATCH_CI)
-        (self.root / ".github/workflows/ci.yml").write_text(text)
+        self.edit_ci(text)
         self.assertEqual(self.item10(), ("unmet", "stale_evidence"))
 
     def test_raw_byte_entry_edit_without_refresh_is_stale_evidence(self):
-        (self.root / "README.md").write_bytes(self.SCRATCH_README + b"edited\n")
+        readme = self.root / "README.md"
+        self.addCleanup(readme.write_bytes, readme.read_bytes())
+        readme.write_bytes(self.SCRATCH_README + b"edited\n")
         self.assertEqual(self.item10(), ("unmet", "stale_evidence"))
 
     def test_checker_pass1_anchors_the_producer_envelope(self):
