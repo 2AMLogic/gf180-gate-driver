@@ -585,6 +585,11 @@ def devices_verdict(devices: list[Device], extraction: ExtractedNetlist, report:
     }
 
 
+def _shape_counts(rows: list[dict]) -> dict[str, int]:
+    """Map name to shape count for one `klt components` conductor or via list."""
+    return {row["name"]: row.get("shape_count", 0) for row in rows}
+
+
 def check_dnwell_partition(gds: str, devices: list[Device]) -> dict:
     """Assert the 3.3V and 5V/6V devices never share a DNWELL (DRM 7.2)."""
     response = klt_report.run_klt_json(
@@ -615,12 +620,6 @@ def check_dnwell_partition(gds: str, devices: list[Device]) -> dict:
         ]
     )
 
-    def counts(component: dict) -> dict[str, int]:
-        return {
-            conductor["name"]: conductor.get("shape_count", 0)
-            for conductor in component.get("conductors", [])
-        }
-
     mv_devices = [d for d in devices if d.model in MV_MODELS]
     lv_devices = [d for d in devices if d.model in LV_MODELS]
     unknown = [d.model for d in devices if d.model not in MV_MODELS | LV_MODELS]
@@ -633,7 +632,7 @@ def check_dnwell_partition(gds: str, devices: list[Device]) -> dict:
     active_in_dnwell = 0
     active_outside = 0
     for component in response.get("components", []):
-        found = counts(component)
+        found = _shape_counts(component.get("conductors", []))
         dnwell = found.get("dnwell", 0)
         if dnwell > 0:
             if dnwell_regions == 0:
@@ -714,13 +713,8 @@ def ground_rail_isolation_verdict(response: dict, expected_nets: list[str]) -> d
 
     for component in components:
         names = sorted({label for label in component.get("labels", []) if label})
-        conductors = {
-            conductor["name"]: conductor.get("shape_count", 0)
-            for conductor in component.get("conductors", [])
-        }
-        vias = {
-            via["name"]: via.get("shape_count", 0) for via in component.get("vias", [])
-        }
+        conductors = _shape_counts(component.get("conductors", []))
+        vias = _shape_counts(component.get("vias", []))
         per_component.append(
             {
                 "component": component.get("id"),
