@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from gen_rail_history_requests import POINTS, SLOW_POINTS
+from gen_rail_history_requests import POINTS, SLOW_POINTS, extracted_stem
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -278,7 +278,7 @@ def main():
         leg = {}
         ids = []
         for point in POINTS:
-            request = f"extracted-{stem}-{point.name}"
+            request = extracted_stem(stem, point)
             leg.update(load(request, envelopes))
             ids += expected(request)
         extracted[stem] = leg
@@ -305,7 +305,7 @@ def main():
     print("\nExtracted, 10 µs ramp from 0 V against the 2 µs:\n")
     extracted_zero = extracted["from-zero"]
     for point in SLOW_POINTS:
-        request = f"extracted-slow-from-zero-{point.name}"
+        request = extracted_stem("slow-from-zero", point)
         rows = load(request, envelopes)
         ids = expected(request)
         coverage([("2 µs, from 0 V", extracted_zero, ids), ("10 µs, from 0 V", rows, ids)])
