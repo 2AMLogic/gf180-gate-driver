@@ -40,6 +40,7 @@ were recorded PASS under the old single-bound behavior and must now fail.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -435,6 +436,54 @@ class ManifestValidationTests(unittest.TestCase):
         for directory in tb_mod.discover(REPO_ROOT / "sim"):
             with self.subTest(experiment=directory.name):
                 tb_mod.load(directory)
+
+
+class NamedRailToleranceTests(unittest.TestCase):
+    """A named rail's implicit tolerance is the harness's shared default."""
+
+    PROBE = (
+        "import json, sys\n"
+        "from harness import testbench\n"
+        "rails = testbench._parse_rails(json.loads(sys.argv[1]))\n"
+        "print(json.dumps([r.tolerance for r in rails]))\n"
+    )
+
+    def tolerances(self, default):
+        """Parse in a fresh interpreter over a harness copy using ``default``."""
+        manifest = {
+            "rails": {
+                "omitted": {"nominal_v": 5.0},
+                "zero": {"nominal_v": 5.0, "tolerance": 0},
+                "override": {"nominal_v": 5.0, "tolerance": 0.2},
+            }
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            harness = Path(tmp) / "harness"
+            shutil.copytree(
+                REPO_ROOT / "sim" / "harness",
+                harness,
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
+            corners = harness / "corners.py"
+            source = corners.read_text()
+            committed = "DEFAULT_SUPPLY_TOLERANCE: float = 0.10"
+            self.assertEqual(source.count(committed), 1)
+            corners.write_text(
+                source.replace(committed, f"DEFAULT_SUPPLY_TOLERANCE: float = {default}")
+            )
+            proc = subprocess.run(
+                [sys.executable, "-B", "-c", self.PROBE, json.dumps(manifest)],
+                cwd=tmp,
+                check=True,
+                stdout=subprocess.PIPE,
+                text=True,
+            )
+        return json.loads(proc.stdout)
+
+    def test_omitted_tolerance_follows_the_shared_default(self):
+        for default in (0.10, 0.05):
+            with self.subTest(default=default):
+                self.assertEqual(self.tolerances(default), [default, 0.0, 0.2])
 
 
 class RecordRenderingTests(unittest.TestCase):

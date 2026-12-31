@@ -46,6 +46,7 @@ from .corners import (
     DEFAULT_CORNER_SET,
     DEFAULT_TEMPERATURES_C,
     DEFAULT_RAILS,
+    DEFAULT_SUPPLY_TOLERANCE,
     Rail,
 )
 
@@ -96,7 +97,7 @@ def _parse_rails(manifest: dict) -> tuple[Rail, ...]:
             Rail(
                 name=name,
                 nominal_v=float(spec["nominal_v"]),
-                tolerance=float(spec.get("tolerance", 0.10)),
+                tolerance=float(spec.get("tolerance", DEFAULT_SUPPLY_TOLERANCE)),
                 extra_v=tuple(float(v) for v in spec.get("extra_v", ())),
             )
         )
