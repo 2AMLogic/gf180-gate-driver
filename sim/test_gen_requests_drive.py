@@ -172,7 +172,6 @@ class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase)
         documents = _regenerate_under_edit(
             self,
             self.SCRIPT,
-            self.DIRECTORY,
             edit,
             (self.CHARACTERISATION, self.TYPICAL),
         )

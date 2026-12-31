@@ -1322,7 +1322,6 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
     """
 
     GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
-    DIRECTORY = "uvlo-trip-verification/klt"
     # request file -- the stimulus the edited rail yields -- the Sec.3 limit
     # it must keep (the nominal band; the exact stretch point).
     RAIL_REQUESTS = (
@@ -1362,7 +1361,6 @@ class UvloRailRequestsTakeTheHarnessRailStimulus(unittest.TestCase):
         documents = _regenerate_under_edit(
             self,
             self.GENERATOR,
-            self.DIRECTORY,
             self._override_vdrv(tolerance=0.12, extra_v=(6.1,)),
             tuple(name for name, _, _ in self.RAIL_REQUESTS),
         )
@@ -1638,7 +1636,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
         files = self.SHARED[directory][1]
         documents = _regenerate_under_edit(
-            self, generator, directory, append_steps, tuple(files)
+            self, generator, append_steps, tuple(files)
         )
         for name, (committed, regenerated) in documents.items():
             with self.subTest(request=f"{directory}/{name}"):
@@ -1718,7 +1716,6 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
             documents = _regenerate_under_edit(
                 self,
                 f"{directory}/{script}",
-                directory,
                 append_edits,
                 default_trips + responses,
             )
@@ -1855,8 +1852,6 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     committed-file check stays its own; its sandbox run is this class's.
     """
 
-    SIGNOFF = "uvlo-trip-verification/klt"
-    STUDY = "uvlo-reference-study/klt"
     TRIP_GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
     STARTUP_GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     # The sign-off trip and the study's trip grids, controls and diagnostics
@@ -1990,7 +1985,6 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         documents = _regenerate_under_edit(
             self,
             self.STARTUP_GENERATOR,
-            self.STUDY,
             rename_all,
             self.STARTUP_CARRYING + trips + responses + campaigns,
             campaigns=True,
@@ -2037,7 +2031,6 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         documents = _regenerate_under_edit(
             self,
             self.TRIP_GENERATOR,
-            self.SIGNOFF,
             rename_both,
             (pathlib.Path(self.SIGNOFF_TRIP).name, response),
         )
