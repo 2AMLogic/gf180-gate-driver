@@ -87,7 +87,6 @@ def _result(point, value, status="ok", output="raw\n") -> PointResult:
         point=point,
         status=status,
         measurements={"vout": value} if status == "ok" else {},
-        seconds=0.0,
         message="" if status == "ok" else "aborted",
         output=output,
     )
@@ -732,12 +731,12 @@ class EvidenceWriterTests(unittest.TestCase):
             return (mc, PointResult(
                 point=harness_montecarlo.mc_point(point, mc), status=status,
                 measurements={"ronw_n06_3.6": value} if value is not None else {},
-                seconds=0.0, message="" if value is not None else "aborted",
+                message="" if value is not None else "aborted",
                 output=f"raw: sample {sample} seed {seed}\n" if value is not None else "aborted\n",
             ))
 
         baseline = PointResult(
-            point=point, status="ok", measurements={"ronw_n06_3.6": 2.0}, seconds=0.0,
+            point=point, status="ok", measurements={"ronw_n06_3.6": 2.0},
             message="", output="raw: baseline\n",
         )
         draws = (
@@ -2353,7 +2352,7 @@ class MismatchSelectionTests(_PatchedEnvCase):
         # The `vinb_max_v` alias and the raw `mq6` line it must equal: what
         # the inb runner's `check_result` reads back from every converged run.
         result = PointResult(
-            point=point, status="ok", measurements={"vinb_max_v": 5.0}, seconds=0.0,
+            point=point, status="ok", measurements={"vinb_max_v": 5.0},
             message="", output="mq6 = 5.0\n",
         )
         for _ in range(n_samples + 3):

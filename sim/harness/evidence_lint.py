@@ -332,24 +332,7 @@ def collect_experiments(paths) -> dict:
             experiment = Experiment(slug)
             experiments[slug] = experiment
         kind, rest = match.group("kind"), match.group("rest")
-        if kind == RECORDS_DIR:
-            if "/" in rest:
-                experiment.strays.append(
-                    Problem(path, f"{RECORDS_DIR}/ holds one flat <record-id>.md per run")
-                )
-            elif rest.endswith(RECORD_SUFFIX):
-                experiment.records[rest[: -len(RECORD_SUFFIX)]] = path
-        elif kind == SNAPSHOT_DIR:
-            if "/" in rest:
-                experiment.strays.append(
-                    Problem(
-                        path,
-                        f"{SNAPSHOT_DIR}/ holds one flat <record-id>{SNAPSHOT_SUFFIX} per run",
-                    )
-                )
-            elif rest.endswith(SNAPSHOT_SUFFIX):
-                experiment.snapshots[rest[: -len(SNAPSHOT_SUFFIX)]] = path
-        else:
+        if kind == CORNERS_DIR:
             parts = rest.split("/")
             if len(parts) != 2:
                 experiment.strays.append(
@@ -360,6 +343,17 @@ def collect_experiments(paths) -> dict:
                 )
             else:
                 experiment.corner_files.setdefault(parts[0], []).append(parts[1])
+            continue
+        if kind == RECORDS_DIR:
+            suffix, index = RECORD_SUFFIX, experiment.records
+        else:
+            suffix, index = SNAPSHOT_SUFFIX, experiment.snapshots
+        if "/" in rest:
+            experiment.strays.append(
+                Problem(path, f"{kind}/ holds one flat <record-id>{suffix} per run")
+            )
+        elif rest.endswith(suffix):
+            index[rest[: -len(suffix)]] = path
     return experiments
 
 

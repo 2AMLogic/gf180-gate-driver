@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
-import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -210,8 +209,6 @@ class PointResult:
     point: PvtPoint
     status: str                                   # "ok" | "failed" | "error"
     measurements: dict[str, float] = field(default_factory=dict)
-    missing: list[str] = field(default_factory=list)
-    seconds: float = 0.0
     message: str = ""
     #: Raw ngspice output, populated only when ``run_point(keep_output=True)``
     #: asked for it. Never rendered into a record, because the raw text belongs
@@ -301,7 +298,6 @@ def run_point(
     log_path = log_dir / f"{point.corner_id}.log"
     deck_path.write_text(compose_deck(tb, pdk, point, mc=mc))
 
-    started = time.monotonic()
     try:
         proc = subprocess.run(
             [NGSPICE, "-b", str(deck_path)],
@@ -316,21 +312,17 @@ def run_point(
     except FileNotFoundError as exc:
         raise NgspiceMissing(str(exc)) from exc
     except subprocess.TimeoutExpired:
-        elapsed = time.monotonic() - started
         log_path.write_text(f"TIMEOUT after {timeout_s}s\n")
         return PointResult(
             point=point,
             status="error",
-            seconds=elapsed,
             message=f"ngspice timed out after {timeout_s}s",
         )
-    elapsed = time.monotonic() - started
     log_path.write_text(output)
 
     measurements = parse_measurements(output)
-    missing = [name for name in tb.measure if name not in measurements]
 
-    if missing:
+    if any(name not in measurements for name in tb.measure):
         first_error = next(
             (line.strip() for line in output.splitlines() if _ERROR_RE.match(line)), ""
         )
@@ -338,8 +330,6 @@ def run_point(
             point=point,
             status="failed",
             measurements=measurements,
-            missing=missing,
-            seconds=elapsed,
             message=first_error or f"ngspice exit {returncode}, no measurements parsed",
             output=output if keep_output else "",
         )
@@ -348,7 +338,6 @@ def run_point(
         point=point,
         status="ok",
         measurements=measurements,
-        seconds=elapsed,
         output=output if keep_output else "",
     )
 

@@ -212,7 +212,7 @@ def extract(log: str) -> dict:
 
 
 def _grid(results: dict, getter) -> list[float]:
-    vals = [getter(results[(c, t)]) for c in CORNER_NAMES for t in TEMPS]
+    vals = (getter(results[(c, t)]) for c in CORNER_NAMES for t in TEMPS)
     return [v for v in vals if v is not None]
 
 

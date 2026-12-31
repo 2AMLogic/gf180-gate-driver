@@ -84,7 +84,7 @@ def _point_result(point, base, status="ok", *, names, spread, failed_message, ou
         {name: base + spread * i for i, name in enumerate(names)} if status == "ok" else {}
     )
     return PointResult(
-        point=point, status=status, measurements=measurements, seconds=0.0,
+        point=point, status=status, measurements=measurements,
         message="" if status == "ok" else failed_message, output=output,
     )
 

@@ -202,6 +202,22 @@ class OverrideStudyGenerator(unittest.TestCase):
         self.assertEqual(len(request["corners"]["process"]) * len(request["corners"]["temperature_c"]), 15)
         self.assertIn(1.8, request["corners"]["supply_v"]["vgate"])
 
+    def test_an_earlier_local_xmpd_does_not_change_the_bleed_bench(self) -> None:
+        edited = self.root / "local-xmpd"
+        mirror(edited)
+        dut = edited / DUT
+        dut.write_text(
+            ".subckt other out gate gnd\n"
+            "XMPD out gate gnd gnd nfet_06v0 L=0.7u W=1u\n"
+            "+ m=1\n"
+            ".ends\n" + dut.read_text()
+        )
+        study = _load_by_path(edited / "sim" / SCRIPT, "uvlo_override_for_test")
+        out = (edited / "out").resolve()
+        study.generate(out, refresh_dut=True)
+        bleed = "body-mpd-bleed.spice"
+        self.assertEqual((out / bleed).read_bytes(), (self.out / bleed).read_bytes())
+
     def test_the_hold_bench_runs_on_both_arms_over_the_fifteen_corners(self) -> None:
         grid = {(process, temperature) for process in ("tt", "ff", "ss", "fs", "sf") for temperature in (-40.0, 27.0, 125.0)}
         for arm in ARMS:
@@ -258,6 +274,35 @@ class OverrideStudyGenerator(unittest.TestCase):
                     self.assertEqual(min(levels), 0.0)
                     self.assertLess(max(levels), 6.1)
                     self.assertTrue(step["reset"])
+        self.assert_default_ramps(self.out, edge_s=20e-6, peak_v=5.5)
+
+    def assert_default_ramps(self, out: pathlib.Path, *, edge_s: float, peak_v: float) -> None:
+        for arm in ARMS:
+            with self.subTest(arm=arm, peak_v=peak_v):
+                request = json.loads((out / f"request-ramp-{arm}-full.json").read_text())
+                slow = next(step for step in request["analysis_steps"] if step["name"] == "slow")
+                pwl = slow["alter"]["vsup_drv"]["pwl"]
+                self.assertAlmostEqual(pwl[2], edge_s, delta=1e-15)
+                self.assertEqual(pwl[3], peak_v)
+
+                body = (out / f"body-ramp-{arm}.spice").read_text()
+                self.assertIn(f"* VDD_DRV ramps 0 -> {peak_v} -> 0 V", body)
+                card = next(line for line in cards(body) if line.startswith("vsup_drv "))
+                literals = card.split("pwl(")[1].removesuffix(")").split()
+                self.assertEqual(len(literals), len(pwl))
+                for literal, value in zip(literals, pwl):
+                    self.assertAlmostEqual(float(literal.replace("u", "e-6")), value, delta=1e-15)
+
+    def test_default_ramps_follow_changed_slow_edge_and_full_peak(self) -> None:
+        study = _load_by_path(self.root / "sim" / SCRIPT, "uvlo_override_for_test")
+        out = self.root / "changed-ramp"
+        with mock.patch.multiple(
+            study,
+            RAMP_NS=(("slow", 23750), ("fast", 2000)),
+            RAMP_TOPS=(("full", 5.75, 4.5), ("lowline", 4.5, 4.0)),
+        ):
+            study.generate(out)
+        self.assert_default_ramps(out, edge_s=23.75e-6, peak_v=5.75)
 
     def test_drive_requests_restate_the_item5_shards_on_both_arms(self) -> None:
         rows = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s", "ipeak_source_a", "ipeak_sink_a")

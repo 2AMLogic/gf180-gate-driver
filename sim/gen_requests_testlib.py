@@ -156,12 +156,10 @@ GENERATED_BODIES = {
     "gate-driver-core-drive-with-uvlo/klt/pex/gen_pex_requests.py": (
         "gate-driver-core-drive-with-uvlo/klt/pex/body.spice",
     ),
-    # The UVLO guaranteed-off closure test (issue #1387) renders its two
-    # staircase decks -- the DUT's and the negative control's -- from one
-    # template, so the rail's 136-point PWL is never typed twice.
     "gate-driver-core-uvlo-closure-test/klt/gen_requests.py": (
         "gate-driver-core-uvlo-closure-test/klt/body-closure-staircase.spice",
         "gate-driver-core-uvlo-closure-test/klt/body-closure-staircase-control.spice",
+        "gate-driver-core-uvlo-closure-test/klt/body-closure-trip.spice",
     ),
     "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py": tuple(
         f"gate-driver-core-drive-with-uvlo/klt/rail-history/body-{name}.spice"
@@ -307,7 +305,7 @@ STARTUP_LMOS_INFIX = "pdk-r-bigmirror-lmos"
 CANDIDATE_GRIDS = (STARTUP_1K_INFIX, STARTUP_BIGMIRROR_INFIX)
 STARTUP_GRIDS = ("", *CANDIDATE_GRIDS)
 # Every grid, the sweep's included: a longer grid prefix extends a shorter
-# one, so the filter of ``_tracked_startup_requests`` must know them all.
+# one, so ``_startup_infix`` must know them all.
 STARTUP_PREFIXES = (*STARTUP_GRIDS, STARTUP_LMOS_INFIX)
 
 
@@ -316,15 +314,24 @@ def _startup_prefix(infix: str) -> str:
     return f"request-startup-{infix}-" if infix else "request-startup-"
 
 
+def _startup_infix(name: str) -> str | None:
+    """The infix of the grid that owns a request file name -- the one of
+    ``STARTUP_PREFIXES`` with the longest matching ``_startup_prefix``, empty
+    for the committed grid -- or ``None`` for a name no grid owns."""
+    matches = [
+        infix
+        for infix in STARTUP_PREFIXES
+        if name.startswith(_startup_prefix(infix))
+    ]
+    return max(matches, key=lambda i: len(_startup_prefix(i)), default=None)
+
+
 def _grid_twin(name: str, infix: str) -> str:
     """A committed startup request's twin in the grid ``infix`` names: the
     same request over the grid whose decks carry the infix."""
-    prefix = _startup_prefix("")
-    if not name.startswith(prefix) or any(
-        name.startswith(_startup_prefix(grid)) for grid in STARTUP_PREFIXES[1:]
-    ):
+    if _startup_infix(name) != "":
         raise ValueError(f"{name} is not a committed-grid startup request")
-    return _startup_prefix(infix) + name.removeprefix(prefix)
+    return _startup_prefix(infix) + name.removeprefix(_startup_prefix(""))
 
 
 def _twins(name: str, grid: Callable[[str, str], str] = _grid_twin) -> tuple[str, ...]:
@@ -359,31 +366,20 @@ def _tracked_startup_requests(infix: str = "") -> list[pathlib.Path]:
     the committed twelve would count as a thirteenth input and fail the
     startup parity checks. The byte comparison takes its expected set from
     the index (``_tracked_requests``); this takes the same listing, keeps
-    the study directory's entries with the grid's ``request-startup-``
-    prefix, and returns each as the path of the working-tree file the
-    checks read. Only which files are read: what a check holds them to,
-    the twelve-count included, stays the check's own.
+    the study directory's entries the grid owns (``_startup_infix``), and
+    returns each as the path of the working-tree file the checks read. Only
+    which files are read: what a check holds them to, the twelve-count
+    included, stays the check's own.
 
-    ``infix`` is one of ``STARTUP_GRIDS``: the committed gate-3 grid's
+    ``infix`` is one of ``STARTUP_PREFIXES``: the committed gate-3 grid's
     requests alone by default -- a candidate's grid is not the committed
-    grid's thirteenth member -- or the 1k-flavour candidate's twelve
-    (issue #1234), whose prefix is the longer one the default's would
-    otherwise match.
+    grid's thirteenth member -- or another grid's own.
     """
     directory = STARTUP_KLT.relative_to(SIM).as_posix()
-    mine = _startup_prefix(infix)
-    # A longer grid prefix extends a shorter one, so the shorter grid
-    # must not claim the longer grid's requests.
-    longer = [
-        _startup_prefix(other)
-        for other in STARTUP_PREFIXES
-        if len(_startup_prefix(other)) > len(mine)
-    ]
     return [
         SIM / rel
         for rel in _tracked_requests()[directory]
-        if pathlib.Path(rel).name.startswith(mine)
-        and not any(pathlib.Path(rel).name.startswith(prefix) for prefix in longer)
+        if _startup_infix(pathlib.Path(rel).name) == infix
     ]
 
 

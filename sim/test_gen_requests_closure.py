@@ -2,8 +2,8 @@
 """The UVLO guaranteed-off closure test is one bench whose grades answer the
 false passes recorded on PR #1259 (issue #1387, decision record 0036).
 
-``gate-driver-core-uvlo-closure-test/klt/gen_requests.py`` renders two
-staircase decks and emits six requests. The byte comparison in
+``gate-driver-core-uvlo-closure-test/klt/gen_requests.py`` renders all three
+circuit decks and emits eight requests. The byte comparison in
 ``test_gen_requests.py`` holds each committed file to the generator's bytes;
 this reads what the documents and the decks say, so a deliberate re-pin
 cannot move a grade, a stimulus or a window on its own:
