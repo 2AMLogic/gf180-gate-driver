@@ -811,7 +811,7 @@ def run_mismatch_main(
             baseline_note_lines=baseline_note_lines,
         )
 
-    report.write_netlist_snapshot(tb, here, run.record, out_dir=stage / report.SNAPSHOT_DIR)
+    report.write_netlist_snapshot(tb, run.record, out_dir=stage / report.SNAPSHOT_DIR)
     return finish_run(
         stage=stage, repo_root=repo_root, here=here, record=run.record,
         body=body, verdict=verdict,
