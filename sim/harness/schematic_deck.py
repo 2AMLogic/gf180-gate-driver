@@ -41,7 +41,9 @@ paths.
 
 ``relative_include`` spells the card for a generator that points one at a
 file from the directory its deck is written into; the target and that
-directory are the caller's.
+directory are the caller's. ``relocated_source_lines`` is for the lockout-hold
+and rail-history generators, which keep both of the schematic deck's targets
+and only respell them for another directory.
 
 Constants, parsers and card renderers only, importing nothing beyond the
 standard library: the generators run on the PDK-free CI runner, so this
@@ -128,3 +130,15 @@ def source_includes(lines):
         ("switch include", SWITCH_INCLUDE),
         ("schematic DUT include", DUT_INCLUDE),
     )
+
+
+def relocated_source_lines(deck_path, directory):
+    """The schematic deck's lines, its two includes respelled for ``directory``.
+
+    Both targets are resolved from the parent of ``deck_path``, the deck read.
+    """
+    lines = deck_path.read_text().split("\n")
+    switch_at, dut_at = source_includes(lines)
+    lines[switch_at] = relative_include(deck_path.parent / SWITCH_INCLUDE, directory)
+    lines[dut_at] = relative_include(deck_path.parent / DUT_INCLUDE, directory)
+    return lines

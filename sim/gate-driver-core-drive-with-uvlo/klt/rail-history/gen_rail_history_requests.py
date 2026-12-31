@@ -49,15 +49,13 @@ from harness.klt_request import (  # noqa: E402
     write_request,
 )
 from harness.schematic_deck import (  # noqa: E402
-    DUT_INCLUDE,
     IN_DELAY_NS,
     IN_PERIOD_NS,
-    SWITCH_INCLUDE,
     in_pulse,
     include_indices,
     relative_include,
+    relocated_source_lines,
     replace_card,
-    source_includes,
 )
 
 # The approach: a 2 us ramp, then a 2 us hold before IN moves. The rate
@@ -204,10 +202,7 @@ def generate(out, extracted):
     tb = klt_drive.manifest(HERE.parent)
     # Both decks are read, and every body rendered, before any write: a deck
     # that lost a card refuses the run with nothing on disk.
-    schematic = (HERE.parent / "body.spice").read_text().split("\n")
-    switch_at, dut_at = source_includes(schematic)
-    schematic[switch_at] = relative_include(HERE.parent / SWITCH_INCLUDE, out)
-    schematic[dut_at] = relative_include(HERE.parent / DUT_INCLUDE, out)
+    schematic = relocated_source_lines(HERE.parent / "body.spice", out)
 
     staged = out / "extracted"
     # Use the documented DUT path to validate the PEX deck in default mode too.
