@@ -2418,6 +2418,14 @@ class MismatchSelectionTests(_PatchedEnvCase):
 
     # -- `run_mismatch_main` over a synthetic grid -------------------------
 
+    def test_completion_counts_failures_in_baseline_controls_and_draws(self):
+        outcome = _outcome([5.0] * 3, statuses=["ok", "failed", "ok"])
+        outcome.baseline.status = "failed"
+        outcome.controls[1][1].status = "error"
+        with mock.patch.object(self, "_record_point", return_value=outcome):
+            run = self._mismatch_main([_POINT], "-n", "3", "--no-write")
+        self.assertIn("completed 3/6 runs", run.out)
+
     def test_a_full_run_dispatches_every_indexed_point_in_grid_order(self):
         run = self._mismatch_main(self._grid(), "-n", "7", "--no-write")
         self.assertEqual(run.dispatched, [
