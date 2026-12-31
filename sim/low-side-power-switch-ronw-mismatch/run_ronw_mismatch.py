@@ -57,6 +57,7 @@ Usage:
 
 from __future__ import annotations
 
+import functools
 import statistics
 import sys
 import time
@@ -125,56 +126,47 @@ DEFAULT_SAMPLES = 200
 
 
 def _run_sample(
-    pdk, corner, temp_c: float, mc: mc_mod.MismatchSample | None
-) -> tuple[str, str, dict[str, float]]:
+    pdk, point: harness_corners.PvtPoint, mc: mc_mod.MismatchSample | None
+) -> PointResult:
     """Run one (corner, temp, sample) point.
 
-    Returns ``(status, raw ngspice text, flattened measurements)`` --
-    measurements is ``{}`` unless ``status == "ok"``. Unlike
+    The "run one sample" callable `campaign.run_device_point_campaign`
+    parameterizes over, once `pdk` and `point` are bound: `mc=None` for the
+    plain baseline leg, otherwise `mc` selects a zero-sigma control or a
+    mismatch draw.
+
+    ``measurements`` is ``{}`` and ``message`` carries the diagnostic unless
+    ``status == "ok"``. Unlike
     sim/low-side-power-switch/run_low_side_power_switch.py's `_run_corner`
     (which raises on a bad run -- appropriate for a 15-point corner matrix
     where every point must succeed), a Monte Carlo campaign of thousands of
     draws must tolerate a non-converged draw and disclose it rather than
     abort the whole campaign (decision record 0017's convention).
     """
+    sample_point = point if mc is None else mc_mod.mc_point(point, mc)
+
+    def error(text: str) -> PointResult:
+        return PointResult(point=sample_point, status="error", message=text, output=text)
+
     try:
         log = script_helpers.run_corner_deck(
             DECK_PATH,
             pdk,
-            corner.sections,
-            temp_c,
+            point.corner.sections,
+            point.temp_c,
             script="run_ronw_mismatch.py",
             control=base._control_block(),
-            label=f"{corner.name} @ {temp_c} C",
+            label=f"{point.corner.name} @ {point.temp_c} C",
             prefix="ronw-mismatch-",
             extra_lines=mc.deck_lines() if mc is not None else (),
         )
     except RuntimeError as exc:
-        return "error", str(exc), {}
+        return error(str(exc))
     try:
         flat = flatten(base.extract(log))
     except Exception as exc:  # noqa: BLE001 -- disclose, don't crash the campaign
-        return "error", f"extraction failed: {exc}\n{log}", {}
-    return "ok", log, flat
-
-
-def _make_run_sample(pdk, point: harness_corners.PvtPoint):
-    """The "run one sample" callable `campaign.run_device_point_campaign`
-    parameterizes over: `mc=None` for the plain baseline leg, otherwise `mc`
-    selects a zero-sigma control or a mismatch draw."""
-
-    def run_sample(mc: mc_mod.MismatchSample | None) -> PointResult:
-        sample_point = point if mc is None else mc_mod.mc_point(point, mc)
-        status, log, flat = _run_sample(pdk, point.corner, point.temp_c, mc)
-        return PointResult(
-            point=sample_point,
-            status=status,
-            measurements=flat,
-            message="" if status == "ok" else log,
-            output=log,
-        )
-
-    return run_sample
+        return error(f"extraction failed: {exc}\n{log}")
+    return PointResult(point=sample_point, status="ok", measurements=flat, output=log)
 
 
 # --------------------------------------------------------------------------
@@ -755,7 +747,7 @@ def main(argv=None) -> int:
         outcomes.append(
             campaign.run_device_point_campaign(
                 point, index, n_samples, args.jobs, progress,
-                _make_run_sample(pdk, point),
+                functools.partial(_run_sample, pdk, point),
                 base_seed=BASE_SEED,
             )
         )
