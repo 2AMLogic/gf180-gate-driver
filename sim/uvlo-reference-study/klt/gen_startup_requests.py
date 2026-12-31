@@ -50,8 +50,9 @@ candidates and the 1k twins are named for their decks, as the startup requests
 are; the mc0 controls keep explicit names because they share a deck. The
 1k-flavour candidate's two are the PDK-resistor candidate's requests with the
 deck swapped (candidate_1k_trip_decks()), built after theirs. The
-device-budget and mirror diagnostics (budget_requests()) are trip() over an
-instrumented deck with a ``corners.params`` axis, and the mirror-length headroom
+device-budget and mirror diagnostics (budget_requests()) are the PDK-resistor
+candidate's trip request with the deck swapped for an instrumented one, each
+under its own ``corners`` with a ``corners.params`` axis, and the mirror-length headroom
 request is the slow PDK-resistor trip request over the parameterised deck, with
 that axis added and the regulation rails appended. The lockout
 response-time requests are harness/klt_uvlo.py's response() over a Vbe/dVbe
@@ -105,7 +106,6 @@ bytes.
 """
 import re
 import sys
-from copy import deepcopy
 from dataclasses import dataclass
 from math import sqrt
 from pathlib import Path
@@ -1239,34 +1239,49 @@ def probe_axis(probes):
 MIRROR_NODES = (sqrt(5 - sqrt(10)), sqrt(3), sqrt(5 + sqrt(10)))
 
 
-def budget_requests(trip_deck):
+def budget_requests(trip_deck, grading_request):
     """The #1214 device-budget and mirror requests over the instrumented
     ``trip_deck``, the rendered ``PDK_R_TRIP_DECK``, with the instrumented
     deck's text: ``(deck, grid, diagnostic)``.
+
+    Each request is ``grading_request``, the completed request over that
+    deck, with the instrumented deck's name and its own ``corners``, so the
+    diagnostics run on the timing and rows the candidate is graded on.
 
     The deck is returned rather than written here, so ``main()`` writes it
     with the other bodies once every request is built: a DUT without the
     matched mirror pair stops the run with nothing written, not a new
     budget deck beside the prior run's requests."""
     probes, deck = mismatch_probes(trip_deck)
-    grid = trip(BUDGET_BODY)
-    # Copied before either probe axis is assigned: the two requests differ
-    # in their ``corners`` alone.
-    diagnostic = deepcopy(grid)
-    grid["corners"]["params"] = {"probe": list(probe_axis(probes))}
+    grid = {
+        **grading_request,
+        "netlist": BUDGET_BODY,
+        "corners": {
+            **grading_request["corners"],
+            "params": {"probe": list(probe_axis(probes))},
+        },
+    }
 
     # Nonlinear mirror check at the one outlier in the first-order grid.
     # 3- and 5-point Gauss-Hermite abscissas for a standard normal variable.
-    corners = diagnostic["corners"]
-    corners["process"] = process_entries(["ss"])
-    corners["temperature_c"] = [-40.0]
     mirror_sigmas = [p.sigma for p in probes
                      if p.device in ("MP1", "MP2") and p.parameter == "delvto"]
     if len(mirror_sigmas) != 2 or mirror_sigmas[0] != mirror_sigmas[1]:
         raise ValueError("equal and opposite mirror steps require two matched devices")
     sigma = sqrt(sum(s**2 for s in mirror_sigmas))
     positive = [sigma * z for z in MIRROR_NODES]
-    corners["params"] = {"mirror_delta": [-d for d in reversed(positive)] + [0.0] + positive}
+    diagnostic = {
+        **grading_request,
+        "netlist": BUDGET_BODY,
+        "corners": {
+            **grading_request["corners"],
+            "process": process_entries(["ss"]),
+            "temperature_c": [-40.0],
+            "params": {
+                "mirror_delta": [-d for d in reversed(positive)] + [0.0] + positive
+            },
+        },
+    }
     return deck, grid, diagnostic
 
 
@@ -1521,15 +1536,8 @@ def main():
     # deck have a 200 us ramp edge.
     for deck in (STACKED_TRIP_DECK, BANDGAP_TRIP_DECK.name):
         reqs[_startup_request_name(deck)] = trip(deck)
-    # The mismatch-budget body (issue #1214) is the PDK-resistor trip body
-    # instrumented; it is written with the other bodies below, after its
-    # two requests are built.
-    budget_deck, budget, mirror = budget_requests(decks[PDK_R_TRIP_DECK])
-    decks[BUDGET_BODY] = budget_deck
     slow_trip = trip(PDK_R_TRIP_SLOW_DECK, edge_s=SLOW_TRIP_EDGE_S)
     reqs.update({
-        "request-bandgap-pdk-r-budget.json": budget,
-        "request-bandgap-pdk-r-mirror.json": mirror,
         _startup_request_name(PDK_R_TRIP_SLOW_DECK): slow_trip,
         # The mirror-length sweep's headroom request (issue #1219): the
         # slow trip request above over the sweep's own slow deck, at every
@@ -1564,6 +1572,15 @@ def main():
         reqs[_startup_request_name(deck)] = req
         reqs[f"request-{candidate}-trip-mc0.json"] = trip_mc0(req)
         reqs[f"campaign-{candidate}.json"] = campaign(req)
+    # The mismatch-budget body (issue #1214) is the PDK-resistor trip body
+    # instrumented, and its two requests are that candidate's trip request
+    # built above, over it.
+    budget_deck, budget, mirror = budget_requests(
+        decks[PDK_R_TRIP_DECK], reqs[_startup_request_name(PDK_R_TRIP_DECK)]
+    )
+    decks[BUDGET_BODY] = budget_deck
+    reqs["request-bandgap-pdk-r-budget.json"] = budget
+    reqs["request-bandgap-pdk-r-mirror.json"] = mirror
     # The 1k-flavour candidate's two trip requests (#1234) are the
     # PDK-resistor candidate's -- the graded 20 us ramp the loop above
     # built and the 200 us one -- over its own two decks, those decks with
