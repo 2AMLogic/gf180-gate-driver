@@ -78,7 +78,13 @@ MODEL_AND_BODY_BY_CLASS_L = {
 #: `_model_and_body` does not recognise", so an unexpected new device class
 #: still fails loudly through `_model_and_body` instead of silently being
 #: treated as a capacitor. See T7.
-CAP_CLASSES = {"cap_mim_2f0_m4m5_noshield"}
+#: Each entry is ``class: (card prefix, value field, section heading)``.
+CAP_CLASSES = {
+    "cap_mim_2f0_m4m5_noshield": (
+        "C", "c_f",
+        "* T7: passive cards (CAP_CLASSES devices -- issue #166's XCCOMP stack)",
+    ),
+}
 
 #: Extraction-deck device classes with no `_model_and_body` entry and no
 #: `d`/`g`/`s`/`b` terminal set at all -- issue #221/#222's `uvlo` bias-resistor
@@ -92,7 +98,17 @@ CAP_CLASSES = {"cap_mim_2f0_m4m5_noshield"}
 #: the same reason `CAP_CLASSES` is: an unexpected new passive class still
 #: fails loudly through `_model_and_body` instead of silently being treated as
 #: a resistor. See T9.
-RES_CLASSES = {"ppolyf_u"}
+RES_CLASSES = {
+    "ppolyf_u": (
+        "R", "r_ohm",
+        "* T9: passive cards (RES_CLASSES devices -- issue #221/#222's uvlo "
+        "bias-resistor network)",
+    ),
+}
+
+#: Every passive class, in the DUT's section order (capacitors, then
+#: resistors). Both card emission and T5's body-leg rule read this table.
+PASSIVE_CLASSES = CAP_CLASSES | RES_CLASSES
 
 #: Ground reference every net's parasitic ground capacitor ties to, replacing
 #: the deck's synthesized `vsubs` substrate net (`klt extract`'s single
@@ -546,16 +562,15 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
         d, g, s = (leg_of(dev, terminal, body) for terminal in ("d", "g", "s"))
         return model, body, d, g, s
 
-    # T7/T9: CAP_CLASSES devices (the four `XCCOMP*` MiM caps) and RES_CLASSES
-    # devices (uvlo's Rref/R1/R2/Rfb bias-resistor network, issue #221/#222)
-    # have no d/g/s/b terminals, so both are pulled out of the MOS loops below
-    # entirely rather than forced through `_model_and_body`.
-    mos_devices = [
-        dev for dev in extract["devices"]
-        if dev["class"] not in CAP_CLASSES and dev["class"] not in RES_CLASSES
-    ]
-    cap_devices = [dev for dev in extract["devices"] if dev["class"] in CAP_CLASSES]
-    res_devices = [dev for dev in extract["devices"] if dev["class"] in RES_CLASSES]
+    # T7/T9: PASSIVE_CLASSES devices (the four `XCCOMP*` MiM caps and uvlo's
+    # Rref/R1/R2/Rfb bias-resistor network, issue #221/#222) have no d/g/s/b
+    # terminals, so they are kept out of the MOS loops below rather than forced
+    # through `_model_and_body`. Any other class is treated as MOS, so an
+    # unknown one still fails there.
+    mos_devices: list[dict] = []
+    passive_devices: dict[str, list[dict]] = {cls: [] for cls in PASSIVE_CLASSES}
+    for dev in extract["devices"]:
+        passive_devices.get(dev["class"], mos_devices).append(dev)
 
     if not combine:
         for dev in sorted(mos_devices, key=lambda d: (d["class"], d["name"])):
@@ -613,23 +628,13 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
                 )
             )
 
-    passive_groups = (
-        (
-            cap_devices, "C", "c_f",
-            "* T7: passive cards (CAP_CLASSES devices -- issue #166's XCCOMP stack)",
-        ),
-        (
-            res_devices, "R", "r_ohm",
-            "* T9: passive cards (RES_CLASSES devices -- issue #221/#222's uvlo "
-            "bias-resistor network)",
-        ),
-    )
-    for devices, prefix, value_field, heading in passive_groups:
+    for cls, (prefix, value_field, heading) in PASSIVE_CLASSES.items():
+        devices = passive_devices[cls]
         if not devices:
             continue
         lines += ["", heading]
         for dev in sorted(devices, key=lambda d: d["name"]):
-            cls, name, params = dev["class"], dev["name"], dev["params"]
+            name, params = dev["name"], dev["params"]
             counts[cls] = counts.get(cls, 0) + 1
             inst = name.lstrip("$")
             a = leg_of(dev, "a", dev["nets"]["a"])
@@ -665,21 +670,19 @@ def emit(extract: dict, combine: bool = False) -> tuple[list[str], dict]:
         # resistance now that issue #132 draws real tap geometry): `emit()`
         # never calls `leg_of()` for the body slot, T4 binds it directly to a
         # real rail with no series R, so a body leg node would be referenced
-        # by its R card alone. Scoped to non-CAP_CLASSES/non-RES_CLASSES (MOS)
-        # devices so a CAP_CLASSES device's own `b` terminal -- a real
-        # capacitor plate, not a body -- (issue #166/#201's T7) or a
-        # RES_CLASSES device's own `b` terminal -- a real resistor lead, not a
-        # body -- (issue #221/#222's T9) is never mistaken for one and
-        # dropped. Both passive classes' `a`/`b` terminals still need their
-        # own real, measured leg resistance modeled here, exactly like a
-        # MOS's d/g/s.
-        _no_body_concept = CAP_CLASSES | RES_CLASSES
+        # by its R card alone. Scoped to MOS devices (classes outside
+        # PASSIVE_CLASSES) so a capacitor's own `b` terminal -- a real plate,
+        # not a body (issue #166/#201's T7) -- or a resistor's own `b` terminal
+        # -- a real lead, not a body (issue #221/#222's T9) -- is never mistaken
+        # for one and dropped. Both passive classes' `a`/`b` terminals still
+        # need their own real, measured leg resistance modeled here, exactly
+        # like a MOS's d/g/s.
         devices_by_name = {dev["name"]: dev for dev in extract["devices"]}
         for net in sorted(parasitics["nets"], key=lambda n: n["net"]):
             merged = net["net"] == MERGED_GROUND_RAW
             for terminal in net["terminals"]:
                 term_dev = devices_by_name[terminal["device"]]
-                if term_dev["class"] not in _no_body_concept and terminal["terminal"].upper() == "B":
+                if term_dev["class"] not in PASSIVE_CLASSES and terminal["terminal"].upper() == "B":
                     continue
                 if merged:
                     _assert_nmos_ground(term_dev, terminal["terminal"].lower(), terminal["leg_net"])
