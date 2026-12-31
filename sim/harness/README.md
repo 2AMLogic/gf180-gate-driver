@@ -523,7 +523,7 @@ from harness import campaign
 
 def _run_point(pdk, section, temp_c):          # one grid point
     log = _run_corner(DECK, pdk, section, temp_c)
-    return corners.device_corner_id(section, temp_c), log, extract(log)
+    return log, extract(log)
 
 def main() -> int:
     return campaign.run_device_main(
@@ -547,11 +547,12 @@ What stays in a device script: the deck, what a grid point runs and extracts
 closing summary (`summarize`). Two optional keywords cover the rest of the
 spread:
 
-- `corner_key` -- the corner's name, used as both the `results` key and the
-  log banner's `corner` field. The default suits an axis that is already a
-  `.LIB` section name; `sim/low-side-power-switch` iterates
-  `corners.Corner` objects (it needs the full per-device-family section
-  bundle) and passes `lambda c: c.name`.
+- `corner_key` -- the corner name used in the `results` key and log banner.
+  The driver combines it with the temperature to form the device corner ID
+  for log filenames and progress lines. The MV FET runner uses the default
+  because its axis contains `.LIB` section names. `sim/low-side-power-switch`
+  iterates `corners.Corner` objects (it needs the full per-device-family
+  section bundle) and passes `lambda c: c.name`.
 - `progress_detail` -- the text after `<corner-id>: ` on a progress line;
   the default is the bare `ok` both runners print.
 

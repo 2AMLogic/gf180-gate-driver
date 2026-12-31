@@ -578,10 +578,10 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, list[str]]:
 
 def _run_point(
     pdk: harness_pdk.Pdk, corner: harness_corners.Corner, temp_c: float
-) -> tuple[str, str, dict]:
+) -> tuple[str, dict]:
     """One grid point: run the deck at `(corner, temp_c)` and parse it."""
     log = _run_corner(DECK, pdk, corner, temp_c)
-    return harness_corners.device_corner_id(corner.name, temp_c), log, extract(log)
+    return log, extract(log)
 
 
 def _summarize(anomalies: list[str]) -> list[str]:
