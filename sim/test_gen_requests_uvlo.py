@@ -865,6 +865,27 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                             + "be built by harness/klt_uvlo.py's response()",
                         )
 
+    def test_baseline_study_requests_select_their_own_decks(self) -> None:
+        def change_signoff_default(tmp: pathlib.Path) -> None:
+            with (tmp / "harness/klt_uvlo.py").open("a") as module:
+                module.write(
+                    "\n_original_trip = trip\n"
+                    "def trip(netlist='body-signoff-only.spice', *args, **kwargs):\n"
+                    "    return _original_trip(netlist, *args, **kwargs)\n"
+                )
+
+        script = "uvlo-reference-study/klt/gen_startup_requests.py"
+        tmp = _run_in_sandbox(self, script, change_signoff_default)
+        study = tmp / pathlib.Path(script).parent
+        for filename, deck in (
+            ("request-trip.json", "body-trip.spice"),
+            ("request-bandgap-trip.json", "body-bandgap-trip.spice"),
+        ):
+            with self.subTest(request=filename):
+                request = json.loads((study / filename).read_text())
+                self.assertEqual(request["netlist"], deck)
+                self.assertTrue((study / deck).is_file(), deck)
+
     def test_every_committed_trip_request_is_the_signoff_request_over_its_body(
         self,
     ) -> None:
