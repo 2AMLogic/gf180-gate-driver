@@ -372,13 +372,6 @@ def bodies(out, files, default_ramp):
 # --- requests ----------------------------------------------------------------
 
 
-def _split(req):
-    """Bound a unit and split the job under the fleet's whole-job ceiling."""
-    req["options"]["timeout_s"] = TIMEOUT_S
-    req["batch"]["max_units_per_job"] = MAX_UNITS_PER_JOB
-    return req
-
-
 def _pwl(points):
     """Flatten (ns, V) points into the (s, V) vector for klt's ``alter``."""
     return [value for ns, volts in points for value in (ns * 1e-9, volts)]
@@ -387,16 +380,14 @@ def _pwl(points):
 def hold_request(body, arm, logic, drive):
     """The issue #1208 three-step corner over the 15 process x temperature points."""
     uvlo_ok = expr("uvlo_ok_v", "V", f"v({UVLO_OK[arm]})")
-    return _split(
-        lockout_hold_request(
-            body,
-            {
-                "process": process_entries(PROCESSES),
-                "temperature_c": list(TEMPS),
-                "supply_v": paired_supply_v([(logic, drive)]),
-            },
-            op_rows=[uvlo_ok],
-        )
+    return lockout_hold_request(
+        body,
+        {
+            "process": process_entries(PROCESSES),
+            "temperature_c": list(TEMPS),
+            "supply_v": paired_supply_v([(logic, drive)]),
+        },
+        op_rows=[uvlo_ok],
     )
 
 
@@ -449,13 +440,11 @@ def ramp_request(body, ramps, probe_v):
         steps.append(ramp_step(name, points, probe_v))
         rise_ns, _ = points[1]
         energies.append(expr(f"e_ramp_up_{name}_j", "J", f"{name}.pdrv_avg_up_w * {rise_ns * 1e-9:g}"))
-    return _split(
-        steps_envelope(
-            body,
-            {"process": process_entries(RAMP_PROCESSES), "temperature_c": list(TEMPS)},
-            steps,
-            energies,
-        )
+    return steps_envelope(
+        body,
+        {"process": process_entries(RAMP_PROCESSES), "temperature_c": list(TEMPS)},
+        steps,
+        energies,
     )
 
 
@@ -506,13 +495,11 @@ def response_step(arm, name, start, end, trig):
 
 
 def response_request(body, arm):
-    return _split(
-        steps_envelope(
-            body,
-            {"process": process_entries(PROCESSES), "temperature_c": list(TEMPS)},
-            [response_step(arm, *step) for step in RESPONSE_STEPS],
-            [],
-        )
+    return steps_envelope(
+        body,
+        {"process": process_entries(PROCESSES), "temperature_c": list(TEMPS)},
+        [response_step(arm, *step) for step in RESPONSE_STEPS],
+        [],
     )
 
 
@@ -567,15 +554,15 @@ def drive_requests(tb, body_by_arm):
     """The item-5 shards on each arm: the signoff CLI's own seven, not a copy.
 
     One call of ``item5_shard_requests`` per arm, so each arm's requests are
-    built afresh and the deck, the oxide probes and the batch split this
-    lays on them touch that arm alone (issue #1416).
+    built afresh and the deck and the oxide probes this lays on them touch
+    that arm alone (issue #1416).
     """
     reqs = {}
     for arm in ARMS:
         for stem, req in item5_shard_requests(tb):
             req["netlist"] = body_by_arm[arm]
             req["measurements"] += oxide_rows(arm)
-            reqs[f"request-drive-{arm}-{stem}.json"] = _split(req)
+            reqs[f"request-drive-{arm}-{stem}.json"] = req
     return reqs
 
 
@@ -596,7 +583,7 @@ def generate(out, refresh_dut=False):
     }
     names = bodies(out, files, ramps["full"]["slow"])
     files["body-mpd-bleed.spice"] = bleed_body(out, hold_off_card)
-    requests = {"request-mpd-bleed.json": bleed_request("body-mpd-bleed.spice")}
+    requests = {}
     for stem, logic, drive in HOLD_RAILS:
         for arm in ARMS:
             requests[f"request-hold-{arm}-{stem}.json"] = hold_request(names[arm]["hold"], arm, logic, drive)
@@ -605,6 +592,13 @@ def generate(out, refresh_dut=False):
             requests[f"request-ramp-{arm}-{stem}.json"] = ramp_request(names[arm]["ramp"], ramps[stem], probe_v)
         requests[f"request-response-{arm}.json"] = response_request(names[arm]["response"], arm)
     requests.update(drive_requests(manifest(CORE_KLT), {arm: names[arm]["drive"] for arm in ARMS}))
+    # Bound a unit and split each job under the fleet's whole-job ceiling.
+    for req in requests.values():
+        req["options"]["timeout_s"] = TIMEOUT_S
+        req["batch"]["max_units_per_job"] = MAX_UNITS_PER_JOB
+    # The bleed request has its own split (see bleed_request) and is written first.
+    bleed = bleed_request("body-mpd-bleed.spice")
+    requests = {"request-mpd-bleed.json": bleed, **requests}
     out.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
         (out / name).write_text(text)
