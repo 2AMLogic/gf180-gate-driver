@@ -2187,7 +2187,6 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             ")\n"
         )
 
-        tracked = _tracked_requests()
         for script in SCRIPTS:
             proc = _run_generator(tmp, script)
             self.assertEqual(
@@ -2196,8 +2195,6 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
                 f"{script} failed to run under the edited harness grid:\n"
                 f"{proc.stdout}\n{proc.stderr}",
             )
-        written = _written_requests(tmp)
-        self.assertEqual(written, sorted(rel for files in tracked.values() for rel in files))
         return tmp
 
     @staticmethod
@@ -2244,11 +2241,12 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         keeps its committed bytes; and the requests in FIXED_POINTS keep
         their named processes and temperature or temperatures.
         """
+        tracked = sorted(rel for files in _tracked_requests().values() for rel in files)
         tmp = self._regenerate_under_full()
+        self.assertEqual(_written_requests(tmp), tracked)
         moved = [
             rel
-            for files in _tracked_requests().values()
-            for rel in files
+            for rel in tracked
             if pathlib.Path(rel).parent.as_posix() not in self.NAMES_ITS_CORNERS
             and rel not in self.FIXED_POINTS
         ]
@@ -2274,8 +2272,7 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         )
         kept = [
             rel
-            for files in _tracked_requests().values()
-            for rel in files
+            for rel in tracked
             if pathlib.Path(rel).parent.as_posix() in self.NAMES_ITS_CORNERS
         ]
         self.assertTrue(kept)
