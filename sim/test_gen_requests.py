@@ -314,7 +314,16 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             with self.subTest(generator=script_rel):
                 outputs = tracked.get(directory, [])
                 specs = campaigns.get(directory, [])
-                tmp = _run_in_sandbox(self, script_rel, absent=specs)
+
+                def assert_no_staged_campaigns(tmp: pathlib.Path) -> None:
+                    for rel in specs:
+                        self.assertFalse(
+                            (tmp / rel).exists(),
+                            f"{script_rel}'s sandbox was staged with {rel}, so a byte "
+                            "comparison would read a copy and not what the generator wrote",
+                        )
+
+                tmp = _run_in_sandbox(self, script_rel, edit=assert_no_staged_campaigns)
                 for kind, expected, listing in (
                     ("request-*.json", outputs, _written_requests(tmp)),
                     ("campaign-*.json", specs, _written_campaigns(tmp)),

@@ -670,8 +670,6 @@ def _run_in_sandbox(
     case: unittest.TestCase,
     script_rel: str,
     edit: Callable[[pathlib.Path], None] | None = None,
-    *,
-    absent: Iterable[str] = (),
 ) -> pathlib.Path:
     """Run one generator in a temp mirror of ``sim/``; return that tree.
 
@@ -681,17 +679,8 @@ def _run_in_sandbox(
     place to change. The mirror holds the harness and ``script_rel`` alone,
     staged by ``_stage_generator``. The test case owns cleanup and can use
     ``edit`` to change the mirrored inputs before the generator runs.
-    ``absent``, paths relative to the mirror, are held not to be there
-    before that run: a file the test is about to read back as something the
-    generator wrote must not have been staged for it.
     """
     tmp = _stage_generator(case, script_rel)
-    for rel in absent:
-        case.assertFalse(
-            (tmp / rel).exists(),
-            f"{script_rel}'s sandbox was staged with {rel}, so a byte comparison "
-            "would read a copy and not what the generator wrote",
-        )
     if edit is not None:
         edit(tmp)
 
