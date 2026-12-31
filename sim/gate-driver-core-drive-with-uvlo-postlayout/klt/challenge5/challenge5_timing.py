@@ -38,7 +38,7 @@ with the rows behind it.
 
 The target is not typed here: it is each timing row's ``limits.max`` in the
 report, which the request took from ``../../testbench/tb.json``. Stdlib and
-the harness's number and corner-id formatters only.
+the simulation harness only.
 """
 import argparse
 import json
@@ -47,6 +47,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # sim/, for the harness
+from harness.challenge5_crossings import CHECK_INTERVALS, TIMING_ROWS  # noqa: E402
 from harness.corners import format_corner_id  # noqa: E402
 from harness.report import sigfig  # noqa: E402
 
@@ -59,15 +60,6 @@ SWITCHING = "switching"
 INHIBITED = "inhibited"
 NO_CROSSING = "no-crossing"
 PARTIAL = "partial"
-
-# Each timing row as (start crossing, end crossing) of the two-point check.
-CHECK_INTERVALS = {
-    "trise_s": ("out_rise_10pct", "out_rise_90pct"),
-    "tfall_s": ("out_fall_90pct", "out_fall_10pct"),
-    "tpdlh_s": ("in_rise_50pct", "out_rise_50pct"),
-    "tpdhl_s": ("in_fall_50pct", "out_fall_50pct"),
-}
-TIMING_ROWS = tuple(CHECK_INTERVALS)
 
 
 def corner_id(corner):
