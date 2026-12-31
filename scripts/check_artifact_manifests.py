@@ -363,40 +363,39 @@ def _fetch_hash(url: str) -> tuple[str, int]:
     return h.hexdigest(), n
 
 
-def verify_entry(broker: Broker, entry: dict) -> dict:
+def verify_entry(broker: Broker, entry: dict) -> str:
     """Verify the broker key and stored bytes for a schema-validated entry."""
     key = uri_key(entry["uri"])
     repo = entry["producer"]["loom.repo"]
     if not REPO_RE.match(repo):
         raise ToolError(f"entry {entry['sha256']}: repo {repo!r} is not owner/name")
-    result = {"sha256": entry["sha256"], "name": entry.get("name"), "size": entry["size"]}
     req = {"kind": entry["kind"], "repo": repo, "sha256": entry["sha256"]}
     status, stat = broker.call("stat", req)
     if status == 404:
-        return {**result, "status": "missing"}
+        return "missing"
     if status != 200:
         raise _refused("stat", status, stat)
     if stat.get("exists") is not True:
-        return {**result, "status": "missing"}
+        return "missing"
     if isinstance(stat.get("size"), int) and stat["size"] != entry["size"]:
-        return {**result, "status": "size_mismatch", "stored_size": stat["size"]}
+        return "size_mismatch"
     status, got = broker.call("get", req)
     if status == 404:
-        return {**result, "status": "missing"}
+        return "missing"
     if status != 200:
         raise _refused("get", status, got)
     answer_key = got.get("key")
     if not isinstance(answer_key, str) or answer_key != key:
-        return {**result, "status": "key_mismatch"}
+        return "key_mismatch"
     url = got.get("url")
     if not isinstance(url, str) or not url:
         raise ToolError(f"the broker's get answer for {entry['sha256']} carries no URL")
     sha, size = _fetch_hash(url)
     if sha != entry["sha256"]:
-        return {**result, "status": "hash_mismatch", "observed_sha256": sha}
+        return "hash_mismatch"
     if size != entry["size"]:
-        return {**result, "status": "size_mismatch", "observed_size": size}
-    return {**result, "status": "ok"}
+        return "size_mismatch"
+    return "ok"
 
 
 def verify(paths: list[str]) -> int:
@@ -420,9 +419,9 @@ def verify(paths: list[str]) -> int:
         entries.extend(manifest["entries"])
     failed = 0
     for entry in entries:
-        r = verify_entry(broker, entry)
-        print(f"{r['status']:<14} {r['sha256']}  {r.get('name') or ''}")
-        failed += r["status"] != "ok"
+        status = verify_entry(broker, entry)
+        print(f"{status:<14} {entry['sha256']}  {entry['name']}")
+        failed += status != "ok"
     total = len(entries)
     if failed:
         print(f"FAIL: {failed} of {total} stored object(s) missing or mismatched",
