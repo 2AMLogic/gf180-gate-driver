@@ -246,19 +246,17 @@ def meas_words(tb, index, name, label, kind):
     """
     manifest_name = tb.get("name", "tb.json")
     named = index.get(label.lower(), [])
-    found = [
-        command
-        for command in named
-        if len(command) > 3 and command[3].lower() == kind.lower()
-    ]
-    if len(named) != 1 or len(found) != 1:
+    kind_count = sum(
+        len(command) > 3 and command[3].lower() == kind.lower() for command in named
+    )
+    if len(named) != 1 or kind_count != 1:
         raise SystemExit(
             f"{manifest_name}: analyses must carry exactly one "
             f"`meas tran {label} {kind}` command behind the `{name}` card "
             f"and no other `meas tran {label}` command, "
-            f"found {len(named)} named {label} ({len(found)} of kind {kind})"
+            f"found {len(named)} named {label} ({kind_count} of kind {kind})"
         )
-    return found[0]
+    return named[0]
 
 
 def format_meas_card(name, words):
