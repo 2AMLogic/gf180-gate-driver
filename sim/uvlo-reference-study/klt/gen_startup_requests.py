@@ -1154,18 +1154,18 @@ def _trip_boundary(trip_text):
     return "\n".join(lines[first:])
 
 
-def render_startup_deck(deck, trip_text):
-    """The startup body of ``deck``, a case's ``StartupDeck``: the boundary
-    cards of ``trip_text``, the #457 trip body, under the deck's header, its
-    supply card in place of the triangle and its DUT's include in place of
-    the #457 candidate's -- each where it occurred exactly once in the
-    source, or generation stops as ``render_deck`` does."""
+def render_startup_deck(deck, trip_boundary):
+    """Render the shared trip boundary under this startup deck's header.
+
+    Replace the triangle with the deck's supply card and the candidate's
+    include with the deck's DUT include. Each card must occur exactly once.
+    """
     replaced = (
         (HARNESS_RAMP, deck.supply),
         (IDEAL_DUT_INCLUDE, f'.include "../{deck.dut}"'),
     )
     return _startup_header(deck) + _substituted(
-        _trip_boundary(trip_text), replaced, BANDGAP_TRIP_DECK.name
+        trip_boundary, replaced, BANDGAP_TRIP_DECK.name
     )
 
 
@@ -1496,9 +1496,10 @@ def main():
     # rendered and its request filed in one traversal (issue #1410), as the
     # derived grids below do, so that one ``netlist`` names both.
     reqs = {}
+    trip_boundary = _trip_boundary(sources[BANDGAP_TRIP_DECK])
     for deck, request in cases:
         body = request["netlist"]
-        decks[body] = render_startup_deck(deck, sources[BANDGAP_TRIP_DECK])
+        decks[body] = render_startup_deck(deck, trip_boundary)
         reqs[_startup_request_name(body)] = request
     # The grids derived from those cases, one call each (issue #1326), which
     # renders every deck of the grid with the request that runs it: the same
