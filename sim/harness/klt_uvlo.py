@@ -10,10 +10,10 @@ bodies, issue #1202). Both generators use these shared builders:
 
 * :func:`base` -- the UVLO corner assembly around :func:`klt_request.envelope`
   (issue #441): the five MOS corners over the harness's default temperature
-  axis, plus the optional axes a request adds -- the tied ``supply_v`` axis
-  of the sign-off drive-rail rows, the study's per-request ``process`` /
-  ``temps`` overrides, and its ``options.initial_conditions`` rendering
-  (klt issue #3881);
+  axis, plus what a request adds or replaces -- the tied ``supply_v`` axis
+  of the sign-off drive-rail rows, a ``temps`` override of the temperature
+  axis, and the study's ``options.initial_conditions`` rendering (klt issue
+  #3881);
 * :func:`trip` -- the hysteresis-ramp request, crossed at
   ``uvlo_levels.LOCKOUT_LEVEL_V`` and graded against the DR-0001 trip ranges
   (issues #727, #744). The request gets its default
@@ -89,7 +89,6 @@ def base(
     analysis: Mapping[str, Any],
     measurements: Sequence[Mapping[str, Any]],
     *,
-    process: Sequence[str] | None = None,
     temps: Sequence[float] | None = None,
     supply_v: Mapping[str, Any] | None = None,
     initial_conditions: Mapping[str, float] | None = None,
@@ -98,9 +97,7 @@ def base(
 
     The default grid is the harness's five MOS corners over
     :data:`corners.DEFAULT_TEMPERATURES_C` (issue #745).
-    ``process`` narrows the corners by name and ``temps`` replaces the
-    temperature axis -- the study's per-request overrides, as for its
-    single-point negative control. ``supply_v`` adds the tied supply axis of
+    ``temps`` replaces the temperature axis. ``supply_v`` adds the tied supply axis of
     a request that sweeps one (the sign-off drive-rail rows); it lands after
     the two default axes, where the committed requests carry it.
     ``initial_conditions`` is rendered as klt issue #3881's
@@ -111,7 +108,7 @@ def base(
     per-supply lists (issue #754).
     """
     corners: dict[str, Any] = {
-        "process": process_entries(process),
+        "process": process_entries(),
         "temperature_c": list(DEFAULT_TEMPERATURES_C if temps is None else temps),
     }
     if supply_v:
