@@ -10,6 +10,7 @@ from .schematic_deck import (
     IN_PERIOD_NS,
     in_pulse,
     relative_include,
+    replace_card,
     source_includes,
 )
 
@@ -75,17 +76,8 @@ def hold_body(out, source, *, switch, dut):
     """Render the hold stimulus with switch and DUT includes relative to ``out``."""
     lines = source.split("\n")
     switch_at, dut_at = source_includes(lines)
-    for what, card, replacement in (
-        ("IN pulse", in_pulse(), HOLD),
-        ("IN drive", DRIVE, HOLD_DRIVE),
-    ):
-        found = lines.count(card)
-        if found != 1:
-            raise ValueError(
-                f"Cannot identify the {what} in body.spice: expected the card "
-                f"{card!r} exactly once, found {found}"
-            )
-        lines[lines.index(card)] = replacement
+    replace_card(lines, in_pulse(), HOLD, name="IN pulse")
+    replace_card(lines, DRIVE, HOLD_DRIVE, name="IN drive")
     for at, path in ((switch_at, switch), (dut_at, dut)):
         lines[at] = relative_include(path, out)
     return "\n".join((NOTE, *lines))
