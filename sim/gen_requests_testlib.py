@@ -20,10 +20,9 @@ Top to bottom:
   ``_compare_regenerated``, ``_regenerate_under_edit``);
 - ``EditedManifestSandbox``, the shared setup of the classes that edit a
   manifest and regenerate;
-- the ``_load_*`` functions, which import a generator or harness module the
-  way the tests patch it and re-load what binds it;
-- the startup grids and windows, the guaranteed-off probe's constants and
-  ``_deck_cards``;
+- ``_load_by_path`` for a fresh generator module and ``_load_harness`` for
+  the harness module the tests patch;
+- the startup grids, observation window helpers and ``_deck_cards``;
 - ``DriveTransientEdit`` and ``OxideTransientEdit``, the transient-edit
   fixtures the drive and oxide-safety classes apply.
 
@@ -1042,46 +1041,7 @@ def _load_harness(name: str):
     return importlib.import_module(f"harness.{name}")
 
 
-def _load_uvlo_trip_generator():
-    return _load_by_path(UVLO_KLT / "gen_requests.py", "uvlo_trip_gen_for_test")
-
-
-def _load_startup_generator():
-    """Fresh on every call, each bound from whatever ``harness.uvlo_levels``
-    holds at that moment."""
-    return _load_by_path(
-        STARTUP_KLT / "gen_startup_requests.py", "startup_gen_for_test"
-    )
-
-
-def _load_guaranteed_off_generator():
-    """Fresh on every call, each bound from whatever the shared UVLO modules
-    hold at that moment."""
-    return _load_by_path(
-        GUARANTEED_OFF_KLT / "gen_requests.py", "guaranteed_off_gen_for_test"
-    )
-
-
 _WINDOW = re.compile(r"FROM=\S+ TO=\S+")
-
-# The guaranteed-off probe's two committed requests (issue #1196), and the
-# two places its deck states its supply history: vsup_drv's PWL (the first
-# plateau's end, the ramp's end as the deck spells it, the stop) and t_ramp
-# (the ramp rate in V/s, the shortest ramp). The windows and samples of both
-# requests are read back against them.
-GUARANTEED_OFF_BELOW_WINDOW = "request-guaranteed-off-below-window.json"
-GUARANTEED_OFF_RELEASED_CONTROL = "request-guaranteed-off-released-control.json"
-_PWL_RE = re.compile(
-    r"pwl\(0 \{v_start\} (\S+) \{v_start\} (\S+) \{v_hold\} (\S+) \{v_hold\}\)"
-)
-_RAMP_RE = re.compile(r"\.param t_ramp=\{max\(abs\(v_hold-v_start\)/(\S+), (\S+)\)\}")
-_AT_RE = re.compile(r"AT=(\S+)")
-
-
-def _at_suffix(literal: str) -> float:
-    """One of the guaranteed-off deck's SPICE literals at its suffix's scale:
-    a time in seconds (``19u``, ``10n``) or a rate in V/s (``300k``)."""
-    return float(literal[:-1]) * {"n": 1e-9, "u": 1e-6, "k": 1e3}[literal[-1]]
 
 # The startup stimuli that grade the below-window output state: the two
 # stuck rails below the window, the 2.0 V dead-init case and its MKICK-deleted

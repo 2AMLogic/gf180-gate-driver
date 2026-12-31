@@ -47,22 +47,14 @@ SIM = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM))
 
 from gen_requests_testlib import (  # noqa: E402
-    _AT_RE,
-    _PWL_RE,
-    _RAMP_RE,
     _WINDOW,
-    GUARANTEED_OFF_BELOW_WINDOW,
     GUARANTEED_OFF_KLT,
-    GUARANTEED_OFF_RELEASED_CONTROL,
     LMOS_CAMPAIGN_LENGTHS,
     STARTUP_KLT,
     UVLO_KLT,
-    _at_suffix,
     _json_number,
-    _load_guaranteed_off_generator,
+    _load_by_path,
     _load_harness,
-    _load_startup_generator,
-    _load_uvlo_trip_generator,
     _mirror_generators,
     _parse_request,
     _regenerate_under_edit,
@@ -114,6 +106,26 @@ STUDY_SLOW_TRIP_REQUESTS = frozenset(
         "request-bandgap-pdk-r-bigmirror-headroom.json",
     }
 )
+
+
+def _load_uvlo_trip_generator():
+    return _load_by_path(UVLO_KLT / "gen_requests.py", "uvlo_trip_gen_for_test")
+
+
+def _load_startup_generator():
+    """Fresh on every call, each bound from whatever ``harness.uvlo_levels``
+    holds at that moment."""
+    return _load_by_path(
+        STARTUP_KLT / "gen_startup_requests.py", "startup_gen_for_test"
+    )
+
+
+def _load_guaranteed_off_generator():
+    """Fresh on every call, each bound from whatever the shared UVLO modules
+    hold at that moment."""
+    return _load_by_path(
+        GUARANTEED_OFF_KLT / "gen_requests.py", "guaranteed_off_gen_for_test"
+    )
 
 
 class UvloCommittedRequestsCarryTheSharedTargets(unittest.TestCase):
@@ -2090,6 +2102,26 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
                 f'"{self.STARTUP_ROW}"', f'"{self.STARTUP_PATCHED}"', 1
             )
         )
+
+
+# The guaranteed-off probe's two committed requests (issue #1196), and the
+# two places its deck states its supply history: vsup_drv's PWL (the first
+# plateau's end, the ramp's end as the deck spells it, the stop) and t_ramp
+# (the ramp rate in V/s, the shortest ramp). The windows and samples of both
+# requests are read back against them.
+GUARANTEED_OFF_BELOW_WINDOW = "request-guaranteed-off-below-window.json"
+GUARANTEED_OFF_RELEASED_CONTROL = "request-guaranteed-off-released-control.json"
+_PWL_RE = re.compile(
+    r"pwl\(0 \{v_start\} (\S+) \{v_start\} (\S+) \{v_hold\} (\S+) \{v_hold\}\)"
+)
+_RAMP_RE = re.compile(r"\.param t_ramp=\{max\(abs\(v_hold-v_start\)/(\S+), (\S+)\)\}")
+_AT_RE = re.compile(r"AT=(\S+)")
+
+
+def _at_suffix(literal: str) -> float:
+    """One of the guaranteed-off deck's SPICE literals at its suffix's scale:
+    a time in seconds (``19u``, ``10n``) or a rate in V/s (``300k``)."""
+    return float(literal[:-1]) * {"n": 1e-9, "u": 1e-6, "k": 1e3}[literal[-1]]
 
 
 class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
