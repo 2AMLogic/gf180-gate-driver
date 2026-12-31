@@ -178,10 +178,10 @@ def drc_argv(
     gds_rel: Path,
     *,
     deck: str,
-    engine: str = CURATED,
-    pdk: str | None = None,
-    deck_vars: Sequence[str] = (),
-    repeat: int | None = None,
+    engine: str,
+    pdk: str | None,
+    deck_vars: Sequence[str],
+    repeat: int | None,
 ) -> list[str]:
     """The ``klt drc`` command for one run, without ``--format``.
 
