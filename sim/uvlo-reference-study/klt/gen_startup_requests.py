@@ -858,13 +858,12 @@ def _substituted(text, replaced, source):
     return text
 
 
-def render_deck(name, source_text):
-    """The variant body ``name``, a key of ``VARIANT_DECKS``, from
+def render_deck(deck, source_text):
+    """The variant body of ``deck``, a ``VariantDeck``, from
     ``source_text``, the text of its source deck: that deck's shared text
     under its own header, each documented card replaced where it occurred --
     exactly once in the source, or the source no longer carries the card the
     comparison is defined against and generation stops."""
-    deck = VARIANT_DECKS[name]
     return deck.header + _substituted(
         _shared_deck(source_text, deck.source.name),
         deck.replaced,
@@ -877,7 +876,7 @@ def variant_decks(sources):
     source deck by path -- all rendered before any is written, so a source
     deck short of a documented card writes nothing."""
     return {
-        name: render_deck(name, sources[deck.source])
+        name: render_deck(deck, sources[deck.source])
         for name, deck in VARIANT_DECKS.items()
     }
 
@@ -1231,7 +1230,8 @@ def mismatch_probes(trip_deck=None):
     # inlined: the same text the generator writes to PDK_R_TRIP_DECK, so the
     # standalone trip_budget.py replay needs only the source deck.
     if trip_deck is None:
-        trip_deck = render_deck(PDK_R_TRIP_DECK, BANDGAP_TRIP_DECK.read_text())
+        variant = VARIANT_DECKS[PDK_R_TRIP_DECK]
+        trip_deck = render_deck(variant, variant.source.read_text())
     circuit = "\n".join(
         line for line in trip_deck.splitlines() if not line.startswith("*")
     )
