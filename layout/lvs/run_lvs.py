@@ -78,29 +78,6 @@ class LvsRecord(NamedTuple):
     payload: dict
 
 
-def build_request(*, gds_path: Path, reports_dir: Path, reference: Path, deck: str, top: str) -> dict:
-    """Build the ``klt lvs`` request document.
-
-    `klt lvs` resolves every relative path inside a request document against
-    the **request file's own directory**, not the process cwd -- the request
-    lives under ``layout/lvs/reports/<block>/``, so repo-root-relative paths
-    would resolve to nonexistent files. Emit paths relative to the request
-    directory instead -- machine-independent (unlike absolute paths), so the
-    committed request document stays reproducible on any checkout.
-    """
-    return {
-        "layout": {
-            "file": os.path.relpath(gds_path, reports_dir),
-            "deck": deck,
-            "top": top,
-        },
-        "reference": {
-            "netlist": os.path.relpath(reference.resolve(), reports_dir),
-            "top": top,
-        },
-    }
-
-
 def build_parser() -> argparse.ArgumentParser:
     return extract_cli.build_parser(__doc__, reference=REFERENCE)
 
@@ -128,7 +105,10 @@ def run_lvs_comparison(
 
     ``stage`` and ``record_id`` are the caller's run (``signoff_store``):
     ``<record-id>.lvs-request.json`` is written into ``stage`` and every path
-    inside it is relative to that file (:func:`build_request`).
+    inside it is relative to that file, because ``klt lvs`` resolves a
+    request's relative paths against the request file's own directory, not the
+    process cwd -- repo-root-relative paths would resolve to nonexistent files,
+    and absolute ones would tie the stored request to one checkout.
     ``gds_path``, ``reference``, ``deck`` and ``top`` name the comparison;
     ``bench`` and ``reports_dir`` are the record's identity in the store.
     ``store_envelope`` selects :func:`signoff_store.store_report`'s placement
@@ -141,14 +121,18 @@ def run_lvs_comparison(
     be stored exits ``EXIT_NOT_STORED`` before the return, so nothing is
     summarized or graded that was not stored (fail closed).
     """
-    request = build_request(
-        gds_path=gds_path,
-        reports_dir=stage,
-        reference=reference,
-        deck=deck,
-        top=top,
-    )
     request_path = stage / f"{record_id}.lvs-request.json"
+    request = {
+        "layout": {
+            "file": os.path.relpath(gds_path, request_path.parent),
+            "deck": deck,
+            "top": top,
+        },
+        "reference": {
+            "netlist": os.path.relpath(reference.resolve(), request_path.parent),
+            "top": top,
+        },
+    }
     request_path.write_text(json.dumps(request, indent=2) + "\n")
     request_arg = str(request_path.relative_to(REPO_ROOT))
 
