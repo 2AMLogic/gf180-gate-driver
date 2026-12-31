@@ -55,6 +55,7 @@ from harness.schematic_deck import (  # noqa: E402
     in_pulse,
     include_indices,
     relative_include,
+    replace_card,
     source_includes,
 )
 
@@ -105,14 +106,6 @@ DEFAULT_EXTRACTED = HERE.parents[2] / ".work" / "rail-history" / "extracted" / "
 AT = re.compile(r"AT=(\d+)n\b")
 
 
-def swap(lines, old, new):
-    """Replace the one line ``old`` in ``lines``; refuse a deck without exactly one."""
-    found = lines.count(old)
-    if found != 1:
-        raise ValueError(f"Cannot identify the card {old!r} in the deck: found {found}")
-    lines[lines.index(old)] = new
-
-
 def in_start_ns(hold_end_ns):
     """Return the shifted pulse start, allowing for the saved pre-IN sample."""
     # ngspice saves its first point up to one step after TSTART, and a probe
@@ -129,9 +122,9 @@ def in_start_ns(hold_end_ns):
 def rail_body(deck, expression, start, ramp_ns, hold_end_ns):
     """Apply the three stimulus changes to a copy of the relocated deck lines."""
     lines = deck.copy()
-    swap(lines, in_pulse(), in_pulse(delay_ns=in_start_ns(hold_end_ns)))
-    swap(lines, VOUT_N, "bvout_n vout_n 0 V='v(OUT)/v(VDD_SET)'")
-    swap(
+    replace_card(lines, in_pulse(), in_pulse(delay_ns=in_start_ns(hold_end_ns)))
+    replace_card(lines, VOUT_N, "bvout_n vout_n 0 V='v(OUT)/v(VDD_SET)'")
+    replace_card(
         lines,
         SUPPLY,
         "\n".join(

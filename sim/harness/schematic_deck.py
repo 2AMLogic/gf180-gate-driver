@@ -68,6 +68,19 @@ def in_pulse(*, delay_ns=IN_DELAY_NS, high_ns=IN_HIGH_NS, period_ns=IN_PERIOD_NS
     return f"vpls pls 0 pulse(0 1 {delay_ns}n {IN_EDGE_NS}n {IN_EDGE_NS}n {high_ns}n {period_ns}n)"
 
 
+def replace_card(lines, card, replacement, *, name=None):
+    """Replace the single line matching the stimulus card exactly."""
+    found = lines.count(card)
+    if found != 1:
+        if name is not None:
+            raise ValueError(
+                f"Cannot identify the {name} in body.spice: expected the card "
+                f"{card!r} exactly once, found {found}"
+            )
+        raise ValueError(f"Cannot identify the card {card!r} in the deck: found {found}")
+    lines[lines.index(card)] = replacement
+
+
 def cards(deck):
     """The active cards of a deck, in order: its lines that are neither
     blank nor comments."""
