@@ -409,7 +409,7 @@ def load_records(root: Path, experiment: Experiment) -> dict:
         fields, duplicates = parse_fields(text)
         record = LoadedRecord(text=text, fields=fields, duplicates=duplicates)
         supersedes = fields.get("Supersedes")
-        if supersedes is not None and supersedes.value:
+        if supersedes is not None and supersedes.parts:
             record.predecessor, record.supersedes_problems = _check_supersedes(
                 path, experiment, record_id, supersedes.value
             )
@@ -553,17 +553,18 @@ def check_record(
             problems.append(
                 Problem(path, f"missing required field **{name}** (see sim/README.md)")
             )
-        elif not found.value:
+        elif not found.parts:
             problems.append(
                 Problem(path, f"required field **{name}** is empty (line {found.line})")
             )
 
     declared = fields.get("Record ID")
-    if declared is not None and declared.value and declared.value != record_id:
+    declared_id = declared.value if declared is not None else ""
+    if declared_id and declared_id != record_id:
         problems.append(
             Problem(
                 path,
-                f"**Record ID** is {declared.value!r} but the filename says {record_id!r}",
+                f"**Record ID** is {declared_id!r} but the filename says {record_id!r}",
             )
         )
 
