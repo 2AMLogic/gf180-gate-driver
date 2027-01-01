@@ -51,12 +51,6 @@ DEMO = {
     "request-closure-demo-tt27c-dut.json": ("tt", 27.0, STAIRCASE),
     "request-closure-demo-tt27c-control.json": ("tt", 27.0, CONTROL),
 }
-GRADED = (
-    "ipd_min_up_a",
-    "ipd_min_down_a",
-    "out_max_up_v",
-    "out_max_down_v",
-)
 _PWL = re.compile(r"pwl\((.*)\)")
 _AT = re.compile(r"AT=(\S+)")
 _TIME_EXPONENT = {"n": -9, "u": -6, "m": -3}
@@ -122,27 +116,27 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         self.assertEqual(self.gen.WINDOW_EDGE_V, self.limits.FALLING_RANGE[0])
 
     def test_both_staircases_grade_the_clamp_current_and_out_over_whole_windows(self) -> None:
+        windows = (
+            ("up", "FROM=500u TO=21.3m"),
+            ("down", "FROM=21.3m TO=41.6m"),
+        )
         for name in (STAIRCASE, CONTROL):
             rows = self._rows(name)
+            for direction, window in windows:
+                for key, probe, limits in (
+                    (f"ipd_min_{direction}_a", "MIN @m.x3.xmpd.m0[id]", {"min": self.gen.IPD_MIN_A}),
+                    (f"out_max_{direction}_v", "MAX v(OUT)", {"max": self.levels.OUT_LOW_V}),
+                ):
+                    with self.subTest(request=name, row=key):
+                        row = rows[key]
+                        self.assertEqual(row["spice"], f".meas tran {key} {probe} {window}")
+                        self.assertEqual(row["limits"], limits)
+                        self.assertEqual(row.get("spec_row"), "uvlo")
+
             deck = self.decks[self.requests[name]["netlist"]]
             # The last (time, volts) pair of the deck's PWL ends the transient.
             stop = _seconds(_PWL.search(deck).group(1).split()[-2])
             with self.subTest(request=name):
-                for row in GRADED:
-                    self.assertEqual(rows[row].get("spec_row"), "uvlo", row)
-                for row in ("ipd_min_up_a", "ipd_min_down_a"):
-                    self.assertEqual(rows[row]["limits"], {"min": self.gen.IPD_MIN_A}, row)
-                    self.assertIn("MIN @m.x3.xmpd.m0[id]", rows[row]["spice"])
-                for row in ("out_max_up_v", "out_max_down_v"):
-                    self.assertEqual(rows[row]["limits"], {"max": self.levels.OUT_LOW_V}, row)
-                self.assertEqual(
-                    rows["ipd_min_up_a"]["spice"],
-                    f".meas tran ipd_min_up_a MIN @m.x3.xmpd.m0[id] FROM=500u TO=21.3m",
-                )
-                self.assertEqual(
-                    rows["ipd_min_down_a"]["spice"],
-                    f".meas tran ipd_min_down_a MIN @m.x3.xmpd.m0[id] FROM=21.3m TO=41.6m",
-                )
                 args = self.requests[name]["analysis"]
                 self.assertEqual(args["kind"], "tran")
                 step, stop_literal = args["args"].split()
