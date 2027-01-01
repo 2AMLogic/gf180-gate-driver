@@ -7,7 +7,11 @@ import math
 import sys
 
 from gen_startup_requests import HERE, mismatch_probes, probe_axis
-from harness.klt_report import monte_carlo_summaries, read_report
+from harness.klt_report import (
+    measurements_by_name,
+    monte_carlo_summaries,
+    read_report,
+)
 from harness.klt_uvlo import FALLING_TRIP_NAME, RISING_TRIP_NAME
 
 ENVELOPES = HERE.parent / "envelopes"
@@ -32,8 +36,16 @@ def read(path):
 
 
 def values(corner):
-    rows = {m["name"]: m["value"] for m in corner["measurements"]}
-    trips = tuple(rows[name] for name in TRIPS)
+    """Both trips read at ``corner``, in TRIPS order.
+
+    A signed slope is the difference of one reading per trip at each of two
+    steps, so a corner that states a trip twice stops the replay. Keeping
+    either reading can make the two steps equal and the slope zero.
+    """
+    rows = measurements_by_name(
+        corner["measurements"], TRIPS, f"repeated reading at {corner['corner_id']}"
+    )
+    trips = tuple(rows[name]["value"] for name in TRIPS)
     if not all(v is not None and math.isfinite(v) for v in trips):
         raise ValueError(f"{corner['corner_id']}: missing trip")
     return trips
@@ -58,11 +70,14 @@ def reduction(pair, floor, limits):
 
 
 def trip_windows(nominal):
-    """(low, high) window each trip was graded against, in TRIPS order."""
-    limits = {m["name"]: m.get("limits") for m in nominal["measurements"]}
+    """(low, high) window each trip was graded against, in TRIPS order.
+
+    Each trip has one recorded window: a second stops the replay.
+    """
+    rows = measurements_by_name(nominal["measurements"], TRIPS, "repeated trip window")
     windows = []
     for name in TRIPS:
-        limit = limits.get(name) or {}
+        limit = rows.get(name, {}).get("limits") or {}
         pair = tuple(limit.get(k) for k in ("min", "max"))
         if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in pair):
             raise ValueError(f"{name}: expected finite min/max limits")

@@ -42,6 +42,27 @@ committed probe envelope the way ``klt sim`` names a two-parameter corner
 (``.../params:mirror_delta=0.001,probe=1``) and require the replay to stop;
 the checks that a missing, repeated or extra reading stops it, and that row
 order does not matter, hold the rewritten lookup to what the grouping did.
+
+Each trip is stated once where it is read (issue #2436)
+-------------------------------------------------------
+
+A unique corner ID still left each reading's own ``measurements`` list, and
+the nominal report's, keyed by name into a dictionary, which keeps the last
+of two entries under one name. The falling reading of ``probe=-1`` at
+``tt/novdd/27C``, stated again after ``probe=1``'s own, made the two signed
+steps equal: MP1's falling slope and sigma read zero, and the corner's
+falling budget fell from 0.500 V to 0.363 V, -28.15% against Monte Carlo
+where the committed tables read -0.89%. Stated ahead of it, the same entry
+changed nothing. All three commands succeeded either way.
+
+The two trips at a corner, probe or nominal, and each trip's window are now
+taken through ``measurements_by_name`` in ``sim/harness/klt_report.py``,
+which refuses a second entry under a name it is asked for. The checks state
+a trip twice in private copies of the committed reports, with another value
+and as an equal copy, ahead of the committed entries and after them, and
+require the replay to name the trip and, for a reading, its corner. An entry
+the replay never reads, ``hysteresis_v``, may repeat, and the order of
+unique entries does not move the tables.
 """
 
 from __future__ import annotations
@@ -55,6 +76,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from itertools import product
 from operator import setitem
 from unittest import mock
 
@@ -71,10 +93,18 @@ COMMITTED = {
     "pairs": ENVELOPES / "20261221-2048ac5-uvlo-trip-pair-budget.csv",
 }
 TABLES = ("corners", "devices", "pairs")
+FALLING = "falling_trip_v"
 RISING = "rising_trip_v"
+#: What the replay reads, and a measurement beside them that it never does.
+TRIP_NAMES = (FALLING, RISING)
+UNREAD = "hysteresis_v"
 #: The reading the replay looks up first, and the one single readings edit.
 FIRST = "tt/novdd/-40C/params:probe=-33"
 CASE = "tt/novdd/27C/params:probe=1"
+#: ``CASE``'s signed step the other way, its nominal point, and another one.
+OPPOSITE = "tt/novdd/27C/params:probe=-1"
+POINT = "tt/novdd/27C"
+OTHER_POINT = "tt/novdd/-40C"
 #: ``CASE`` as ``klt sim`` names it with ``mirror_delta`` swept beside it.
 TWO_PARAMETER = "tt/novdd/27C/params:mirror_delta=0.001,probe=1"
 
@@ -108,6 +138,7 @@ def _tables(module):
 
 
 def _trip(report, name):
+    """The first entry ``report``, or one of its corners, states under ``name``."""
     return next(m for m in report["measurements"] if m["name"] == name)
 
 
@@ -144,6 +175,41 @@ def _edited_probe(edit):
 
 def _case(report, corner_id=CASE):
     return next(c for c in report["corners"] if c["corner_id"] == corner_id)
+
+
+def _state_twice(rows, second, *, first):
+    """``second`` added to ``rows``: ahead of its entries when ``first``, else after."""
+    rows.insert(0 if first else len(rows), second)
+
+
+def _restated_reading(corner_id, source_id, name, *, first):
+    """An edit stating ``source_id``'s ``name`` reading again at ``corner_id``."""
+
+    def edit(report):
+        second = dict(_trip(_case(report, source_id), name))
+        _state_twice(_case(report, corner_id)["measurements"], second, first=first)
+
+    return edit
+
+
+def _restated_window(name, *, moved, first):
+    """An edit stating ``name``'s window again, 10 mV up its floor when ``moved``."""
+
+    def edit(report):
+        second = dict(_trip(report, name))
+        if moved:
+            limits = second["limits"]
+            second["limits"] = {**limits, "min": limits["min"] + 0.01}
+        _state_twice(report["measurements"], second, first=first)
+
+    return edit
+
+
+def _repeat_unread(holder):
+    """``hysteresis_v`` stated three times in ``holder``, around its other entries."""
+    entry = _trip(holder, UNREAD)
+    holder["measurements"].insert(0, dict(entry))
+    holder["measurements"].append(dict(entry))
 
 
 def _with_mirror_offset(case, delta=0.001):
@@ -273,6 +339,167 @@ class EveryReadingIsTakenOnce(unittest.TestCase):
         with _edited_probe(lambda r: r["corners"].reverse()) as path:
             reordered = module.budget(path)
         self.assertEqual(reordered, module.budget(PROBE))
+
+
+class EachTripIsStatedOnce(unittest.TestCase):
+    """A trip stated twice where the replay reads it stops the replay.
+
+    The second entry carries another value and then is an equal copy, and
+    goes ahead of the committed entries and then after them. Nothing chooses
+    between the two: each of the four is refused, by the trip's name.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.module = _load_tabulator()
+
+    def test_a_second_reading_at_a_probe_stops_the_replay(self) -> None:
+        """The issue's edit: ``probe=-1``'s reading stated again at ``probe=1``.
+
+        After the committed reading it was the one kept, so both signed
+        steps read alike and the slope was zero. Ahead of it, and as an
+        equal copy on either side, it went unread.
+        """
+        committed = json.loads(PROBE.read_text())
+        for name, source, first in product(
+            TRIP_NAMES, (OPPOSITE, CASE), (True, False)
+        ):
+            if source != CASE:
+                self.assertNotEqual(
+                    _trip(_case(committed, source), name)["value"],
+                    _trip(_case(committed), name)["value"],
+                )
+            with (
+                self.subTest(trip=name, second_from=source, first=first),
+                _edited_probe(
+                    _restated_reading(CASE, source, name, first=first)
+                ) as path,
+                self.assertRaisesRegex(
+                    ValueError,
+                    f"^{re.escape(f'{name}: repeated reading at {CASE}')}$",
+                ),
+            ):
+                self.module.budget(path)
+
+    def test_a_second_nominal_reading_stops_the_replay(self) -> None:
+        """A nominal point stating a trip twice is refused the same way.
+
+        The second reading is the ``-40C`` point's, 1 mV or more from the
+        ``27C`` one, and then an equal copy. Before the fix only the
+        different reading placed last stopped the replay, and as a zero
+        probe that differed from nominal.
+        """
+        nominal = f"{self.module.REFERENCE}trip.json"
+        committed = json.loads((ENVELOPES / nominal).read_text())
+        for name, source, first in product(
+            TRIP_NAMES, (OTHER_POINT, POINT), (True, False)
+        ):
+            if source != POINT:
+                self.assertGreater(
+                    abs(
+                        _trip(_case(committed, source), name)["value"]
+                        - _trip(_case(committed, POINT), name)["value"]
+                    ),
+                    1e-3,
+                )
+            with (
+                self.subTest(trip=name, second_from=source, first=first),
+                _edited_reference(
+                    self.module, _restated_reading(POINT, source, name, first=first)
+                ),
+                self.assertRaisesRegex(
+                    ValueError,
+                    f"^{re.escape(f'{name}: repeated reading at {POINT}')}$",
+                ),
+            ):
+                self.module.budget(PROBE)
+
+    def test_a_second_window_stops_the_replay_before_the_campaign(self) -> None:
+        """A trip with two recorded windows has no placement allowance.
+
+        The second window's floor is 10 mV higher, and then it is an equal
+        copy. The sandbox holds no campaign, so the refusal comes, like an
+        incomplete window's, before the replay opens one.
+        """
+        for name, moved, first in product(TRIP_NAMES, (True, False), (True, False)):
+            with (
+                self.subTest(trip=name, moved=moved, first=first),
+                _edited_reference(
+                    self.module,
+                    _restated_window(name, moved=moved, first=first),
+                    include_campaign=False,
+                ),
+                self.assertRaisesRegex(
+                    ValueError, f"^{re.escape(f'{name}: repeated trip window')}$"
+                ),
+            ):
+                self.module.budget(PROBE)
+
+    def test_the_commands_print_no_table_for_a_repeated_reading(self) -> None:
+        """Each README command stops before its header, naming trip and corner.
+
+        The issue's edit with the second reading last, where it was the one
+        kept. Before the fix all three commands exited zero and printed
+        their table, MP1's falling sigma at ``tt/27C`` reading zero.
+        """
+        edit = _restated_reading(CASE, OPPOSITE, FALLING, first=False)
+        with _edited_probe(edit) as path:
+            for table in TABLES:
+                with self.subTest(table=table):
+                    proc = subprocess.run(
+                        [sys.executable, "trip_budget.py", str(path), "--table", table],
+                        cwd=STUDY_KLT,
+                        capture_output=True,
+                        check=False,
+                    )
+                    self.assertNotEqual(proc.returncode, 0)
+                    self.assertEqual(proc.stdout, b"")
+                    self.assertIn(
+                        f"{FALLING}: repeated reading at {CASE}", proc.stderr.decode()
+                    )
+
+    def test_a_repeat_the_replay_does_not_read_changes_nothing(self) -> None:
+        """Only a trip has to be stated once.
+
+        ``hysteresis_v`` is the difference of the two trips and the replay
+        reads it nowhere, so it may stand three times at a probe, at a
+        nominal point and beside the windows.
+        """
+
+        def edit_reference(report):
+            _repeat_unread(report)
+            _repeat_unread(_case(report, POINT))
+
+        committed = self.module.budget(PROBE)
+        with (
+            _edited_probe(lambda r: _repeat_unread(_case(r))) as path,
+            _edited_reference(self.module, edit_reference),
+        ):
+            repeated = self.module.budget(path)
+        self.assertEqual(repeated, committed)
+
+    def test_the_order_of_unique_entries_does_not_move_the_tables(self) -> None:
+        """Each entry is found by name, so reversed lists tabulate the same.
+
+        Every probe's and every nominal point's measurements are reversed,
+        and the nominal report's own, which puts each trip's window last.
+        """
+
+        def reverse_readings(report):
+            for case in report["corners"]:
+                case["measurements"].reverse()
+
+        def reverse_reference(report):
+            report["measurements"].reverse()
+            reverse_readings(report)
+
+        committed = self.module.budget(PROBE)
+        with (
+            _edited_probe(reverse_readings) as path,
+            _edited_reference(self.module, reverse_reference),
+        ):
+            reordered = self.module.budget(path)
+        self.assertEqual(reordered, committed)
 
 
 class TablesIgnoreTheLiveHarnessLimits(unittest.TestCase):

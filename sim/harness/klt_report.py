@@ -18,6 +18,14 @@ take them through :func:`monte_carlo_summaries`. It is one lookup, so a report
 that gives a trip two summaries at one corner is refused by both scripts
 instead of read differently by each (issue #2422).
 
+A report names its measurements in lists: the report's own, and each
+corner's. Whatever reads one by name takes it through
+:func:`measurements_by_name`, which refuses a name it was asked for that the
+list holds twice. The summaries above are selected with it, and so are the
+two trips ``trip_budget.py`` reads at each corner and the window it takes for
+each (issue #2436): a dictionary built from such a list keeps the last entry
+of a repeated name and says nothing.
+
 Stdlib-only and import-cheap on the same terms as ``klt_request.py``: the
 scripts that call this run on the PDK-free CI runner.
 """
@@ -48,6 +56,35 @@ def read_report(path: str | os.PathLike[str]) -> Any:
     return json.loads(data)
 
 
+def measurements_by_name(
+    measurements: Iterable[Any], names: Iterable[str], repeat: str
+) -> dict[str, Any]:
+    """The entries of ``measurements`` called one of ``names``, by name.
+
+    ``{name: entry}`` over a ``measurements`` list of a parsed report, the
+    report's own or one corner's, in the order the list holds them. An entry
+    is selected by its ``name`` and returned as the list holds it. An entry
+    under any other name is not read, however often it appears, and a
+    selected name the list lacks is simply absent, so the caller's own lookup
+    stops on it.
+
+    A selected name is stated once. A second entry under one of ``names``
+    raises ``ValueError(f"{name}: {repeat}")``: ``repeat`` is the caller's
+    words for what was stated twice, and where. Nothing chooses between the
+    two, even where they agree.
+    """
+    names = frozenset(names)
+    selected: dict[str, Any] = {}
+    for measurement in measurements:
+        name = measurement["name"]
+        if name not in names:
+            continue
+        if name in selected:
+            raise ValueError(f"{name}: {repeat}")
+        selected[name] = measurement
+    return selected
+
+
 def monte_carlo_summaries(
     report: Any, names: Iterable[str], corner_ids: Iterable[str]
 ) -> dict[str, dict[str, Any]]:
@@ -63,18 +100,16 @@ def monte_carlo_summaries(
     A selected summary is stated once. A second measurement block under one
     of ``names``, or a second row at one of ``corner_ids`` within a block,
     raises ``ValueError`` naming the measurement and, for a row, the corner.
-    Nothing chooses between the two, even where their values agree.
+    Nothing chooses between the two, even where their values agree. The
+    blocks are selected by :func:`measurements_by_name` before any row is
+    read, so a report with both faults is refused for the repeated block.
     """
-    names, corner_ids = frozenset(names), frozenset(corner_ids)
-    seen = set()
+    corner_ids = frozenset(corner_ids)
+    blocks = measurements_by_name(
+        report["measurements"], names, "repeated Monte Carlo measurement"
+    )
     selected: dict[str, dict[str, Any]] = {}
-    for measurement in report["measurements"]:
-        name = measurement["name"]
-        if name not in names:
-            continue
-        if name in seen:
-            raise ValueError(f"{name}: repeated Monte Carlo measurement")
-        seen.add(name)
+    for name, measurement in blocks.items():
         for row in measurement["monte_carlo"]["by_corner"]:
             corner_id = row["corner_id"]
             if corner_id not in corner_ids:
