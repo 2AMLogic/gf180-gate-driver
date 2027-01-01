@@ -124,7 +124,11 @@ STUDY_CAMPAIGN_CANDIDATES = (
 )
 # The reference study's trip requests, by file name beside its startup
 # grid: each is built by ``harness/klt_uvlo.py``'s ``trip()``, and typed
-# here rather than read off the generator. The marker check in
+# here rather than read off the generator. The seeded mismatch campaigns
+# are among them (issue #2377): a campaign is its candidate's trip request
+# under the campaign's own fields, so it is held to the shared transient
+# arguments, row names and grading limits as that request is, not to a
+# copy of them that agrees today. The marker check in
 # ``UvloGeneratorsShareTheTripRequest`` holds the list in both directions --
 # a request named here must be built by ``trip()``, and one left out must
 # not -- so the transient-argument, row-name and grading-limit checks read
@@ -138,11 +142,12 @@ STUDY_TRIP_REQUESTS = (
     "request-bandgap-pdk-r-1k-trip.json",
     "request-bandgap-pdk-r-1k-trip-slow.json",
     "request-bandgap-pdk-r-bigmirror-headroom.json",
-    # Each campaign candidate's trip request and determinism control.
+    # Each campaign candidate's trip request, determinism control and
+    # campaign.
     *(
         name
         for candidate in STUDY_CAMPAIGN_CANDIDATES
-        for name in (candidate.trip, candidate.control)
+        for name in (candidate.trip, candidate.control, candidate.campaign)
     ),
 )
 # The three over a 200 us ramp edge: each restates the shared trip step at
@@ -306,10 +311,11 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
     two sources have already diverged. That class stays as the byte-side
     half; this one holds every use site to the shared module from what it
     grades: the trip limits both generators' requests carry
-    (``harness/klt_uvlo.py``'s, the shared trip builder both bind), the
-    response maximum the sign-off request and the study's candidate
-    response requests carry (the shared response builder's) and the
-    reference study's release floor.
+    (``harness/klt_uvlo.py``'s, the shared trip builder both bind) and the
+    study's seeded mismatch campaigns take from their candidates' trip
+    requests (issue #2377), the response maximum the sign-off request and
+    the study's candidate response requests carry (the shared response
+    builder's) and the reference study's release floor.
 
     The one behavioural test edits the shared limits and reads the requests
     back -- the committed limits read off the same use sites first, so the
@@ -733,10 +739,6 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     TRIP_REQUESTS = frozenset(
         {"uvlo-trip-verification/klt/request-trip.json"}
         | {f"uvlo-reference-study/klt/{name}" for name in STUDY_TRIP_REQUESTS}
-        | {
-            f"uvlo-reference-study/klt/{candidate.campaign}"
-            for candidate in STUDY_CAMPAIGN_CANDIDATES
-        }
     )
     STUDY_RESPONSES = (
         (
@@ -1402,7 +1404,10 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     respective decks' 400 us stop. The behavioural tests edit the shared step
     sizes (10 ns to 12 ns and 0.05 ns to 0.08 ns) and check that the change
     reaches every committed UVLO request built on a shared command: each
-    moves in that one field and nowhere else. The startup grids and
+    moves in that one field and nowhere else. The study's seeded mismatch
+    campaigns are read beside its requests (issue #2377): each takes its
+    candidate's trip request's ``analysis``, so an edit that reached that
+    request and not its campaign would fail here. The startup grids and
     drive-rail requests keep their bytes. A comment quoting the default
     command changes no request, and a render site hardcoded to today's value
     fails one of the behavioural tests, which do not care how a module
@@ -1461,8 +1466,10 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     # The two UVLO generators, relative to sim/, and the request files that
     # run a shared command -- the command each carries, keyed by its tag:
     # the study's slow-ramp trip grid runs the trip step at its own deck's
-    # stop (issue #1201). Every other committed request of theirs is its own
-    # experiment: the study's startup analyses and the op drive-rail rows.
+    # stop (issue #1201), and its seeded mismatch campaigns run their
+    # candidates' trip command (issue #2377). Every other committed request
+    # of theirs is its own experiment: the study's startup analyses and the
+    # op drive-rail rows.
     SHARED = {
         "uvlo-trip-verification/klt": (
             "gen_requests.py",
@@ -1504,7 +1511,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         committed step and stop, and the two slow-ramp trip grids the same
         step at their own deck's ``400u`` stop -- no other committed UVLO
         request does, and the response command's stop is the shared stop in
-        nanoseconds."""
+        nanoseconds. The campaign specs committed beside a generator's
+        requests are listed with them; the sign-off generator has none."""
         shared = self._tran_args()
         self.assertEqual(
             shared,
@@ -1519,7 +1527,13 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         )
         sharing = 0
         for directory, (_, files) in self.SHARED.items():
-            committed = [pathlib.Path(rel).name for rel in _tracked_requests()[directory]]
+            committed = [
+                pathlib.Path(rel).name
+                for rel in (
+                    *_tracked_requests()[directory],
+                    *_tracked_campaigns().get(directory, []),
+                )
+            ]
             self.assertEqual(
                 set(files) - set(committed),
                 set(),
@@ -1604,12 +1618,12 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         The two overrides are appended to the mirrored module, so the sandbox copy is edited without regard to how the module
         spells, annotates or quotes either assignment. The run and its
         comparison are ``_regenerate_under_edit``'s: the launcher's one run
-        is the edited one, it must write exactly the requests tracked beside
-        it, and every request that runs no shared command keeps its committed
-        bytes -- an edit that reaches one fails there, naming it. Each
-        request that does is its committed document but for ``analysis``,
-        which says ``EDITED``; that check, and the count this returns, stay
-        here.
+        is the edited one, it must write exactly the requests and campaign
+        specs tracked beside it, and every one that runs no shared command
+        keeps its committed bytes -- an edit that reaches one fails there,
+        naming it. Each that does is its committed document but for
+        ``analysis``, which says ``EDITED``; that check, and the count this
+        returns, stay here.
         """
         generator = f"{directory}/{script}"
 
@@ -1622,7 +1636,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
         files = self.SHARED[directory][1]
         documents = _regenerate_under_edit(
-            self, generator, append_steps, tuple(files)
+            self, generator, append_steps, tuple(files), campaigns=True
         )
         for name, (committed, regenerated) in documents.items():
             with self.subTest(request=f"{directory}/{name}"):
@@ -1702,6 +1716,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 f"{directory}/{script}",
                 append_edits,
                 default_trips + responses,
+                campaigns=True,
             )
             for name, (before, after) in documents.items():
                 with self.subTest(request=f"{directory}/{name}"):
@@ -1838,8 +1853,8 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
 
     TRIP_GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
     STARTUP_GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    # The sign-off trip and the study's trip grids, controls and diagnostics
-    # all use the shared trip builder.
+    # The sign-off trip and the study's trip grids, controls, diagnostics
+    # and mismatch campaigns all use the shared trip builder.
     SIGNOFF_TRIP = "uvlo-trip-verification/klt/request-trip.json"
     STUDY_TRIPS = tuple(
         f"uvlo-reference-study/klt/{name}" for name in STUDY_TRIP_REQUESTS
@@ -1964,14 +1979,11 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
 
         trips = tuple(pathlib.Path(rel).name for rel in self.STUDY_TRIPS)
         responses = tuple(pathlib.Path(rel).name for rel in self.STUDY_RESPONSES)
-        campaigns = tuple(
-            candidate.campaign for candidate in STUDY_CAMPAIGN_CANDIDATES
-        )
         documents = _regenerate_under_edit(
             self,
             self.STARTUP_GENERATOR,
             rename_all,
-            self.STARTUP_CARRYING + trips + responses + campaigns,
+            self.STARTUP_CARRYING + trips + responses,
             campaigns=True,
         )
         for name, (before, after) in documents.items():
@@ -1986,7 +1998,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
                     )
                 else:
                     self._assert_renamed_trip(before, after, name)
-        _, baseline = documents[campaigns[0]]
+        _, baseline = documents[STUDY_CAMPAIGN_CANDIDATES[0].campaign]
         for candidate in STUDY_CAMPAIGN_CANDIDATES:
             with self.subTest(campaign=candidate.campaign):
                 committed, regenerated = documents[candidate.campaign]
