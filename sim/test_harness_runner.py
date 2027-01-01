@@ -133,6 +133,37 @@ _PDK = Pdk(path=Path("/nonexistent/gf180mcuD"), variant="gf180mcuD", source="tes
 _POINT = PvtPoint(corner=CORNERS["tt"], temp_c=27.0, supplies={"vdrv": 5.0})
 
 
+def _record(*, options: tuple[str, ...] = (), **kwargs) -> dict:
+    """A one-point PVT record for ``_TB`` carrying ``options``.
+
+    Unlike ``compose_deck`` (which only interpolates ``_TB``'s paths),
+    ``report.build_record`` reads the testbench's netlist/manifest bytes for
+    their sha256 provenance, so the record is built while real files exist in
+    a temporary directory. ``kwargs`` are forwarded to ``build_record`` on top
+    of a complete set of valid arguments, so a keyword it does not accept is
+    the only thing that can make the call raise.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp) / "testbench"
+        directory.mkdir()
+        netlist = directory / "fake_tb.spice"
+        netlist.write_text("* fake netlist fragment\n")
+        (directory / "tb.json").write_text('{"netlist": "fake_tb.spice", "measure": {"vout": "v(vout)"}}\n')
+        result = PointResult(point=_POINT, status="ok", measurements={"vout": 5.0})
+        return report.build_record(
+            tb=replace(_TB, directory=directory, netlist=netlist, options=options),
+            pdk=_PDK,
+            points=[_POINT],
+            results=[result],
+            ngspice="ngspice-47 : Circuit level simulation program",
+            record_id="19700101-000000-0000000",
+            started_utc="1970-01-01T00:00:00+00:00",
+            wall_seconds=1.0,
+            git={"commit": "0" * 40, "short": "0000000", "branch": "test", "dirty": False},
+            **kwargs,
+        )
+
+
 class ComposeDeckThreadPinTests(unittest.TestCase):
     """The generated ``.control`` block must pin ngspice to one thread."""
 
@@ -223,45 +254,11 @@ class RecordEnvironmentReltolTests(unittest.TestCase):
     issue #156's "Suggested work" asks the harness to record the transient
     tolerance settings on each record, so a later reader can tell which
     convention produced a given number without cross-referencing this repo's
-    git history. Unlike ``_TB`` above (whose files never need to exist --
-    ``compose_deck`` only interpolates paths), ``report.build_record`` reads
-    the testbench's netlist/manifest bytes for their sha256 provenance, so
-    this class needs real files on disk.
+    git history.
     """
 
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        directory = Path(self._tmp.name) / "testbench"
-        directory.mkdir()
-        netlist = directory / "fake_tb.spice"
-        netlist.write_text("* fake netlist fragment\n")
-        (directory / "tb.json").write_text('{"netlist": "fake_tb.spice", "measure": {"vout": "v(vout)"}}\n')
-        self.tb = Testbench(
-            directory=directory,
-            name="fake-experiment",
-            netlist=netlist,
-            rails=(Rail("vdrv", 5.0, 0.10),),
-            analyses=("op",),
-            measure={"vout": "v(vout)"},
-        )
-
-    def _record(self, tb: Testbench) -> dict:
-        result = PointResult(point=_POINT, status="ok", measurements={"vout": 5.0})
-        return report.build_record(
-            tb=tb,
-            pdk=_PDK,
-            points=[_POINT],
-            results=[result],
-            ngspice="ngspice-47 : Circuit level simulation program",
-            record_id="19700101-000000-0000000",
-            started_utc="1970-01-01T00:00:00+00:00",
-            wall_seconds=1.0,
-            git={"commit": "0" * 40, "short": "0000000", "branch": "test", "dirty": False},
-        )
-
     def test_harness_default_reltol_is_reported(self):
-        record = self._record(self.tb)
+        record = _record()
         self.assertEqual(record["environment"]["tran_reltol"], DEFAULT_TRAN_RELTOL)
         self.assertEqual(record["environment"]["tran_reltol_source"], RELTOL_SOURCE_DEFAULT)
         text = report.render_record(record, "fake-experiment")
@@ -270,8 +267,7 @@ class RecordEnvironmentReltolTests(unittest.TestCase):
         )
 
     def test_manifest_override_reltol_is_reported(self):
-        tb = replace(self.tb, options=("reltol=1e-6",))
-        record = self._record(tb)
+        record = _record(options=("reltol=1e-6",))
         self.assertEqual(record["environment"]["tran_reltol"], "1e-6")
         self.assertEqual(record["environment"]["tran_reltol_source"], RELTOL_SOURCE_MANIFEST)
         text = report.render_record(record, "fake-experiment")
@@ -282,8 +278,7 @@ class RecordEnvironmentReltolTests(unittest.TestCase):
         # string-comparing the value against DEFAULT_TRAN_RELTOL -- a
         # manifest that explicitly pins the default's current value is an
         # override, and the record must say so.
-        tb = replace(self.tb, options=(f"reltol={DEFAULT_TRAN_RELTOL}",))
-        record = self._record(tb)
+        record = _record(options=(f"reltol={DEFAULT_TRAN_RELTOL}",))
         self.assertEqual(record["environment"]["tran_reltol"], DEFAULT_TRAN_RELTOL)
         self.assertEqual(record["environment"]["tran_reltol_source"], RELTOL_SOURCE_MANIFEST)
         text = report.render_record(record, "fake-experiment")
@@ -302,48 +297,19 @@ class StatisticalConventionIsFixedTests(unittest.TestCase):
 
     N_A = "N/A (corner-matrix claim, not a distribution claim)"
 
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        directory = Path(self._tmp.name) / "testbench"
-        directory.mkdir()
-        netlist = directory / "fake_tb.spice"
-        netlist.write_text("* fake netlist fragment\n")
-        (directory / "tb.json").write_text('{"netlist": "fake_tb.spice", "measure": {"vout": "v(vout)"}}\n')
-        self.tb = Testbench(
-            directory=directory,
-            name="fake-experiment",
-            netlist=netlist,
-            rails=(Rail("vdrv", 5.0, 0.10),),
-            analyses=("op",),
-            measure={"vout": "v(vout)"},
-        )
-
-    def _record(self) -> dict:
-        result = PointResult(point=_POINT, status="ok", measurements={"vout": 5.0})
-        return report.build_record(
-            tb=self.tb,
-            pdk=_PDK,
-            points=[_POINT],
-            results=[result],
-            ngspice="ngspice-47 : Circuit level simulation program",
-            record_id="19700101-000000-000000-0000000",
-            started_utc="1970-01-01T00:00:00+00:00",
-            wall_seconds=1.0,
-            git={"commit": "0" * 40, "short": "0000000", "branch": "test", "dirty": False},
-        )
-
     def test_record_carries_no_statistical_convention_key(self):
-        self.assertNotIn("statistical_convention", self._record())
+        self.assertNotIn("statistical_convention", _record())
 
     def test_rendered_line_is_the_constant(self):
-        text = report.render_record(self._record(), "fake-experiment")
+        text = report.render_record(_record(), "fake-experiment")
         self.assertIn(f"- **Statistical convention**: {self.N_A}", text)
         self.assertEqual(text.count("**Statistical convention**"), 1)
 
     def test_build_record_rejects_the_parameter(self):
-        with self.assertRaises(TypeError):
-            report.build_record(statistical_convention="N = 200 draws, 3 sigma")
+        # Every other argument is valid, so the TypeError can only come from
+        # this keyword, and its message must name it.
+        with self.assertRaisesRegex(TypeError, "statistical_convention"):
+            _record(statistical_convention="N = 200 draws, 3 sigma")
 
     def test_cli_rejects_the_option(self):
         with self.assertRaises(SystemExit) as raised:
