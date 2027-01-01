@@ -1010,17 +1010,13 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
             ("DEADINIT_5V0_RAIL_V", (self.FIVE_VOLT,), 5.1),
         ):
             with self.subTest(constant=constant):
-                # The definition line itself is rewritten: the case
-                # declarations render their cards on import, before anything
-                # spliced above the entry point would run.
-                def edit(tmp: pathlib.Path) -> None:
-                    _replace_once(
-                        self,
-                        tmp / self.GENERATOR,
-                        f"\n{constant} = {round(volts - 0.1, 1)!r}\n",
-                        f"\n{constant} = {volts!r}\n",
-                    )
-
+                # Rebound above the entry point: ``main()`` builds each deck
+                # with its request in ``startup_cases()``, so the one run
+                # renders both from the overridden rail, however the
+                # definition line is spelled.
+                edit = _install_above_entry_point(
+                    self.GENERATOR, f"{constant} = {volts!r}"
+                )
                 tmp = _run_in_sandbox(self, self.GENERATOR, edit)
                 documents = _compare_regenerated(
                     self, tmp, self.DIRECTORY, moved + _all_twins(moved)
@@ -1045,13 +1041,15 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
                             self.assertIn(f"nfb = {volts} V", comments)
                         if constant == "DEADINIT_5V0_RAIL_V":
                             self.assertIn(f"at {volts:g} V the settled", comments)
-                        self.assertEqual(
-                            after["options"]["initial_conditions"],
-                            [{"match": {}, "values": {"nfb": volts}}],
-                        )
-                        self.assertEqual(
-                            {**after, "options": before["options"]}, before
-                        )
+                        # The whole request, once: the initial condition is
+                        # the only option, and the only field, that moved.
+                        options = {
+                            **before["options"],
+                            "initial_conditions": [
+                                {"match": {}, "values": {"nfb": volts}}
+                            ],
+                        }
+                        self.assertEqual(after, {**before, "options": options})
 
     def test_a_shared_step_edit_moves_the_pair_alone(self) -> None:
         """The generator, run once under the pair's step at 5 ns: the case
@@ -1819,8 +1817,10 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
     START = "HOLD_SETTLED_START"
     STOP = "HOLD_TRAN_STOP"
     # The edits: the window start is the issue's own, 120 us -> 130 us; the
-    # step, 10 ns -> 5 ns, #976's. The stop is edited at its definition, by
-    # ``test_a_stop_definition_edit_moves_each_deck_with_its_request``.
+    # step, 10 ns -> 5 ns, #976's. The stop, 220 us -> 240 us, is installed
+    # the same way by
+    # ``test_a_stop_definition_edit_moves_each_deck_with_its_request``, which
+    # reads the decks back too.
     EDITS = ((STEP, "5n"), (START, "130u"))
 
     def test_the_three_holds_share_one_timing(self) -> None:
@@ -1868,19 +1868,17 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
     def test_a_stop_definition_edit_moves_each_deck_with_its_request(
         self,
     ) -> None:
-        """The generator, run once with the stop's definition edited to
-        240 us: in each hold, on every grid, the deck's active PWL card ends
-        where its request's transient does, its header says so, and no other
-        card of the deck moves. The definition is edited where it stands:
-        the decks are declared at import, ahead of any override installed
-        above the entry point."""
-        committed = f'{self.STOP} = "220u"\n'
-
-        def lengthen_stop(tmp: pathlib.Path) -> None:
-            _replace_once(
-                self, tmp / self.GENERATOR, committed, f'{self.STOP} = "240u"\n'
-            )
-
+        """The generator, run once with the stop rebound to 240 us: in each
+        hold, on every grid, the deck's active PWL card ends where its
+        request's transient does, its header says so, and no other card of
+        the deck moves. The stop is rebound above the entry point, like the
+        step and the settled start: ``startup_cases()`` builds each hold's
+        deck with its request when ``main()`` runs (#1851), so the one
+        override reaches both, however the definition's own line is
+        spelled."""
+        lengthen_stop = _install_above_entry_point(
+            self.GENERATOR, f'{self.STOP} = "240u"'
+        )
         tmp = _run_in_sandbox(self, self.GENERATOR, lengthen_stop)
         documents = _compare_regenerated(
             self, tmp, self.DIRECTORY, self.HOLDS + _all_twins(self.HOLDS)

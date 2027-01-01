@@ -42,10 +42,13 @@ isolated/shorted pair):
 The invocation is shared, not copied: every arm is graded through
 ``run_erc.run_erc_check`` -- the function that assembles the ``klt erc``
 command and names the accepted exit codes for ``layout/erc/run_erc.py``'s own
-CLI -- with the ``klt`` this script resolved, its own spec and either the
-runner's deck default or no deck at all. The ``deck-clean`` arm therefore
-cannot grade a different check than the sibling verdict, and a change to the
-command or the exit contract lands once (issue #1054).
+CLI -- with the ``klt`` this script resolved and either the runner's deck
+default or no deck at all. The spec is the runner's too: the two unperturbed
+arms grade ``run_erc.DEFAULT_SPEC`` itself and the ``phantom-supply`` arm a
+modified copy of it, so a change to the runner's default spec moves this
+control with it (issue #2367). The ``deck-clean`` arm therefore cannot grade
+a different check than the sibling verdict, and a change to the command or
+the exit contract lands once (issue #1054).
 
 The perturbed spec is written under ``layout/build/`` (git-ignored generator
 scratch, ``layout/README.md``) and is byte-reproducible from this script, so
@@ -106,7 +109,6 @@ import signoff_store  # noqa: E402
 BUILD_DIR = REPO_ROOT / "layout" / "build"
 REPORTS_ROOT = REPO_ROOT / "layout" / "erc" / "reports" / "negative-control"
 GDS = REPO_ROOT / "layout" / "gate_driver_core.gds"
-SPEC = REPO_ROOT / "layout" / "erc-supply-spec.json"
 PERTURBED_SPEC = BUILD_DIR / "erc-negative-control.spec-phantom-supply.json"
 #: The deck the deck-enabled arms grade with: the runner's own default, read
 #: from its module so the two cannot drift (issue #1054).
@@ -199,9 +201,10 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    if not GDS.exists() or not SPEC.exists():
+    spec = run_erc.DEFAULT_SPEC
+    if not GDS.exists() or not spec.exists():
         print(
-            f"error: {GDS} or {SPEC} does not exist", file=sys.stderr,
+            f"error: {GDS} or {spec} does not exist", file=sys.stderr,
         )
         return 1
 
@@ -209,16 +212,16 @@ def main() -> int:
     # declared supply the GDS does not label. Byte-reproducible scratch under
     # layout/build/ -- the LVS control's perturb-the-spec-side precedent.
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
-    spec_payload = json.loads(SPEC.read_text())
+    spec_payload = json.loads(spec.read_text())
     phantom_entry = {"name": PHANTOM_NET, "kind": "supply"}
     phantom_perturbation = {"kind": "phantom nets[] entry", "entry": phantom_entry}
     spec_payload["nets"] = spec_payload["nets"] + [phantom_entry]
     PERTURBED_SPEC.write_text(json.dumps(spec_payload, indent=2) + "\n")
 
     try:
-        a_id, no_deck = _grade_arm(klt, "no-deck", SPEC.relative_to(REPO_ROOT), None)
+        a_id, no_deck = _grade_arm(klt, "no-deck", spec.relative_to(REPO_ROOT), None)
         b_id, deck_clean = _grade_arm(
-            klt, "deck-clean", SPEC.relative_to(REPO_ROOT), DECK
+            klt, "deck-clean", spec.relative_to(REPO_ROOT), DECK
         )
         c_id, phantom = _grade_arm(
             klt,

@@ -201,7 +201,6 @@ class EntryPoints(sandbox.EntryPointSandbox):
         return {
             "REPO_ROOT": self.root,
             "BUILD_DIR": self.root / "layout" / "build",
-            "REFERENCE": self.reference,
             "PERTURBED": self.perturbed,
             "REPORTS_DIR": self.reports_dir("negative-control"),
             "GDS": self.gds,
@@ -359,6 +358,7 @@ class ControlComparisonTest(EntryPoints):
                 signoff_store, "new_record_id", lambda root, bench, reports_dir: RID))
             stack.enter_context(mock.patch.object(
                 signoff_store, "stage_dir", lambda root, bench, rid: stage))
+            self.redirect(stack, run_lvs, self.runner_paths())
             self.redirect(stack, self.control, self.control_paths())
             stack.enter_context(mock.patch.object(
                 run_lvs, "run_lvs_comparison", fake_comparison, create=True))

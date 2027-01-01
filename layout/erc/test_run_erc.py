@@ -292,7 +292,6 @@ class EntryPoints(sandbox.EntryPointSandbox):
             "BUILD_DIR": self.root / "layout" / "build",
             "REPORTS_ROOT": self.reports_dir("negative-control"),
             "GDS": self.gds,
-            "SPEC": self.spec,
             "PERTURBED_SPEC": self.perturbed,
         }
 

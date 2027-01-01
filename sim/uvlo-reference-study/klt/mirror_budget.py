@@ -126,20 +126,24 @@ def predicted(corners, area_only=False, *, length=20, pre_run=False):
 
 
 def measured(envelope):
-    """The campaign's per-corner falling and rising mean and sigma."""
+    """The campaign's falling and rising mean and sigma at the study's corners.
+
+    A summary is taken by its whole ``corner_id``. The stimulus drives the
+    rail, so the study grid has no supply axis and klt spells that field
+    ``novdd``. A summary at any other point is not a study corner's and is
+    left out, as is a study corner the report does not summarize.
+    """
     report = read_report(envelope)
+    by_id = {f"{process}/novdd/{temp}C": (process, temp) for process, temp in CORNERS}
     stats = {}
     for measurement in report["measurements"]:
         name = measurement["name"]
         if name not in (FALLING_TRIP_NAME, RISING_TRIP_NAME):
             continue
         for row in measurement["monte_carlo"]["by_corner"]:
-            point = row["corner_id"].split("/mc")[0]
-            process, _, rest = point.partition("/")
-            stats.setdefault((process, int(float(rest.split("/")[-1].rstrip("C")))), {})[name] = (
-                row["mean"],
-                row["stddev"],
-            )
+            key = by_id.get(row["corner_id"])
+            if key is not None:
+                stats.setdefault(key, {})[name] = (row["mean"], row["stddev"])
     return stats
 
 

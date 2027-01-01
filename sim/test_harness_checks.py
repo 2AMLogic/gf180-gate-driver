@@ -135,6 +135,19 @@ class NominalOnlyChecksTests(unittest.TestCase):
         self.assertEqual(failures[0]["bound"], "nominal")
         self.assertEqual(failures[0]["limit"], 0.5)
 
+    def test_reading_equal_to_its_limit_passes(self):
+        # Both per-point comparisons are strict: a reading fails only when it
+        # is strictly outside its limit, on either side.
+        checks = {"vout_v": {"min": 0.5, "max": 0.5}}
+
+        def kinds(value):
+            results = [result(5.0, {"vout_v": value})]
+            return [f["kind"] for f in report.evaluate_checks(checks, results, {}, (VDRV,))]
+
+        self.assertEqual(kinds(0.5), [])
+        self.assertEqual(kinds(0.49), ["min"])
+        self.assertEqual(kinds(0.51), ["max"])
+
     def test_measurement_absent_from_a_point_is_skipped(self):
         failures = report.evaluate_checks(self.CHECKS, [result(6.0, {})], {}, (VDRV,))
         self.assertEqual(failures, [])
@@ -227,6 +240,48 @@ class StretchOverrideTests(unittest.TestCase):
         )
         self.assertEqual([f["kind"] for f in failures], ["max_spread_pct"])
         self.assertEqual(failures[0]["at"], "grid")
+
+    def test_missing_spread_fails_each_configured_grid_bound_maximum_first(self):
+        # A configured spread check with no spread to compare cannot be shown
+        # to hold, so it fails. The order is the evaluator's own -- maximum
+        # first -- whichever way round the manifest wrote the two keys.
+        checks = {"vbias_drv": {"min_spread_pct": 3.0, "max_spread_pct": 10.0}}
+        expected = [
+            {"measurement": "vbias_drv", "kind": kind, "limit": limit, "value": None, "at": "grid"}
+            for kind, limit in (("max_spread_pct", 10.0), ("min_spread_pct", 3.0))
+        ]
+        summaries = {
+            "no summary entry": {},
+            "no samples": report.summarize([], ["vbias_drv"]),
+            # A zero mean leaves the relative spread undefined.
+            "undefined spread": report.summarize(
+                [result(5.0, {"vbias_drv": 0.0})], ["vbias_drv"]
+            ),
+        }
+        for label, summary in summaries.items():
+            with self.subTest(summary=label):
+                self.assertIsNone((summary.get("vbias_drv") or {}).get("spread_pct"))
+                self.assertEqual(
+                    report.evaluate_checks(checks, [], summary, (VDRV,)), expected
+                )
+
+    def test_null_spread_limit_is_skipped_even_with_no_spread_to_compare(self):
+        checks = {"vbias_drv": {"max_spread_pct": None, "min_spread_pct": 3.0}}
+        failures = report.evaluate_checks(checks, [], {}, (VDRV,))
+        self.assertEqual([f["kind"] for f in failures], ["min_spread_pct"])
+
+    def test_spread_equal_to_its_limit_is_accepted(self):
+        # Both grid comparisons are strict too: the spread fails only when it
+        # is strictly over its maximum or strictly under its minimum.
+        checks = {"vbias_drv": {"max_spread_pct": 10.0, "min_spread_pct": 10.0}}
+
+        def kinds(spread_pct):
+            summary = {"vbias_drv": {"n": 2, "spread_pct": spread_pct}}
+            return [f["kind"] for f in report.evaluate_checks(checks, [], summary, (VDRV,))]
+
+        self.assertEqual(kinds(10.0), [])
+        self.assertEqual(kinds(10.5), ["max_spread_pct"])
+        self.assertEqual(kinds(9.5), ["min_spread_pct"])
 
     def test_rails_argument_is_required(self):
         # Defaulting it would make every point look non-stretch, which is the
@@ -413,17 +468,32 @@ class ManifestValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             self.load(checks={"ipeak_sink_a": {"minimum": 0.5}})
         self.assertIn("unknown key", str(caught.exception))
+        self.assertTrue(
+            str(caught.exception).endswith(
+                "check 'ipeak_sink_a' has unknown key(s) 'minimum'; known keys: "
+                "min, max, max_spread_pct, min_spread_pct, stretch, description"
+            ),
+            str(caught.exception),
+        )
 
     def test_misspelled_stretch_key_is_rejected(self):
         with self.assertRaises(ValueError) as caught:
             self.load(checks={"ipeak_sink_a": {"min": 0.5, "stretch": {"minimum": 1.0}}})
         self.assertIn("unknown key", str(caught.exception))
+        self.assertTrue(
+            str(caught.exception).endswith(
+                "check 'ipeak_sink_a''s 'stretch' has unknown key(s) 'minimum'; a stretch "
+                "override may only scope the per-point bounds: min, max"
+            ),
+            str(caught.exception),
+        )
 
     def test_spread_check_may_not_be_scoped_to_the_stretch_corner(self):
-        with self.assertRaises(ValueError):
-            self.load(
-                checks={"ipeak_sink_a": {"min": 0.5, "stretch": {"max_spread_pct": 1.0}}}
-            )
+        for key in ("max_spread_pct", "min_spread_pct"):
+            with self.subTest(key=key):
+                with self.assertRaises(ValueError) as caught:
+                    self.load(checks={"ipeak_sink_a": {"min": 0.5, "stretch": {key: 1.0}}})
+                self.assertIn(f"'stretch' has unknown key(s) {key!r}", str(caught.exception))
 
     def test_empty_or_non_object_stretch_is_rejected(self):
         for bad in ({}, 1.0, "1.0", [1.0]):
@@ -488,8 +558,10 @@ class NamedRailToleranceTests(unittest.TestCase):
 class RecordRenderingTests(unittest.TestCase):
     """The record must say which bound each point was judged against."""
 
-    def record_fragment(self, value: float, vdrv_v: float) -> str:
-        checks = {"ipeak_sink_a": {"min": 0.5, "stretch": {"min": 1.0}}}
+    #: spec §3's peak-current row: the two tiers the record must tell apart.
+    CURRENT = {"ipeak_sink_a": {"min": 0.5, "stretch": {"min": 1.0}}}
+
+    def record_fragment(self, value: float, vdrv_v: float, checks: dict = CURRENT) -> str:
         results = [result(vdrv_v, {"ipeak_sink_a": value})]
         summary = report.summarize(results, ["ipeak_sink_a"])
         failures = report.evaluate_checks(checks, results, summary, (VDRV,))
@@ -511,6 +583,107 @@ class RecordRenderingTests(unittest.TestCase):
         text = self.record_fragment(0.88, 5.0)
         self.assertIn("| PASS |", text)
         self.assertNotIn("FAIL", text)
+
+    def test_limits_column_lists_every_bound_in_one_fixed_order(self):
+        # Per-point bounds, then the grid spreads, then the stretch override
+        # -- in that order however the manifest wrote the keys.
+        check = {
+            "description": "free text, not a limit",
+            "min_spread_pct": 1.0,
+            "stretch": {"max": 1.5, "min": 1.0},
+            "max_spread_pct": 50.0,
+            "max": 2.0,
+            "min": 0.5,
+        }
+        text = self.record_fragment(1.2, 6.0, {"ipeak_sink_a": check})
+        self.assertIn(
+            "| min=0.5, max=2, max_spread_pct=50, min_spread_pct=1, stretch min=1, max=1.5 |",
+            text,
+        )
+        self.assertNotIn("description", text)
+
+
+class BoundDefinitionTests(unittest.TestCase):
+    """A bound is defined once, for the validator, the evaluator and the record.
+
+    ``testbench.POINT_BOUNDS`` and ``testbench.GRID_BOUNDS`` pair each bound
+    with the comparison that fails it, and the accepted keys, the grading
+    loops and the record's limits column are all read off those two mappings
+    (issue #2374). Listed separately, an edit could leave a bound accepted at
+    load time and printed in the limits column while nothing compared against
+    it -- a record that reads as enforced and is not, which is the bug class
+    this whole file exists for. So this pins the behavior, not the wiring:
+    every key the validator accepts as a bound must fail a violating
+    observation and appear in the record.
+    """
+
+    #: The keys of a ``checks`` entry that are not bounds.
+    NOT_BOUNDS = ("stretch", "description")
+
+    @staticmethod
+    def observations(key: str) -> tuple[float, float]:
+        """(violating, satisfying) observations for a bound of 1.0.
+
+        Stated from the key's documented meaning rather than read from the
+        mappings under test: a ``min*`` bound is a floor, a ``max*`` bound a
+        ceiling.
+        """
+        return (0.5, 2.0) if key.startswith("min") else (2.0, 0.5)
+
+    def grade(self, check: dict, observed: float, vdrv_v: float) -> tuple[list[dict], str]:
+        """Failures and the record fragment with ``observed`` as both the
+        one point's reading and the grid's spread, so a bound of either
+        scope is judged against it."""
+        checks = {"m": check}
+        results = [result(vdrv_v, {"m": observed})]
+        summary = report.summarize(results, ["m"])
+        summary["m"]["spread_pct"] = observed
+        failures = report.evaluate_checks(checks, results, summary, (VDRV,))
+        record = {
+            "checks": {"spec": checks, "failures": failures},
+            "summary": summary,
+            "results": tuple(results),
+            "status": "fail" if failures else "pass",
+        }
+        return failures, "\n".join(report._result_lines(record))
+
+    def test_accepted_keys_and_their_order_are_unchanged(self):
+        # The order is user-visible: it is the "known keys" list in the load
+        # error and the order of the record's limits column.
+        self.assertEqual(
+            tb_mod.CHECK_KEYS,
+            ("min", "max", "max_spread_pct", "min_spread_pct", "stretch", "description"),
+        )
+        self.assertEqual(tb_mod.STRETCH_KEYS, ("min", "max"))
+
+    def test_every_accepted_bound_is_graded_and_shown_on_the_record(self):
+        bounds = [key for key in tb_mod.CHECK_KEYS if key not in self.NOT_BOUNDS]
+        self.assertEqual(len(bounds), 4)
+        for key in bounds:
+            violating, satisfying = self.observations(key)
+            with self.subTest(bound=key):
+                failures, text = self.grade({key: 1.0}, violating, 5.0)
+                self.assertEqual([f["kind"] for f in failures], [key])
+                self.assertEqual(failures[0]["limit"], 1.0)
+                self.assertEqual(failures[0]["value"], violating)
+                self.assertIn(f"| {key}=1 |", text)
+                self.assertIn(f"m {key}=1 (got {report.sigfig(violating, 6)})", text)
+
+                failures, text = self.grade({key: 1.0}, satisfying, 5.0)
+                self.assertEqual(failures, [])
+                self.assertIn(f"| {key}=1 |", text)
+
+    def test_every_accepted_stretch_bound_is_graded_and_shown_on_the_record(self):
+        for key in tb_mod.STRETCH_KEYS:
+            violating, satisfying = self.observations(key)
+            with self.subTest(bound=key):
+                failures, text = self.grade({"stretch": {key: 1.0}}, violating, 6.0)
+                self.assertEqual([(f["kind"], f["bound"]) for f in failures], [(key, "stretch")])
+                self.assertIn(f"| stretch {key}=1 |", text)
+                self.assertIn(f"m {key} [stretch]=1 (got {report.sigfig(violating, 6)})", text)
+
+                failures, _ = self.grade({"stretch": {key: 1.0}}, satisfying, 6.0)
+                self.assertEqual(failures, [])
 
 
 class WorkingTreeDirtyTests(unittest.TestCase):

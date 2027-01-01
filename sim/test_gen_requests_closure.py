@@ -43,19 +43,12 @@ STAIRCASE = "request-closure-staircase.json"
 CONTROL = "request-closure-staircase-control.json"
 FALLING = "request-closure-trip-falling.json"
 RISING = "request-closure-trip-rising.json"
+# Each demonstration request: its corner, and the full grid it is one unit of.
 DEMO = {
-    "request-closure-demo-ff125c-dut.json": ("ff", 125.0, "body-closure-staircase.spice"),
-    "request-closure-demo-ff125c-control.json": (
-        "ff",
-        125.0,
-        "body-closure-staircase-control.spice",
-    ),
-    "request-closure-demo-tt27c-dut.json": ("tt", 27.0, "body-closure-staircase.spice"),
-    "request-closure-demo-tt27c-control.json": (
-        "tt",
-        27.0,
-        "body-closure-staircase-control.spice",
-    ),
+    "request-closure-demo-ff125c-dut.json": ("ff", 125.0, STAIRCASE),
+    "request-closure-demo-ff125c-control.json": ("ff", 125.0, CONTROL),
+    "request-closure-demo-tt27c-dut.json": ("tt", 27.0, STAIRCASE),
+    "request-closure-demo-tt27c-control.json": ("tt", 27.0, CONTROL),
 }
 GRADED = (
     "ipd_min_up_a",
@@ -256,20 +249,21 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
 
     def test_the_demo_requests_are_the_staircase_and_its_control_at_one_corner(self) -> None:
         """Each is one unit -- the DUT and the control at the same corner over
-        the same rows -- so a reader compares the clamp current of the two."""
-        for name, (process, temperature, netlist) in DEMO.items():
-            request = self.requests[name]
+        the same rows -- so a reader compares the clamp current of the two.
+
+        The expectation is the whole full-grid request with its corner axes
+        narrowed to that unit, so the process entry is the grid's own: the
+        name and every model section it selects."""
+        for name, (process, temperature, parent) in DEMO.items():
+            full = self.requests[parent]
             with self.subTest(request=name):
-                self.assertEqual(request["netlist"], netlist)
-                self.assertEqual(
-                    request["measurements"], self.requests[STAIRCASE]["measurements"]
-                )
-                self.assertEqual(request["analysis"], self.requests[STAIRCASE]["analysis"])
-                self.assertEqual(
-                    [entry["name"] for entry in request["corners"]["process"]], [process]
-                )
-                self.assertEqual(request["corners"]["temperature_c"], [temperature])
-                self.assertEqual(request["corners"]["params"], {"v_logic": [3.3]})
+                entry = next(p for p in full["corners"]["process"] if p["name"] == process)
+                corners = {
+                    "process": [entry],
+                    "temperature_c": [temperature],
+                    "params": {"v_logic": [3.3]},
+                }
+                self.assertEqual(self.requests[name], {**full, "corners": corners})
 
 if __name__ == "__main__":
     unittest.main()
