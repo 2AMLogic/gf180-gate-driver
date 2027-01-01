@@ -102,7 +102,8 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
     per DUT -- every tb.json check of this facet is tier-independent, so the
     post-layout drive facets' nominal/stretch split does not apply), the
     effective limits must equal the manifest's four ``checks`` exactly, the
-    nine top-level columns must be the manifest's ``measure`` names, and the
+    nine top-level columns must be the manifest's ``measure`` names, one row
+    each (a repeated name fails, whatever limit it carries), and the
     step/derived structure must preserve the harness's sampled-ratio and delay
     definitions (the 19 ns / 59 ns instants, the 1.65 V / 2.5 V literal
     levels, the ``wave.hi / wave.drv`` ratio form).
@@ -126,22 +127,24 @@ class OxideSafetyRequestsMatchManifestAndGrid(unittest.TestCase):
         )
 
     def test_limits_equal_the_tbjson_checks_and_columns_are_its_measure(self):
+        self.assertEqual(list(self.tb["measure"]), list(self.COLUMNS))
+        # every column is unbounded unless the manifest grades it, exactly as
+        # in the records
+        expected = dict.fromkeys(self.COLUMNS)
+        for key, check in self.tb["checks"].items():
+            self.assertIn(
+                key, expected, f"the manifest checks {key}, not a record column"
+            )
+            expected[key] = {k: v for k, v in check.items() if k in ("min", "max")}
         for suffix in ("norcx", "rc"):
             with self.subTest(request=suffix):
-                req = self._request(suffix)
-                limits = {m["name"]: m.get("limits") for m in req["measurements"]}
-                self.assertEqual(list(limits), list(self.COLUMNS))
-                self.assertEqual(list(self.tb["measure"]), list(self.COLUMNS))
-                for key, check in self.tb["checks"].items():
-                    expected = {k: v for k, v in check.items()
-                                if k in ("min", "max")}
-                    self.assertEqual(limits[key], expected)
-                # every other column is unbounded, exactly as in the records
-                for name in limits:
-                    if name not in self.tb["checks"]:
-                        self.assertIsNone(
-                            limits[name], f"{name} carries a limit the "
-                            "manifest does not grade it against")
+                # the rows themselves, in order, never a name-keyed dict: a
+                # second row of one name would replace the first (#2407)
+                rows = [
+                    (m["name"], m.get("limits"))
+                    for m in self._request(suffix)["measurements"]
+                ]
+                self.assertEqual(rows, list(expected.items()))
 
     def test_one_request_per_dut_covers_the_60_point_grid_exactly_once(self):
         for suffix, body in (("norcx", "body.spice"), ("rc", "body-rc.spice")):
@@ -1058,7 +1061,8 @@ class OxideBatchEnvelopesCoverTheGrid(unittest.TestCase):
 
     Each committed fleet report must hold the 60 unique corners of the
     harness grid (process x temperature x the four tied rail pairs), report
-    all nine record columns at every corner, and pin the DUT it ran in
+    each of the nine record columns once, with a value, at every corner (in
+    any row order; a repeated column fails), and pin the DUT it ran in
     ``environment.netlist_closure``. The sha256-vs-live-file match is the
     citing record's to state (bytes drift on a re-extraction; the envelope
     keeps the hash it ran) -- this pins only what cannot drift. More than
@@ -1068,10 +1072,10 @@ class OxideBatchEnvelopesCoverTheGrid(unittest.TestCase):
     """
 
     SLUG = "level-shifter-oxide-safety-postlayout"
-    ENVELOPES = {
-        "norcx": ("oxide-norcx", "layout/lvs/gate_driver_core.extracted.spice"),
-        "rc": ("oxide-rc", "layout/lvs/gate_driver_core.extracted-rc.spice"),
-    }
+    ENVELOPES = (
+        ("oxide-norcx", "layout/lvs/gate_driver_core.extracted.spice"),
+        ("oxide-rc", "layout/lvs/gate_driver_core.extracted-rc.spice"),
+    )
     # The same nine record columns OxideSafetyRequestsMatchManifestAndGrid
     # pins the requests against -- one shared tuple, not a second copy (#606).
     COLUMNS = OxideSafetyRequestsMatchManifestAndGrid.COLUMNS
@@ -1093,7 +1097,7 @@ class OxideBatchEnvelopesCoverTheGrid(unittest.TestCase):
         return [(m.name, json.loads(m.read_text())) for m in matches]
 
     def test_each_envelope_covers_the_grid_exactly_once(self):
-        for suffix, (stem, dut) in self.ENVELOPES.items():
+        for stem, dut in self.ENVELOPES:
             for name, env in self._envelopes(stem):
                 with self.subTest(envelope=name):
                     seen = {
@@ -1111,16 +1115,21 @@ class OxideBatchEnvelopesCoverTheGrid(unittest.TestCase):
                         # per corner, not accumulated: a union/overwrite across
                         # corners would examine only the last one
                         # the top-level record columns only -- the step-scoped
-                        # `wave.*` results ride along in each corner entry
-                        vals = {
-                            m["name"]: m.get("value")
+                        # `wave.*` results ride along in each corner entry.
+                        # Every row is kept, never a name-keyed dict: a second
+                        # row of one name would replace the first (#2407)
+                        rows = [
+                            m
                             for m in c["measurements"]
                             if not m["name"].startswith("wave.")
-                        }
-                        self.assertEqual(set(vals), set(self.COLUMNS), c["corner_id"])
-                        for name, value in vals.items():
+                        ]
+                        self.assertCountEqual(
+                            [m["name"] for m in rows], self.COLUMNS, c["corner_id"]
+                        )
+                        for m in rows:
                             self.assertIsNotNone(
-                                value, f"{name} has no value at {c['corner_id']}"
+                                m.get("value"),
+                                f"{m['name']} has no value at {c['corner_id']}",
                             )
                     closure = {
                         e["path"]: e["sha256"]
