@@ -19,7 +19,7 @@ from gen_requests import GRID, HOLD_DRIFT_OFFSETS_MS, SENSITIVITY
 
 HERE = Path(__file__).resolve().parent
 CASES = GRID + SENSITIVITY
-NODES = ("out", "in_drv", "nca", "ncb", "lockout")
+# Measurement stem -> point-table heading, in end-column order.
 PRETTY = {"out": "OUT", "in_drv": "IN_DRV", "nca": "nca", "ncb": "ncb", "lockout": "lockout"}
 
 
@@ -121,8 +121,8 @@ def points_table(request, points):
     if node:
         for label, text in drift_labels(request, node):
             columns.append((f"{node}_{label}_v", f"{PRETTY[node]} {text}"))
-    for name in NODES:
-        columns.append((f"{name}_end_v", f"{PRETTY[name]} end"))
+    for name, heading in PRETTY.items():
+        columns.append((f"{name}_end_v", f"{heading} end"))
     optional_columns("logic_valid", "at logic valid")
     lines = ["| " + " | ".join(head + [text for _, text in columns]) + " |",
              "|---|---|---:|---:|---:|:-:|" + "---:|" * len(columns)]
