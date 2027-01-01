@@ -85,6 +85,27 @@ def _committed_startup_outputs(
     }
 
 
+def _staged_and_present(
+    tmp: pathlib.Path, generator: str, directory: str
+) -> tuple[set[str], set[str]]:
+    """The paths staged under ``directory`` for ``generator`` and every file
+    the sandbox ``tmp`` holds under it, both as sets relative to ``sim/``.
+
+    Staged is the script and those of its ``SCRIPT_INPUTS`` filed under
+    ``directory``, by path: an input staged elsewhere -- the instrumented
+    DUT, one level up -- is not staged here, so a copy of it under
+    ``directory`` is a file the run left there and not one to set aside by
+    its name (issue #2322). The stop-edit and rename checks both read the
+    sandbox through this, so they classify its files alike.
+    """
+    staged = {
+        rel for rel in (*SCRIPT_INPUTS[generator], generator)
+        if rel.startswith(f"{directory}/")
+    }
+    present = {f"{directory}/{name}" for name in _written_files(tmp / directory)}
+    return staged, present
+
+
 class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     """The study's variant trip and response bodies come from the #457 pair.
 
@@ -1166,17 +1187,8 @@ class StartupRampsShareOneStop(unittest.TestCase):
             ),
         )
         decks, pinned = _committed_startup_outputs(self.GENERATOR, self.DIRECTORY)
-        staged = {
-            rel for rel in (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
-            if rel.startswith(f"{self.DIRECTORY}/")
-        }
-        self.assertEqual(
-            sorted(
-                f"{self.DIRECTORY}/{name}"
-                for name in _written_files(tmp / self.DIRECTORY)
-            ),
-            sorted(staged | pinned),
-        )
+        staged, present = _staged_and_present(tmp, self.GENERATOR, self.DIRECTORY)
+        self.assertEqual(sorted(present), sorted(staged | pinned))
         for rel in sorted(pinned.difference(decks, edited_requests)):
             with self.subTest(file=rel):
                 self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
@@ -2289,15 +2301,8 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         ones are not written, the renamed ones are, and every other request,
         deck and campaign keeps its committed bytes. ``what`` names the
         rename, for the message."""
-        staged = {
-            pathlib.Path(rel).name
-            for rel in (*SCRIPT_INPUTS[self.GENERATOR], self.GENERATOR)
-        }
-        written = sorted(
-            f"{self.DIRECTORY}/{name}"
-            for name in _written_files(tmp / self.DIRECTORY)
-            if name not in staged
-        )
+        staged, present = _staged_and_present(tmp, self.GENERATOR, self.DIRECTORY)
+        written = sorted(present - staged)
         _, pinned = _committed_startup_outputs(self.GENERATOR, self.DIRECTORY)
         gone = {f"{self.DIRECTORY}/{name}" for name in old}
         moved = {f"{self.DIRECTORY}/{name}" for name in renamed}
