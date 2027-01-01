@@ -421,9 +421,10 @@ def hold_request(body, arm, logic, drive):
     )
 
 
-def ramp_step(name, points, probe_v):
+def ramp_step_and_energy(name, points, probe_v):
     _, rise_end, plateau_end, _, _ = (ns for ns, _ in points)
     probe = f"v(VDD_DRV)={probe_v:g}"
+    power = measurement("pdrv_avg_up_w", f"AVG pdrv FROM=0 TO={rise_end}n", "W")
     rows = current_vectors() + [
         measurement("vout_max_up_v", f"MAX v(OUT) FROM=0 TO={rise_end}n", "V"),
         measurement("vout_at_probe_up_v", f"FIND v(OUT) WHEN {probe} RISE=1", "V"),
@@ -431,7 +432,7 @@ def ramp_step(name, points, probe_v):
         measurement("idrv_at_probe_up_a", f"FIND idrv WHEN {probe} RISE=1", "A"),
         measurement("idrv_at_probe_dn_a", f"FIND idrv WHEN {probe} FALL=1", "A"),
         measurement("idrv_max_up_a", f"MAX idrv FROM=0 TO={rise_end}n", "A"),
-        measurement("pdrv_avg_up_w", f"AVG pdrv FROM=0 TO={rise_end}n", "W"),
+        power,
         measurement("t_lockout_fall_s", f"WHEN v(x3.lockout)={LOCKOUT_LEVEL_V:g} FALL=1", "s", on_unreached="null"),
         dict(
             measurement(
@@ -454,16 +455,22 @@ def ramp_step(name, points, probe_v):
             limits={"max": RESPONSE_MAX_S},
         ),
     ]
-    return _pwl_step(name, points, "0.1n", rows)
+    step = _pwl_step(name, points, "0.1n", rows)
+    energy = expr(
+        f"e_ramp_up_{step['name']}_j",
+        "J",
+        f"{step['name']}.{power['name']} * {rise_end * 1e-9:g}",
+    )
+    return step, energy
 
 
 def ramp_request(body, ramps, probe_v):
     steps = []
     energies = []
     for name, points in ramps.items():
-        steps.append(ramp_step(name, points, probe_v))
-        rise_ns, _ = points[1]
-        energies.append(expr(f"e_ramp_up_{name}_j", "J", f"{name}.pdrv_avg_up_w * {rise_ns * 1e-9:g}"))
+        step, energy = ramp_step_and_energy(name, points, probe_v)
+        steps.append(step)
+        energies.append(energy)
     return steps_envelope(
         body,
         {"process": process_entries(RAMP_PROCESSES), "temperature_c": list(TEMPS)},
