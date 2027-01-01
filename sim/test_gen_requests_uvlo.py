@@ -2331,12 +2331,11 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         for name, request in self.committed.items():
             for row in request["measurements"]:
                 opening = row["name"].endswith("_start_pp")
-                for window in _WINDOW.findall(row["spice"]):
-                    start, end = (
-                        _at_suffix(token)
-                        for token in window.removeprefix("FROM=").split(" TO=")
-                    )
-                    with self.subTest(request=name, row=row["name"], window=window):
+                for window in _WINDOW.finditer(row["spice"]):
+                    start, end = map(_at_suffix, window.groups())
+                    with self.subTest(
+                        request=name, row=row["name"], window=window.group(0)
+                    ):
                         self.assertGreaterEqual(start, 0 if opening else latest_ramp_end)
                         self.assertLessEqual(end, plateau_end if opening else stop)
                 for sample in _AT_RE.findall(row["spice"]):
