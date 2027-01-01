@@ -69,7 +69,6 @@ from gen_requests_testlib import (  # noqa: E402
     _window_starts,
     _without_window,
     _written_files,
-    _written_requests,
 )
 
 
@@ -108,8 +107,8 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     trip body instrumented -- in that one card and nothing else, each variant
     keeping its own DUT ``.include`` and the slow deck its own triangle, with
     the response bodies, whose source is the other deck, and every request
-    keeping their committed bytes. That run reads the startup decks back
-    too, so it lives with them
+    and campaign spec keeping their committed bytes. That run reads the
+    startup decks back too, so it lives with them
     (``StartupGeneratorRendersTheStartupDecks``, issue #1316) over the
     variants and response bodies named here. A source deck without a card
     the study documents, or an instrumented DUT without the matched mirror
@@ -408,7 +407,7 @@ class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
 
         tmp = _run_in_sandbox(self, self.GENERATOR, lengthen_edge)
         documents = _compare_regenerated(
-            self, tmp, self.DIRECTORY, self.SLOW_REQUESTS
+            self, tmp, self.DIRECTORY, self.SLOW_REQUESTS, campaigns=True
         )
         slow_decks = set()
         for name, (before, after) in documents.items():
@@ -440,9 +439,6 @@ class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
                     self.assertEqual(expected.count(self.COMMITTED_RAMP), 1)
                     expected = expected.replace(self.COMMITTED_RAMP, self.PATCHED_RAMP)
                 self.assertEqual((tmp / rel).read_text(), expected)
-        for rel in _tracked_campaigns()[self.DIRECTORY]:
-            with self.subTest(campaign=rel):
-                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
 
 
 class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
@@ -468,9 +464,10 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
     likewise, each keeping its header and its own supply card, with the
     negative control still differing from the 2.0 V dead-init case, below
     the header, in its DUT include alone; the response bodies, whose source
-    is the other deck, and every request keep their committed bytes. A
-    second run reads which bodies the generator renders: the twelve
-    stimuli on each DUT that the startup requests run, and no other.
+    is the other deck, and every request and campaign spec keep their
+    committed bytes. A second run reads which bodies the generator renders:
+    the twelve stimuli on each DUT that the startup requests run, and no
+    other.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -538,7 +535,7 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
         with that one card replaced, so its header and every other card are
         kept and its own supply card is still there once; the control's
         cards are still the case's with the DUT include alone swapped; and
-        every request keeps its committed bytes."""
+        every request and campaign spec keeps its committed bytes."""
 
         def edit(tmp: pathlib.Path) -> None:
             source = tmp / self.DIRECTORY / self.SOURCE
@@ -595,11 +592,8 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
             case,
             f"{self.CONTROL} is not {self.CASE} with the DUT include swapped",
         )
-        written = _written_requests(tmp, self.DIRECTORY)
-        self.assertEqual(written, _tracked_requests()[self.DIRECTORY])
-        for rel in written:
-            with self.subTest(request=rel):
-                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+        # No request or campaign carries the load card.
+        _compare_regenerated(self, tmp, self.DIRECTORY, (), campaigns=True)
 
     def test_negative_control_substitutes_only_the_active_cards(self) -> None:
         ramp = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
