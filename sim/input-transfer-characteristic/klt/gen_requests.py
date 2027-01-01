@@ -72,7 +72,6 @@ byte for byte (issues #424, #1057).
 """
 from __future__ import annotations
 
-import re
 import sys
 from collections.abc import Iterable
 from itertools import dropwhile
@@ -91,7 +90,6 @@ from harness.klt_request import measurement  # noqa: E402
 from harness.klt_request import process_entries  # noqa: E402
 from harness.klt_request import steps_envelope  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
-from harness.schematic_deck import cards  # noqa: E402
 
 # Decision record 0001 Decision 2: typical input hysteresis band >= 10 % of
 # VDD_LOGIC, graded on the quasi-static row. The volts figure is that fraction
@@ -152,6 +150,18 @@ LEVEL_EDGE_S = 1e-9
 LEVEL_STEP_S = 1e-9
 # Samples are taken this long before a plateau ends, clear of the next edge.
 SAMPLE_MARGIN_S = 50e-9
+
+# body-hysteresis.spice's stimulus, verbatim: from the line boundary ahead of
+# its comment through the start of the card after it. The levels body swaps
+# this one block, so a reworded, continued, annotated or respelled placeholder
+# is refused instead of parsed. The trailing `bin ` is what rules out a `+`
+# line: ngspice would join one to `vpls` and delay the plateaux past the
+# request's samples.
+PLACEHOLDER = (
+    "\n* unit triangle 0 -> 1 -> 0 (placeholder; each analysis step retargets it)\n"
+    "vpls pls 0 pwl(0 0 1 0)\n"
+    "bin "
+)
 
 
 def _fmt(value: float, unit: str) -> str:
@@ -371,30 +381,14 @@ def levels_body() -> str:
                 lambda line: not line.strip() or line.lstrip().startswith("*"), deck
             )
         )
-    # Count by device name first. ngspice accepts commas and other token
-    # separators even on cards that the single-line replacement must reject.
-    lines = circuit.split("\n")
-    device = re.compile(r"\s*vpls(?:[\s,)=;]|$)", re.IGNORECASE)
-    found = [index for index, line in enumerate(lines) if device.match(line)]
-    if len(found) != 1:
-        raise ValueError(f"{source.name}: expected one vpls PWL card, found {len(found)}")
-    (at,) = found
-    plain = r"[ \t]*vpls[ \t]+pls[ \t]+0[ \t]+pwl\([^)]*\)[ \t]*"
-    # ngspice joins a '+' line to the preceding card across blanks and comments.
-    # A continued delay would shift the plateaux past the request's samples.
-    following = [
-        card.lstrip()
-        for card in cards("\n".join(lines[at + 1 :]))
-        if not card.lstrip().startswith(("$", "//", "#"))
-    ]
-    continued = bool(following) and following[0].startswith("+")
-    if continued or not re.fullmatch(plain, lines[at], flags=re.IGNORECASE):
-        raise ValueError(f"{source.name}: vpls must be a single-line PWL card")
-
-    # Replace the source and its attached stimulus comment.
-    first = at - 1 if at and lines[at - 1].startswith("*") else at
-    lines[first : at + 1] = [f"vpls pls 0 pwl({pwl})"]
-    circuit = "\n".join(lines)
+    # Any other mention of vpls in the circuit may be a second source in a
+    # spelling this does not read, so the block's own is the only one allowed.
+    if PLACEHOLDER not in circuit or circuit.lower().count("vpls") != 1:
+        raise ValueError(
+            f"{source.name}: expected the vpls placeholder block once, unedited, "
+            "and no other vpls in the circuit"
+        )
+    circuit = circuit.replace(PLACEHOLDER, f"\nvpls pls 0 pwl({pwl})\nbin ")
     return (
         "* input-transfer-characteristic -- `klt sim` circuit BODY for the\n"
         "* guaranteed input-level rows (issue #1210, decision record 0001\n"
