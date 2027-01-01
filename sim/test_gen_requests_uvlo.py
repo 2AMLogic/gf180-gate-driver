@@ -53,6 +53,7 @@ from gen_requests_testlib import (  # noqa: E402
     LMOS_CAMPAIGN_LENGTHS,
     STARTUP_KLT,
     UVLO_KLT,
+    _assert_dut_swap,
     _json_number,
     _load_by_path,
     _load_harness,
@@ -738,12 +739,20 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         }
     )
     STUDY_RESPONSES = (
-        ("request-bandgap-response.json", "body-bandgap-response.spice"),
-        ("request-bandgap-pdk-r-response.json", "body-bandgap-pdk-r-response.spice"),
+        (
+            "request-bandgap-response.json",
+            "body-bandgap-response.spice",
+            "../uvlo_bandgap_ref.spice",
+        ),
+        (
+            "request-bandgap-pdk-r-response.json",
+            "body-bandgap-pdk-r-response.spice",
+            "../uvlo_bandgap_ref_pdk_r.spice",
+        ),
     )
     RESPONSE_REQUESTS = frozenset(
         {"uvlo-trip-verification/klt/request-response.json"}
-        | {f"uvlo-reference-study/klt/{name}" for name, _ in STUDY_RESPONSES}
+        | {f"uvlo-reference-study/klt/{name}" for name, _, _ in STUDY_RESPONSES}
     )
     # The fields each mismatch campaign carries beside its candidate's trip
     # request: the scheduling its reproduce commands name, the Monte Carlo
@@ -1229,7 +1238,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 "on_unreached": "null",
             },
         ]
-        for name, netlist in self.STUDY_RESPONSES:
+        for name, netlist, dut in self.STUDY_RESPONSES:
             with self.subTest(request=name):
                 self.assertEqual(
                     json.loads((STARTUP_KLT / name).read_text()),
@@ -1239,26 +1248,12 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                         "measurements": [graded, *appended],
                     },
                 )
-                # ... over a body that is the sign-off body but for its
-                # header and the one DUT include.
-                signoff_body = (UVLO_KLT / signoff["netlist"]).read_text().splitlines()
-                body = (STARTUP_KLT / netlist).read_text().splitlines()
-                differing = [
-                    (ours, theirs)
-                    for ours, theirs in zip(body[-len(signoff_body):], signoff_body)
-                    if ours != theirs
-                ]
-                self.assertEqual(len(differing), 1, differing)
-                ((ours, theirs),) = differing
-                self.assertTrue(theirs.startswith('.include "'), theirs)
-                self.assertTrue(ours.startswith('.include "../uvlo_bandgap_ref'), ours)
-                self.assertTrue(
-                    all(
-                        line.startswith("*")
-                        for line in body[: len(body) - len(signoff_body)]
-                    ),
-                    "the lines a candidate body adds above the sign-off body "
-                    "are not all comments",
+                _assert_dut_swap(
+                    self,
+                    UVLO_KLT / signoff["netlist"],
+                    STARTUP_KLT / netlist,
+                    "../../../design/netlist/uvlo.spice",
+                    dut,
                 )
 
     def test_the_supply_axis_still_rides_the_shared_envelope(self) -> None:

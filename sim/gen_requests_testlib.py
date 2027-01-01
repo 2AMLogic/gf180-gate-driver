@@ -24,7 +24,8 @@ Top to bottom:
   manifest and regenerate;
 - ``_load_by_path`` for a fresh generator module and ``_load_harness`` for
   the harness module the tests patch;
-- the startup grids, observation window helpers and ``_deck_cards``;
+- the startup grids, observation window helpers, ``_deck_cards`` and
+  ``_assert_dut_swap``;
 - ``DriveTransientEdit`` and ``OxideTransientEdit``, the transient-edit
   fixtures the drive and oxide-safety classes apply.
 
@@ -1147,6 +1148,31 @@ def _deck_cards(body: pathlib.Path) -> list[str]:
         for line in body.read_text().splitlines()
         if line and not line.startswith("*")
     ]
+
+
+def _assert_dut_swap(
+    case: unittest.TestCase,
+    baseline: pathlib.Path,
+    candidate: pathlib.Path,
+    old_dut: str,
+    new_dut: str,
+) -> None:
+    """The candidate adds a comment header and swaps only the DUT include."""
+    expected = baseline.read_text().splitlines()
+    actual = candidate.read_text().splitlines()
+    include = f'.include "{old_dut}"'
+    case.assertEqual(
+        expected.count(include), 1, f"{baseline.name} should carry {include} once"
+    )
+    expected[expected.index(include)] = f'.include "{new_dut}"'
+
+    header_size = len(actual) - len(expected)
+    case.assertGreater(header_size, 0, f"{candidate.name} needs a header")
+    case.assertTrue(
+        all(line.startswith("*") for line in actual[:header_size]),
+        f"{candidate.name} adds non-comment lines above {baseline.name}",
+    )
+    case.assertEqual(actual[header_size:], expected, candidate.name)
 
 
 class DriveTransientEdit:
