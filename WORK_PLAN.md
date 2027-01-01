@@ -5,7 +5,7 @@ section is replaced on each update. For project milestones and design
 priorities, see the [roadmap](docs/ROADMAP.md).
 
 <!-- guide:plan-body:start -->
-_Generated: 2027-01-01T03:34:37Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T03:43:02Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -50,15 +50,14 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-
-_None._
+- **#2289**: Use the named lockout probe for both rail-history samples
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-
-_None._
+- **#2288**: Use the UVLO dead-init rail values in generated deck headers — closes #2286
+- **#2291**: Derive logic-rail collapse windows from the fall and hold timing — closes #2285
 
 ## Proposed
 
@@ -89,7 +88,9 @@ Issues carrying `loom:curated`.
 - **#2033**: Use the recorded PWL for the UVLO brownout edge *(hermit)* *(held)*
 - **#2054**: Pass the ordered PVT grid directly to run_mismatch_main *(hermit)* *(held)*
 - **#2190**: Declare --reference in the LVS runner and drop the shared extraction parser switch *(hermit)* *(held)*
+- **#2209**: Remove the obsolete temps keyword from the UVLO request builder *(hermit)* *(held)*
 - **#2287**: Should the evidence writer keep its sha256_file compatibility name from #1698? *(hermit)* *(held)*
+- **#2292**: Remove the unreachable source fallback entry for generic-records *(hermit)*
 
 ## Epics
 
@@ -105,9 +106,9 @@ _None._
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 2 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 2 |
 | Curated | 1 |
-| Architect / Hermit proposals | 23 |
+| Architect / Hermit proposals | 24 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
