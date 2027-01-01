@@ -55,7 +55,6 @@ import run_lvs  # noqa: E402
 import signoff_store  # noqa: E402
 
 BUILD_DIR = REPO_ROOT / "layout" / "build"
-REFERENCE = REPO_ROOT / "layout" / "lvs" / "gate_driver_core.ref.spice"
 PERTURBED = BUILD_DIR / "gate_driver_core.ref.one-device-short.spice"
 REPORTS_DIR = REPO_ROOT / "layout" / "lvs" / "reports" / "negative-control"
 GDS = REPO_ROOT / "layout" / "gate_driver_core.gds"
@@ -71,9 +70,12 @@ DROPPED_DEVICE = "Mx2_XMN6_0"
 def main() -> int:
     klt = klt_env.require_klt()
     signoff_store.preflight_or_exit(REPO_ROOT)
-    if not REFERENCE.exists():
+    # The runner's own reference, so the control perturbs the file the
+    # sibling verdict compared against (issue #2367).
+    reference = run_lvs.REFERENCE
+    if not reference.exists():
         print(
-            f"error: {REFERENCE} does not exist -- run "
+            f"error: {reference} does not exist -- run "
             "layout/lvs/make_reference.py first",
             file=sys.stderr,
         )
@@ -82,7 +84,7 @@ def main() -> int:
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
 
     kept, dropped, retained = [], 0, 0
-    for line in REFERENCE.read_text().splitlines():
+    for line in reference.read_text().splitlines():
         name = line.split(" ", 1)[0]
         if name == DROPPED_DEVICE:
             dropped += 1
@@ -101,7 +103,7 @@ def main() -> int:
     if dropped != 1:
         print(
             f"error: expected exactly one {DROPPED_DEVICE} card in "
-            f"{REFERENCE.name}, found {dropped} -- update DROPPED_DEVICE",
+            f"{reference.name}, found {dropped} -- update DROPPED_DEVICE",
             file=sys.stderr,
         )
         return 1
