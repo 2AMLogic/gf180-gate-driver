@@ -40,6 +40,7 @@ import uuid
 from collections.abc import Callable
 from functools import partial
 from types import SimpleNamespace
+from typing import NamedTuple
 from unittest import mock
 
 
@@ -67,6 +68,58 @@ from gen_requests_testlib import (  # noqa: E402
     _written_requests,
 )
 
+
+class CampaignCandidate(NamedTuple):
+    """One candidate a seeded mismatch campaign runs on, by file name beside
+    the study's startup grid: its campaign, the trip request the campaign is
+    built from, that request's zero-mismatch determinism control, and the
+    trip body all three run."""
+
+    campaign: str
+    trip: str
+    control: str
+    deck: str
+
+
+# The five candidates a seeded mismatch campaign runs on, one row each and
+# typed here rather than read off the generator: the PDK-resistor candidate
+# (issue #555), its enlarged-input-pair variant (issue #1183), the
+# resized-mirror variant (issue #1219) and that variant at each intermediate
+# mirror length (issue #1317). The trip inventory, the campaign checks and
+# both deck comparisons below read these rows, so a candidate cannot keep
+# its place in one and drop out of another (issue #2326): a row left out
+# fails the marker check in ``UvloGeneratorsShareTheTripRequest`` for its
+# campaign, its trip request and its control. The PDK-resistor candidate is
+# first: the row-rename check holds every campaign to the first row's.
+STUDY_CAMPAIGN_CANDIDATES = (
+    CampaignCandidate(
+        campaign="campaign-bandgap-pdk-r.json",
+        trip="request-bandgap-pdk-r-trip.json",
+        control="request-bandgap-pdk-r-trip-mc0.json",
+        deck="body-bandgap-pdk-r-trip.spice",
+    ),
+    CampaignCandidate(
+        campaign="campaign-bandgap-pdk-r-bigpair.json",
+        trip="request-bandgap-pdk-r-bigpair-trip.json",
+        control="request-bandgap-pdk-r-bigpair-trip-mc0.json",
+        deck="body-bandgap-pdk-r-bigpair-trip.spice",
+    ),
+    CampaignCandidate(
+        campaign="campaign-bandgap-pdk-r-bigmirror.json",
+        trip="request-bandgap-pdk-r-bigmirror-trip.json",
+        control="request-bandgap-pdk-r-bigmirror-trip-mc0.json",
+        deck="body-bandgap-pdk-r-bigmirror-trip.spice",
+    ),
+    *(
+        CampaignCandidate(
+            campaign=f"campaign-bandgap-pdk-r-bigmirror-lmos{length}.json",
+            trip=f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip.json",
+            control=f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip-mc0.json",
+            deck=f"body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice",
+        )
+        for length in LMOS_CAMPAIGN_LENGTHS
+    ),
+)
 # The reference study's trip requests, by file name beside its startup
 # grid: each is built by ``harness/klt_uvlo.py``'s ``trip()``, and typed
 # here rather than read off the generator. The marker check in
@@ -77,24 +130,17 @@ from gen_requests_testlib import (  # noqa: E402
 STUDY_TRIP_REQUESTS = (
     "request-trip.json",
     "request-bandgap-trip.json",
-    "request-bandgap-pdk-r-trip.json",
     "request-bandgap-pdk-r-budget.json",
     "request-bandgap-pdk-r-mirror.json",
-    "request-bandgap-pdk-r-trip-mc0.json",
-    "request-bandgap-pdk-r-bigpair-trip.json",
-    "request-bandgap-pdk-r-bigpair-trip-mc0.json",
     "request-bandgap-pdk-r-trip-slow.json",
     "request-bandgap-pdk-r-1k-trip.json",
     "request-bandgap-pdk-r-1k-trip-slow.json",
-    "request-bandgap-pdk-r-bigmirror-trip.json",
-    "request-bandgap-pdk-r-bigmirror-trip-mc0.json",
     "request-bandgap-pdk-r-bigmirror-headroom.json",
-    # The intermediate mirror lengths' trip requests and determinism
-    # controls (issue #1317).
+    # Each campaign candidate's trip request and determinism control.
     *(
-        f"request-bandgap-pdk-r-bigmirror-lmos{length}-{kind}.json"
-        for length in LMOS_CAMPAIGN_LENGTHS
-        for kind in ("trip", "trip-mc0")
+        name
+        for candidate in STUDY_CAMPAIGN_CANDIDATES
+        for name in (candidate.trip, candidate.control)
     ),
 )
 # The three over a 200 us ramp edge: each restates the shared trip step at
@@ -686,14 +732,8 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         {"uvlo-trip-verification/klt/request-trip.json"}
         | {f"uvlo-reference-study/klt/{name}" for name in STUDY_TRIP_REQUESTS}
         | {
-            "uvlo-reference-study/klt/campaign-bandgap-pdk-r.json",
-            "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigpair.json",
-            "uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigmirror.json",
-            # The intermediate mirror lengths' campaigns (issue #1317).
-            *(
-                f"uvlo-reference-study/klt/campaign-bandgap-pdk-r-bigmirror-lmos{length}.json"
-                for length in LMOS_CAMPAIGN_LENGTHS
-            ),
+            f"uvlo-reference-study/klt/{candidate.campaign}"
+            for candidate in STUDY_CAMPAIGN_CANDIDATES
         }
     )
     STUDY_RESPONSES = (
@@ -704,31 +744,12 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         {"uvlo-trip-verification/klt/request-response.json"}
         | {f"uvlo-reference-study/klt/{name}" for name, _ in STUDY_RESPONSES}
     )
-    # The two mismatch campaigns, each beside the study's trip request over
-    # the same body, and the campaign's own fields: the scheduling its
-    # reproduce commands name, the Monte Carlo draws and negative control
-    # the README records, and the yield analysis's confidence and sample
-    # criteria. Typed here rather than read off the generator's builder, so
-    # an edit to the campaign fields and a regeneration cannot agree with
-    # each other.
-    CAMPAIGNS = (
-        ("campaign-bandgap-pdk-r.json", "request-bandgap-pdk-r-trip.json"),
-        (
-            "campaign-bandgap-pdk-r-bigpair.json",
-            "request-bandgap-pdk-r-bigpair-trip.json",
-        ),
-        (
-            "campaign-bandgap-pdk-r-bigmirror.json",
-            "request-bandgap-pdk-r-bigmirror-trip.json",
-        ),
-        *(
-            (
-                f"campaign-bandgap-pdk-r-bigmirror-lmos{length}.json",
-                f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip.json",
-            )
-            for length in LMOS_CAMPAIGN_LENGTHS
-        ),
-    )
+    # The fields each mismatch campaign carries beside its candidate's trip
+    # request: the scheduling its reproduce commands name, the Monte Carlo
+    # draws and negative control the README records, and the yield
+    # analysis's confidence and sample criteria. Typed here rather than read
+    # off the generator's builder, so an edit to the campaign fields and a
+    # regeneration cannot agree with each other.
     CAMPAIGN_FIELDS = {
         "remote": {"hosts": _json_number(4)},
         "backend": "batch",
@@ -925,23 +946,9 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         signoff = _parse_request(signoff_bytes)
         for name, netlist in (
             ("request-bandgap-trip.json", "body-bandgap-trip.spice"),
-            ("request-bandgap-pdk-r-trip.json", "body-bandgap-pdk-r-trip.spice"),
-            (
-                "request-bandgap-pdk-r-bigpair-trip.json",
-                "body-bandgap-pdk-r-bigpair-trip.spice",
-            ),
-            (
-                "request-bandgap-pdk-r-bigmirror-trip.json",
-                "body-bandgap-pdk-r-bigmirror-trip.spice",
-            ),
-            # The intermediate mirror lengths (issue #1317): each length's
-            # trip request over its own body, the committed trip request's.
             *(
-                (
-                    f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip.json",
-                    f"body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice",
-                )
-                for length in LMOS_CAMPAIGN_LENGTHS
+                (candidate.trip, candidate.deck)
+                for candidate in STUDY_CAMPAIGN_CANDIDATES
             ),
             (
                 "request-bandgap-pdk-r-1k-trip.json",
@@ -953,30 +960,13 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                     _parse_request((STARTUP_KLT / name).read_text()),
                     {**signoff, "netlist": netlist},
                 )
-        for name, netlist in (
-            ("request-bandgap-pdk-r-trip-mc0.json", "body-bandgap-pdk-r-trip.spice"),
-            (
-                "request-bandgap-pdk-r-bigpair-trip-mc0.json",
-                "body-bandgap-pdk-r-bigpair-trip.spice",
-            ),
-            (
-                "request-bandgap-pdk-r-bigmirror-trip-mc0.json",
-                "body-bandgap-pdk-r-bigmirror-trip.spice",
-            ),
-            *(
-                (
-                    f"request-bandgap-pdk-r-bigmirror-lmos{length}-trip-mc0.json",
-                    f"body-bandgap-pdk-r-bigmirror-lmos{length}-trip.spice",
-                )
-                for length in LMOS_CAMPAIGN_LENGTHS
-            ),
-        ):
-            with self.subTest(request=name):
+        for candidate in STUDY_CAMPAIGN_CANDIDATES:
+            with self.subTest(request=candidate.control):
                 self.assertEqual(
-                    _parse_request((STARTUP_KLT / name).read_text()),
+                    _parse_request((STARTUP_KLT / candidate.control).read_text()),
                     {
                         **signoff,
-                        "netlist": netlist,
+                        "netlist": candidate.deck,
                         "batch": {
                             **signoff["batch"],
                             "capacity_wait_s": _json_number(600),
@@ -1045,11 +1035,11 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         reads. The parsed comparisons distinguish JSON booleans from
         numbers at every depth and accept equivalent numeric spellings.
         """
-        for campaign, request in self.CAMPAIGNS:
-            with self.subTest(campaign=campaign):
-                trip = _parse_request((STARTUP_KLT / request).read_text())
+        for candidate in STUDY_CAMPAIGN_CANDIDATES:
+            with self.subTest(campaign=candidate.campaign):
+                trip = _parse_request((STARTUP_KLT / candidate.trip).read_text())
                 self.assertEqual(
-                    _parse_request((STARTUP_KLT / campaign).read_text()),
+                    _parse_request((STARTUP_KLT / candidate.campaign).read_text()),
                     {
                         **trip,
                         **self.CAMPAIGN_FIELDS,
@@ -1980,8 +1970,9 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
 
         trips = tuple(pathlib.Path(rel).name for rel in self.STUDY_TRIPS)
         responses = tuple(pathlib.Path(rel).name for rel in self.STUDY_RESPONSES)
-        pairs = UvloGeneratorsShareTheTripRequest.CAMPAIGNS
-        campaigns = tuple(campaign for campaign, _ in pairs)
+        campaigns = tuple(
+            candidate.campaign for candidate in STUDY_CAMPAIGN_CANDIDATES
+        )
         documents = _regenerate_under_edit(
             self,
             self.STARTUP_GENERATOR,
@@ -2002,10 +1993,10 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
                 else:
                     self._assert_renamed_trip(before, after, name)
         _, baseline = documents[campaigns[0]]
-        for campaign, request in pairs:
-            with self.subTest(campaign=campaign):
-                committed, regenerated = documents[campaign]
-                _, trip = documents[request]
+        for candidate in STUDY_CAMPAIGN_CANDIDATES:
+            with self.subTest(campaign=candidate.campaign):
+                committed, regenerated = documents[candidate.campaign]
+                _, trip = documents[candidate.trip]
                 self.assertEqual(regenerated["measurements"], trip["measurements"])
                 self.assertEqual(
                     regenerated, {**baseline, "netlist": committed["netlist"]}
