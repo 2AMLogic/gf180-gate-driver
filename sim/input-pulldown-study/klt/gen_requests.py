@@ -126,11 +126,11 @@ SEQUENCES = {
 
 # --- the pin capacitance and the parameter sweeps --------------------------------
 # What the pin sees beyond the DUT's own gates (pad, ESD, package, board).
-CIN = "2p"
-CIN_SWEEP = (0.2e-12, 2e-12, 10e-12)
+CIN_F = 2e-12
+CIN_SWEEP = (0.2e-12, CIN_F, 10e-12)
 # The ideal-R trade, ohms, at tt / 27 C only.
 RPD = 1e6
-RPD_SWEEP = (1e5, 1e6, 1e7)
+RPD_SWEEP = (1e5, RPD, 1e7)
 
 # --- the DUT variants: what hangs on IN ------------------------------------------
 # The candidate: one ppolyf_u body, 0.8 um wide -- the gf180mcuD minimum width
@@ -247,7 +247,7 @@ def body(variant, sequence):
 * that request field (see ../../gate-driver-core-drive-with-uvlo/klt/body.spice).
 .options reltol=1e-4
 
-.param cin={CIN}
+.param cin={CIN_F * 1e12:g}p
 
 .include "design.ngspice"
 .include "../../../design/netlist/gate_driver_core.spice"
