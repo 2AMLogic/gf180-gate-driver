@@ -107,7 +107,6 @@ POINTS = (
 )
 SLOW_POINTS = tuple(point for point in POINTS if point.between_trips)
 
-SCHEMATIC_LOCKOUT = "v(x3.lockout)"
 EXTRACTED_LOCKOUT = "v(xdut.x3_lockout)"
 # Where the README's `klt extract` command puts the December extraction.
 DEFAULT_EXTRACTED = HERE.parents[2] / ".work" / "rail-history" / "extracted" / "dut.spice"
@@ -158,7 +157,7 @@ def rail_body(deck, expression, start, ramp_ns, hold_end_ns):
     return "\n".join(lines)
 
 
-def shifted(row, hold_end_ns, lockout):
+def shifted(row, hold_end_ns):
     """One graded row, its sample times moved past the approach and unbounded.
 
     A crossing row reports a lockout it never reaches as data rather than an
@@ -168,24 +167,31 @@ def shifted(row, hold_end_ns, lockout):
     out = {
         "name": row["name"],
         "unit": row["unit"],
-        "spice": spice.replace(SCHEMATIC_LOCKOUT, lockout),
+        "spice": spice,
     }
     if " TRIG " in spice:
         out["on_unreached"] = "null"
     return out
 
 
-def shifted_measurements(graded_rows, hold_end_ns, lockout):
+def shifted_measurements(graded_rows, hold_end_ns, *, extracted):
     rows = []
     for row in graded_rows:
         if "spice" in row:
-            rows.append(shifted(row, hold_end_ns, lockout))
+            rows.append(shifted(row, hold_end_ns))
         else:
             rows.append({"name": row["name"], "unit": row["unit"], "expr": row["expr"]})
+
+    mid_pulse = next(row for row in rows if row["name"] == "uvlo_lockout_at_in_high")
+    words = mid_pulse["spice"].split()
+    operand = words.index("FIND") + 1
+    if extracted:
+        words[operand] = EXTRACTED_LOCKOUT
+        mid_pulse["spice"] = " ".join(words)
     rows.append(
         measurement(
             "uvlo_lockout_before_in_v",
-            f"FIND {lockout} AT={in_start_ns(hold_end_ns) - LOCKOUT_LEAD_NS}n",
+            f"FIND {words[operand]} AT={in_start_ns(hold_end_ns) - LOCKOUT_LEAD_NS}n",
             "V",
         )
     )
@@ -248,7 +254,7 @@ def generate(out, extracted):
         include_vdrv_probe=True,
     )
 
-    def over(body, lockout, corners):
+    def over(body, corners, *, extracted=False):
         """Time the request from the end of the hold in this body."""
         hold_end_ns = bodies[body][1]
         return {
@@ -260,7 +266,7 @@ def generate(out, extracted):
                 "args": f"{STEP} {hold_end_ns + IN_PERIOD_NS}n {hold_end_ns}n",
             },
             "measurements": shifted_measurements(
-                template["measurements"], hold_end_ns, lockout
+                template["measurements"], hold_end_ns, extracted=extracted
             ),
             "options": template["options"].copy(),
         }
@@ -270,20 +276,20 @@ def generate(out, extracted):
         for point in points:
             req = over(
                 f"extracted/body-{stem}.spice",
-                EXTRACTED_LOCKOUT,
                 point_corners((point,)),
+                extracted=True,
             )
             req["netlist_source"] = "extracted"
             write_request(out / f"request-{extracted_stem(stem, point)}.json", req)
 
     rate_corners = point_corners(SLOW_POINTS)
     for stem, _, _ in APPROACHES:
-        grid = over(f"body-{stem}.spice", SCHEMATIC_LOCKOUT, template["corners"])
+        grid = over(f"body-{stem}.spice", template["corners"])
         grid["options"]["timeout_s"] = GRID_TIMEOUT_S
         write_request(out / f"request-{stem}.json", grid)
         write_request(
             out / f"request-slow-{stem}.json",
-            over(f"body-slow-{stem}.spice", SCHEMATIC_LOCKOUT, rate_corners),
+            over(f"body-slow-{stem}.spice", rate_corners),
         )
         write_extracted(stem, POINTS)
     write_extracted("slow-from-zero", SLOW_POINTS)
