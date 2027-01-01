@@ -72,11 +72,20 @@ class Repo:
         return c.anchor_citations(manifest, repo_root=self.root)[0]
 
 
+def _scratch_repo(case: unittest.TestCase) -> Repo:
+    """A fresh ``Repo`` for one test, removed when that test ends.
+
+    Cleanup is registered before the caller's first write, so a ``setUp``
+    that fails part-way still removes the directory.
+    """
+    tmp = tempfile.TemporaryDirectory()
+    case.addCleanup(tmp.cleanup)
+    return Repo(tmp.name)
+
+
 class ArtifactBoundGeneric(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.r = Repo(self._tmp.name)
+        self.r = _scratch_repo(self)
         self.r.write("layout/a.gds", b"GDS-BYTES")
         self.pin = sha(b"GDS-BYTES")
 
@@ -172,9 +181,7 @@ class ArtifactBoundGeneric(unittest.TestCase):
 
 class LegacyAndCompound(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.r = Repo(self._tmp.name)
+        self.r = _scratch_repo(self)
         self.r.write("design/report.md", "report")
 
     def test_item8_source_fallback_still_anchors(self):
@@ -231,9 +238,7 @@ class NativeEnvelopeRepoScopedInput(unittest.TestCase):
     """klt 0.7 drc/erc/lvs envelopes name their input as ``{path, scope: repo}``."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.r = Repo(self._tmp.name)
+        self.r = _scratch_repo(self)
         self.r.write("layout/a.gds", b"GDS")
         self.pin = sha(b"GDS")
 
@@ -261,9 +266,7 @@ class SimEnvelopeNetlistClosure(unittest.TestCase):
     """``klt sim`` envelopes anchor on the body netlist and on every repo file it simulated (issue #367)."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.r = Repo(self._tmp.name)
+        self.r = _scratch_repo(self)
         self.r.write("sim/k/body.spice", b"BODY")
         self.r.write("design/dut.spice", b"DUT")
         self.pin = sha(b"BODY")
@@ -342,9 +345,7 @@ class YieldReportSamplesInput(unittest.TestCase):
     """A ``klt yield`` report names its sample set beside itself (issue #368)."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.r = Repo(self._tmp.name)
+        self.r = _scratch_repo(self)
         self.r.write("verification/signoff/yield/s.samples.json", b"SAMPLES")
         self.r.write("verification/signoff/yield/s.yield.json",
                      json.dumps({"samples": "s.samples.json", "measurement_count": 1, "measurements": []}))
@@ -367,9 +368,7 @@ class YieldReportSamplesInput(unittest.TestCase):
 
 class PexTestbenchInputs(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.r = Repo(tmp.name)
+        self.r = _scratch_repo(self)
         self.r.write("layout/chip.gds", b"GDS")
         self.r.write("sim/body.spice", "* bench\n")
         self.r.write("sim/dut.spice", "* schematic DUT\n")
@@ -465,9 +464,7 @@ class PexTestbenchInputs(unittest.TestCase):
 
 class InventoryListedHashes(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.r = Repo(self._tmp.name)
+        self.r = _scratch_repo(self)
         self.r.write("design/x.sch", "sch")
         self.r.write("sim/pdk.json", "pdk")
         inv = (
@@ -522,9 +519,7 @@ class RecordsFormatEnvelope(unittest.TestCase):
     VALID = {"path": "sig/e.json.records", "scope": "repo"}
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.r = Repo(self._tmp.name)
+        self.r = _scratch_repo(self)
         self.r.write("sig/attest.json", b"INVENTORY")
         self.r.write("sig/e.json.records", self.RECORDS)
         self.pin = sha(b"INVENTORY")
