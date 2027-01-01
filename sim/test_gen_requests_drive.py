@@ -1881,8 +1881,37 @@ class RailHistoryIncludeCards(unittest.TestCase):
                         )
 
 
-class RailHistoryPulseTiming(unittest.TestCase):
+class RailHistoryLockoutProbes(unittest.TestCase):
     SCRIPT = "gate-driver-core-drive-with-uvlo/klt/rail-history/gen_rail_history_requests.py"
+
+    def test_both_samples_use_the_lockout_node_for_the_leg(self):
+        sim = _stage_generator(self, self.SCRIPT)
+        out = (sim / self.SCRIPT).parent
+        manifest = out.parents[1] / "testbench/tb.json"
+        schematic_node = "V(X3.LOCKOUT)"
+        tb = json.loads(manifest.read_text())
+        tb["analyses"] = [
+            command.replace("v(x3.lockout)", schematic_node) for command in tb["analyses"]
+        ]
+        # An unrelated FIND with the same operand must keep its manifest spelling.
+        tb["measure"]["uvlo_vout_at_in_high_v"] = tb["measure"]["uvlo_lockout_at_in_high"]
+        manifest.write_text(json.dumps(tb))
+        proc = _run_generator(sim, self.SCRIPT)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+        for filename, node in (
+            ("request-from-zero.json", schematic_node),
+            ("request-extracted-from-zero-ss-27c-low.json", "v(xdut.x3_lockout)"),
+        ):
+            with self.subTest(request=filename):
+                rows = json.loads((out / filename).read_text())["measurements"]
+                cards = {row["name"]: row["spice"] for row in rows if "spice" in row}
+                for name, expected in (
+                    ("uvlo_lockout_at_in_high", node),
+                    ("uvlo_lockout_before_in_v", node),
+                    ("uvlo_vout_at_in_high_v", schematic_node),
+                ):
+                    self.assertIn(f" FIND {expected} ", cards[name])
 
     def _stage_delay(self, delay_ns):
         sim = _stage_generator(self, self.SCRIPT)
