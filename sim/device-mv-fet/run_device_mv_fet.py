@@ -321,6 +321,26 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         )
     add("")
 
+    def write_current_rows(quantity: str, scale: float, digits: int) -> None:
+        """One row per device for a width-normalized current: each configured
+        corner is converted once, and both the graded `typical`/27C reading
+        and the full-grid extrema are read from that same mapping."""
+        for suf, spec in DEVICES.items():
+            lo, typ, hi = spec[quantity]
+            per_corner = {
+                (s, t): results[(s, t)][f"{quantity}_a"][suf] * scale / spec["w"]
+                for s in SECTIONS for t in TEMPS
+            }
+            typ_val = per_corner[("typical", 27.0)]
+            verdict = _range_verdict(typ_val, lo, hi)
+            verdicts[suf][quantity] = verdict
+            add(
+                f"| `{suf}` | {fixed(lo, digits)} / {fixed(typ, digits)} / {fixed(hi, digits)} | "
+                f"{fixed(typ_val, digits)} | {verdict} | "
+                f"{fixed(min(per_corner.values()), digits)} .. "
+                f"{fixed(max(per_corner.values()), digits)} |"
+            )
+
     # --- Idsat ---
     add(
         "### Idsat (uA/um) -- |Vgs|=|Vds| = Vidsat "
@@ -332,19 +352,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "| pass/fail (`typical`,27C) | sim min..max (full grid) |"
     )
     add("|---|---|---|---|---|")
-    for suf, spec in DEVICES.items():
-        lo, typ, hi = spec["idsat"]
-        vals = [
-            results[(s, t)]["idsat_a"][suf] * 1e6 / spec["w"] for s in SECTIONS for t in TEMPS
-        ]
-        typ_val = results[("typical", 27.0)]["idsat_a"][suf] * 1e6 / spec["w"]
-        lo_sim, hi_sim = min(vals), max(vals)
-        verdict = _range_verdict(typ_val, lo, hi)
-        verdicts[suf]["idsat"] = verdict
-        add(
-            f"| `{suf}` | {fixed(lo, 1)} / {fixed(typ, 1)} / {fixed(hi, 1)} | "
-            f"{fixed(typ_val, 1)} | {verdict} | {fixed(lo_sim, 1)} .. {fixed(hi_sim, 1)} |"
-        )
+    write_current_rows("idsat", 1e6, 1)
     add("")
 
     # --- Ioff ---
@@ -358,19 +366,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "| pass/fail (`typical`,27C) | sim min..max (full grid, incl. -40/125C and ff/ss) |"
     )
     add("|---|---|---|---|---|")
-    for suf, spec in DEVICES.items():
-        lo, typ, hi = spec["ioff"]
-        val_27 = results[("typical", 27.0)]["ioff_a"][suf] * 1e12 / spec["w"]
-        vals_all = [
-            results[(s, t)]["ioff_a"][suf] * 1e12 / spec["w"] for s in SECTIONS for t in TEMPS
-        ]
-        lo_sim, hi_sim = min(vals_all), max(vals_all)
-        verdict = _range_verdict(val_27, lo, hi)
-        verdicts[suf]["ioff"] = verdict
-        add(
-            f"| `{suf}` | {fixed(lo, 2)} / {fixed(typ, 2)} / {fixed(hi, 2)} | "
-            f"{fixed(val_27, 2)} | {verdict} | {fixed(lo_sim, 2)} .. {fixed(hi_sim, 2)} |"
-        )
+    write_current_rows("ioff", 1e12, 2)
     add("")
     add(
         "Note: subthreshold leakage is strongly temperature- **and** "
