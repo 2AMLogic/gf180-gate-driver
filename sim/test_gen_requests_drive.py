@@ -88,6 +88,11 @@ class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase)
     held. The behavioural test edits the band in a sandbox and reads both
     requests back: the one check that can tell a limit read off the generator
     from a copy that agrees with it today.
+
+    Each test compares whole documents once its intended differences are
+    accounted for -- the tags and the corner set between the committed pair,
+    the two minima under the edited band -- so a width's formula, a ramp
+    step or a rail that moved is a difference like any other (issue #2345).
     """
 
     DIRECTORY = "input-transfer-characteristic/klt"
@@ -100,14 +105,15 @@ class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase)
     def _committed(self, name: str) -> dict:
         return json.loads((SIM / self.DIRECTORY / name).read_text())
 
-    @staticmethod
-    def _graded(document: dict) -> dict[str, dict]:
-        """The limit-bearing derived rows of a hysteresis request, by name."""
-        return {row["name"]: row for row in document["measurements"] if "limits" in row}
+    def _limited(self, document: dict) -> list[dict]:
+        """The limit-bearing rows of a hysteresis request: ``WIDTHS``, in order.
 
-    @staticmethod
-    def _ungraded(document: dict) -> list[dict]:
-        return [row for row in document["measurements"] if "limits" not in row]
+        A list, so a width the request carries twice is two rows here and
+        not one entry under its name.
+        """
+        rows = [row for row in document["measurements"] if "limits" in row]
+        self.assertEqual([row["name"] for row in rows], list(self.WIDTHS))
+        return rows
 
     def test_the_graded_request_is_the_characterisation_at_the_typical_point(
         self,
@@ -115,64 +121,46 @@ class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase)
         characterisation = self._committed(self.CHARACTERISATION)
         typical = self._committed(self.TYPICAL)
 
-        # The method: the same body and the same three ramp steps, verbatim.
-        self.assertEqual(typical["netlist"], characterisation["netlist"])
-        self.assertEqual(typical["analysis_steps"], characterisation["analysis_steps"])
-
-        # The rows: the same names in the same order, the ungraded ones identical.
+        # The graded rows: the two quasi-static widths at decision record 0001
+        # Decision 2's limit, 10 % of the logic rail's nominal 3.3 V.
+        bound = self._limited(typical)
         self.assertEqual(
-            [row["name"] for row in typical["measurements"]],
-            [row["name"] for row in characterisation["measurements"]],
+            [row["limits"] for row in bound], [{"min": 0.33}, {"min": 0.33}]
         )
-        self.assertEqual(self._ungraded(typical), self._ungraded(characterisation))
 
-        # The graded rows: the two quasi-static widths at the characterisation's
-        # own limit, each tagged with the item-5 row it grades.
-        graded, bound = self._graded(characterisation), self._graded(typical)
-        self.assertEqual(tuple(graded), self.WIDTHS)
-        for name in self.WIDTHS:
+        # The tag: each names the item-5 row it grades, ahead of its expression
+        # and its limit. Taken off here, so the rows compare below without it.
+        for row in bound:
             self.assertEqual(
-                {key: value for key, value in bound[name].items() if key != "spec_row"},
-                graded[name],
-                name,
+                list(row), ["name", "unit", "spec_row", "expr", "limits"], row["name"]
             )
-            self.assertEqual(
-                list(bound[name]), ["name", "unit", "spec_row", "expr", "limits"], name
-            )
-        self.assertEqual(
-            {bound[name]["spec_row"] for name in self.WIDTHS}, {"input_hysteresis"}
-        )
-
-        # The limit is decision record 0001 Decision 2's: 10 % of the logic
-        # rail's nominal 3.3 V.
-        self.assertEqual(
-            [bound[name]["limits"] for name in self.WIDTHS],
-            [{"min": 0.33}, {"min": 0.33}],
-        )
+            self.assertEqual(row.pop("spec_row"), "input_hysteresis", row["name"])
 
         # The corners: `tt` / 27 C, both rails nominal -- one of the
         # characterisation's own points -- and nothing else.
         axes, full = typical["corners"], characterisation["corners"]
+        (point,) = (entry for entry in full["process"] if entry["name"] == "tt")
         self.assertEqual([entry["name"] for entry in axes["process"]], ["tt"])
-        self.assertEqual(
-            axes["process"][0]["sections"],
-            next(entry["sections"] for entry in full["process"] if entry["name"] == "tt"),
-        )
+        self.assertEqual(axes["process"][0]["sections"], point["sections"])
         self.assertEqual(axes["temperature_c"], [27.0])
         self.assertIn(27.0, full["temperature_c"])
         self.assertEqual(
             axes["supply_v"], {"vsup_logic": [3.3], "vsup_drv": [5.0]}
         )
-        self.assertEqual(axes["supply_v"], full["supply_v"])
+
+        # Everything else: held to that one point, the characterisation is the
+        # graded request -- body, steps, rows, rails and envelope alike.
+        full["process"], full["temperature_c"] = [point], [27.0]
+        self.assertEqual(typical, characterisation)
 
     def test_the_band_is_one_definition_in_both_requests(self) -> None:
         """Editing the band moves both requests' graded limits together.
 
         ``HYSTERESIS_TYP_V`` is the volts figure each request grades, so set
         above the entry point in the sandbox it reaches both: each regenerated
-        request carries the edited minimum on the same two rows and nothing
-        else of either moves, while ``request-levels.json`` keeps its
-        committed bytes.
+        request is its committed document with the edited minimum on the same
+        two rows and nothing else of either moved, while
+        ``request-levels.json`` keeps its committed bytes.
         """
         edit = _install_above_entry_point(self.SCRIPT, "HYSTERESIS_TYP_V = 0.66")
         documents = _regenerate_under_edit(
@@ -183,11 +171,9 @@ class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase)
         )
         for name, (before, after) in documents.items():
             with self.subTest(request=name):
-                self.assertEqual(
-                    {row: r["limits"] for row, r in self._graded(after).items()},
-                    {row: {"min": 0.66} for row in self._graded(before)},
-                )
-                self.assertEqual(self._ungraded(after), self._ungraded(before))
+                for row in self._limited(before):
+                    row["limits"] = {"min": 0.66}
+                self.assertEqual(after, before)
 
 
 class LevelsBodyFollowsHysteresisCircuit(unittest.TestCase):
