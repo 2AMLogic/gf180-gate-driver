@@ -1009,17 +1009,13 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
             ("DEADINIT_5V0_RAIL_V", (self.FIVE_VOLT,), 5.1),
         ):
             with self.subTest(constant=constant):
-                # The definition line itself is rewritten: the case
-                # declarations render their cards on import, before anything
-                # spliced above the entry point would run.
-                def edit(tmp: pathlib.Path) -> None:
-                    _replace_once(
-                        self,
-                        tmp / self.GENERATOR,
-                        f"\n{constant} = {round(volts - 0.1, 1)!r}\n",
-                        f"\n{constant} = {volts!r}\n",
-                    )
-
+                # Rebound above the entry point: ``main()`` builds each deck
+                # with its request in ``startup_cases()``, so the one run
+                # renders both from the overridden rail, however the
+                # definition line is spelled.
+                edit = _install_above_entry_point(
+                    self.GENERATOR, f"{constant} = {volts!r}"
+                )
                 tmp = _run_in_sandbox(self, self.GENERATOR, edit)
                 documents = _compare_regenerated(
                     self, tmp, self.DIRECTORY, moved + _all_twins(moved)
@@ -1044,13 +1040,15 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
                             self.assertIn(f"nfb = {volts} V", comments)
                         if constant == "DEADINIT_5V0_RAIL_V":
                             self.assertIn(f"at {volts:g} V the settled", comments)
-                        self.assertEqual(
-                            after["options"]["initial_conditions"],
-                            [{"match": {}, "values": {"nfb": volts}}],
-                        )
-                        self.assertEqual(
-                            {**after, "options": before["options"]}, before
-                        )
+                        # The whole request, once: the initial condition is
+                        # the only option, and the only field, that moved.
+                        options = {
+                            **before["options"],
+                            "initial_conditions": [
+                                {"match": {}, "values": {"nfb": volts}}
+                            ],
+                        }
+                        self.assertEqual(after, {**before, "options": options})
 
     def test_a_shared_step_edit_moves_the_pair_alone(self) -> None:
         """The generator, run once under the pair's step at 5 ns: the case
