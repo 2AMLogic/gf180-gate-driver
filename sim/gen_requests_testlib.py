@@ -810,14 +810,15 @@ def _compare_regenerated(
 
     ``campaigns`` holds the directory's ``campaign-*.json`` specs to the
     same rules beside its requests: exactly the tracked ones written, each
-    not named in ``moved`` byte for byte, each named one returned. Off by
-    default, for the callers whose checks read the requests alone.
+    not named in ``moved`` byte for byte, each named one returned. A
+    directory that tracks none must write none. Off by default, for the
+    callers whose checks read the requests alone.
     """
     written = _written_requests(tmp, directory)
     tracked = _tracked_requests()[directory]
     if campaigns:
         written += _written_campaigns(tmp, directory)
-        tracked += _tracked_campaigns()[directory]
+        tracked += _tracked_campaigns().get(directory, [])
     case.assertEqual(written, tracked)
     documents: dict[str, tuple[dict, dict]] = {}
     for rel in written:
