@@ -14,6 +14,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from decimal import Decimal
 from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
@@ -24,6 +25,11 @@ PULSE = re.compile(
     r"^vpls pls 0 pulse\(0 1 (\d+)n (\d+)n (\d+)n (\d+)n (\d+)n\)$", re.MULTILINE
 )
 WINDOW = re.compile(r"\.meas tran (\w+)_([hl])\d_\w AVG \S+ FROM=(\d+)n TO=(\d+)n")
+# The hold width as the header and then the stimulus comment state it.
+HOLD_US = re.compile(
+    r"^\* (?:below\. Its IN pulse is replaced by a|IN held high for) (\S+) us\b",
+    re.MULTILINE,
+)
 
 sys.path.insert(0, str(SIM))
 from gen_requests_testlib import _load_by_path, run_output_generator  # noqa: E402
@@ -129,6 +135,8 @@ class LockoutHoldRequests(unittest.TestCase):
         body = (out / BODY).read_text()
         delay, rise, fall, high, _period = map(int, PULSE.search(body).groups())
         self.assertEqual(high, high_ns)
+        # Both comments spell the pulse's own width: "5" at 5000n, "4.9" at 4900n.
+        self.assertEqual(HOLD_US.findall(body), [str(Decimal(high) / 1000)] * 2)
         high_from, high_to = delay + rise, delay + rise + high
         low_from = high_to + fall
         for name in self.requests:
