@@ -60,6 +60,7 @@ from gen_requests_testlib import (  # noqa: E402
     _parse_request,
     _regenerate_under_edit,
     _replace_once,
+    _retimed_trip,
     _run_generator,
     _run_in_sandbox,
     _stage_generator,
@@ -950,21 +951,11 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             # and returns to zero at 400 us, so the falling search starts
             # there and the window runs to there -- the committed 10 ns step
             # and every row, limit and corner of the 20 us grid kept.
-            falling = signoff["measurements"][0]
-            self.assertIn(" TD=20u", falling["spice"])
             self.assertEqual(
                 _parse_request(slow.read_text()),
                 {
-                    **signoff,
+                    **_retimed_trip(self, signoff, "20u", "200u", "400u"),
                     "netlist": "body-bandgap-pdk-r-trip-slow.spice",
-                    "analysis": {"kind": "tran", "args": "10n 400u"},
-                    "measurements": [
-                        {
-                            **falling,
-                            "spice": falling["spice"].replace(" TD=20u", " TD=200u"),
-                        },
-                        *signoff["measurements"][1:],
-                    ],
                 },
             )
         # The 1k-flavour candidate's slow grid (issue #1234) is that document
@@ -1641,8 +1632,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         typ = self.limits.FALLING_TYP
         old_trig = f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1"
         new_trig = f"TRIG v(VDD_DRV) VAL={self.MOVED_FALLING_TYP:g} FALL=1"
-        old_td = " TD=20u"
-        new_td = f" TD={self.MOVED_TRIP_EDGE_S * 1e6:g}u"
+        new_peak = f"{self.MOVED_TRIP_EDGE_S * 1e6:g}u"
         old_card = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
         new_card = "vsup VDD_DRV 0 pwl(0 0 30u 6 60u 0)"
 
@@ -1674,17 +1664,9 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 with self.subTest(request=f"{directory}/{name}"):
                     rows = before["measurements"]
                     if name in default_trips:
-                        falling, *rest = rows
-                        self.assertIn(old_td, falling["spice"])
-                        moved_falling = {
-                            **falling,
-                            "spice": falling["spice"].replace(old_td, new_td),
-                        }
-                        expected = {
-                            **before,
-                            "analysis": {"kind": "tran", "args": "10n 60u"},
-                            "measurements": [moved_falling, *rest],
-                        }
+                        expected = _retimed_trip(
+                            self, before, "20u", new_peak, "60u"
+                        )
                     else:
                         triggered = [row for row in rows if old_trig in row["spice"]]
                         self.assertEqual(
