@@ -25,20 +25,19 @@ NOTE = (
 )
 TRAN = f"0.1n {STOP_NS}n"
 
-# Averaging windows in ns, by IN state: five while IN is high, starting once
-# the load has settled, and two after IN has returned low. Each group is in
-# time order; a derived row reads the last entry of its group.
-HIGH_WINDOWS = (
-    ("h1", 100, 1000),
-    ("h2", 1000, 2000),
-    ("h3", 2000, 3000),
-    ("h4", 3000, 4000),
-    ("h5", 4000, HOLD_HIGH_NS),
-)
-LOW_WINDOWS = (
-    ("l1", 5200, 5600),
-    ("l2", 5600, STOP_NS),
-)
+
+def _windows(prefix, boundaries):
+    """Name each interval between successive boundaries in one IN state."""
+    return tuple(
+        (f"{prefix}{i}", start, stop)
+        for i, (start, stop) in enumerate(zip(boundaries, boundaries[1:]), start=1)
+    )
+
+
+# Each state starts averaging after settling. Its last window feeds the
+# operating-point comparison. All boundaries are in ns.
+HIGH_WINDOWS = _windows("h", (100, 1000, 2000, 3000, 4000, HOLD_HIGH_NS))
+LOW_WINDOWS = _windows("l", (5200, 5600, STOP_NS))
 
 IDRV = "-i(vsup_drv)"
 PDRV = "-v(VDD_DRV)*i(vsup_drv)"
