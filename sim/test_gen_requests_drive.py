@@ -190,7 +190,21 @@ class TypicalHysteresisRequestIsTheCharacterisationAtOnePoint(unittest.TestCase)
 
 
 class LevelsBodyFollowsHysteresisCircuit(unittest.TestCase):
+    """``body-levels.spice`` is the hysteresis circuit with one waveform swapped.
+
+    The generator matches the stimulus block of ``body-hysteresis.spice``
+    verbatim rather than reading SPICE spellings, so an edit outside the
+    block reaches the levels body, and one inside it, or a second ``vpls``
+    beside it, is refused before any of the four files is written.
+    """
+
     SCRIPT = "input-transfer-characteristic/klt/gen_requests.py"
+    # (head of the card the edit lands on, its text before, its text after)
+    CIRCUIT_EDITS = (
+        ("cload ", "1n", "1n ic=0.1"),
+        ("vsup_drv ", "dc 5.0", "dc 5.5"),
+        ("bin IN ", "v(VDD_LOGIC)*v(pls)", "v(pls)*v(VDD_LOGIC)"),
+    )
 
     def setUp(self) -> None:
         self.sim = _stage_generator(self, self.SCRIPT)
@@ -198,54 +212,90 @@ class LevelsBodyFollowsHysteresisCircuit(unittest.TestCase):
         self.source = bench / "body-hysteresis.spice"
         self.levels = bench / "body-levels.spice"
 
-    def test_load_edit_reaches_levels_with_its_own_waveform(self) -> None:
-        original = (SIM / self.SCRIPT).with_name(self.levels.name).read_text()
-        (load,) = (line for line in original.splitlines() if line.startswith("cload "))
-        edited = f"{load} ic=0.1"
-        self.source.write_text(self.source.read_text().replace(load, edited))
+    def assert_refused(self, staged: str) -> None:
+        """Fail on ``staged`` naming the template and ``vpls``; write nothing."""
+        self.source.write_text(staged)
+        result = _run_generator(self.sim, self.SCRIPT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            f"{self.source.name}: expected the vpls placeholder block", result.stderr
+        )
+        self.assertEqual(
+            _written_files(self.source.parent), [self.source.name, "gen_requests.py"]
+        )
 
+    def test_unchanged_template_renders_one_active_plateau_source(self) -> None:
+        (placeholder,) = (
+            line for line in self.source.read_text().splitlines() if line.startswith("vpls ")
+        )
         result = _run_generator(self.sim, self.SCRIPT)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.levels.read_text(), original.replace(load, edited))
+        # Every line naming vpls, so a commented-out source would show here too.
+        (waveform,) = (
+            line for line in self.levels.read_text().splitlines() if "vpls" in line.lower()
+        )
+        self.assertTrue(waveform.startswith("vpls pls 0 pwl("), waveform)
+        self.assertNotEqual(waveform, placeholder)
+
+    def test_circuit_edits_reach_levels_with_its_own_waveform(self) -> None:
+        original = (SIM / self.SCRIPT).with_name(self.levels.name).read_text()
+        source = self.source.read_text()
+        for head, before, after in self.CIRCUIT_EDITS:
+            with self.subTest(card=head):
+                (card,) = (line for line in original.splitlines() if line.startswith(head))
+                edited = card.replace(before, after)
+                self.assertNotEqual(edited, card)
+                self.source.write_text(source.replace(card, edited))
+
+                result = _run_generator(self.sim, self.SCRIPT)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.levels.read_text(), original.replace(card, edited))
 
     def test_invalid_placeholder_writes_nothing(self) -> None:
         source = self.source.read_text()
         (waveform,) = (
             line for line in source.splitlines(keepends=True) if line.startswith("vpls ")
         )
-        # A delay on the levels source would shift the first 0.7 plateau
-        # past the request's 9.95 us sample, even across a blank or comment.
-        continued = "vpls must be a single-line PWL card"
-        duplicate = "expected one vpls PWL card, found 2"
         conditional = (
             ".param variant=1\n.if (variant)\n{active}\n.else\n"
             + waveform
             + ".endif\n"
         )
-        cases = (
-            ("", "expected one vpls PWL card, found 0"),
-            (waveform * 2, duplicate),
-            (waveform + "+ td=10u\n", continued),
-            (waveform + "\n* delay\n  + td=10u\n", continued),
-            (waveform + "  // delay\n+ td=10u\n", continued),
+        # A delay on the levels source would shift the first 0.7 plateau
+        # past the request's 9.95 us sample, even across a blank or comment.
+        replacements = (
+            "",
+            waveform * 2,
+            waveform + "+ td=10u\n",
+            waveform + "\n* delay\n  + td=10u\n",
+            waveform + "  // delay\n+ td=10u\n",
             # The active branch would keep the placeholder if the generator
             # counted only the plain spelling in the inactive branch.
-            (conditional.format(active=waveform.rstrip() + " $ nominal"), duplicate),
-            (conditional.format(active="vpls, pls, 0 pwl(0 0 1 0)"), duplicate),
-            ("  VPLS,pls,0 pwl(0 0 1 0)\n" + waveform, duplicate),
-            ("vpls, pls, 0 pwl(0 0 1 0)\n", continued),
-            (waveform.rstrip("\n") + " $ nominal\n", continued),
-            ("  " + waveform.upper().rstrip("\n") + " ; x\n" + waveform, duplicate),
+            conditional.format(active=waveform.rstrip() + " $ nominal"),
+            conditional.format(active="vpls, pls, 0 pwl(0 0 1 0)"),
+            "  VPLS,pls,0 pwl(0 0 1 0)\n" + waveform,
+            "vpls, pls, 0 pwl(0 0 1 0)\n",
+            waveform.rstrip("\n") + " $ nominal\n",
+            "  " + waveform.upper().rstrip("\n") + " ; x\n" + waveform,
         )
-        for replacement, diagnostic in cases:
-            with self.subTest(replacement=replacement):
-                self.source.write_text(source.replace(waveform, replacement))
-                result = _run_generator(self.sim, self.SCRIPT)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(diagnostic, result.stderr)
-                self.assertEqual(
-                    _written_files(self.source.parent), [self.source.name, "gen_requests.py"]
-                )
+        cases = [(waveform, replacement) for replacement in replacements]
+        cases += [
+            # Matched mid-line, the comment's prefix would stay behind and
+            # comment out the rendered source.
+            ("\n* unit triangle", "\n* test * unit triangle"),
+            ("(placeholder; each", "(placeholder: each"),
+            ("pwl(0 0 1 0)", "pwl(0 0 1 1)"),
+            (waveform, waveform + "\n"),
+        ]
+        for before, after in cases:
+            with self.subTest(before=before, after=after):
+                self.assertEqual(source.count(before), 1)
+                self.assert_refused(source.replace(before, after))
+
+    def test_second_vpls_beside_the_intact_placeholder_writes_nothing(self) -> None:
+        source = self.source.read_text()
+        self.assertTrue(source.endswith("\n"))
+        self.assert_refused(source + "  VpLs,pls,0 pwl(0 0 1 0)\n")
 
 
 class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
