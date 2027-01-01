@@ -613,8 +613,7 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
             tb["checks"]["n3_max_v"]["max"] = 6.5
 
         _, sim = self._sandbox(
-            (self.UVLO, tighten),
-            (self.UVLO, self._lengthen),
+            (self.UVLO, tighten, self._lengthen),
             scripts=tuple(self.GENERATORS.values()),
         )
         self._generate_ok(sim, self.GENERATORS[self.DRIVE])
@@ -2938,15 +2937,15 @@ class DriveRequestsFollowTheManifestUvloProbes(
             script for facet in self.GENERATORS.values() for script in facet
         )
         _, sim = self._sandbox(
-            (self.SCHEMATIC, self._lengthen),
-            (self.SCHEMATIC, self._schematic_sample),
-            (self.SCHEMATIC, self._tighten),
-            (self.SCHEMATIC, self._grade),
-            (self.DRIVE, self._lengthen),
-            (self.DRIVE, self._grade),
-            (self.UVLO, self._lengthen),
-            (self.UVLO, self._extracted_sample),
-            (self.UVLO, self._grade),
+            (
+                self.SCHEMATIC,
+                self._lengthen,
+                self._schematic_sample,
+                self._tighten,
+                self._grade,
+            ),
+            (self.DRIVE, self._lengthen, self._grade),
+            (self.UVLO, self._lengthen, self._extracted_sample, self._grade),
             scripts=scripts,
         )
         self._wrap_parser(sim)
@@ -3002,7 +3001,7 @@ class DriveRequestsFollowTheManifestUvloProbes(
         which it never runs, cannot fail the setup.
         """
         root, _ = self._sandbox(
-            *((self.SCHEMATIC, edit) for edit in edits),
+            (self.SCHEMATIC, *edits),
             attribution=True,
             scripts=(),
         )

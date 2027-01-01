@@ -455,7 +455,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         two aggregates, eleven waveforms and two ratios."""
         cards = {name: card for name, _, _, card in self.CARDS}
         peaks = {name: expr for name, _, _, expr in self.PEAKS}
-        _, sim = self._sandbox((self.SLUG, self._lengthen), (self.SLUG, self._move))
+        _, sim = self._sandbox((self.SLUG, self._lengthen, self._move))
         self._wrap_parser(sim)
         self._generate_ok(sim, self.GENERATOR)
         for dut in self.DUTS:
@@ -551,12 +551,15 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         requests' thin-oxide maximum alone exchanges its first two
         intermediates."""
         _, sim = self._sandbox(
-            *(
-                (self.SLUG, partial(self._restated, command=was, lines=[now]))
-                for was, now in (
-                    ("meas tran mq1 max dq1", "meas tran mq1 max dq2"),
-                    ("meas tran mq2 max dq2", "meas tran mq2 max dq1"),
-                )
+            (
+                self.SLUG,
+                *(
+                    partial(self._restated, command=was, lines=[now])
+                    for was, now in (
+                        ("meas tran mq1 max dq1", "meas tran mq1 max dq2"),
+                        ("meas tran mq2 max dq2", "meas tran mq2 max dq1"),
+                    )
+                ),
             )
         )
         self._generate_ok(sim, self.GENERATOR)
@@ -702,9 +705,12 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         ):
             with self.subTest(case=case):
                 _, sim = self._sandbox(
-                    *(
-                        (self.SLUG, partial(self._restated, command=c, lines=l))
-                        for c, l in edits
+                    (
+                        self.SLUG,
+                        *(
+                            partial(self._restated, command=c, lines=l)
+                            for c, l in edits
+                        ),
                     )
                 )
                 self._assert_refusal_preserves_both_requests(sim, *expected)
