@@ -67,6 +67,7 @@ from gen_requests_testlib import (  # noqa: E402
     _tracked_campaigns,
     _tracked_requests,
     _twins,
+    _uvlo_dut_lines,
     _written_requests,
 )
 
@@ -1075,20 +1076,8 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         variant, or a campaign that drifted from the baseline's, would make
         the comparison the study reports a comparison of two things.
         """
-        study = STARTUP_KLT.parent
-
-        def dut_lines(name: str) -> list[str]:
-            # Below the header: from the commented ``.subckt`` card on.
-            lines = (study / name).read_text().splitlines()
-            (start,) = [
-                index
-                for index, line in enumerate(lines)
-                if line.startswith("*.subckt uvlo ")
-            ]
-            return lines[start:]
-
-        baseline = dut_lines("uvlo_bandgap_ref_pdk_r.spice")
-        variant = dut_lines("uvlo_bandgap_ref_pdk_r_bigpair.spice")
+        baseline = _uvlo_dut_lines(self, "uvlo_bandgap_ref_pdk_r.spice")
+        variant = _uvlo_dut_lines(self, "uvlo_bandgap_ref_pdk_r_bigpair.spice")
         self.assertEqual(len(variant), len(baseline))
         changed = [
             (old, new) for old, new in zip(baseline, variant) if old != new

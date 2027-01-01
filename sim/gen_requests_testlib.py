@@ -24,8 +24,8 @@ Top to bottom:
   manifest and regenerate;
 - ``_load_by_path`` for a fresh generator module and ``_load_harness`` for
   the harness module the tests patch;
-- the startup grids, observation window helpers, ``_deck_cards`` and
-  ``_assert_dut_swap``;
+- the startup grids, observation window helpers, ``_deck_cards``,
+  ``_uvlo_dut_lines`` and ``_assert_dut_swap``;
 - ``DriveTransientEdit`` and ``OxideTransientEdit``, the transient-edit
   fixtures the drive and oxide-safety classes apply.
 
@@ -1151,6 +1151,34 @@ def _deck_cards(body: pathlib.Path) -> list[str]:
         for line in body.read_text().splitlines()
         if line and not line.startswith("*")
     ]
+
+
+def _uvlo_dut_lines(
+    case: unittest.TestCase, name: str, *, default: str | None = None
+) -> list[str]:
+    """Check the study DUT's header and keep every line from the marker on.
+
+    The commented subcircuit marker does not disable circuitry above it.
+    Only the mirror sweep declares a parameter there, and a later declaration
+    would override its default.
+    """
+    lines = (STARTUP_KLT.parent / name).read_text().splitlines()
+    markers = [
+        i for i, line in enumerate(lines) if line.startswith("*.subckt uvlo ")
+    ]
+    case.assertEqual(len(markers), 1, f"{name} needs one *.subckt uvlo marker")
+    start = markers[0]
+    header_cards = [
+        line
+        for line in lines[:start]
+        if line.strip() and not line.lstrip().startswith("*")
+    ]
+    case.assertEqual(header_cards, [] if default is None else [default], name)
+    body = lines[start:]
+    if default is not None:
+        for line in body:
+            case.assertNotRegex(line, r"(?i)^\s*\.param\b", name)
+    return body
 
 
 def _assert_dut_swap(
