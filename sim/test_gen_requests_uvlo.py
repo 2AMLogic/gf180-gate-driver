@@ -51,7 +51,9 @@ from gen_requests_testlib import (  # noqa: E402
     _WINDOW,
     GUARANTEED_OFF_KLT,
     LMOS_CAMPAIGN_LENGTHS,
+    STARTUP_BELOW_WINDOW_REQUESTS,
     STARTUP_KLT,
+    STARTUP_RAMP_REQUESTS,
     UVLO_KLT,
     _assert_dut_swap,
     _deck_cards,
@@ -67,6 +69,7 @@ from gen_requests_testlib import (  # noqa: E402
     _stage_generator,
     _tracked_campaigns,
     _tracked_requests,
+    _tracked_startup_requests,
     _twins,
     _uvlo_dut_lines,
     _written_campaigns,
@@ -397,142 +400,92 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
             with self.subTest(limits="patched"):
                 self._assert_written_limits(patched)
 
+
 class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
-    """The KLT generator and the study measure at the same levels.
-
-    ``klt/gen_requests.py``'s ``.meas`` thresholds and graded limits and the
-    study's startup measurement rows all read ``harness/uvlo_levels.py``.
-    This class holds them to it from what they emit, not from how their
-    source is written: a one-sided edit would move the crossing in one
-    generator's requests and leave the other's on the old definition.
-
-    The behavioural check replaces the shared module's levels (1.5 V -> 1.2 V,
-    0.5 V -> 0.4 V), loads the shared builder and the entry points on top of
-    that, and checks that the trip and response requests and every startup
-    measurement row that depends on the levels -- slow-ramp assert and
-    release, settled lockout, 5 V hold lockout, brownout OUT and re-release,
-    graded dead-init, and the two graded states of the candidate response
-    requests -- move while the shared builder's own response trigger stays
-    where it was. The trip and response builders are
-    ``harness/klt_uvlo.py``'s and bind the lockout level and the OUT-low
-    proxy for every KLT trip and response request, so the test re-loads the
-    shared builder on top of the patched module before the generators that
-    import it.
-    """
-
-    PATCHED = {"LOCKOUT_LEVEL_V": 1.2, "OUT_LOW_V": 0.4}
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.levels = _load_harness("uvlo_levels")
-        cls.uvlo = _load_harness("klt_uvlo")
-        cls.gen = _load_uvlo_trip_generator()
-        cls.startup = _load_startup_generator()
+    """Follow edits to the shared levels through final request assembly."""
 
     def test_shared_levels_move_the_klt_requests(self) -> None:
-        """The trip, response and startup requests all read the shared levels.
+        """Only lockout crossings, the OUT target and their graded limits move.
 
-        The shared builder, the generator and the reference-study generator are
-        loaded with the shared module saying 1.2 V / 0.4 V and asked for their
-        measurements. Every ``.meas`` threshold and graded limit that names a
-        level moves -- trip, response, below-window holds, slow-ramp assert
-        and release, settled lockout, 5 V hold lockout, brownout OUT and
-        re-release, graded dead-init, and the candidate response requests'
-        released and locked-out states -- while the response trigger
-        (``harness/klt_uvlo.py``'s own ``RESPONSE_TRIG_V``, deliberately not
-        a shared level) and the non-level limits stay put.
+        Start from each committed document so the response trigger, release
+        and core-alive floors, and every unrelated field must stay put.
+        The rail requests and 5 V dead-init requests stay unchanged.
         """
-        def by_name(rows):
-            return {m["name"]: m for m in rows}
+        levels = _load_harness("uvlo_levels")
+        old_lockout, old_out_low = levels.LOCKOUT_LEVEL_V, levels.OUT_LOW_V
+        lockout, out_low = 1.2, 0.4
+        self.assertNotEqual(old_lockout, lockout)
+        self.assertNotEqual(old_out_low, out_low)
 
-        def snapshot(gen, startup):
-            return {
-                "trip": by_name(gen.trip()["measurements"]),
-                "response": by_name(gen.response()["measurements"]),
-                "hold_below": by_name(startup.hold_below("0", "1n")),
-                "ramp_slow": by_name(startup.ramp_slow("0", "1n")),
-                "hold_5v": by_name(startup.hold_5v("0", "1n")),
-                "brownout": by_name(startup.brownout("1n")),
-                "deadinit": by_name(startup.deadinit(True, "1n")),
-                "response_state": by_name(startup.response_state("500n")),
-            }
+        def edit_levels(tmp: pathlib.Path) -> None:
+            with (tmp / "harness" / "uvlo_levels.py").open("a") as module:
+                module.write(f"\nLOCKOUT_LEVEL_V = {lockout}\nOUT_LOW_V = {out_low}\n")
 
-        committed = snapshot(self.gen, self.startup)
-        with mock.patch.multiple(self.levels, **self.PATCHED):
-            # klt_uvlo binds the lockout level at import like every other
-            # entry point, so the shared builder is re-loaded on top of the
-            # patched module before the generators that import it. The cleanup
-            # reload puts the committed levels back once the patch is undone.
-            self.addCleanup(importlib.reload, self.uvlo)
-            importlib.reload(self.uvlo)
-            moved = snapshot(_load_uvlo_trip_generator(), _load_startup_generator())
+        def move_clause(row: dict, old: str, new: str) -> None:
+            self.assertEqual(row["spice"].count(old), 1, row["name"])
+            row["spice"] = row["spice"].replace(old, new)
 
-        lockout, out_low = self.PATCHED["LOCKOUT_LEVEL_V"], self.PATCHED["OUT_LOW_V"]
-        old_lockout_clause = f"v(lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
-        new_lockout_clause = f"v(lockout)={lockout:g}"
+        def move_crossing(row: dict) -> None:
+            move_clause(
+                row,
+                f"WHEN v(lockout)={old_lockout:g} ",
+                f"WHEN v(lockout)={lockout:g} ",
+            )
 
-        for group, names in (
-            ("trip", ("falling_trip_v", "rising_trip_v")),
-            ("ramp_slow", ("release_v", "assert_v")),
-            ("brownout", ("rerelease_v",)),
-        ):
-            for name in names:
-                with self.subTest(group=group, row=name):
-                    self.assertIn(new_lockout_clause, moved[group][name]["spice"])
-                    self.assertEqual(
-                        moved[group][name]["spice"],
-                        committed[group][name]["spice"].replace(
-                            old_lockout_clause, new_lockout_clause
-                        ),
+        def move_limit(row: dict, bound: str, old: float, new: float) -> None:
+            self.assertEqual(row["limits"], {bound: old}, row["name"])
+            row["limits"][bound] = new
+
+        # Each grid uses the same measurements as its original stimulus.
+        startup = {
+            path.with_name(name): path.name
+            for path in _tracked_startup_requests()
+            for name in (path.name, *_twins(path.name))
+        }
+        for rel, actual in _uvlo_outputs(self, edit_levels).items():
+            with self.subTest(request=rel):
+                path = SIM / rel
+                expected = json.loads(path.read_text())
+                rows = {row["name"]: row for row in expected["measurements"]}
+                self.assertEqual(len(rows), len(expected["measurements"]))
+                stimulus = startup.get(path)
+                if stimulus is not None:
+                    self.assertIn("limits", rows["nvref_settled"])
+
+                if rel in UvloGeneratorsShareTheTripRequest.TRIP_REQUESTS:
+                    move_crossing(rows["falling_trip_v"])
+                    move_crossing(rows["rising_trip_v"])
+                elif rel in UvloGeneratorsShareTheTripRequest.RESPONSE_REQUESTS:
+                    move_clause(
+                        rows["response_s"],
+                        f"TARG v(OUT) VAL={old_out_low:g} FALL=1",
+                        f"TARG v(OUT) VAL={out_low:g} FALL=1",
                     )
-                    self.assertNotEqual(
-                        moved[group][name]["spice"],
-                        committed[group][name]["spice"],
-                    )
+                    if path.parent == STARTUP_KLT:
+                        move_limit(rows["start_lockout_max"], "max", old_lockout, lockout)
+                        move_limit(rows["end_out_max"], "max", old_out_low, out_low)
+                elif stimulus in STARTUP_BELOW_WINDOW_REQUESTS:
+                    move_limit(rows["lockout_min"], "min", old_lockout, lockout)
+                    move_limit(rows["out_max"], "max", old_out_low, out_low)
+                elif stimulus in STARTUP_RAMP_REQUESTS:
+                    move_limit(rows["lockout_settled"], "max", old_lockout, lockout)
+                    if stimulus in (
+                        "request-startup-ramp-slow.json",
+                        "request-startup-ramp-harness.json",
+                    ):
+                        self.assertIn("limits", rows["release_v"])
+                        move_crossing(rows["release_v"])
+                        move_crossing(rows["assert_v"])
+                elif stimulus == "request-startup-hold-5v0.json":
+                    move_limit(rows["lockout_max"], "max", old_lockout, lockout)
+                elif stimulus == "request-startup-brownout.json":
+                    self.assertIn("limits", rows["rerelease_v"])
+                    move_crossing(rows["rerelease_v"])
+                    move_limit(rows["hold_out_max"], "max", old_out_low, out_low)
+                elif stimulus == "request-startup-deadinit-5v0.json":
+                    self.assertNotIn("limits", rows["lockout_settled"])
 
-        response = moved["response"]["response_s"]["spice"]
-        committed_response = committed["response"]["response_s"]["spice"]
-        self.assertIn(f"TARG v(OUT) VAL={out_low:g} FALL=1", response)
-        self.assertNotEqual(response, committed_response)
-        self.assertEqual(
-            response.partition(" TARG")[0],
-            committed_response.partition(" TARG")[0],
-            "the response trigger moved with the levels; it is the shared "
-            "builder's own (the fixed typical trip), not a shared level",
-        )
-
-        for group, row, expected in (
-            ("hold_below", "lockout_min", {"min": lockout}),
-            ("hold_below", "out_max", {"max": out_low}),
-            ("ramp_slow", "lockout_settled", {"max": lockout}),
-            ("hold_5v", "lockout_max", {"max": lockout}),
-            ("brownout", "hold_out_max", {"max": out_low}),
-            ("deadinit", "lockout_min", {"min": lockout}),
-            ("deadinit", "out_max", {"max": out_low}),
-            ("response_state", "start_lockout_max", {"max": lockout}),
-            ("response_state", "end_out_max", {"max": out_low}),
-        ):
-            with self.subTest(group=group, row=row):
-                self.assertEqual(moved[group][row]["limits"], expected)
-                self.assertNotEqual(
-                    moved[group][row]["limits"],
-                    committed[group][row]["limits"],
-                )
-
-        for group, row in (
-            ("ramp_slow", "release_v"),
-            ("brownout", "rerelease_v"),
-            ("hold_below", "nvref_settled"),
-            ("ramp_slow", "nvref_settled"),
-            ("hold_5v", "nvref_settled"),
-            ("brownout", "nvref_settled"),
-            ("deadinit", "nvref_settled"),
-        ):
-            with self.subTest(unchanged_limits=(group, row)):
-                self.assertEqual(
-                    moved[group][row]["limits"],
-                    committed[group][row]["limits"],
-                )
+                self.assertEqual(actual, expected)
 
 
 def _uvlo_outputs(
