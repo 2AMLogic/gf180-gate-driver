@@ -813,6 +813,11 @@ class RecordBodyGoldenTests(unittest.TestCase):
     ``campaign.py``; ``sim/`` records are append-only evidence, so the refactor
     must not change a single byte of generated markdown.
 
+    The ``indrv-*`` goldens have been regenerated since: issue #2321 removed
+    the shared helpers' ``dash`` argument, so the text they contribute to an
+    IN_DRV body now reads ``--`` where #344 had preserved that runner's ``—``.
+    Nothing else in them changed, and committed records are not edited.
+
     The ``ronw-*`` goldens were captured the same way for issue #442, which
     replaced that runner's private copy of ``control_table_rows`` with the
     shared helper plus a format override. They are rendered with the committed
@@ -832,18 +837,16 @@ class RecordBodyGoldenTests(unittest.TestCase):
     #: disclaimer. Spelled out here, not read from `campaign.trailer_lines`,
     #: so that rewording or dropping the note there fails these tests.
     SMOKE_NOTE = (
-        "\n> **NOTE**: produced by a `--smoke` run {dash} a deliberately thin "
+        "\n> **NOTE**: produced by a `--smoke` run -- a deliberately thin "
         "sample set for pipeline debugging, not evidence.\n"
     )
-    #: The dash each runner passes to `campaign.trailer_lines`.
-    SMOKE_NOTE_DASH = {"indrv": "—", "inb": "--", "taper": "--", "ronw": "--"}
 
     def pinned_body(self, key: str, scenario: str, smoke: bool) -> str:
         """The bytes runner `key`'s `scenario` render must equal: the
         scenario's golden, followed under `--smoke` by the smoke note."""
         body = (self.GOLDEN_DIR / f"{key}-{scenario}.md").read_text()
         if smoke:
-            body += self.SMOKE_NOTE.format(dash=self.SMOKE_NOTE_DASH[key])
+            body += self.SMOKE_NOTE
         return body
 
     def test_every_runner_scenario_matches_its_golden(self):
@@ -1689,7 +1692,7 @@ class RecordSectionHelperTests(unittest.TestCase):
         outcomes = [_outcome([5.1, 5.2], statuses=["ok", "failed"]), _outcome([5.3])]
         line, drawn, converged = campaign.statistical_convention_line(
             outcomes, n_samples=2, base_seed=73, source_experiment="source",
-            reference_record="ref", dash="—", detail="Per-draw detail.",
+            reference_record="ref", detail="Per-draw detail.",
             reference_suffix="'s raw value.",
         )
         self.assertEqual((drawn, converged), (3, 2))
@@ -1701,16 +1704,16 @@ class RecordSectionHelperTests(unittest.TestCase):
 
     def test_run_budget_includes_two_controls_and_a_baseline_per_point(self):
         self.assertEqual(
-            campaign.run_budget_line(3, 4, 100, scope="full grid", dash="—"),
+            campaign.run_budget_line(3, 4, 100, scope="full grid"),
             "  - 3 PVT point(s) (full grid), each carrying 4 Monte Carlo mismatch draws "
-            "plus 2 zero-sigma controls and 1 plain-deck baseline — 21 ngspice runs, 1.7 min wall.",
+            "plus 2 zero-sigma controls and 1 plain-deck baseline -- 21 ngspice runs, 1.7 min wall.",
         )
 
     def test_netlist_provenance_includes_both_hashes_and_runner_detail(self):
         self.assertEqual(
             campaign.netlist_provenance_line(
                 fixture.TB, source_experiment="source", reference_record="ref",
-                dash="--", detail=", with the same stimulus.",
+                detail=", with the same stimulus.",
             ),
             f"- **Netlist provenance**: design -- DUT `design/fake.spice` (sha256 `{'d' * 64}`), "
             f"driven by `sim/source/testbench/fake_tb.spice` (sha256 `{'n' * 64}`) -- "
@@ -1737,11 +1740,11 @@ class RecordSectionHelperTests(unittest.TestCase):
                 )
 
     def test_dropped_note_pluralises_and_reports_none(self):
-        self.assertEqual(campaign.dropped_note(10, 10, "--"), " All 10 draws converged; none is excluded.")
-        one = campaign.dropped_note(10, 9, "--")
+        self.assertEqual(campaign.dropped_note(10, 10), " All 10 draws converged; none is excluded.")
+        one = campaign.dropped_note(10, 9)
         self.assertIn("1 of 10 draws did not converge and is excluded", one)
         self.assertIn("leaving 9 in the distribution.", one)
-        self.assertIn("2 of 10 draws did not converge and are excluded", campaign.dropped_note(10, 8, "--"))
+        self.assertIn("2 of 10 draws did not converge and are excluded", campaign.dropped_note(10, 8))
 
     def test_verdict_for_requires_bound_and_control(self):
         self.assertEqual(campaign.verdict_for(True, True), "PASS")
@@ -1892,30 +1895,30 @@ class RecordSectionHelperTests(unittest.TestCase):
         self.assertIn("distribution_table_rows", campaign.__all__)
 
     def test_reference_coverage_is_silent_only_when_complete(self):
-        self.assertEqual(campaign.reference_coverage("rec", 3, 3, "--"), ("", None))
-        self.assertEqual(campaign.reference_coverage("rec", 0, 0, "--"), ("", None))
+        self.assertEqual(campaign.reference_coverage("rec", 3, 3), ("", None))
+        self.assertEqual(campaign.reference_coverage("rec", 0, 0), ("", None))
 
     def test_reference_coverage_discloses_a_wholly_skipped_cross_check(self):
-        note, anomaly = campaign.reference_coverage("rec", 0, 3, "--")
+        note, anomaly = campaign.reference_coverage("rec", 0, 3)
         self.assertIn("was **not performed**", note)
         self.assertIn("any of the 3 PVT points", note)
         self.assertIn("not zero residuals", note)
         self.assertIn("did not run at 3 of 3 PVT points", anomaly)
 
     def test_reference_coverage_discloses_a_partial_cross_check(self):
-        note, anomaly = campaign.reference_coverage("rec", 2, 3, "--")
+        note, anomaly = campaign.reference_coverage("rec", 2, 3)
         self.assertIn("covers 2 of 3 PVT points only", note)
         self.assertIn("1 point had no reference log in `rec`", note)
         self.assertIn("did not run at 1 of 3 PVT point", anomaly)
 
     def test_non_converged_section_lists_failed_draws(self):
         outcome = _outcome([5.1, 5.2], statuses=["ok", "failed"])
-        lines = campaign.non_converged_section([outcome], 2, "--", ", why.", "closing")
+        lines = campaign.non_converged_section([outcome], 2, ", why.", "closing")
         text = "\n".join(lines)
         self.assertIn("**1 of 2 draws** did not complete and is excluded", text)
         self.assertIn("| `tt_27c_vdrv5p00v` | 2 | 101 |", text)
         self.assertEqual(lines[-2], "closing")
-        none = campaign.non_converged_section([_outcome([5.1])], 1, "--", "", "")
+        none = campaign.non_converged_section([_outcome([5.1])], 1, "", "")
         self.assertIn("None -- all 1 mismatch draws completed", "\n".join(none))
 
 

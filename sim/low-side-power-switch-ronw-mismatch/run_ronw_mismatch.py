@@ -355,11 +355,11 @@ def build_record_body(
         "swept as an explicit gate-bias point, not a supply tolerance."
     )
     add(campaign.run_budget_line(
-        len(outcomes), n_samples, wall, scope="full 5 process × 3 temperature grid, no narrowing", dash="--",
+        len(outcomes), n_samples, wall, scope="full 5 process × 3 temperature grid, no narrowing",
     ))
     convention, drawn, converged = campaign.statistical_convention_line(
         outcomes, n_samples=n_samples, base_seed=BASE_SEED,
-        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="--",
+        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD,
         detail=(
             "reported σ is the sample standard deviation over the draws, reported worst case "
             "is the observed maximum, not a fitted quantile."
@@ -411,9 +411,7 @@ def build_record_body(
     # A `--smoke` run legitimately visits a corner the reference never did; a
     # full run that cannot compare every point has skipped the cross-check it
     # advertises, and must not report PASS on it (#442).
-    ref_note, ref_anomaly = campaign.reference_coverage(
-        REFERENCE_RECORD, ref_compared, len(outcomes), "--"
-    )
+    ref_note, ref_anomaly = campaign.reference_coverage(REFERENCE_RECORD, ref_compared, len(outcomes))
     if ref_anomaly is not None and not args.smoke:
         anomalies.append(ref_anomaly)
     add("")
@@ -503,7 +501,6 @@ def build_record_body(
         campaign.non_converged_section(
             outcomes,
             drawn,
-            "--",
             ". Listed here rather than dropped silently, per decision "
             "record 0017's convention -- each is reproducible from the "
             "seed below.",
@@ -558,7 +555,7 @@ def build_record_body(
     if worst_excursion is None:
         verdict = "ERROR"
         if not converged:
-            add(campaign.error_verdict_line("--"))
+            add(campaign.error_verdict_line())
             add("")
             add(
                 "  No Monte Carlo draw converged at any PVT point. This campaign "
@@ -693,7 +690,6 @@ def build_record_body(
             "(none -- first Monte Carlo / local-mismatch record for "
             "`spec/low-side-power-switch.md`)",
             args.smoke,
-            "--",
         )
     )
 
