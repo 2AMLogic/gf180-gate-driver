@@ -1063,7 +1063,8 @@ def _load_harness(name: str):
     return importlib.import_module(f"harness.{name}")
 
 
-_WINDOW = re.compile(r"FROM=\S+ TO=\S+")
+# A ``.meas`` observation window; the groups are its two endpoints.
+_WINDOW = re.compile(r"FROM=(\S+) TO=(\S+)")
 
 # The startup stimuli that grade the below-window output state: the two
 # stuck rails below the window, the 2.0 V dead-init case and its MKICK-deleted
@@ -1099,18 +1100,18 @@ def _without_window(row: dict) -> dict:
 def _window_ends(request: dict) -> list[str]:
     """The ``TO=`` end of every windowed row of a request, in row order."""
     return [
-        window.split("TO=")[1]
+        end
         for row in request["measurements"]
-        for window in _WINDOW.findall(row["spice"])
+        for _, end in _WINDOW.findall(row["spice"])
     ]
 
 
 def _window_starts(request: dict) -> list[str]:
     """The ``FROM=`` start of every windowed row of a request, in row order."""
     return [
-        window.split("FROM=")[1].partition(" TO=")[0]
+        start
         for row in request["measurements"]
-        for window in _WINDOW.findall(row["spice"])
+        for start, _ in _WINDOW.findall(row["spice"])
     ]
 
 
@@ -1120,10 +1121,10 @@ def _rewindowed(row: dict, start: str | None, stop: str | None) -> dict:
     its own endpoint where it is ``None``."""
 
     def moved(match: re.Match) -> str:
-        origin, end = match.group(0).split(" TO=")
+        origin, end = match.groups()
         if start is not None:
-            origin = f"FROM={start}"
-        return f"{origin} TO={stop or end}"
+            origin = start
+        return f"FROM={origin} TO={stop or end}"
 
     return {**row, "spice": _WINDOW.sub(moved, row["spice"])}
 

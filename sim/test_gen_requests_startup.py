@@ -1210,7 +1210,7 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
             (self.REPORTED, "MIN v(lockout)"),
         ):
             (row,) = self._rows_called(request, name)
-            (window,) = _WINDOW.findall(row["spice"])
+            (window,) = (match.group(0) for match in _WINDOW.finditer(row["spice"]))
             self.assertEqual(row["spice"], f".meas tran {name} {probe} {window}")
             windows.append(window)
         self.assertEqual(windows[0], windows[1])
@@ -1238,7 +1238,7 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
         for name in (self.GRADED, self.REPORTED):
             (row,) = self._rows_called(request, name)
             self.assertEqual(
-                _WINDOW.findall(row["spice"]),
+                [match.group(0) for match in _WINDOW.finditer(row["spice"])],
                 ["FROM=70u " + self.PATCHED_END],
                 f"{name} did not follow the hold window's edit "
                 f"({self.COMMITTED_END} -> {self.PATCHED_END})",

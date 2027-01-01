@@ -33,6 +33,7 @@ SIM = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM))
 
 from gen_requests_testlib import (  # noqa: E402
+    _WINDOW,
     _load_by_path,
     _load_harness,
 )
@@ -63,7 +64,6 @@ GRADED = (
     "out_max_down_v",
 )
 _PWL = re.compile(r"pwl\((.*)\)")
-_WINDOW = re.compile(r"FROM=(\S+) TO=(\S+)")
 _AT = re.compile(r"AT=(\S+)")
 _SCALE = {"n": 1e-9, "u": 1e-6, "m": 1e-3}
 
