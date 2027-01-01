@@ -88,6 +88,7 @@ from unittest import mock
 SIM_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM_DIR))
 
+from harness import cli  # noqa: E402
 from harness import report  # noqa: E402
 from harness import runner as harness_runner  # noqa: E402
 from harness.corners import CORNERS, PvtPoint, Rail  # noqa: E402
@@ -289,6 +290,65 @@ class RecordEnvironmentReltolTests(unittest.TestCase):
         self.assertIn(
             f"Transient tolerance: reltol={DEFAULT_TRAN_RELTOL} (manifest override)", text
         )
+
+
+class StatisticalConventionIsFixedTests(unittest.TestCase):
+    """A ``run_corners.py`` record is one measurement per PVT point, never a
+    distribution claim (decision record 0017), so its Statistical convention
+    line is a constant. Issue #2315: the CLI used to take a free-text
+    ``--statistical-convention`` that let a corner-matrix record claim Monte
+    Carlo draws that never ran.
+    """
+
+    N_A = "N/A (corner-matrix claim, not a distribution claim)"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        directory = Path(self._tmp.name) / "testbench"
+        directory.mkdir()
+        netlist = directory / "fake_tb.spice"
+        netlist.write_text("* fake netlist fragment\n")
+        (directory / "tb.json").write_text('{"netlist": "fake_tb.spice", "measure": {"vout": "v(vout)"}}\n')
+        self.tb = Testbench(
+            directory=directory,
+            name="fake-experiment",
+            netlist=netlist,
+            rails=(Rail("vdrv", 5.0, 0.10),),
+            analyses=("op",),
+            measure={"vout": "v(vout)"},
+        )
+
+    def _record(self) -> dict:
+        result = PointResult(point=_POINT, status="ok", measurements={"vout": 5.0})
+        return report.build_record(
+            tb=self.tb,
+            pdk=_PDK,
+            points=[_POINT],
+            results=[result],
+            ngspice="ngspice-47 : Circuit level simulation program",
+            record_id="19700101-000000-000000-0000000",
+            started_utc="1970-01-01T00:00:00+00:00",
+            wall_seconds=1.0,
+            git={"commit": "0" * 40, "short": "0000000", "branch": "test", "dirty": False},
+        )
+
+    def test_record_carries_no_statistical_convention_key(self):
+        self.assertNotIn("statistical_convention", self._record())
+
+    def test_rendered_line_is_the_constant(self):
+        text = report.render_record(self._record(), "fake-experiment")
+        self.assertIn(f"- **Statistical convention**: {self.N_A}", text)
+        self.assertEqual(text.count("**Statistical convention**"), 1)
+
+    def test_build_record_rejects_the_parameter(self):
+        with self.assertRaises(TypeError):
+            report.build_record(statistical_convention="N = 200 draws, 3 sigma")
+
+    def test_cli_rejects_the_option(self):
+        with self.assertRaises(SystemExit) as raised:
+            cli.build_parser().parse_args(["--statistical-convention", "N = 200 draws", "fake-tb"])
+        self.assertEqual(raised.exception.code, 2)
 
 
 class ComposeDeckMonteCarloTests(unittest.TestCase):

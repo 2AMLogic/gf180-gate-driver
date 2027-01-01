@@ -338,7 +338,6 @@ def build_record(
     wall_seconds: float,
     claim: str = "",
     supersedes: str = "",
-    statistical_convention: str = "",
     subset_reason: str = "",
     *,
     git: dict,
@@ -381,7 +380,6 @@ def build_record(
         "wall_seconds": round(wall_seconds, 2),
         "claim": claim or tb.claim,
         "supersedes": supersedes,
-        "statistical_convention": statistical_convention,
         "subset_reason": subset_reason,
         "matrix": matrix if matrix is not None else matrix_conformance(tb, points),
         "testbench": tb.provenance(),
@@ -638,11 +636,7 @@ def render_record(record: dict, experiment: str) -> str:
         f"- **Netlist provenance**: {provenance}",
     ]
     lines += _corner_matrix_lines(record)
-    lines.append(
-        "- **Statistical convention**: "
-        + (record["statistical_convention"]
-           or "N/A (corner-matrix claim, not a distribution claim)")
-    )
+    lines.append("- **Statistical convention**: N/A (corner-matrix claim, not a distribution claim)")
     lines += _result_lines(record)
     lines += [
         "- **Links**:",
