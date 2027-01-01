@@ -164,6 +164,24 @@ def _below_window(from_s, to_s):
     ]
 
 
+def _locked_out_state(prefix, window):
+    """Grade peak OUT so even a brief release through the pull-up counts.
+    Report minimum lockout without grading it because the 1.5 V brown-out
+    hold and 1.8 V response end leave little or no margin above 1.5 V."""
+    return [
+        measurement(
+            f"{prefix}_out_max",
+            f"MAX v(OUT) {window}",
+            "V", {"max": OUT_LOW_V}, "uvlo",
+        ),
+        measurement(
+            f"{prefix}_lockout_min",
+            f"MIN v(lockout) {window}",
+            "V",
+        ),
+    ]
+
+
 def _lockout_settled(from_s, to_s, graded):
     """The settled lockout average over ``from_s``..``to_s``, one card for
     every stimulus that reports it (issue #999). ``graded`` is the caller's:
@@ -309,25 +327,9 @@ def brownout(to_s):
     crossing keep their own fixed times; the post-ramp recovery window
     ``150u``..``to_s`` ends at the transient's own stop (issue #990), so the
     core-alive grade cannot ask for samples past the end of the run."""
-    # The 1.5 V hold's observation window, stated once for both hold
-    # readings (issue #986): the graded OUT maximum and the reported lockout
-    # minimum describe the same slice of the hold, and the README presents
-    # them together.
+    # Both readings cover the same slice of the 1.5 V hold (issue #986).
     hold_window = "FROM=70u TO=105u"
-    return [
-        measurement(
-            "hold_out_max",
-            f"MAX v(OUT) {hold_window}",
-            "V", {"max": OUT_LOW_V}, "uvlo",
-        ),
-        # Reported, not graded: at a 1.5 V rail the inverters' own high level
-        # (~1.5 V) leaves no margin over the 1.5 V level, so OUT -- pulled to
-        # the rail by rpu on a wrongful release -- is the discriminator.
-        measurement(
-            "hold_lockout_min",
-            f"MIN v(lockout) {hold_window}",
-            "V",
-        ),
+    return _locked_out_state("hold", hold_window) + [
         _release_crossing("rerelease_v", td=f"{BROWNOUT_RERAMP_ONSET_US}u"),
         _nvref_settled("150u", to_s),
     ]
@@ -560,17 +562,7 @@ def response_state(step_start):
             f"MIN v(OUT) {start_window}",
             "V",
         ),
-        measurement(
-            "end_out_max",
-            f"MAX v(OUT) {end_window}",
-            "V", {"max": OUT_LOW_V}, "uvlo",
-        ),
-        measurement(
-            "end_lockout_min",
-            f"MIN v(lockout) {end_window}",
-            "V",
-        ),
-    ]
+    ] + _locked_out_state("end", end_window)
 
 
 def candidate_response(netlist, step_start):
