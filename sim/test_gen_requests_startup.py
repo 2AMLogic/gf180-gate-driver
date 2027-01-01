@@ -54,6 +54,7 @@ from gen_requests_testlib import (  # noqa: E402
     _grid_deck,
     _grid_twin,
     _install_above_entry_point,
+    _json_number,
     _load_harness,
     _parse_request,
     _regenerate_under_edit,
@@ -2787,6 +2788,16 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
             {**campaign, "netlist": self.TRIP_DECK},
         )
 
+    def _swept(self, baseline: str, netlist: str) -> dict:
+        """The committed request ``baseline`` as the sweep carries it: parsed
+        afresh, over ``netlist``, with ``lmos`` as its ``corners.params``
+        axis. The axis is this class's own list, typed as ``_parse_request``
+        types a number, so the comparison tells ``0`` from ``false``."""
+        request = _parse_request((STARTUP_KLT / baseline).read_text())
+        request["netlist"] = netlist
+        request["corners"]["params"] = {"lmos": [_json_number(n) for n in self.LMOS]}
+        return request
+
     def test_the_sweep_is_the_variants_grid_with_the_length_axis(self) -> None:
         """Eleven sweep requests, the committed grid's graded members: each
         is the variant's own request with the deck swapped for the sweep's
@@ -2794,27 +2805,18 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
         no control is swept. The headroom request is the #1201 slow trip
         request over the sweep's slow deck with the same axis and two
         reported rows after the graded ones."""
-        swept = {
-            path.name: path
-            for path in _tracked_startup_requests(STARTUP_LMOS_INFIX)
-        }
+        swept = _tracked_startup_requests(STARTUP_LMOS_INFIX)
         self.assertEqual(len(swept), 11)
-        for name, path in sorted(swept.items()):
+        for path in swept:
+            name = path.name
             committed_name = name.replace(_startup_prefix(STARTUP_LMOS_INFIX), _startup_prefix(""))
             committed = json.loads((STARTUP_KLT / committed_name).read_text())
-            variant = json.loads(
-                (STARTUP_KLT / _grid_twin(committed_name, STARTUP_BIGMIRROR_INFIX)).read_text()
-            )
             netlist = _grid_deck(committed["netlist"], STARTUP_LMOS_INFIX)
             with self.subTest(request=name):
                 self.assertNotIn("nokick", name)
                 self.assertEqual(
-                    json.loads(path.read_text()),
-                    {
-                        **variant,
-                        "netlist": netlist,
-                        "corners": {**variant["corners"], "params": {"lmos": self.LMOS}},
-                    },
+                    _parse_request(path.read_text()),
+                    self._swept(_grid_twin(committed_name, STARTUP_BIGMIRROR_INFIX), netlist),
                 )
                 # ... and each deck is the committed stimulus's body with
                 # the ideal-resistor DUT swapped for the sweep's.
@@ -2825,29 +2827,16 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
                     "../uvlo_bandgap_ref.spice",
                     f"../{self.SWEEP_DUT}",
                 )
-        slow = json.loads(
-            (STARTUP_KLT / "request-bandgap-pdk-r-trip-slow.json").read_text()
-        )
-        headroom = json.loads((STARTUP_KLT / self.HEADROOM).read_text())
-        self.assertEqual(
-            headroom,
+        headroom = self._swept("request-bandgap-pdk-r-trip-slow.json", self.SWEEP_TRIP_DECK)
+        headroom["measurements"] += [
             {
-                **slow,
-                "netlist": self.SWEEP_TRIP_DECK,
-                "corners": {**slow["corners"], "params": {"lmos": self.LMOS}},
-                "measurements": [
-                    *slow["measurements"],
-                    *[
-                        {
-                            "name": rail,
-                            "unit": "V",
-                            "spice": f".meas tran {rail} FIND v(VDD_DRV) WHEN v(nvref)=1.1 {edge}",
-                        }
-                        for rail, edge in zip(self.RAILS, ("RISE=1", "FALL=1"))
-                    ],
-                ],
-            },
-        )
+                "name": rail,
+                "unit": "V",
+                "spice": f".meas tran {rail} FIND v(VDD_DRV) WHEN v(nvref)=1.1 {edge}",
+            }
+            for rail, edge in zip(self.RAILS, ("RISE=1", "FALL=1"))
+        ]
+        self.assertEqual(_parse_request((STARTUP_KLT / self.HEADROOM).read_text()), headroom)
 
     def test_the_intermediate_lengths_are_the_variant_at_a_fixed_length(self) -> None:
         """Each intermediate mirror length (issue #1317) is the variant at
