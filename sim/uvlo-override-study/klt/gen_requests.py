@@ -75,6 +75,7 @@ from harness.klt_request import (  # noqa: E402
     write_request,
 )
 from harness.schematic_deck import (  # noqa: E402
+    DUT_REPO_PATH,
     SWITCH_INCLUDE,
     relative_include,
     source_includes,
@@ -85,7 +86,9 @@ from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
 SWITCH_DECK = CORE_KLT / SWITCH_INCLUDE
 
-COMMITTED_DUT = HERE.parents[2] / "design" / "netlist" / "gate_driver_core.spice"
+# The file the drive deck's DUT include is validated to name (issue #2303):
+# the committed arm includes it and the variant is rendered from it.
+COMMITTED_DUT = HERE.parents[2] / DUT_REPO_PATH
 GATED_DUT = HERE / "dut-gated.spice"
 ARMS = {"committed": COMMITTED_DUT, "gated": GATED_DUT}
 # How each arm names the UVLO's uvlo_ok net: an internal node of x3 in the
@@ -231,7 +234,7 @@ def gated_dut():
     ):
         text = _swap(text, old, new, what)
     header = (
-        "* gate_driver_core_gated.spice -- STUDY VARIANT of design/netlist/gate_driver_core.spice\n"
+        f"* gate_driver_core_gated.spice -- STUDY VARIANT of {DUT_REPO_PATH}\n"
         "* (issue #1225). Rendered by sim/uvlo-override-study/klt/gen_requests.py\n"
         "* from the committed fragment; do not edit here, and do not adopt into\n"
         "* design/ without the operator's decision record. The committed fragment's\n"
@@ -582,7 +585,7 @@ def generate(out, refresh_dut=False):
     if not GATED_DUT.exists() or GATED_DUT.read_text() != rendered:
         raise ValueError(
             f"{GATED_DUT.name} does not match the variant rendered from "
-            f"{COMMITTED_DUT.relative_to(COMMITTED_DUT.parents[2])}; rerun with --refresh-dut"
+            f"{DUT_REPO_PATH}; rerun with --refresh-dut"
         )
     files = {}
     ramps = {

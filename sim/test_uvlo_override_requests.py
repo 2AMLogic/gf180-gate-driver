@@ -9,6 +9,7 @@ committed design.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import pathlib
 import re
@@ -28,7 +29,14 @@ DUT = pathlib.Path("design/netlist/gate_driver_core.spice")
 ARMS = ("committed", "gated")
 
 sys.path.insert(0, str(SIM))
-from gen_requests_testlib import _load_by_path, run_output_generator  # noqa: E402
+from gen_requests_testlib import (  # noqa: E402
+    MOVED_DUT,
+    MOVED_DUT_MARKER,
+    _expect_moved_dut,
+    _load_by_path,
+    _stage_moved_dut,
+    run_output_generator,
+)
 from harness import klt_lockout_hold as bench  # noqa: E402
 from harness.schematic_deck import cards, include_target  # noqa: E402
 
@@ -166,7 +174,10 @@ class OverrideStudyGenerator(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assert_bodies_include_their_sources(out, adjacent)
 
-    def assert_bodies_include_their_sources(self, out: pathlib.Path, root: pathlib.Path) -> None:
+    def assert_bodies_include_their_sources(
+        self, out: pathlib.Path, root: pathlib.Path, dut: pathlib.Path | str = DUT
+    ) -> None:
+        """``dut`` is the committed arm's DUT, relative to the sandbox's root."""
         bodies = sorted(out.glob("body-*.spice"))
         self.assertEqual(len(bodies), 9)
         for path in bodies:
@@ -185,7 +196,7 @@ class OverrideStudyGenerator(unittest.TestCase):
                     (
                         root / "sim" / STUDY / "dut-gated.spice"
                         if arm == "gated"
-                        else root / DUT
+                        else root / dut
                     ).resolve(),
                 )
 
@@ -455,6 +466,73 @@ class OverrideStudyGenerator(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("XMN1", run.stderr)
         self.assertFalse(out.exists())
+
+    def test_a_marked_copy_of_the_design_under_another_name_reaches_both_arms(self) -> None:
+        # Issue #2303. The generator validates the drive deck's DUT include,
+        # then opens the design itself: the committed arm includes it and the
+        # variant is rendered from it. The design is kept and a marked copy
+        # under another name is what the deck includes and the harness
+        # expects, so a generator with a path of its own would still find the
+        # original, pass the stale check against it and write as before.
+        moved = self.root / "moved-dut"
+        mirror(moved)
+        sim = moved / "sim"
+        variant = sim / STUDY / "dut-gated.spice"
+        reviewed = variant.read_text()
+        # Both output directories sit directly under the sandbox's root, so a
+        # body in either reaches the design one level up.
+        before = moved / "out-before"
+        run = run_output_generator(sim, SCRIPT, before)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+        # The deck alone: it no longer names the file the harness holds it to.
+        _stage_moved_dut(self, moved)
+        out = moved / "out"
+        run = run_output_generator(sim, SCRIPT, out)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(f'one active .include "../../../{DUT.as_posix()}", found 0', run.stderr)
+        self.assertFalse(out.exists())
+
+        # Deck and harness: the reviewed variant is stale against the copy.
+        _expect_moved_dut(self, moved)
+        run = run_output_generator(sim, SCRIPT, out)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(f"does not match the variant rendered from {MOVED_DUT};", run.stderr)
+        self.assertFalse(out.exists())
+        self.assertEqual(variant.read_text(), reviewed, "a refusal must not rewrite the variant")
+
+        run = run_output_generator(sim, SCRIPT, out, "--refresh-dut")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        # The variant names the copy, carries its hash and renders its text.
+        expected = reviewed.split("\n")
+        self.assertTrue(expected[0].endswith(f" STUDY VARIANT of {DUT.as_posix()}"), expected[0])
+        expected[0] = expected[0].replace(DUT.as_posix(), MOVED_DUT)
+        self.assertTrue(expected[4].startswith("* sha256 is "), expected[4])
+        copy = (moved / MOVED_DUT).read_bytes()
+        expected[4] = f"* sha256 is {hashlib.sha256(copy).hexdigest()}."
+        expected.insert(15, MOVED_DUT_MARKER.rstrip("\n"))
+        self.assertEqual(variant.read_text().split("\n"), expected)
+
+        # The committed arm's four bodies include the copy; the other 36
+        # outputs -- the gated bodies, the bleed body and every request --
+        # never included the design and keep their bytes.
+        names = sorted(path.name for path in before.iterdir())
+        self.assertEqual(sorted(path.name for path in out.iterdir()), names)
+        include = f'.include "../{DUT.as_posix()}"'
+        followed = []
+        for name in names:
+            text = (before / name).read_text()
+            if include in text:
+                self.assertEqual(text.count(include), 1, name)
+                text = text.replace(include, f'.include "../{MOVED_DUT}"')
+                followed.append(name)
+            with self.subTest(output=name):
+                self.assertEqual((out / name).read_text(), text)
+        self.assertEqual(
+            followed,
+            [f"body-{kind}-committed.spice" for kind in ("drive", "hold", "ramp", "response")],
+        )
+        self.assert_bodies_include_their_sources(out, moved, MOVED_DUT)
 
 
 if __name__ == "__main__":

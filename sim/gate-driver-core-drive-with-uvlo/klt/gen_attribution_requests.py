@@ -44,13 +44,16 @@ from harness.klt_drive import (  # noqa: E402
 )
 from harness.klt_request import write_request  # noqa: E402
 from harness.schematic_deck import (  # noqa: E402
+    DUT_REPO_PATH,
     SWITCH_INCLUDE,
     relative_include,
     source_includes,
 )
 import gen_gate_driver_core as layout  # noqa: E402
 
-SCHEMATIC = ROOT / "design/netlist/gate_driver_core.spice"
+# The file the deck's DUT include is validated to name (issue #2303):
+# control a includes it and control d's poly DUT is derived from it.
+SCHEMATIC = ROOT / DUT_REPO_PATH
 
 
 def poly_schematic():

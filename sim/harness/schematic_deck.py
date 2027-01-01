@@ -45,6 +45,15 @@ directory are the caller's. ``relocated_source_lines`` is for the lockout-hold
 and rail-history generators, which keep both of the schematic deck's targets
 and only respell them for another directory.
 
+The attribution generator and the UVLO override study also open the
+schematic DUT fragment itself: the first includes it in one control and
+derives another control's DUT from its text, the second includes it in one
+arm and renders the other arm's variant from it. Each validates the deck's
+DUT include here and then needs that same file, so both take it from
+``DUT_REPO_PATH``, the string ``DUT_INCLUDE`` is spelled from (issue #2303).
+A path kept in either generator would go on naming the old file, still on
+disk, after the deck and the expected card had moved to another.
+
 Constants, parsers and card renderers only, importing nothing beyond the
 standard library: the generators run on the PDK-free CI runner, so this
 module must not pull in ``pdk.py``, ``klt``, ngspice or a located PDK.
@@ -55,8 +64,15 @@ import os
 #: The PDK switch deck the schematic deck includes, as its card names it:
 #: relative to the deck's own directory, where the file sits beside it.
 SWITCH_INCLUDE = "design.ngspice"
-#: The schematic DUT fragment the deck includes, as its card names it.
-DUT_INCLUDE = "../../../design/netlist/gate_driver_core.spice"
+#: The schematic DUT fragment, relative to the repository root: the one
+#: spelling of the file (issue #2303). The deck's card below is derived from
+#: it, and so is the path of a generator that opens the fragment itself, so
+#: the file such a generator reads is the one ``source_includes`` found the
+#: deck to name.
+DUT_REPO_PATH = "design/netlist/gate_driver_core.spice"
+#: The fragment as the deck's card names it: from the deck's own directory,
+#: three levels below the repository root.
+DUT_INCLUDE = f"../../../{DUT_REPO_PATH}"
 
 # Nominal IN timing shared by the schematic and PEX drive decks.
 IN_DELAY_NS = 20

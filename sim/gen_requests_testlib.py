@@ -17,7 +17,8 @@ Top to bottom:
   comparison (``_parse_request``) and the sandbox staging and launching
   helpers (``_mirror_*``, ``_run_*``, ``run_output_generator``,
   ``_stage_generator``, ``_install_above_entry_point``,
-  ``_compare_regenerated``, ``_regenerate_under_edit``);
+  ``_compare_regenerated``, ``_regenerate_under_edit``) and the two steps of
+  the moved-schematic case (``_stage_moved_dut``, ``_expect_moved_dut``);
 - ``EditedManifestSandbox``, the shared setup of the classes that edit a
   manifest and regenerate;
 - ``_load_by_path`` for a fresh generator module and ``_load_harness`` for
@@ -621,22 +622,79 @@ def _run_generator(
 
 
 def run_output_generator(
-    sim: pathlib.Path, script: pathlib.Path, out: pathlib.Path
+    sim: pathlib.Path, script: pathlib.Path, out: pathlib.Path, *args: str
 ) -> subprocess.CompletedProcess[str]:
     """Run, into ``out``, a generator that takes an output directory.
 
     ``script`` is relative to ``sim``, and ``out`` is the generator's own
-    positional argument; the working directory is left the test's own.
-    ``_run_generator`` sets its working directory to the staged ``sim/``.
+    positional argument, which any ``args`` -- its own options -- follow;
+    the working directory is left the test's own. ``_run_generator`` sets
+    its working directory to the staged ``sim/``.
 
     The process comes back unchecked; each test keeps its own runs, output
     directories and assertions.
     """
     return subprocess.run(
-        [sys.executable, "--", str(sim / script), str(out)],
+        [sys.executable, "--", str(sim / script), str(out), *args],
         capture_output=True,
         text=True,
         check=False,
+    )
+
+
+# The moved-schematic case (issue #2303), staged alike for the attribution
+# CLI and the UVLO override study: the schematic DUT fragment stays where it
+# is, and a marked copy under another name is what the schematic deck
+# includes and the harness expects. Both generators validate the deck's DUT
+# include and then open the fragment themselves; one that kept a path of its
+# own would pass the lookup and go on reading the original, still on disk,
+# so only the marker and the copy's name in what it writes say which file it
+# read. Both paths are relative to the repository root. The original's is
+# typed out on purpose: it is what the edits look for in the staged deck and
+# harness, not something read back from the harness under test.
+SCHEMATIC_DUT = "design/netlist/gate_driver_core.spice"
+MOVED_DUT = "design/netlist/gate_driver_core_moved.spice"
+MOVED_DUT_MARKER = "* the schematic DUT under another name (issue #2303)\n"
+
+
+def _replace_once(
+    case: unittest.TestCase, path: pathlib.Path, old: str, new: str
+) -> None:
+    """Rewrite ``path`` with its single ``old`` replaced by ``new``."""
+    text = path.read_text()
+    case.assertEqual(text.count(old), 1, f"{path.name} should carry {old!r} once")
+    path.write_text(text.replace(old, new))
+
+
+def _stage_moved_dut(case: unittest.TestCase, root: pathlib.Path) -> None:
+    """Keep a sandbox's schematic DUT and include a marked copy in its deck.
+
+    ``root`` is the sandbox's repository root: it holds the fragment at
+    ``SCHEMATIC_DUT`` and the schematic deck under ``sim/``. The copy at
+    ``MOVED_DUT`` is ``MOVED_DUT_MARKER`` above the fragment's text, and the
+    deck's one DUT include card is respelled for it; the deck's header
+    comment, which names the fragment in prose, is left as it is. The
+    harness still expects the original here, so a generator run at this
+    point must refuse the deck. ``_expect_moved_dut`` completes the move.
+    """
+    original = root / SCHEMATIC_DUT
+    (root / MOVED_DUT).write_text(MOVED_DUT_MARKER + original.read_text())
+    deck = root / "sim" / "gate-driver-core-drive-with-uvlo/klt/body.spice"
+    _replace_once(
+        case, deck, f'"../../../{SCHEMATIC_DUT}"', f'"../../../{MOVED_DUT}"'
+    )
+
+
+def _expect_moved_dut(case: unittest.TestCase, root: pathlib.Path) -> None:
+    """Respell the schematic DUT's path in a sandbox's harness for the copy.
+
+    The staged ``harness/schematic_deck.py`` must spell the path exactly
+    once: that one string is what the deck's expected include card and each
+    generator's own path to the fragment are derived from, so a second
+    spelling there would be a second file the two could disagree about.
+    """
+    _replace_once(
+        case, root / "sim" / "harness/schematic_deck.py", SCHEMATIC_DUT, MOVED_DUT
     )
 
 
