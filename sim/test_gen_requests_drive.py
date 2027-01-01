@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from unittest import mock
 
 
@@ -980,6 +981,69 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                         )
 
 
+def _run_edited_between_reads(
+    case: unittest.TestCase,
+    script_rel: str,
+    edits: dict[str, Callable[[dict], None]],
+) -> tuple[pathlib.Path, list[str]]:
+    """Run one generator with each manifest edited after its first read.
+
+    The one simulated edit the two read-once classes below share (issue
+    #2419): a manifest saved as a later revision while a generator runs.
+    ``edits`` keys each manifest watched, relative to ``sim/``, to the
+    function that rewrites its parsed document as that revision.
+    ``script_rel`` is staged alone by ``_stage_generator``, then loaded and
+    run in-process with ``pathlib.Path.read_text`` watched: the first read
+    of a watched manifest returns the staged file, the committed text, and
+    that file is saved as the later revision before the read returns.
+    Returns the directory the script sits in, where it writes, and the
+    watched manifests in the order they were read, one entry per read.
+
+    The watch is on the file and covers the whole run:
+
+    * a read is matched by resolved path, whoever makes it -- a writer that
+      reopens the file is counted like the loader it went around, and
+      ``harness.klt_drive.manifest`` spells its file through ``klt/..``;
+    * it is in place before the script is loaded, so a read at import is
+      the first and the one in ``main()`` finds the later revision;
+    * each manifest is saved after its own first read, so either of two
+      can be read first;
+    * the later revision is on disk, so a reopen that is not a
+      ``read_text`` goes uncounted and still builds from it.
+
+    Every other read passes through, and the patch is removed when the run
+    ends or raises. An edit that leaves its manifest as committed fails
+    here: its later revision could not be told from the first.
+    """
+    tmp = _stage_generator(case, script_rel)
+    later = {}
+    for rel, edit in edits.items():
+        tb = json.loads((tmp / rel).read_text())
+        committed = json.dumps(tb)
+        edit(tb)
+        revision = json.dumps(tb)
+        if revision == committed:
+            case.fail(f"{rel}: the later revision must differ from the committed")
+        later[(tmp / rel).resolve()] = (rel, revision)
+    read_text = pathlib.Path.read_text
+    reads = []
+
+    def edited_between_reads(path, *args, **kwargs):
+        text = read_text(path, *args, **kwargs)
+        staged = path.resolve()
+        if staged in later:
+            rel, revision = later[staged]
+            reads.append(rel)
+            if reads.count(rel) == 1:
+                staged.write_text(revision)
+        return text
+
+    with mock.patch.object(pathlib.Path, "read_text", edited_between_reads):
+        cli = _load_by_path(tmp / script_rel, "read_once_gen_for_test")
+        cli.main()
+    return (tmp / script_rel).parent, reads
+
+
 class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
     """Each post-layout drive CLI reads its manifest once.
 
@@ -1002,12 +1066,12 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
     ``sim/test_gen_requests.py`` holds every file a CLI writes (the
     operator's ruling, #1380).
 
-    Each CLI is loaded in a fresh sandbox with one instrument on the
-    harness module, installed before the load: a manifest loader that
-    returns a later revision of the manifest on a second call. One run per
-    facet is read back for each check on its own: the manifest read exactly
-    once, the CLI's own; and each of the four requests the committed
-    bytes, the first revision throughout.
+    Each CLI runs in a sandbox of its own under
+    ``_run_edited_between_reads``: every read of its ``testbench/tb.json``
+    after the first -- through the harness loader or around it -- returns a
+    later revision of the manifest. One run per facet is read back for each
+    check on its own: the manifest read exactly once; and each of the four
+    requests the committed bytes, the first revision throughout.
     """
 
     DRIVE = "gate-driver-core-drive-postlayout"
@@ -1038,74 +1102,33 @@ class PostlayoutDriveClisReadTheirManifestOnce(unittest.TestCase):
         ]
         tb["checks"]["n3_max_v"]["max"] = self.LATER_N3_MAX_V
 
-    def _generate(self, slug: str) -> tuple[pathlib.Path, list]:
-        """Run ``slug``'s CLI in-process with the manifest loader
-        recording; return the ``klt/`` written to and the manifest reads.
-
-        The sandbox holds the CLI's script and the committed
-        ``testbench/tb.json`` at their real relative paths, so the CLI,
-        loaded from there, writes into the sandbox's ``klt/``. One name of
-        ``harness.klt_drive`` is replaced before that load, for it and for
-        the run:
-
-        * ``manifest`` -- the one loader every read of that file goes
-          through -- reads the sandbox file as committed on its first call
-          and returns it as the later revision (``_edit``) on every later
-          one, noting the ``klt/`` each call asked for.
-        """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        klt = pathlib.Path(tmpdir.name) / slug / "klt"
-        tb_path = klt.parent / "testbench" / "tb.json"
-        tb_path.parent.mkdir(parents=True)
-        shutil.copy2(SIM / slug / "testbench" / "tb.json", tb_path)
-        klt.mkdir()
-        shutil.copy2(
-            SIM / slug / "klt" / "gen_requests.py", klt / "gen_requests.py"
-        )
-
-        klt_drive = _load_harness("klt_drive")
-        load = klt_drive.manifest
-        reads = []
-
-        def edited_between_reads(klt_dir):
-            tb = load(klt_dir)
-            reads.append(klt_dir)
-            if len(reads) > 1:
-                self._edit(tb)
-            return tb
-
-        with mock.patch.object(klt_drive, "manifest", edited_between_reads):
-            cli = _load_by_path(
-                klt / "gen_requests.py", "postlayout_drive_gen_for_test"
-            )
-            cli.main()
-        return cli.HERE, reads
-
     def test_each_cli_reads_its_manifest_once(self) -> None:
-        """One run per CLI: its manifest read once, from its own ``tb.json``
-        beside the ``klt/`` it hands the writer; then its four requests,
-        each byte for byte the committed one.
+        """One run per CLI: its manifest read once, the ``tb.json`` beside
+        its own ``klt/``; then its four requests, each byte for byte the
+        committed one.
 
         The later revision lengthens the sweep, moves the probes and
-        tightens a bound, as an edit saved between two reads would. A CLI
-        that read its manifest a second time would hand the writer that
-        revision, so its requests must be the first revision throughout:
-        byte for byte the committed request, this being the committed
-        manifest. Each contract is checked on its own, so a failure names
-        the facet and the check that moved and leaves the other read.
+        tightens a bound, as an edit saved between two reads would. A run
+        that read its manifest a second time, in the CLI or in the writer,
+        would build from that revision, so its requests must be the first
+        revision throughout: byte for byte the committed request, this
+        being the committed manifest. Each contract is checked on its own,
+        so a failure names the facet and the check that moved and leaves
+        the other read.
         """
         for slug in (self.DRIVE, self.UVLO):
             with self.subTest(facet=slug):
-                klt, reads = self._generate(slug)
+                manifest = f"{slug}/testbench/tb.json"
+                klt, reads = _run_edited_between_reads(
+                    self, f"{slug}/klt/gen_requests.py", {manifest: self._edit}
+                )
                 with self.subTest(facet=slug, check="manifest read once"):
                     self.assertEqual(
                         reads,
-                        [klt],
-                        f"{slug} must load its manifest once per run -- its "
-                        "own, the tb.json beside the klt/ it hands the "
-                        "writer; a second load can return a revision the "
-                        "probes never saw",
+                        [manifest],
+                        f"{slug} must read its manifest once per run -- its "
+                        "own, the tb.json beside its klt/; a second read "
+                        "can return a revision the probes never saw",
                     )
                 for name in self.WRITTEN:
                     with self.subTest(
@@ -1128,9 +1151,9 @@ class PackageInductanceReadsEachManifestOnce(unittest.TestCase):
     split-ground one. A run that reopened either manifest between its
     requests would, on an edit saved between two reads, write a pair that
     differs in more than the circuit: another sweep duration or other oxide
-    bounds. The CLI runs in a sandbox with every read of a manifest after
-    its first returning a later revision, so the requests read back must
-    all carry the first.
+    bounds. The CLI runs under ``_run_edited_between_reads`` with every read
+    of a manifest after its first returning a later revision, so the
+    requests read back must all carry the first.
     """
 
     SCRIPT = "gate-driver-package-inductance/klt/gen_requests.py"
@@ -1143,37 +1166,22 @@ class PackageInductanceReadsEachManifestOnce(unittest.TestCase):
     )
 
     def test_a_later_revision_reaches_no_request(self) -> None:
-        tmp = _stage_generator(self, self.SCRIPT)
-        item5 = json.loads((tmp / self.ITEM5).read_text())
-        item5["analyses"] = [
-            command.replace("700n", "999n") for command in item5["analyses"]
-        ]
-        oxide = json.loads((tmp / self.OXIDE).read_text())
-        oxide["checks"]["vgate_thinox_max"]["max"] = 3.5
-        oxide["checks"]["vccomp_dev_max"]["max"] = 5.5
-        later = {
-            (tmp / self.ITEM5).resolve(): json.dumps(item5),
-            (tmp / self.OXIDE).resolve(): json.dumps(oxide),
-        }
-        read_text = pathlib.Path.read_text
-        reads = []
+        def later_item5(tb) -> None:
+            tb["analyses"] = [
+                command.replace("700n", "999n") for command in tb["analyses"]
+            ]
 
-        def edited_between_reads(path, *args, **kwargs):
-            key = path.resolve()
-            if key not in later:
-                return read_text(path, *args, **kwargs)
-            reads.append(key)
-            if reads.count(key) > 1:
-                return later[key]
-            return read_text(path, *args, **kwargs)
+        def later_oxide(tb) -> None:
+            tb["checks"]["vgate_thinox_max"]["max"] = 3.5
+            tb["checks"]["vccomp_dev_max"]["max"] = 5.5
 
-        cli = _load_by_path(tmp / self.SCRIPT, "package_inductance_gen_for_test")
-        with mock.patch.object(pathlib.Path, "read_text", edited_between_reads):
-            cli.main()
+        klt, reads = _run_edited_between_reads(
+            self, self.SCRIPT, {self.ITEM5: later_item5, self.OXIDE: later_oxide}
+        )
 
-        self.assertCountEqual(reads, later)
+        self.assertCountEqual(reads, [self.ITEM5, self.OXIDE])
         written = {
-            name: json.loads((cli.HERE / name).read_text()) for name in self.REQUESTS
+            name: json.loads((klt / name).read_text()) for name in self.REQUESTS
         }
         for name, request in written.items():
             with self.subTest(request=name):
