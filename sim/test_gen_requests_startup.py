@@ -68,6 +68,7 @@ from gen_requests_testlib import (  # noqa: E402
     _tracked_requests,
     _tracked_startup_requests,
     _twins,
+    _uvlo_dut_lines,
     _window_ends,
     _window_starts,
     _without_window,
@@ -2516,32 +2517,21 @@ class CandidateStartupGridParity:
 
     ``INFIX`` names the grid -- the infix its decks carry between
     ``startup-`` and the stimulus -- and ``VARIANT`` and ``CONTROL`` the
-    candidate's DUT and its no-kick twin under ``STUDY``; ``KICK`` is the
-    instance the control does without. ``_dut_lines`` reads a DUT below its
-    header. ``_assert_dut_swap`` checks each deck against the original
+    candidate's DUT and its no-kick twin. ``KICK`` is the instance the control
+    does without. ``_assert_dut_swap`` checks each deck against the original
     stimulus with the candidate's DUT include. Each test class checks its
     own variant's changes to the baseline and inherits the grid and
     negative-control tests from this mixin.
     """
 
-    STUDY = STARTUP_KLT.parent
     KICK = "XMKICK"
-
-    @classmethod
-    def _dut_lines(cls, name: str) -> list[str]:
-        # Below the header: from the commented ``.subckt`` card on.
-        lines = (cls.STUDY / name).read_text().splitlines()
-        (start,) = [
-            index for index, line in enumerate(lines) if line.startswith("*.subckt uvlo ")
-        ]
-        return lines[start:]
 
     def test_the_negative_control_is_the_variant_without_the_kicker(self) -> None:
         """The grid's control DUT is the variant with the ``XMKICK`` instance
         (and its continuation) deleted, as the committed control's is the
         committed candidate's."""
-        variant = self._dut_lines(self.VARIANT)
-        control = self._dut_lines(self.CONTROL)
+        variant = _uvlo_dut_lines(self, self.VARIANT)
+        control = _uvlo_dut_lines(self, self.CONTROL)
         (kick,) = [i for i, line in enumerate(variant) if line.startswith(self.KICK)]
         self.assertTrue(variant[kick + 1].startswith("+"), "the kicker has no continuation")
         self.assertEqual(control, variant[:kick] + variant[kick + 2 :])
@@ -2620,8 +2610,8 @@ class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(
         """Below their headers the variant is the baseline with exactly the
         ``XRdet`` and ``XRfb`` lines changed -- the 2k model for the 1k one
         at the same width and a re-solved length -- and nothing else."""
-        baseline = self._dut_lines(self.BASELINE)
-        variant = self._dut_lines(self.VARIANT)
+        baseline = _uvlo_dut_lines(self, self.BASELINE)
+        variant = _uvlo_dut_lines(self, self.VARIANT)
         self.assertEqual(len(variant), len(baseline))
         changed = [(old, new) for old, new in zip(baseline, variant) if old != new]
         self.assertEqual([old.split()[0] for old, _ in changed], list(self.RESIZED))
@@ -2697,6 +2687,7 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
     VARIANT = "uvlo_bandgap_ref_pdk_r_bigmirror.spice"
     CONTROL = "uvlo_bandgap_ref_pdk_r_bigmirror_nokick.spice"
     SWEEP_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"
+    SWEEP_DEFAULT = ".param lmos=20"
     RESIZED = ("XMP1", "XMP2", "XMP3", "XMALP1", "XMALP2")
     BASELINE_TRIP_DECK = "body-bandgap-pdk-r-bigpair-trip.spice"
     TRIP_DECK = "body-bandgap-pdk-r-bigmirror-trip.spice"
@@ -2714,8 +2705,8 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
         changed -- the channel length 2 um to 20 um at the same 5 um width --
         and nothing else, so the #1183 input pair and every resistor ratio
         are the baseline's."""
-        baseline = self._dut_lines(self.BASELINE)
-        variant = self._dut_lines(self.VARIANT)
+        baseline = _uvlo_dut_lines(self, self.BASELINE)
+        variant = _uvlo_dut_lines(self, self.VARIANT)
         self.assertEqual(len(variant), len(baseline))
         changed = [(old, new) for old, new in zip(baseline, variant) if old != new]
         self.assertEqual([old.split()[0] for old, _ in changed], list(self.RESIZED))
@@ -2746,8 +2737,8 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
         at 2 um it is the enlarged-pair candidate line for line, and read at
         20 um the variant, so the sweep's axis runs from the one to the
         other and nothing else moves."""
-        variant = self._dut_lines(self.VARIANT)
-        sweep = self._dut_lines(self.SWEEP_DUT)
+        variant = _uvlo_dut_lines(self, self.VARIANT)
+        sweep = _uvlo_dut_lines(self, self.SWEEP_DUT, default=self.SWEEP_DEFAULT)
         self.assertEqual(len(sweep), len(variant))
         parameter = " L='lmos*1u' W=5u "
         self.assertEqual(
@@ -2755,11 +2746,8 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
         )
         self.assertEqual(
             [line.replace(parameter, " L=2u W=5u ") for line in sweep],
-            self._dut_lines(self.BASELINE),
+            _uvlo_dut_lines(self, self.BASELINE),
         )
-        cards = _deck_cards(self.STUDY / self.SWEEP_DUT)
-        (declared,) = [card for card in cards if card.startswith(".param ")]
-        self.assertEqual(declared, ".param lmos=20")
 
     def test_the_trip_decks_are_the_candidates_decks_over_the_duts(self) -> None:
         """The variant's trip deck is the enlarged pair's cards with the
@@ -2880,12 +2868,7 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
         variant_cards = _deck_cards(STARTUP_KLT / self.TRIP_DECK)
         include = f'.include "../{self.VARIANT}"'
         (position,) = [i for i, card in enumerate(variant_cards) if card == include]
-        (declared,) = [
-            card
-            for card in _deck_cards(self.STUDY / self.SWEEP_DUT)
-            if card.startswith(".param ")
-        ]
-        self.assertEqual(declared, ".param lmos=20", "the DUT's own default")
+        _uvlo_dut_lines(self, self.SWEEP_DUT, default=self.SWEEP_DEFAULT)
         campaign = json.loads((STARTUP_KLT / self.CAMPAIGN).read_text())
         self.assertEqual(campaign["netlist"], self.TRIP_DECK)
         for length in LMOS_CAMPAIGN_LENGTHS:

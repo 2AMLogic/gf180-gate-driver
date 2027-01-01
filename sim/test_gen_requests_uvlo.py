@@ -54,6 +54,7 @@ from gen_requests_testlib import (  # noqa: E402
     STARTUP_KLT,
     UVLO_KLT,
     _assert_dut_swap,
+    _deck_cards,
     _json_number,
     _load_by_path,
     _load_harness,
@@ -67,6 +68,7 @@ from gen_requests_testlib import (  # noqa: E402
     _tracked_campaigns,
     _tracked_requests,
     _twins,
+    _uvlo_dut_lines,
     _written_campaigns,
     _written_requests,
 )
@@ -1026,6 +1028,43 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                     },
                 )
 
+    def test_a_control_command_in_a_header_is_not_a_comment(self) -> None:
+        """ngspice runs a ``*#`` line above a netlist or a deck's cards, so
+        the shared readers treat one as active and still skip comments."""
+        dut = STARTUP_KLT.parent / "uvlo_bandgap_ref_pdk_r_1k_nokick.spice"
+        deck = STARTUP_KLT / "body-bandgap-pdk-r-trip.spice"
+        old, new = "../uvlo_bandgap_ref_pdk_r.spice", "../candidate.spice"
+        with tempfile.TemporaryDirectory() as tmp:
+            edited_dut = pathlib.Path(tmp, "dut.spice")
+            edited_deck = pathlib.Path(tmp, "deck.spice")
+            # An absolute name makes the reader open the edited copy.
+            checks = {
+                r"\*#alter vsup = 3": partial(_uvlo_dut_lines, self, str(edited_dut)),
+                "adds non-comment lines": partial(
+                    _assert_dut_swap, self, deck, edited_deck, old, new
+                ),
+            }
+            for line, active in (
+                ("* alter vsup = 3", False),
+                ("  * alter vsup = 3", False),
+                ("* #alter vsup = 3", False),
+                ("*#alter vsup = 3", True),
+                ("  *#alter vsup = 3", True),
+                ("\t*#alter vsup = 3", True),
+            ):
+                edited_dut.write_text(f"{line}\n{dut.read_text()}")
+                swapped = deck.read_text().replace(f'.include "{old}"', f'.include "{new}"')
+                edited_deck.write_text(f"{line}\n{swapped}")
+                with self.subTest(line=line):
+                    self.assertEqual(line in _deck_cards(edited_deck), active)
+                for message, check in checks.items():
+                    with self.subTest(line=line, check=check.func.__name__):
+                        if active:
+                            with self.assertRaisesRegex(self.failureException, message):
+                                check()
+                        else:
+                            check()
+
     def test_the_enlarged_pair_experiment_differs_in_the_input_pair_alone(
         self,
     ) -> None:
@@ -1039,20 +1078,8 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         variant, or a campaign that drifted from the baseline's, would make
         the comparison the study reports a comparison of two things.
         """
-        study = STARTUP_KLT.parent
-
-        def dut_lines(name: str) -> list[str]:
-            # Below the header: from the commented ``.subckt`` card on.
-            lines = (study / name).read_text().splitlines()
-            (start,) = [
-                index
-                for index, line in enumerate(lines)
-                if line.startswith("*.subckt uvlo ")
-            ]
-            return lines[start:]
-
-        baseline = dut_lines("uvlo_bandgap_ref_pdk_r.spice")
-        variant = dut_lines("uvlo_bandgap_ref_pdk_r_bigpair.spice")
+        baseline = _uvlo_dut_lines(self, "uvlo_bandgap_ref_pdk_r.spice")
+        variant = _uvlo_dut_lines(self, "uvlo_bandgap_ref_pdk_r_bigpair.spice")
         self.assertEqual(len(variant), len(baseline))
         changed = [
             (old, new) for old, new in zip(baseline, variant) if old != new
@@ -1075,18 +1102,11 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                     int(new_w) * int(old_l), int(old_w) * int(new_l), "W/L moved"
                 )
 
-        def body_cards(name: str) -> list[str]:
-            return [
-                line
-                for line in (STARTUP_KLT / name).read_text().splitlines()
-                if line and not line.startswith("*")
-            ]
-
         include = '.include "../uvlo_bandgap_ref_pdk_r.spice"'
-        baseline_body = body_cards("body-bandgap-pdk-r-trip.spice")
+        baseline_body = _deck_cards(STARTUP_KLT / "body-bandgap-pdk-r-trip.spice")
         self.assertEqual(baseline_body.count(include), 1)
         self.assertEqual(
-            body_cards("body-bandgap-pdk-r-bigpair-trip.spice"),
+            _deck_cards(STARTUP_KLT / "body-bandgap-pdk-r-bigpair-trip.spice"),
             [
                 '.include "../uvlo_bandgap_ref_pdk_r_bigpair.spice"'
                 if line == include
