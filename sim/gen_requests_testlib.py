@@ -933,8 +933,10 @@ class EditedManifestSandbox(unittest.TestCase):
     ) -> tuple[pathlib.Path, pathlib.Path]:
         """A fresh mirror of the repo whose manifests ``edits`` have rewritten.
 
-        ``edits`` are ``(slug, edit)`` pairs, each ``edit`` rewriting that
-        facet's ``testbench/tb.json`` in place. Returns ``(root, sim)``: the
+        ``edits`` are ``(slug, edit, ...)`` groups: a facet and one or more
+        edits of its ``testbench/tb.json``, which is read once, rewritten in
+        place by each ``edit`` in the order given, and written once, so a
+        group's later edits see its earlier ones. Returns ``(root, sim)``: the
         generators run from the ``sim/`` mirror, and ``attribution`` adds what
         the attribution generator reaches from ``root``
         (``_mirror_attribution``). ``scripts`` names the generators the
@@ -950,10 +952,11 @@ class EditedManifestSandbox(unittest.TestCase):
         _mirror_generators(sim, self.SCRIPTS if scripts is None else scripts)
         if attribution:
             _mirror_attribution(root)
-        for slug, edit in edits:
+        for slug, *group in edits:
             tb_path = sim / slug / "testbench" / "tb.json"
             tb = json.loads(tb_path.read_text())
-            edit(tb)
+            for edit in group:
+                edit(tb)
             tb_path.write_text(json.dumps(tb, indent=2) + "\n")
         return root, sim
 
