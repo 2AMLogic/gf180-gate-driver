@@ -4,11 +4,16 @@
     python3 sim/test_mirror_budget.py
 
 Check the pre-run prediction, the threshold and mobility estimates, and
-the sweep against the committed device budget. The tests run without a PDK.
+the sweep against the committed device budget, and that the comparison pairs
+each estimate with the campaign summary at its own corner. The tests run
+without a PDK.
 """
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import math
 import pathlib
 import sys
@@ -136,6 +141,97 @@ class TheComparisonReadsTheCampaignEnvelope(unittest.TestCase):
             got_mean, got_sigma = stats[(process, temp)][name]
             self.assertAlmostEqual(got_mean, mean, places=3)
             self.assertAlmostEqual(got_sigma, sigma, places=3)
+
+
+def _with_27_5C(measurements, *, first, omit=None):
+    """``measurements`` with a ``27.5C`` summary beside every ``27C`` one.
+
+    The added summary is 0.1 V higher in the mean and twice the sigma, so it
+    prints differently wherever it is read. It goes ahead of the ``27C``
+    summary when ``first``, after it otherwise. ``omit``, a ``(process,
+    measurement name)``, leaves that one ``27C`` summary out.
+    """
+    grown = []
+    for measurement in measurements:
+        rows = []
+        for row in measurement["monte_carlo"]["by_corner"]:
+            process, supply, temp = row["corner_id"].split("/")
+            if temp != "27C":
+                rows.append(row)
+                continue
+            added = dict(
+                row,
+                corner_id=f"{process}/{supply}/27.5C",
+                mean=row["mean"] + 0.1,
+                stddev=row["stddev"] * 2,
+            )
+            kept = [] if (process, measurement["name"]) == omit else [row]
+            rows += [added, *kept] if first else [*kept, added]
+        grown.append(
+            {**measurement, "monte_carlo": {**measurement["monte_carlo"], "by_corner": rows}}
+        )
+    return grown
+
+
+class TheComparisonPairsEachCornerWithItsOwnSummary(unittest.TestCase):
+    """A summary at ``27.5C`` is not the ``27C`` corner's (issue #2376).
+
+    Each report here is study 4's committed measurement summaries, which are
+    all ``--compare`` reads of an envelope, written to a scratch file.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.budget = _load()
+        cls.measurements = cls.budget.read_report(STUDY4)["measurements"]
+        scratch = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(scratch.cleanup)
+        cls.report = pathlib.Path(scratch.name) / "report.json"
+
+    def _write(self, measurements) -> pathlib.Path:
+        """A report of ``measurements``, at the scratch path."""
+        self.report.write_text(json.dumps({"measurements": measurements}))
+        return self.report
+
+    def _compare(self, envelope, printed) -> None:
+        """Run ``--compare`` over ``envelope`` with its output in ``printed``."""
+        with contextlib.redirect_stdout(printed):
+            self.budget.main(["--compare", str(envelope)])
+
+    def test_a_27_5C_summary_changes_nothing_in_either_order(self) -> None:
+        committed = io.StringIO()
+        self._compare(STUDY4, committed)
+        self.assertIn("| `tt/27C` |", committed.getvalue())
+        for first in (False, True):
+            with self.subTest(first=first):
+                grown = _with_27_5C(self.measurements, first=first)
+                ids = [row["corner_id"] for row in grown[0]["monte_carlo"]["by_corner"]]
+                self.assertEqual(len(ids), 20)
+                self.assertEqual(
+                    ids.index("tt/novdd/27.5C") < ids.index("tt/novdd/27C"), first
+                )
+                report = self._write(grown)
+                printed = io.StringIO()
+                self._compare(report, printed)
+                self.assertEqual(printed.getvalue(), committed.getvalue())
+                self.assertEqual(self.budget.measured(report), self.budget.measured(STUDY4))
+
+    def test_a_missing_27C_summary_stops_the_comparison_before_the_header(self) -> None:
+        """Each of the ten ``27C`` trip summaries, left out one at a time
+        beside its ``27.5C`` neighbor, stops the table and nothing prints."""
+        omissions = [
+            (process, name)
+            for process in ("tt", "ff", "ss", "fs", "sf")
+            for name in ("falling_trip_v", "rising_trip_v")
+        ]
+        for omit in omissions:
+            for first in (False, True):
+                with self.subTest(omit=omit, first=first):
+                    report = self._write(_with_27_5C(self.measurements, first=first, omit=omit))
+                    printed = io.StringIO()
+                    with self.assertRaises(KeyError):
+                        self._compare(report, printed)
+                    self.assertEqual(printed.getvalue(), "")
 
 
 if __name__ == "__main__":
