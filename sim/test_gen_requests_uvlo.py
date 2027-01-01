@@ -54,6 +54,7 @@ from gen_requests_testlib import (  # noqa: E402
     STARTUP_BELOW_WINDOW_REQUESTS,
     STARTUP_KLT,
     STARTUP_RAMP_REQUESTS,
+    STUDY_RESPONSES,
     UVLO_KLT,
     _assert_dut_swap,
     _deck_cards,
@@ -64,6 +65,7 @@ from gen_requests_testlib import (  # noqa: E402
     _regenerate_under_edit,
     _replace_once,
     _retimed_trip,
+    _rewindowed,
     _run_generator,
     _run_in_sandbox,
     _stage_generator,
@@ -636,21 +638,9 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         {"uvlo-trip-verification/klt/request-trip.json"}
         | {f"uvlo-reference-study/klt/{name}" for name in STUDY_TRIP_REQUESTS}
     )
-    STUDY_RESPONSES = (
-        (
-            "request-bandgap-response.json",
-            "body-bandgap-response.spice",
-            "../uvlo_bandgap_ref.spice",
-        ),
-        (
-            "request-bandgap-pdk-r-response.json",
-            "body-bandgap-pdk-r-response.spice",
-            "../uvlo_bandgap_ref_pdk_r.spice",
-        ),
-    )
     RESPONSE_REQUESTS = frozenset(
         {"uvlo-trip-verification/klt/request-response.json"}
-        | {f"uvlo-reference-study/klt/{name}" for name, _, _ in STUDY_RESPONSES}
+        | {f"uvlo-reference-study/klt/{name}" for name in STUDY_RESPONSES}
     )
     # The fields each mismatch campaign carries beside its candidate's trip
     # request: the scheduling its reproduce commands name, the Monte Carlo
@@ -1146,7 +1136,7 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 "on_unreached": "null",
             },
         ]
-        for name, netlist, dut in self.STUDY_RESPONSES:
+        for name, (netlist, dut) in STUDY_RESPONSES.items():
             with self.subTest(request=name):
                 self.assertEqual(
                     json.loads((STARTUP_KLT / name).read_text()),
@@ -1328,10 +1318,12 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     the builders follow an edit of either number without the module's
     source being re-run. The step edit moves the number and reads the command
     back off every committed UVLO request as the formatter renders it; a stop
-    edit at 2500 ns moves only the response request's analysis stop; the
-    trip stop edit moves the trip request's; and a trip edge whose ramp ends
-    before, at and after the stop is read off the trip builder at the
-    committed step and stop and at an edited pair.
+    edit at 2500 ns moves only the sign-off response request's analysis stop
+    and, in each candidate response request of the study, that stop and the
+    two rows that read the run's last 100 ns (issue #2432); the trip stop
+    edit moves the trip request's; and a trip edge whose ramp ends before, at
+    and after the stop is read off the trip builder at the committed step and
+    stop and at an edited pair.
 
     ``_regenerate`` hands ``_regenerate_under_edit`` the two appended steps
     and the requests of that directory which run a shared command; what is
@@ -1353,6 +1345,11 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     # as committed.
     MOVED_STOP_S = 2500e-9
     MOVED_STOP = "2500n"
+    # The study's rows that read the last 100 ns of a candidate response run,
+    # and the window that stop edit leaves each with (issue #2432): typed,
+    # since the 100 ns is the study generator's own number.
+    END_ROWS = ("end_out_max", "end_lockout_min")
+    MOVED_END_WINDOW = ("2400n", MOVED_STOP)
     # The trip stop edit (#1006): 40 us -> 50 us, with the step as committed.
     MOVED_TRIP_STOP_S = 50e-6
     MOVED_TRIP_STOP = "50u"
@@ -1366,8 +1363,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
     # delay, and in the study's candidates the report-only divider-tap delay.
     TRIGGERED = {
         "request-response.json": ("response_s",),
-        "request-bandgap-response.json": ("response_s", "tap_cross_s"),
-        "request-bandgap-pdk-r-response.json": ("response_s", "tap_cross_s"),
+        **dict.fromkeys(STUDY_RESPONSES, ("response_s", "tap_cross_s")),
     }
     # The two UVLO generators, relative to sim/, and the request files that
     # run a shared command -- the command each carries, keyed by its tag:
@@ -1391,8 +1387,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                     name: "trip_slow" if name in STUDY_SLOW_TRIP_REQUESTS else "trip"
                     for name in STUDY_TRIP_REQUESTS
                 },
-                "request-bandgap-response.json": "response",
-                "request-bandgap-pdk-r-response.json": "response",
+                **dict.fromkeys(STUDY_RESPONSES, "response"),
             },
         ),
     }
@@ -1458,10 +1453,20 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         self.assertEqual(sharing, sum(len(files) for _, files in self.SHARED.values()))
 
     def test_a_shared_stop_edit_moves_the_response_request(self) -> None:
-        """``RESPONSE_STOP_S`` ends the response request's ``tran``.
+        """``RESPONSE_STOP_S`` ends every response request's ``tran``, and
+        the study's locked-out rows read the 100 ns before it.
 
-        At 2500 ns only the analysis stop changes: the entire response
-        request is compared.
+        At 2500 ns only the sign-off request's analysis stop changes: the
+        entire response request is compared.
+
+        The study generator then runs once in a sandbox whose
+        ``harness/uvlo_transient.py`` carries the same stop. Each candidate
+        response request is its committed document with the analysis stop
+        moved and ``end_out_max`` and ``end_lockout_min`` -- each there once,
+        over one window -- reading 2400-2500 ns. An end window typed apart
+        from the stop would leave both rows ending 500 ns before the run
+        does. Every other request and campaign of the study keeps its
+        committed bytes.
         """
         committed_request = self.gen.response()
         with mock.patch.object(self.transient, "RESPONSE_STOP_S", self.MOVED_STOP_S):
@@ -1469,10 +1474,45 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
         step, stop = committed_request["analysis"]["args"].split()
         self.assertNotEqual(stop, self.MOVED_STOP)
-        self.assertEqual(
-            request["analysis"], {"kind": "tran", "args": f"{step} {self.MOVED_STOP}"}
-        )
+        moved_analysis = {"kind": "tran", "args": f"{step} {self.MOVED_STOP}"}
+        self.assertEqual(request["analysis"], moved_analysis)
         self.assertEqual({**request, "analysis": committed_request["analysis"]}, committed_request)
+
+        def move_stop(tmp: pathlib.Path) -> None:
+            with (tmp / "harness" / "uvlo_transient.py").open("a") as module:
+                module.write(f"\nRESPONSE_STOP_S = {self.MOVED_STOP_S!r}\n")
+
+        directory = "uvlo-reference-study/klt"
+        script, _ = self.SHARED[directory]
+        documents = _regenerate_under_edit(
+            self,
+            f"{directory}/{script}",
+            move_stop,
+            tuple(STUDY_RESPONSES),
+            campaigns=True,
+        )
+        for name, (before, after) in documents.items():
+            with self.subTest(request=f"{directory}/{name}"):
+                rows = before["measurements"]
+                ends = [row for row in rows if row["name"] in self.END_ROWS]
+                self.assertCountEqual([row["name"] for row in ends], self.END_ROWS)
+                for row in ends:
+                    self.assertEqual(
+                        len(_WINDOW.findall(row["spice"])), 1, row["name"]
+                    )
+                self.assertEqual(
+                    after,
+                    {
+                        **before,
+                        "analysis": moved_analysis,
+                        "measurements": [
+                            _rewindowed(row, *self.MOVED_END_WINDOW)
+                            if row["name"] in self.END_ROWS
+                            else row
+                            for row in rows
+                        ],
+                    },
+                )
 
     def test_a_shared_trip_stop_edit_moves_the_trip_request(self) -> None:
         """``TRIP_STOP_S`` ends the window of every trip request.
@@ -1758,13 +1798,12 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     )
     TRIP_REQUESTS = frozenset((SIGNOFF_TRIP, *STUDY_TRIPS))
     RESPONSE_REQUEST = "uvlo-trip-verification/klt/request-response.json"
-    # The requests ``harness/klt_uvlo.py``'s ``response()`` builds for
-    # the study, one per ``Vbe``/``dVbe`` candidate.
-    STUDY_RESPONSES = (
-        "uvlo-reference-study/klt/request-bandgap-response.json",
-        "uvlo-reference-study/klt/request-bandgap-pdk-r-response.json",
+    # Beside it, the requests ``harness/klt_uvlo.py``'s ``response()``
+    # builds for the study, one per ``Vbe``/``dVbe`` candidate.
+    RESPONSE_REQUESTS = frozenset(
+        {RESPONSE_REQUEST}
+        | {f"uvlo-reference-study/klt/{name}" for name in STUDY_RESPONSES}
     )
-    RESPONSE_REQUESTS = frozenset((RESPONSE_REQUEST, *STUDY_RESPONSES))
     # The eight study stimuli that carry the report-only ``t_alive``
     # crossing: the 1 ns ramp, as its extra row, and the three dead-init
     # runs, on each of the two startup grids -- the committed one and the
@@ -1875,7 +1914,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
             self._rename_response(tmp)
 
         trips = tuple(pathlib.Path(rel).name for rel in self.STUDY_TRIPS)
-        responses = tuple(pathlib.Path(rel).name for rel in self.STUDY_RESPONSES)
+        responses = tuple(STUDY_RESPONSES)
         documents = _regenerate_under_edit(
             self,
             self.STARTUP_GENERATOR,

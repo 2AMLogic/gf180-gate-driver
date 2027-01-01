@@ -45,6 +45,7 @@ from gen_requests_testlib import (  # noqa: E402
     STARTUP_LMOS_INFIX,
     STARTUP_PREFIXES,
     STARTUP_RAMP_REQUESTS,
+    STUDY_RESPONSES,
     _all_twins,
     _assert_dut_swap,
     _compare_regenerated,
@@ -475,11 +476,6 @@ class StartupResponseWindowsEndWhereTheRailStartsFalling(unittest.TestCase):
     SOURCE = "body-bandgap-response.spice"
     CARD = "vsup VDD_DRV 0 pwl(0 6 500n 6 501n 1.8 2000n 1.8)"
     MOVED = "vsup VDD_DRV 0 pwl(0 6 600n 6 601n 1.8 2000n 1.8)"
-    REQUESTS = (
-        "request-bandgap-pdk-r-response.json",
-        "request-bandgap-response.json",
-    )
-    DECKS = (SOURCE, "body-bandgap-pdk-r-response.spice")
 
     def test_an_onset_edit_moves_the_decks_and_the_released_windows(self) -> None:
         def move_step(tmp: pathlib.Path) -> None:
@@ -489,11 +485,12 @@ class StartupResponseWindowsEndWhereTheRailStartsFalling(unittest.TestCase):
 
         tmp = _run_in_sandbox(self, self.GENERATOR, move_step)
         documents = _compare_regenerated(
-            self, tmp, self.DIRECTORY, self.REQUESTS
+            self, tmp, self.DIRECTORY, tuple(STUDY_RESPONSES)
         )
-        for name, (before, after) in documents.items():
+        # Each committed document was parsed for this comparison alone, so
+        # the expectation is that document with the two windows moved.
+        for name, (expected, after) in documents.items():
             with self.subTest(request=name):
-                expected = json.loads(json.dumps(before))
                 moved = 0
                 for row in expected["measurements"]:
                     if row["name"] in ("start_lockout_max", "start_out_min"):
@@ -502,7 +499,7 @@ class StartupResponseWindowsEndWhereTheRailStartsFalling(unittest.TestCase):
                         moved += 1
                 self.assertEqual(moved, 2)
                 self.assertEqual(after, expected)
-        for deck in self.DECKS:
+        for deck, _ in STUDY_RESPONSES.values():
             with self.subTest(deck=deck):
                 committed = (SIM / self.DIRECTORY / deck).read_text()
                 self.assertEqual(committed.count(self.CARD), 1)
