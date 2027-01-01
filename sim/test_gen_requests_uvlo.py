@@ -57,7 +57,6 @@ from gen_requests_testlib import (  # noqa: E402
     _json_number,
     _load_by_path,
     _load_harness,
-    _mirror_generators,
     _parse_request,
     _regenerate_under_edit,
     _replace_once,
@@ -67,6 +66,7 @@ from gen_requests_testlib import (  # noqa: E402
     _tracked_campaigns,
     _tracked_requests,
     _twins,
+    _written_campaigns,
     _written_requests,
 )
 
@@ -532,6 +532,32 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
                 )
 
 
+def _uvlo_outputs(
+    case: unittest.TestCase, edit: Callable[[pathlib.Path], None]
+) -> dict[str, dict]:
+    """Run each UVLO generator with the edit and read every request and
+    campaign by its path relative to sim/. Each sandbox holds one generator,
+    so all such files must match the inventory Git tracks beside its script.
+    """
+    requests = _tracked_requests()
+    campaigns = _tracked_campaigns()
+    outputs = {}
+    for script in (
+        "uvlo-trip-verification/klt/gen_requests.py",
+        "uvlo-reference-study/klt/gen_startup_requests.py",
+    ):
+        with case.subTest(generator=script):
+            tmp = _run_in_sandbox(case, script, edit)
+            directory = pathlib.Path(script).parent.as_posix()
+            written_requests = _written_requests(tmp)
+            written_campaigns = _written_campaigns(tmp)
+            case.assertEqual(written_requests, requests[directory])
+            case.assertEqual(written_campaigns, campaigns.get(directory, []))
+            for rel in (*written_requests, *written_campaigns):
+                outputs[rel] = json.loads((tmp / rel).read_text())
+    return outputs
+
+
 class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     """The KLT generators sweep the harness's own two axes.
 
@@ -540,8 +566,8 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     sign-off path exercised. Both generators read the axes off the harness:
     the process axis as the corners of the ordered ``mos`` set, each with
     its section bundle, the temperature axis as ``DEFAULT_TEMPERATURES_C``.
-    These tests check that the requests use the harness axes and follow edits
-    to them. The byte comparison checks the rendered requests.
+    These tests check that requests and mismatch campaigns follow edits
+    to both axes. The byte comparison checks the rendered documents.
     """
 
     # What every committed request was measured over, and the committed
@@ -551,26 +577,11 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
     SECTIONS = ["typical", "ff", "ss", "fs", "sf"]
     TEMPS = [-40.0, 27.0, 125.0]
 
-    # The edited sandbox fixture's axes, typed out on purpose: the expected
-    # axes must not be read off the very sandbox under test. The ordered
-    # `mos` set reversed -- as the requests name their corners -- and default
-    # temperatures that leave 27 C out, so that the study control's single
-    # 27 C point is demonstrably its own. `tt`'s first MOS section is
-    # replaced by a name no bundle carries, so a request whose `tt` entry
-    # took its sections out of a private table of the committed values would
-    # carry `typical` there and fail.
+    # Reverse the MOS order and leave 27 C out of the default temperatures
+    # so the three negative controls must select that point themselves.
     EDITED_MOS = ["sf", "fs", "ss", "ff", "tt"]
-    EDITED_TT_SECTION = "typical-edited"
     EDITED_TEMPS = [-40.0, 0.0, 150.0]
-    # The two UVLO generators, relative to sim/, whose every written request
-    # is read back under the edited fixture.
-    GENERATORS = (
-        "uvlo-trip-verification/klt/gen_requests.py",
-        "uvlo-reference-study/klt/gen_startup_requests.py",
-    )
-    # The study's negative control: the one request that names its point
-    # (tt at 27 C, in its own `corners` mapping) and must keep it -- and its twin on the
-    # 1k-flavour candidate's grid (issue #1234), the same single point.
+    MIRROR = "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json"
     CONTROL = "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json"
     CONTROLS = (
         CONTROL,
@@ -610,70 +621,43 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
             self.assertEqual(request["corners"]["temperature_c"], list(default))
 
     def test_a_harness_axis_edit_reaches_every_request(self) -> None:
-        """The one check that tells an axis read off the harness from a
-        re-typed copy: change the harness, and every request moves.
-
-        At run time the committed corner names, their sections and
-        ``[-40.0, 27.0, 125.0]`` compare equal to the derived lists, so the
-        checks above cannot tell a derived axis from a re-typed one that
-        happens to agree today. The sandbox harness gets both axes edited, its
-        default temperatures replaced and its ordered ``mos`` set reversed,
-        and its ``tt`` bundle's first MOS section replaced; both UVLO
-        generators run out of that tree and every request they write is read
-        back. The study's negative control names its ``tt`` / 27 C point
-        explicitly, 27 C being outside the edited axis, and keeps it; its
-        ``tt`` entry carries the edited section like every other request's.
+        """Give every section a distinct label, including the passive
+        sections normally shared by several processes. Even the single-point
+        controls and mirror diagnostic must pick up their entire bundle.
         """
-        tmpdir = tempfile.TemporaryDirectory()
-        self.addCleanup(tmpdir.cleanup)
-        tmp = pathlib.Path(tmpdir.name)
-        _mirror_generators(tmp, self.GENERATORS)
+        sections = {
+            name: [
+                f"{name}-{section}-edited"
+                for section in self.corners.CORNERS[name].sections
+            ]
+            for name in self.EDITED_MOS
+        }
 
-        corners = tmp / "harness" / "corners.py"
-        corners.write_text(
-            corners.read_text()
-            + f"\nDEFAULT_TEMPERATURES_C = {tuple(self.EDITED_TEMPS)!r}\n"
-            f"\nCORNER_SETS['mos'] = {tuple(self.EDITED_MOS)!r}\n"
-            "\nimport dataclasses\n"
-            "CORNERS['tt'] = dataclasses.replace(\n"
-            "    CORNERS['tt'],\n"
-            f"    sections=({self.EDITED_TT_SECTION!r},) + CORNERS['tt'].sections[1:],\n"
-            ")\n"
-        )
-
-        tracked = _tracked_requests()
-        for script in self.GENERATORS:
-            directory = pathlib.Path(script).parent.as_posix()
-            with self.subTest(generator=script):
-                proc = _run_generator(tmp, script)
-                self.assertEqual(
-                    proc.returncode,
-                    0,
-                    f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}",
+        def edit_axes(tmp: pathlib.Path) -> None:
+            with (tmp / "harness" / "corners.py").open("a") as module:
+                module.write(
+                    "\nimport dataclasses\n"
+                    f"DEFAULT_TEMPERATURES_C = {tuple(self.EDITED_TEMPS)!r}\n"
+                    f"CORNER_SETS['mos'] = {tuple(self.EDITED_MOS)!r}\n"
+                    f"for name, labels in {sections!r}.items():\n"
+                    "    CORNERS[name] = dataclasses.replace(\n"
+                    "        CORNERS[name], sections=tuple(labels))\n"
                 )
-                written = _written_requests(tmp, directory)
-                self.assertEqual(written, tracked[directory])
-                for rel in written:
-                    with self.subTest(request=rel):
-                        if rel in self.CONTROLS:
-                            names, temps = ["tt"], [27.0]
-                        elif rel == "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json":
-                            names, temps = ["ss"], [-40.0]
-                        else:
-                            names, temps = self.EDITED_MOS, self.EDITED_TEMPS
-                        grid = json.loads((tmp / rel).read_text())["corners"]
-                        self.assertEqual(
-                            [entry["name"] for entry in grid["process"]], names
-                        )
-                        self.assertEqual(grid["temperature_c"], temps)
-                        self.assertEqual(
-                            [
-                                entry["sections"][0]
-                                for entry in grid["process"]
-                                if entry["name"] == "tt"
-                            ],
-                            [self.EDITED_TT_SECTION] if "tt" in names else [],
-                        )
+
+        for rel, request in _uvlo_outputs(self, edit_axes).items():
+            with self.subTest(request=rel):
+                if rel in self.CONTROLS:
+                    names, temps = ["tt"], [27.0]
+                elif rel == self.MIRROR:
+                    names, temps = ["ss"], [-40.0]
+                else:
+                    names, temps = self.EDITED_MOS, self.EDITED_TEMPS
+                grid = request["corners"]
+                self.assertEqual(
+                    grid["process"],
+                    [{"name": name, "sections": sections[name]} for name in names],
+                )
+                self.assertEqual(grid["temperature_c"], temps)
 
 
 class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
@@ -701,19 +685,14 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     ``StartupDeadInitPairSharesOneRequestDefinition``, not off a ``base()``
     call built here to agree with one of them.
 
-    The two seeded mismatch campaigns (issues #555 and #1183) are read the
-    same two ways: off the committed documents, each held to the study's
-    trip request over the same body under the campaign's typed fields; and
-    in a sandbox, by ``UvloTripAndResponseMeasurementsCarryOneName``'s study
-    run, where an edit to the shared trip builder's measurement must reach
-    the campaigns as it reaches the trip requests.
+    Each committed mismatch campaign must match its candidate's trip
+    request under the campaign's typed fields. In the sandbox, edits to
+    the shared measurement and sweep axes must reach every campaign.
 
     The shared-builder check wraps ``base``, ``trip`` and ``response`` in
     each sandbox's copy of ``harness/klt_uvlo.py`` and reads the markers off
-    every request
-    the two CLIs write -- the campaigns among them -- which holds each
-    request to the shared builders
-    without constraining import style: an identity check on the bound
+    every request and campaign the two CLIs write. This lets the generators
+    choose how to import the builders. An identity check on the bound
     objects fails a generator that delegates through a forwarding function
     and passes one that writes the trip requests beside an unused ``trip``
     import. Every comparison reads the committed documents rather than an
@@ -724,18 +703,8 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
     The class loads no builder or generator.
     """
 
-    # Each UVLO generator runs in a sandbox where ``harness/klt_uvlo.py``
-    # stamps markers into the generated requests. The sign-off and study trip
-    # requests carry the ``trip`` marker alongside ``base``, including the
-    # slow-ramp grid, the mismatch diagnostics, the two mismatch campaigns
-    # and the 1k-flavour candidate's trip requests (issue #1234). The sign-off
-    # and study response requests carry the ``response`` marker. The study's
-    # ``over_1k_candidate()`` helper generates the startup twins over the 1k
-    # decks.
-    GENERATORS = (
-        "uvlo-trip-verification/klt/gen_requests.py",
-        "uvlo-reference-study/klt/gen_startup_requests.py",
-    )
+    # Each trip request and mismatch campaign carries the trip marker
+    # alongside base. Each response carries the response marker alongside base.
     TRIP_REQUESTS = frozenset(
         {"uvlo-trip-verification/klt/request-trip.json"}
         | {f"uvlo-reference-study/klt/{name}" for name in STUDY_TRIP_REQUESTS}
@@ -858,57 +827,40 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
         base_marker, trip_marker, response_marker = (
             uuid.uuid4().hex for _ in range(3)
         )
-        tracked = _tracked_requests()
-        campaigns = _tracked_campaigns()
-        owned = {
-            rel
-            for script in self.GENERATORS
-            for rel in (
-                *tracked[pathlib.Path(script).parent.as_posix()],
-                *campaigns.get(pathlib.Path(script).parent.as_posix(), ()),
-            )
-        }
+        outputs = _uvlo_outputs(
+            self, partial(self._mark_builders, base_marker, trip_marker, response_marker)
+        )
         self.assertLessEqual(
-            self.TRIP_REQUESTS, owned, "a trip request named above is no generator's"
+            self.TRIP_REQUESTS,
+            outputs.keys(),
+            "a trip request named above is no generator's",
         )
         self.assertLessEqual(
             self.RESPONSE_REQUESTS,
-            owned,
+            outputs.keys(),
             "a response request named above is no generator's",
         )
-        for script in self.GENERATORS:
-            directory = pathlib.Path(script).parent.as_posix()
-            with self.subTest(generator=script):
-                tmp = _run_in_sandbox(
-                    self,
-                    script,
-                    partial(
-                        self._mark_builders, base_marker, trip_marker, response_marker
-                    ),
+        for rel, request in outputs.items():
+            with self.subTest(request=rel):
+                options = request["options"]
+                self.assertEqual(
+                    options.get(self.BASE_MARKER),
+                    base_marker,
+                    f"{rel} was not built by harness/klt_uvlo.py's base()",
                 )
-                written = _written_requests(tmp, directory)
-                self.assertEqual(written, tracked[directory])
-                for rel in (*written, *campaigns.get(directory, ())):
-                    options = json.loads((tmp / rel).read_text())["options"]
-                    with self.subTest(request=rel):
-                        self.assertEqual(
-                            options.get(self.BASE_MARKER),
-                            base_marker,
-                            f"{rel} was not built by harness/klt_uvlo.py's base()",
-                        )
-                        self.assertEqual(
-                            options.get(self.TRIP_MARKER),
-                            trip_marker if rel in self.TRIP_REQUESTS else None,
-                            f"{rel} must be built by harness/klt_uvlo.py's "
-                            + ("trip()" if rel in self.TRIP_REQUESTS else "base() alone"),
-                        )
-                        self.assertEqual(
-                            options.get(self.RESPONSE_MARKER),
-                            response_marker if rel in self.RESPONSE_REQUESTS else None,
-                            f"{rel} must "
-                            + ("" if rel in self.RESPONSE_REQUESTS else "not ")
-                            + "be built by harness/klt_uvlo.py's response()",
-                        )
+                self.assertEqual(
+                    options.get(self.TRIP_MARKER),
+                    trip_marker if rel in self.TRIP_REQUESTS else None,
+                    f"{rel} must be built by harness/klt_uvlo.py's "
+                    + ("trip()" if rel in self.TRIP_REQUESTS else "base() alone"),
+                )
+                self.assertEqual(
+                    options.get(self.RESPONSE_MARKER),
+                    response_marker if rel in self.RESPONSE_REQUESTS else None,
+                    f"{rel} must "
+                    + ("" if rel in self.RESPONSE_REQUESTS else "not ")
+                    + "be built by harness/klt_uvlo.py's response()",
+                )
 
     def test_baseline_study_requests_select_their_own_decks(self) -> None:
         def change_signoff_default(tmp: pathlib.Path) -> None:
