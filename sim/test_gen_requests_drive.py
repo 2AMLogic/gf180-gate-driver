@@ -42,10 +42,14 @@ sys.path.insert(0, str(SIM))
 from gen_requests_testlib import (  # noqa: E402
     ATTRIBUTION_SCRIPT,
     CORE_KLT,
+    MOVED_DUT,
+    MOVED_DUT_MARKER,
     POSTLAYOUT_DRIVE_FACETS,
+    SCHEMATIC_DUT,
     SCRIPTS,
     DriveTransientEdit,
     EditedManifestSandbox,
+    _expect_moved_dut,
     _install_above_entry_point,
     _load_by_path,
     _load_harness,
@@ -57,6 +61,7 @@ from gen_requests_testlib import (  # noqa: E402
     _run_generator,
     _run_in_sandbox,
     _stage_generator,
+    _stage_moved_dut,
     _tracked_requests,
     _written_files,
     _written_requests,
@@ -1811,6 +1816,107 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
                         "a refused attribution generator must write nothing, "
                         "its derived DUT included",
                     )
+
+
+class AttributionReadsTheSchematicItsDeckIncludes(EditedManifestSandbox):
+    """The attribution CLI opens the schematic its deck's DUT include names.
+
+    The CLI finds the deck's DUT include through the shared lookup, which
+    holds that card to the path the harness expects, and then opens the
+    schematic itself: control a includes it in place and control d's poly
+    DUT is derived from its text. Until issue #2303 it opened a path of its
+    own. The two agreed, so every output was right, and nothing tied them:
+    the lookup could pass a deck naming one file while both controls were
+    built from another.
+
+    One case tells the two readings apart, and it needs both files on disk.
+    The schematic is kept and a marked copy under another name becomes what
+    the deck includes and the harness expects (``_stage_moved_dut``,
+    ``_expect_moved_dut``); a generator with a path of its own then finds
+    the original where it always was and writes the committed bytes without
+    complaint. The harness's path is what the CLI must follow, so the
+    sandbox edits that one string and reads the result off the nine
+    outputs.
+
+    The sandbox stages the attribution CLI alone, with no registry script.
+    The UVLO override study's generator opens the schematic the same way;
+    ``test_uvlo_override_requests.py`` stages the same case for it.
+    """
+
+    #: No registry script: ``_mirror_attribution`` stages what the CLI reads.
+    SCRIPTS = ()
+
+    def test_a_marked_copy_under_another_name_reaches_controls_a_and_d(
+        self,
+    ) -> None:
+        """Three runs of the CLI from one tree, into sibling directories.
+
+        On the committed tree it writes the nine outputs the other two runs
+        are read against. With the copy staged and the deck alone edited it
+        must refuse, naming the include it expected, and write nothing: the
+        deck no longer names the file the harness holds it to. With the
+        harness's path moved as well it must write the same nine names, and
+        exactly two of them differ -- control a's body, whose DUT include
+        now names the copy, and the derived poly DUT, which opens with the
+        copy's marker above the text it had. Controls b and c include the
+        extracts, and the four requests never read the schematic, so those
+        seven keep their bytes.
+        """
+        root, _ = self._sandbox(attribution=True)
+        committed = root / "attribution-committed"
+        proc = _run_attribution(root, committed)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            "the attribution CLI failed on the committed tree:\n"
+            f"{proc.stdout}{proc.stderr}",
+        )
+        names = _written_files(committed)
+        self.assertEqual(len(names), 9, "four requests, four bodies, the derived DUT")
+
+        _stage_moved_dut(self, root)
+        alone = root / "attribution-deck-alone"
+        proc = _run_attribution(root, alone)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            "the attribution CLI accepted a deck including a file the harness "
+            f"does not expect:\n{proc.stdout}{proc.stderr}",
+        )
+        self.assertIn(
+            f'one active .include "../../../{SCHEMATIC_DUT}", found 0', proc.stderr
+        )
+        self.assertEqual(
+            _written_files(alone), [], "a refused attribution CLI must write nothing"
+        )
+
+        _expect_moved_dut(self, root)
+        moved = root / "attribution-moved"
+        proc = _run_attribution(root, moved)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            "the attribution CLI failed once the deck and the harness named "
+            f"the copy:\n{proc.stdout}{proc.stderr}",
+        )
+        self.assertEqual(
+            _written_files(moved),
+            names,
+            "the move must not change which files are written",
+        )
+        expected = {name: (committed / name).read_text() for name in names}
+        # Every output directory sits directly under the sandbox's root, so
+        # a body there reaches the schematic one level up.
+        include = f'.include "../{SCHEMATIC_DUT}"'
+        self.assertEqual(expected["body-a.spice"].count(include), 1, include)
+        expected["body-a.spice"] = expected["body-a.spice"].replace(
+            include, f'.include "../{MOVED_DUT}"'
+        )
+        poly = "gate_driver_core-poly.spice"
+        expected[poly] = MOVED_DUT_MARKER + expected[poly]
+        for name in names:
+            with self.subTest(output=name):
+                self.assertEqual((moved / name).read_text(), expected[name])
 
 
 class RailHistoryIncludeCards(unittest.TestCase):

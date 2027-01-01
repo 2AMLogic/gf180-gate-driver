@@ -78,6 +78,13 @@ its four requests from the manifest before it writes as well, so a malformed
 `tran` command or a lockout probe without exactly one `FIND` command refuses
 the run with no output -- not the derived poly DUT alone (issue #1092).
 
+The attribution CLI also opens the schematic itself: control (a) includes it
+and control (d)'s poly DUT is derived from its text. It takes that path from
+`DUT_REPO_PATH` in `schematic_deck.py`, the one string the expected DUT
+include is spelled from, so the file it reads is the file the deck was found
+to name (issue #2303). `sim/uvlo-override-study/klt/gen_requests.py` takes
+its committed arm, and the source of its gated variant, from the same string.
+
 **The PEX requests are not the shards above.** `request-nominal.json` and
 `request-stretch.json` are the *un-sharded* 45 + 15 corner matrices at the plain
 §3 bounds -- `ipeak_source_a` >= 0.5 A nominal and `ipeak_sink_a` >= 1 A stretch
