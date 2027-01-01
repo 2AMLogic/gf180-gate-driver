@@ -10,17 +10,19 @@ from .schematic_deck import IN_HIGH_NS, IN_PERIOD_NS, in_pulse, replace_card
 # The schematic deck's two stimulus cards, and the hold that replaces them.
 DRIVE = "bin IN GND_LOGIC V='v(VDD_LOGIC)*v(pls)'"
 HOLD_HIGH_NS = 5000
+# That width as both generated comments state it: "5" here, "4.9" at 4900.
+HOLD_HIGH_US = f"{HOLD_HIGH_NS / 1000:g}"
 STOP_NS = 6000
 HOLD = (
-    "* IN held high for 5 us; vhold lifts IN for the IN-high operating point only\n"
+    f"* IN held high for {HOLD_HIGH_US} us; vhold lifts IN for the IN-high operating point only\n"
     f"{in_pulse(high_ns=HOLD_HIGH_NS, period_ns=2 * STOP_NS)}\n"
     "vhold hold 0 dc 0"
 )
 HOLD_DRIVE = "bin IN GND_LOGIC V='v(VDD_LOGIC)*(v(pls)+v(hold))'"
-# Keep the original deck header so regenerated bodies match the archived hashes.
+# Keep the original deck header so default-width bodies match the archived hashes.
 NOTE = (
     "* Lockout-hold body, rendered by gen_lockout_hold_requests.py from the deck\n"
-    "* below. Its IN pulse is replaced by a 5 us hold at the stimulus cards; the\n"
+    f"* below. Its IN pulse is replaced by a {HOLD_HIGH_US} us hold at the stimulus cards; the\n"
     f"* header's {IN_HIGH_NS}n / {IN_PERIOD_NS}n pulse describes the source deck."
 )
 TRAN = f"0.1n {STOP_NS}n"
