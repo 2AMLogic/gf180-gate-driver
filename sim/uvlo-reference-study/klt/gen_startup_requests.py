@@ -452,9 +452,10 @@ def campaign(req):
     from the grading request rather than typed out, a campaign cannot drift
     from the trip request its candidate is graded on, and an edit to the
     shared measurement rows reaches every campaign as it reaches the trip
-    requests. The draws, the 2.5x control and the criteria are the
+    requests. The draws, the negative control and the criteria are the
     committed record's: they are the inputs the cited yield reports were
     measured against."""
+    control_mismatch_scale = 2.5
     return {
         "netlist": req["netlist"],
         "engine": req["engine"],
@@ -473,9 +474,9 @@ def campaign(req):
             "mismatch_scale": 1, "k_sigma": 3, "window_scope": "per_corner",
         },
         "negative_control": {
-            "description": "2.5x per-instance mismatch sigma (mismatch_scale 2.5), "
-            "independently seeded",
-            "monte_carlo": {"mismatch_scale": 2.5, "seed": 20261121},
+            "description": f"{control_mismatch_scale}x per-instance mismatch sigma "
+            f"(mismatch_scale {control_mismatch_scale}), independently seeded",
+            "monte_carlo": {"mismatch_scale": control_mismatch_scale, "seed": 20261121},
         },
         "confidence": 0.95,
         "target_ci_halfwidth": 0.01,
