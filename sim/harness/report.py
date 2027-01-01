@@ -28,7 +28,6 @@ import datetime as _dt
 import getpass
 import hashlib
 import io
-import operator
 import shutil
 import sys
 from pathlib import Path
@@ -47,7 +46,14 @@ from .evidence_lint import (
 from .pdk import Pdk
 from .record_id import format_record_id
 from .runner import PointResult, effective_reltol
-from .testbench import Testbench, effective_limits
+from .testbench import (
+    GRID_BOUNDS,
+    LIMIT_KEYS,
+    POINT_BOUNDS,
+    STRETCH_KEYS,
+    Testbench,
+    effective_limits,
+)
 
 #: Testbench inputs under ``sim/<experiment-slug>/`` (see ``sim/README.md``).
 TESTBENCH_DIR = "testbench"
@@ -220,7 +226,7 @@ def evaluate_checks(
                 at_stretch = has_override and is_stretch_point(result.point, rails)
                 limits = stretched if at_stretch else nominal
                 bound = "stretch" if at_stretch else "nominal"
-                for kind, violates in (("min", operator.lt), ("max", operator.gt)):
+                for kind, violates in POINT_BOUNDS.items():
                     limit = limits.get(kind)
                     if limit is not None and violates(value, limit):
                         failures.append(
@@ -237,20 +243,14 @@ def evaluate_checks(
         # stable over PVT" assertion; min_spread_pct is its inverse and exists
         # to prove the harness is actually *moving* the corner -- a measurement
         # that is supposed to be strongly PVT-sensitive but comes back flat
-        # means .temp / .lib never took effect.
-        for kind, limit in (
-            ("max_spread_pct", spec.get("max_spread_pct")),
-            ("min_spread_pct", spec.get("min_spread_pct")),
-        ):
+        # means .temp / .lib never took effect. A configured spread check with
+        # no spread to compare fails as well: it cannot be shown to hold.
+        for kind, violates in GRID_BOUNDS.items():
+            limit = spec.get(kind)
             if limit is None:
                 continue
             observed = (summary.get(name) or {}).get("spread_pct")
-            violated = (
-                observed is None
-                or (kind == "max_spread_pct" and observed > limit)
-                or (kind == "min_spread_pct" and observed < limit)
-            )
-            if violated:
+            if observed is None or violates(observed, limit):
                 failures.append(
                     {
                         "measurement": name,
@@ -562,7 +562,7 @@ def _result_lines(record: dict) -> list[str]:
         spec = record["checks"]["spec"].get(name, {})
         limits = ", ".join(
             f"{key}={sigfig(spec[key], 6)}"
-            for key in ("min", "max", "max_spread_pct", "min_spread_pct")
+            for key in LIMIT_KEYS
             if key in spec
         )
         stretch_spec = spec.get("stretch")
@@ -572,7 +572,7 @@ def _result_lines(record: dict) -> list[str]:
             # against without opening tb.json.
             stretch_bits = ", ".join(
                 f"{key}={sigfig(stretch_spec[key], 6)}"
-                for key in ("min", "max")
+                for key in STRETCH_KEYS
                 if key in stretch_spec
             )
             stretch_text = f"stretch {stretch_bits}"

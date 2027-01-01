@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import operator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -179,16 +180,34 @@ class Testbench:
         }
 
 
-#: Keys a ``checks`` entry may carry. ``min``/``max`` are per-point bounds,
-#: the two ``*_spread_pct`` keys are grid-level, ``stretch`` is the
-#: corner-scoped override validated by :func:`validate_checks`, and
-#: ``description`` is free text copied onto the record.
-CHECK_KEYS = ("min", "max", "max_spread_pct", "min_spread_pct", "stretch", "description")
+#: The bounds a ``checks`` entry may state, each paired with the comparison
+#: that *fails* it. These two mappings are the one definition of a bound
+#: (issue #2374): :func:`validate_checks` accepts exactly the keys derived
+#: from them, :func:`report.evaluate_checks` grades by iterating them, and
+#: the record's limits column lists them. A bound therefore cannot be
+#: accepted and displayed while nothing compares against it. Mapping order is
+#: the order failures are reported in, and every comparison is strict -- an
+#: observation equal to its limit passes.
+#:
+#: Per-point: a reading under ``min`` or over ``max`` fails at that corner.
+POINT_BOUNDS = {"min": operator.lt, "max": operator.gt}
 
-#: Keys a check's ``stretch`` override may carry -- the two per-point bounds
+#: Grid-level: a measurement's spread across the whole sweep fails when it is
+#: over ``max_spread_pct`` or under ``min_spread_pct``.
+GRID_BOUNDS = {"max_spread_pct": operator.gt, "min_spread_pct": operator.lt}
+
+#: Keys a check's ``stretch`` override may carry -- the per-point bounds
 #: only. A spread check is a property of the whole grid, not of one corner,
 #: so scoping one to the stretch points would be meaningless.
-STRETCH_KEYS = ("min", "max")
+STRETCH_KEYS = tuple(POINT_BOUNDS)
+
+#: Every bound, in the order the record's limits column lists them.
+LIMIT_KEYS = STRETCH_KEYS + tuple(GRID_BOUNDS)
+
+#: Keys a ``checks`` entry may carry: the bounds, then ``stretch`` -- the
+#: corner-scoped override validated by :func:`validate_checks` -- and
+#: ``description``, free text copied onto the record.
+CHECK_KEYS = LIMIT_KEYS + ("stretch", "description")
 
 
 def effective_limits(check: dict, stretch: bool) -> dict:
