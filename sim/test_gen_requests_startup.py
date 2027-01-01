@@ -109,6 +109,42 @@ def _staged_and_present(
     return staged, present
 
 
+def _assert_refused(
+    case: unittest.TestCase, tmp: pathlib.Path, generator: str, expected: str
+) -> None:
+    """Run the staged ``generator`` once: it must exit nonzero, say
+    ``expected`` on stderr and leave its own directory as the test staged it.
+
+    As staged is by name and by bytes. The names show a file added or
+    removed (issue #2135); they are the same after a generator empties a
+    source deck it has read and then refuses, which only the bytes show
+    (issue #2398). The generator's directory alone is in scope.
+    """
+    directory = (tmp / generator).parent
+    staged = {
+        name: (directory / name).read_bytes() for name in _written_files(directory)
+    }
+    proc = _run_generator(tmp, generator)
+    case.assertNotEqual(
+        proc.returncode,
+        0,
+        f"{generator} must refuse with {expected!r}, but it exited 0:\n"
+        f"{proc.stdout}\n{proc.stderr}",
+    )
+    case.assertIn(expected, proc.stderr)
+    case.assertEqual(
+        _written_files(directory),
+        list(staged),
+        "a refused generator must add no file and remove none",
+    )
+    rewritten = [
+        name
+        for name, content in staged.items()
+        if (directory / name).read_bytes() != content
+    ]
+    case.assertEqual(rewritten, [], "a refused generator must rewrite no file")
+
+
 class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     """The study's variant trip and response bodies come from the #457 pair.
 
@@ -139,6 +175,8 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
     #: the mirror pair the #1214 diagnostic steps equal and opposite.
     INSTRUMENTED_DUT = "uvlo-reference-study/uvlo_bandgap_ref_pdk_r.spice"
     MIRROR_PAIR = ("XMP1", "XMP2")
+    #: What the matched-pair check says of a pair it refuses.
+    UNMATCHED_PAIR = "two matched devices"
     IDEAL_DUT = '.include "../uvlo_bandgap_ref.spice"'
     HARNESS_RAMP = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
     SLOW_RAMP = "vsup VDD_DRV 0 pwl(0 0 200u 6 400u 0)"
@@ -219,32 +257,19 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
                 _replace_once(
                     self, tmp / self.DIRECTORY / self.SOURCE, committed, edited
                 )
-                before = _written_files(tmp / self.DIRECTORY)
-                proc = _run_generator(tmp, self.GENERATOR)
-                self.assertNotEqual(
-                    proc.returncode,
-                    0,
-                    f"a missing or ambiguous {expected} must fail generation, but "
-                    f"it exited 0:\n{proc.stdout}\n{proc.stderr}",
-                )
-                self.assertIn(expected, proc.stderr)
-                self.assertEqual(
-                    _written_files(tmp / self.DIRECTORY),
-                    before,
-                    "a refused generator must write nothing",
-                )
+                _assert_refused(self, tmp, self.GENERATOR, expected)
 
     def test_a_bad_trip_card_is_reported_before_a_missing_response_header(self) -> None:
         tmp = _stage_generator(self, self.GENERATOR)
         directory = tmp / self.DIRECTORY
         _replace_once(self, directory / self.SOURCE, self.IDEAL_DUT, "")
         (directory / self.RESPONSE_SOURCE).write_text("")
-        before = _written_files(directory)
-
-        proc = _run_generator(tmp, self.GENERATOR)
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn(f"expected one active {self.IDEAL_DUT} in {self.SOURCE}", proc.stderr)
-        self.assertEqual(_written_files(directory), before)
+        _assert_refused(
+            self,
+            tmp,
+            self.GENERATOR,
+            f"expected one active {self.IDEAL_DUT} in {self.SOURCE}",
+        )
 
     def test_a_trip_edge_edit_without_the_source_card_writes_nothing(self) -> None:
         """``TRIP_EDGE_S`` moved to 25 us while the source deck still drives
@@ -252,14 +277,8 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         tmp = _stage_generator(self, self.GENERATOR)
         shared = tmp / "harness" / "uvlo_transient.py"
         shared.write_text(shared.read_text() + "\nTRIP_EDGE_S = 25e-6\n")
-        before = _written_files(tmp / self.DIRECTORY)
-        proc = _run_generator(tmp, self.GENERATOR)
-        self.assertNotEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
-        self.assertIn("vsup VDD_DRV 0 pwl(0 0 25u 6 50u 0)", proc.stderr)
-        self.assertEqual(
-            _written_files(tmp / self.DIRECTORY),
-            before,
-            "a refused generator must write nothing",
+        _assert_refused(
+            self, tmp, self.GENERATOR, "vsup VDD_DRV 0 pwl(0 0 25u 6 50u 0)"
         )
 
     def test_a_dut_without_the_mirror_pair_writes_nothing(self) -> None:
@@ -288,20 +307,7 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
             end += 1
         del lines[second:end]
         dut.write_text("".join(lines))
-        before = _written_files(tmp / self.DIRECTORY)
-        proc = _run_generator(tmp, self.GENERATOR)
-        self.assertNotEqual(
-            proc.returncode,
-            0,
-            f"a DUT without {self.MIRROR_PAIR[1]} must fail generation, but it "
-            f"exited 0:\n{proc.stdout}\n{proc.stderr}",
-        )
-        self.assertIn("two matched devices", proc.stderr)
-        self.assertEqual(
-            _written_files(tmp / self.DIRECTORY),
-            before,
-            f"a refused generator must write nothing, {self.BUDGET_BODY} included",
-        )
+        _assert_refused(self, tmp, self.GENERATOR, self.UNMATCHED_PAIR)
 
 
 class TheMirrorSweepIsSpacedByThePairItSteps(unittest.TestCase):
@@ -332,6 +338,7 @@ class TheMirrorSweepIsSpacedByThePairItSteps(unittest.TestCase):
     BUDGET_BODY = StartupGeneratorRendersTheVariantDecks.BUDGET_BODY
     INSTRUMENTED_DUT = StartupGeneratorRendersTheVariantDecks.INSTRUMENTED_DUT
     MIRROR_PAIR = StartupGeneratorRendersTheVariantDecks.MIRROR_PAIR
+    UNMATCHED_PAIR = StartupGeneratorRendersTheVariantDecks.UNMATCHED_PAIR
     MIRROR_REQUEST = "request-bandgap-pdk-r-mirror.json"
     #: The amplifier input pair: matched like the core mirror, at another
     #: model and size, so its threshold sigma is its own.
@@ -375,24 +382,6 @@ class TheMirrorSweepIsSpacedByThePairItSteps(unittest.TestCase):
         length, width = map(float, size.groups())
         return _load_harness("uvlo_mismatch").model_sigma(
             card.split()[5], length, width, "delvto"
-        )
-
-    def _assert_refused(self, tmp: pathlib.Path, why: str) -> None:
-        """Run the staged generator: it must fail on the matched-pair check
-        and leave the sandbox's outputs as they were."""
-        before = _written_files(tmp / self.DIRECTORY)
-        proc = _run_generator(tmp, self.GENERATOR)
-        self.assertNotEqual(
-            proc.returncode,
-            0,
-            f"{why} must fail generation, but it exited 0:\n"
-            f"{proc.stdout}\n{proc.stderr}",
-        )
-        self.assertIn("two matched devices", proc.stderr)
-        self.assertEqual(
-            _written_files(tmp / self.DIRECTORY),
-            before,
-            f"a refused generator must write nothing, {self.BUDGET_BODY} included",
         )
 
     def test_the_committed_body_steps_the_core_mirror_alone(self) -> None:
@@ -462,7 +451,7 @@ class TheMirrorSweepIsSpacedByThePairItSteps(unittest.TestCase):
         tmp = _stage_generator(self, self.GENERATOR)
         positive, negative = self.MIRROR_PAIR
         self._pair(positive[1:], negative[1:] + "0")(tmp)
-        self._assert_refused(tmp, f"a pair naming {negative}0, which the DUT lacks,")
+        _assert_refused(self, tmp, self.GENERATOR, self.UNMATCHED_PAIR)
 
     def test_a_pair_resized_apart_writes_nothing(self) -> None:
         """One of the DUT's pair widened: unequal sigmas are not an equal and
@@ -470,7 +459,7 @@ class TheMirrorSweepIsSpacedByThePairItSteps(unittest.TestCase):
         tmp = _stage_generator(self, self.GENERATOR)
         card = f"{self.MIRROR_PAIR[1]} nvb nfb VDD_DRV VDD_DRV pfet_06v0 L=2u W="
         _replace_once(self, tmp / self.INSTRUMENTED_DUT, card + "5u", card + "10u")
-        self._assert_refused(tmp, f"a DUT with {self.MIRROR_PAIR[1]} widened")
+        _assert_refused(self, tmp, self.GENERATOR, self.UNMATCHED_PAIR)
 
 
 class StartupResponseWindowsEndWhereTheRailStartsFalling(unittest.TestCase):
@@ -536,11 +525,9 @@ class StartupResponseWindowsEndWhereTheRailStartsFalling(unittest.TestCase):
                 _replace_once(
                     self, tmp / self.DIRECTORY / self.SOURCE, self.CARD, edited
                 )
-                before = _written_files(tmp / self.DIRECTORY)
-                proc = _run_generator(tmp, self.GENERATOR)
-                self.assertNotEqual(proc.returncode, 0, proc.stdout)
-                self.assertIn("vsup VDD_DRV 0 pwl card", proc.stderr)
-                self.assertEqual(_written_files(tmp / self.DIRECTORY), before)
+                _assert_refused(
+                    self, tmp, self.GENERATOR, "vsup VDD_DRV 0 pwl card"
+                )
 
 
 class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
