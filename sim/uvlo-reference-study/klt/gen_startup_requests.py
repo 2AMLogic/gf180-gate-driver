@@ -1047,10 +1047,10 @@ def startup_cases():
         # Dead-initialised core, 0024's adverse initial condition.
         (
             StartupDeck(
-                "startup grid, dead-initialised core at a fixed 2.0 V rail (.ic/uic).",
+                f"startup grid, dead-initialised core at a fixed {DEADINIT_2V0_RAIL_V} V rail (.ic/uic).",
                 f"vsup VDD_DRV 0 dc {DEADINIT_2V0_RAIL_V:g}",
-                "vsup dc 2; the request's options.initial_conditions set the mirror gate\n"
-                "nfb = 2.0 V (pfets off = the zero-current state) and uic zeroes every\n"
+                f"vsup dc {DEADINIT_2V0_RAIL_V:g}; the request's options.initial_conditions set the mirror gate\n"
+                f"nfb = {DEADINIT_2V0_RAIL_V} V (pfets off = the zero-current state) and uic zeroes every\n"
                 "other node -- record 0024's adverse initial condition, at 15 corners.\n"
                 "The core must restart (nvref ~1.2 V) and lockout must stay HIGH.",
             ),
@@ -1058,10 +1058,10 @@ def startup_cases():
         ),
         (
             StartupDeck(
-                "startup grid, dead-initialised core at a fixed 5.0 V rail (.ic/uic).",
+                f"startup grid, dead-initialised core at a fixed {DEADINIT_5V0_RAIL_V} V rail (.ic/uic).",
                 f"vsup VDD_DRV 0 dc {DEADINIT_5V0_RAIL_V:g}",
-                "vsup dc 5; options.initial_conditions set nfb = 5.0 V and uic zeroes the\n"
-                "rest, exactly 0024's probe. The core must restart; at 5 V the settled\n"
+                f"vsup dc {DEADINIT_5V0_RAIL_V:g}; options.initial_conditions set nfb = {DEADINIT_5V0_RAIL_V} V and uic zeroes the\n"
+                f"rest, exactly 0024's probe. The core must restart; at {DEADINIT_5V0_RAIL_V:g} V the settled\n"
                 "lockout state is LOW (released), which is correct -- the discriminator is\n"
                 "nvref, and the 2 V variant carries the output-state grades.",
             ),
@@ -1075,7 +1075,7 @@ def startup_cases():
         # at the single deterministic point (tt/27 C) 0024 measured by hand.
         (
             StartupDeck(
-                "startup grid NEGATIVE CONTROL: dead-initialised, MKICK deleted, 2.0 V.",
+                f"startup grid NEGATIVE CONTROL: dead-initialised, MKICK deleted, {DEADINIT_2V0_RAIL_V} V.",
                 f"vsup VDD_DRV 0 dc {DEADINIT_2V0_RAIL_V:g}",
                 "identical to body-startup-deadinit-2v0.spice except the DUT include: the\n"
                 "negative-control netlist whose XMKICK is deleted. This is record 0024's\n"

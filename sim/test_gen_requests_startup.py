@@ -828,7 +828,8 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
     def test_a_rail_edit_moves_each_deck_card_with_its_request(self) -> None:
         """Each dead-init rail edited in a sandbox of its own: every request
         it moves, on both grids, starts ``nfb`` at the voltage on the DC card
-        of the deck that request runs, and nothing else in it moves."""
+        of the deck that request runs, names that voltage in its header, and
+        nothing else in it moves."""
         for constant, moved, volts in (
             ("DEADINIT_2V0_RAIL_V", self.PAIR, 2.1),
             ("DEADINIT_5V0_RAIL_V", (self.FIVE_VOLT,), 5.1),
@@ -853,6 +854,22 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
                     with self.subTest(request=name):
                         deck = tmp / self.DIRECTORY / after["netlist"]
                         self.assertIn(f"vsup VDD_DRV 0 dc {volts:g}", _deck_cards(deck))
+                        header = [
+                            line
+                            for line in deck.read_text().splitlines()
+                            if line.startswith("*")
+                        ]
+                        # A grid deck carries its own header above the
+                        # case's, so look through every comment line.
+                        comments = "\n".join(header)
+                        if name in (self.CONTROL, *_all_twins((self.CONTROL,))):
+                            self.assertIn(f"MKICK deleted, {volts} V.", comments)
+                        else:
+                            self.assertIn(f"fixed {volts} V rail", comments)
+                            self.assertIn(f"vsup dc {volts:g};", comments)
+                            self.assertIn(f"nfb = {volts} V", comments)
+                        if constant == "DEADINIT_5V0_RAIL_V":
+                            self.assertIn(f"at {volts:g} V the settled", comments)
                         self.assertEqual(
                             after["options"]["initial_conditions"],
                             [{"match": {}, "values": {"nfb": volts}}],
