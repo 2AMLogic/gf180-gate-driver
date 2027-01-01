@@ -388,9 +388,20 @@ def bodies(out, files, default_ramp, default_response):
 # --- requests ----------------------------------------------------------------
 
 
-def _pwl(points):
-    """Flatten (ns, V) points into the (s, V) vector for klt's ``alter``."""
-    return [value for ns, volts in points for value in (ns * 1e-9, volts)]
+def _pwl_step(name, points, timestep, rows):
+    """A transient restarted on its own ``vsup_drv`` PWL, run to the last point.
+
+    ``points`` are (ns, V); klt's ``alter`` takes the vector as (s, V).
+    """
+    stop_ns, _ = points[-1]
+    pwl = [value for ns, volts in points for value in (ns * 1e-9, volts)]
+    return {
+        "name": name,
+        "analysis": {"kind": "tran", "args": f"{timestep} {stop_ns}n"},
+        "reset": True,
+        "alter": {"vsup_drv": {"pwl": pwl}},
+        "measurements": rows,
+    }
 
 
 def hold_request(body, arm, logic, drive):
@@ -408,7 +419,7 @@ def hold_request(body, arm, logic, drive):
 
 
 def ramp_step(name, points, probe_v):
-    _, rise_end, plateau_end, _, stop = (ns for ns, _ in points)
+    _, rise_end, plateau_end, _, _ = (ns for ns, _ in points)
     probe = f"v(VDD_DRV)={probe_v:g}"
     rows = current_vectors() + [
         measurement("vout_max_up_v", f"MAX v(OUT) FROM=0 TO={rise_end}n", "V"),
@@ -440,13 +451,7 @@ def ramp_step(name, points, probe_v):
             limits={"max": RESPONSE_MAX_S},
         ),
     ]
-    return {
-        "name": name,
-        "analysis": {"kind": "tran", "args": f"0.1n {stop}n"},
-        "reset": True,
-        "alter": {"vsup_drv": {"pwl": _pwl(points)}},
-        "measurements": rows,
-    }
+    return _pwl_step(name, points, "0.1n", rows)
 
 
 def ramp_request(body, ramps, probe_v):
@@ -497,13 +502,7 @@ def response_step(arm, name, points, trig):
         ),
         measurement("t_vout_fall_s", f"WHEN v(OUT)={OUT_LOW_V:g} FALL=1{since}", "s", on_unreached="null"),
     ]
-    return {
-        "name": name,
-        "analysis": {"kind": "tran", "args": f"0.05n {stop_ns}n"},
-        "reset": True,
-        "alter": {"vsup_drv": {"pwl": _pwl(points)}},
-        "measurements": rows,
-    }
+    return _pwl_step(name, points, "0.05n", rows)
 
 
 def response_request(body, arm, responses):
