@@ -550,7 +550,6 @@ class RecordsFormatEnvelope(unittest.TestCase):
         self.assertEqual(c.envelope_kind(self.envelope()), "generic-records")
         self.assertEqual(c.envelope_kind({"kind": "generic"}), "generic")
         self.assertIsNone(c.envelope_kind({"kind": "generic-records-v9"}))
-        self.assertEqual(c.INPUT_PATH_FIELDS["generic-records"], c.INPUT_PATH_FIELDS["generic"])
 
     def test_records_lines_are_left_to_the_grader(self):
         # The only records line carries a digest that matches nothing on disk, and

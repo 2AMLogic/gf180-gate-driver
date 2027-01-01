@@ -11,7 +11,7 @@ after the cited artifact has since changed. This script anchors the chain to
 the live tree instead, in two passes:
 
 1. **Pin anchor.** For every manifest citation, re-resolve which committed
-   artifact the pin refers to (per envelope kind -- see ``INPUT_PATH_FIELDS``)
+   artifact the pin refers to (per envelope kind -- see ``anchor_citations``)
    and recompute its sha256. For PEX reports, also verify each testbench's
    request, SPICE body and schematic DUT against their recorded digests.
    A manifest citing a changed artifact or missing its evidence object
@@ -91,19 +91,15 @@ TIER_REPORT = SIGNOFF_DIR / "tier-report.json"
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 from harness import netlist_closure  # noqa: E402
 
-# Which envelope field names the artifact a citation's ``content_hash`` pins,
-# and how that field resolves. Keys are resolved by :func:`envelope_kind` from
-# the envelope's own shape -- never trusted from the manifest -- so a manifest
-# that swaps an envelope for another kind fails loudly below instead of being
-# anchored against the wrong file. Extend this table before citing a new kind
-# (``sim``/``yield``/``pex`` today) in the manifest; an unmapped kind is a
-# check failure, not a skip.
+# Input field and base directory by kind. envelope_kind derives the kind
+# from the envelope itself so a manifest cannot override it. Classic generic
+# envelopes use source only when provenance.input.path is absent. The
+# generic-records kind requires that path and has no fallback.
 INPUT_PATH_FIELDS = {
     "drc": ("file", "repo_root"),  # emitted with cwd = repo root (run_drc.py)
     "lvs": ("layout", "envelope_dir"),  # request-relative (run_lvs.py's request builder)
     "extract": ("file", "repo_root"),  # emitted with cwd = repo root (run_lvs.py step 2)
     "generic": ("source", "repo_root"),
-    "generic-records": ("source", "repo_root"),  # --attest --records judgment envelope; pinned like `generic` (issue #1446)
     "erc": ("file", "repo_root"),  # emitted with cwd = repo root (run_erc.py)
     "sim": ("netlist", "repo_root"),  # {"path", "scope": "repo"} body netlist (issue #367)
     "yield": ("samples", "envelope_dir"),  # `klt yield` run with cwd = the report's directory (issue #368)
@@ -123,9 +119,8 @@ def sha256_file(path: Path) -> str:
 def envelope_kind(envelope: dict) -> str | None:
     """Kind of a ``klt`` JSON envelope from its own discriminating shape.
 
-    The shapes the manifest may cite today; mirrors
-    ``docs/cli/signoff.md``'s "Envelope validation" table, restricted to what
-    ``INPUT_PATH_FIELDS`` can anchor. ``generic-records`` is the judgment
+    This mirrors the "Envelope validation" table in ``docs/cli/signoff.md``
+    for the kinds this checker supports. ``generic-records`` is the judgment
     envelope ``klt signoff --attest --records`` emits (issue #1446): the
     classic ``generic`` shape with its per-file pins moved to a sibling
     ``.records`` file, so it is told apart by ``kind`` alone.
@@ -364,7 +359,7 @@ def anchor_citations(manifest: dict, repo_root: Path = REPO_ROOT) -> tuple[list[
                 failures.append(f"item {label}: cannot read evidence envelope {entry['file']}: {exc}")
                 continue
             kind = envelope_kind(envelope)
-            if kind not in INPUT_PATH_FIELDS:
+            if kind != "generic-records" and kind not in INPUT_PATH_FIELDS:
                 failures.append(
                     f"item {label}: evidence {entry['file']} has no anchorable input path "
                     f"(kind={kind!r}) -- extend INPUT_PATH_FIELDS before citing it"
