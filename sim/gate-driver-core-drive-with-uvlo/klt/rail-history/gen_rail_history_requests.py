@@ -254,13 +254,12 @@ def generate(out, extracted):
         include_vdrv_probe=True,
     )
 
-    def over(body, corners, *, extracted=False):
+    def over(body, *, extracted=False):
         """Time the request from the end of the hold in this body."""
         hold_end_ns = bodies[body][1]
         return {
             **template,
             "netlist": body,
-            "corners": corners,
             "analysis": {
                 "kind": "tran",
                 "args": f"{STEP} {hold_end_ns + IN_PERIOD_NS}n {hold_end_ns}n",
@@ -273,23 +272,23 @@ def generate(out, extracted):
 
     def write_extracted(stem, points):
         """One extracted-DUT request per point over the ``stem`` body."""
+        req = over(f"extracted/body-{stem}.spice", extracted=True)
+        req["netlist_source"] = "extracted"
         for point in points:
-            req = over(
-                f"extracted/body-{stem}.spice",
-                point_corners((point,)),
-                extracted=True,
+            write_request(
+                out / f"request-{extracted_stem(stem, point)}.json",
+                {**req, "corners": point_corners((point,))},
             )
-            req["netlist_source"] = "extracted"
-            write_request(out / f"request-{extracted_stem(stem, point)}.json", req)
 
     rate_corners = point_corners(SLOW_POINTS)
     for stem, _, _ in APPROACHES:
-        grid = over(f"body-{stem}.spice", template["corners"])
+        # The nominal grids keep the template's corners.
+        grid = over(f"body-{stem}.spice")
         grid["options"]["timeout_s"] = GRID_TIMEOUT_S
         write_request(out / f"request-{stem}.json", grid)
         write_request(
             out / f"request-slow-{stem}.json",
-            over(f"body-slow-{stem}.spice", rate_corners),
+            {**over(f"body-slow-{stem}.spice"), "corners": rate_corners},
         )
         write_extracted(stem, POINTS)
     write_extracted("slow-from-zero", SLOW_POINTS)
