@@ -435,9 +435,11 @@ def _written_requests(root: pathlib.Path, directory: str = "") -> list[str]:
     form, so it reads the staged copy and the committed file alike. The
     listing only -- which files a caller holds them to, what it says when
     they differ, and how wide it searches stay the caller's: the byte
-    comparison scans the whole tree to catch a stray request, an edited-input
-    test its generator's directory, and a refusal test the facet whose
-    generator it refuses.
+    comparison and the shared refusal check
+    (``EditedManifestSandbox._assert_refusal_writes_no_requests``) scan the
+    whole tree to catch a stray request, an edited-input test its
+    generator's directory, and a refusal test with a check of its own the
+    facet whose generator it refuses.
     """
     return _written_json(root, "request-", directory)
 
@@ -909,20 +911,23 @@ class EditedManifestSandbox(unittest.TestCase):
     here.
 
     ``_attribution_refuses`` is the attribution CLI's refusal check on a
-    tree the drive CLIs have already refused in: it stages the attribution
-    inputs beside the edited manifest rather than a second sandbox, and
-    keeps the nonzero exit, the diagnostic and the empty output directory
-    in one place for ``GeneratorsRejectMalformedTransientCommands`` and
-    ``DriveRequestsFollowTheManifestUvloProbes``.
+    tree the registry CLIs have already refused in: it stages the
+    attribution inputs beside the edited manifest or deck rather than a
+    second sandbox, and keeps the nonzero exit, the diagnostic and the
+    empty output directory in one place for
+    ``GeneratorsRejectMalformedTransientCommands``,
+    ``DriveRequestsFollowTheManifestUvloProbes`` and
+    ``Item7GeneratorsShareTheSourceIncludeLookup``.
 
-    ``_assert_refusal_writes_no_requests`` is a generator's own refusal
-    check on a sandbox staged for it alone: it keeps the nonzero exit with
-    the CLI's output in the failure message, the named stderr fragments
-    and an empty request directory in one place for
-    ``OxideSafetyRequestsFollowTheManifestMeasCards`` and
-    ``OxideSafetyRequestsUseTheSharedBoundResolver`` -- the directory
-    being the script's parent, where each of these generators writes its
-    requests.
+    ``_assert_refusal_writes_no_requests`` is a registry generator's own
+    refusal check (issue #2421): it keeps the nonzero exit with the CLI's
+    output in the failure message, the named stderr fragments, a sandbox
+    that holds no request and, for a generator ``SOURCE_DECKS`` names, no
+    circuit body beside it in one place for those three classes,
+    ``OxideSafetyRequestsFollowTheManifestMeasCards``,
+    ``OxideSafetyRequestsUseTheSharedBoundResolver`` and
+    ``PexBodyFollowsTheSchematicDeck``, which stands here for this check
+    and keeps its own ``_stage_generator`` trees.
     """
 
     SCRIPTS = SCRIPTS
@@ -981,18 +986,19 @@ class EditedManifestSandbox(unittest.TestCase):
     def _attribution_refuses(
         self, root: pathlib.Path, named: str, fault: str
     ) -> None:
-        """The attribution CLI refuses the schematic manifest staged under
+        """The attribution CLI refuses the schematic bench staged under
         ``root`` and writes nothing.
 
-        ``root`` is a ``_sandbox`` tree whose manifests are edited and whose
-        drive CLIs have already refused there: the attribution inputs are
-        added to that tree here rather than the fault staged a second time
-        for the CLI alone, and the CLI runs into a fresh output directory.
-        The two manifest faults it checks this way -- a bare ``tran``
-        command, a lockout probe without exactly one FIND command -- must
-        leave no derived poly DUT behind either, so the listing is
-        ``_written_files``: no file at all. ``fault`` names the edit in the
-        failure message; ``named`` is what the refusal's stderr carries.
+        ``root`` is a ``_sandbox`` tree whose manifest or deck is edited and
+        whose registry CLIs have already refused there: the attribution
+        inputs are added to that tree here rather than the fault staged a
+        second time for the CLI alone, and the CLI runs into a fresh output
+        directory. The faults it checks this way -- a bare ``tran`` command,
+        a lockout probe without exactly one FIND command, a source include
+        lost, commented out or doubled -- must leave no derived poly DUT
+        behind either, so the listing is ``_written_files``: no file at
+        all. ``fault`` names the edit in the failure message; ``named`` is
+        what the refusal's stderr carries.
         """
         _mirror_attribution(root)
         out = root / "attribution-out"
@@ -1000,7 +1006,7 @@ class EditedManifestSandbox(unittest.TestCase):
         self.assertNotEqual(
             proc.returncode,
             0,
-            "gen_attribution_requests.py accepted a schematic manifest with "
+            "gen_attribution_requests.py accepted a schematic bench with "
             f"{fault}:\n{proc.stdout}{proc.stderr}",
         )
         self.assertIn(named, proc.stderr)
@@ -1016,23 +1022,30 @@ class EditedManifestSandbox(unittest.TestCase):
     ) -> None:
         """Run ``script`` on the edited sandbox ``sim`` and check its refusal.
 
-        The one run and refusal check behind the oxide-safety generator's
-        edited-manifest cases, each staged alone in a fresh sandbox: a bad
-        card, a drifted ``measure`` map, a differing stretch bound or an
-        unknown or unbounded check must stop the CLI before a write. It
-        requires a nonzero exit -- with the CLI's output in the failure
-        message, so an accepted manifest reports what the CLI said, not a
-        bare return code -- every one of ``fragments`` in its stderr, and
-        no ``request-*.json`` under ``script``'s parent: each of these
-        generators writes its requests beside itself, so the script's own
-        directory is the one held empty. ``edit`` names the edit in the
-        failure message; ``fragments`` are what the refusal's stderr
-        carries. The caller stages the sandbox and names the case in its
-        ``subTest``, so each edit keeps a CLI run of its own. This lists
-        the requests alone, in a sandbox that held none:
-        ``_attribution_refuses`` lists every file, and
-        ``_assert_refusal_preserves_both_requests`` seeds the requests
-        and holds a refusal to their seeded bytes.
+        The one run and refusal check behind a registry generator's
+        rejected inputs: the oxide-safety generator's edited manifests, a
+        malformed transient command or lockout probe in a drive or
+        oxide-safety manifest, and a source include the PEX generator
+        cannot place. Each must stop the CLI before a write. It requires a
+        nonzero exit -- with the CLI's output in the failure message, so an
+        accepted input reports what the CLI said, not a bare return code --
+        every one of ``fragments`` in its stderr, and no ``request-*.json``
+        anywhere under ``sim``, wherever a refused run would have left one.
+        For a generator ``SOURCE_DECKS`` names it also requires no rendered
+        ``body*.spice`` beside the script (``_written_bodies``, issue
+        #2421): the PEX generator renders its body before it checks the
+        command or the probe, so a body written where it is rendered would
+        outlive a refusal that left no request. ``edit`` names the edit in
+        the failure message; ``fragments`` are what the refusal's stderr
+        carries.
+
+        Both listings are held empty, so the sandbox must hold neither
+        before the run: the caller stages the generators it launches and no
+        other -- the rail-history generator's inputs include the PEX body --
+        and names the case in its ``subTest``, so each edit keeps a CLI run
+        of its own. ``_attribution_refuses`` lists every file of an output
+        directory, and ``_assert_refusal_preserves_both_requests`` seeds
+        the requests and holds a refusal to their seeded bytes.
         """
         proc = _run_generator(sim, script)
         self.assertNotEqual(
@@ -1044,10 +1057,14 @@ class EditedManifestSandbox(unittest.TestCase):
         for fragment in fragments:
             self.assertIn(fragment, proc.stderr)
         self.assertEqual(
-            _written_requests(sim, pathlib.Path(script).parent.as_posix()),
-            [],
-            f"{edit} must leave no requests",
+            _written_requests(sim), [], f"{edit} must leave no requests"
         )
+        if script in SOURCE_DECKS:
+            self.assertEqual(
+                _written_bodies(sim, script),
+                (),
+                f"{edit} must leave no circuit body beside {script}",
+            )
 
 
 def _load_by_path(path: pathlib.Path, name: str):
