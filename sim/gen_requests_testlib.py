@@ -17,8 +17,9 @@ Top to bottom:
   comparison (``_parse_request``) and the sandbox staging and launching
   helpers (``_mirror_*``, ``_run_*``, ``run_output_generator``,
   ``_stage_generator``, ``_install_above_entry_point``,
-  ``_compare_regenerated``, ``_regenerate_under_edit``) and the two steps of
-  the moved-schematic case (``_stage_moved_dut``, ``_expect_moved_dut``);
+  ``_compare_regenerated``, ``_regenerate_under_edit``), the guarded edit
+  of a sandbox file (``_replace_once``) and the two steps of the
+  moved-schematic case (``_stage_moved_dut``, ``_expect_moved_dut``);
 - ``EditedManifestSandbox``, the shared setup of the classes that edit a
   manifest and regenerate;
 - ``_load_by_path`` for a fresh generator module and ``_load_harness`` for
@@ -642,6 +643,20 @@ def run_output_generator(
     )
 
 
+def _replace_once(
+    case: unittest.TestCase, path: pathlib.Path, old: str, new: str
+) -> None:
+    """Rewrite ``path`` with its single ``old`` replaced by ``new``.
+
+    The guarded edit of a sandbox file, whichever test makes it (issue
+    #2324): ``path`` must hold ``old`` exactly once, and any other count
+    fails ``case`` before the file is written.
+    """
+    text = path.read_text()
+    case.assertEqual(text.count(old), 1, f"{path.name} should carry {old!r} once")
+    path.write_text(text.replace(old, new))
+
+
 # The moved-schematic case (issue #2303), staged alike for the attribution
 # CLI and the UVLO override study: the schematic DUT fragment stays where it
 # is, and a marked copy under another name is what the schematic deck
@@ -655,15 +670,6 @@ def run_output_generator(
 SCHEMATIC_DUT = "design/netlist/gate_driver_core.spice"
 MOVED_DUT = "design/netlist/gate_driver_core_moved.spice"
 MOVED_DUT_MARKER = "* the schematic DUT under another name (issue #2303)\n"
-
-
-def _replace_once(
-    case: unittest.TestCase, path: pathlib.Path, old: str, new: str
-) -> None:
-    """Rewrite ``path`` with its single ``old`` replaced by ``new``."""
-    text = path.read_text()
-    case.assertEqual(text.count(old), 1, f"{path.name} should carry {old!r} once")
-    path.write_text(text.replace(old, new))
 
 
 def _stage_moved_dut(case: unittest.TestCase, root: pathlib.Path) -> None:
