@@ -2455,12 +2455,12 @@ class CandidateStartupGridParity:
         )
         for name, path in sorted(twins.items()):
             committed_name = name.replace(_startup_prefix(self.INFIX), _startup_prefix(""))
-            committed = json.loads((STARTUP_KLT / committed_name).read_text())
+            committed = _parse_request((STARTUP_KLT / committed_name).read_text())
             netlist = _grid_deck(committed["netlist"], self.INFIX)
             with self.subTest(request=name):
                 self.assertEqual(
                     _parse_request(path.read_text()),
-                    _parse_request(json.dumps({**committed, "netlist": netlist})),
+                    {**committed, "netlist": netlist},
                 )
             nokick = "nokick" in committed_name
             self._over(
@@ -2783,13 +2783,13 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
                     [f".param lmos={length}"],
                 )
                 for kind in ("trip", "trip-mc0"):
-                    committed = json.loads(
+                    committed = _parse_request(
                         (STARTUP_KLT / f"request-bandgap-pdk-r-bigmirror-{kind}.json").read_text()
                     )
                     twin = STARTUP_KLT / f"request-bandgap-pdk-r-bigmirror-lmos{length}-{kind}.json"
                     self.assertEqual(
                         _parse_request(twin.read_text()),
-                        _parse_request(json.dumps({**committed, "netlist": deck})),
+                        {**committed, "netlist": deck},
                         kind,
                     )
                 self.assertEqual(
