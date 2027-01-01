@@ -84,6 +84,9 @@ and control (d)'s poly DUT is derived from its text. It takes that path from
 include is spelled from, so the file it reads is the file the deck was found
 to name (issue #2303). `sim/uvlo-override-study/klt/gen_requests.py` takes
 its committed arm, and the source of its gated variant, from the same string.
+The UVLO closure test's and the IN pull-down study's generators render
+their own decks and read neither file; each spells its DUT include card and
+the path in its deck headers from that string as well (issue #2325).
 
 **The PEX requests are not the shards above.** `request-nominal.json` and
 `request-stretch.json` are the *un-sharded* 45 + 15 corner matrices at the plain
