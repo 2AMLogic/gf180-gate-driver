@@ -1093,9 +1093,8 @@ STARTUP_BELOW_WINDOW_REQUESTS = {
     "request-startup-deadinit-2v0-nokick.json",
 }
 
-# The startup stimuli that report the settled lockout average (issue #999):
-# the five power-on ramps, which grade it as the released end state, and the
-# 5.0 V dead-init case, which grades only the restart and reports it.
+# The five power-on ramps grade the settled lockout average as the
+# released end state (issue #999).
 STARTUP_RAMP_REQUESTS = {
     "request-startup-ramp-slow.json",
     "request-startup-ramp-harness.json",
@@ -1103,15 +1102,6 @@ STARTUP_RAMP_REQUESTS = {
     "request-startup-ramp-vfast.json",
     "request-startup-ramp-1ns.json",
 }
-STARTUP_LOCKOUT_SETTLED_REQUESTS = STARTUP_RAMP_REQUESTS | {
-    "request-startup-deadinit-5v0.json",
-}
-
-
-def _without_window(row: dict) -> dict:
-    """A measurement row with its observation window blanked, so two rows
-    that differ only in when they look compare equal."""
-    return {**row, "spice": _WINDOW.sub("FROM=* TO=*", row["spice"])}
 
 
 def _window_ends(request: dict) -> list[str]:

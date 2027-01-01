@@ -43,7 +43,6 @@ from gen_requests_testlib import (  # noqa: E402
     STARTUP_BIGMIRROR_INFIX,
     STARTUP_KLT,
     STARTUP_LMOS_INFIX,
-    STARTUP_LOCKOUT_SETTLED_REQUESTS,
     STARTUP_PREFIXES,
     STARTUP_RAMP_REQUESTS,
     _all_twins,
@@ -72,7 +71,6 @@ from gen_requests_testlib import (  # noqa: E402
     _uvlo_dut_lines,
     _window_ends,
     _window_starts,
-    _without_window,
     _written_files,
 )
 
@@ -823,18 +821,12 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
 
 
 class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
-    """The DR-0024 startup grid's repeated measurements stay one definition.
+    """Check the settled probes against the DR-0024 startup plan.
 
-    ``uvlo-reference-study/klt/gen_startup_requests.py`` builds the settled
-    core-alive row (``nvref_settled``) and the below-window output checks
-    (``lockout_min``, ``out_max``) from one helper each, and the settled
-    lockout average (``lockout_settled``) from one card that takes the
-    caller's grade, so an edit to a shared expression or its metadata
-    reaches every stimulus that carries the row -- the graded dead-init case
-    and its MKICK-deleted negative control included, not just the stuck-rail
-    holds. The byte-for-byte pin above holds that only while the committed
-    bytes stand still; this reads the parity off the committed requests, so
-    it survives a deliberate re-pin.
+    A shared generator edit can swap MIN and MAX in every stimulus at
+    once. Check each committed row against the intended statistic, node
+    and grade so regeneration cannot hide that error. Each stimulus picks
+    its own settled window, shared by all its settled probes.
     """
 
     @classmethod
@@ -845,65 +837,63 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
             for path in _tracked_startup_requests()
         }
 
-    def _rows_named(self, name: str) -> dict[str, list[dict]]:
-        """The window-blanked rows called ``name``, per startup request."""
-        return {
-            request: [
-                _without_window(row)
-                for row in req["measurements"]
-                if row["name"] == name
-            ]
-            for request, req in self.startup.items()
-        }
+    def _assert_probe(
+        self, name: str, probe: str, limits: dict[str, dict | None]
+    ) -> None:
+        """Only listed requests carry the probe. ``None`` means report only."""
+        self.assertLessEqual(limits.keys(), self.startup.keys())
+        for request, doc in self.startup.items():
+            with self.subTest(request=request, probe=name):
+                rows = doc["measurements"]
+                actual = [row for row in rows if row["name"] == name]
+                if request not in limits:
+                    self.assertEqual(actual, [])
+                    continue
+
+                windows = [
+                    match.group()
+                    for row in rows if row["name"] == "nvref_settled"
+                    for match in _WINDOW.finditer(row["spice"])
+                ]
+                self.assertEqual(len(windows), 1)
+                expected: dict = {
+                    "name": name,
+                    "unit": "V",
+                    "spice": f".meas tran {name} {probe} {windows[0]}",
+                }
+                if limits[request] is not None:
+                    expected.update(spec_row="uvlo", limits=limits[request])
+                self.assertEqual(actual, [expected])
 
     def test_the_core_alive_row_is_one_definition(self) -> None:
-        """Every stimulus carries exactly one, differing only in its window."""
-        rows = self._rows_named("nvref_settled")
-        self.assertEqual(len(rows), 12)
-        for request, found in rows.items():
-            self.assertEqual(len(found), 1, request)
-        reference = rows["request-startup-ramp-slow.json"][0]
-        for request, found in rows.items():
-            self.assertEqual(found[0], reference, request)
+        """Gate 3 of the study README sets the core-alive floor at 1.1 V."""
+        self.assertEqual(len(self.startup), 12)
+        self._assert_probe(
+            "nvref_settled", "AVG v(nvref)",
+            dict.fromkeys(self.startup, {"min": 1.1}),
+        )
 
     def test_the_below_window_checks_are_one_definition(self) -> None:
         """The stuck-rail holds, the graded dead-init case and its negative
         control carry the same rows, and no other stimulus carries them."""
-        for name in ("lockout_min", "out_max"):
-            rows = self._rows_named(name)
-            carrying = {request for request, found in rows.items() if found}
-            self.assertEqual(carrying, STARTUP_BELOW_WINDOW_REQUESTS, name)
-            reference = rows["request-startup-hold-2v0.json"][0]
-            for request in sorted(carrying):
-                self.assertEqual(len(rows[request]), 1, (name, request))
-                self.assertEqual(rows[request][0], reference, (name, request))
+        below = STARTUP_BELOW_WINDOW_REQUESTS
+        self._assert_probe(
+            "lockout_min", "MIN v(lockout)",
+            dict.fromkeys(below, {"min": self.levels.LOCKOUT_LEVEL_V}),
+        )
+        self._assert_probe(
+            "out_max", "MAX v(OUT)",
+            dict.fromkeys(below, {"max": self.levels.OUT_LOW_V}),
+        )
 
     def test_the_settled_lockout_average_is_one_definition(self) -> None:
-        """The five ramps and the 5 V dead-init case carry exactly one row
-        each, the same card but for the window, and no other stimulus
-        carries it. The grade is asserted apart from the card: the ramps'
-        reading is the released-state check -- one maximum limit at the
-        lockout level, on the ``uvlo`` row -- and the 5 V dead-init reading
-        carries neither, reported alone."""
-        rows = self._rows_named("lockout_settled")
-        carrying = {request for request, found in rows.items() if found}
-        self.assertEqual(carrying, STARTUP_LOCKOUT_SETTLED_REQUESTS)
-        for request in sorted(carrying):
-            self.assertEqual(len(rows[request]), 1, request)
-        ramp = rows["request-startup-ramp-slow.json"][0]
-        for request in sorted(carrying):
-            self.assertEqual(rows[request][0]["spice"], ramp["spice"], request)
-
-        for request in sorted(STARTUP_RAMP_REQUESTS):
-            self.assertEqual(rows[request][0], ramp, request)
-        self.assertEqual(ramp["spec_row"], "uvlo")
-        self.assertEqual(ramp["limits"], {"max": self.levels.LOCKOUT_LEVEL_V})
-        self.assertEqual(
-            rows["request-startup-deadinit-5v0.json"][0],
+        """The ramps grade release. The 5 V dead-init case only reports it."""
+        released = {"max": self.levels.LOCKOUT_LEVEL_V}
+        self._assert_probe(
+            "lockout_settled", "AVG v(lockout)",
             {
-                key: value
-                for key, value in ramp.items()
-                if key not in ("limits", "spec_row")
+                **dict.fromkeys(STARTUP_RAMP_REQUESTS, released),
+                "request-startup-deadinit-5v0.json": None,
             },
         )
 
