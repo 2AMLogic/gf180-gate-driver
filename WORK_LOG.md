@@ -5,14 +5,125 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 ## Archives
 
+- [2026-11](work_log/WORK_LOG_2026-11.md)
 - [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 - [2026-08](work_log/WORK_LOG_2026-08.md)
 
 ## Entries
 
+### 2027-01-01
+
+- **PR #2333**: Classify staged startup files by path in the rename and ramp tests
+- **PR #2330**: Format UVLO study DUT include cards in one place
+- **PR #2347**: Use one dash style in the shared mismatch record helpers
+- **PR #2332**: Use one SPICE window matcher in the request tests
+- **PR #2340**: Keep each UVLO campaign's trip, zero-mismatch control and deck together in tests
+- **PR #2338**: Reuse the schematic path in UVLO closure and input pull-down decks
+- **PR #2341**: Use the shared _replace_once helper in the request generator tests
+- **PR #2334**: Name the UVLO mirror pair once for the offsets and the sweep spacing
+- **PR #2331**: Compare UVLO variant requests without a JSON round trip
+- **PR #2329**: Share temporary repository setup across the tier report tests
+- **PR #2328**: Read the logic-rail drift heading's end time from the excursion window
+- **PR #2327**: Remove the Monte Carlo label option from run_corners.py
+- **PR #2316**: Match the input-levels placeholder as one exact block
+- **PR #2311**: Take the schematic path for item 7 attribution and the UVLO override study from the harness
+- **PR #2309**: Build shifted rail-history measurements once per extracted deck
+- **PR #2307**: Share UVLO output and lockout probes across brownout and response checks
+- **PR #2310**: test: hold the UVLO slow-trip and load edits to the tracked campaign files
+- **PR #2308**: Reuse measurement maps in UVLO override tests
+- **PR #2300**: Derive generated lockout-hold comments from the pulse width
+- **PR #2298**: Remove the unreachable source fallback for generic-records
+- **PR #2299**: Define logic-rail point-table headings and end-column order once
+- **PR #2297**: Build both UVLO override PWL steps from one builder
+- **PR #2289**: Use the named lockout probe for both rail-history samples
+- **PR #2291**: Derive logic-rail collapse windows from the fall and hold timing
+- **PR #2288**: Use the UVLO dead-init rail values in generated deck headers
+- **PR #2283**: Define each UVLO hold averaging boundary once
+- **PR #2280**: Build post-layout drive voltage extrema with expr_measurement
+- **PR #2281**: Define the UVLO mismatch negative-control multiplier once
+- **PR #2282**: Use the input pull-down deck defaults as sweep midpoints
+- **PR #2279**: Use one ramp start in the UVLO closure trip deck
+- **Issue #2322** (closed): Use exact staged paths in the UVLO startup rename and ramp tests
+- **Issue #2313** (closed): Format UVLO study DUT include cards in one place
+- **Issue #2321** (closed): Use one dash style in the shared mismatch record helpers
+- **Issue #2318** (closed): Use one SPICE window matcher in the UVLO request tests
+- **Issue #2326** (closed): Keep each UVLO campaign’s trip, zero-mismatch control and deck together in tests
+- **Issue #2325** (closed): Reuse the schematic path in UVLO closure and input pull-down decks
+- **Issue #2324** (closed): Use the shared _replace_once helper in the request generator tests
+- **Issue #2317** (closed): Use one UVLO mirror pair for threshold offsets and sweep spacing
+- **Issue #2314** (closed): Remove the JSON round trip from UVLO variant request comparisons
+- **Issue #2312** (closed): Share temporary repository setup across the tier report tests
+- **Issue #2319** (closed): Use the numeric stop time for logic-rail drift table headings
+- **Issue #2315** (closed): Remove the Monte Carlo label option from run_corners.py, which cannot run Monte Carlo
+- **Issue #2306** (closed): Match the input-levels placeholder as one exact block instead of parsing SPICE spellings
+- **Issue #2303** (closed): Use the validated schematic path for item 7 attribution and the UVLO override study
+- **Issue #2302** (closed): Build shifted rail-history measurements once per extracted deck
+- **Issue #2301** (closed): Share the UVLO output and lockout probes across brownout and response checks
+- **Issue #2305** (closed): Reuse the campaign comparison in the UVLO slow-trip and load tests
+- **Issue #2304** (closed): Remove dummy selector dictionaries from UVLO override tests
+- **Issue #2293** (closed): Derive generated lockout-hold comments from the pulse width
+- **Issue #2292** (closed): Remove the unreachable source fallback entry for generic-records
+- **Issue #2295** (closed): Define logic-rail point-table headings and end-column order once
+- **Issue #2294** (closed): Share the PWL step builder in the UVLO override study
+- **Issue #2287** (closed): Should the evidence writer keep its sha256_file compatibility name from #1698?
+- **Issue #2284** (closed): Use one lockout node per rail-history request
+- **Issue #2285** (closed): Derive logic-rail collapse measurements from the fall and hold timing
+- **Issue #2286** (closed): Use the UVLO dead-init rail values in generated deck headers
+- **Issue #2275** (closed): Define each UVLO hold averaging boundary once
+- **Issue #2274** (closed): Build post-layout drive voltage extrema with expr_measurement
+- **Issue #2277** (closed): Define the UVLO mismatch negative-control multiplier once
+- **Issue #2278** (closed): Define the input pull-down sweep baseline values once
+- **Issue #2276** (closed): Use one ramp start in the UVLO closure trip deck
+
 ### 2026-12-31
 
+- **PR #2271**: Use one deck selection rule for Git and generator sandboxes
+- **PR #2273**: Derive the edited-run fixture directory from the generator path
+- **PR #2272**: Derive override response timing from the supplied PWL points
+- **PR #2270**: Derive package-inductance MiM probe pairs from the series node order
+- **PR #2269**: Select the latest rail-history envelope directly in load
+- **PR #2264**: Keep time and voltage paired in the input-levels waveform
+- **PR #2257**: Return PVT identities with the discovered yield sample CSVs
+- **PR #2261**: Share the UVLO request builder's trip labels with the cold-lockout replay
+- **PR #2260**: Derive the low-line UVLO override trigger from its step endpoints
+- **PR #2255**: Use one tracked request listing in the edited-grid regression
+- **PR #2259**: Inline the single-use tracked_test_modules wrapper in the test runner
+- **PR #2258**: Derive the mismatch testbench header from the measurement alias
+- **PR #2256**: Apply each UVLO override card edit before finding the next card
+- **PR #2250**: Restore the scratch workflow and README in the item-10 cases that edit them
+- **PR #2247**: Keep only parsed envelope citations in loaded simulation records
+- **PR #2246**: refactor(sim): let build_grid own per-point supply copies
+- **PR #2240**: End the final UVLO high window at the hold duration
+- **PR #2236**: Accumulate extracted MOS facts without the intermediate record
+- **PR #2241**: Share Challenge 5 pin crossings between request and timing report
+- **PR #2238**: Reuse the signoff path resolver for PEX testbench inputs
+- **PR #2235**: Share Git index discovery between the test runner and generator fixtures
+- **PR #2237**: Keep the staged campaign guard in the byte-reproduction test
+- **PR #2234**: Remove unreachable flat-pair fallback in linear first_crossing
+- **Issue #2266** (closed): Use one deck selection rule for Git and generator sandboxes
+- **Issue #2268** (closed): Derive the edited-run fixture directory from the generator path
+- **Issue #2267** (closed): Derive override response timing from the supplied PWL points
+- **Issue #2265** (closed): Derive package-inductance MiM probe pairs from the series node order
+- **Issue #2263** (closed): Select the latest rail-history envelope directly in load
+- **Issue #2262** (closed): Keep time and voltage paired when rendering the input-levels waveform
+- **Issue #2251** (closed): Return PVT identities with the discovered yield sample CSVs
+- **Issue #2254** (closed): Share the UVLO request builder’s trip labels with the cold-lockout replay
+- **Issue #2253** (closed): Derive the low-line UVLO override trigger from its step endpoints
+- **Issue #2249** (closed): Use one tracked request listing in the edited-grid regression
+- **Issue #2252** (closed): Inline the single-use tracked_test_modules wrapper in the test runner
+- **Issue #2248** (closed): Derive the mismatch testbench header from the measurement alias
+- **Issue #2245** (closed): Apply each UVLO override card edit before finding the next card
+- **Issue #2244** (closed): Restore the scratch workflow and README in the item-10 cases that edit them
+- **Issue #2243** (closed): Keep only parsed envelope citations in loaded simulation records
+- **Issue #2242** (closed): Let build_grid own the per-point supply copies in mismatch campaigns
+- **Issue #2231** (closed): Use the UVLO hold duration for the final IN-high averaging window
+- **Issue #2229** (closed): Accumulate extracted MOS facts without the intermediate record
+- **Issue #2233** (closed): Share Challenge 5 crossing identities between the request and timing report
+- **Issue #2230** (closed): Reuse the signoff path resolver for PEX testbench inputs
+- **Issue #2228** (closed): Share Git index discovery between the test runner and generator fixtures
+- **Issue #2232** (closed): Keep the staged campaign check in the generator reproduction test
+- **Issue #2227** (closed): Remove the unreachable flat-pair fallback in linear first_crossing interpolation
 - **PR #2221**: Use PVT summary keys for the record measurement columns
 - **PR #2222**: Derive the input pull-down PWL endpoints from their 1 ns edge duration
 - **PR #2223**: Count Challenge 5 within-target points in the rail summary
@@ -1735,9 +1846,4 @@ Maintained automatically by the Guide role's document maintenance phase.
 
 - **PR #410**: refactor: remove unused report_stored helper from signoff_store
 - **Issue #409** (closed): Remove report_stored: unused helper duplicated inline by its callers
-
-### 2026-11-01
-
-- **PR #392**: docs(decision-records): ratify 0021, Ron·W statistical row for item 6
-- **PR #404**: Bump Repo Skills 0.24.7 -> 0.25.1
 
