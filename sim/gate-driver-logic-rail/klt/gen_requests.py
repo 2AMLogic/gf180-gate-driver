@@ -19,8 +19,9 @@ GRID = ("absent", "collapse-low", "collapse-high", "late-rise", "control")
 SENSITIVITY = ("absent-fast", "absent-slow", "open")
 HOLD = {"collapse-low": (["ff", "sf", "ss"], [27, 125], [4.5, 5, 5.5])}
 HOLD_CASES = tuple(f"{sequence}-hold" for sequence in HOLD)
-HOLD_STOP_S = 1.0002
-COLLAPSE_ZERO_S = 200e-6
+# VDD_LOGIC breakpoints in collapse-low.spice and collapse-high.spice.
+COLLAPSE_START_US = 100
+COLLAPSE_ZERO_US = 200
 DRIFT_OFFSETS_MS = (("zero", 0), ("hold_100us", 0.1), ("hold_1ms", 1), ("hold_10ms", 10))
 HOLD_DRIFT_OFFSETS_MS = DRIFT_OFFSETS_MS + (("hold_100ms", 100),)
 
@@ -29,9 +30,13 @@ def request(case, *, nominal=False):
     hold = case in HOLD_CASES
     sequence = case[: -len("-hold")] if hold else case
     collapse = sequence.startswith("collapse-")
-    start = 100e-6 if collapse else 0
-    stop = (HOLD_STOP_S if hold else 0.1002) if collapse else 0.002
-    step = "2u" if collapse else "100n"
+    if collapse:
+        start = COLLAPSE_START_US / 1e6
+        hold_us = 1_000_000 if hold else 100_000
+        stop = (COLLAPSE_ZERO_US + hold_us) / 1e6
+        step = "2u"
+    else:
+        start, stop, step = 0, 0.002, "100n"
     window = f"FROM={start:g} TO={stop:g}"
     control_limit = {"max": OUT_LOW_V} if sequence == "control" else None
     rows = [
@@ -45,10 +50,10 @@ def request(case, *, nominal=False):
     ]
     samples = {"end": stop}
     if collapse:
-        samples["before"] = 100e-6
+        samples["before"] = start
         offsets = HOLD_DRIFT_OFFSETS_MS if hold else DRIFT_OFFSETS_MS
         for label, offset_ms in offsets:
-            samples[label] = COLLAPSE_ZERO_S + offset_ms / 1e3
+            samples[label] = (COLLAPSE_ZERO_US + offset_ms * 1000) / 1e6
     if sequence == "late-rise":
         samples.update(before=1e-3, logic_valid=1.1e-3)
     for label, at in samples.items():
