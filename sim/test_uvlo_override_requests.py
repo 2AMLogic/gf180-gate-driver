@@ -274,15 +274,18 @@ class OverrideStudyGenerator(unittest.TestCase):
                 [(2.97, 4.5), (3.3, 1.0), (3.3, 2.0), (3.3, 3.0), (3.3, 4.0)],
             )
         for stem in ("lowline", "vdrv1p0", "vdrv2p0", "vdrv3p0", "vdrv4p0"):
-            committed = self.requests[f"request-hold-committed-{stem}.json"]
-            gated = self.requests[f"request-hold-gated-{stem}.json"]
-            # The arms differ in the body and in how the UVLO's uvlo_ok is named.
-            def stripped(request: dict) -> dict:
-                request = json.loads(json.dumps(request).replace("x3.uvlo_ok", "uvlo_ok"))
-                request.pop("netlist")
-                return request
-
-            self.assertEqual(stripped(committed), stripped(gated), stem)
+            with self.subTest(rails=stem):
+                # The gated request is the committed one on the gated body, reading
+                # uvlo_ok as the variant's top-level net, not as x3's internal node.
+                expected = deepcopy(self.requests[f"request-hold-committed-{stem}.json"])
+                expected["netlist"] = "body-hold-gated.spice"
+                for step in expected["analysis_steps"]:
+                    if step["name"] in ("op_low", "op_high"):
+                        rows = measurements(step)
+                        self.assertIn("uvlo_ok_v", rows, step["name"])
+                        self.assertEqual(rows["uvlo_ok_v"]["expr"], "v(x3.uvlo_ok)", step["name"])
+                        rows["uvlo_ok_v"]["expr"] = "v(uvlo_ok)"
+                self.assertEqual(expected, self.requests[f"request-hold-gated-{stem}.json"])
 
     def test_hold_comparisons_follow_the_last_window_of_each_input_state(self) -> None:
         study = _load_by_path(SIM / SCRIPT, "uvlo_override_for_test")
