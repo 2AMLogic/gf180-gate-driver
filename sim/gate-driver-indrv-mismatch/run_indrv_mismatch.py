@@ -319,12 +319,17 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     add("")
 
     # --- verdict ---
+    # `worst_margin` is the distribution table's own metric at the highest
+    # `IN_DRV` peak; the verdict and the finding below both quote it, so they
+    # cannot disagree. With no `IN_DRV` draw it is the explicit 0.0 fallback,
+    # never a margin left over from the taper rows above.
     if worst_overall is None:
         verdict = "ERROR"
+        worst_margin = 0.0
         add(campaign.error_verdict_line())
     else:
-        outcome, hi, margin = worst_overall
-        within = margin >= -EXCEPTION3_BOUND_V
+        outcome, hi, worst_margin = worst_overall
+        within = worst_margin >= -EXCEPTION3_BOUND_V
         verdict = campaign.verdict_for(within, control_ok, ref_ok)
         add(
             f"  - **Overall: {verdict}** — across "
@@ -332,7 +337,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             f"spanning the full "
             f"process × temperature grid at the 6 V stretch rail, the worst "
             f"observed `IN_DRV` peak is **{campaign.sigfig(hi)} V "
-            f"(margin {campaign.mv(margin)} mV)** at `{outcome.corner_id}`, against "
+            f"(margin {campaign.mv(worst_margin)} mV)** at `{outcome.corner_id}`, against "
             f"`spec/gate-driver.md` §5 Exception 3's ratified "
             f"≤ {EXCEPTION3_BOUND_V * 1000:.0f} mV bound "
             f"(margin ≥ −{EXCEPTION3_BOUND_V * 1000:.3f} mV). "
@@ -386,10 +391,10 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     )
     add(
         f"  - **Worst draw vs. the ratified bound**: "
-        f"{campaign.mv(stats['worst_margin'])} mV of margin against the "
+        f"{campaign.mv(worst_margin)} mV of margin against the "
         f"≤ {EXCEPTION3_BOUND_V * 1000:.0f} mV "
         f"bound's −{EXCEPTION3_BOUND_V * 1000:.3f} mV, leaving "
-        f"{campaign.mv(stats['worst_margin'] + EXCEPTION3_BOUND_V)} mV unspent."
+        f"{campaign.mv(worst_margin + EXCEPTION3_BOUND_V)} mV unspent."
     )
     if stats["worst_delta"] > 0.0:
         taper_ratio = (
@@ -568,7 +573,6 @@ def _campaign_stats(outcomes, sigmas: list[float]) -> dict:
     """Campaign-wide extrema the narrative quotes, computed once."""
     worst_delta = 0.0
     worst_delta_at = "n/a"
-    worst_margin = None
     worst_control = None
     worst_taper_delta = 0.0
     worst_taper_node = "n/a"
@@ -577,9 +581,6 @@ def _campaign_stats(outcomes, sigmas: list[float]) -> dict:
         control = outcome.control_value(CLAIM_MEASUREMENT)
         if values:
             hi = max(values)
-            margin = GATE_CEILING_V - hi
-            if worst_margin is None or margin < worst_margin:
-                worst_margin = margin
             if control is not None and hi - control > worst_delta:
                 worst_delta = hi - control
                 worst_delta_at = outcome.corner_id
@@ -599,7 +600,6 @@ def _campaign_stats(outcomes, sigmas: list[float]) -> dict:
         "sigma_estimable": bool(sigmas),
         "worst_delta": worst_delta,
         "worst_delta_at": worst_delta_at,
-        "worst_margin": worst_margin if worst_margin is not None else 0.0,
         "worst_control": worst_control,
         "worst_taper_delta": worst_taper_delta,
         "worst_taper_node": worst_taper_node,

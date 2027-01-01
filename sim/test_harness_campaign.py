@@ -1054,6 +1054,60 @@ class RecordBodyGoldenTests(unittest.TestCase):
         self.assertNotIn("absorbs", text)
 
 
+class IndrvFindingQuotesTheVerdictMargin(unittest.TestCase):
+    """The `indrv` finding's margin is the number its verdict was read from.
+
+    Issue #2344: the verdict took the distribution table's metric at the
+    highest `IN_DRV` peak, while the "Worst draw vs. the ratified bound"
+    finding minimised the same metric a second time in `_campaign_stats`. The
+    two agree for today's metric, so the goldens pin the same bytes either
+    way; these pin the wiring the goldens cannot see.
+    """
+
+    FINDING = "**Worst draw vs. the ratified bound**"
+
+    def _line(self, text, opening):
+        lines = [line for line in text.splitlines() if opening in line]
+        self.assertEqual(len(lines), 1, f"expected exactly one {opening!r} line")
+        return lines[0]
+
+    def test_the_finding_quotes_the_table_metric_the_verdict_used(self):
+        # A metric no second pass over the draws could reproduce: only a
+        # finding that reads the table's own result can quote it.
+        table_rows = campaign.distribution_table_rows
+
+        def with_marked_metric(*args, **kwargs):
+            rows, (outcome, hi, _), sigmas = table_rows(*args, **kwargs)
+            return rows, (outcome, hi, -0.004321), sigmas
+
+        with mock.patch.object(campaign, "distribution_table_rows", with_marked_metric):
+            text = fixture.render("indrv", "clean", False)
+        self.assertIn("(margin -4.321 mV)", self._line(text, "**Overall:"))
+        finding = self._line(text, self.FINDING)
+        self.assertIn(": -4.321 mV of margin", finding)
+        self.assertIn("leaving +5.679 mV unspent", finding)
+
+    def test_taper_only_draws_leave_the_finding_on_its_no_data_fallback(self):
+        # No draw carries `indrv_max_v`, but every draw keeps its taper
+        # readings, so the taper table just above the verdict renders rows
+        # with real margins. None of them may reach the `IN_DRV` finding: it
+        # reads exactly as it does when no draw completed at all.
+        module = fixture.load_runner("indrv")
+        outcomes = fixture.build_outcomes(module, "clean")
+        for outcome in outcomes:
+            for _, result in outcome.samples:
+                del result.measurements["indrv_max_v"]
+        text = fixture.render_outcomes(module, outcomes)
+
+        self.assertTrue(text.startswith("verdict=ERROR\n"))
+        self.assertIn("| `x2.n5` |", text)  # guards the guard: taper rows exist
+        finding = self._line(text, self.FINDING)
+        self.assertIn(": +0.000 mV of margin", finding)
+        self.assertEqual(
+            finding, self._line(fixture.render("indrv", "error", False), self.FINDING)
+        )
+
+
 class MismatchRunnerAxesHaveOneDefinition(unittest.TestCase):
     """The three transient mismatch runners sweep the harness's own two axes.
 
