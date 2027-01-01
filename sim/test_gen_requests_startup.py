@@ -2573,9 +2573,13 @@ class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(
     BASELINE = "uvlo_bandgap_ref_pdk_r.spice"
     VARIANT = "uvlo_bandgap_ref_pdk_r_1k.spice"
     CONTROL = "uvlo_bandgap_ref_pdk_r_1k_nokick.spice"
-    RESIZED = ("XRdet", "XRfb")
-    BASELINE_FLAVOUR = "ppolyf_u_2k_6p0"
-    VARIANT_FLAVOUR = "ppolyf_u_1k_6p0"
+    # The two megaohm resistors as uvlo-reference-study/README.md records
+    # them, 20 MOhm and 50 MOhm in either flavour at r_width=1u: device,
+    # nodes, 2k length, 1k length.
+    RESISTORS = (
+        ("XRdet", "VDD_DRV ndet GND_DRV", "9580.433u", "19444.153u"),
+        ("XRfb", "uvlo_ok ndiv GND_DRV", "23951.412u", "48610.635u"),
+    )
     TRIPS = (
         ("body-bandgap-pdk-r-trip.spice", "body-bandgap-pdk-r-1k-trip.spice"),
         (
@@ -2587,35 +2591,27 @@ class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(
     def test_the_variant_differs_in_the_two_megaohm_resistors_alone(self) -> None:
         """Below their headers the variant is the baseline with exactly the
         ``XRdet`` and ``XRfb`` lines changed -- the 2k model for the 1k one
-        at the same width and a re-solved length -- and nothing else."""
+        at the same nodes and width, each at the length the study records
+        for it -- and nothing else."""
         baseline = _uvlo_dut_lines(self, self.BASELINE)
         variant = _uvlo_dut_lines(self, self.VARIANT)
         self.assertEqual(len(variant), len(baseline))
         changed = [(old, new) for old, new in zip(baseline, variant) if old != new]
-        self.assertEqual([old.split()[0] for old, _ in changed], list(self.RESIZED))
-        length = re.compile(r" r_length=(\S+) ")
-        for old, new in changed:
-            with self.subTest(device=old.split()[0]):
-                self.assertEqual(old.count(self.BASELINE_FLAVOUR), 1)
-                self.assertEqual(new.count(self.VARIANT_FLAVOUR), 1)
-                self.assertNotIn(self.VARIANT_FLAVOUR, old)
-                self.assertNotIn(self.BASELINE_FLAVOUR, new)
-                # The device and the length are the edit; with both
-                # blanked the two lines are one card.
+        self.assertEqual(len(changed), len(self.RESISTORS), changed)
+        for (old, new), (device, nodes, length_2k, length_1k) in zip(
+            changed, self.RESISTORS
+        ):
+            with self.subTest(device=device):
+                # Whole cards: a strip that is merely longer, or a length
+                # spelled another way, is not the recorded resistor.
                 self.assertEqual(
-                    length.sub(" r_length=<l> ", new).replace(
-                        self.VARIANT_FLAVOUR, self.BASELINE_FLAVOUR
-                    ),
-                    length.sub(" r_length=<l> ", old),
-                    f"{old.split()[0]}: something other than the device and length moved",
+                    old,
+                    f"{device} {nodes} ppolyf_u_2k_6p0 r_length={length_2k} r_width=1u",
                 )
-                (old_length,), (new_length,) = length.findall(old), length.findall(new)
-                self.assertGreater(
-                    float(new_length.removesuffix("u")),
-                    float(old_length.removesuffix("u")),
-                    "the length was not re-solved for the lower sheet resistance",
+                self.assertEqual(
+                    new,
+                    f"{device} {nodes} ppolyf_u_1k_6p0 r_length={length_1k} r_width=1u",
                 )
-                self.assertIn(" r_width=1u", new)
 
     def test_the_trip_decks_are_the_candidates_decks_over_the_variant(self) -> None:
         """Both of the variant's trip decks are the PDK-resistor candidate's
