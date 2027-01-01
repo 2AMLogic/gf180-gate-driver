@@ -111,7 +111,7 @@ class LockoutHoldRequests(unittest.TestCase):
             },
         )
 
-    def test_each_window_lies_inside_its_input_state(self) -> None:
+    def test_windows_are_adjacent_within_each_input_state(self) -> None:
         self.assert_windows(self.out, bench.HOLD_HIGH_NS)
 
     def test_windows_follow_a_shorter_hold(self) -> None:
@@ -149,8 +149,12 @@ class LockoutHoldRequests(unittest.TestCase):
                 for _signal, state, start, end in WINDOW.findall(row.get("spice", ""))
             }
             self.assertEqual(len(windows), 7, name)
-            for state, start, end in windows:
+            previous_end = {}
+            for state, start, end in sorted(windows):
                 with self.subTest(request=name, state=state, start=start, end=end):
+                    if state in previous_end:
+                        self.assertEqual(start, previous_end[state])
+                    previous_end[state] = end
                     self.assertLess(start, end)
                     if state == "h":
                         self.assertGreater(start, high_from)
