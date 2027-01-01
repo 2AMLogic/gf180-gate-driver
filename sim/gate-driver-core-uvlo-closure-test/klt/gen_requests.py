@@ -111,8 +111,9 @@ SETTLED_PP_MAX_A = 1e-6
 # body-closure-trip.spice sets the ramp rate to 0.3 V/us.
 FALLING_START_V = 5.0
 RISING_START_V = 2.0
-# The deck's own timing: the first plateau to 20 us, the latest ramp end at
-# 26 us, the stop at 60 us.
+# The deck's own timing: the first plateau to TRIP_RAMP_START_S, the latest
+# ramp end at 26 us, the stop at 60 us.
+TRIP_RAMP_START_S = 20e-6
 START_WINDOW_S = (10e-6, 19e-6)
 START_SAMPLE_S = START_WINDOW_S[1]
 HOLD_WINDOW_S = (30e-6, 59e-6)
@@ -256,7 +257,7 @@ def trip_deck() -> str:
 * VDD_DRV is the quantity under test, so it is not a corners.supply_v target.
 * Its supply history is the request's case axis, corners.params over three
 * top-level parameters this deck reads:
-*   v_start -- the level held from the DC operating point at t = 0 to 20 us,
+*   v_start -- the level held from the DC operating point at t = 0 to {TRIP_RAMP_START_S * 1e6:g} us,
 *              the settled state a hold is approached from;
 *   v_hold  -- the level the rail is then ramped to at 0.3 V/us (the
 *              standalone trip sweep's edge rate) and held to the {TRIP_STOP_S * 1e6:g} us stop;
@@ -273,7 +274,8 @@ def trip_deck() -> str:
 .param v_hold={WINDOW_EDGE_V:g}
 {LOGIC_PARAM}
 .param t_ramp={{max(abs(v_hold-v_start)/300k, 1u)}}"""
-    pwl = "0 {v_start} 20u {v_start} {20u+t_ramp} {v_hold} " + spice_time(TRIP_STOP_S) + " {v_hold}"
+    start = spice_time(TRIP_RAMP_START_S)
+    pwl = f"0 {{v_start}} {start} {{v_start}} {{{start}+t_ramp}} {{v_hold}} {spice_time(TRIP_STOP_S)} {{v_hold}}"
     return header + _circuit(params, pwl)
 
 
