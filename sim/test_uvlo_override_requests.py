@@ -334,16 +334,47 @@ class OverrideStudyGenerator(unittest.TestCase):
                 for literal, value in zip(literals, pwl):
                     self.assertAlmostEqual(float(literal.replace("u", "e-6")), value, delta=1e-15)
 
-    def test_default_ramps_follow_changed_slow_edge_and_full_peak(self) -> None:
+    def test_ramp_decks_and_energies_follow_changed_ramps(self) -> None:
         study = _load_by_path(self.root / "sim" / SCRIPT, "uvlo_override_for_test")
         out = self.root / "changed-ramp"
+        measurement = study.measurement
+
+        def renamed_power(name, *args, **kwargs):
+            if name == "pdrv_avg_up_w":
+                name = "pdrv_rise_w"
+            return measurement(name, *args, **kwargs)
+
+        tops = (("full", 5.75, 4.5), ("lowline", 4.5, 4.0))
         with mock.patch.multiple(
             study,
             RAMP_NS=(("slow", 23750), ("fast", 2000)),
-            RAMP_TOPS=(("full", 5.75, 4.5), ("lowline", 4.5, 4.0)),
+            RAMP_TOPS=tops,
+            measurement=renamed_power,
         ):
             study.generate(out)
         self.assert_default_ramps(out, edge_s=23.75e-6, peak_v=5.75)
+        for arm in ARMS:
+            for stem, peak_v, _ in tops:
+                name = f"request-ramp-{arm}-{stem}.json"
+                request = json.loads((out / name).read_text())
+                steps = request["analysis_steps"]
+                self.assertEqual([step["name"] for step in steps], ["slow", "fast"], name)
+                self.assertEqual(len(request["measurements"]), len(steps), name)
+                for step, energy in zip(steps, request["measurements"]):
+                    rate = step["name"]
+                    with self.subTest(request=name, rate=rate):
+                        pwl = step["alter"]["vsup_drv"]["pwl"]
+                        self.assertEqual(pwl[3], peak_v)
+                        rise_s = pwl[2] - pwl[0]
+                        power = measurements(step)["pdrv_rise_w"]
+                        self.assertEqual(power["unit"], "W")
+                        self.assertEqual(
+                            power["spice"],
+                            f".meas tran pdrv_rise_w AVG pdrv FROM=0 TO={rise_s * 1e9:g}n",
+                        )
+                        self.assertEqual(energy["name"], f"e_ramp_up_{rate}_j")
+                        self.assertEqual(energy["unit"], "J")
+                        self.assertEqual(energy["expr"], f"{rate}.pdrv_rise_w * {rise_s:g}")
 
     def test_default_response_follows_named_deep_step(self) -> None:
         study = _load_by_path(self.root / "sim" / SCRIPT, "uvlo_override_for_test")
