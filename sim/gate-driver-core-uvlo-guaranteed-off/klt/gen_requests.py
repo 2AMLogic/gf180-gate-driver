@@ -104,7 +104,7 @@ def _case_axis(cases: tuple[tuple[float, float], ...]) -> dict[str, list[float]]
     }
 
 
-def _measurements(grade: dict[str, tuple[dict, str]]) -> list[dict]:
+def _measurements(*, released: bool) -> list[dict]:
     level = f"{LOCKOUT}={LOCKOUT_LEVEL_V:g}"
     condition = {
         "min": round(VDD_LOGIC_V - CONDITION_TOL_V, 9),
@@ -113,12 +113,28 @@ def _measurements(grade: dict[str, tuple[dict, str]]) -> list[dict]:
     start = time_window(START_WINDOW_S)
     hold = time_window(HOLD_WINDOW_S)
     settled = {"max": SETTLED_PP_MAX_V}
+    # Released, OUT follows IN high to the rail; locked out, the clamp holds
+    # it low.
+    out_bound_v = OUT_HIGH_FRAC * RELEASED_V if released else OUT_LOW_V
 
-    def state(name: str, reduction: str, node: str) -> dict:
-        limits, spec_row = grade.get(name, (None, None))
-        return measurement(
-            name, f"{reduction} {node} {hold}", "V", limits, spec_row
-        )
+    def state(signal: str, node: str, high: bool, bound_v: float) -> list[dict]:
+        # A node's two settled-window extrema, MIN then MAX. The one its
+        # expected state bounds carries the grade -- MIN for a high, MAX for
+        # a low -- so exactly one of the pair is graded, and one name spells
+        # that row's suffix, its reduction and its limit key: no bound is
+        # matched to its row by a second spelling of the row's name.
+        rows = []
+        for extremum, graded in (("min", high), ("max", not high)):
+            grade = ({extremum: bound_v}, "uvlo") if graded else ()
+            rows.append(
+                measurement(
+                    f"{signal}_hold_{extremum}",
+                    f"{extremum.upper()} {node} {hold}",
+                    "V",
+                    *grade,
+                )
+            )
+        return rows
 
     return [
         measurement("vlogic_at_hold_v", find_at("v(VDD_LOGIC)", HOLD_SAMPLE_S), "V", dict(condition)),
@@ -136,13 +152,11 @@ def _measurements(grade: dict[str, tuple[dict, str]]) -> list[dict]:
             "lockout_start_pp", f"PP {LOCKOUT} {start}", "V", dict(settled)
         ),
         measurement("out_start_pp", f"PP v(OUT) {start}", "V", dict(settled)),
-        state("lockout_hold_min", "MIN", LOCKOUT),
-        state("lockout_hold_max", "MAX", LOCKOUT),
+        *state("lockout", LOCKOUT, not released, LOCKOUT_LEVEL_V),
         measurement(
             "lockout_hold_pp", f"PP {LOCKOUT} {hold}", "V", dict(settled)
         ),
-        state("out_hold_min", "MIN", "v(OUT)"),
-        state("out_hold_max", "MAX", "v(OUT)"),
+        *state("out", "v(OUT)", released, out_bound_v),
         measurement("out_hold_pp", f"PP v(OUT) {hold}", "V", dict(settled)),
         measurement("vdrv_hold_v", find_at("v(VDD_DRV)", HOLD_SAMPLE_S), "V"),
         measurement("lockout_hold_v", find_at(LOCKOUT, HOLD_SAMPLE_S), "V"),
@@ -150,14 +164,14 @@ def _measurements(grade: dict[str, tuple[dict, str]]) -> list[dict]:
     ]
 
 
-def _request(cases: tuple[tuple[float, float], ...], grade: dict[str, tuple[dict, str]]) -> dict:
+def _request(cases: tuple[tuple[float, float], ...], *, released: bool) -> dict:
     corners = {
         "process": process_entries([PROCESS]),
         "temperature_c": [TEMP_C],
         "params": _case_axis(cases),
     }
     analysis = {"kind": "tran", "args": f"{TRIP_STEP_S * 1e9:g}n {spice_time(STOP_S)}"}
-    return envelope(NETLIST, corners, analysis, _measurements(grade))
+    return envelope(NETLIST, corners, analysis, _measurements(released=released))
 
 
 def below_window() -> dict:
@@ -169,23 +183,11 @@ def below_window() -> dict:
             f"holds {above} V; its graded lockout rows would assert a claim "
             "these cases do not make"
         )
-    return _request(
-        BELOW_WINDOW_CASES,
-        {
-            "lockout_hold_min": ({"min": LOCKOUT_LEVEL_V}, "uvlo"),
-            "out_hold_max": ({"max": OUT_LOW_V}, "uvlo"),
-        },
-    )
+    return _request(BELOW_WINDOW_CASES, released=False)
 
 
 def released_control() -> dict:
-    return _request(
-        RELEASED_CONTROL_CASES,
-        {
-            "lockout_hold_max": ({"max": LOCKOUT_LEVEL_V}, "uvlo"),
-            "out_hold_min": ({"min": OUT_HIGH_FRAC * RELEASED_V}, "uvlo"),
-        },
-    )
+    return _request(RELEASED_CONTROL_CASES, released=True)
 
 
 def main() -> None:
