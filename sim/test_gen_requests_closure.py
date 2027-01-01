@@ -28,6 +28,7 @@ import pathlib
 import re
 import sys
 import unittest
+from decimal import Decimal
 
 SIM = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM))
@@ -58,11 +59,12 @@ GRADED = (
 )
 _PWL = re.compile(r"pwl\((.*)\)")
 _AT = re.compile(r"AT=(\S+)")
-_SCALE = {"n": 1e-9, "u": 1e-6, "m": 1e-3}
+_TIME_EXPONENT = {"n": -9, "u": -6, "m": -3}
 
 
-def _seconds(literal: str) -> float:
-    return float(literal[:-1]) * _SCALE[literal[-1]]
+def _seconds(literal: str) -> Decimal:
+    # Equivalent times such as 1100u and 1.1m must compare equal.
+    return Decimal(literal[:-1]).scaleb(_TIME_EXPONENT[literal[-1]])
 
 
 class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
@@ -150,7 +152,7 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
                     for start, end in _WINDOW.findall(row["spice"]):
                         self.assertLess(_seconds(start), _seconds(end), row["name"])
                         self.assertLessEqual(_seconds(end), stop, row["name"])
-                        self.assertGreaterEqual(_seconds(start), 0.0, row["name"])
+                        self.assertGreaterEqual(_seconds(start), 0, row["name"])
                     for at in _AT.findall(row["spice"]):
                         self.assertLess(_seconds(at), stop, row["name"])
             self.assertEqual(rows["v_low_up_v"].get("on_unreached"), "null")
@@ -189,7 +191,7 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
 
     def test_the_rail_visits_every_level_to_the_bound_going_up_and_coming_down(self) -> None:
         pwl = _PWL.search(self.decks["body-closure-staircase.spice"]).group(1).split()
-        points = [(float(pwl[i][:-1]), float(pwl[i + 1])) for i in range(0, len(pwl), 2)]
+        points = [(_seconds(pwl[i]), float(pwl[i + 1])) for i in range(0, len(pwl), 2)]
         levels = [volt for _, volt in points]
         up = levels[: levels.index(self.gen.WINDOW_EDGE_V) + 1]
         down = levels[levels.index(self.gen.WINDOW_EDGE_V) :]
@@ -198,11 +200,10 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         self.assertEqual(sorted(set(down)), expected)
         self.assertEqual(up, sorted(up))
         self.assertEqual(down, sorted(down, reverse=True))
-        self.assertEqual(points[0], (0.0, 0.0))
+        self.assertEqual(points[0], (0, 0.0))
         self.assertEqual(points[-1][1], 0.0)
-        times = [t for t, _ in points]
-        self.assertEqual(times, sorted(times))
-        self.assertEqual(len(set(times)), len(times))
+        for (start, _), (end, _) in zip(points, points[1:]):
+            self.assertLess(start, end)
 
     def test_each_trip_leg_grades_a_settled_start_and_the_lockout_crossing(self) -> None:
         for name, start, edge in ((FALLING, 5.0, "RISE=1"), (RISING, 2.0, "FALL=1")):

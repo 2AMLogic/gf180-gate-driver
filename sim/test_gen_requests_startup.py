@@ -58,6 +58,7 @@ from gen_requests_testlib import (  # noqa: E402
     _parse_request,
     _regenerate_under_edit,
     _replace_once,
+    _retimed_trip,
     _rewindowed,
     _run_generator,
     _run_in_sandbox,
@@ -555,9 +556,14 @@ class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
     and closes its window on a ramp the simulated circuit does not see.
 
     So the edge is edited in the sandbox and each request is read back
-    against the supply card of the deck it names. The edit is applied by
-    value -- the one ``200e-6`` in the sandbox script, wherever the script
-    states it.
+    against the supply card of the deck it names: it is its committed
+    document with the falling search and the transient stop moved to that
+    card's peak and return to zero, which is ``_retimed_trip``'s
+    expectation, and with nothing else moved. That holds the 10 ns step
+    too. A step that followed the window would still be 10 ns at the
+    committed 400 us and pass the byte comparison, and would coarsen at
+    500 us (issue #2380). The edit is applied by value -- the one ``200e-6``
+    in the sandbox script, wherever the script states it.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
@@ -567,6 +573,9 @@ class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
     PATCHED_EDGE = "250e-6"
     COMMITTED_RAMP = StartupGeneratorRendersTheVariantDecks.SLOW_RAMP
     PATCHED_RAMP = "vsup VDD_DRV 0 pwl(0 0 250u 6 500u 0)"
+    #: Where each committed slow request starts its falling search: the
+    #: committed triangle's peak.
+    COMMITTED_PEAK = "200u"
     #: The requests timed to the slow edge.
     SLOW_REQUESTS = (
         "request-bandgap-pdk-r-1k-trip-slow.json",
@@ -578,10 +587,11 @@ class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
 
     def test_an_edge_edit_moves_each_request_and_its_deck_together(self) -> None:
         """The generator, run once with the slow edge at 250 us: each slow
-        request's falling search starts at the peak on its own deck's supply
-        card and its transient stops at that card's return to zero; the
-        three decks move in that card alone, and every other body, request
-        and campaign spec keeps its committed bytes."""
+        request is its committed document with the falling search started at
+        the peak on its own deck's supply card and the transient stopped at
+        that card's return to zero, the 10 ns step and every row, limit and
+        corner kept; the three decks move in that card alone, and every
+        other body, request and campaign spec keeps its committed bytes."""
         def lengthen_edge(tmp: pathlib.Path) -> None:
             _replace_once(
                 self, tmp / self.GENERATOR, self.COMMITTED_EDGE, self.PATCHED_EDGE
@@ -601,17 +611,11 @@ class StartupSlowTripsRampOnTheEdgeTheyAreTimedTo(unittest.TestCase):
                     for card in _deck_cards(tmp / self.DIRECTORY / after["netlist"])
                     if (match := self.TRIANGLE.fullmatch(card))
                 ]
-                (falling,) = [
-                    row["spice"]
-                    for row in after["measurements"]
-                    if row["name"] == "falling_trip_v"
-                ]
-                (delay,) = re.findall(r"TD=(\S+)", falling)
-                stop = after["analysis"]["args"].split()[1]
                 self.assertEqual(
-                    (delay, stop),
-                    triangle,
-                    f"{name} is not timed to the ramp {after['netlist']} drives",
+                    after,
+                    _retimed_trip(self, before, self.COMMITTED_PEAK, *triangle),
+                    f"{name} is not its committed request timed to the ramp "
+                    f"{after['netlist']} drives",
                 )
         self.assertEqual(len(slow_decks), len(self.SLOW_REQUESTS))
         for rel in _generated_bodies(self.GENERATOR):

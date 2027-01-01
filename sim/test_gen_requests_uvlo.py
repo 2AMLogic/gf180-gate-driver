@@ -61,6 +61,7 @@ from gen_requests_testlib import (  # noqa: E402
     _parse_request,
     _regenerate_under_edit,
     _replace_once,
+    _retimed_trip,
     _run_generator,
     _run_in_sandbox,
     _stage_generator,
@@ -952,21 +953,11 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
             # and returns to zero at 400 us, so the falling search starts
             # there and the window runs to there -- the committed 10 ns step
             # and every row, limit and corner of the 20 us grid kept.
-            falling = signoff["measurements"][0]
-            self.assertIn(" TD=20u", falling["spice"])
             self.assertEqual(
                 _parse_request(slow.read_text()),
                 {
-                    **signoff,
+                    **_retimed_trip(self, signoff, "20u", "200u", "400u"),
                     "netlist": "body-bandgap-pdk-r-trip-slow.spice",
-                    "analysis": {"kind": "tran", "args": "10n 400u"},
-                    "measurements": [
-                        {
-                            **falling,
-                            "spice": falling["spice"].replace(" TD=20u", " TD=200u"),
-                        },
-                        *signoff["measurements"][1:],
-                    ],
                 },
             )
         # The 1k-flavour candidate's slow grid (issue #1234) is that document
@@ -979,6 +970,25 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                     **_parse_request(slow.read_text()),
                     "netlist": "body-bandgap-pdk-r-1k-trip-slow.spice",
                 },
+            )
+
+    def test_a_retimed_trip_needs_a_delay_standing_on_its_own(self) -> None:
+        """``_retimed_trip`` refuses a falling row whose ``TD`` has run into
+        the clause before it. ngspice does not measure ``RISE=1TD=20u``, and
+        a builder that lost the space writes it to every trip request at
+        once, so an expectation that accepted it would agree with them all.
+        """
+        signoff = _parse_request((UVLO_KLT / "request-trip.json").read_bytes())
+        falling, *rest = signoff["measurements"]
+        self.assertEqual(falling["spice"].count(" TD=20u"), 1)
+        joined = {**falling, "spice": falling["spice"].replace(" TD=20u", "TD=20u")}
+        with self.assertRaisesRegex(AssertionError, "should wait for TD=20u"):
+            _retimed_trip(
+                self,
+                {**signoff, "measurements": [joined, *rest]},
+                "20u",
+                "200u",
+                "400u",
             )
 
     def test_each_committed_campaign_is_the_trip_request_under_its_campaign_fields(
@@ -1661,8 +1671,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         typ = self.limits.FALLING_TYP
         old_trig = f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1"
         new_trig = f"TRIG v(VDD_DRV) VAL={self.MOVED_FALLING_TYP:g} FALL=1"
-        old_td = " TD=20u"
-        new_td = f" TD={self.MOVED_TRIP_EDGE_S * 1e6:g}u"
+        new_peak = f"{self.MOVED_TRIP_EDGE_S * 1e6:g}u"
         old_card = "vsup VDD_DRV 0 pwl(0 0 20u 6 40u 0)"
         new_card = "vsup VDD_DRV 0 pwl(0 0 30u 6 60u 0)"
 
@@ -1694,17 +1703,9 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 with self.subTest(request=f"{directory}/{name}"):
                     rows = before["measurements"]
                     if name in default_trips:
-                        falling, *rest = rows
-                        self.assertIn(old_td, falling["spice"])
-                        moved_falling = {
-                            **falling,
-                            "spice": falling["spice"].replace(old_td, new_td),
-                        }
-                        expected = {
-                            **before,
-                            "analysis": {"kind": "tran", "args": "10n 60u"},
-                            "measurements": [moved_falling, *rest],
-                        }
+                        expected = _retimed_trip(
+                            self, before, "20u", new_peak, "60u"
+                        )
                     else:
                         triggered = [row for row in rows if old_trig in row["spice"]]
                         self.assertEqual(
