@@ -67,6 +67,22 @@ def _cards(lines: list[str]) -> list[list[str]]:
     return [line.split() for line in lines if line and not line.startswith("*")]
 
 
+def _rc_star(net: str, *terminals: tuple[str, str]) -> dict:
+    """Build a 1 fF net with a 1 ohm leg for each (device, terminal) pair."""
+    return {
+        "net": net,
+        "hub_net": net,
+        "capacitance_ff": 1.0,
+        "terminals": [
+            {
+                "device": device, "terminal": terminal,
+                "leg_net": f"{net}__t{i}", "resistance_ohm": 1.0,
+            }
+            for i, (device, terminal) in enumerate(terminals)
+        ],
+    }
+
+
 class CommittedDutSyncTest(unittest.TestCase):
     def assert_dut_in_sync(self, dut: Path) -> Path:
         header = re.search(
@@ -327,14 +343,7 @@ class SpiceNameCollisionTest(unittest.TestCase):
             }],
             "nets": [{"name": net} for net in nets.values()],
             "parasitics": {"nets": [
-                {
-                    "net": net, "hub_net": net, "capacitance_ff": 1,
-                    "terminals": [{
-                        "device": device, "terminal": terminal,
-                        "leg_net": f"{net}__t0", "resistance_ohm": 1,
-                    }],
-                }
-                for terminal, net in nets.items()
+                _rc_star(net, (device, terminal)) for terminal, net in nets.items()
             ]},
         }
 
@@ -440,39 +449,17 @@ class AnonymousNetNameTest(unittest.TestCase):
                 "nets": {"a": "$5", "b": "OUT"},
             },
         ]
-        extract: dict = {"devices": devices, "parasitics": None}
-        if with_parasitics:
-            extract["parasitics"] = {
-                "nets": [
-                    {
-                        "net": "$5",
-                        "hub_net": "$5",
-                        "capacitance_ff": 1.0,
-                        "terminals": [
-                            {
-                                "device": "M1", "terminal": "D",
-                                "leg_net": "$5__t0", "resistance_ohm": 1.0,
-                            },
-                            {
-                                "device": "$6", "terminal": "a",
-                                "leg_net": "$5__t1", "resistance_ohm": 1.0,
-                            },
-                        ],
-                    },
-                ],
-            }
-        return extract
+        parasitics = {"nets": [_rc_star("$5", ("M1", "D"), ("$6", "a"))]}
+        return {"devices": devices, "parasitics": parasitics if with_parasitics else None}
 
     def _assert_no_bare_dollar_token(self, lines: list[str]) -> None:
-        for line in lines:
-            if not line or line.startswith("*"):
-                continue
-            for token in line.split():
+        for card in _cards(lines):
+            for token in card:
                 self.assertFalse(
                     token.startswith("$"),
                     f"bare node/instance token starts with '$' (an ngspice "
                     f"inline-comment marker -- silently truncates the rest "
-                    f"of the card): {line!r}",
+                    f"of the card): {card!r}",
                 )
 
     def test_no_bare_dollar_token_without_parasitics(self) -> None:
@@ -515,48 +502,24 @@ class ResistorDeviceTest(unittest.TestCase):
 
     @staticmethod
     def _synthetic_extract(*, with_parasitics: bool) -> dict:
+        shared_net = "\\$101"
         devices = [
             {
                 "class": "ppolyf_u",
-                "name": "$100",
+                "name": name,
                 "params": {
                     "r_ohm": 66666.666667, "l_um": 80.0, "w_um": 0.42,
                     "area_um2": 33.6, "perimeter_um": 160.84,
                 },
-                "nets": {"a": "VDD_DRV", "b": "\\$101", "w": "GND_LOGIC"},
-            },
-            {
-                "class": "ppolyf_u",
-                "name": "$102",
-                "params": {
-                    "r_ohm": 66666.666667, "l_um": 80.0, "w_um": 0.42,
-                    "area_um2": 33.6, "perimeter_um": 160.84,
-                },
-                "nets": {"a": "\\$101", "b": "GND_DRV", "w": "GND_LOGIC"},
-            },
-        ]
-        extract: dict = {"devices": devices, "parasitics": None}
-        if with_parasitics:
-            extract["parasitics"] = {
-                "nets": [
-                    {
-                        "net": "\\$101",
-                        "hub_net": "\\$101",
-                        "capacitance_ff": 1.0,
-                        "terminals": [
-                            {
-                                "device": "$100", "terminal": "b",
-                                "leg_net": "\\$101__t0", "resistance_ohm": 1.0,
-                            },
-                            {
-                                "device": "$102", "terminal": "a",
-                                "leg_net": "\\$101__t1", "resistance_ohm": 1.0,
-                            },
-                        ],
-                    },
-                ],
+                "nets": {"a": a, "b": b, "w": "GND_LOGIC"},
             }
-        return extract
+            for name, a, b in (
+                ("$100", "VDD_DRV", shared_net),
+                ("$102", shared_net, "GND_DRV"),
+            )
+        ]
+        parasitics = {"nets": [_rc_star(shared_net, ("$100", "b"), ("$102", "a"))]}
+        return {"devices": devices, "parasitics": parasitics if with_parasitics else None}
 
     EXPECTED_R_CARDS = [
         ["R100", "VDD_DRV", "ANON101", "66666.7"],
@@ -593,11 +556,14 @@ class ResistorDeviceTest(unittest.TestCase):
     def test_resistor_terminals_route_through_t5_parasitic_legs(self) -> None:
         lines, info = mk.emit(self._synthetic_extract(with_parasitics=True))
         r_cards = [c for c in _cards(lines) if c[0].startswith("R")]
-        # both unit resistors' shared internal node is now a parasitic leg,
-        # not the bare net name -- confirms T9's terminals flow through the
-        # same leg_of() lookup as any MOS/CAP_CLASSES terminal.
-        self.assertTrue(any("ANON101__t0" in card for card in r_cards))
-        self.assertTrue(any("ANON101__t1" in card for card in r_cards))
+        # The leg cards alone contain both leg names. Check that each unit
+        # resistor reaches the shared hub through its own leg.
+        self.assertEqual(r_cards, [
+            ["R100", "VDD_DRV", "ANON101__t0", "66666.7"],
+            ["R102", "ANON101__t1", "GND_DRV", "66666.7"],
+            ["RANON101__t0", "ANON101__t0", "ANON101", "1"],
+            ["RANON101__t1", "ANON101__t1", "ANON101", "1"],
+        ])
         self.assertEqual(info["parasitics"]["r"], 2)
 
     def test_unknown_passive_class_still_fails_loudly(self) -> None:
