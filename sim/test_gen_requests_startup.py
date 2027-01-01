@@ -2108,26 +2108,18 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
         the same requests with their decks swapped. Every other study request
         keeps its committed bytes.
 
-        The edge is typed inside the shared builder, so there is no module
-        name to rebind the way the step and stop edits do: the edit is
-        applied by value -- the first ``FALL=1`` in the sandbox script, the
-        shared definition's and the only one. On two typed cards that first
-        one would be the slow ramp's, and the brown-out's re-release would
-        stay on the first crossing. The headroom request's
-        ``regulation_exit_v`` row (issue #1219) is the same falling-edge
-        definition on nvref, so it moves with them and its rising entry row
-        stays."""
-
-        occurrences = []
-
-        def take_second_edge(tmp: pathlib.Path) -> None:
-            script = tmp / self.GENERATOR
-            source = script.read_text()
-            occurrences.append(source.count(self.COMMITTED_EDGE))
-            script.write_text(
-                source.replace(self.COMMITTED_EDGE, self.PATCHED_EDGE, 1)
-            )
-
+        The edge is the generator's one module constant, ``FALLING_EDGE``,
+        which the shared builder reads, so the edit rebinds it above the
+        entry point the way the step and stop edits do, and a comment that
+        spells the edge is no part of it. One of the rows named here, typed
+        with an edge of its own, would not follow the rebinding: it would
+        stay on the first crossing and fail the comparison below. The
+        headroom request's ``regulation_exit_v`` row (issue #1219) is the
+        same falling-edge definition on nvref, so it moves with them and its
+        rising entry row stays."""
+        take_second_edge = _install_above_entry_point(
+            self.GENERATOR, f"FALLING_EDGE = {self.PATCHED_EDGE!r}"
+        )
         # The 1k-grid twins of the three (issue #1234) move with them: that
         # grid is the committed one with the deck swapped.
         documents = _regenerate_under_edit(
@@ -2157,10 +2149,6 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
                 self.assertEqual(
                     {**after, "measurements": before["measurements"]}, before
                 )
-        # The edit landed in the shared definition: its edge is the one the
-        # script states, so no second typed copy could sit in front of it
-        # and take the edit.
-        self.assertEqual(occurrences, [1])
 
 
 class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
