@@ -56,6 +56,7 @@ from gen_requests_testlib import (  # noqa: E402
     _load_harness,
     _parse_request,
     _regenerate_under_edit,
+    _replace_once,
     _rewindowed,
     _run_generator,
     _run_in_sandbox,
@@ -82,16 +83,6 @@ def _committed_startup_outputs(
         *_tracked_requests()[directory],
         *_tracked_campaigns()[directory],
     }
-
-
-def _replace_once(
-    case: unittest.TestCase, script: pathlib.Path, old: str, new: str
-) -> None:
-    """Replace ``old`` in ``script``, which must hold it exactly once; any
-    other count fails ``case`` before the file is written."""
-    source = script.read_text()
-    case.assertEqual(source.count(old), 1)
-    script.write_text(source.replace(old, new))
 
 
 class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
@@ -201,10 +192,9 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         for committed, edited, expected in edits:
             with self.subTest(card=committed, edit=edited):
                 tmp = _stage_generator(self, self.GENERATOR)
-                source = tmp / self.DIRECTORY / self.SOURCE
-                text = source.read_text()
-                self.assertEqual(text.count(committed), 1)
-                source.write_text(text.replace(committed, edited))
+                _replace_once(
+                    self, tmp / self.DIRECTORY / self.SOURCE, committed, edited
+                )
                 before = _written_files(tmp / self.DIRECTORY)
                 proc = _run_generator(tmp, self.GENERATOR)
                 self.assertNotEqual(
@@ -707,10 +697,9 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
         every request and campaign spec keeps its committed bytes."""
 
         def edit(tmp: pathlib.Path) -> None:
-            source = tmp / self.DIRECTORY / self.SOURCE
-            text = source.read_text()
-            self.assertEqual(text.count(self.LOAD), 1)
-            source.write_text(text.replace(self.LOAD, self.EDITED_LOAD))
+            _replace_once(
+                self, tmp / self.DIRECTORY / self.SOURCE, self.LOAD, self.EDITED_LOAD
+            )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         klt = tmp / self.DIRECTORY

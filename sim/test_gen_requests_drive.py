@@ -57,6 +57,7 @@ from gen_requests_testlib import (  # noqa: E402
     _mirror_generators,
     _parse_request,
     _regenerate_under_edit,
+    _replace_once,
     _run_attribution,
     _run_generator,
     _run_in_sandbox,
@@ -1598,16 +1599,8 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
 
         def edit(sim: pathlib.Path) -> None:
             for rel, committed, edited in self.EDITS:
-                staged = sim / rel
-                text = staged.read_text()
-                self.assertEqual(
-                    text.count(committed), 1, f"{rel}: {committed!r} exactly once"
-                )
-                staged.write_text(text.replace(committed, edited))
-            deck = sim / self.SOURCES[0]
-            text = deck.read_text()
-            self.assertEqual(text.count(dut), 1, f"{dut!r} exactly once")
-            deck.write_text(text.replace(dut, f"{block}{dut}"))
+                _replace_once(self, sim / rel, committed, edited)
+            _replace_once(self, sim / self.SOURCES[0], dut, f"{block}{dut}")
 
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         body = tmp / self.BODY
@@ -1832,10 +1825,7 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
             for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
                 with self.subTest(include=include, replacement=replacement):
                     root, sim = self._sandbox()
-                    deck = sim / self.DECK
-                    text = deck.read_text()
-                    self.assertEqual(text.count(include + "\n"), 1, include)
-                    deck.write_text(text.replace(include + "\n", replacement))
+                    _replace_once(self, sim / self.DECK, include + "\n", replacement)
                     pex = _run_generator(sim, self.PEX_GENERATOR)
                     _mirror_attribution(root)
                     out = root / "attribution-out"

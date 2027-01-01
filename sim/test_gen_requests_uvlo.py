@@ -58,6 +58,7 @@ from gen_requests_testlib import (  # noqa: E402
     _mirror_generators,
     _parse_request,
     _regenerate_under_edit,
+    _replace_once,
     _run_generator,
     _run_in_sandbox,
     _stage_generator,
@@ -1706,9 +1707,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
             # sign-off generator's sandbox has no such deck.
             source = tmp / "uvlo-reference-study/klt/body-bandgap-trip.spice"
             if source.exists():
-                text = source.read_text()
-                self.assertEqual(text.count(old_card), 1)
-                source.write_text(text.replace(old_card, new_card))
+                _replace_once(self, source, old_card, new_card)
 
         for directory, (script, files) in self.SHARED.items():
             default_trips = tuple(name for name, tag in files.items() if tag == "trip")
