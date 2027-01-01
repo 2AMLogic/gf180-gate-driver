@@ -5,7 +5,6 @@ import csv
 import hashlib
 import math
 import sys
-from collections import defaultdict
 
 from gen_startup_requests import HERE, mismatch_probes, probe_axis
 from harness.klt_report import read_report
@@ -90,24 +89,32 @@ def budget(path):
         for m in read(ENVELOPES / (REFERENCE + "mc.json"))["measurements"]
         if m["name"] in TRIPS
     }
-    points = defaultdict(dict)
-    for corner in grid["corners"]:
-        point = corner["corner_id"].split("/params:")[0]
-        index = corner["params"]["probe"]
-        if index in points[point]:
-            raise ValueError(f"{point}: duplicate probe {index}")
-        points[point][index] = values(corner)
-    expected = {c["corner_id"] for c in nominal["corners"]}
-    if len(expected) != 15 or set(points) != expected:
+    # Each reading is taken by its complete corner ID and parameter map, so
+    # one that varies anything beside its probe is never read as that probe.
+    by_id = {}
+    for row in grid["corners"]:
+        if row["corner_id"] in by_id:
+            raise ValueError(f"{row['corner_id']}: duplicate probe reading")
+        by_id[row["corner_id"]] = row
+    points = [corner["corner_id"] for corner in nominal["corners"]]
+    if len(points) != 15 or len(set(points)) != 15:
         raise ValueError("expected the nominal 15-point grid")
+    axis = probe_axis(probes)
+    if len(by_id) != len(points) * len(axis):
+        raise ValueError(
+            f"expected {len(points) * len(axis)} probe readings, found {len(by_id)}"
+        )
 
     devices, pairs, corners = [], [], []
-    expected_probes = set(probe_axis(probes))
     for corner in nominal["corners"]:
         point = corner["corner_id"]
-        cases = points[point]
-        if cases.keys() != expected_probes:
-            raise ValueError(f"{point}: incomplete probe axis")
+        cases = {}
+        for index in axis:
+            probe_id = f"{point}/params:probe={index}"
+            row = by_id.get(probe_id)
+            if row is None or row.get("params") != {"probe": index}:
+                raise ValueError(f"{probe_id}: missing or mismatched probe")
+            cases[index] = values(row)
         control = cases[0]
         if max(abs(a - b) for a, b in zip(control, values(corner))) > 1e-6:
             raise ValueError(f"{point}: zero probe differs from nominal by >1 uV")
