@@ -47,6 +47,7 @@ from gen_requests_testlib import (  # noqa: E402
     STARTUP_PREFIXES,
     STARTUP_RAMP_REQUESTS,
     _all_twins,
+    _assert_dut_swap,
     _compare_regenerated,
     _deck_cards,
     _generated_bodies,
@@ -2540,12 +2541,10 @@ class CandidateStartupGridParity:
     ``startup-`` and the stimulus -- and ``VARIANT`` and ``CONTROL`` the
     candidate's DUT and its no-kick twin under ``STUDY``; ``KICK`` is the
     instance the control does without. ``_dut_lines`` reads a DUT below its
-    header, and ``_over`` a deck as the deck it was written over with one
-    include swapped; the two ``test_*`` methods read a candidate's grid
-    through them, so a rule changed here moves for both candidates. What
-    the variant changes in its baseline, and the rest of what a study holds
-    its own files to, stay the class's own. A mixin, not a test case: it is
-    not a ``TestCase``, so it runs only through the classes that use it.
+    header. ``_assert_dut_swap`` checks each deck against the original
+    stimulus with the candidate's DUT include. Each test class checks its
+    own variant's changes to the baseline and inherits the grid and
+    negative-control tests from this mixin.
     """
 
     STUDY = STARTUP_KLT.parent
@@ -2559,29 +2558,6 @@ class CandidateStartupGridParity:
             index for index, line in enumerate(lines) if line.startswith("*.subckt uvlo ")
         ]
         return lines[start:]
-
-    def _over(self, baseline: str, twin: str, dut: str, base_dut: str) -> None:
-        """``twin`` is ``baseline`` -- two deck names under ``STARTUP_KLT`` --
-        with its DUT include of ``base_dut`` swapped for ``dut``, and every
-        line it adds above the baseline is a comment."""
-        include = f'.include "../{base_dut}"'
-        self.assertEqual(_deck_cards(STARTUP_KLT / baseline).count(include), 1, baseline)
-        base_lines = (STARTUP_KLT / baseline).read_text().splitlines()
-        twin_lines = (STARTUP_KLT / twin).read_text().splitlines()
-        self.assertEqual(
-            twin_lines[-len(base_lines):],
-            [
-                f'.include "../{dut}"' if line == include else line
-                for line in base_lines
-            ],
-            twin,
-        )
-        added = twin_lines[: len(twin_lines) - len(base_lines)]
-        self.assertTrue(added, twin)
-        self.assertTrue(
-            all(line.startswith("*") for line in added),
-            f"{twin}: the lines it adds above {baseline} are not all comments",
-        )
 
     def test_the_negative_control_is_the_variant_without_the_kicker(self) -> None:
         """The grid's control DUT is the variant with the ``XMKICK`` instance
@@ -2615,12 +2591,16 @@ class CandidateStartupGridParity:
                     _parse_request(path.read_text()),
                     {**committed, "netlist": netlist},
                 )
-            nokick = "nokick" in committed_name
-            self._over(
-                committed["netlist"],
-                netlist,
-                self.CONTROL if nokick else self.VARIANT,
-                "uvlo_bandgap_ref_nokick.spice" if nokick else "uvlo_bandgap_ref.spice",
+            if "nokick" in committed_name:
+                old_dut, new_dut = "uvlo_bandgap_ref_nokick.spice", self.CONTROL
+            else:
+                old_dut, new_dut = "uvlo_bandgap_ref.spice", self.VARIANT
+            _assert_dut_swap(
+                self,
+                STARTUP_KLT / committed["netlist"],
+                STARTUP_KLT / netlist,
+                f"../{old_dut}",
+                f"../{new_dut}",
             )
 
 
@@ -2698,7 +2678,13 @@ class The1kFlavourExperimentDiffersInTheTwoResistorsAlone(
         swapped and nothing else."""
         for baseline, twin in self.TRIPS:
             with self.subTest(deck=twin):
-                self._over(baseline, twin, self.VARIANT, self.BASELINE)
+                _assert_dut_swap(
+                    self,
+                    STARTUP_KLT / baseline,
+                    STARTUP_KLT / twin,
+                    f"../{self.BASELINE}",
+                    f"../{self.VARIANT}",
+                )
 
 
 class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
@@ -2867,7 +2853,13 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
                 )
                 # ... and each deck is the committed stimulus's body with
                 # the ideal-resistor DUT swapped for the sweep's.
-                self._over(committed["netlist"], netlist, self.SWEEP_DUT, "uvlo_bandgap_ref.spice")
+                _assert_dut_swap(
+                    self,
+                    STARTUP_KLT / committed["netlist"],
+                    STARTUP_KLT / netlist,
+                    "../uvlo_bandgap_ref.spice",
+                    f"../{self.SWEEP_DUT}",
+                )
         slow = json.loads(
             (STARTUP_KLT / "request-bandgap-pdk-r-trip-slow.json").read_text()
         )
