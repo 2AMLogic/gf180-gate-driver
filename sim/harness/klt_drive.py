@@ -546,7 +546,7 @@ def _extremum(tb, name, reduction, klt_function):
             f"{reduction}(v(<node>)), found "
             f"{repr(expr) if expr is not None else 'nothing'}"
         )
-    return {"name": name, "unit": "V", "expr": f"{klt_function}(v({found[2]}))"}
+    return expr_measurement(name, "V", f"{klt_function}(v({found[2]}))")
 
 
 def voltage_extrema(tb):
