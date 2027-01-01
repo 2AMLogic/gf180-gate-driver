@@ -15,7 +15,8 @@ Status as of 2026-12-21, `main` @ `2d880f82`. This file orders the work. It is
 not evidence: the verdict of record is `tier-report.json`, which wins over this
 file, and what each grade claims is in
 [`verification/signoff/README.md`](../verification/signoff/README.md). Live
-label state is in [`WORK_PLAN.md`](../WORK_PLAN.md).
+label state is in the
+[issue tracker](https://github.com/2AMLogic/gf180-gate-driver/issues).
 
 ## Where it stands
 
