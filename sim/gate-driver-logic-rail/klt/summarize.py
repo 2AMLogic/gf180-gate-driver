@@ -81,7 +81,7 @@ def drift_labels(request, node):
 
 def drift_tables(request, points, node):
     """(temperature, table) pairs by rising temperature; rows keep the order of `points`."""
-    stop_ms = float(request["analysis"]["args"].split()[1].rstrip("m")) * 1e3
+    stop_ms = crossing_spec(request)["to"] * 1e3
     labels = drift_labels(request, node) + [("end", f"end ({stop_ms:g} ms)")]
     head = ["| Corner | " + " | ".join(head for _, head in labels) + " | OUT peak | OUT end | IN_DRV end |",
             "|---|" + "---:|" * (len(labels) + 3)]
