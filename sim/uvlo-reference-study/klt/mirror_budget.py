@@ -33,7 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
-from harness.klt_report import read_report  # noqa: E402
+from harness.klt_report import monte_carlo_summaries, read_report  # noqa: E402
 from harness.klt_uvlo import FALLING_TRIP_NAME, RISING_TRIP_NAME  # noqa: E402
 from harness.uvlo_mismatch import model_sigma  # noqa: E402
 
@@ -131,20 +131,17 @@ def measured(envelope):
     A summary is taken by its whole ``corner_id``. The stimulus drives the
     rail, so the study grid has no supply axis and klt spells that field
     ``novdd``. A summary at any other point is not a study corner's and is
-    left out, as is a study corner the report does not summarize.
+    left out, as is a study corner the report does not summarize. A trip
+    the report summarizes twice at one study corner stops the comparison.
     """
-    report = read_report(envelope)
     by_id = {f"{process}/novdd/{temp}C": (process, temp) for process, temp in CORNERS}
-    stats = {}
-    for measurement in report["measurements"]:
-        name = measurement["name"]
-        if name not in (FALLING_TRIP_NAME, RISING_TRIP_NAME):
-            continue
-        for row in measurement["monte_carlo"]["by_corner"]:
-            key = by_id.get(row["corner_id"])
-            if key is not None:
-                stats.setdefault(key, {})[name] = (row["mean"], row["stddev"])
-    return stats
+    summaries = monte_carlo_summaries(
+        read_report(envelope), (FALLING_TRIP_NAME, RISING_TRIP_NAME), by_id
+    )
+    return {
+        by_id[corner_id]: {name: (row["mean"], row["stddev"]) for name, row in rows.items()}
+        for corner_id, rows in summaries.items()
+    }
 
 
 def main(argv=None):

@@ -7,7 +7,7 @@ import math
 import sys
 
 from gen_startup_requests import HERE, mismatch_probes, probe_axis
-from harness.klt_report import read_report
+from harness.klt_report import monte_carlo_summaries, read_report
 from harness.klt_uvlo import FALLING_TRIP_NAME, RISING_TRIP_NAME
 
 ENVELOPES = HERE.parent / "envelopes"
@@ -82,13 +82,9 @@ def budget(path):
         raise ValueError("probe envelope and generated deck differ")
     nominal = read(ENVELOPES / (REFERENCE + "trip.json"))
     windows = trip_windows(nominal)
-    mc = {
-        m["name"]: {
-            row["corner_id"]: row["stddev"] for row in m["monte_carlo"]["by_corner"]
-        }
-        for m in read(ENVELOPES / (REFERENCE + "mc.json"))["measurements"]
-        if m["name"] in TRIPS
-    }
+    points = [corner["corner_id"] for corner in nominal["corners"]]
+    # One summary per trip at each nominal point: a repeat stops the replay.
+    mc = monte_carlo_summaries(read(ENVELOPES / (REFERENCE + "mc.json")), TRIPS, points)
     # Each reading is taken by its complete corner ID and parameter map, so
     # one that varies anything beside its probe is never read as that probe.
     by_id = {}
@@ -96,7 +92,6 @@ def budget(path):
         if row["corner_id"] in by_id:
             raise ValueError(f"{row['corner_id']}: duplicate probe reading")
         by_id[row["corner_id"]] = row
-    points = [corner["corner_id"] for corner in nominal["corners"]]
     if len(points) != 15 or len(set(points)) != 15:
         raise ValueError("expected the nominal 15-point grid")
     axis = probe_axis(probes)
@@ -149,7 +144,7 @@ def budget(path):
             )
 
         total = combined_sigma(terms)
-        measured = [mc[name][point] for name in TRIPS]
+        measured = [mc[point][name]["stddev"] for name in TRIPS]
         errors = [(a / b - 1) * 100 for a, b in zip(total, measured)]
         corners.append((*key, *control, *placed, *total, *measured, *errors))
         for pair in PAIRS:
