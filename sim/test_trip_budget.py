@@ -27,6 +27,21 @@ recorded windows are edited in a sandbox copy of the reference envelopes to
 read the placement back. The first class pins today's bytes -- the README's
 three replay commands against the committed probe envelope reproduce both
 committed CSVs byte for byte -- which the change must leave intact.
+
+Each probe is read by its whole identity (issue #2397)
+------------------------------------------------------
+
+The probe deck takes a second sweep parameter, ``mirror_delta``, beside
+``probe``. The tabulator grouped the probe envelope by the part of each
+corner ID before ``/params:`` and by ``params["probe"]`` alone, so a reading
+that also moved the mirror was tabulated as the one-device probe whose index
+it carried, with the zero control and the axis check both satisfied. Each
+reading is now looked up by its complete corner ID and must carry exactly
+that probe as its parameter map. The checks edit a private copy of the
+committed probe envelope the way ``klt sim`` names a two-parameter corner
+(``.../params:mirror_delta=0.001,probe=1``) and require the replay to stop;
+the checks that a missing, repeated or extra reading stops it, and that row
+order does not matter, hold the rewritten lookup to what the grouping did.
 """
 
 from __future__ import annotations
@@ -35,6 +50,7 @@ import contextlib
 import importlib
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -56,6 +72,11 @@ COMMITTED = {
 }
 TABLES = ("corners", "devices", "pairs")
 RISING = "rising_trip_v"
+#: The reading the replay looks up first, and the one single readings edit.
+FIRST = "tt/novdd/-40C/params:probe=-33"
+CASE = "tt/novdd/27C/params:probe=1"
+#: ``CASE`` as ``klt sim`` names it with ``mirror_delta`` swept beside it.
+TWO_PARAMETER = "tt/novdd/27C/params:mirror_delta=0.001,probe=1"
 
 
 def _load_tabulator():
@@ -110,6 +131,36 @@ def _edited_reference(module, edit, *, include_campaign=True):
         yield
 
 
+@contextlib.contextmanager
+def _edited_probe(edit):
+    """The path of a private copy of the committed probe envelope after ``edit``."""
+    report = json.loads(PROBE.read_text())
+    edit(report)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / PROBE.name
+        path.write_text(json.dumps(report))
+        yield path
+
+
+def _case(report, corner_id=CASE):
+    return next(c for c in report["corners"] if c["corner_id"] == corner_id)
+
+
+def _with_mirror_offset(case, delta=0.001):
+    """``case`` as ``klt sim`` records it with ``mirror_delta`` swept beside it."""
+    point = case["corner_id"].split("/params:")[0]
+    probe = case["params"]["probe"]
+    case["params"] = {"mirror_delta": delta, "probe": probe}
+    case["corner_id"] = f"{point}/params:mirror_delta={delta},probe={probe}"
+
+
+def _mirror_column(report):
+    """The issue's request: a ``mirror_delta`` column beside the signed steps."""
+    for case in report["corners"]:
+        probe = case["params"]["probe"]
+        _with_mirror_offset(case, probe * 0.001 if abs(probe) == 1 else 0)
+
+
 class ReplayReproducesCommittedTables(unittest.TestCase):
     def test_the_readme_commands_reproduce_both_committed_csvs(self) -> None:
         """Today's bytes: the README's three commands, run as the README runs them.
@@ -130,6 +181,98 @@ class ReplayReproducesCommittedTables(unittest.TestCase):
                 self.assertEqual(proc.returncode, 0, proc.stderr.decode())
                 if table in COMMITTED:
                     self.assertEqual(proc.stdout, COMMITTED[table].read_bytes())
+
+
+class ASecondSweptParameterIsRefused(unittest.TestCase):
+    EDITS = (
+        ("one reading", lambda r: _with_mirror_offset(_case(r)), CASE),
+        ("the whole column", _mirror_column, FIRST),
+        (
+            "parameter map only",
+            lambda r: _case(r)["params"].update(mirror_delta=0.001),
+            CASE,
+        ),
+        (
+            "corner ID only",
+            lambda r: setitem(_case(r), "corner_id", TWO_PARAMETER),
+            CASE,
+        ),
+    )
+
+    def test_a_reading_that_moves_more_than_its_probe_stops_the_replay(self) -> None:
+        """A two-parameter reading is not tabulated as a one-device probe.
+
+        The trips are left as committed, so before the fix every edit here
+        returned the committed tables: the second parameter went unread. The
+        replay names the probe it could not find varied alone.
+        """
+        module = _load_tabulator()
+        for label, edit, refused in self.EDITS:
+            with (
+                self.subTest(edit=label),
+                _edited_probe(edit) as path,
+                self.assertRaisesRegex(
+                    ValueError, re.escape(f"{refused}: missing or mismatched probe")
+                ),
+            ):
+                module.budget(path)
+
+    def test_the_command_prints_no_table_for_a_two_parameter_sweep(self) -> None:
+        """The README command stops before its header, naming the probe."""
+        with _edited_probe(_mirror_column) as path:
+            proc = subprocess.run(
+                [sys.executable, "trip_budget.py", str(path), "--table", "devices"],
+                cwd=STUDY_KLT,
+                capture_output=True,
+                check=False,
+            )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual(proc.stdout, b"")
+        self.assertIn(f"{FIRST}: missing or mismatched probe", proc.stderr.decode())
+
+
+class EveryReadingIsTakenOnce(unittest.TestCase):
+    EDITS = (
+        (
+            "reading removed",
+            lambda r: r["corners"].remove(_case(r)),
+            "expected 1005 probe readings, found 1004",
+        ),
+        (
+            "reading repeated",
+            lambda r: r["corners"].append(dict(_case(r))),
+            f"{CASE}: duplicate probe reading",
+        ),
+        (
+            "probe beyond the axis",
+            lambda r: r["corners"].append(
+                {
+                    **_case(r),
+                    "corner_id": "tt/novdd/27C/params:probe=34",
+                    "params": {"probe": 34},
+                }
+            ),
+            "expected 1005 probe readings, found 1006",
+        ),
+    )
+
+    def test_a_missing_repeated_or_extra_reading_stops_the_replay(self) -> None:
+        """The envelope is the 15 points by the 67-step axis, each read once."""
+        module = _load_tabulator()
+        for label, edit, message in self.EDITS:
+            with (
+                self.subTest(edit=label),
+                _edited_probe(edit) as path,
+                self.assertRaisesRegex(ValueError, re.escape(message)),
+            ):
+                module.budget(path)
+
+    def test_row_order_does_not_move_the_tables(self) -> None:
+        """Readings are found by ID, so a reversed envelope tabulates the same."""
+        module = _load_tabulator()
+        with _edited_probe(lambda r: r["corners"].reverse()) as path:
+            reordered = module.budget(path)
+        self.assertEqual(reordered, module.budget(PROBE))
 
 
 class TablesIgnoreTheLiveHarnessLimits(unittest.TestCase):
