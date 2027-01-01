@@ -1351,52 +1351,47 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
     could be edited and regenerated to move one reading and leave the other
     on the old window with every test green.
 
-    Two checks: the parity off the committed request, which survives a
-    deliberate re-pin, and the edit in a sandbox, which the bytes cannot
-    show. The re-release crossing (``TD=110u``) and the post-ramp settled
-    window are the request's other two checks, with times of their own, and
-    this class leaves them theirs. The sandbox run is
-    ``StartupBrownoutSandbox``'s; the edit and what is read back off the
-    document stay its own.
+    The committed request checks parity even if the window is re-pinned.
+    The sandbox edit must reach both probes on all four grids while leaving
+    each request's re-release crossing and recovery window alone.
     """
 
-    GRADED = "hold_out_max"
-    REPORTED = "hold_lockout_min"
+    HOLD_PROBES = {
+        "hold_out_max": "MAX v(OUT)",
+        "hold_lockout_min": "MIN v(lockout)",
+    }
     # The edit is the issue's own: the hold window's end, 105 us -> 100 us.
     COMMITTED_END = "TO=105u"
     PATCHED_END = "TO=100u"
 
-    @staticmethod
-    def _rows_called(request: dict, name: str) -> list[dict]:
-        return [row for row in request["measurements"] if row["name"] == name]
+    def _assert_hold_window(
+        self, request: dict, expected: str | None = None
+    ) -> None:
+        """Check both probes against the given window or the first probe's."""
+        for name, probe in self.HOLD_PROBES.items():
+            cards = [
+                row["spice"] for row in request["measurements"]
+                if row["name"] == name
+            ]
+            self.assertEqual(len(cards), 1, name)
+            windows = [match.group(0) for match in _WINDOW.finditer(cards[0])]
+            self.assertEqual(len(windows), 1, name)
+            if expected is None:
+                expected = windows[0]
+            self.assertEqual(cards[0], f".meas tran {name} {probe} {expected}")
 
     def test_both_hold_readings_look_through_one_window(self) -> None:
         """Peak OUT catches even a brief release. Measure it and minimum
         lockout exactly once each over the same window."""
         request = json.loads((STARTUP_KLT / self.BROWNOUT).read_text())
-        windows = []
-        for name, probe in (
-            (self.GRADED, "MAX v(OUT)"),
-            (self.REPORTED, "MIN v(lockout)"),
-        ):
-            (row,) = self._rows_called(request, name)
-            (window,) = (match.group(0) for match in _WINDOW.finditer(row["spice"]))
-            self.assertEqual(row["spice"], f".meas tran {name} {probe} {window}")
-            windows.append(window)
-        self.assertEqual(windows[0], windows[1])
+        self._assert_hold_window(request)
 
     def test_a_single_window_edit_moves_both_hold_readings(self) -> None:
-        """The generator, run once with the hold window's end at 100 us:
-        both hold cards move in ``TO=`` alone, the re-release and settled
-        rows keep their committed bytes, nothing else in the request does;
-        the remaining requests keep their committed bytes.
+        """Only the two hold endpoints move to 100 us in each brown-out
+        request. All other requests keep their committed bytes.
 
-        The window is a local of ``brownout()``, so there is no module name
-        to rebind the way the step and stop edits do: the edit is applied by
-        value -- the first ``TO=105u`` in the sandbox script, the shared
-        definition's and the only one, wherever the script states it and
-        however it is quoted. On two typed cards that first one would be the
-        OUT card's, and the lockout card would stay at 105 us."""
+        The window is local to ``brownout()``. Change only the first
+        ``TO=105u`` so a second definition would stay at 105 us."""
         def shorten_hold(tmp: pathlib.Path) -> None:
             script = tmp / self.GENERATOR
             script.write_text(
@@ -1404,26 +1399,18 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
             )
 
         _, documents = self._regenerate_brownout(shorten_hold)
-        before, request = documents[self.BROWNOUT]
-        for name in (self.GRADED, self.REPORTED):
-            (row,) = self._rows_called(request, name)
-            self.assertEqual(
-                [match.group(0) for match in _WINDOW.finditer(row["spice"])],
-                ["FROM=70u " + self.PATCHED_END],
-                f"{name} did not follow the hold window's edit "
-                f"({self.COMMITTED_END} -> {self.PATCHED_END})",
-            )
+        window = f"FROM=70u {self.PATCHED_END}"
         stop = self.PATCHED_END.removeprefix("TO=")
-        self.assertEqual(
-            request["measurements"],
-            [
-                _rewindowed(row, None, stop)
-                if row["name"] in (self.GRADED, self.REPORTED)
-                else row
-                for row in before["measurements"]
-            ],
-        )
-        self.assertEqual({**request, "measurements": before["measurements"]}, before)
+        for name, (before, after) in documents.items():
+            with self.subTest(request=name):
+                self._assert_hold_window(after, window)
+                expected = [
+                    _rewindowed(row, None, stop)
+                    if row["name"] in self.HOLD_PROBES
+                    else row
+                    for row in before["measurements"]
+                ]
+                self.assertEqual(after, {**before, "measurements": expected})
 
 
 class EditedDeadInitWindow(unittest.TestCase):
