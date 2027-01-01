@@ -1207,13 +1207,17 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
         return [row for row in request["measurements"] if row["name"] == name]
 
     def test_both_hold_readings_look_through_one_window(self) -> None:
-        """Off the committed request: each hold reading is there once, over
-        exactly one window, and the two windows are the same bytes."""
+        """Peak OUT catches even a brief release. Measure it and minimum
+        lockout exactly once each over the same window."""
         request = json.loads((STARTUP_KLT / self.BROWNOUT).read_text())
         windows = []
-        for name in (self.GRADED, self.REPORTED):
+        for name, probe in (
+            (self.GRADED, "MAX v(OUT)"),
+            (self.REPORTED, "MIN v(lockout)"),
+        ):
             (row,) = self._rows_called(request, name)
             (window,) = _WINDOW.findall(row["spice"])
+            self.assertEqual(row["spice"], f".meas tran {name} {probe} {window}")
             windows.append(window)
         self.assertEqual(windows[0], windows[1])
 
