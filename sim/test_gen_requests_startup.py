@@ -1679,8 +1679,8 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
     ``uvlo-reference-study/klt/gen_startup_requests.py``'s ``deadinit()``
     takes the run's stop, and ``_deadinit()`` hands each run's one ``to_s``
     to both -- the pair shares its stop (``DEADINIT_2V0_TRAN_STOP``), the
-    5 V case keeps its own (``tran 10n 200u``). The 150 us start of the
-    settled window is the one ``DEADINIT_SETTLED_START``, read by every
+    5 V case keeps its own (``DEADINIT_5V0_TRAN_STOP``). The 150 us start of
+    the settled window is the one ``DEADINIT_SETTLED_START``, read by every
     windowed row ``deadinit()`` builds: the core-alive average, the pair's
     below-window checks and the 5 V case's report-only lockout row. The
     byte comparison above holds each request to what its generator writes
@@ -1702,9 +1702,8 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
     FIVE_VOLT = "request-startup-deadinit-5v0.json"
     RUNS = PAIR + (FIVE_VOLT,)
     START = "DEADINIT_SETTLED_START"
-    HELPER = "_deadinit"
-    FIVE_VOLT_BODY = "body-startup-deadinit-5v0.spice"
     PAIR_STOP = "DEADINIT_2V0_TRAN_STOP"
+    FIVE_VOLT_STOP = "DEADINIT_5V0_TRAN_STOP"
     # The edits are the issues' own: the shared start, 150 us -> 160 us
     # (#991); the pair's shared stop, 200 us -> 190 us, and the 5 V case's
     # own, 200 us -> 195 us (#987).
@@ -1713,14 +1712,12 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
     PATCHED_FIVE_VOLT = "195u"
     # The three scenarios, each named: the edit installed above the
     # entry-point guard, the runs it moves, and the start or the stop it
-    # moves them to -- the other endpoint left where it is. The 5 V case's
-    # stop is a literal of ``main()``, not a name to rebind, so that edit
-    # wraps ``_deadinit()`` as #972's slow-ramp edit wraps
-    # ``_ramp_or_hold()``.
-    # The two shared endpoints move the 1k-grid twins of the runs they
-    # move as well (issue #1234): that grid is this one with the deck
-    # swapped, so the shared start and the pair's shared stop are its own.
-    # The 5 V case's stop edit matches its deck by name and is its own.
+    # moves them to -- the other endpoint left where it is. All three
+    # rebind a module name ``startup_cases()`` reads when ``main()`` calls
+    # it, the two stops each a name of its own.
+    # Each endpoint moves the grid twins of the runs it moves as well
+    # (issue #1234): a derived grid is this one with the deck swapped, so
+    # the shared start and each stop are its own.
     TWINS = _all_twins(RUNS)
     SCENARIOS = (
         (
@@ -1739,14 +1736,7 @@ class StartupDeadInitWindowEndpointsHaveOneDefinition(EditedDeadInitWindow):
         ),
         (
             f"the 5 V case's own stop moved to {PATCHED_FIVE_VOLT}",
-            f"_unshortened = {HELPER}"
-            + "\n\n\ndef "
-            + HELPER
-            + "(netlist, step, to_s, graded_output, rail):\n"
-            + f"    if netlist == {FIVE_VOLT_BODY!r}:\n"
-            + f"        to_s = {PATCHED_FIVE_VOLT!r}\n"
-            + "    return _unshortened("
-            + "netlist, step, to_s, graded_output, rail)",
+            f"{FIVE_VOLT_STOP} = {PATCHED_FIVE_VOLT!r}",
             (FIVE_VOLT, *_twins(FIVE_VOLT)),
             None,
             PATCHED_FIVE_VOLT,

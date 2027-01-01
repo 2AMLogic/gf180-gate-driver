@@ -398,6 +398,11 @@ def _deadinit(netlist, step, to_s, graded_output, rail):
 DEADINIT_2V0_TRAN_STEP = "10n"
 DEADINIT_2V0_TRAN_STOP = "200u"
 
+# The 5 V dead-init case's own stop, which ends its settled window too
+# (issue #987). It is not the pair's: the two are equal today and are
+# edited apart, so neither definition reads the other.
+DEADINIT_5V0_TRAN_STOP = "200u"
+
 # The DC rail of each dead-init stimulus, in volts: one value for the deck's
 # supply card and the request's initial ``nfb``, which must be equal for the
 # core to start in its zero-current state. The first is the matched pair's,
@@ -1074,7 +1079,8 @@ def startup_cases():
                 "nvref, and the 2 V variant carries the output-state grades.",
             ),
             _deadinit(
-                "body-startup-deadinit-5v0.spice", "10n", "200u",
+                "body-startup-deadinit-5v0.spice",
+                "10n", DEADINIT_5V0_TRAN_STOP,
                 graded_output=False, rail=DEADINIT_5V0_RAIL_V,
             ),
         ),
