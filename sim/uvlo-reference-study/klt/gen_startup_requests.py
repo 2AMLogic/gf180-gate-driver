@@ -585,6 +585,13 @@ def candidate_response(netlist, step_start):
     return req
 
 
+def _dut_include(dut):
+    """The ``.include`` card of ``dut``, a DUT netlist beside ``klt/``. Every
+    DUT include of the study is spelled here: the card a body is rendered
+    with is the card a later derivation looks for in it (issue #2313)."""
+    return f'.include "../{dut}"'
+
+
 # The PDK-resistor candidate (issue #555, DR-0024 gate 2): the DUT the
 # mismatch budget below instruments, and the one three of the variant decks
 # include by the card PDK_R_INCLUDE names.
@@ -593,7 +600,7 @@ BUDGET_BODY = "body-bandgap-pdk-r-budget.spice"
 PDK_R_TRIP_DECK = "body-bandgap-pdk-r-trip.spice"
 PDK_R_TRIP_SLOW_DECK = "body-bandgap-pdk-r-trip-slow.spice"
 PDK_R_RESPONSE_DECK = "body-bandgap-pdk-r-response.spice"
-PDK_R_INCLUDE = f'.include "../{BUDGET_CANDIDATE.name}"'
+PDK_R_INCLUDE = _dut_include(BUDGET_CANDIDATE.name)
 
 # The study's two source decks (issue #1273): the #457 candidate's trip and
 # response bodies, hand-kept. Every other trip and response body of the
@@ -609,18 +616,15 @@ PDK_R_INCLUDE = f'.include "../{BUDGET_CANDIDATE.name}"'
 BANDGAP_TRIP_DECK = HERE / "body-bandgap-trip.spice"
 BANDGAP_RESPONSE_DECK = HERE / "body-bandgap-response.spice"
 IDEAL_DUT = "uvlo_bandgap_ref.spice"
-IDEAL_DUT_INCLUDE = f'.include "../{IDEAL_DUT}"'
+IDEAL_DUT_INCLUDE = _dut_include(IDEAL_DUT)
 STACKED_DUT = "uvlo_stacked_ref.spice"
-STACKED_INCLUDE = f'.include "../{STACKED_DUT}"'
 STACKED_TRIP_DECK = "body-trip.spice"
 BIGPAIR_DUT = "uvlo_bandgap_ref_pdk_r_bigpair.spice"
-BIGPAIR_INCLUDE = f'.include "../{BIGPAIR_DUT}"'
 BIGPAIR_TRIP_DECK = "body-bandgap-pdk-r-bigpair-trip.spice"
 BIGMIRROR_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror.spice"
-BIGMIRROR_INCLUDE = f'.include "../{BIGMIRROR_DUT}"'
 BIGMIRROR_TRIP_DECK = "body-bandgap-pdk-r-bigmirror-trip.spice"
 LMOS_DUT = "uvlo_bandgap_ref_pdk_r_bigmirror_lmos.spice"
-LMOS_INCLUDE = f'.include "../{LMOS_DUT}"'
+LMOS_INCLUDE = _dut_include(LMOS_DUT)
 LMOS_SLOW_DECK = "body-bandgap-pdk-r-bigmirror-lmos-trip-slow.spice"
 
 
@@ -761,16 +765,22 @@ class VariantDeck:
 
 VARIANT_DECKS = {
     STACKED_TRIP_DECK: VariantDeck(
-        BANDGAP_TRIP_DECK, _STACKED_HEADER, ((IDEAL_DUT_INCLUDE, STACKED_INCLUDE),)
+        BANDGAP_TRIP_DECK,
+        _STACKED_HEADER,
+        ((IDEAL_DUT_INCLUDE, _dut_include(STACKED_DUT)),),
     ),
     PDK_R_TRIP_DECK: VariantDeck(
         BANDGAP_TRIP_DECK, _PDK_R_HEADER, ((IDEAL_DUT_INCLUDE, PDK_R_INCLUDE),)
     ),
     BIGPAIR_TRIP_DECK: VariantDeck(
-        BANDGAP_TRIP_DECK, _BIGPAIR_HEADER, ((IDEAL_DUT_INCLUDE, BIGPAIR_INCLUDE),)
+        BANDGAP_TRIP_DECK,
+        _BIGPAIR_HEADER,
+        ((IDEAL_DUT_INCLUDE, _dut_include(BIGPAIR_DUT)),),
     ),
     BIGMIRROR_TRIP_DECK: VariantDeck(
-        BANDGAP_TRIP_DECK, _BIGMIRROR_HEADER, ((IDEAL_DUT_INCLUDE, BIGMIRROR_INCLUDE),)
+        BANDGAP_TRIP_DECK,
+        _BIGMIRROR_HEADER,
+        ((IDEAL_DUT_INCLUDE, _dut_include(BIGMIRROR_DUT)),),
     ),
     LMOS_SLOW_DECK: VariantDeck(
         BANDGAP_TRIP_DECK,
@@ -1148,7 +1158,7 @@ def render_startup_deck(deck, trip_boundary):
     """
     replaced = (
         (HARNESS_RAMP, deck.supply),
-        (IDEAL_DUT_INCLUDE, f'.include "../{deck.dut}"'),
+        (IDEAL_DUT_INCLUDE, _dut_include(deck.dut)),
     )
     return _startup_header(deck) + _substituted(
         trip_boundary, replaced, BANDGAP_TRIP_DECK.name
@@ -1340,17 +1350,17 @@ _1K_STARTUP_HEADER = """\
 """
 
 
-def _dut_include_swapped(decks, source, header, old_include, dut):
+def _dut_include_swapped(decks, source, header, old_dut, dut):
     """``decks[source]`` -- a body rendered in this run -- under ``header``,
-    its DUT ``.include`` card ``old_include`` swapped for ``dut``, a DUT
+    its ``.include`` of the DUT ``old_dut`` swapped for ``dut``'s, both DUTs
     beside the bodies: the one text edit behind every deck a later
-    candidate copies from an earlier one's (issue #1424). The include
-    syntax lives here alone; which DUT a deck gets, and the request and
-    file name it is kept with, stay with the caller. The card is replaced
-    exactly where it occurred once in ``source``, or generation stops as
-    ``render_deck`` does."""
+    candidate copies from an earlier one's (issue #1424). Both cards are
+    ``_dut_include``'s, as the card ``source`` was rendered with is; which
+    DUTs a deck trades, and the request and file name it is kept with, stay
+    with the caller. The card is replaced exactly where it occurred once in
+    ``source``, or generation stops as ``render_deck`` does."""
     return header.format(source=source, dut=dut) + _substituted(
-        decks[source], ((old_include, f'.include "../{dut}"'),), source
+        decks[source], ((_dut_include(old_dut), _dut_include(dut)),), source
     )
 
 
@@ -1392,9 +1402,7 @@ def startup_grid(decks, cases, infix, dut, header, params=None, *, nokick_dut=No
         new_dut = nokick_dut if deck.dut == NOKICK_DUT else dut
         if new_dut is None:
             continue
-        bodies[body] = _dut_include_swapped(
-            decks, source, header, f'.include "../{deck.dut}"', new_dut
-        )
+        bodies[body] = _dut_include_swapped(decks, source, header, deck.dut, new_dut)
         twin = {**request, "netlist": body}
         if params is not None:
             twin["corners"] = {**request["corners"], "params": dict(params)}
@@ -1417,7 +1425,7 @@ def candidate_1k_trip_decks(decks, source_requests):
     for source, header in _1K_TRIP_HEADERS.items():
         body = source.replace("-pdk-r-", "-pdk-r-1k-")
         bodies[body] = _dut_include_swapped(
-            decks, source, header, PDK_R_INCLUDE, PDK_R_1K_DUT
+            decks, source, header, BUDGET_CANDIDATE.name, PDK_R_1K_DUT
         )
         requests[_startup_request_name(body)] = {
             **source_requests[_startup_request_name(source)], "netlist": body
