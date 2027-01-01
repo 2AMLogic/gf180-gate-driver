@@ -70,8 +70,8 @@ def corners(request: dict) -> set[tuple]:
     return found
 
 
-def measurements(request: dict, name: str) -> dict:
-    return {row["name"]: row for row in request["measurements"] if row["name"] in name}
+def measurements(request: dict) -> dict[str, dict]:
+    return {row["name"]: row for row in request["measurements"]}
 
 
 class OverrideStudyGenerator(unittest.TestCase):
@@ -355,23 +355,25 @@ class OverrideStudyGenerator(unittest.TestCase):
                 name = f"request-response-{arm}.json"
                 steps = json.loads((out / name).read_text())["analysis_steps"]
                 self.assertEqual([step["name"] for step in steps], ["lowline", "deep"])
-                low_line = measurements(steps[0], {"response_s": 0})["response_s"]
-                self.assertIn("TRIG v(VDD_DRV) VAL=4.5 FALL=1", low_line["spice"])
                 pwl = steps[1]["alter"]["vsup_drv"]["pwl"]
                 self.assertEqual(pwl[1::2], [0, 5.9, 5.9, 1.7, 1.7])
                 for step in steps:
                     self.assertEqual(step["analysis"]["args"], "0.05n 4000n")
-                    rows = {row["name"]: row["spice"] for row in step["measurements"] if "spice" in row}
+                    rows = measurements(step)
+                    if step["name"] == "lowline":
+                        self.assertIn("TRIG v(VDD_DRV) VAL=4.5 FALL=1", rows["response_s"]["spice"])
                     for row in ("response_s", "t_uvlo_ok_fall_s", "t_vout_fall_s"):
                         self.assertEqual(
-                            re.findall(r"TD=(\S+)", rows[row]),
+                            re.findall(r"TD=(\S+)", rows[row]["spice"]),
                             ["2400n"] * (2 if row == "response_s" else 1),
                             row,
                         )
                     for row in ("vout_start_v", "lockout_start_v"):
-                        self.assertTrue(rows[row].endswith(" AT=2300n"), rows[row])
+                        spice = rows[row]["spice"]
+                        self.assertTrue(spice.endswith(" AT=2300n"), spice)
                     for row in ("vout_end_v", "lockout_end_v", "uvlo_ok_end_v", "idrv_end_a"):
-                        self.assertTrue(rows[row].endswith(" AT=3900n"), rows[row])
+                        spice = rows[row]["spice"]
+                        self.assertTrue(spice.endswith(" AT=3900n"), spice)
 
                 body = (out / f"body-response-{arm}.spice").read_text()
                 self.assertIn("to the rail over 1200n, holds to 2400n, then", body)
@@ -393,8 +395,10 @@ class OverrideStudyGenerator(unittest.TestCase):
                     item5 = json.loads(shard.read_text())
                     self.assertEqual(corners(study), corners(item5))
                     self.assertEqual(study["analysis"], item5["analysis"])
+                    study_rows = measurements(study)
+                    item5_rows = measurements(item5)
                     for row in rows:
-                        self.assertEqual(measurements(study, {row: 0})[row], measurements(item5, {row: 0})[row])
+                        self.assertEqual(study_rows[row], item5_rows[row])
                     self.assertEqual(study["netlist"], f"body-drive-{arm}.spice")
 
     def test_drive_requests_build_shards_once_and_isolate_arm_edits(self) -> None:
@@ -422,10 +426,9 @@ class OverrideStudyGenerator(unittest.TestCase):
         self.assertEqual(bases, original_bases)
 
     def test_the_new_gate_nodes_are_probed_ungraded(self) -> None:
-        gated = self.requests["request-drive-gated-nominal-main.json"]["measurements"]
-        names = {row["name"] for row in gated}
-        self.assertTrue({"uvlo_ok_max_v", "uvlo_ok_min_v", "n1s_max_v", "n1s_min_v"} <= names)
-        self.assertNotIn("limits", measurements(self.requests["request-drive-gated-nominal-main.json"], {"n1s_max_v": 0})["n1s_max_v"])
+        gated = measurements(self.requests["request-drive-gated-nominal-main.json"])
+        self.assertTrue({"uvlo_ok_max_v", "uvlo_ok_min_v", "n1s_max_v", "n1s_min_v"} <= gated.keys())
+        self.assertNotIn("limits", gated["n1s_max_v"])
 
     def test_requests_do_not_depend_on_the_output_directory(self) -> None:
         other = self.root / "nested" / "elsewhere"
