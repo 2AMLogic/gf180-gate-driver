@@ -1146,7 +1146,8 @@ def _rewindowed(row: dict, start: str | None, stop: str | None) -> dict:
 
 
 # A trip request's falling-search delay; the group is the time it waits for.
-_TRIP_DELAY = re.compile(r"TD=(\S+)")
+# It is a token of its own: ngspice does not read the delay in ``RISE=1TD=20u``.
+_TRIP_DELAY = re.compile(r"(?<!\S)TD=(\S+)")
 
 
 def _retimed_trip(
@@ -1164,11 +1165,11 @@ def _retimed_trip(
     other field, row, limit and corner is ``baseline``'s own.
 
     ``baseline`` must carry one ``falling_trip_v`` row whose one ``TD`` is
-    ``old_peak``; a row that is missing, repeated or timed to another peak
-    fails ``case``, since an expectation built on it would say nothing about
-    the edit. The document is parsed JSON, ``json.loads``'s or
-    ``_parse_request``'s alike. A caller that also swaps the netlist does so
-    on what this returns.
+    ``old_peak``; a row that is missing, repeated, timed to another peak or
+    run together with the clause before its ``TD`` fails ``case``, since an
+    expectation built on it would say nothing about the edit. The document is
+    parsed JSON, ``json.loads``'s or ``_parse_request``'s alike. A caller that
+    also swaps the netlist does so on what this returns.
     """
     rows = baseline["measurements"]
     falling = [row for row in rows if row["name"] == "falling_trip_v"]

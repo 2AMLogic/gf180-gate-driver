@@ -970,6 +970,25 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 },
             )
 
+    def test_a_retimed_trip_needs_a_delay_standing_on_its_own(self) -> None:
+        """``_retimed_trip`` refuses a falling row whose ``TD`` has run into
+        the clause before it. ngspice does not measure ``RISE=1TD=20u``, and
+        a builder that lost the space writes it to every trip request at
+        once, so an expectation that accepted it would agree with them all.
+        """
+        signoff = _parse_request((UVLO_KLT / "request-trip.json").read_bytes())
+        falling, *rest = signoff["measurements"]
+        self.assertEqual(falling["spice"].count(" TD=20u"), 1)
+        joined = {**falling, "spice": falling["spice"].replace(" TD=20u", "TD=20u")}
+        with self.assertRaisesRegex(AssertionError, "should wait for TD=20u"):
+            _retimed_trip(
+                self,
+                {**signoff, "measurements": [joined, *rest]},
+                "20u",
+                "200u",
+                "400u",
+            )
+
     def test_each_committed_campaign_is_the_trip_request_under_its_campaign_fields(
         self,
     ) -> None:
