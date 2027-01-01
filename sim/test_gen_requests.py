@@ -29,6 +29,8 @@ byte comparison is also what pins that module, and through it
 ``harness/corners.py``, against the committed requests.
 ``GeneratorsReproduceCommittedRequests`` is the comparison itself, and states
 which committed files each generator is held to.
+``RenderedDecksNameTheHarnessSchematic`` moves the schematic's path in the
+harness and reads two generators' decks back (issue #2325).
 
 Two conventions run through the per-area checks that stand beside the byte
 comparison, in the sibling modules ``sim/test_gen_requests_uvlo.py``,
@@ -75,10 +77,14 @@ sys.path.insert(0, str(SIM))
 import gen_requests_testlib  # noqa: E402
 from gen_requests_testlib import (  # noqa: E402
     CORE_KLT,
+    MOVED_DUT,
     SCHEMATIC_BENCH_INPUTS,
+    SCHEMATIC_DUT,
     SCRIPT_INPUTS,
     SCRIPTS,
     SOURCE_DECKS,
+    EditedManifestSandbox,
+    _expect_moved_dut,
     _generated_bodies,
     _mirror_attribution,
     _mirror_generators,
@@ -91,6 +97,7 @@ from gen_requests_testlib import (  # noqa: E402
     _written_files,
     _written_requests,
 )
+from harness.schematic_deck import cards, include_target  # noqa: E402
 
 
 class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
@@ -495,6 +502,105 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                     }
                     expected.update(exceptions.get(path.name, {}).get(name, {}))
                     self.assertEqual(limits, expected, name)
+
+
+class RenderedDecksNameTheHarnessSchematic(EditedManifestSandbox):
+    """Two generators' decks include and describe the schematic the harness names.
+
+    The UVLO closure test's generator and the IN pull-down study's render
+    every deck from a template of their own: three decks and eight. Each
+    deck includes the schematic DUT fragment and names it once in its header,
+    and until issue #2325 both templates typed that path out. It agreed with
+    ``harness/schematic_deck.py``'s, so every byte was right, and nothing
+    tied them: with the harness's path moved to another file both CLIs
+    succeeded and all eleven decks still included and described the first.
+
+    Neither generator opens the fragment or the schematic deck, so the case
+    is ``_expect_moved_dut`` alone, in a sandbox holding the harness and the
+    one script: the harness's single spelling of the path is respelled for
+    the copy's name and the result is read off what the run writes. No file
+    has to exist at either path. The include card is spelled for the drive
+    bench's ``klt/`` directory, three levels below the repository root, so
+    each deck's card is also resolved from the directory the deck is written
+    into and held to the copy's path under the sandbox's root.
+
+    The byte comparison above holds the same decks, with the path where it
+    is, to their committed bytes.
+    """
+
+    #: Each generator, staged alone in its own sandboxes, and the number of
+    #: decks it renders.
+    DECKS = {
+        "gate-driver-core-uvlo-closure-test/klt/gen_requests.py": 3,
+        "input-pulldown-study/klt/gen_requests.py": 8,
+    }
+
+    def _rendered(
+        self, script: str, moved: bool = False
+    ) -> tuple[pathlib.Path, dict[str, str]]:
+        """Run ``script`` alone in a fresh sandbox, its harness naming the
+        copy when ``moved``; return the sandbox's root and the text of each
+        deck and request the run wrote, by path relative to its ``sim/``."""
+        root, sim = self._sandbox(scripts=(script,))
+        if moved:
+            _expect_moved_dut(self, root)
+        self._generate_ok(sim, script)
+        directory = pathlib.PurePosixPath(script).parent.as_posix()
+        written = (*_written_bodies(sim, script), *_written_requests(sim, directory))
+        return root, {rel: (sim / rel).read_text() for rel in written}
+
+    def test_a_moved_schematic_reaches_every_deck_s_header_and_include(self) -> None:
+        """Two runs of each generator, the second with the harness's path moved.
+
+        Both runs must write the same files. Each deck of the first names
+        the schematic on two lines, a header comment and its DUT include
+        card, and the same deck of the second is that text with the copy's
+        name in both places and nothing else changed. Its active includes
+        are then the switch deck beside it and the copy, which the card
+        reaches from the deck's own directory. The requests name the decks
+        and never the schematic, so every one keeps its bytes.
+        """
+        card = f'.include "../../../{SCHEMATIC_DUT}"'
+        for script, count in self.DECKS.items():
+            with self.subTest(generator=script):
+                _, expected = self._rendered(script)
+                root, moved = self._rendered(script, moved=True)
+                self.assertEqual(
+                    list(moved),
+                    list(expected),
+                    "the move must not change which files are written",
+                )
+                decks = [rel for rel in expected if rel.endswith(".spice")]
+                self.assertEqual(len(decks), count)
+                for rel in decks:
+                    naming = [
+                        line
+                        for line in expected[rel].splitlines()
+                        if SCHEMATIC_DUT in line
+                    ]
+                    self.assertEqual(len(naming), 2, f"{rel}: {naming}")
+                    self.assertTrue(naming[0].startswith("* "), f"{rel}: {naming[0]}")
+                    self.assertEqual(naming[1], card, rel)
+                    expected[rel] = expected[rel].replace(SCHEMATIC_DUT, MOVED_DUT)
+                for rel, text in expected.items():
+                    with self.subTest(output=rel):
+                        self.assertEqual(moved[rel], text)
+                for rel in decks:
+                    with self.subTest(deck=rel):
+                        includes = [
+                            target
+                            for target in map(include_target, cards(moved[rel]))
+                            if target is not None
+                        ]
+                        self.assertEqual(
+                            includes, ['"design.ngspice"', f'"../../../{MOVED_DUT}"']
+                        )
+                        deck = root / "sim" / rel
+                        self.assertEqual(
+                            (deck.parent / includes[1].strip('"')).resolve(),
+                            (root / MOVED_DUT).resolve(),
+                        )
+
 
 if __name__ == "__main__":
     unittest.main()

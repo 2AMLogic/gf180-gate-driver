@@ -652,6 +652,11 @@ def run_output_generator(
 # read. Both paths are relative to the repository root. The original's is
 # typed out on purpose: it is what the edits look for in the staged deck and
 # harness, not something read back from the harness under test.
+#
+# The UVLO closure test's and the IN pull-down study's generators open
+# neither file: each writes the harness's path into the decks it renders
+# (issue #2325). Their case is the second step alone, ``_expect_moved_dut``
+# in a sandbox that holds no schematic deck and no fragment.
 SCHEMATIC_DUT = "design/netlist/gate_driver_core.spice"
 MOVED_DUT = "design/netlist/gate_driver_core_moved.spice"
 MOVED_DUT_MARKER = "* the schematic DUT under another name (issue #2303)\n"

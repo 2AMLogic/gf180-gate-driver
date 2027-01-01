@@ -53,7 +53,11 @@ trip legs and the control are separate requests over shared rows. Every
 request runs the fifteen process x temperature points (`harness/corners.py`)
 and `VDD_LOGIC` at its own +/-10 % points with `IN` tied to it; the 3.3 V
 window floor, the lockout level, OUT's low proxy and the trip ramp's step
-are the shared definitions, not re-typed.
+are the shared definitions, not re-typed. So is the schematic's path
+(`harness/schematic_deck.py`, issue #2325), in each deck's header and on its
+include card: that card is spelled for the drive bench's `klt/` directory,
+three levels below the repository root, and the decks here are written at
+the same depth.
 sim/test_gen_requests_closure.py holds the committed bytes to this file.
 """
 from __future__ import annotations
@@ -67,6 +71,7 @@ sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness.corners import DEFAULT_RAILS, DEFAULT_TEMPERATURES_C, supply_points  # noqa: E402
 from harness.klt_request import envelope, measurement, process_entries  # noqa: E402
 from harness.klt_request import write_request  # noqa: E402
+from harness.schematic_deck import DUT_INCLUDE, DUT_REPO_PATH  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 from harness.uvlo_limits import FALLING_RANGE  # noqa: E402
 from harness.uvlo_transient import TRIP_STEP_S, find_at, spice_time, time_window  # noqa: E402
@@ -179,7 +184,7 @@ def staircase_deck(points: list[tuple[float, float]]) -> str:
 * record 0036, issue #1387). Rendered by gen_requests.py; do not edit.
 *
 * Same DUT as ../../gate-driver-core-uvlo-guaranteed-off/klt/body-guaranteed-off.spice:
-* the live fragment design/netlist/gate_driver_core.spice, .include'd so its
+* the live fragment {DUT_REPO_PATH}, .include'd so its
 * sha256 lands in the report's environment.netlist_closure. x1 level_shifter,
 * x2 output_stage and x3 uvlo sit flat at deck level, so the clamp is read at
 * v(x3.lockout) and at the drain current of its pull-down, @m.x3.xmpd[id].
@@ -214,7 +219,7 @@ def _circuit(params: str, pwl: str) -> str:
 .options reltol=1e-4
 
 .include "design.ngspice"
-.include "../../../design/netlist/gate_driver_core.spice"
+.include "{DUT_INCLUDE}"
 
 * The request's rows read XMPD's drain current; ngspice keeps a device
 * current through a transient only when the deck saves it.
@@ -247,7 +252,7 @@ def trip_deck() -> str:
 *
 * Same DUT and 1 nF reference load as
 * ../../gate-driver-core-uvlo-guaranteed-off/klt/body-guaranteed-off.spice: the
-* live fragment design/netlist/gate_driver_core.spice, pulled in by .include so
+* live fragment {DUT_REPO_PATH}, pulled in by .include so
 * its sha256 lands in the report's environment.netlist_closure. x1
 * level_shifter, x2 output_stage and x3 uvlo sit flat at deck level, so the
 * clamp state is read at v(x3.lockout) and at the drain current of its
