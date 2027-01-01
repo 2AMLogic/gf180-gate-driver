@@ -414,14 +414,12 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, list[str]]:
         "bracket? |"
     )
     add("|---|---|---|---|---|---|---|---|")
-    bracket_ok = True
     for temp in TEMPS:
         res = results[("tt", temp)]["ron_w_ohmmm"]["n06"]
         lo_ref = DR0008_N06_TYPICAL[5.4][temp]
         hi_ref = DR0008_N06_TYPICAL[4.5][temp]
         here = res[5.0]
         inside = here is not None and lo_ref < here < hi_ref
-        bracket_ok = bracket_ok and inside
         if not inside:
             anomalies.append(
                 f"n06 Vgs=5.0V Ron.W at tt/{temp:g}C is outside DR0008's "
@@ -535,10 +533,8 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, list[str]]:
 
     overall = "PASS" if not anomalies else "FAIL"
     add(
-        f"- **Overall: {overall}** — the two monotonicity checks and the "
-        "decision-record-0008 bracket check all hold"
-        + ("" if not anomalies else f"; anomalies: {'; '.join(anomalies)}")
-        + ". No PDK-published min/typ/max window exists for on-resistance or "
+        f"- **Overall: {overall}** — anomalies: {'; '.join(anomalies) or 'none'}"
+        ". No PDK-published min/typ/max window exists for on-resistance or "
         "junction forward drop, so nothing here is scored against an external "
         "spec table (same position `sim/device-mv-fet`'s own Ron table "
         "takes); the numbers are reported as measured device data and are "

@@ -425,7 +425,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     add("")
 
     overall = "PASS" if all(v == "PASS" for d in verdicts.values() for v in d.values()) else "FAIL"
-    add(f"- **Overall: {overall}** (Vt/Idsat/Ioff each pass at the `typical` process corner, "
+    add(f"- **Overall: {overall}** (Vt/Idsat/Ioff are graded at the `typical` process corner, "
         "27C -- the one point that is a like-for-like comparison with the PDK's published "
         "table, per the note above; the full 15-point process x temperature grid is measured "
         "and recorded for every quantity but is not scored against those tables, since the "
