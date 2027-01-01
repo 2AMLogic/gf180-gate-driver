@@ -42,7 +42,6 @@ from gen_requests_testlib import (  # noqa: E402
     EditedManifestSandbox,
     OxideTransientEdit,
     _run_generator,
-    _written_requests,
 )
 
 
@@ -50,7 +49,10 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
     """Each drive and oxide-safety CLI requires one tran command with arguments."""
 
     def test_generation_refuses_a_missing_bare_or_double_tran_command(self) -> None:
-        """Each CLI refuses the three malformed commands, writing nothing.
+        """Each CLI refuses the three malformed commands, writing nothing:
+        no request anywhere in its sandbox, and no circuit body beside the
+        PEX generator, which has rendered its own by the time it checks the
+        command (``_assert_refusal_writes_no_requests``).
 
         The attribution CLI builds its controls on the schematic manifest
         too, so the bare ``tran`` command refused there is offered to it as
@@ -78,15 +80,8 @@ class GeneratorsRejectMalformedTransientCommands(EditedManifestSandbox):
                     root, sim = self._sandbox((slug, edit), scripts=scripts)
                     for script in scripts:
                         with self.subTest(script=script):
-                            proc = _run_generator(sim, script)
-                            self.assertNotEqual(
-                                proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}"
-                            )
-                            self.assertIn("tran", proc.stderr)
-                            self.assertEqual(
-                                _written_requests(sim),
-                                [],
-                                "a refused generator must write nothing",
+                            self._assert_refusal_writes_no_requests(
+                                sim, script, f"a {case} tran command", "tran"
                             )
                     if case == "bare" and slug == drive.SCHEMATIC:
                         with self.subTest(generator="gen_attribution_requests.py"):

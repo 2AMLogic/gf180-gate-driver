@@ -1499,7 +1499,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         self.assertIsNone(next(modeled, None))
 
 
-class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
+class PexBodyFollowsTheSchematicDeck(EditedManifestSandbox):
     """The `klt pex` circuit body is the schematic deck's, rendered.
 
     ``pex/gen_pex_requests.py`` renders ``pex/body.spice`` from
@@ -1520,7 +1520,8 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
     attribution CLI. Every case here stages the PEX generator alone: each
     refusal case takes a fresh ``_stage_generator`` tree, so a sibling script
     missing from the registry cannot fail it before the include validator
-    runs.
+    runs. The class takes the fixture for its refusal check alone
+    (``_assert_refusal_writes_no_requests``); no case here edits a manifest.
     """
 
     #: The PEX generator and its directory, relative to ``sim/``.
@@ -1609,7 +1610,8 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
 
     def test_generation_refuses_more_than_the_one_dut_include(self) -> None:
         """A source that would leave the body a second ``.include`` stops
-        generation before a write, naming the cards it would carry.
+        generation before a write, naming the cards it would carry and
+        leaving neither a request nor the body.
 
         Either source can bring one: a card added to the schematic body is
         carried through, and an ``.include`` among the switch deck's active
@@ -1623,28 +1625,9 @@ class PexBodyFollowsTheSchematicDeck(unittest.TestCase):
                     sim = _stage_generator(self, self.GENERATOR)
                     source = sim / rel
                     source.write_text(source.read_text() + scratch + "\n")
-                    self._refused(sim, scratch)
-
-    def _refused(self, sim: pathlib.Path, named: str) -> None:
-        """The PEX generator fails, its stderr naming ``named``, and writes
-        neither a request nor the body."""
-        proc = _run_generator(sim, self.GENERATOR)
-        self.assertNotEqual(
-            proc.returncode,
-            0,
-            f"{self.GENERATOR} accepted a body it must refuse:\n"
-            f"{proc.stdout}{proc.stderr}",
-        )
-        self.assertIn(named, proc.stderr)
-        self.assertEqual(
-            _written_requests(sim, self.PEX),
-            [],
-            "a refused generator must write nothing",
-        )
-        self.assertFalse(
-            (sim / self.BODY).exists(),
-            "a refused generator must write no body",
-        )
+                    self._assert_refusal_writes_no_requests(
+                        sim, self.GENERATOR, "a second include card", scratch
+                    )
 
 
 class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
@@ -1798,49 +1781,29 @@ class Item7GeneratorsShareTheSourceIncludeLookup(EditedManifestSandbox):
         Both generators must refuse, each naming the card it could not find
         exactly once. The PEX generator runs first, from a tree that stages
         it alone from the registry and holds no attribution input, and
-        writes neither a request nor its body. The attribution inputs are
+        writes neither a request nor its body
+        (``_assert_refusal_writes_no_requests``). The attribution inputs are
         then added beside that same edited deck, and the attribution CLI,
-        run against it, writes nothing at all: reading the deck after it had
-        written its derived poly DUT would leave that behind on a refusal,
-        and on a commented-out card it would write all nine files with the
-        replacement made inside the comment, leaving the controls without
-        that active card.
+        run against it, writes nothing at all (``_attribution_refuses``):
+        reading the deck after it had written its derived poly DUT would
+        leave that behind on a refusal, and on a commented-out card it would
+        write all nine files with the replacement made inside the comment,
+        leaving the controls without that active card. Each CLI has a
+        ``subTest`` of its own, so one failing does not keep the other from
+        running.
         """
+        fault = "a source include lost or doubled"
         for include in self.SOURCE_INCLUDES:
             for replacement in ("", f"* {include}\n", f"{include}\n{include}\n"):
                 with self.subTest(include=include, replacement=replacement):
                     root, sim = self._sandbox()
                     _replace_once(self, sim / self.DECK, include + "\n", replacement)
-                    pex = _run_generator(sim, self.PEX_GENERATOR)
-                    _mirror_attribution(root)
-                    out = root / "attribution-out"
-                    attribution = _run_attribution(root, out)
-                    for generator, proc in (
-                        (self.PEX_GENERATOR, pex),
-                        (self.ATTRIBUTION, attribution),
-                    ):
-                        self.assertNotEqual(
-                            proc.returncode,
-                            0,
-                            f"{generator} accepted a deck it must refuse:\n"
-                            f"{proc.stdout}{proc.stderr}",
+                    with self.subTest(generator=self.PEX_GENERATOR):
+                        self._assert_refusal_writes_no_requests(
+                            sim, self.PEX_GENERATOR, fault, include
                         )
-                        self.assertIn(include, proc.stderr)
-                    self.assertEqual(
-                        _written_requests(sim, self.PEX),
-                        [],
-                        "a refused PEX generator must write nothing",
-                    )
-                    self.assertFalse(
-                        (sim / self.PEX_BODY).exists(),
-                        "a refused PEX generator must write no body",
-                    )
-                    self.assertEqual(
-                        _written_files(out),
-                        [],
-                        "a refused attribution generator must write nothing, "
-                        "its derived DUT included",
-                    )
+                    with self.subTest(generator=self.ATTRIBUTION):
+                        self._attribution_refuses(root, include, fault)
 
 
 class AttributionReadsTheSchematicItsDeckIncludes(EditedManifestSandbox):
@@ -3045,17 +3008,21 @@ class DriveRequestsFollowTheManifestUvloProbes(
         self,
     ) -> None:
         """No, two, or not a FIND ``meas tran`` command behind an alias stops
-        generation before writing requests.
+        generation before a write.
 
         The PEX and attribution generators validate the lockout probe even
-        though they filter it out of their requests. The lockout card is
-        found, removed and replaced by its tokens the way ``meas_card``
-        reads them: the first three whitespace-separated tokens without
-        regard to case, label included. Matching the committed spelling
-        instead would let a respelled manifest -- ``MeAs tRaN`` -- keep its
-        card through the missing edit, which the generator then accepted,
-        and hide it from the duplicated, crossing and mixed-kind edits,
-        which failed at their own card count.
+        though they filter it out of their requests, and the PEX generator
+        has rendered its circuit body by then: each registry CLI's refusal
+        is ``_assert_refusal_writes_no_requests``', which holds the sandbox
+        to no request and the PEX generator's directory to no body.
+
+        The lockout card is found, removed and replaced by its tokens the
+        way ``meas_card`` reads them: the first three whitespace-separated
+        tokens without regard to case, label included. Matching the
+        committed spelling instead would let a respelled manifest --
+        ``MeAs tRaN`` -- keep its card through the missing edit, which the
+        generator then accepted, and hide it from the duplicated, crossing
+        and mixed-kind edits, which failed at their own card count.
 
         The attribution CLI runs on the mixed-kind edit too, from the tree
         the schematic CLIs have just refused in (``_attribution_refuses``).
@@ -3118,18 +3085,12 @@ class DriveRequestsFollowTheManifestUvloProbes(
                         (slug, edit), scripts=self.GENERATORS[slug]
                     )
                     for script in self.GENERATORS[slug]:
-                        proc = _run_generator(sim, script)
-                        self.assertNotEqual(
-                            proc.returncode,
-                            0,
-                            f"a {case} lockout probe command must fail {script}, "
-                            f"but it exited 0:\n{proc.stdout}{proc.stderr}",
+                        self._assert_refusal_writes_no_requests(
+                            sim,
+                            script,
+                            f"a {case} lockout probe command",
+                            "uvlo_lockout_at_in_high",
                         )
-                        self.assertIn("uvlo_lockout_at_in_high", proc.stderr)
-                    written = _written_requests(sim, f"{slug}/klt")
-                    self.assertEqual(
-                        written, [], "a refused generator must write nothing"
-                    )
                     if case == "mixed_kind" and slug == self.SCHEMATIC:
                         with self.subTest(generator="gen_attribution_requests.py"):
                             self._attribution_refuses(
