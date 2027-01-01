@@ -17,8 +17,9 @@ Top to bottom:
   comparison (``_parse_request``) and the sandbox staging and launching
   helpers (``_mirror_*``, ``_run_*``, ``run_output_generator``,
   ``_stage_generator``, ``_install_above_entry_point``,
-  ``_compare_regenerated``, ``_regenerate_under_edit``) and the two steps of
-  the moved-schematic case (``_stage_moved_dut``, ``_expect_moved_dut``);
+  ``_compare_regenerated``, ``_regenerate_under_edit``), the guarded edit
+  of a sandbox file (``_replace_once``) and the two steps of the
+  moved-schematic case (``_stage_moved_dut``, ``_expect_moved_dut``);
 - ``EditedManifestSandbox``, the shared setup of the classes that edit a
   manifest and regenerate;
 - ``_load_by_path`` for a fresh generator module and ``_load_harness`` for
@@ -642,6 +643,20 @@ def run_output_generator(
     )
 
 
+def _replace_once(
+    case: unittest.TestCase, path: pathlib.Path, old: str, new: str
+) -> None:
+    """Rewrite ``path`` with its single ``old`` replaced by ``new``.
+
+    The guarded edit of a sandbox file, whichever test makes it (issue
+    #2324): ``path`` must hold ``old`` exactly once, and any other count
+    fails ``case`` before the file is written.
+    """
+    text = path.read_text()
+    case.assertEqual(text.count(old), 1, f"{path.name} should carry {old!r} once")
+    path.write_text(text.replace(old, new))
+
+
 # The moved-schematic case (issue #2303), staged alike for the attribution
 # CLI and the UVLO override study: the schematic DUT fragment stays where it
 # is, and a marked copy under another name is what the schematic deck
@@ -652,18 +667,14 @@ def run_output_generator(
 # read. Both paths are relative to the repository root. The original's is
 # typed out on purpose: it is what the edits look for in the staged deck and
 # harness, not something read back from the harness under test.
+#
+# The UVLO closure test's and the IN pull-down study's generators open
+# neither file: each writes the harness's path into the decks it renders
+# (issue #2325). Their case is the second step alone, ``_expect_moved_dut``
+# in a sandbox that holds no schematic deck and no fragment.
 SCHEMATIC_DUT = "design/netlist/gate_driver_core.spice"
 MOVED_DUT = "design/netlist/gate_driver_core_moved.spice"
 MOVED_DUT_MARKER = "* the schematic DUT under another name (issue #2303)\n"
-
-
-def _replace_once(
-    case: unittest.TestCase, path: pathlib.Path, old: str, new: str
-) -> None:
-    """Rewrite ``path`` with its single ``old`` replaced by ``new``."""
-    text = path.read_text()
-    case.assertEqual(text.count(old), 1, f"{path.name} should carry {old!r} once")
-    path.write_text(text.replace(old, new))
 
 
 def _stage_moved_dut(case: unittest.TestCase, root: pathlib.Path) -> None:
@@ -1063,7 +1074,8 @@ def _load_harness(name: str):
     return importlib.import_module(f"harness.{name}")
 
 
-_WINDOW = re.compile(r"FROM=\S+ TO=\S+")
+# A ``.meas`` observation window; the groups are its two endpoints.
+_WINDOW = re.compile(r"FROM=(\S+) TO=(\S+)")
 
 # The startup stimuli that grade the below-window output state: the two
 # stuck rails below the window, the 2.0 V dead-init case and its MKICK-deleted
@@ -1099,18 +1111,18 @@ def _without_window(row: dict) -> dict:
 def _window_ends(request: dict) -> list[str]:
     """The ``TO=`` end of every windowed row of a request, in row order."""
     return [
-        window.split("TO=")[1]
+        end
         for row in request["measurements"]
-        for window in _WINDOW.findall(row["spice"])
+        for _, end in _WINDOW.findall(row["spice"])
     ]
 
 
 def _window_starts(request: dict) -> list[str]:
     """The ``FROM=`` start of every windowed row of a request, in row order."""
     return [
-        window.split("FROM=")[1].partition(" TO=")[0]
+        start
         for row in request["measurements"]
-        for window in _WINDOW.findall(row["spice"])
+        for start, _ in _WINDOW.findall(row["spice"])
     ]
 
 
@@ -1120,10 +1132,10 @@ def _rewindowed(row: dict, start: str | None, stop: str | None) -> dict:
     its own endpoint where it is ``None``."""
 
     def moved(match: re.Match) -> str:
-        origin, end = match.group(0).split(" TO=")
+        origin, end = match.groups()
         if start is not None:
-            origin = f"FROM={start}"
-        return f"{origin} TO={stop or end}"
+            origin = start
+        return f"FROM={origin} TO={stop or end}"
 
     return {**row, "spice": _WINDOW.sub(moved, row["spice"])}
 

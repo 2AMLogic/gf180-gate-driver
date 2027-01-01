@@ -3,16 +3,16 @@ verdict=ERROR
 
 - **Record ID**: 20260102-030405-abcdef0
 - **Claim**: spec/gate-driver.md#5-protection-and-fault-handling (§5 Exception 3 — the `IN_DRV` inter-cell thick-oxide gate-ceiling exception, decision records 0006 / 0007 / 0014) — **local-mismatch (Monte Carlo) robustness of the ratified ≤ 10 mV bound**, combined with (not replacing) the process-corner matrix in `sim/gate-driver-core-drive/records/20260818-060517-673fcf0.md`
-- **Netlist provenance**: design — DUT `design/fake.spice` (sha256 `dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd`), driven by `sim/gate-driver-core-drive/testbench/fake_tb.spice` (sha256 `nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn`) — byte-for-byte the testbench and netlist that produced `20260818-060517-673fcf0`, loaded through its own `tb.json` rather than copied, so the stimulus, the 1 nF reference load, the measurement expressions and the `reltol` convention are the same ones Exception 3's figure came from.
+- **Netlist provenance**: design -- DUT `design/fake.spice` (sha256 `dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd`), driven by `sim/gate-driver-core-drive/testbench/fake_tb.spice` (sha256 `nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn`) -- byte-for-byte the testbench and netlist that produced `20260818-060517-673fcf0`, loaded through its own `tb.json` rather than copied, so the stimulus, the 1 nF reference load, the measurement expressions and the `reltol` convention are the same ones Exception 3's figure came from.
 - **Corner matrix run**:
   - Process: tt, ff, ss, fs, sf
   - Temperature: -40 °C, 27 °C, 125 °C
   - Supply (vlogic, nominal 3.30 V): 3.30 V
   - Supply (vdrv, nominal 5.00 V): 6.00 V (stretch point)
-  - 4 PVT point(s) (process × temperature at the 6 V stretch supply), each carrying 5 Monte Carlo mismatch draws plus 2 zero-sigma controls and 1 plain-deck baseline — 32 ngspice runs, 2.0 min wall.
+  - 4 PVT point(s) (process × temperature at the 6 V stretch supply), each carrying 5 Monte Carlo mismatch draws plus 2 zero-sigma controls and 1 plain-deck baseline -- 32 ngspice runs, 2.0 min wall.
   - **Subset of the mandated PVT matrix.** Gaps: vlogic: missing 2.97 V, 3.63 V; vdrv: missing 4.50 V, 5.00 V, 5.50 V.
   - Justification: the process and temperature axes are run in full (5 × 3, the same axes as the reference corner matrix). Only the supply axis is restricted, to the single 6 V stretch point, because **Exception 3 does not exist at any other supply**: `spec/gate-driver.md` §5 records `IN_DRV` clearing the 6.0 V ceiling by ≥ 397 mV at every nominal-tolerance point, and this record measures the node's local-mismatch spread at σ = n/a — two to three orders of magnitude smaller than that headroom, so mismatch cannot bring a nominal-tolerance point near the ceiling. Spending the other 128 ngspice runs on supply points with four orders of magnitude of margin would not change any claim made here. The 6 V stretch point at `ss`/125 °C is the binding corner the issue (#204) names.
-- **Statistical convention**: Monte Carlo **local device mismatch** (intra-die), N = 5 independent draws per PVT point, 4 PVT point(s), 20 mismatch samples total. **20 of 20 draws did not converge and are excluded from every statistic below** — enumerated in "Non-converged draws", leaving 0 in the distribution. Distribution source: the gf180mcu PDK's own `.lib fets_mm` per-instance mismatch model (`delvto = mis_vth·sw_stat_mismatch`, `mulu0 = 1 − mis_k·sw_stat_mismatch`, with `mis_vth`/`mis_k` drawn from `agauss(0, σ, 1)` and σ scaled Pelgrom-style by 1/√(W_eff·L_eff)) — i.e. **1 σ per-device draws, not a 3 σ corner pull**; the reported σ below is the sample standard deviation of the measured node voltage over the draws, and the reported worst case is the observed maximum, not a fitted quantile. `sw_stat_global = 0` throughout, so the deterministic `.LIB` process corner remains the sole global-skew axis and is not double-counted. Seeds are deterministic: `seed = 20260204 + point_index × 10000 + sample`, point_index in the grid order tabulated below (`sim/harness/montecarlo.py`). Every PVT point additionally carries a **deterministic negative control** in three legs: a plain `mc=None` deck (byte-identical to what `sim/run_corners.py` generates), plus two `sw_stat_mismatch = 0` decks at two different seeds — all three must agree bit-for-bit, and are additionally compared against the committed corner-matrix record `sim/gate-driver-core-drive/records/20260818-060517-673fcf0.md`.
+- **Statistical convention**: Monte Carlo **local device mismatch** (intra-die), N = 5 independent draws per PVT point, 4 PVT point(s), 20 mismatch samples total. **20 of 20 draws did not converge and are excluded from every statistic below** -- enumerated in "Non-converged draws", leaving 0 in the distribution. Distribution source: the gf180mcu PDK's own `.lib fets_mm` per-instance mismatch model (`delvto = mis_vth·sw_stat_mismatch`, `mulu0 = 1 − mis_k·sw_stat_mismatch`, with `mis_vth`/`mis_k` drawn from `agauss(0, σ, 1)` and σ scaled Pelgrom-style by 1/√(W_eff·L_eff)) -- i.e. **1 σ per-device draws, not a 3 σ corner pull**; the reported σ below is the sample standard deviation of the measured node voltage over the draws, and the reported worst case is the observed maximum, not a fitted quantile. `sw_stat_global = 0` throughout, so the deterministic `.LIB` process corner remains the sole global-skew axis and is not double-counted. Seeds are deterministic: `seed = 20260204 + point_index × 10000 + sample`, point_index in the grid order tabulated below (`sim/harness/montecarlo.py`). Every PVT point additionally carries a **deterministic negative control** in three legs: a plain `mc=None` deck (byte-identical to what `sim/run_corners.py` generates), plus two `sw_stat_mismatch = 0` decks at two different seeds -- all three must agree bit-for-bit, and are additionally compared against the committed corner-matrix record `sim/gate-driver-core-drive/records/20260818-060517-673fcf0.md`.
 - **Result**:
 
   ### Deterministic negative control
@@ -80,7 +80,7 @@ verdict=ERROR
   | node | control worst (V) | MC worst (V) | Δ (mV) | worst margin (mV) | vs ≤ 175 mV bound |
   |---|---|---|---|---|---|
 
-  - **Overall: ERROR** — no Monte Carlo sample completed.
+  - **Overall: ERROR** -- no Monte Carlo sample completed.
 
   ### Finding: the measured local-mismatch spread on `IN_DRV`
 
@@ -113,9 +113,9 @@ verdict=ERROR
   - Testbench (reused verbatim): `sim/gate-driver-core-drive/testbench/fake_tb.spice`, `sim/gate-driver-core-drive/testbench/tb.json`
   - Monte Carlo deck machinery: `sim/harness/montecarlo.py`
   - Netlist snapshot: `sim/gate-driver-indrv-mismatch/netlist-snapshots/20260102-030405-abcdef0.spice`
-  - Raw logs: `sim/gate-driver-indrv-mismatch/corners/20260102-030405-abcdef0/` — one `.log` per zero-sigma control and per worst-case draw, plus a `samples-<corner-id>.csv` sidecar carrying every draw's seed and measurements
+  - Raw logs: `sim/gate-driver-indrv-mismatch/corners/20260102-030405-abcdef0/` -- one `.log` per zero-sigma control and per worst-case draw, plus a `samples-<corner-id>.csv` sidecar carrying every draw's seed and measurements
   - Reference corner matrix: `sim/gate-driver-core-drive/records/20260818-060517-673fcf0.md`
   - PDK: gf180mcuD (/nonexistent/gf180mcuD), ngspice ngspice-47 : fake
-  - Deck tolerance: `reltol=1e-4` (harness default) — the same convention as `20260818-060517-673fcf0`
+  - Deck tolerance: `reltol=1e-4` (harness default) -- the same convention as `20260818-060517-673fcf0`
 - **Timestamp / author**: 2026-01-02T03:04:05Z, agent-builder (issue #204)
 - **Supersedes**: (none — first Monte Carlo / local-mismatch record in this repo)

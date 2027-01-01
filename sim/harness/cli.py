@@ -124,12 +124,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="prior record-id this record corrects or replaces",
     )
     parser.add_argument(
-        "--statistical-convention",
-        default="",
-        metavar="TEXT",
-        help="N samples / sigma level, for distribution (Monte Carlo) claims",
-    )
-    parser.add_argument(
         "--subset-reason",
         default="",
         metavar="TEXT",
@@ -327,7 +321,6 @@ def run(args: argparse.Namespace) -> int:
         wall_seconds=wall,
         claim=args.claim,
         supersedes=args.supersedes,
-        statistical_convention=args.statistical_convention,
         subset_reason=subset_reason,
         git=git,
         matrix=conformance,

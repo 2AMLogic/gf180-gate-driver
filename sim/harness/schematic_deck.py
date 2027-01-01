@@ -54,6 +54,13 @@ DUT include here and then needs that same file, so both take it from
 A path kept in either generator would go on naming the old file, still on
 disk, after the deck and the expected card had moved to another.
 
+The UVLO closure test and the IN pull-down study read neither the deck nor
+the fragment: each renders its decks from a template of its own, into a
+``klt/`` directory at the schematic deck's depth. Their include card is
+``DUT_INCLUDE`` and the path their headers name is ``DUT_REPO_PATH``
+(issue #2325); typed into the two templates, it left all eleven decks
+including and describing the old file once this one string had moved.
+
 Constants, parsers and card renderers only, importing nothing beyond the
 standard library: the generators run on the PDK-free CI runner, so this
 module must not pull in ``pdk.py``, ``klt``, ngspice or a located PDK.

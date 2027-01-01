@@ -924,14 +924,14 @@ def sigma_range_summary(sigmas: list[float]) -> str:
 
 
 def netlist_provenance_line(
-    tb: Testbench, *, source_experiment: str, reference_record: str, dash: str, detail: str
+    tb: Testbench, *, source_experiment: str, reference_record: str, detail: str
 ) -> str:
     """Identify the DUT and reused testbench, followed by the runner's provenance detail."""
     return (
-        f"- **Netlist provenance**: {tb.dut_provenance_class} {dash} DUT "
+        f"- **Netlist provenance**: {tb.dut_provenance_class} -- DUT "
         f"`{tb.dut_path}` (sha256 `{tb.dut_sha256}`), driven by "
         f"`sim/{source_experiment}/testbench/{tb.netlist.name}` (sha256 "
-        f"`{tb.netlist_sha256}`) {dash} byte-for-byte the testbench and netlist "
+        f"`{tb.netlist_sha256}`) -- byte-for-byte the testbench and netlist "
         f"that produced `{reference_record}`, loaded through its own "
         f"`tb.json` rather than copied{detail}"
     )
@@ -945,16 +945,16 @@ def pvt_axes_lines(process_corners, temperatures_c) -> list[str]:
     ]
 
 
-def run_budget_line(n_points: int, n_samples: int, wall: float, *, scope: str, dash: str) -> str:
+def run_budget_line(n_points: int, n_samples: int, wall: float, *, scope: str) -> str:
     """Count the requested draws, two controls and one baseline for each PVT point."""
     return (
         f"  - {n_points} PVT point(s) ({scope}), each carrying {n_samples} Monte Carlo "
-        f"mismatch draws plus 2 zero-sigma controls and 1 plain-deck baseline {dash} "
+        "mismatch draws plus 2 zero-sigma controls and 1 plain-deck baseline -- "
         f"{n_points * (n_samples + 3)} ngspice runs, {wall / 60:.1f} min wall."
     )
 
 
-def dropped_note(drawn: int, converged: int, dash: str) -> str:
+def dropped_note(drawn: int, converged: int) -> str:
     """The sentence a record's statistical-convention paragraph uses to say
     how many draws were excluded (or that none were)."""
     dropped = drawn - converged
@@ -963,7 +963,7 @@ def dropped_note(drawn: int, converged: int, dash: str) -> str:
     return (
         f" **{dropped} of {drawn} draws did not converge and "
         f"{'is' if dropped == 1 else 'are'} excluded from "
-        f"every statistic below** {dash} enumerated in \"Non-converged draws\", "
+        "every statistic below** -- enumerated in \"Non-converged draws\", "
         f"leaving {converged} in the distribution."
     )
 
@@ -975,7 +975,6 @@ def statistical_convention_line(
     base_seed: int,
     source_experiment: str,
     reference_record: str,
-    dash: str,
     detail: str,
     reference_suffix: str = ".",
 ) -> tuple[str, int, int]:
@@ -986,12 +985,12 @@ def statistical_convention_line(
         f"- **Statistical convention**: Monte Carlo **local device mismatch** "
         f"(intra-die), N = {n_samples} independent draws per PVT point, "
         f"{len(outcomes)} PVT point(s), {drawn} mismatch samples "
-        f"total.{dropped_note(drawn, converged, dash)} Distribution source: the gf180mcu PDK's own "
+        f"total.{dropped_note(drawn, converged)} Distribution source: the gf180mcu PDK's own "
         f"`.lib fets_mm` per-instance mismatch model "
         f"(`delvto = mis_vth·sw_stat_mismatch`, "
         f"`mulu0 = 1 − mis_k·sw_stat_mismatch`, with `mis_vth`/`mis_k` drawn "
         f"from `agauss(0, σ, 1)` and σ scaled Pelgrom-style by "
-        f"1/√(W_eff·L_eff)) {dash} i.e. **1 σ per-device draws, not a "
+        f"1/√(W_eff·L_eff)) -- i.e. **1 σ per-device draws, not a "
         f"3 σ corner pull**; {detail} "
         f"`sw_stat_global = 0` throughout, so the deterministic `.LIB` "
         f"process corner remains the sole global-skew axis and is not "
@@ -1002,7 +1001,7 @@ def statistical_convention_line(
         f"a **deterministic negative control** in three legs: a plain "
         f"`mc=None` deck (byte-identical to what `sim/run_corners.py` "
         f"generates), plus two `sw_stat_mismatch = 0` decks at two different "
-        f"seeds {dash} all three must agree bit-for-bit, and are additionally "
+        f"seeds -- all three must agree bit-for-bit, and are additionally "
         f"compared against the committed corner-matrix record "
         f"`sim/{source_experiment}/records/{reference_record}.md`{reference_suffix}"
     )
@@ -1120,7 +1119,7 @@ def distribution_table_rows(
 
 
 def reference_coverage(
-    reference_record: str, compared: int, total: int, dash: str
+    reference_record: str, compared: int, total: int
 ) -> tuple[str, str | None]:
     """`(note, anomaly)` for a reference cross-check's coverage of the grid.
 
@@ -1146,7 +1145,7 @@ def reference_coverage(
             f" The cross-check against the committed corner-matrix record "
             f"`{reference_record}` was **not performed**: no reference log was "
             f"found for any of the {total} PVT {all_points}, so no residual "
-            f"was measured {dash} the `n/a` entries above are skipped "
+            f"was measured -- the `n/a` entries above are skipped "
             f"comparisons, not zero residuals."
         )
     else:
@@ -1159,7 +1158,7 @@ def reference_coverage(
 
 
 def non_converged_section(
-    outcomes, drawn: int, dash: str, explanation: str, closing: str
+    outcomes, drawn: int, explanation: str, closing: str
 ) -> list[str]:
     """The `Non-converged draws` section, disclosing every excluded draw.
 
@@ -1177,7 +1176,7 @@ def non_converged_section(
     ]
     if not bad:
         lines.append(
-            f"  None {dash} all {drawn} mismatch draws completed and every one is in "
+            f"  None -- all {drawn} mismatch draws completed and every one is in "
             f"the statistics above."
         )
     else:
@@ -1225,8 +1224,8 @@ def verdict_control_tail(
     )
 
 
-def error_verdict_line(dash: str) -> str:
-    return f"  - **Overall: ERROR** {dash} no Monte Carlo sample completed."
+def error_verdict_line() -> str:
+    return "  - **Overall: ERROR** -- no Monte Carlo sample completed."
 
 
 def links_lines(
@@ -1239,9 +1238,8 @@ def links_lines(
     tb,
     pdk,
     ngspice: str,
-    dash: str,
 ) -> list[str]:
-    """The `Links` block, identical across mismatch records but for the dash."""
+    """The `Links` block, identical across mismatch records."""
     reltol, reltol_source = harness_runner.effective_reltol(tb)
     return [
         "- **Links**:",
@@ -1251,18 +1249,18 @@ def links_lines(
         f"`sim/{source_experiment}/testbench/tb.json`",
         "  - Monte Carlo deck machinery: `sim/harness/montecarlo.py`",
         f"  - Netlist snapshot: `sim/{script_dir}/{report.SNAPSHOT_DIR}/{record}{report.SNAPSHOT_SUFFIX}`",
-        f"  - Raw logs: `sim/{script_dir}/{report.CORNERS_DIR}/{record}/` {dash} one `.log` per "
+        f"  - Raw logs: `sim/{script_dir}/{report.CORNERS_DIR}/{record}/` -- one `.log` per "
         "zero-sigma control and per worst-case draw, plus a "
         "`samples-<corner-id>.csv` sidecar carrying every draw's seed and "
         "measurements",
         f"  - Reference corner matrix: `sim/{source_experiment}/records/{reference_record}.md`",
         f"  - PDK: {pdk.variant} ({pdk.path}), ngspice {ngspice}",
-        f"  - Deck tolerance: `reltol={reltol}` ({reltol_source}) {dash} the same "
+        f"  - Deck tolerance: `reltol={reltol}` ({reltol_source}) -- the same "
         f"convention as `{reference_record}`",
     ]
 
 
-def trailer_lines(stamp, issue: int, supersedes: str, smoke: bool, dash: str) -> list[str]:
+def trailer_lines(stamp, issue: int, supersedes: str, smoke: bool) -> list[str]:
     """Timestamp/author, supersedes, and the `--smoke` disclaimer."""
     lines = [
         f"- **Timestamp / author**: {stamp:%Y-%m-%dT%H:%M:%SZ}, agent-builder (issue #{issue})",
@@ -1271,7 +1269,7 @@ def trailer_lines(stamp, issue: int, supersedes: str, smoke: bool, dash: str) ->
     ]
     if smoke:
         lines += [
-            f"> **NOTE**: produced by a `--smoke` run {dash} a deliberately thin "
+            "> **NOTE**: produced by a `--smoke` run -- a deliberately thin "
             "sample set for pipeline debugging, not evidence.",
             "",
         ]

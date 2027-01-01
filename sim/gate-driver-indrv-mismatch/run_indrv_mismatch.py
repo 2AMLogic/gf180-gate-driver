@@ -151,7 +151,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         f"`sim/{SOURCE_EXPERIMENT}/records/{REFERENCE_RECORD}.md`"
     )
     add(campaign.netlist_provenance_line(
-        tb, source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="—",
+        tb, source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD,
         detail=(
             ", so the stimulus, the 1 nF reference load, the measurement expressions "
             "and the `reltol` convention are the same ones Exception 3's figure came from."
@@ -162,7 +162,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     add(f"  - Supply (vlogic, nominal 3.30 V): {STRETCH_SUPPLIES['vlogic']:.2f} V")
     add(f"  - Supply (vdrv, nominal 5.00 V): {STRETCH_SUPPLIES['vdrv']:.2f} V (stretch point)")
     add(campaign.run_budget_line(
-        len(outcomes), n_samples, wall, scope="process × temperature at the 6 V stretch supply", dash="—",
+        len(outcomes), n_samples, wall, scope="process × temperature at the 6 V stretch supply",
     ))
     add(
         "  - **Subset of the mandated PVT matrix.** Gaps: vlogic: missing "
@@ -186,7 +186,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     )
     convention, drawn, converged = campaign.statistical_convention_line(
         outcomes, n_samples=n_samples, base_seed=BASE_SEED,
-        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="—",
+        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD,
         detail=(
             "the reported σ below is the sample standard deviation of the measured node "
             "voltage over the draws, and the reported worst case is the observed maximum, "
@@ -250,9 +250,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     # A `--smoke` run legitimately visits a corner the reference never did; a
     # full run that cannot compare every point has skipped the cross-check it
     # advertises, and must not report PASS on it (#442).
-    ref_note, ref_anomaly = campaign.reference_coverage(
-        REFERENCE_RECORD, ref_compared, len(outcomes), "\u2014"
-    )
+    ref_note, ref_anomaly = campaign.reference_coverage(REFERENCE_RECORD, ref_compared, len(outcomes))
     ref_ok = args.smoke or ref_anomaly is None
     add("")
 
@@ -279,7 +277,6 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         campaign.non_converged_section(
             outcomes,
             drawn,
-            "—",
             ". {it_is} listed "
             "here rather than dropped silently: a Monte Carlo record whose "
             "sample count does not match its draw count is unauditable, and "
@@ -324,7 +321,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     # --- verdict ---
     if worst_overall is None:
         verdict = "ERROR"
-        add(campaign.error_verdict_line("—"))
+        add(campaign.error_verdict_line())
     else:
         outcome, hi, margin = worst_overall
         within = margin >= -EXCEPTION3_BOUND_V
@@ -554,7 +551,6 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             tb=tb,
             pdk=pdk,
             ngspice=ngspice,
-            dash="—",
         )
     )
     lines.extend(
@@ -563,7 +559,6 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             204,
             "(none — first Monte Carlo / local-mismatch record in this repo)",
             args.smoke,
-            "—",
         )
     )
     return "\n".join(lines), verdict

@@ -51,7 +51,11 @@ crossing is data rather than a solver error.
 The process axis, the request envelope and the measurement row come from
 sim/harness/klt_request.py (issue #441), the tied nominal rail grid from
 sim/harness/klt_drive.py (issue #731), and the two UVLO levels from
-sim/harness/uvlo_levels.py (issue #744). The circuit bodies are rendered
+sim/harness/uvlo_levels.py (issue #744). The schematic's path, in each
+body's header and on its include card, is sim/harness/schematic_deck.py's
+(issue #2325): that card is spelled for the drive bench's klt/ directory,
+three levels below the repository root, and the bodies here are written at
+the same depth. The circuit bodies are rendered
 here from one template so the three sequences cannot drift apart, and
 sim/test_gen_requests.py pins every body and request byte for byte.
 """
@@ -63,6 +67,7 @@ sys.path.insert(0, str(HERE.parents[1]))  # sim/, for the harness package
 from harness import klt_drive  # noqa: E402
 from harness.input_levels import VIH_FRAC, VIL_FRAC  # noqa: E402
 from harness.klt_request import envelope, measurement, process_entries, write_request  # noqa: E402
+from harness.schematic_deck import DUT_INCLUDE, DUT_REPO_PATH  # noqa: E402
 from harness.uvlo_levels import LOCKOUT_LEVEL_V, OUT_LOW_V  # noqa: E402
 from harness.uvlo_transient import spice_time  # noqa: E402
 
@@ -220,7 +225,7 @@ def body(variant, sequence):
 * input-pulldown-study (issue #1209) -- `klt sim` circuit BODY, {variant} DUT, {sequence} sequence:
 * {doc}
 *
-* The DUT is the live fragment design/netlist/gate_driver_core.spice (its top
+* The DUT is the live fragment {DUT_REPO_PATH} (its top
 * .subckt line is commented out, so x1/x2/x3 sit at this deck's top level),
 * pulled in by .include so its sha256 lands in the report's
 * environment.netlist_closure. The rail sources, the GND_LOGIC/GND_DRV milliohm
@@ -250,7 +255,7 @@ def body(variant, sequence):
 .param cin={CIN_F * 1e12:g}p
 
 .include "design.ngspice"
-.include "../../../design/netlist/gate_driver_core.spice"
+.include "{DUT_INCLUDE}"
 
 vsup_logic VDD_LOGIC 0        dc 3.3
 vsup_drv   VDD_DRV   0        dc 5.0

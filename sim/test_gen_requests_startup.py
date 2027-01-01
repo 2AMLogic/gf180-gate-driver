@@ -56,6 +56,7 @@ from gen_requests_testlib import (  # noqa: E402
     _load_harness,
     _parse_request,
     _regenerate_under_edit,
+    _replace_once,
     _rewindowed,
     _run_generator,
     _run_in_sandbox,
@@ -103,16 +104,6 @@ def _staged_and_present(
     }
     present = {f"{directory}/{name}" for name in _written_files(tmp / directory)}
     return staged, present
-
-
-def _replace_once(
-    case: unittest.TestCase, script: pathlib.Path, old: str, new: str
-) -> None:
-    """Replace ``old`` in ``script``, which must hold it exactly once; any
-    other count fails ``case`` before the file is written."""
-    source = script.read_text()
-    case.assertEqual(source.count(old), 1)
-    script.write_text(source.replace(old, new))
 
 
 class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
@@ -222,10 +213,9 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         for committed, edited, expected in edits:
             with self.subTest(card=committed, edit=edited):
                 tmp = _stage_generator(self, self.GENERATOR)
-                source = tmp / self.DIRECTORY / self.SOURCE
-                text = source.read_text()
-                self.assertEqual(text.count(committed), 1)
-                source.write_text(text.replace(committed, edited))
+                _replace_once(
+                    self, tmp / self.DIRECTORY / self.SOURCE, committed, edited
+                )
                 before = _written_files(tmp / self.DIRECTORY)
                 proc = _run_generator(tmp, self.GENERATOR)
                 self.assertNotEqual(
@@ -309,6 +299,175 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
             before,
             f"a refused generator must write nothing, {self.BUDGET_BODY} included",
         )
+
+
+class TheMirrorSweepIsSpacedByThePairItSteps(unittest.TestCase):
+    """The #1214 mirror diagnostic steps one pair of thresholds and spaces
+    its sweep by that same pair's sigmas (issue #2317).
+
+    The generator named the core mirror twice: ``mismatch_probes()`` compared
+    each instance with ``XMP1`` and ``XMP2`` to add the half-steps, and
+    ``budget_requests()`` selected ``MP1`` and ``MP2`` for the matched-sigma
+    check and the seven sweep points. The byte comparison holds both to
+    today's bytes, which two spellings that agree today satisfy. With the
+    negative half-step's name mistyped, generation exited 0 and wrote the
+    committed mirror request over a deck that stepped one threshold alone,
+    the matched-pair check still reading the device the deck no longer
+    stepped.
+
+    The pair is one signed mapping now, so it is moved in the sandbox
+    generator and both readers are read back: onto another matched pair, the
+    half-steps and the sweep spacing move together and nothing else does;
+    onto a device the DUT does not carry, or with the DUT's pair resized
+    apart, generation is refused before any write. The committed budget body
+    is read too, for the stimulus the study reports: equal and opposite
+    half-steps on the core mirror and no other instance.
+    """
+
+    GENERATOR = StartupGeneratorRendersTheVariantDecks.GENERATOR
+    DIRECTORY = StartupGeneratorRendersTheVariantDecks.DIRECTORY
+    BUDGET_BODY = StartupGeneratorRendersTheVariantDecks.BUDGET_BODY
+    INSTRUMENTED_DUT = StartupGeneratorRendersTheVariantDecks.INSTRUMENTED_DUT
+    MIRROR_PAIR = StartupGeneratorRendersTheVariantDecks.MIRROR_PAIR
+    MIRROR_REQUEST = "request-bandgap-pdk-r-mirror.json"
+    #: The amplifier input pair: matched like the core mirror, at another
+    #: model and size, so its threshold sigma is its own.
+    MOVED_PAIR = ("XMAMP1", "XMAMP2")
+    SWEEP_DEFAULT = ".param probe=0 mirror_delta=0"
+    #: An instance card's threshold offset that ends in a signed half-step.
+    HALF_STEP = re.compile(r"( dv='[^']*)([+-]mirror_delta/2)'")
+
+    def _pair(self, positive: str, negative: str) -> Callable[[pathlib.Path], None]:
+        """The sandbox edit naming ``positive`` and ``negative``, probe names,
+        as the pair the diagnostic steps."""
+        return _install_above_entry_point(
+            self.GENERATOR, f'MIRROR_SIGN = {{"{positive}": "+", "{negative}": "-"}}'
+        )
+
+    def _half_steps(self, body: pathlib.Path) -> dict[str, str]:
+        """Each instance of ``body`` whose card carries ``mirror_delta``, with
+        the signed half-step its threshold offset ends in."""
+        cards = _deck_cards(body)
+        self.assertEqual(cards.count(self.SWEEP_DEFAULT), 1)
+        steps = {}
+        for card in cards:
+            if card == self.SWEEP_DEFAULT or "mirror_delta" not in card:
+                continue
+            self.assertEqual(card.count("mirror_delta"), 1, card)
+            step = self.HALF_STEP.search(card)
+            self.assertIsNotNone(step, card)
+            steps[card.split()[0]] = step.group(2)
+        return steps
+
+    def _threshold_sigma(self, device: str) -> float:
+        """The Pelgrom threshold sigma of ``device``'s card in the committed
+        instrumented DUT."""
+        (card,) = [
+            line
+            for line in (SIM / self.INSTRUMENTED_DUT).read_text().splitlines()
+            if line.startswith(device + " ")
+        ]
+        size = re.search(r" L=([.\d]+)u W=([.\d]+)u ", card)
+        self.assertIsNotNone(size, card)
+        length, width = map(float, size.groups())
+        return _load_harness("uvlo_mismatch").model_sigma(
+            card.split()[5], length, width, "delvto"
+        )
+
+    def _assert_refused(self, tmp: pathlib.Path, why: str) -> None:
+        """Run the staged generator: it must fail on the matched-pair check
+        and leave the sandbox's outputs as they were."""
+        before = _written_files(tmp / self.DIRECTORY)
+        proc = _run_generator(tmp, self.GENERATOR)
+        self.assertNotEqual(
+            proc.returncode,
+            0,
+            f"{why} must fail generation, but it exited 0:\n"
+            f"{proc.stdout}\n{proc.stderr}",
+        )
+        self.assertIn("two matched devices", proc.stderr)
+        self.assertEqual(
+            _written_files(tmp / self.DIRECTORY),
+            before,
+            f"a refused generator must write nothing, {self.BUDGET_BODY} included",
+        )
+
+    def test_the_committed_body_steps_the_core_mirror_alone(self) -> None:
+        """``+mirror_delta/2`` on the first of the pair, ``-mirror_delta/2``
+        on the second, no other instance, and the sweep parameter zero
+        unless a request sets it."""
+        positive, negative = self.MIRROR_PAIR
+        self.assertEqual(
+            self._half_steps(STARTUP_KLT / self.BUDGET_BODY),
+            {positive: "+mirror_delta/2", negative: "-mirror_delta/2"},
+        )
+
+    def test_a_moved_pair_moves_the_half_steps_and_the_spacing_together(
+        self,
+    ) -> None:
+        """The pair named as the amplifier input pair: the budget body steps
+        those two thresholds alone, the mirror request's sweep is the
+        committed one rescaled to their sigma, and every other body, request
+        and campaign spec keeps its committed bytes."""
+        positive, negative = self.MOVED_PAIR
+        tmp = _run_in_sandbox(
+            self, self.GENERATOR, self._pair(positive[1:], negative[1:])
+        )
+        body = tmp / self.DIRECTORY / self.BUDGET_BODY
+        self.assertEqual(
+            self._half_steps(body),
+            {positive: "+mirror_delta/2", negative: "-mirror_delta/2"},
+        )
+        # Below the half-steps the deck is the committed one: the probes
+        # keep their instances, order and steps.
+        self.assertEqual(
+            self.HALF_STEP.sub(r"\1'", body.read_text()),
+            self.HALF_STEP.sub(
+                r"\1'", (STARTUP_KLT / self.BUDGET_BODY).read_text()
+            ),
+        )
+        for rel in _generated_bodies(self.GENERATOR):
+            if pathlib.PurePosixPath(rel).name == self.BUDGET_BODY:
+                continue
+            with self.subTest(body=rel):
+                self.assertEqual((tmp / rel).read_bytes(), (SIM / rel).read_bytes())
+
+        committed_sigma = self._threshold_sigma(self.MIRROR_PAIR[0])
+        self.assertEqual(committed_sigma, self._threshold_sigma(self.MIRROR_PAIR[1]))
+        moved_sigma = self._threshold_sigma(positive)
+        self.assertEqual(moved_sigma, self._threshold_sigma(negative))
+        self.assertNotEqual(
+            moved_sigma,
+            committed_sigma,
+            "the moved pair must have a sigma of its own for the sweep to show it",
+        )
+        ((before, after),) = _compare_regenerated(
+            self, tmp, self.DIRECTORY, (self.MIRROR_REQUEST,), campaigns=True
+        ).values()
+        committed_axis = before["corners"]["params"].pop("mirror_delta")
+        moved_axis = after["corners"]["params"].pop("mirror_delta")
+        self.assertEqual(after, before, "the sweep axis alone may move")
+        self.assertEqual(len(moved_axis), len(committed_axis))
+        for moved, committed in zip(moved_axis, committed_axis):
+            self.assertAlmostEqual(
+                moved, committed * moved_sigma / committed_sigma, delta=1e-15
+            )
+
+    def test_a_pair_naming_a_device_the_dut_lacks_writes_nothing(self) -> None:
+        """One name of the pair mistyped: the deck would step one threshold
+        alone, so the matched-pair check, reading the same names, refuses."""
+        tmp = _stage_generator(self, self.GENERATOR)
+        positive, negative = self.MIRROR_PAIR
+        self._pair(positive[1:], negative[1:] + "0")(tmp)
+        self._assert_refused(tmp, f"a pair naming {negative}0, which the DUT lacks,")
+
+    def test_a_pair_resized_apart_writes_nothing(self) -> None:
+        """One of the DUT's pair widened: unequal sigmas are not an equal and
+        opposite step, so nothing is written."""
+        tmp = _stage_generator(self, self.GENERATOR)
+        card = f"{self.MIRROR_PAIR[1]} nvb nfb VDD_DRV VDD_DRV pfet_06v0 L=2u W="
+        _replace_once(self, tmp / self.INSTRUMENTED_DUT, card + "5u", card + "10u")
+        self._assert_refused(tmp, f"a DUT with {self.MIRROR_PAIR[1]} widened")
 
 
 class StartupResponseWindowsEndWhereTheRailStartsFalling(unittest.TestCase):
@@ -559,10 +718,9 @@ class StartupGeneratorRendersTheStartupDecks(unittest.TestCase):
         every request and campaign spec keeps its committed bytes."""
 
         def edit(tmp: pathlib.Path) -> None:
-            source = tmp / self.DIRECTORY / self.SOURCE
-            text = source.read_text()
-            self.assertEqual(text.count(self.LOAD), 1)
-            source.write_text(text.replace(self.LOAD, self.EDITED_LOAD))
+            _replace_once(
+                self, tmp / self.DIRECTORY / self.SOURCE, self.LOAD, self.EDITED_LOAD
+            )
 
         tmp = _run_in_sandbox(self, self.GENERATOR, edit)
         klt = tmp / self.DIRECTORY
@@ -1222,7 +1380,7 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
             (self.REPORTED, "MIN v(lockout)"),
         ):
             (row,) = self._rows_called(request, name)
-            (window,) = _WINDOW.findall(row["spice"])
+            (window,) = (match.group(0) for match in _WINDOW.finditer(row["spice"]))
             self.assertEqual(row["spice"], f".meas tran {name} {probe} {window}")
             windows.append(window)
         self.assertEqual(windows[0], windows[1])
@@ -1250,7 +1408,7 @@ class StartupBrownoutHoldSharesOneWindow(StartupBrownoutSandbox):
         for name in (self.GRADED, self.REPORTED):
             (row,) = self._rows_called(request, name)
             self.assertEqual(
-                _WINDOW.findall(row["spice"]),
+                [match.group(0) for match in _WINDOW.finditer(row["spice"])],
                 ["FROM=70u " + self.PATCHED_END],
                 f"{name} did not follow the hold window's edit "
                 f"({self.COMMITTED_END} -> {self.PATCHED_END})",
@@ -2460,12 +2618,12 @@ class CandidateStartupGridParity:
         )
         for name, path in sorted(twins.items()):
             committed_name = name.replace(_startup_prefix(self.INFIX), _startup_prefix(""))
-            committed = json.loads((STARTUP_KLT / committed_name).read_text())
+            committed = _parse_request((STARTUP_KLT / committed_name).read_text())
             netlist = _grid_deck(committed["netlist"], self.INFIX)
             with self.subTest(request=name):
                 self.assertEqual(
                     _parse_request(path.read_text()),
-                    _parse_request(json.dumps({**committed, "netlist": netlist})),
+                    {**committed, "netlist": netlist},
                 )
             nokick = "nokick" in committed_name
             self._over(
@@ -2788,13 +2946,13 @@ class TheResizedMirrorExperimentDiffersInTheFiveDevicesAlone(
                     [f".param lmos={length}"],
                 )
                 for kind in ("trip", "trip-mc0"):
-                    committed = json.loads(
+                    committed = _parse_request(
                         (STARTUP_KLT / f"request-bandgap-pdk-r-bigmirror-{kind}.json").read_text()
                     )
                     twin = STARTUP_KLT / f"request-bandgap-pdk-r-bigmirror-lmos{length}-{kind}.json"
                     self.assertEqual(
                         _parse_request(twin.read_text()),
-                        _parse_request(json.dumps({**committed, "netlist": deck})),
+                        {**committed, "netlist": deck},
                         kind,
                     )
                 self.assertEqual(

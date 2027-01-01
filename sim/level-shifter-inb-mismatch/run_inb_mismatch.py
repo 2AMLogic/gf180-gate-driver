@@ -165,7 +165,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         f"`sim/{SOURCE_EXPERIMENT}/records/{REFERENCE_RECORD}.md`"
     )
     add(campaign.netlist_provenance_line(
-        tb, source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="--",
+        tb, source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD,
         detail=(
             ". One measurement key is added at compose time beyond the manifest's own set: "
             f"`{CLAIM_MEASUREMENT}` aliases `{INB_ALIAS_EXPR}` -- an already-computed `meas tran` "
@@ -181,7 +181,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     add(f"  - Supply (vdrv, nominal 5.00 V): {CLAIM_SUPPLIES['vdrv']:.2f} V (tied +10 % point)")
     add(campaign.run_budget_line(
         len(outcomes), n_samples, wall,
-        scope="process × temperature at the vlogic3p63v-vdrv5p50v tied supply point", dash="--",
+        scope="process × temperature at the vlogic3p63v-vdrv5p50v tied supply point",
     ))
     add(
         "  - **Subset of the mandated PVT matrix.** Gaps: vlogic: missing "
@@ -202,7 +202,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     )
     convention, drawn, converged = campaign.statistical_convention_line(
         outcomes, n_samples=n_samples, base_seed=BASE_SEED,
-        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD, dash="--",
+        source_experiment=SOURCE_EXPERIMENT, reference_record=REFERENCE_RECORD,
         detail=(
             "`nfet_03v3`/`pfet_03v3` (the pre-driver inverter's own thin-oxide devices) "
             "carry both threshold *and* β mismatch (`par_k` 0.007008 / 0.002833) per "
@@ -241,9 +241,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
     # A `--smoke` run legitimately visits a corner the reference never did; a
     # full run that cannot compare every point has skipped the cross-check it
     # advertises, and must not report PASS on it (#442).
-    ref_note, ref_anomaly = campaign.reference_coverage(
-        REFERENCE_RECORD, ref_compared, len(outcomes), "--"
-    )
+    ref_note, ref_anomaly = campaign.reference_coverage(REFERENCE_RECORD, ref_compared, len(outcomes))
     ref_ok = args.smoke or ref_anomaly is None
     add("")
 
@@ -272,7 +270,6 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         campaign.non_converged_section(
             outcomes,
             drawn,
-            "--",
             ", listed here rather than dropped silently. Each is reproducible from the seed below.",
             "  This is the same solver failure mode `sim/README.md`'s "
             "transient-tolerance decision record already documents for this "
@@ -286,7 +283,7 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
 
     if worst_overall is None:
         verdict = "ERROR"
-        add(campaign.error_verdict_line("--"))
+        add(campaign.error_verdict_line())
     else:
         outcome, hi, over_rail = worst_overall
         within = over_rail <= EXCEPTION1_BOUND_V
@@ -356,7 +353,6 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             tb=tb,
             pdk=pdk,
             ngspice=ngspice,
-            dash="--",
         )
     )
     lines.extend(
@@ -365,7 +361,6 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
             211,
             "(none -- first Monte Carlo / local-mismatch record for this claim)",
             args.smoke,
-            "--",
         )
     )
     return "\n".join(lines), verdict

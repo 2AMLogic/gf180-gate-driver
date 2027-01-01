@@ -732,6 +732,12 @@ def lmos_trip_deck(length):
 
 
 RATIOS = {"Rsb": "Rsa/Rsb", "Rp": "Rsa/Rp", "R2": "R1/R2"}
+# The core mirror pair the #1214 diagnostic steps differentially, by probe
+# name, each with the sign of its half of ``mirror_delta``. mismatch_probes()
+# puts the half-steps on these devices and budget_requests() spaces the sweep
+# by the same devices' threshold sigmas, so the two cannot name different
+# pairs.
+MIRROR_SIGN = {"MP1": "+", "MP2": "-"}
 
 
 @dataclass(frozen=True)
@@ -1193,15 +1199,14 @@ def mismatch_probes(trip_deck=None):
             length, width = map(float, size.groups())
             line = line.replace(f" {model} ", f" probe_{model} ")
             vth_sigma = model_sigma(model, length, width, "delvto")
-            threshold = select(Probe(device[1:], "delvto", 0.001, vth_sigma))
-            if device == "XMP1":
-                threshold += "+mirror_delta/2"
-            elif device == "XMP2":
-                threshold += "-mirror_delta/2"
+            name = device[1:]
+            threshold = select(Probe(name, "delvto", 0.001, vth_sigma))
+            if name in MIRROR_SIGN:
+                threshold += f"{MIRROR_SIGN[name]}mirror_delta/2"
             line += f" dv='{threshold}'"
             mobility_sigma = model_sigma(model, length, width, "mulu0")
             if mobility_sigma:
-                mobility = select(Probe(device[1:], "mulu0", 0.001, mobility_sigma))
+                mobility = select(Probe(name, "mulu0", 0.001, mobility_sigma))
                 line += f" du='{mobility}'"
         elif line.startswith("XR"):
             device = line.split()[0][1:]
@@ -1260,7 +1265,7 @@ def budget_requests(trip_deck, grading_request):
     # Nonlinear mirror check at the one outlier in the first-order grid.
     # 3- and 5-point Gauss-Hermite abscissas for a standard normal variable.
     mirror_sigmas = [p.sigma for p in probes
-                     if p.device in ("MP1", "MP2") and p.parameter == "delvto"]
+                     if p.device in MIRROR_SIGN and p.parameter == "delvto"]
     if len(mirror_sigmas) != 2 or mirror_sigmas[0] != mirror_sigmas[1]:
         raise ValueError("equal and opposite mirror steps require two matched devices")
     sigma = sqrt(sum(s**2 for s in mirror_sigmas))
