@@ -1280,11 +1280,15 @@ def budget_requests(trip_deck, grading_request):
 
     # Nonlinear mirror check at the one outlier in the first-order grid.
     # 3- and 5-point Gauss-Hermite abscissas for a standard normal variable.
-    mirror_sigmas = [p.sigma for p in probes
-                     if p.device in MIRROR_SIGN and p.parameter == "delvto"]
-    if len(mirror_sigmas) != 2 or mirror_sigmas[0] != mirror_sigmas[1]:
+    pair = [
+        p for p in probes if p.device in MIRROR_SIGN and p.parameter == "delvto"
+    ]
+    if (
+        sorted(MIRROR_SIGN[p.device] for p in pair) != ["+", "-"]
+        or pair[0].sigma != pair[1].sigma
+    ):
         raise ValueError("equal and opposite mirror steps require two matched devices")
-    sigma = sqrt(sum(s**2 for s in mirror_sigmas))
+    sigma = sqrt(sum(p.sigma**2 for p in pair))
     positive = [sigma * z for z in MIRROR_NODES]
     diagnostic = {
         **grading_request,

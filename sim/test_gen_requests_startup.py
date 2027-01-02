@@ -282,32 +282,21 @@ class StartupGeneratorRendersTheVariantDecks(unittest.TestCase):
         )
 
     def test_a_dut_without_the_mirror_pair_writes_nothing(self) -> None:
-        """The instrumented DUT without one of the mirror pair is refused
-        before any write.
+        """Refuse a missing or duplicated mirror device before any write.
 
-        ``budget_requests()`` once wrote the budget body as soon as it was
-        rendered and only then checked that MP1 and MP2 are both probed with
-        one threshold sigma, so a DUT without MP2 left a new budget deck
-        beside the prior run's budget and mirror requests. The body is
-        rendered with its two requests and written with the other bodies, so
-        the refusal names the check and leaves every output absent.
+        Two copies of either device have equal threshold sigmas but step
+        both thresholds in the same direction.
         """
-        tmp = _stage_generator(self, self.GENERATOR)
-        dut = tmp / self.INSTRUMENTED_DUT
-        lines = dut.read_text().splitlines(keepends=True)
-        for device in self.MIRROR_PAIR:
-            self.assertEqual(sum(line.startswith(device + " ") for line in lines), 1)
-        (second,) = [
-            index
-            for index, line in enumerate(lines)
-            if line.startswith(self.MIRROR_PAIR[1] + " ")
-        ]
-        end = second + 1
-        while lines[end].startswith("+"):
-            end += 1
-        del lines[second:end]
-        dut.write_text("".join(lines))
-        _assert_refused(self, tmp, self.GENERATOR, self.UNMATCHED_PAIR)
+        positive, negative = self.MIRROR_PAIR
+        for old, new in (
+            (negative, negative + "0"),
+            (negative, positive),
+            (positive, negative),
+        ):
+            with self.subTest(old=old, new=new):
+                tmp = _stage_generator(self, self.GENERATOR)
+                _replace_once(self, tmp / self.INSTRUMENTED_DUT, old, new)
+                _assert_refused(self, tmp, self.GENERATOR, self.UNMATCHED_PAIR)
 
 
 class TheMirrorSweepIsSpacedByThePairItSteps(unittest.TestCase):
