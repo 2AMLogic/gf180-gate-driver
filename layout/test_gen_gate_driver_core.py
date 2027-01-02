@@ -514,11 +514,10 @@ class DeviceKeyGroundDomainTest(unittest.TestCase):
     def _extracted_line(ground: str, bulk: str = "GND_LOGIC") -> str:
         """One device as klt writes it: ``X<id> <t1> <gate> <t3> <bulk> <model>``.
 
-        ``bulk`` defaults to ``GND_LOGIC`` for *either* rail on purpose: that
-        is the deck's one hardcoded substrate global (klayout-tools #1128),
-        which is exactly why the key compares gate and source/drain only and
-        leaves the body terminal to `klt lvs` (``lvs/make_reference.py``'s
-        transform 3).
+        ``bulk`` defaults to ``GND_LOGIC`` for *either* rail on purpose: the
+        key compares gate and source/drain only, so the bulk written here
+        decides nothing.  The body terminal is `klt lvs`'s to compare
+        (``lvs/make_reference.py``'s transform 3).
         """
         return f"XMTEST x1_inb IN {ground} {bulk} nfet_03v3 W=10u L=0.6u\n"
 

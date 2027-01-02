@@ -5,10 +5,10 @@ Stdlib-only, no ``klt``, no PDK -- runs on the PDK-free CI runner alongside
 ``layout/test_gen_gate_driver_core.py`` (``.github/workflows/ci.yml``'s
 "Layout generator unit tests" step). Pins the structural facts this script's
 docstring documents as *measured against a real `klt extract` run* (PMOS
-bodies tie to the schematic's own ``VDD_LOGIC``/``VDD_DRV``, one NMOS
-substrate net, ``GND_LOGIC``/``GND_DRV`` merge into one net everywhere they
-appear, generic ``nfet``/``pfet`` device-class tokens) so a change to the
-flattening/body-retargeting logic that would silently break the committed
+bodies tie to the schematic's own ``VDD_LOGIC``/``VDD_DRV``, NMOS bodies to
+its own ``GND_LOGIC``/``GND_DRV``, the two grounds stay separate nets,
+generic ``nfet``/``pfet`` device-class tokens) so a change to the
+flattening/body logic that would silently break the committed
 ``status: match`` LVS evidence is caught here first, without needing
 `klt`/the PDK to run this test.
 
@@ -21,6 +21,7 @@ being promoted to pins.
 
 from __future__ import annotations
 
+import collections
 import os
 import re
 import sys
@@ -50,29 +51,58 @@ class MakeReferenceTest(unittest.TestCase):
             self.info["counts"], {"nfet": 1105, "pfet": 664, "cap": 4, "res": 542}
         )
 
-    def test_nfet_bodies_all_tie_to_the_global_substrate_identity(self) -> None:
-        """Every extracted NMOS body compares against the one global identity.
+    #: The schematic's three 3.3 V NMOS, on native substrate outside the DNWELL
+    #: -- the only NMOS whose body is ``GND_LOGIC``. One finger each.
+    LOGIC_GROUND_NFETS = ("x1_XMNINV", "x1_XMNPDA", "x1_XMNPDB")
 
-        The gf180mcu extraction deck draws no p-substrate tap layer, so it
-        ties every NMOS body to one deck-global identity regardless of the
-        schematic's own (domain-differentiated) body assignment. Once real
-        tie geometry is drawn for both grounds (issue #132), that global
-        identity is itself directly wired to real labeled metal, so `klt
-        extract` names it after that metal instead of its own synthesized
-        `vsubs` placeholder -- confirmed against a real extraction (`vsubs`
-        does not appear in the extracted netlist's pin list;
-        `device.body_unverified` drops to zero for both device flavors).
-        Issue #221 revision: under the currently-installed deck build, that
-        real metal is `GND_LOGIC` alone (:data:`make_reference.BODY_NET`),
-        not a `GND_DRV`-joined label -- see this module's docstring
-        (transform 3) and `klayout-tools` issue #1149 for why.
+    def test_nfet_bodies_tie_to_the_schematics_own_ground_net(self) -> None:
+        """NMOS bodies compare against GND_LOGIC/GND_DRV as the schematic splits them.
+
+        Issue #2446: `klt` 0.10.0 and later extract one NMOS body net per
+        connected DNWELL (klayout-tools #8337), so the reference states the
+        schematic's own assignment and `klt lvs` compares each device's
+        extracted body net with it. That does not prove each LVPWELL patch's
+        own tap is connected (``make_reference.py``, transform 3). The three
+        3.3 V NMOS named in ``LOGIC_GROUND_NFETS`` sit on ``GND_LOGIC``; the
+        other 1102 fingers sit inside the 5 V/6 V DNWELL on ``GND_DRV``.
+        Writing ``GND_LOGIC`` on all 1105, as this reference did before,
+        fails here.
         """
         nfet_lines = [
             line for line in self.text.splitlines() if line.startswith("M") and " nfet " in line
         ]
         self.assertEqual(len(nfet_lines), 1105)
-        bodies = {line.split()[4] for line in nfet_lines}
-        self.assertEqual(bodies, {make_reference.BODY_NET})
+        self.assertEqual(
+            collections.Counter(line.split()[4] for line in nfet_lines),
+            {"GND_DRV": 1102, "GND_LOGIC": 3},
+        )
+        logic_ground = sorted(
+            line.split()[0] for line in nfet_lines if line.split()[4] == "GND_LOGIC"
+        )
+        self.assertEqual(logic_ground, [f"M{name}_0" for name in self.LOGIC_GROUND_NFETS])
+
+    def test_every_body_is_the_schematic_devices_own_body_net(self) -> None:
+        """Each finger carries its schematic instance's body net, unchanged.
+
+        Read back from the schematic netlist through the generator's own
+        parser, per instance, so a transform that rewrites a body (in either
+        direction, on either polarity) fails on the device it touched.
+        """
+        _ports, devices, _passives, _resistors = make_reference.generator.parse_netlist_full(
+            make_reference.generator.NETLIST_PATH
+        )
+        body_by_card = {
+            line.split()[0]: line.split()[4]
+            for line in self.text.splitlines()
+            if line.startswith("M")
+        }
+        self.assertEqual(len(body_by_card), 1769)
+        for device in devices:
+            for finger in range(device.fingers):
+                self.assertEqual(
+                    body_by_card.pop(f"M{device.name}_{finger}"), device.b, device.name
+                )
+        self.assertEqual(body_by_card, {})
 
     def test_pfet_bodies_tie_to_the_schematics_own_supply_net(self) -> None:
         """PMOS bodies compare against VDD_LOGIC/VDD_DRV, not an anonymous net.
@@ -120,8 +150,8 @@ class MakeReferenceTest(unittest.TestCase):
         issue #221-extended GDS: every net named on a device terminal
         (source/drain/gate *and*, since issue #132, body) in the flattened
         schematic is promoted -- no separate synthesized ``vsubs`` pin,
-        since real tie geometry resolves the deck's global substrate
-        identity onto real labeled metal instead (transform 3, revised).
+        since every body is a named net the schematic already carries
+        (transforms 3 and 4).
         """
         header = next(line for line in self.text.splitlines() if line.startswith(".SUBCKT"))
         pins = header.split()[2:]
@@ -129,40 +159,36 @@ class MakeReferenceTest(unittest.TestCase):
         self.assertNotIn(make_reference.SUBSTRATE_NET, pins)
         self.assertEqual(pins, self.info["pins"])
 
-    def test_gnd_logic_and_gnd_drv_are_separate_nets_except_on_body(self) -> None:
-        """GND_LOGIC/GND_DRV stay two separate nets on every ordinary
-        (non-body) terminal (issue #221 -- transform 5, removed).
+    def test_gnd_logic_and_gnd_drv_are_separate_nets_on_every_terminal(self) -> None:
+        """GND_LOGIC/GND_DRV stay two separate nets on every terminal, body
+        included (issue #221 -- transform 5, removed; issue #2446 for body).
 
         An earlier revision of this reference folded both names together
         everywhere, on the belief that real body-tie geometry for both
         grounds made `klt extract` merge them transitively via its global
-        substrate identity. Re-running the *exact, byte-identical,
-        previously-clean* pre-#221 GDS against the currently-installed `klt`
-        build no longer reproduces that merge (`klayout-tools` issue #1149:
-        deck substrate/well-tap recognition behavior changed between deck
-        builds) -- `GND_DRV` extracts as its own, separate, unmerged pin on
-        every terminal now. This also matches
-        `spec/decision-records/0001` (Decision 1) better than the old
-        assumption did: the two grounds are one electrical node only via an
-        external pad ring this bare core block does not itself draw. Only
-        the NMOS body terminal still canonicalizes, to the deck's one global
-        substrate identity (``make_reference.BODY_NET``, ``"GND_LOGIC"``) --
-        see ``test_nfet_bodies_all_tie_to_the_global_substrate_identity``.
+        substrate identity. `klt` 0.3.0 stopped reproducing that merge on
+        ordinary terminals (`klayout-tools` issue #1149), and `klt` 0.10.0
+        stopped putting every NMOS body on one net (`klayout-tools` #8337).
+        This also matches `spec/decision-records/0001` (Decision 1): the two
+        grounds are one electrical node only via an external pad ring this
+        bare core block does not itself draw.
         """
         header = next(line for line in self.text.splitlines() if line.startswith(".SUBCKT"))
         pins = header.split()[2:]
         self.assertIn("GND_LOGIC", pins)
         self.assertIn("GND_DRV", pins)
         device_lines = [line for line in self.text.splitlines() if line.startswith("M")]
+        nfet_bodies = set()
         for line in device_lines:
-            d, g, s, b = line.split()[1:5]
-            # d/g/s: whichever of the two the schematic actually names,
-            # unchanged -- never the other one, and never a joined label.
-            for terminal in (d, g, s):
+            terminals = line.split()[1:5]
+            # Whichever of the two the schematic actually names, unchanged --
+            # never a joined label.
+            for terminal in terminals:
                 self.assertNotIn("|", terminal)
-            # body: always the one canonical identity.
             if " nfet " in line:
-                self.assertEqual(b, make_reference.BODY_NET)
+                nfet_bodies.add(terminals[3])
+        # Both grounds appear as an NMOS body: neither is folded into the other.
+        self.assertEqual(nfet_bodies, {"GND_LOGIC", "GND_DRV"})
 
     def test_no_dollar_signs_or_backslashes(self) -> None:
         """ngspice treats a space-delimited ``$`` as an end-of-line comment.
@@ -317,11 +343,18 @@ class MakeReferenceTest(unittest.TestCase):
             self.assertEqual(first[0].split()[1], plus)
             self.assertEqual(first[-1].split()[2], minus)
 
-    def test_resistor_bulk_terminal_is_the_global_substrate_identity(self) -> None:
-        """A resistor's 3rd (``w``) terminal ties to the same deck-global
-        substrate identity every NMOS body does (transform 3)."""
+    def test_resistor_bulk_terminal_is_gnd_logic(self) -> None:
+        """A resistor's 3rd (``w``) terminal is ``GND_LOGIC`` on all 542 units.
+
+        The schematic's ``R`` elements have no third terminal, so this is the
+        net `klt extract` puts a resistor's bulk on, not a schematic net
+        (``make_reference.RESISTOR_BULK_NET``). It does not follow the NMOS
+        bodies to ``GND_DRV``: klayout-tools #8337 left the resistor bulk on
+        the deck's global substrate net.
+        """
+        self.assertEqual(make_reference.RESISTOR_BULK_NET, "GND_LOGIC")
         for line in self._res_lines():
-            self.assertEqual(line.split()[3], make_reference.BODY_NET)
+            self.assertEqual(line.split()[3], "GND_LOGIC")
 
 
 if __name__ == "__main__":

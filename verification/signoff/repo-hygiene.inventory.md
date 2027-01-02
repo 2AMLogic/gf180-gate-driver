@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
 | `sim/harness/README.md` | `sha256:ae1655010d6da675b4d38e123f99124efca6ca722bf3665b7260b4da0dc69ecb` |
-| `layout/README.md` | `sha256:ac5decd692566ef399c4399f5ded77fcf081462a27f4c7c318c90b99c1a57466` |
+| `layout/README.md` | `sha256:7efae0eb9771d71f60f1963c0201481529b254f8be72c6d51c0ccd9fcd18a043` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2754,3 +2754,70 @@ log and parsed measurements. Its description of `corner_key` matches
 from the same corner name and temperature used for the results key.
 Replaying the archived simulator output through both device runners
 reproduced all 30 log files byte for byte and printed their IDs in grid order.
+
+## Re-audit for issue #2446 (2027-01-02)
+
+One raw-byte member changed: `layout/README.md`. The LVS reference now
+carries the schematic's NMOS body nets (1,102 on `GND_DRV`, 3 on
+`GND_LOGIC`) instead of `GND_LOGIC` on all 1,105, and six passages follow
+it: the Status table's body-tie row, the last paragraph of "Regenerating",
+the NMOS bullet of "Body ties and guard ring", two sentences of "Why
+`ground_rail_isolation` exists", the LVS section (latest report, the
+transform list, and a new issue #2446 paragraph with two comparison tables)
+and the body-terminal bullet of "Known gaps". "Regenerating" no longer says
+`klt lvs` cannot match under the GDS's own klt; it says what caused the
+earlier mismatch.
+
+I checked each changed statement against its source. The cited report
+`20270102-014701-e9d943f.lvs.json` exists, names the committed GDS
+(`sha256:6f68d08e…`) and the regenerated reference (`sha256:78de3bbc…`), and
+reads `match`, 2315/2315 devices, 566/566 nets and 25/25 pins under klt
+`0.10.11.dev116+g72919b52fe22`. The counts in the two tables are the ones
+the scratch `klt lvs` runs returned under the four builds named. The
+1,102 / 3 split is the schematic netlist's, and an extraction under klt
+`0.10.19.dev244` reads the same. Every in-page link and relative file link
+in the file resolves. No reproduction command, bound or spec limit moved.
+The findings above still hold. Only that file's row in the tables above
+moved. The manifest's item 4 and item 11 LVS citations move to the new
+report, and no item's grade changes.
+
+What was actually run for this re-audit: `layout/lvs/run_lvs.py` on the
+committed GDS under klt `0.10.11.dev116` (the report above); `klt lvs` in
+scratch under klt `0.9.2.dev1029`, `0.10.0`, `0.10.11.dev116` and
+`0.10.19.dev244`; `layout/lvs/test_make_reference.py` (18 tests) and
+`layout/test_gen_gate_driver_core.py` (80 tests); `.github/scripts/lint.sh`;
+the three declared checks (re-run by the re-attestation itself) and
+`check_tier_report.py`, under the CI-pinned grader `8dd067e1`. No simulation
+was run and the GDS was not regenerated.
+
+## Re-audit for PR #2463 review (2027-01-02)
+
+One raw-byte member changed again: `layout/README.md`. The review found that
+it credited a passing LVS result with checking each NMOS's own body tap. klt
+extracts one NMOS body net per connected DNWELL, and all 17 `LVPWELL` patches
+share one DNWELL. Six passages now say that a match compares extracted body
+nets and can miss an open tap in one patch: the Status table's body-tie row,
+the NMOS bullet of "Body ties and guard ring", the issue #2446 passage of the
+LVS section (which gains a third table), "What the LVS verdict covers", the
+`erc.missing_tie` bullet of "Supply-island ERC", and the body-terminal bullet
+of "Known gaps". The NMOS bullet also now counts 3 and 17 NMOS devices where
+it gave the 4 and 31 of both polarities.
+
+I checked the new statements against their sources. The per-DNWELL body net
+is `substrate_isolation=(12, 0)` and the `connect_global` loop over its
+islands in klt `72919b52fe22`'s `extract.py`. The third table holds the
+results of `klt lvs` (`0.10.11.dev116`) and `klt erc` (`0.9.2.dev1029`) on
+three copies of the committed GDS, with 0, 7 and 229 tap contacts removed.
+The contact counts per patch (5 to 107) were read from the GDS, and the 3 and
+17 NMOS from the schematic netlist. Every in-page link and relative file link
+in the file resolves. No reproduction command, bound or spec limit moved. The
+findings above still hold, only that file's row in the tables above moved,
+and no item's grade changes.
+
+What was actually run for this re-audit: the scratch `klt lvs` and `klt erc`
+runs above; `layout/lvs/make_reference.py`, whose output is byte-identical to
+the committed reference; `scripts/run_tests.py`; `.github/scripts/lint.sh`;
+the three declared checks (re-run by the re-attestation itself),
+`check_tier_report.py` and `attest_item10_regressions.py`, under the CI-pinned
+grader `8dd067e1`. No simulation was run, and the GDS and the LVS and ERC
+records were not regenerated.

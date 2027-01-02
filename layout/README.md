@@ -54,7 +54,7 @@ reference, including its bias-resistor network) — not just the first two.
 | 3.3 V and 5 V/6 V devices in separate DNWELL regions | yes — verified geometrically (DRM 7.2) |
 | DRC | **clean under the current deck (#362, re-run on the #1205 GDS).** `status: clean`, 0 violations, klt `0.7.1.dev2599+geaf26f00df36`, deck hash `sha256:0eb6df1b…` (34 layers), report [`20261222-030153-814ebc0`](drc/reports/gate_driver_core/20261222-030153-814ebc0.drc.json) (the #362 report [`20261024-090822-de97a29`](drc/reports/gate_driver_core/20261024-090822-de97a29.drc.json) and the #1204 report [`20261222-000218-03bf5bb`](drc/reports/gate_driver_core/20261222-000218-03bf5bb.drc.json) are kept as append-only evidence). This is the curated deck's verdict only: the `_MV` rule columns (`DF.6_MV`, `DV.*`, `NW.*_MV`, …) are `unmodeled_rules`, so it is **not** a medium-voltage signoff ([triage](drc/triage_sab_implant.md), [DRC](#drc-klt-drc)). **The PDK's own runset, run on the same GDS, still reports real violations (#1189):** 415 markers in 10 rule ids, 1 of them a real layout violation ([triage](drc/triage_native_runset.md); follow-up #1206). Its two medium-voltage ids, `DV.1` and `DF.18`, were fixed by #1204, its four resistor ids (`PRES.1`, `PRES.5`, `PRES.6`, `PP.9`) and its `DBU` id by #1205 ([record](drc/reports/gate_driver_core/20261222-030103-814ebc0.drc-both.json); the curated half of that same record, under the GDS's own klt `0.10.11.dev116`, is `clean` too) |
 | LVS-clean | yes — `status: match`, 2315/2315 devices, 566/566 nets, 25/25 pins, **1 warning-only finding below (unrelated to body ties)** |
-| Bulk/body terminals tied | **yes, both flavors (#132)** — every one of the 1769 drawn transistors has a real, drawn, contacted body tie to the schematic's own net (`VDD_LOGIC`/`VDD_DRV` for the 664 PMOS, the deck's global substrate identity for the 1105 NMOS). `klt lvs`'s `device.body_unverified` finding is **gone entirely**, not just reduced (see [Known gaps](#known-gaps) for how the two grounds now compare — revised by issue #221) |
+| Bulk/body terminals tied | **yes, both flavors (#132)** — every one of the 1769 drawn transistors has a real, drawn, contacted body tie to the schematic's own net (`VDD_LOGIC`/`VDD_DRV` for the 664 PMOS, `GND_LOGIC`/`GND_DRV` for the 1105 NMOS). Since #2446 LVS compares each NMOS's extracted body net too, but a match does not show that every `LVPWELL` tap is connected ([why](#body-ties-and-guard-ring-132)). `klt lvs`'s `device.body_unverified` finding is **gone entirely**, not just reduced (see [Known gaps](#known-gaps) for how the two grounds compare) |
 | Post-layout simulation | The committed no-RC and RC DUTs come from the #1205 GDS (`sha256:6f68d08e…`). On that GDS the item-7 PEX campaign reports 409 passing rows, 3 failures and 8 errors, and the four drive-with-UVLO PVT grids re-run on the regenerated DUTs report 48 / 10 / 2 (no-RC) and 55 / 2 / 3 (RC) pass / fail / error of 60 corners. Each reports FAIL or ERROR; the UVLO-locked corners are tracked in #590. [Post-layout simulation](#post-layout-simulation) identifies the inputs and results for each campaign. |
 
 The LVS verdict is real (it has a committed negative control, below), and the
@@ -110,14 +110,15 @@ and `VDD_DRV` into `x2_n3` (25 pins become 22): that, not a geometry change
 in the device cells, is what an earlier note recorded for the host klt
 `0.10.11.dev49`. `native_tap_pads()` now excludes S/D/G ports only, and the
 regenerated interconnect differs from the #1204 one only in the resistor
-column and its escape lanes (x ≥ 1031 µm). What still does not work under
-this build is `klt lvs` itself, independent of the layout: its reference
-reader upper-cases device class names and the comparer pairs them
-case-sensitively, so it returns `mismatch` (2,193 unmatched devices, layout
-class `nfet` against reference `NFET`) even on a layout that extracts clean.
-The committed LVS and extraction records are therefore still made under klt
-`0.9.2.dev1029+g76f47afa48f1`, the build of the #1204 extraction, where the
-compare matches 2315/2315.
+column and its escape lanes (x ≥ 1031 µm). `klt lvs` runs under this build
+too: since issue #2446 the LVS record is made with it and matches 2315/2315.
+An earlier version of this paragraph said it could not, and put the
+`mismatch` it saw (2,193 unmatched devices) down to device class names being
+paired case-sensitively. The cause was the reference, which wrote `GND_LOGIC`
+on every NMOS body while klt from 0.10.0 on extracts 1,102 of them on
+`GND_DRV` (see [LVS](#lvs-klt-extract--klt-lvs)). The extraction records
+behind the two committed DUTs are still the ones made under klt
+`0.9.2.dev1029+g76f47afa48f1`.
 
 To look at it:
 
@@ -278,42 +279,36 @@ that remains, follows from reading `klayout-tools`' own
   drops from 660 entries to zero.
 - **NMOS substrate ties — real, per-device, and drawn for both domains.**
   Every NMOS device gets its own Comp+Pplus+Contact+Metal1 tap, wired to its
-  own group's ground rail (`GND_LOGIC` for the four 3.3 V devices,
-  `GND_DRV` for the thirty-one 5 V/6 V devices, up from twenty pre-#221,
-  whose taps land inside their own `LVPWELL` patch). `klt`'s gf180mcu deck
-  still ties *every* NMOS body, in every layout, to one hardcoded global
-  identity (`ExtractionDeck.substrate_net`, via KLayout's `connect_global`)
-  regardless of which DNWELL/LVPWELL region a device's diffusion sits in —
-  confirmed by reading `extract.py` directly, filed upstream as a generic
-  tool gap (klayout-tools
-  [#1128](https://github.com/2AMLogic/klayout-tools/issues/1128), per
-  CLAUDE.md's friction protocol) — so a real tap drawn anywhere merges
-  *every* NMOS body (both domains) onto that one identity. **Issue #221
-  update:** under the `klt` build now installed, that identity surfaces
-  under the literal name `GND_LOGIC` alone — `GND_DRV` does **not** also
-  merge into it (or into `GND_LOGIC`) on any *ordinary* (non-body) terminal.
-  An earlier revision of this section (and of `lvs/make_reference.py`)
-  claimed the opposite, based on a real extraction of the pre-#221 GDS
-  against `klt` 0.2.0; re-running that *exact, byte-identical* GDS against
-  the currently-installed build (a different `provenance.deck.content_hash`)
-  no longer reproduces the merge — a known, already-tracked `klayout-tools`
-  deck-behavior drift (issue
-  [#1149](https://github.com/2AMLogic/klayout-tools/issues/1149)). This also
-  matches `spec/decision-records/0001` Decision 1 better than the old
-  assumption did: the two grounds are one electrical reference node only via
-  a pad ring this bare core block does not itself draw (option (c),
-  genuinely isolated grounds, was considered and rejected at the *decision*
-  level, but a pad-ring tie — not a body-tie side effect — is how that
-  decision is meant to be realized). The net effect on body verification is
-  unchanged either way: `klt lvs`'s `device.body_unverified` finding is
-  **fully resolved** for NMOS, not merely downgraded — a real `klt lvs` run
-  against this geometry reports **zero** `device.body_unverified`
-  mismatches, on either flavor, at both the pre-#221 and the current device
-  count. See "[What the LVS verdict covers](#what-the-lvs-verdict-covers)"
-  for the counts, and `lvs/make_reference.py`'s transform 3 for how the
-  reference models the body identity now (and `layout/lvs/mk_extracted_dut.py`'s
-  T4 for how it is rebound again for simulation, so the testbench still has
-  a net literally named `GND_LOGIC`/`GND_DRV` to drive).
+  own group's ground rail: `GND_LOGIC` for the three 3.3 V NMOS, and
+  `GND_DRV` for the seventeen 5 V/6 V NMOS, whose taps land inside their own
+  `LVPWELL` patch. `klt` 0.10.0 and later extract these bodies **per DNWELL,
+  not per tap** (klayout-tools
+  [#8337](https://github.com/2AMLogic/klayout-tools/issues/8337)): every
+  substrate tap inside one connected DNWELL joins one body net, which all
+  the NMOS in that DNWELL share, and every tap outside a DNWELL joins one
+  other. All seventeen `LVPWELL` patches are in a single DNWELL, so the GDS
+  extracts 1,102 bodies on `GND_DRV` and 3 on `GND_LOGIC`, which is the
+  schematic's own split. Since issue #2446 the LVS reference states that
+  split, and `klt lvs` compares the **extracted** body net of each device
+  with it. It reports **zero** `device.body_unverified` findings.
+
+  **A match can miss an open tap in an individual `LVPWELL`.** The taps that
+  are still connected name the shared body net for every patch in the
+  DNWELL: see [LVS](#lvs-klt-extract--klt-lvs) for the measurement.
+
+  Older builds put every NMOS body on one global substrate net, which this
+  layout's taps name `GND_LOGIC` (klayout-tools
+  [#1128](https://github.com/2AMLogic/klayout-tools/issues/1128)), and the
+  reference used to write `GND_LOGIC` on all 1,105 to match them. That form
+  could not see an extracted body on the wrong ground: see
+  [LVS](#lvs-klt-extract--klt-lvs) for the measurement and
+  `lvs/make_reference.py`'s transform 3 for the reference.
+  `layout/lvs/mk_extracted_dut.py`'s T4 still rebinds every body for
+  simulation, so the testbench has a net literally named
+  `GND_LOGIC`/`GND_DRV` to drive. How the two grounds compared on *ordinary*
+  terminals before `klt` 0.3.0 (klayout-tools
+  [#1149](https://github.com/2AMLogic/klayout-tools/issues/1149)) is in
+  [Known gaps](#known-gaps).
 
   `GND_LOGIC` and `GND_DRV` are, and always were, drawn as separate Metal2
   nets that stay separate in the drawn interconnect end to end, which
@@ -494,10 +489,10 @@ removed both automated signals that used to distinguish them at once:
   so it could still compare against the schematic.
 
 **Issue #221 revised the first half of that, and removed the second.** Under
-the `klt` build now installed, the deck's substrate global surfaces as
-`GND_LOGIC` on the NMOS *body* terminal only; `GND_DRV` extracts as its own,
-separate net on every ordinary terminal, on the *byte-identical* pre-#221 GDS
-as well as the current one — a `klayout-tools` deck-behavior drift
+the `klt` build installed at the time (0.3.0), the deck's substrate global
+surfaced as `GND_LOGIC` on the NMOS *body* terminal only; `GND_DRV` extracted
+as its own, separate net on every ordinary terminal, on the *byte-identical*
+pre-#221 GDS as well as the current one — a `klayout-tools` deck-behavior drift
 ([#1149](https://github.com/2AMLogic/klayout-tools/issues/1149)), written up in
 [Known gaps](#known-gaps). So `klt lvs` and the `devices` check can both see a
 cross-domain short again today, and `check_gate_driver_core.py`'s device
@@ -508,8 +503,9 @@ cross-domain property this block exists to get right
 (`DeviceKeyGroundDomainTest` in
 [`test_gen_gate_driver_core.py`](test_gen_gate_driver_core.py) pins the
 distinction, since a correct GDS cannot demonstrate it). The body-only form of
-the same normalisation survives in `lvs/make_reference.py`'s `_body_net()`,
-for `klt lvs`, which *does* compare the bulk terminal.
+the same normalisation stayed in `lvs/make_reference.py` until issue #2446
+removed it as well: `klt` 0.10.0 and later extract each NMOS body on its own
+ground, and the reference now states the schematic's body net.
 
 `ground_rail_isolation` keeps its full value regardless, for two reasons.
 It is the only one of the three signals that rules on the **drawn metal**
@@ -970,12 +966,13 @@ A deck that returns `clean` for everything would fail that control.
 
 ### LVS (`klt extract` + `klt lvs`)
 
-Latest report: [`layout/lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json`](lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json)
+Latest report: [`layout/lvs/reports/gate_driver_core/20270102-014701-e9d943f.lvs.json`](lvs/reports/gate_driver_core/20270102-014701-e9d943f.lvs.json)
 — engine **`klayout`**, `status: match` (same 3 warning-only findings as
-`20261024-090826-de97a29`), klt `0.9.2.dev1029+g76f47afa48f1` (the build the
-#1204 extraction record was made with; see [Regenerating](#regenerating) for
-why `klt lvs` cannot run under the GDS's own klt), against the
-#1205-regenerated GDS; the table below
+`20261222-030221-814ebc0`, the report it supersedes), klt
+`0.10.11.dev116+g72919b52fe22` (the GDS's own build, see
+[Regenerating](#regenerating)), against the #1205-regenerated GDS and the
+issue #2446 reference (`sha256:78de3bbc…`), which carries the schematic's
+NMOS body nets; the table below
 is the issue #221-extended GDS (`level_shifter` + `output_stage` + `uvlo`, plus
 `uvlo`'s bias-resistor network):
 
@@ -999,12 +996,12 @@ The reference netlist ([`lvs/gate_driver_core.ref.spice`](lvs/gate_driver_core.r
 is **generated, never hand-edited** — `lvs/make_reference.py` derives it from
 `design/netlist/gate_driver_core.spice` and applies mechanical transforms
 that the extraction deck's own capabilities force (finger expansion, generic
-`nfet`/`pfet` device class, NMOS body → the deck's one global substrate
-identity — issue #132's own discovery, revised by issue #221 (see below) —
-PMOS body → the schematic's own `VDD_LOGIC`/`VDD_DRV` assignment, issue
+`nfet`/`pfet` device class, issue
 #166's MiM stack restated through the deck's own two-term capacitance model,
 and issue #221's bare-`R` resistors restated as one 3-terminal `ppolyf_u`
-device per drawn series unit). `run_lvs.py` regenerates it before every run,
+device per drawn series unit). Body terminals are not transformed: each
+device keeps the schematic's own body net, `VDD_LOGIC`/`VDD_DRV` for PMOS
+and, since issue #2446, `GND_LOGIC`/`GND_DRV` for NMOS. `run_lvs.py` regenerates it before every run,
 so a stale reference cannot quietly pass, and `lvs/test_make_reference.py`
 pins each transform's structural facts in CI without needing `klt` or the
 PDK.
@@ -1024,9 +1021,62 @@ regression in this layout — see `make_reference.py`'s own docstring
 (transforms 3 and 5) for the full account, including why removing the merge
 also matches `spec/decision-records/0001`'s own architecture better (the two
 grounds are one electrical node only via a pad ring this bare core block
-does not itself draw). Only the NMOS *body* terminal still canonicalizes, to
-the literal net `GND_LOGIC` (the deck's global identity's current real
-name).
+does not itself draw). The NMOS *body* terminal went on being written as the
+literal net `GND_LOGIC` until issue #2446.
+
+**Issue #2446: the reference carries the schematic's NMOS body nets, and
+needs klt 0.10.0 or later.** Until then it wrote `GND_LOGIC` on all 1,105
+NMOS bodies, to match klt builds that put every NMOS body on one substrate
+net. klt 0.10.0 resolves the body of a `Dualgate` NMOS inside a DNWELL to
+one net per connected DNWELL (klayout-tools
+[#8337](https://github.com/2AMLogic/klayout-tools/issues/8337)) and extracts
+1,102 bodies on `GND_DRV` and 3 on `GND_LOGIC`, as the schematic has them.
+Same GDS (`sha256:6f68d08e…`) through `klt lvs` on four builds, devices
+matched out of 2,315:
+
+| klt | reference before #2446 (`88adadef…`) | reference now (`78de3bbc…`) |
+|---|---|---|
+| `0.9.2.dev1029+g76f47afa48f1` | match, 2,315 | mismatch, 1,213 |
+| `0.10.0` | mismatch, 1,213 | match, 2,315 |
+| `0.10.11.dev116+g72919b52fe22` (the GDS's own) | mismatch, 1,213 | match, 2,315 |
+| `0.10.19.dev244+g557ca43addf5` | mismatch, 1,213 | match, 2,315 |
+
+The earlier reference also could not see an extracted body on the wrong
+ground. Body nets edited in the netlist klt `0.10.19.dev244` extracts from
+the GDS, then compared with that build:
+
+| extracted netlist | reference before #2446 | reference now |
+|---|---|---|
+| unedited | mismatch, 1,213 | match, 2,315 |
+| one 6 V NMOS body moved to `GND_LOGIC` | mismatch, 1,193 | mismatch, 2,314 |
+| one 3.3 V NMOS body moved to `GND_DRV` | mismatch, 1,212 | mismatch, 2,314 |
+| all 1,102 `GND_DRV` bodies moved to `GND_LOGIC` | **match, 2,315** | mismatch, 1,213 |
+
+These edits change the extracted netlist, not the layout, so they show that
+the comparison reads every body terminal. They do not show that every tap is
+connected. That was measured by removing contacts from copies of the GDS
+(LVS on klt `0.10.11.dev116`, and `klt erc` with the item 11 spec on
+`0.9.2.dev1029`):
+
+| GDS copy | `klt lvs` | `body_verification` | `klt erc` |
+|---|---|---|---|
+| no contact removed | match, 2,315 | `verified` | `clean` |
+| the 7 tap contacts in `x1_XMNCASA`'s `LVPWELL` patch removed | **match, 2,315** | `verified` | `clean` |
+| all 229 tap contacts in the 17 patches removed | mismatch, 1,216 | `verified` | `clean` |
+
+LVS failed only once no tap in the DNWELL was left to name the shared body
+net. `klt erc` missed both cases because the spec's ties join a tap to
+Metal1 wherever the two overlap, without looking at the contact layer. The
+committed GDS has at least 5 tap contacts in each of the 17 patches, but no
+committed check counts them. #2474 tracks an ERC check that does, and the
+extraction gap is klayout-tools
+[#12617](https://github.com/2AMLogic/klayout-tools/issues/12617).
+
+All three tables are scratch comparisons made on 2027-01-02, not committed
+records; the committed record is the report above. The 542 resistors' third
+terminal extracts on `GND_LOGIC` and the reference keeps it there:
+klayout-tools #8337 left resistor bulk terminals on the global substrate
+net.
 
 #### What the LVS verdict covers
 
@@ -1041,8 +1091,10 @@ The `device.body_unverified` finding this table used to carry — 660 PMOS
 bodies, then, after a first pass of issue #132's own geometry, 299 NMOS
 bodies — is **gone entirely** as of issue #132, and stays gone through issue
 #221's much larger device count: `match` here now means drain/gate/source
-connectivity, device sizing, *and* body bias for every one of the 1769
-transistors and 542 resistor primitives all match the schematic. See
+connectivity, device sizing, *and* the extracted body net of every one of the
+1769 transistors and 542 resistor primitives all match the schematic. The
+extracted NMOS body net is shared by a whole DNWELL, so `match` does not
+show that each `LVPWELL` patch's own tap is connected (above). See
 "[Body ties and guard ring](#body-ties-and-guard-ring-132)" above for why
 drawing a real NMOS substrate tie for both grounds resolves this rather than
 merely downgrading it.
@@ -1138,11 +1190,13 @@ future reader re-running it must know them:
   null` + `well_boxes` (klayout-tools#2255). Every class grades `checked`
   with none skipped, and the guard ring and resistor block are
   deliberately outside the asserted regions — see the spec's `_comment`
-  for the full reasoning and the per-class counts. Declaring ties requires
+  for the full reasoning and the per-class counts. These ties do not look
+  at the contact layer, so zero findings does not show that a tap is
+  contacted ([LVS](#lvs-klt-extract--klt-lvs), #2474). Declaring ties requires
   a klt build at or after klayout-tools `2c1bd1b3` (isolated tie extraction
   #2169). The well-tie evidence that predates the declaration (item-4 LVS
-  closure: every one of the 1769 drawn transistors has a real, drawn,
-  contacted body tie to the schematic's own net, `klt lvs` reports zero
+  closure: the extracted body net of every one of the 1769 transistors
+  matches the schematic's, `klt lvs` reports zero
   `device.body_unverified` and a 2315/2315 device, 566/566 net, 25/25 pin
   match, plus the drawn guard/substrate-tap rings #183) still stands beside
   it.
@@ -1433,41 +1487,41 @@ python3 layout/common/test_power_array_folded.py     # PDK-free unit tests
   own geometry, are unchecked by any automated verdict in this repo (the
   guard ring #132 draws satisfies the *presence* requirement, not a DRC rule
   this deck can check).
-- **Every body terminal ties to a real net (issue #132), and — as of issue
-  #221 — the two grounds no longer merge on any *other* terminal.** Every
-  PMOS body ties to the schematic's own `VDD_LOGIC`/`VDD_DRV` via a real
-  per-device well tap, and every NMOS body ties to the deck's one hardcoded
-  global substrate identity via a real per-device substrate/LVPWELL tap
+- **Every body terminal ties to a real net (issue #132) and compares against
+  the schematic's own net (issue #2446).** Every PMOS body ties to
+  `VDD_LOGIC`/`VDD_DRV` via a real per-device well tap, and every NMOS body
+  to `GND_LOGIC`/`GND_DRV` via a real per-device substrate/LVPWELL tap
   (`Interconnect.body_ties()`) — `klt lvs` reports **zero**
   `device.body_unverified` mismatches, closing the finding that used to
   cover all 959 bodies (660 PMOS, then 299 NMOS after a first pass of issue
   #132's own geometry), and still zero at issue #221's much larger device
-  count. **What changed:** an earlier revision of this bullet (and of
-  `lvs/make_reference.py`) additionally claimed that once real taps existed
-  for *both* domains, `klt extract` also merged every *ordinary* terminal
-  wired to either ground rail into one net (`GND_DRV|GND_LOGIC` in its own
-  raw output) — confirmed at the time against `klt` 0.2.0. Re-running that
-  *exact, byte-identical* GDS through the `klt` build now installed (0.3.0,
-  a different `provenance.deck.content_hash`) no longer reproduces that
-  merge: the global substrate identity surfaces as `GND_LOGIC` alone, and
-  `GND_DRV` extracts as its own, separate, unmerged net on every terminal —
-  on both the pre-#221 GDS and this issue's UVLO-extended one. This is a
-  known, already-tracked `klayout-tools` deck-behavior drift (issue
-  [#1149](https://github.com/2AMLogic/klayout-tools/issues/1149), filed the
-  same day the old evidence was recorded), and it also turns out to match
-  `spec/decision-records/0001` Decision 1 better than the old assumption
-  did: the two grounds are one electrical node only via a pad ring this bare
-  core block does not itself draw, so two genuinely separate nets at *this*
-  level is the electrically correct picture, not a gap the old merge was
-  papering over. `GND_LOGIC` and `GND_DRV` are drawn and stay as two
+  count. **The extractor's substrate model has changed twice under this
+  design, and the LVS reference followed it each time.** On `klt` 0.2.0,
+  real taps for both domains merged every terminal wired to either ground
+  rail into one net (`GND_DRV|GND_LOGIC` in its raw output). From 0.3.0 the
+  two grounds extract as separate nets on ordinary terminals, with every
+  NMOS body on `GND_LOGIC` (a deck-behavior drift, klayout-tools
+  [#1149](https://github.com/2AMLogic/klayout-tools/issues/1149); the
+  one-body-net limitation was klayout-tools
+  [#1128](https://github.com/2AMLogic/klayout-tools/issues/1128)); issue #221
+  moved the reference to that. From 0.10.0 each NMOS body extracts on its
+  own domain's ground (klayout-tools
+  [#8337](https://github.com/2AMLogic/klayout-tools/issues/8337)); issue
+  #2446 moved the reference to the schematic's body nets, which is the first
+  form that compares the extracted body per domain. **The body net is
+  resolved per DNWELL, not per `LVPWELL` patch**, so neither `klt lvs` nor
+  item 11's `klt erc` sees an open tap in one of the seventeen patches
+  ([LVS](#lvs-klt-extract--klt-lvs) has the measurement). Two separate grounds at
+  *this* level also matches `spec/decision-records/0001` Decision 1: the two
+  are one electrical node only via a pad ring this bare core block does not
+  itself draw. `GND_LOGIC` and `GND_DRV` are drawn and stay as two
   separate Metal2 nets end to end either way, which
   `check_gate_driver_core.py`'s
   [`ground_rail_isolation`](#why-ground_rail_isolation-exists-132) check
   (added by issue #132) verifies independently of the extractor's substrate
-  model, with its own known-good/known-bad control. The underlying "one
-  NMOS body, every domain" tool limitation itself is unaffected and remains
-  filed upstream: klayout-tools
-  [#1128](https://github.com/2AMLogic/klayout-tools/issues/1128). See
+  model, with its own known-good/known-bad control. What the extractor still
+  does not resolve per island is a resistor's bulk terminal: all 542
+  `ppolyf_u` units read `GND_LOGIC` there. See
   "[Body ties and guard ring](#body-ties-and-guard-ring-132)" above for the
   full mechanism, and "[Post-layout simulation](#post-layout-simulation)"
   below for the re-run evidence against the now-fully-verified extracted

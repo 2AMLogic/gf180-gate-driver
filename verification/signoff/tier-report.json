@@ -758,7 +758,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json",
+        "file": "layout/lvs/reports/gate_driver_core/20270102-014701-e9d943f.lvs.json",
         "command": null,
         "kind": "lvs",
         "check_status": "match",
@@ -767,15 +767,15 @@
         "exit_status": 0,
         "deck_drift": {
           "state": "stale",
-          "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+          "cited_deck_content_hash": "sha256:51626a28a93bbd1af90cb9d1192bbff85cb3d090e713038301eed79ed408b334",
           "running_deck_content_hash": "sha256:5a7ccd35138dc930df29dba35f6dec4fe494a9fef0d8376b8d2f7b5b60fa34d1",
-          "cited_klt_version": "0.9.2.dev1029+g76f47afa48f1"
+          "cited_klt_version": "0.10.11.dev116+g72919b52fe22"
         },
         "reference_drift": {
           "state": "current",
           "reference": "layout/lvs/gate_driver_core.ref.spice",
-          "cited_reference_sha256": "88adadef42dd996603653c388c0954c329ecf888a7691d8c95e3bc9aa3bdf827",
-          "current_reference_sha256": "88adadef42dd996603653c388c0954c329ecf888a7691d8c95e3bc9aa3bdf827"
+          "cited_reference_sha256": "78de3bbce2ae9951879fc171921cc371ee70096273206e21c4eab4665637885b",
+          "current_reference_sha256": "78de3bbce2ae9951879fc171921cc371ee70096273206e21c4eab4665637885b"
         }
       }
     },
@@ -1594,7 +1594,7 @@
                 "path": "layout/README.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:ac5decd692566ef399c4399f5ded77fcf081462a27f4c7c318c90b99c1a57466",
+              "content_hash": "sha256:7efae0eb9771d71f60f1963c0201481529b254f8be72c6d51c0ccd9fcd18a043",
               "status": "verified"
             },
             {
@@ -1626,7 +1626,7 @@
                 "path": "verification/signoff/repo-hygiene.inventory.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:a61bdd394ff35a2dc0780c9147f606f726b124b83498aa1f6cbc2885f23670cf",
+              "content_hash": "sha256:dc666d7d3c2a191684ce98d96408d519d7f9fea3e69aa67da2bd7a8dfa0f1337",
               "status": "verified"
             },
             {
@@ -1695,7 +1695,7 @@
             }
           },
           {
-            "file": "layout/lvs/reports/gate_driver_core/20261222-030221-814ebc0.lvs.json",
+            "file": "layout/lvs/reports/gate_driver_core/20270102-014701-e9d943f.lvs.json",
             "command": null,
             "kind": "lvs",
             "check_status": "match",
@@ -1704,15 +1704,15 @@
             "exit_status": 0,
             "deck_drift": {
               "state": "stale",
-              "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+              "cited_deck_content_hash": "sha256:51626a28a93bbd1af90cb9d1192bbff85cb3d090e713038301eed79ed408b334",
               "running_deck_content_hash": "sha256:5a7ccd35138dc930df29dba35f6dec4fe494a9fef0d8376b8d2f7b5b60fa34d1",
-              "cited_klt_version": "0.9.2.dev1029+g76f47afa48f1"
+              "cited_klt_version": "0.10.11.dev116+g72919b52fe22"
             },
             "reference_drift": {
               "state": "current",
               "reference": "layout/lvs/gate_driver_core.ref.spice",
-              "cited_reference_sha256": "88adadef42dd996603653c388c0954c329ecf888a7691d8c95e3bc9aa3bdf827",
-              "current_reference_sha256": "88adadef42dd996603653c388c0954c329ecf888a7691d8c95e3bc9aa3bdf827"
+              "cited_reference_sha256": "78de3bbce2ae9951879fc171921cc371ee70096273206e21c4eab4665637885b",
+              "current_reference_sha256": "78de3bbce2ae9951879fc171921cc371ee70096273206e21c4eab4665637885b"
             }
           }
         ],
