@@ -2023,13 +2023,14 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
             for row in json.loads(path.read_text())["measurements"]
             if row["name"] in (self.RELEASE, self.ASSERT, self.RERELEASE)
         ]
-        # The re-release without its one time gate is the release card.
+        # The re-release without its time gate is the release card. The gate
+        # must be in the last two tokens: ngspice fails one before the WHEN.
         for request, row in actual:
             if row["name"] == self.RERELEASE:
                 card = row["spice"].split(" ")
-                self.assertEqual(card.count(self.GATE), 1, f"{request}: {row['spice']}")
-                card.remove(self.GATE)
-                row["spice"] = " ".join(card)
+                tail = [self.GATE, self.COMMITTED_EDGE]
+                self.assertCountEqual(card[-2:], tail, f"{request}: {row['spice']}")
+                row["spice"] = " ".join([*card[:-2], self.COMMITTED_EDGE])
 
         def crossing(name: str, edge: str, **grade) -> dict:
             level = f"v(lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
