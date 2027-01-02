@@ -37,7 +37,6 @@ import tempfile
 import unittest
 import uuid
 from collections.abc import Callable
-from copy import deepcopy
 from functools import partial
 from types import SimpleNamespace
 from typing import NamedTuple
@@ -2074,7 +2073,6 @@ _PWL_RE = re.compile(
     r"pwl\(0 \{v_start\} (\S+) \{v_start\} (\S+) \{v_hold\} (\S+) \{v_hold\}\)"
 )
 _RAMP_RE = re.compile(r"\.param t_ramp=\{max\(abs\(v_hold-v_start\)/(\S+), (\S+)\)\}")
-_AT_RE = re.compile(r"AT=(\S+)")
 
 
 def _at_suffix(literal: str) -> float:
@@ -2106,8 +2104,9 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
     # What stands today, in ``corners.params`` row order: (v_start, v_hold).
     BELOW_WINDOW_CASES = [(2.0, 2.0), (2.0, 3.2), (5.0, 3.2)]
     RELEASED_CONTROL_CASES = [(5.0, 5.0)]
-    # The ramp crossings of the lockout level, reported alone.
-    CROSSINGS = (("release_v", "FALL=1"), ("assert_v", "RISE=1"))
+    # The record samples each plateau at the end of its settling window.
+    START_WINDOW = ("10u", "19u")
+    HOLD_WINDOW = ("30u", "59u")
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -2164,78 +2163,71 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         for start in starts:
             self.assertIn((start, start), flat)
 
+    def _assert_measurements(self, name: str, request: dict) -> None:
+        """Check each probe independently of the generator and the other request.
+        A ramp that never crosses the lockout level reports a null result.
+        """
+        released = name == GUARANTEED_OFF_RELEASED_CONTROL
+        level, low = self.levels.LOCKOUT_LEVEL_V, self.levels.OUT_LOW_V
+        start_from, at_start = self.START_WINDOW
+        hold_from, at_hold = self.HOLD_WINDOW
+        start = f"FROM={start_from} TO={at_start}"
+        hold = f"FROM={hold_from} TO={at_hold}"
+        crossing = f"FIND v(VDD_DRV) WHEN v(x3.lockout)={level:g}"
+        condition = {"limits": {"min": 3.299, "max": 3.301}}
+        settled = {"limits": {"max": 0.001}}
+
+        def grade(active: bool, **limits: float) -> dict:
+            return {"spec_row": "uvlo", "limits": limits} if active else {}
+
+        expected = {
+            "vlogic_at_hold_v": (f"FIND v(VDD_LOGIC) AT={at_hold}", condition),
+            "vin_at_hold_v": (f"FIND v(IN) AT={at_hold}", condition),
+            "vdrv_start_v": (f"FIND v(VDD_DRV) AT={at_start}", {}),
+            "lockout_start_v": (f"FIND v(x3.lockout) AT={at_start}", {}),
+            "out_start_v": (f"FIND v(OUT) AT={at_start}", {}),
+            "release_v": (f"{crossing} FALL=1", {"on_unreached": "null"}),
+            "assert_v": (f"{crossing} RISE=1", {"on_unreached": "null"}),
+            "lockout_start_pp": (f"PP v(x3.lockout) {start}", settled),
+            "out_start_pp": (f"PP v(OUT) {start}", settled),
+            "lockout_hold_min": (f"MIN v(x3.lockout) {hold}", grade(not released, min=level)),
+            "lockout_hold_max": (f"MAX v(x3.lockout) {hold}", grade(released, max=level)),
+            "lockout_hold_pp": (f"PP v(x3.lockout) {hold}", settled),
+            "out_hold_min": (f"MIN v(OUT) {hold}", grade(released, min=0.9 * 5.0)),
+            "out_hold_max": (f"MAX v(OUT) {hold}", grade(not released, max=low)),
+            "out_hold_pp": (f"PP v(OUT) {hold}", settled),
+            "vdrv_hold_v": (f"FIND v(VDD_DRV) AT={at_hold}", {}),
+            "lockout_hold_v": (f"FIND v(x3.lockout) AT={at_hold}", {}),
+            "out_hold_v": (f"FIND v(OUT) AT={at_hold}", {}),
+        }
+        rows = request["measurements"]
+        names = [row["name"] for row in rows]
+        self.assertCountEqual(names, expected)
+        self.assertLess(names.index("release_v"), names.index("assert_v"))
+        for row in rows:
+            label = row["name"]
+            probe, fields = expected[label]
+            card = f".meas tran {label} {probe}"
+            with self.subTest(row=label):
+                self.assertEqual(row, {"name": label, "unit": "V", "spice": card, **fields})
+
     def test_the_two_requests_are_one_bench_with_opposite_grades(self) -> None:
-        """Both requests run the same deck, corner, analysis and rows; only
-        the four settled-window state rows differ, each carrying the grade of
-        its side of the guaranteed-off claim at the ratified levels, on the
-        ``uvlo`` row -- and each grade reads the reduction and node its label
-        names (issue #2431), so a label cannot come to grade the other
-        signal while its limit stays put. With the grades and the separately
-        tested case axis taken out, the two documents are one, row for row:
-        no other difference can hide behind them."""
+        """Both requests share the row order and everything outside the
+        separately tested case axis and measurement contents."""
+
+        def bench(request: dict) -> dict:
+            return {
+                **request,
+                "corners": {k: v for k, v in request["corners"].items() if k != "params"},
+                "measurements": [row["name"] for row in request["measurements"]],
+            }
+
         below = self.committed[GUARANTEED_OFF_BELOW_WINDOW]
         self.assertEqual(below["netlist"], "body-guaranteed-off.spice")
-        stripped = {}
         for name, request in self.committed.items():
-            names = [row["name"] for row in request["measurements"]]
-            self.assertEqual(len(names), len(set(names)), name)
-            stripped[name] = deepcopy(request)
-        rows = {
-            name: {row["name"]: row for row in request["measurements"]}
-            for name, request in stripped.items()
-        }
-        grades = {
-            GUARANTEED_OFF_BELOW_WINDOW: {
-                "lockout_hold_min": ("MIN v(x3.lockout)", {"min": self.levels.LOCKOUT_LEVEL_V}),
-                "out_hold_max": ("MAX v(OUT)", {"max": self.levels.OUT_LOW_V}),
-            },
-            GUARANTEED_OFF_RELEASED_CONTROL: {
-                "lockout_hold_max": ("MAX v(x3.lockout)", {"max": self.levels.LOCKOUT_LEVEL_V}),
-                "out_hold_min": ("MIN v(OUT)", {"min": 0.9 * 5.0}),
-            },
-        }
-        for graded_in, expected in grades.items():
-            for label, (probe, limits) in expected.items():
-                row = rows[graded_in][label]
-                card = f".meas tran {label} {probe} FROM=30u TO=59u"
-                with self.subTest(request=graded_in, row=label):
-                    self.assertEqual(row.get("limits"), limits)
-                    self.assertEqual(row.get("spec_row"), "uvlo")
-                row.pop("limits", None)
-                row.pop("spec_row", None)
-                for name in self.committed:
-                    with self.subTest(request=name, row=label, probe=probe):
-                        self.assertEqual(
-                            rows[name][label], {"name": label, "unit": "V", "spice": card}
-                        )
-        for request in stripped.values():
-            del request["corners"]["params"]
-        self.assertEqual(
-            stripped[GUARANTEED_OFF_BELOW_WINDOW], stripped[GUARANTEED_OFF_RELEASED_CONTROL]
-        )
-
-    def test_a_case_without_a_ramp_crossing_reports_it_as_data(self) -> None:
-        """The two lockout-level crossings are reported, never graded, and a
-        case whose ramp never crosses the level is ``not_reached`` data: a
-        control parked on one level, or a hold that keeps the clamp's state,
-        must not turn its corner into an error."""
-        level = f"v(x3.lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
-        for name, request in self.committed.items():
-            rows = {row["name"]: row for row in request["measurements"]}
-            for crossing, edge in self.CROSSINGS:
-                row = rows[crossing]
-                with self.subTest(request=name, row=crossing):
-                    self.assertEqual(
-                        row["spice"],
-                        f".meas tran {crossing} FIND v(VDD_DRV) WHEN {level} {edge}",
-                    )
-                    self.assertNotIn("limits", row)
-                    self.assertEqual(row["on_unreached"], "null")
-            self.assertEqual(
-                [name for name, row in rows.items() if "on_unreached" in row],
-                [crossing for crossing, _ in self.CROSSINGS],
-                name,
-            )
+            with self.subTest(request=name):
+                self._assert_measurements(name, request)
+        self.assertEqual(bench(below), bench(self.committed[GUARANTEED_OFF_RELEASED_CONTROL]))
 
     def test_every_window_lies_inside_a_plateau_of_the_decks_own_stimulus(self) -> None:
         """The deck states its supply history once, in ``vsup_drv``'s PWL and
@@ -2262,24 +2254,14 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         self.assertEqual(
             (_at_suffix(args[0]), _at_suffix(args[1])), (self.transient.TRIP_STEP_S, stop)
         )
-        for name, request in self.committed.items():
-            for row in request["measurements"]:
-                opening = row["name"].endswith("_start_pp")
-                for window in _WINDOW.finditer(row["spice"]):
-                    start, end = map(_at_suffix, window.groups())
-                    with self.subTest(
-                        request=name, row=row["name"], window=window.group(0)
-                    ):
-                        self.assertGreaterEqual(start, 0 if opening else latest_ramp_end)
-                        self.assertLessEqual(end, plateau_end if opening else stop)
-                for sample in _AT_RE.findall(row["spice"]):
-                    at = _at_suffix(sample)
-                    with self.subTest(request=name, row=row["name"], at=sample):
-                        if row["name"].endswith("_start_v"):
-                            self.assertLess(at, plateau_end)
-                        else:
-                            self.assertGreaterEqual(at, latest_ramp_end)
-                            self.assertLessEqual(at, stop)
+        start, start_sample = map(_at_suffix, self.START_WINDOW)
+        hold, hold_sample = map(_at_suffix, self.HOLD_WINDOW)
+        self.assertGreaterEqual(start, 0)
+        self.assertLess(start, start_sample)
+        self.assertLess(start_sample, plateau_end)
+        self.assertGreaterEqual(hold, latest_ramp_end)
+        self.assertLess(hold, hold_sample)
+        self.assertLessEqual(hold_sample, stop)
 
     def test_the_grades_follow_the_shared_levels_and_the_floor_gates_the_cases(
         self,
@@ -2290,38 +2272,18 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         it refuses the below-window request, naming the case parked above the
         floor; with the floor raised it still writes the committed bytes."""
 
-        def by_name(request: dict) -> dict[str, dict]:
-            return {row["name"]: row for row in request["measurements"]}
-
         built = (self.gen.below_window(), self.gen.released_control())
         for request, name in zip(built, self.committed):
             self.assertEqual(request, self.committed[name], name)
 
-        moved_limits = {
-            GUARANTEED_OFF_BELOW_WINDOW: {
-                "lockout_hold_min": {"min": 1.2},
-                "out_hold_max": {"max": 0.4},
-            },
-            GUARANTEED_OFF_RELEASED_CONTROL: {"lockout_hold_max": {"max": 1.2}},
-        }
-        committed_level = f"v(x3.lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
         with mock.patch.multiple(self.levels, LOCKOUT_LEVEL_V=1.2, OUT_LOW_V=0.4):
             moved = _load_guaranteed_off_generator()
             rewritten = (moved.below_window(), moved.released_control())
-        for name, before, after in zip(self.committed, built, rewritten):
-            was_rows, now_rows = by_name(before), by_name(after)
-            for row, was in was_rows.items():
-                now = now_rows[row]
-                with self.subTest(request=name, row=row):
-                    if row in dict(self.CROSSINGS):
-                        self.assertEqual(
-                            now["spice"],
-                            was["spice"].replace(committed_level, "v(x3.lockout)=1.2"),
-                        )
-                    elif row in moved_limits[name]:
-                        self.assertEqual(now, {**was, "limits": moved_limits[name][row]})
-                    else:
-                        self.assertEqual(now, was)
+            for name, after in zip(self.committed, rewritten):
+                with self.subTest(request=name):
+                    self._assert_measurements(name, after)
+                    before = self.committed[name]
+                    self.assertEqual({**after, "measurements": before["measurements"]}, before)
 
         with mock.patch.object(self.limits, "FALLING_RANGE", (3.0, 3.9)):
             gated = _load_guaranteed_off_generator()
