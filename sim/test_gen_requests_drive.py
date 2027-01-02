@@ -2586,9 +2586,8 @@ class DriveRequestsFollowTheManifestUvloProbes(
     attribution controls take that edit and ``DriveTransientEdit``'s
     transient edit through the one CLI run; the seventeen drive requests
     take both through the one sandbox and the four generator runs as well,
-    each read back for its ``analysis`` and its probes on its own, and the
-    schematic manifest's source-current bounds are tightened in that
-    sandbox too, each read back for its graded rows as well. The class
+    each held whole to its committed document, and the schematic manifest's
+    source-current bounds are tightened in that sandbox too. The class
     stands on ``DriveTransientEdit`` for that edit and for the facets'
     names.
 
@@ -2809,19 +2808,21 @@ class DriveRequestsFollowTheManifestUvloProbes(
         manifest's source-current bounds tightened: the floor 0.5 A -> 0.6 A
         nominal and 1.0 A -> 1.1 A stretch, a 2.0 A ceiling at both tiers.
         The four generators run once. Each of the seven shards, the two PEX
-        requests and the eight post-layout requests is read back for its
-        ``analysis``, its probes and its graded rows on their own, three
-        output fields, and then held whole to its committed document under
-        those three edits, so a corner, another bound, an option or the PEX
-        pair's host count that moved besides them fails here. The nine
-        schematic requests take the tightened ``ipeak_source_a`` row at their
-        tier: DR-0020's shard keeps its ratified 0.45 A floor under the
-        ceiling, and DR-0016's hot slow stretch shard its 0.85 A sink floor,
-        the sink row being no part of the edit. The post-layout benches'
-        manifests are not edited, so their graded rows stay the committed
-        ones. The PEX pair keeps the flat OUT probe alone, and the plain
-        drive facet's manifest carries no probe: there the analysis is the
-        only change.
+        requests and the eight post-layout requests is held whole to its
+        committed document under those three edits -- the ``analysis``, its
+        probes and its graded rows with them -- so a corner, another bound,
+        an option or the PEX pair's host count that moved besides them fails
+        here. The edited document's probes are held to the bench's and every
+        edited limit name to a graded row before that comparison, so a row
+        missing from both the committed and the regenerated request fails
+        here too. The nine schematic requests take the tightened
+        ``ipeak_source_a`` row at their tier: DR-0020's shard keeps its
+        ratified 0.45 A floor under the ceiling, and DR-0016's hot slow
+        stretch shard its 0.85 A sink floor, the sink row being no part of
+        the edit. The post-layout benches' manifests are not edited, so
+        their graded rows stay the committed ones. The PEX pair keeps the
+        flat OUT probe alone, and the plain drive facet's manifest carries
+        no probe: there the analysis is the only change.
 
         The sandbox's ``harness/klt_drive.py`` wraps ``transient_analysis``
         -- the real parser, its result given a test-only field and a zero
@@ -2877,22 +2878,13 @@ class DriveRequestsFollowTheManifestUvloProbes(
                     regenerated = json.loads((sim / rel).read_text())
                     committed = json.loads((SIM / rel).read_text())
                     limits = self._source_limits(rel)
-                    self.assertEqual(
-                        regenerated["analysis"],
-                        self.WRAPPED,
-                        "the request must take its command, timing arguments "
-                        "and all, through harness/klt_drive's "
-                        "transient_analysis, which the sandbox wraps to mark "
-                        "the analysis it returns and append a zero start time",
-                    )
-                    self.assertEqual(self._probes(regenerated), probes)
-                    self.assertEqual(
-                        self._limits(regenerated), {**self._limits(committed), **limits}
-                    )
+                    edited = self._edited(committed, probes, limits)
+                    # every edited row is the committed request's to edit, so
+                    # one missing from both sides fails here
+                    self.assertEqual(self._probes(edited), probes)
+                    self.assertLessEqual(limits.keys(), self._limits(edited).keys())
                     # and nothing but the three edits moves
-                    self.assertEqual(
-                        regenerated, self._edited(committed, probes, limits)
-                    )
+                    self.assertEqual(regenerated, edited)
         # 7 schematic shards + 2 PEX + 4 + 4 post-layout requests
         self.assertEqual(moved, 17)
 
