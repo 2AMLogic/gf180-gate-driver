@@ -53,7 +53,6 @@ sys.path.insert(0, str(REPO_ROOT / "sim"))
 import entry_point_sandbox as sandbox  # noqa: E402  (path set above)
 import klt_report  # noqa: E402  (path set above)
 import run_erc  # noqa: E402  (path set above)
-import signoff_store  # noqa: E402  (path set above)
 from entry_point_sandbox import GDS_REL, RID  # noqa: E402  (path set above)
 from test_evidence_store import fake_klt  # noqa: E402  (path set above)
 
@@ -596,10 +595,7 @@ class SharedInvocationTest(EntryPoints):
     def test_store_failure_fails_both_closed_before_any_summary(self):
         with self.subTest(entry="runner"):
             r = self.run_runner(store_fail="broker_unreachable")
-            self.assertEqual((r.rc, r.exit), (None, signoff_store.EXIT_NOT_STORED))
-            self.assertEqual(r.out, "", "a summary names paths that were never stored")
-            self.assertIn("SIGNOFF OUTPUT NOT STORED -- nothing committed (fail closed)",
-                          r.err)
+            self.assert_not_stored(r)
             self.assertFalse(self.manifest(RUNNER_BENCH).exists())
             self.assertFalse(self.reports_dir("gate_driver_core").exists(),
                              "the envelope is committed only after the store")
@@ -607,10 +603,7 @@ class SharedInvocationTest(EntryPoints):
             self.assertEqual(r.stages, {RUNNER_BENCH: [f"{RID}.erc.txt"]})
         with self.subTest(entry="control"):
             r = self.run_control(store_fail="broker_unreachable")
-            self.assertEqual((r.rc, r.exit), (None, signoff_store.EXIT_NOT_STORED))
-            self.assertEqual(r.out, "")
-            self.assertIn("SIGNOFF OUTPUT NOT STORED -- nothing committed (fail closed)",
-                          r.err)
+            self.assert_not_stored(r)
             for arm in ARMS:
                 self.assertFalse(self.manifest(self.arm_bench(arm)).exists())
             self.assertFalse(self.reports_dir("negative-control").exists())
@@ -627,9 +620,7 @@ class SharedInvocationTest(EntryPoints):
                           ("control", lambda **kw: self.run_control(**kw))):
             with self.subTest(entry=name):
                 r = run(preflight_fail=True)
-                self.assertEqual((r.rc, r.exit), (None, signoff_store.EXIT_NOT_STORED))
-                self.assertEqual(r.calls, [])
-                self.assertEqual(r.out, "")
+                self.assert_not_stored(r, preflight=True)
 
 
 class SharedFunctionTest(EntryPoints):

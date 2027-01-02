@@ -61,6 +61,7 @@ GUARANTEED_OFF_KLT = SIM / "gate-driver-core-uvlo-guaranteed-off" / "klt"
 sys.path.append(str(SIM.parent / "scripts"))
 from tracked_paths import tracked_paths  # noqa: E402
 
+from harness import uvlo_levels  # noqa: E402
 from harness.corners import CORNERS  # noqa: E402
 
 # The schematic bench's files the two item-7 generators reach, relative to
@@ -1269,7 +1270,7 @@ def _retimed_trip(
     rising = [row for row in rows if row["name"] == "rising_trip_v"]
     case.assertEqual(len(falling), 1, "a trip request has one falling_trip_v row")
     case.assertEqual(len(rising), 1, "a trip request has one rising_trip_v row")
-    level = f"v(lockout)={_load_harness('uvlo_levels').LOCKOUT_LEVEL_V:g}"
+    level = f"v(lockout)={uvlo_levels.LOCKOUT_LEVEL_V:g}"
 
     def clause(row: dict) -> list[str]:
         """A trip card's crossing clause: its tokens after ``.meas tran
