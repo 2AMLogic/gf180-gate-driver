@@ -18,7 +18,8 @@ from unittest import mock
 
 SIM = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM))
-from gen_requests_testlib import _load_by_path, _load_harness  # noqa: E402
+from gen_requests_testlib import _load_by_path  # noqa: E402
+from harness import klt_uvlo  # noqa: E402
 
 REPO = SIM.parent
 CORE_KLT = SIM / "gate-driver-core-drive-with-uvlo" / "klt"
@@ -335,7 +336,6 @@ class ColdLockoutAnalysisTests(unittest.TestCase):
         mod = _load_module()
         # Drive probe labels belong to the replay; trip labels belong to the
         # request builder, so those are renamed at the producer.
-        klt_uvlo = _load_harness("klt_uvlo")
         drive_requests = (
             CORE_KLT / "request-nominal-main.json",
             CORE_KLT / "request-nominal-ss-cold-low.json",

@@ -59,7 +59,6 @@ from gen_requests_testlib import (  # noqa: E402
     _deck_cards,
     _json_number,
     _load_by_path,
-    _load_harness,
     _parse_request,
     _regenerate_under_edit,
     _replace_once,
@@ -76,6 +75,8 @@ from gen_requests_testlib import (  # noqa: E402
     _written_campaigns,
     _written_requests,
 )
+from harness import corners as harness_corners  # noqa: E402
+from harness import klt_uvlo, uvlo_levels, uvlo_limits, uvlo_transient  # noqa: E402
 
 
 class CampaignCandidate(NamedTuple):
@@ -217,9 +218,7 @@ class UvloCommittedRequestsCarryTheSharedTargets(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.limits = _load_harness("uvlo_limits")
-        cls.levels = _load_harness("uvlo_levels")
-        cls.temps = list(_load_harness("corners").DEFAULT_TEMPERATURES_C)
+        cls.temps = list(harness_corners.DEFAULT_TEMPERATURES_C)
         cls.trip = json.loads((UVLO_KLT / "request-trip.json").read_text())
         cls.response = json.loads((UVLO_KLT / "request-response.json").read_text())
         cls.startup_ramp = json.loads(
@@ -237,8 +236,8 @@ class UvloCommittedRequestsCarryTheSharedTargets(unittest.TestCase):
         raise AssertionError(f"no measurement named {name!r}")
 
     def test_trip_limits_are_the_shared_ranges(self) -> None:
-        falling_lo, falling_hi = self.limits.FALLING_RANGE
-        rising_lo, rising_hi = self.limits.RISING_RANGE
+        falling_lo, falling_hi = uvlo_limits.FALLING_RANGE
+        rising_lo, rising_hi = uvlo_limits.RISING_RANGE
         self.assertEqual(
             self._measurement(self.trip, "falling_trip_v")["limits"],
             {"min": falling_lo, "max": falling_hi},
@@ -254,12 +253,12 @@ class UvloCommittedRequestsCarryTheSharedTargets(unittest.TestCase):
     def test_response_limit_is_the_shared_max(self) -> None:
         self.assertEqual(
             self._measurement(self.response, "response_s")["limits"],
-            {"max": self.limits.RESPONSE_MAX_S},
+            {"max": uvlo_limits.RESPONSE_MAX_S},
         )
 
     def test_measurement_thresholds_are_the_shared_levels(self) -> None:
         """The levels baked into the ``.meas`` strings, not just the bounds."""
-        lockout = f"v(lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
+        lockout = f"v(lockout)={uvlo_levels.LOCKOUT_LEVEL_V:g}"
         for name in ("falling_trip_v", "rising_trip_v"):
             self.assertIn(lockout, self._measurement(self.trip, name)["spice"])
 
@@ -268,8 +267,8 @@ class UvloCommittedRequestsCarryTheSharedTargets(unittest.TestCase):
         # proxy -- see ``harness/klt_uvlo.py``'s ``RESPONSE_TRIG_V`` for the
         # ~1 ns difference from the harness record, which timed from each
         # corner's own measured trip.
-        self.assertIn(f"VAL={self.limits.FALLING_TYP:g} FALL=1", response)
-        self.assertIn(f"VAL={self.levels.OUT_LOW_V:g} FALL=1", response)
+        self.assertIn(f"VAL={uvlo_limits.FALLING_TYP:g} FALL=1", response)
+        self.assertIn(f"VAL={uvlo_levels.OUT_LOW_V:g} FALL=1", response)
 
     def test_temperature_axis_is_the_harness_default(self) -> None:
         for request in (self.trip, self.response):
@@ -285,10 +284,10 @@ class UvloCommittedRequestsCarryTheSharedTargets(unittest.TestCase):
         level, OUT-low proxy and temperature axis are the ones the sign-off
         trip and response requests are graded with.
         """
-        lockout = f"v(lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
+        lockout = f"v(lockout)={uvlo_levels.LOCKOUT_LEVEL_V:g}"
         self.assertEqual(
             self._measurement(self.startup_ramp, "release_v")["limits"],
-            {"min": self.limits.FALLING_RANGE[0]},
+            {"min": uvlo_limits.FALLING_RANGE[0]},
         )
         for name in ("release_v", "assert_v"):
             self.assertIn(
@@ -296,11 +295,11 @@ class UvloCommittedRequestsCarryTheSharedTargets(unittest.TestCase):
             )
         self.assertEqual(
             self._measurement(self.startup_hold, "lockout_min")["limits"],
-            {"min": self.levels.LOCKOUT_LEVEL_V},
+            {"min": uvlo_levels.LOCKOUT_LEVEL_V},
         )
         self.assertEqual(
             self._measurement(self.startup_hold, "out_max")["limits"],
-            {"max": self.levels.OUT_LOW_V},
+            {"max": uvlo_levels.OUT_LOW_V},
         )
         for request in (self.startup_ramp, self.startup_hold):
             self.assertEqual(request["corners"]["temperature_c"], self.temps)
@@ -339,7 +338,7 @@ class UvloGradingLimitsHaveOneDefinition(unittest.TestCase):
                 for name, value in self.PATCHED.items():
                     module.write(f"\n{name} = {value!r}\n")
 
-        before = self._limits_by_row(_load_harness("uvlo_limits"))
+        before = self._limits_by_row(uvlo_limits)
         after = self._limits_by_row(SimpleNamespace(**self.PATCHED))
         for name, bounds in before.items():
             for key, value in bounds.items():
@@ -389,8 +388,7 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
         read ``drive_rail_v`` from a vector. The label parity itself, over
         the whole inventory, is ``sim/test_gen_requests.py``'s.
         """
-        levels = _load_harness("uvlo_levels")
-        old_lockout, old_out_low = levels.LOCKOUT_LEVEL_V, levels.OUT_LOW_V
+        old_lockout, old_out_low = uvlo_levels.LOCKOUT_LEVEL_V, uvlo_levels.OUT_LOW_V
         lockout, out_low = 1.2, 0.4
         self.assertNotEqual(old_lockout, lockout)
         self.assertNotEqual(old_out_low, out_low)
@@ -536,7 +534,6 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.corners = _load_harness("corners")
         cls.gen = _load_uvlo_trip_generator()
 
     def test_process_axis_is_each_mos_corner_led_by_its_mos_section(self) -> None:
@@ -544,17 +541,17 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
         set, and each entry's first section -- the MOS-first order the
         harness documents -- is that corner's MOS section: the grid the
         committed harness record's corner ids carry."""
-        mos = self.corners.CORNER_SETS["mos"]
+        mos = harness_corners.CORNER_SETS["mos"]
         process = self.gen.trip()["corners"]["process"]
         self.assertEqual([entry["name"] for entry in process], list(mos))
         sections = [entry["sections"][0] for entry in process]
         self.assertEqual(
-            sections, [self.corners.CORNERS[name].sections[0] for name in mos]
+            sections, [harness_corners.CORNERS[name].sections[0] for name in mos]
         )
         self.assertEqual(sections, self.SECTIONS)
 
     def test_temperature_axis_is_the_harness_default(self) -> None:
-        default = self.corners.DEFAULT_TEMPERATURES_C
+        default = harness_corners.DEFAULT_TEMPERATURES_C
         self.assertEqual(default, tuple(self.TEMPS))
         for request in (
             self.gen.trip(),
@@ -571,7 +568,7 @@ class UvloSweepAxesHaveOneDefinition(unittest.TestCase):
         sections = {
             name: [
                 f"{name}-{section}-edited"
-                for section in self.corners.CORNERS[name].sections
+                for section in harness_corners.CORNERS[name].sections
             ]
             for name in self.EDITED_MOS
         }
@@ -1475,16 +1472,13 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.transient = _load_harness("uvlo_transient")
-        cls.uvlo = _load_harness("klt_uvlo")
         cls.gen = _load_uvlo_trip_generator()
-        cls.limits = _load_harness("uvlo_limits")
 
     def _tran_args(self) -> dict[str, str]:
         return {
-            "trip": self.transient.trip_tran_args(),
-            "trip_slow": self.transient.trip_tran_args(self.SLOW_TRIP_END_S),
-            "response": self.transient.response_tran_args(),
+            "trip": uvlo_transient.trip_tran_args(),
+            "trip_slow": uvlo_transient.trip_tran_args(self.SLOW_TRIP_END_S),
+            "response": uvlo_transient.response_tran_args(),
         }
 
     def test_committed_bytes_carry_the_shared_arguments(self) -> None:
@@ -1501,8 +1495,8 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
             {"trip": "10n 40u", "trip_slow": "10n 400u", "response": "0.05n 2000n"},
         )
         _, stop = shared["response"].split()
-        self.assertEqual(stop, f"{self.transient.RESPONSE_STOP_S * 1e9:g}n")
-        self.assertEqual(self.uvlo.trip()["analysis"], {"kind": "tran", "args": shared["trip"]})
+        self.assertEqual(stop, f"{uvlo_transient.RESPONSE_STOP_S * 1e9:g}n")
+        self.assertEqual(klt_uvlo.trip()["analysis"], {"kind": "tran", "args": shared["trip"]})
         self.assertEqual(
             self.gen.response()["analysis"],
             {"kind": "tran", "args": shared["response"]},
@@ -1550,7 +1544,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         committed bytes.
         """
         committed_request = self.gen.response()
-        with mock.patch.object(self.transient, "RESPONSE_STOP_S", self.MOVED_STOP_S):
+        with mock.patch.object(uvlo_transient, "RESPONSE_STOP_S", self.MOVED_STOP_S):
             request = self.gen.response()
 
         step, stop = committed_request["analysis"]["args"].split()
@@ -1601,11 +1595,11 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
         With the shared stop at 50 us, the trip request is its committed
         analysis with the stop moved (``40u`` -> ``50u``) and nothing else.
         """
-        committed_request = self.uvlo.trip()
-        with mock.patch.object(self.transient, "TRIP_STOP_S", self.MOVED_TRIP_STOP_S):
-            request = self.uvlo.trip()
+        committed_request = klt_uvlo.trip()
+        with mock.patch.object(uvlo_transient, "TRIP_STOP_S", self.MOVED_TRIP_STOP_S):
+            request = klt_uvlo.trip()
             self.assertEqual(
-                self.transient.trip_tran_args(), f"10n {self.MOVED_TRIP_STOP}"
+                uvlo_transient.trip_tran_args(), f"10n {self.MOVED_TRIP_STOP}"
             )
         self.assertEqual(
             committed_request["analysis"], {"kind": "tran", "args": "10n 40u"}
@@ -1629,11 +1623,11 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
                 ((15e-6, "12n 50u"), (20e-6, "12n 50u"), (25e-6, "12n 50u"), (30e-6, "12n 60u")),
             ),
         ):
-            with mock.patch.multiple(self.transient, TRIP_STEP_S=step_s, TRIP_STOP_S=stop_s):
+            with mock.patch.multiple(uvlo_transient, TRIP_STEP_S=step_s, TRIP_STOP_S=stop_s):
                 for edge_s, expected in cases:
                     with self.subTest(step_s=step_s, stop_s=stop_s, edge_s=edge_s):
                         self.assertEqual(
-                            self.uvlo.trip(edge_s=edge_s)["analysis"],
+                            klt_uvlo.trip(edge_s=edge_s)["analysis"],
                             {"kind": "tran", "args": expected},
                         )
 
@@ -1713,7 +1707,7 @@ class UvloTransientArgumentsHaveOneDefinition(unittest.TestCase):
 
         Nothing else in a moved request changes, and every other request,
         the rail and startup ones included, keeps its committed bytes."""
-        typ = self.limits.FALLING_TYP
+        typ = uvlo_limits.FALLING_TYP
         old_trig = f"TRIG v(VDD_DRV) VAL={typ:g} FALL=1"
         new_trig = f"TRIG v(VDD_DRV) VAL={self.MOVED_FALLING_TYP:g} FALL=1"
         new_peak = f"{self.MOVED_TRIP_EDGE_S * 1e6:g}u"
@@ -1776,23 +1770,17 @@ class UvloBuildersReturnFreshContainers(unittest.TestCase):
 
     ANALYSIS = {"kind": "op", "args": ""}
 
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.uvlo = _load_harness("klt_uvlo")
-        cls.corners = _load_harness("corners")
-        cls.limits = _load_harness("uvlo_limits")
-
     def test_editing_one_requests_axis_reaches_no_other_request(self) -> None:
-        expected = list(self.corners.DEFAULT_TEMPERATURES_C)
-        first = self.uvlo.trip()
-        second = self.uvlo.base("body.spice", self.ANALYSIS, [])
+        expected = list(harness_corners.DEFAULT_TEMPERATURES_C)
+        first = klt_uvlo.trip()
+        second = klt_uvlo.base("body.spice", self.ANALYSIS, [])
         self.assertEqual(first["corners"]["temperature_c"], expected)
         first["corners"]["temperature_c"].append(999.0)
         self.assertEqual(second["corners"]["temperature_c"], expected)
-        self.assertEqual(self.uvlo.trip()["corners"]["temperature_c"], expected)
+        self.assertEqual(klt_uvlo.trip()["corners"]["temperature_c"], expected)
 
     def test_explicit_empty_temperature_axis(self) -> None:
-        request = self.uvlo.base("body.spice", self.ANALYSIS, [], temps=[])
+        request = klt_uvlo.base("body.spice", self.ANALYSIS, [], temps=[])
         self.assertEqual(request["corners"]["temperature_c"], [])
 
     def test_the_callers_axis_containers_are_not_the_requests(self) -> None:
@@ -1800,8 +1788,8 @@ class UvloBuildersReturnFreshContainers(unittest.TestCase):
         an edit to the request's does not reach the caller's."""
         temps = [27.0]
         supply_v = {"vsup_drv": [6.0]}
-        overridden = self.uvlo.base("body.spice", self.ANALYSIS, [], temps=temps)
-        swept = self.uvlo.base("body.spice", self.ANALYSIS, [], supply_v=supply_v)
+        overridden = klt_uvlo.base("body.spice", self.ANALYSIS, [], temps=temps)
+        swept = klt_uvlo.base("body.spice", self.ANALYSIS, [], supply_v=supply_v)
         self.assertEqual(overridden["corners"]["temperature_c"], temps)
         self.assertIsNot(overridden["corners"]["temperature_c"], temps)
         self.assertEqual(swept["corners"]["supply_v"], supply_v)
@@ -1816,15 +1804,15 @@ class UvloBuildersReturnFreshContainers(unittest.TestCase):
         def limits() -> dict:
             return {
                 m["name"]: m["limits"]
-                for m in self.uvlo.trip()["measurements"]
+                for m in klt_uvlo.trip()["measurements"]
                 if "limits" in m
             }
 
         expected = {
             name: {"min": low, "max": high}
             for name, (low, high) in (
-                ("falling_trip_v", self.limits.FALLING_RANGE),
-                ("rising_trip_v", self.limits.RISING_RANGE),
+                ("falling_trip_v", uvlo_limits.FALLING_RANGE),
+                ("rising_trip_v", uvlo_limits.RISING_RANGE),
             )
         }
         first, second = limits(), limits()
@@ -2179,9 +2167,6 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.levels = _load_harness("uvlo_levels")
-        cls.limits = _load_harness("uvlo_limits")
-        cls.transient = _load_harness("uvlo_transient")
         cls.gen = _load_guaranteed_off_generator()
         cls.committed = {
             name: json.loads((GUARANTEED_OFF_KLT / name).read_text())
@@ -2214,7 +2199,7 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
             self.assertEqual([entry["name"] for entry in corners["process"]], ["ff"], name)
             self.assertEqual(corners["temperature_c"], [125.0], name)
             self.assertNotIn("supply_v", corners, name)
-        floor = self.limits.FALLING_RANGE[0]
+        floor = uvlo_limits.FALLING_RANGE[0]
         below = self._cases(GUARANTEED_OFF_BELOW_WINDOW)
         for _, hold in below:
             self.assertLess(hold, floor, hold)
@@ -2237,7 +2222,7 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         A ramp that never crosses the lockout level reports a null result.
         """
         released = name == GUARANTEED_OFF_RELEASED_CONTROL
-        level, low = self.levels.LOCKOUT_LEVEL_V, self.levels.OUT_LOW_V
+        level, low = uvlo_levels.LOCKOUT_LEVEL_V, uvlo_levels.OUT_LOW_V
         start_from, at_start = self.START_WINDOW
         hold_from, at_hold = self.HOLD_WINDOW
         start = f"FROM={start_from} TO={at_start}"
@@ -2321,7 +2306,7 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         self.assertLess(latest_ramp_end, stop)
         args = self.committed[GUARANTEED_OFF_BELOW_WINDOW]["analysis"]["args"].split()
         self.assertEqual(
-            (_at_suffix(args[0]), _at_suffix(args[1])), (self.transient.TRIP_STEP_S, stop)
+            (_at_suffix(args[0]), _at_suffix(args[1])), (uvlo_transient.TRIP_STEP_S, stop)
         )
         start, start_sample = map(_at_suffix, self.START_WINDOW)
         hold, hold_sample = map(_at_suffix, self.HOLD_WINDOW)
@@ -2345,7 +2330,7 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         for request, name in zip(built, self.committed):
             self.assertEqual(request, self.committed[name], name)
 
-        with mock.patch.multiple(self.levels, LOCKOUT_LEVEL_V=1.2, OUT_LOW_V=0.4):
+        with mock.patch.multiple(uvlo_levels, LOCKOUT_LEVEL_V=1.2, OUT_LOW_V=0.4):
             moved = _load_guaranteed_off_generator()
             rewritten = (moved.below_window(), moved.released_control())
             for name, after in zip(self.committed, rewritten):
@@ -2354,7 +2339,7 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
                     before = self.committed[name]
                     self.assertEqual({**after, "measurements": before["measurements"]}, before)
 
-        with mock.patch.object(self.limits, "FALLING_RANGE", (3.0, 3.9)):
+        with mock.patch.object(uvlo_limits, "FALLING_RANGE", (3.0, 3.9)):
             gated = _load_guaranteed_off_generator()
             with self.assertRaises(SystemExit) as refused:
                 gated.below_window()
@@ -2363,7 +2348,7 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
                 gated.released_control(),
                 self.committed[GUARANTEED_OFF_RELEASED_CONTROL],
             )
-        with mock.patch.object(self.limits, "FALLING_RANGE", (3.5, 3.9)):
+        with mock.patch.object(uvlo_limits, "FALLING_RANGE", (3.5, 3.9)):
             self.assertEqual(
                 _load_guaranteed_off_generator().below_window(),
                 self.committed[GUARANTEED_OFF_BELOW_WINDOW],

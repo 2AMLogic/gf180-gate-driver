@@ -57,7 +57,6 @@ from gen_requests_testlib import (  # noqa: E402
     _install_above_entry_point,
     _is_comment,
     _json_number,
-    _load_harness,
     _parse_request,
     _regenerate_under_edit,
     _replace_once,
@@ -76,6 +75,7 @@ from gen_requests_testlib import (  # noqa: E402
     _window_starts,
     _written_files,
 )
+from harness import uvlo_levels, uvlo_limits, uvlo_mismatch  # noqa: E402
 
 
 def _committed_startup_outputs(
@@ -371,9 +371,7 @@ class TheMirrorSweepIsSpacedByThePairItSteps(unittest.TestCase):
         size = re.search(r" L=([.\d]+)u W=([.\d]+)u ", card)
         self.assertIsNotNone(size, card)
         length, width = map(float, size.groups())
-        return _load_harness("uvlo_mismatch").model_sigma(
-            card.split()[5], length, width, "delvto"
-        )
+        return uvlo_mismatch.model_sigma(card.split()[5], length, width, "delvto")
 
     def test_the_committed_body_steps_the_core_mirror_alone(self) -> None:
         """``+mirror_delta/2`` on the first of the pair, ``-mirror_delta/2``
@@ -819,7 +817,6 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.levels = _load_harness("uvlo_levels")
         cls.startup = {
             path.name: json.loads(path.read_text())
             for path in _tracked_startup_requests()
@@ -867,16 +864,16 @@ class StartupRequestsShareTheirMeasurementDefinitions(unittest.TestCase):
         below = STARTUP_BELOW_WINDOW_REQUESTS
         self._assert_probe(
             "lockout_min", "MIN v(lockout)",
-            dict.fromkeys(below, {"min": self.levels.LOCKOUT_LEVEL_V}),
+            dict.fromkeys(below, {"min": uvlo_levels.LOCKOUT_LEVEL_V}),
         )
         self._assert_probe(
             "out_max", "MAX v(OUT)",
-            dict.fromkeys(below, {"max": self.levels.OUT_LOW_V}),
+            dict.fromkeys(below, {"max": uvlo_levels.OUT_LOW_V}),
         )
 
     def test_the_settled_lockout_average_is_one_definition(self) -> None:
         """The ramps grade release. The 5 V dead-init case only reports it."""
-        released = {"max": self.levels.LOCKOUT_LEVEL_V}
+        released = {"max": uvlo_levels.LOCKOUT_LEVEL_V}
         self._assert_probe(
             "lockout_settled", "AVG v(lockout)",
             {
@@ -1951,11 +1948,6 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
     EXIT = "request-bandgap-pdk-r-bigmirror-headroom.json"
     REGULATION_EXIT = "regulation_exit_v"
 
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.levels = _load_harness("uvlo_levels")
-        cls.limits = _load_harness("uvlo_limits")
-
     def test_the_release_crossings_are_one_definition(self) -> None:
         """Off the committed files, whole rows against ones built here from
         the shared level and floor: the two slow ramps carry exactly one
@@ -1986,11 +1978,11 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
                 row["spice"] = " ".join([*card[:-2], self.COMMITTED_EDGE])
 
         def crossing(name: str, edge: str, **grade) -> dict:
-            level = f"v(lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
+            level = f"v(lockout)={uvlo_levels.LOCKOUT_LEVEL_V:g}"
             spice = f".meas tran {name} FIND v(VDD_DRV) WHEN {level} {edge}"
             return {"name": name, "unit": "V", "spice": spice, **grade}
 
-        grade = {"spec_row": "uvlo", "limits": {"min": self.limits.FALLING_RANGE[0]}}
+        grade = {"spec_row": "uvlo", "limits": {"min": uvlo_limits.FALLING_RANGE[0]}}
         release = crossing(self.RELEASE, self.COMMITTED_EDGE, **grade)
         assertion = crossing(self.ASSERT, "RISE=1")
         rerelease = crossing(self.RERELEASE, self.COMMITTED_EDGE, **grade)

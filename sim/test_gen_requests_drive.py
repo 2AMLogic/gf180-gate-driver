@@ -55,7 +55,6 @@ from gen_requests_testlib import (  # noqa: E402
     _expect_moved_dut,
     _install_above_entry_point,
     _load_by_path,
-    _load_harness,
     _mirror_attribution,
     _mirror_generators,
     _parse_request,
@@ -70,6 +69,7 @@ from gen_requests_testlib import (  # noqa: E402
     _written_files,
     _written_requests,
 )
+from harness import klt_drive  # noqa: E402
 from harness.schematic_deck import IN_DELAY_NS, in_pulse, include_target  # noqa: E402
 
 
@@ -743,7 +743,6 @@ class PostlayoutDriveGeneratorsReadTheirManifests(
         ``harness.klt_drive`` itself: the assembly is the harness module's,
         and the CLI does not bind it.
         """
-        klt_drive = _load_harness("klt_drive")
         tb = klt_drive.manifest(SIM / self.DRIVE / "klt")
         for name in ("vout_max_v", "n6_max_v"):
             with self.subTest(name=name):
@@ -951,10 +950,6 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
     TIERS = ("nominal", "stretch")
     SUFFIXES = ("", "-rc")
 
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.klt_drive = _load_harness("klt_drive")
-
     def test_every_committed_request_is_the_shared_builder_over_its_body(
         self,
     ) -> None:
@@ -968,13 +963,13 @@ class PostlayoutDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         stay distinct from numbers at every depth."""
 
         for slug in (self.DRIVE, self.UVLO):
-            tb = self.klt_drive.manifest(SIM / slug / "klt")
-            extras = self.klt_drive.uvlo_probes(tb) if slug == self.UVLO else ()
+            tb = klt_drive.manifest(SIM / slug / "klt")
+            extras = klt_drive.uvlo_probes(tb) if slug == self.UVLO else ()
             for body, suffix in (("body.spice", ""), ("body-rc.spice", "-rc")):
                 for tier in self.TIERS:
                     name = f"request-{tier}{suffix}.json"
                     with self.subTest(request=f"{slug}/klt/{name}"):
-                        built = self.klt_drive.request(
+                        built = klt_drive.request(
                             body, tb, tier == "stretch", extras
                         )
                         committed = (SIM / slug / "klt" / name).read_text()
@@ -1264,16 +1259,15 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.klt_drive = _load_harness("klt_drive")
-        cls.tb = cls.klt_drive.manifest(CORE_KLT)
+        cls.tb = klt_drive.manifest(CORE_KLT)
 
     def _schematic(self, processes, temps, points, tier, overrides=None):
         """The shared builder over rail points given as (logic V, drive V)."""
-        return self.klt_drive.schematic_request(
+        return klt_drive.schematic_request(
             self.tb,
             processes,
             temps,
-            self.klt_drive.paired_supply_v(points),
+            klt_drive.paired_supply_v(points),
             tier,
             overrides=overrides,
         )
@@ -1310,18 +1304,18 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
         for tier, hosts in self.PEX_HOSTS:
             with self.subTest(request=f"pex/request-{tier}.json"):
                 if tier == "stretch":
-                    supply = self.klt_drive.stretch_supply_v()
+                    supply = klt_drive.stretch_supply_v()
                 else:
-                    supply = self.klt_drive.nominal_supply_v()
-                built = self.klt_drive.schematic_request(
+                    supply = klt_drive.nominal_supply_v()
+                built = klt_drive.schematic_request(
                     self.tb,
-                    self.klt_drive.PROCESSES,
-                    self.klt_drive.TEMPS_C,
+                    klt_drive.PROCESSES,
+                    klt_drive.TEMPS_C,
                     supply,
                     tier,
                 )
                 built["netlist"] = "body.spice"
-                built["measurements"] = self.klt_drive.pex_measurements(
+                built["measurements"] = klt_drive.pex_measurements(
                     built["measurements"]
                 )
                 built.setdefault("remote", {})["hosts"] = hosts
@@ -1419,7 +1413,7 @@ class SchematicDriveGeneratorsShareTheHarnessBuilder(unittest.TestCase):
                 )
 
         built = self._schematic(["ss"], [27.0], [self.STRETCH], "stretch")
-        built["measurements"] = self.klt_drive.pex_measurements(
+        built["measurements"] = klt_drive.pex_measurements(
             built["measurements"]
         )
         switch = root / "sim" / klt / "design.ngspice"

@@ -39,9 +39,10 @@ from gen_requests_testlib import (  # noqa: E402
     _WINDOW,
     _is_comment,
     _load_by_path,
-    _load_harness,
     _seconds,
 )
+from harness import corners as harness_corners  # noqa: E402
+from harness import uvlo_levels, uvlo_limits  # noqa: E402
 
 CLOSURE_KLT = SIM / "gate-driver-core-uvlo-closure-test" / "klt"
 STAIRCASE = "request-closure-staircase.json"
@@ -63,9 +64,6 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.gen = _load_by_path(CLOSURE_KLT / "gen_requests.py", "closure_gen_for_test")
-        cls.levels = _load_harness("uvlo_levels")
-        cls.limits = _load_harness("uvlo_limits")
-        cls.corners = _load_harness("corners")
         cls.requests = {
             name: json.loads((CLOSURE_KLT / name).read_text())
             for name in (STAIRCASE, CONTROL, FALLING, RISING, *DEMO)
@@ -119,9 +117,9 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
 
     def test_the_current_limit_is_the_pull_up_current_at_out_s_low_proxy(self) -> None:
         self.assertAlmostEqual(
-            self.gen.IPD_MIN_A, (5.0 - self.levels.OUT_LOW_V) / 100e3, places=15
+            self.gen.IPD_MIN_A, (5.0 - uvlo_levels.OUT_LOW_V) / 100e3, places=15
         )
-        self.assertEqual(self.gen.WINDOW_EDGE_V, self.limits.FALLING_RANGE[0])
+        self.assertEqual(self.gen.WINDOW_EDGE_V, uvlo_limits.FALLING_RANGE[0])
 
     def test_both_staircases_grade_the_clamp_current_and_out_over_whole_windows(self) -> None:
         windows = (
@@ -133,7 +131,7 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
             for direction, window in windows:
                 for key, probe, limits in (
                     (f"ipd_min_{direction}_a", "MIN @m.x3.xmpd.m0[id]", {"min": self.gen.IPD_MIN_A}),
-                    (f"out_max_{direction}_v", "MAX v(OUT)", {"max": self.levels.OUT_LOW_V}),
+                    (f"out_max_{direction}_v", "MAX v(OUT)", {"max": uvlo_levels.OUT_LOW_V}),
                 ):
                     with self.subTest(request=name, row=key):
                         row = rows[key]
@@ -178,15 +176,15 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         every list still has one length. Each request's whole ``corners``
         object is compared: the ``v_logic`` points may come in any order, and
         nothing else may differ."""
-        vlogic = next(rail for rail in self.corners.DEFAULT_RAILS if rail.name == "vlogic")
-        rails = self.corners.supply_points(vlogic.nominal_v, vlogic.tolerance)
+        vlogic = next(rail for rail in harness_corners.DEFAULT_RAILS if rail.name == "vlogic")
+        rails = harness_corners.supply_points(vlogic.nominal_v, vlogic.tolerance)
         self.assertEqual(rails, [2.97, 3.3, 3.63])
         grid = {
             "process": [
                 {"name": corner.name, "sections": list(corner.sections)}
-                for corner in self.corners.resolve_corners(None)
+                for corner in harness_corners.resolve_corners(None)
             ],
-            "temperature_c": list(self.corners.DEFAULT_TEMPERATURES_C),
+            "temperature_c": list(harness_corners.DEFAULT_TEMPERATURES_C),
         }
         hold = self.gen.WINDOW_EDGE_V
         for name, fixed in (
@@ -228,19 +226,19 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
             with self.subTest(request=name):
                 self.assertEqual(
                     rows["crossing_v"]["spice"],
-                    f".meas tran crossing_v FIND v(VDD_DRV) WHEN v(x3.lockout)={self.levels.LOCKOUT_LEVEL_V:g} {edge}",
+                    f".meas tran crossing_v FIND v(VDD_DRV) WHEN v(x3.lockout)={uvlo_levels.LOCKOUT_LEVEL_V:g} {edge}",
                 )
                 self.assertEqual(rows["crossing_v"]["limits"], {"min": self.gen.WINDOW_EDGE_V})
                 self.assertEqual(rows["crossing_v"]["on_unreached"], "null")
                 for row in ("lockout_start_pp", "out_start_pp"):
                     self.assertEqual(rows[row]["limits"], {"max": 0.001}, row)
                 self.assertEqual(rows["ipd_hold_min_a"]["limits"], {"min": self.gen.IPD_MIN_A})
-                self.assertEqual(rows["out_hold_max_v"]["limits"], {"max": self.levels.OUT_LOW_V})
+                self.assertEqual(rows["out_hold_max_v"]["limits"], {"max": uvlo_levels.OUT_LOW_V})
         falling, rising = self._rows(FALLING), self._rows(RISING)
-        self.assertEqual(falling["lockout_start_v"]["limits"], {"max": self.levels.LOCKOUT_LEVEL_V})
+        self.assertEqual(falling["lockout_start_v"]["limits"], {"max": uvlo_levels.LOCKOUT_LEVEL_V})
         self.assertEqual(falling["out_start_v"]["limits"], {"min": 4.5})
-        self.assertEqual(rising["lockout_start_v"]["limits"], {"min": self.levels.LOCKOUT_LEVEL_V})
-        self.assertEqual(rising["out_start_v"]["limits"], {"max": self.levels.OUT_LOW_V})
+        self.assertEqual(rising["lockout_start_v"]["limits"], {"min": uvlo_levels.LOCKOUT_LEVEL_V})
+        self.assertEqual(rising["out_start_v"]["limits"], {"max": uvlo_levels.OUT_LOW_V})
         self.assertEqual(rising["ipd_start_a"]["limits"], {"min": self.gen.IPD_MIN_A})
         self.assertNotIn("limits", falling["ipd_start_a"])
 
@@ -251,10 +249,10 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         thing standing between such a run and a pass."""
         rows = self._rows(FALLING)
         self.assertLessEqual(
-            rows["lockout_start_v"]["limits"]["max"], self.levels.LOCKOUT_LEVEL_V
+            rows["lockout_start_v"]["limits"]["max"], uvlo_levels.LOCKOUT_LEVEL_V
         )
         self.assertGreaterEqual(
-            rows["lockout_hold_min_v"]["limits"]["min"], self.levels.LOCKOUT_LEVEL_V
+            rows["lockout_hold_min_v"]["limits"]["min"], uvlo_levels.LOCKOUT_LEVEL_V
         )
         self.assertEqual(
             rows["lockout_hold_min_v"]["spice"],
