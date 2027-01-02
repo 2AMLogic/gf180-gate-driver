@@ -468,9 +468,8 @@ class OverrideStudyGenerator(unittest.TestCase):
         tb = study.manifest(study.CORE_KLT)
         bases = study.item5_shard_requests(tb)
         original_bases = deepcopy(bases)
-        decks = {arm: f"body-drive-{arm}.spice" for arm in ARMS}
         with mock.patch.object(study, "item5_shard_requests", return_value=bases) as build:
-            requests = study.drive_requests(tb, decks)
+            requests = study.drive_requests(tb)
         build.assert_called_once_with(tb)
         self.assertEqual(
             list(requests),
@@ -493,6 +492,28 @@ class OverrideStudyGenerator(unittest.TestCase):
         self.assertEqual(run.returncode, 0)
         for name in self.requests:
             self.assertEqual((other / name).read_bytes(), (self.out / name).read_bytes(), name)
+
+    def test_a_deck_mismatch_refuses_before_anything_is_written(self) -> None:
+        study = _load_by_path(self.root / "sim" / SCRIPT, "uvlo_override_for_test")
+        render = study.bodies
+        ramp_decks = [f"body-ramp-{arm}.spice" for arm in ARMS]
+
+        def without_ramp(*args):
+            return {name: text for name, text in render(*args).items() if name not in ramp_decks}
+
+        def with_orphan(*args):
+            return {**render(*args), "body-orphan.spice": ""}
+
+        for label, renderer, message in (
+            ("missing", without_ramp, f"not rendered {ramp_decks}, not requested []"),
+            ("orphan", with_orphan, "not rendered [], not requested ['body-orphan.spice']"),
+        ):
+            with self.subTest(label):
+                out = self.root / f"deck-{label}"
+                with mock.patch.object(study, "bodies", renderer):
+                    with self.assertRaisesRegex(ValueError, re.escape(message)):
+                        study.generate(out)
+                self.assertFalse(out.exists())
 
     def test_a_stale_variant_refuses_before_anything_is_written(self) -> None:
         stale = self.root / "stale"

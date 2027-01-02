@@ -450,10 +450,7 @@ class SharedComparisonTest(EntryPoints):
                           ("control", lambda **kw: self.run_control(_mismatch(), **kw))):
             with self.subTest(entry=name):
                 r = run(store_fail="broker_unreachable")
-                self.assertEqual((r.rc, r.exit), (None, signoff_store.EXIT_NOT_STORED))
-                self.assertEqual(r.out, "")
-                self.assertIn("SIGNOFF OUTPUT NOT STORED -- nothing committed (fail closed)",
-                              r.err)
+                self.assert_not_stored(r)
                 for bench in (RUNNER_BENCH, CONTROL_BENCH):
                     self.assertFalse(self.manifest(bench).exists())
                 self.assertFalse(self.reports_dir("gate_driver_core").exists())
@@ -465,9 +462,7 @@ class SharedComparisonTest(EntryPoints):
                           ("control", lambda **kw: self.run_control(_mismatch(), **kw))):
             with self.subTest(entry=name):
                 r = run(preflight_fail=True)
-                self.assertEqual((r.rc, r.exit), (None, signoff_store.EXIT_NOT_STORED))
-                self.assertEqual(r.calls, [])
-                self.assertEqual(r.out, "")
+                self.assert_not_stored(r, preflight=True)
 
 
 if __name__ == "__main__":
