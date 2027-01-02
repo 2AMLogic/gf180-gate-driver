@@ -9,12 +9,22 @@ the stream, not a replay of how it was built:
     ``klt extract --deck gf180mcu`` the layout and compare every extracted
     transistor against ``design/netlist/gate_driver_core.spice``, flattened.
     A netlist device with ``nf=N m=M`` must appear as exactly ``N*M``
-    extracted transistors of width ``W/N`` and the same length, whose gate net
-    and (unordered) source/drain net pair match the schematic's (every device
-    in the committed netlist has ``nf=1``, so today that is ``M`` transistors
-    of width ``W``).  This is the issue's "connectivity/device-count check
-    against the source netlist" -- it is deliberately *not* a full LVS run
-    (that is issue #105's scope).
+    extracted transistors of the same model, width ``W/N`` and the same
+    length, whose gate net and (unordered) source/drain net pair match the
+    schematic's (every device in the committed netlist has ``nf=1``, so today
+    that is ``M`` transistors of width ``W``).  This is the issue's
+    "connectivity/device-count check against the source netlist" -- it is
+    deliberately *not* a full LVS run (that is issue #105's scope).
+
+    The model is the full PDK name, voltage class included (issue #2469).
+    ``klt extract --pdk`` writes ``nfet_06v0``/``pfet_06v0`` for a transistor
+    drawn inside ``Dualgate`` and ``nfet_03v3``/``pfet_03v3`` for one that is
+    not (klayout-tools #1119, klt 0.3.0), so a 5V/6V device drawn without its
+    thick-oxide marker fails here, by name.  `klt lvs` does not see that
+    fault: it compares the deck's generic ``nfet``/``pfet`` classes
+    (``lvs/make_reference.py``, transform 2).  A `klt` older than 0.3.0
+    extracts every transistor as a 3.3V model, so this check fails on each
+    5V/6V device under it instead of passing.
 
     Note what this check can and cannot see: it re-derives the expected list
     through the generator's own ``parse_netlist_full``, so it audits the
@@ -108,12 +118,16 @@ the stream, not a replay of how it was built:
     and raise no spacing violation.
 
 ``voltage_domain``
-    ``klt layers --flattened`` for the marker layers, plus the
-    ``voltage_domain_warnings`` block ``klt extract`` returns.  gf180mcu's
-    curated klt deck does not model ``Dualgate`` scoping (klayout-tools #552),
-    so every thick-oxide device extracts against the 3.3V model; this check
-    records that the marker is drawn and that klt reports the gap, rather than
-    pretending the extracted model names mean anything.
+    ``klt layers --flattened`` for the three marker layers: ``DNWELL``,
+    ``LVPWELL`` and ``Dualgate`` must each carry geometry.  It counts shapes
+    and nothing else.  Whether ``Dualgate`` covers the right transistors is
+    the ``devices`` check's ruling, through the extracted model name.
+
+    Until issue #2469 this check also copied `klt extract`'s
+    ``voltage_domain_warnings`` into the report, from when klt extracted
+    every thick-oxide device as a 3.3V model and said so there
+    (klayout-tools #552).  klt has not raised that warning for ``Dualgate``
+    since it began binding the 6V models, so the field was always empty.
 
 Usage::
 
@@ -177,8 +191,18 @@ _PARAM_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\S+)")
 _GROUND_NETS = frozenset({"GND_LOGIC", "GND_DRV"})
 
 
-def _device_key(flavor: str, w_um: float, l_um: float, gate: str, ds: frozenset) -> tuple:
-    """The comparison key for one transistor: flavor, geometry, and net names.
+def _device_key(model: str, w_um: float, l_um: float, gate: str, ds: frozenset) -> tuple:
+    """The comparison key for one transistor: model, geometry, and net names.
+
+    **The model is the full PDK name, so ``nfet_06v0`` and ``nfet_03v3`` are
+    different keys.**  Until issue #2469 this was ``nfet`` or ``pfet`` only,
+    because `klt` extracted every thick-oxide device as a 3.3V model and the
+    names could not be compared.  klt 0.3.0 and later bind a transistor
+    inside ``Dualgate`` to the 6V model (klayout-tools #1119).  With the
+    shortened key, a 5V/6V device drawn without ``Dualgate`` over it had the
+    same key as a correct one and passed this check, and `klt lvs` passed it
+    too.  ``DeviceKeyModelTest`` in ``layout/test_gen_gate_driver_core.py``
+    pins the distinction.
 
     **Net names are compared verbatim, ``GND_LOGIC`` and ``GND_DRV``
     included.**  An earlier revision of this module ran every name here
@@ -208,7 +232,7 @@ def _device_key(flavor: str, w_um: float, l_um: float, gate: str, ds: frozenset)
     ``DeviceKeyGroundDomainTest`` in ``layout/test_gen_gate_driver_core.py``
     pins the distinction.
     """
-    return (flavor, round(w_um, 3), round(l_um, 3), gate, frozenset(ds))
+    return (model, round(w_um, 3), round(l_um, 3), gate, frozenset(ds))
 
 
 def expected_devices(devices: list[Device]) -> collections.Counter:
@@ -217,7 +241,7 @@ def expected_devices(devices: list[Device]) -> collections.Counter:
     for device in devices:
         expected[
             _device_key(
-                device.flavor, device.w_um, device.l_um, device.g, frozenset({device.d, device.s})
+                device.model, device.w_um, device.l_um, device.g, frozenset({device.d, device.s})
             )
         ] += device.fingers
     return expected
@@ -240,8 +264,8 @@ def _extracted_lines(spice_path: str) -> list[str]:
 
 
 def _describe(key: tuple) -> str:
-    flavor, w_um, l_um, gate, ds = key
-    return f"{flavor} W={w_um}u L={l_um}u g={gate} d/s={{{', '.join(sorted(ds))}}}"
+    model, w_um, l_um, gate, ds = key
+    return f"{model} W={w_um}u L={l_um}u g={gate} d/s={{{', '.join(sorted(ds))}}}"
 
 
 def _clean_net(token: str) -> str:
@@ -331,7 +355,8 @@ def parse_extraction(spice_path: str) -> ExtractedNetlist:
 
     KLayout writes a 4-terminal MOS as ``X<id> <t1> <gate> <t3> <bulk>
     <model>``.  A MOS card has at least six tokens and its sixth names an
-    ``nfet*`` or ``pfet*`` model.  klt writes capacitors and resistors as
+    ``nfet*`` or ``pfet*`` model, which goes into the device key exactly as
+    written (issue #2469).  klt writes capacitors and resistors as
     ``X`` instances too, and they are excluded from both MOS facts here --
     once, for every reader (issue #600).  ``t1``/``t3`` are the drain/source
     pair, whose order is not meaningful for a symmetric MOS (a folded device
@@ -353,7 +378,7 @@ def parse_extraction(spice_path: str) -> ExtractedNetlist:
         params = dict(_PARAM_RE.findall(" ".join(tokens[6:])))
         t1, gate, t3, bulk = (_clean_net(token) for token in tokens[1:5])
         key = _device_key(
-            "pfet" if model.startswith("pfet") else "nfet",
+            model,
             _spice_number(params["W"]) * 1e6,
             _spice_number(params["L"]) * 1e6,
             gate,
@@ -765,7 +790,12 @@ def routed_metal_components(gds: str, top: str = TOP_CELL) -> dict:
     )
 
 
-def check_voltage_domain(gds: str, extract_report: dict) -> dict:
+def check_voltage_domain(gds: str) -> dict:
+    """Assert each voltage-domain marker layer carries geometry.
+
+    A shape count per layer, not a placement ruling: which transistors
+    ``Dualgate`` covers is read off the extracted model names by ``devices``.
+    """
     response = klt_report.run_klt_json(["layers", gds, "--top", TOP_CELL, "--flattened"])
     by_layer = {
         (layer["layer"], layer["datatype"]): layer for layer in response.get("layers", [])
@@ -785,7 +815,6 @@ def check_voltage_domain(gds: str, extract_report: dict) -> dict:
         "name": "voltage_domain",
         "passed": not failures,
         "marker_shape_counts": drawn,
-        "klt_voltage_domain_warnings": extract_report.get("voltage_domain_warnings", []),
         "failures": [f"voltage-domain marker layer {name} carries no geometry" for name in failures],
     }
 
@@ -844,7 +873,7 @@ def run(gds: str, pdk: str, work_dir: str) -> dict:
         ground_rail_isolation_verdict(
             routed_metal_components(gds), routed_nets(devices)
         ),
-        check_voltage_domain(gds, extract_report),
+        check_voltage_domain(gds),
     ]
     return {
         "layout": os.path.relpath(gds, REPO_ROOT) if gds.startswith(REPO_ROOT) else gds,

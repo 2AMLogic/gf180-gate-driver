@@ -550,11 +550,11 @@ class DeviceKeyGroundDomainTest(unittest.TestCase):
         self.assertFalse(verdict["passed"])
         self.assertEqual(
             verdict["missing"],
-            [{"device": "nfet W=10.0u L=0.6u g=IN d/s={GND_LOGIC, x1_inb}", "count": 1}],
+            [{"device": "nfet_03v3 W=10.0u L=0.6u g=IN d/s={GND_LOGIC, x1_inb}", "count": 1}],
         )
         self.assertEqual(
             verdict["unexpected"],
-            [{"device": "nfet W=10.0u L=0.6u g=IN d/s={GND_DRV, x1_inb}", "count": 1}],
+            [{"device": "nfet_03v3 W=10.0u L=0.6u g=IN d/s={GND_DRV, x1_inb}", "count": 1}],
         )
         self.assertEqual(verdict["netlist_devices"], 1)
         self.assertEqual(verdict["expected_transistors"], 1)
@@ -567,6 +567,116 @@ class DeviceKeyGroundDomainTest(unittest.TestCase):
                 )
                 self.assertTrue(correct["passed"])
                 self.assertEqual((correct["missing"], correct["unexpected"]), ([], []))
+
+
+class DeviceKeyModelTest(unittest.TestCase):
+    """The ``devices`` check tells a 6 V transistor from a 3.3 V one (issue #2469).
+
+    `klt extract --pdk` names a transistor's model by where it is drawn:
+    ``nfet_06v0``/``pfet_06v0`` inside ``Dualgate``, ``nfet_03v3``/``pfet_03v3``
+    outside it.  The device key used to shorten every model to ``nfet`` or
+    ``pfet``, from when klt extracted every device as a 3.3 V model.  A 6 V
+    device drawn without its thick-oxide marker then had the same key as a
+    correct one, and `klt lvs` compares generic ``nfet``/``pfet`` classes, so
+    neither check failed on it.
+
+    The committed GDS is correct, so both wrong directions are pinned here on
+    synthetic input, through ``devices_verdict`` as the real check runs it.
+    The extracted line is a 6 V NMOS of the committed GDS's own extraction
+    (klt 0.10.19.dev244), with the model swapped in.
+    """
+
+    GEOMETRY = "W=20.0u L=0.7u g=VDD_LOGIC d/s={x1_na, x1_nca}"
+
+    @staticmethod
+    def _device(model: str, fingers: int = 1) -> Device:
+        return Device(
+            name="MTEST",
+            model=model,
+            w_um=20.0,
+            l_um=0.7,
+            fingers=fingers,
+            d="x1_nca",
+            g="VDD_LOGIC",
+            s="x1_na",
+            b="GND_DRV",
+        )
+
+    @staticmethod
+    def _extracted_as(*models: str):
+        """One finger per model, as klt writes each."""
+        return _extracted(
+            "".join(
+                f"X${index} x1_nca VDD_LOGIC x1_na GND_DRV {model} "
+                "L=0.7U W=20U AS=10P AD=10P PS=41U\n"
+                for index, model in enumerate(models, start=5)
+            )
+        )
+
+    def test_a_device_extracted_as_its_own_model_passes(self):
+        for model in ("nfet_03v3", "nfet_06v0", "pfet_03v3", "pfet_06v0"):
+            with self.subTest(model=model):
+                verdict = devices_verdict(
+                    [self._device(model)], self._extracted_as(model), {}
+                )
+                self.assertTrue(verdict["passed"])
+                self.assertEqual((verdict["missing"], verdict["unexpected"]), ([], []))
+
+    def test_a_6v_device_extracted_as_a_3v3_model_fails(self):
+        """What a 6 V device drawn without ``Dualgate`` over it extracts as."""
+        for polarity in ("nfet", "pfet"):
+            with self.subTest(polarity=polarity):
+                verdict = devices_verdict(
+                    [self._device(f"{polarity}_06v0")],
+                    self._extracted_as(f"{polarity}_03v3"),
+                    {},
+                )
+                self.assertFalse(verdict["passed"])
+                self.assertEqual(
+                    verdict["missing"],
+                    [{"device": f"{polarity}_06v0 {self.GEOMETRY}", "count": 1}],
+                )
+                self.assertEqual(
+                    verdict["unexpected"],
+                    [{"device": f"{polarity}_03v3 {self.GEOMETRY}", "count": 1}],
+                )
+
+    def test_a_3v3_device_extracted_as_a_6v_model_fails(self):
+        """The reverse fault: ``Dualgate`` drawn over a thin-oxide device."""
+        for polarity in ("nfet", "pfet"):
+            with self.subTest(polarity=polarity):
+                verdict = devices_verdict(
+                    [self._device(f"{polarity}_03v3")],
+                    self._extracted_as(f"{polarity}_06v0"),
+                    {},
+                )
+                self.assertFalse(verdict["passed"])
+                self.assertEqual(
+                    verdict["missing"],
+                    [{"device": f"{polarity}_03v3 {self.GEOMETRY}", "count": 1}],
+                )
+                self.assertEqual(
+                    verdict["unexpected"],
+                    [{"device": f"{polarity}_06v0 {self.GEOMETRY}", "count": 1}],
+                )
+
+    def test_one_wrong_finger_of_a_folded_device_fails_with_its_count(self):
+        """The marker missing from one finger of three is one device, not three."""
+        verdict = devices_verdict(
+            [self._device("nfet_06v0", fingers=3)],
+            self._extracted_as("nfet_06v0", "nfet_03v3", "nfet_06v0"),
+            {},
+        )
+        self.assertFalse(verdict["passed"])
+        self.assertEqual(
+            (verdict["expected_transistors"], verdict["extracted_transistors"]), (3, 3)
+        )
+        self.assertEqual(
+            verdict["missing"], [{"device": f"nfet_06v0 {self.GEOMETRY}", "count": 1}]
+        )
+        self.assertEqual(
+            verdict["unexpected"], [{"device": f"nfet_03v3 {self.GEOMETRY}", "count": 1}]
+        )
 
 
 class ParseExtractionTest(unittest.TestCase):
@@ -644,7 +754,7 @@ class ParseExtractionTest(unittest.TestCase):
         extraction = _extracted(self.MOS + self.CAP + self.RES)
         self.assertEqual(
             dict(extraction.devices),
-            {("nfet", 5.0, 0.28, "IN", frozenset({"x1_inb", "GND_LOGIC"})): 1},
+            {("nfet_03v3", 5.0, 0.28, "IN", frozenset({"x1_inb", "GND_LOGIC"})): 1},
         )
         self.assertEqual(extraction.mos_nets, {"x1_inb", "IN", "GND_LOGIC"})
         capacitor = extraction.capacitors[0]
@@ -828,6 +938,25 @@ class GroundRailIsolationVerdictTest(unittest.TestCase):
         self.assertEqual(nets, sorted(set(nets)))
         for ground in ("GND_LOGIC", "GND_DRV"):
             self.assertIn(ground, nets)
+
+
+class CommittedChecksReportTest(unittest.TestCase):
+    def test_report_keeps_named_rails_and_marker_counts(self):
+        """Catch a stale report from before either #2477 or #2469."""
+        path = os.path.join(os.path.dirname(__file__), "gate_driver_core.checks.json")
+        with open(path, encoding="utf-8") as handle:
+            checks = {check["name"]: check for check in json.load(handle)["checks"]}
+
+        _, devices, _, _ = parse_netlist_full(NETLIST_PATH)
+        rows = checks["ground_rail_isolation"]["components"]
+        self.assertCountEqual(
+            [row["nets"] for row in rows], [[net] for net in routed_nets(devices)]
+        )
+
+        domain = checks["voltage_domain"]
+        self.assertNotIn("klt_voltage_domain_warnings", domain)
+        for marker in ("DNWELL", "LVPWELL", "Dualgate"):
+            self.assertGreater(domain["marker_shape_counts"][marker], 0)
 
 
 class DnwellPartitionVerdictTest(unittest.TestCase):

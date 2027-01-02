@@ -18,7 +18,7 @@
         "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
         "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
         "via": "artifact-broker",
-        "synced": "2026-11-23T06:48:48Z"
+        "synced": "2026-11-23T06:51:12Z"
       },
       "store_layout": "manager_family"
     },
@@ -366,7 +366,6 @@
         "LVPWELL": 17,
         "Dualgate": 1
       },
-      "klt_voltage_domain_warnings": [],
       "failures": []
     }
   ]

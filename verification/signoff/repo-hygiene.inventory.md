@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
 | `sim/harness/README.md` | `sha256:ae1655010d6da675b4d38e123f99124efca6ca722bf3665b7260b4da0dc69ecb` |
-| `layout/README.md` | `sha256:7efae0eb9771d71f60f1963c0201481529b254f8be72c6d51c0ccd9fcd18a043` |
+| `layout/README.md` | `sha256:646003501cc039706b8506823b486fc9f556a75ad6925e46951b4628c7f16ee5` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2821,3 +2821,45 @@ the three declared checks (re-run by the re-attestation itself),
 `check_tier_report.py` and `attest_item10_regressions.py`, under the CI-pinned
 grader `8dd067e1`. No simulation was run, and the GDS and the LVS and ERC
 records were not regenerated.
+
+## Re-audit for issue #2469 (2027-01-02)
+
+One raw-byte member changed: `layout/README.md`. The layout checker's
+`devices` check now compares the extracted transistor model name
+(`nfet_06v0`, `pfet_03v3`, …) where it compared `nfet` or `pfet`, and its
+`voltage_domain` check no longer copies `klt extract`'s
+`voltage_domain_warnings` into the check report. Three passages follow it:
+the `devices` and `voltage_domain` rows of the Checks table, and the
+`Dualgate` bullet of "Known gaps". That bullet said klt extracts every
+thick-oxide device as a 3.3 V model and that klayout-tools #1089 was still
+open. It now says that the curated DRC deck reads `Dualgate` for a few rules
+only, that extraction binds the 6 V models and the checker compares them,
+that LVS does not compare voltage class, and why the post-layout DUT still
+binds models by drawn L. It gains one table of scratch comparisons.
+
+I checked each changed statement against its source. klayout-tools #1089 is
+closed (2026-08-24, as a finished tracking issue), PRs #1115 and #1119 are
+merged, and `v0.3.0` is the first tag that contains #1119's merge commit. The
+committed DRC report `20261222-030153-814ebc0` carries one
+`coverage.voltage_domain_warnings` entry and 97 `unmodeled_rules`. The
+table's values are what `klt extract`, the checker before and after this
+change and `klt lvs` returned under klt `0.10.19.dev244`, on the committed
+GDS and on a scratch copy with `Dualgate` cut away over `x2_XMN3`. With
+`options.compare_mos_flavour` set, `klt lvs` rejects the generated reference
+and asks for the `subckt-call` form. `mk_extracted_dut.py` binds by device
+class and drawn L, and its T2 text is unchanged. Every in-page link and
+relative file link in the file resolves. No reproduction command, bound or
+spec limit moved. The findings above still hold, only that file's row in the
+tables above moved, and no item's grade changes.
+
+What was actually run for this re-audit: `layout/check_gate_driver_core.py`
+on the committed GDS (five checks pass; `gate_driver_core.checks.json` is its
+regenerated report) and on the scratch copy; the previous checker and
+`klt lvs` on both streams, in scratch; `layout/lvs/make_reference.py`, whose
+output is byte-identical to the committed reference;
+`layout/check_layout_provenance.py`; `scripts/run_tests.py`;
+`.github/scripts/lint.sh`; the three declared checks (re-run by the
+re-attestation itself), `check_tier_report.py` and
+`attest_item10_regressions.py`, under the CI-pinned grader `8dd067e1`. No
+simulation was run, and the GDS and the DRC, LVS and ERC records were not
+regenerated.
