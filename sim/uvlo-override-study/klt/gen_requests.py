@@ -360,32 +360,32 @@ def bleed_body(out, card):
     )
 
 
-def bodies(out, files, default_ramp, default_response):
-    """Render every body for ``out`` into ``files``; return {arm: {bench: name}}."""
+def _body_name(bench, arm):
+    """The deck file of one bench on one arm, as rendered and as requested."""
+    return f"body-{bench}-{arm}.spice"
+
+
+def bodies(out, default_ramp, default_response):
+    """Render both arms' bodies for ``out``; return {filename: text}."""
     drive_lines = (CORE_KLT / "body.spice").read_text().split("\n")
     switch_at, dut_at = source_includes(drive_lines)
     drive_lines[switch_at] = relative_include(SWITCH_DECK, out)
     benches = transient_benches(default_ramp, default_response)
-    names = {}
+    files = {}
     for arm, dut in ARMS.items():
-        names[arm] = {}
         # Shared across arms: reassign only drive_lines[dut_at] in this loop.
         drive_lines[dut_at] = relative_include(dut, out)
-        names[arm]["drive"] = f"body-drive-{arm}.spice"
-        files[names[arm]["drive"]] = "\n".join((NOTE, *drive_lines))
-        names[arm]["hold"] = f"body-hold-{arm}.spice"
-        files[names[arm]["hold"]] = hold_body(drive_lines)
+        files[_body_name("drive", arm)] = "\n".join((NOTE, *drive_lines))
+        files[_body_name("hold", arm)] = hold_body(drive_lines)
         for bench, (description, pwl) in benches.items():
-            name = f"body-{bench}-{arm}.spice"
-            names[arm][bench] = name
-            files[name] = TRANSIENT_BODY.format(
+            files[_body_name(bench, arm)] = TRANSIENT_BODY.format(
                 note=NOTE,
                 description=description,
                 pwl=pwl,
                 switch=drive_lines[switch_at],
                 dut=drive_lines[dut_at],
             )
-    return names
+    return files
 
 
 # --- requests ----------------------------------------------------------------
@@ -571,14 +571,14 @@ def oxide_rows(arm):
     return rows
 
 
-def drive_requests(tb, body_by_arm):
+def drive_requests(tb):
     """Build the item-5 shards once and give each arm an independent copy of each shard."""
     shards = item5_shard_requests(tb)
     reqs = {}
     for arm in ARMS:
         for stem, base in shards:
             req = deepcopy(base)
-            req["netlist"] = body_by_arm[arm]
+            req["netlist"] = _body_name("drive", arm)
             req["measurements"] += oxide_rows(arm)
             reqs[f"request-drive-{arm}-{stem}.json"] = req
     return reqs
@@ -594,7 +594,6 @@ def generate(out, refresh_dut=False):
             f"{GATED_DUT.name} does not match the variant rendered from "
             f"{DUT_REPO_PATH}; rerun with --refresh-dut"
         )
-    files = {}
     ramps = {
         stem: {name: ramp_points(ns, peak_v) for name, ns in RAMP_NS}
         for stem, peak_v, _ in RAMP_TOPS
@@ -604,17 +603,17 @@ def generate(out, refresh_dut=False):
         for name, start, end, trig in RESPONSE_STEPS
     }
     default_response, _ = responses["deep"]
-    names = bodies(out, files, ramps["full"]["slow"], default_response)
+    files = bodies(out, ramps["full"]["slow"], default_response)
     files["body-mpd-bleed.spice"] = bleed_body(out, hold_off_card)
     requests = {}
     for stem, logic, drive in HOLD_RAILS:
         for arm in ARMS:
-            requests[f"request-hold-{arm}-{stem}.json"] = hold_request(names[arm]["hold"], arm, logic, drive)
+            requests[f"request-hold-{arm}-{stem}.json"] = hold_request(_body_name("hold", arm), arm, logic, drive)
     for arm in ARMS:
         for stem, _, probe_v in RAMP_TOPS:
-            requests[f"request-ramp-{arm}-{stem}.json"] = ramp_request(names[arm]["ramp"], ramps[stem], probe_v)
-        requests[f"request-response-{arm}.json"] = response_request(names[arm]["response"], arm, responses)
-    requests.update(drive_requests(manifest(CORE_KLT), {arm: names[arm]["drive"] for arm in ARMS}))
+            requests[f"request-ramp-{arm}-{stem}.json"] = ramp_request(_body_name("ramp", arm), ramps[stem], probe_v)
+        requests[f"request-response-{arm}.json"] = response_request(_body_name("response", arm), arm, responses)
+    requests.update(drive_requests(manifest(CORE_KLT)))
     # Bound a unit and split each job under the fleet's whole-job ceiling.
     for req in requests.values():
         req["options"]["timeout_s"] = TIMEOUT_S
@@ -622,6 +621,12 @@ def generate(out, refresh_dut=False):
     # The bleed request has its own split (see bleed_request) and is written first.
     bleed = bleed_request("body-mpd-bleed.spice")
     requests = {"request-mpd-bleed.json": bleed, **requests}
+    requested = {req["netlist"] for req in requests.values()}
+    if requested != files.keys():
+        raise ValueError(
+            f"requests and rendered decks disagree: not rendered {sorted(requested - files.keys())}, "
+            f"not requested {sorted(files.keys() - requested)}"
+        )
     out.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
         (out / name).write_text(text)
