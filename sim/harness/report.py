@@ -419,6 +419,18 @@ def sigfig(value, digits: int = 6) -> str:
     return str(value)
 
 
+def failure_detail(failure: dict) -> tuple[str, str]:
+    """An :func:`evaluate_checks` failure as ``(violated bound, observed value)``.
+
+    E.g. ``("ipeak_sink_a min [stretch]=1", "0.875334")``. The CLI and the
+    Markdown record both build their failure text from this pair, so they
+    cannot describe one failure differently (issue #2530).
+    """
+    stretch_tag = " [stretch]" if failure.get("bound") == "stretch" else ""
+    label = f"{failure['measurement']} {failure['kind']}{stretch_tag}={sigfig(failure['limit'], 6)}"
+    return label, sigfig(failure["value"], 6)
+
+
 class RecordExists(RuntimeError):
     """Refused to overwrite an existing append-only record."""
 
@@ -527,11 +539,8 @@ def _result_lines(record: dict) -> list[str]:
     measure_names = list(record["summary"])
     failures_at: dict[str, list[str]] = {}
     for failure in record["checks"]["failures"]:
-        stretch_tag = " [stretch]" if failure.get("bound") == "stretch" else ""
-        failures_at.setdefault(failure["at"], []).append(
-            f"{failure['measurement']} {failure['kind']}{stretch_tag}="
-            f"{sigfig(failure['limit'], 6)} (got {sigfig(failure['value'], 6)})"
-        )
+        label, observed = failure_detail(failure)
+        failures_at.setdefault(failure["at"], []).append(f"{label} (got {observed})")
 
     lines = ["- **Result**:", ""]
     lines.append("  | corner-id | " + " | ".join(measure_names) + " | pass/fail |")

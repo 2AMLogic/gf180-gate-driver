@@ -340,11 +340,8 @@ def run(args: argparse.Namespace) -> int:
         )
 
     for failure in record["checks"]["failures"]:
-        stretch_tag = " [stretch]" if failure.get("bound") == "stretch" else ""
-        print(
-            f"  CHECK FAIL {failure['measurement']} {failure['kind']}{stretch_tag}="
-            f"{report.sigfig(failure['limit'], 6)} got {report.sigfig(failure['value'], 6)} at {failure['at']}"
-        )
+        label, observed = report.failure_detail(failure)
+        print(f"  CHECK FAIL {label} got {observed} at {failure['at']}")
 
     if not args.no_write:
         report.write_netlist_snapshot(tb, record_id, out_dir=stage / report.SNAPSHOT_DIR)
