@@ -910,6 +910,14 @@ class EditedManifestSandbox(unittest.TestCase):
     its CLI ran. A fixture, not a test: no ``test_*`` method is defined
     here.
 
+    ``_wrap_parser`` is the shared transient parser fixture: it rewrites
+    the sandbox's ``harness/klt_drive.py`` so ``transient_analysis``
+    appends a zero start time to the ``args`` it returns, and adds a
+    test-only field under ``mark``, so a request's ``analysis`` shows
+    whether it took its command, timing arguments and all, through that
+    parser. ``DriveRequestsFollowTheManifestUvloProbes`` passes its mark
+    and ``OxideSafetyRequestsFollowTheManifestMeasCards`` passes none.
+
     ``_attribution_refuses`` is the attribution CLI's refusal check on a
     tree the registry CLIs have already refused in: it stages the
     attribution inputs beside the edited manifest or deck rather than a
@@ -981,6 +989,40 @@ class EditedManifestSandbox(unittest.TestCase):
         proc = _run_generator(sim, script)
         self.assertEqual(
             proc.returncode, 0, f"{script} failed to run:\n{proc.stdout}\n{proc.stderr}"
+        )
+
+    def _wrap_parser(self, sim: pathlib.Path, mark: str | None = None) -> None:
+        """Wrap ``transient_analysis`` in the sandbox's ``harness/klt_drive.py``.
+
+        The one parser wrapper behind the two suites that read the shared
+        parser's reach off what a generator writes:
+        ``DriveRequestsFollowTheManifestUvloProbes`` over all 17 drive
+        requests and ``OxideSafetyRequestsFollowTheManifestMeasCards`` over
+        both oxide-safety `wave` steps. The wrapper calls the real parser,
+        appends a zero start time to the ``args`` it returns and, given
+        ``mark``, adds that field to the ``analysis`` as well, so a request
+        whose ``analysis`` carries them took its command through that
+        module's parser -- bound by ``from harness.klt_drive import
+        transient_analysis`` or read off the module at the call, the
+        wrapper being the name both resolve to once the module has run --
+        and one whose ``analysis`` was assembled off the manifest, or
+        anywhere but that function, did not, its bytes matching or not. The
+        timing edit catches what a marker alone cannot: a writer that keeps
+        the parser's result but rebuilds its timing arguments off the
+        manifest leaves the manifest's ``args``, with no zero start time,
+        under the marker. A generator carrying a copy of the parser never
+        reaches the sandbox's. Call it after ``_sandbox`` and before the
+        generators run.
+        """
+        extra = f", {mark!r}: True" if mark is not None else ""
+        klt_drive = sim / "harness" / "klt_drive.py"
+        klt_drive.write_text(
+            klt_drive.read_text()
+            + "\n\n_transient_analysis = transient_analysis\n"
+            "\n\n"
+            "def transient_analysis(tb):\n"
+            "    analysis = _transient_analysis(tb)\n"
+            f'    return {{**analysis, "args": analysis["args"] + " 0"{extra}}}\n'
         )
 
     def _attribution_refuses(

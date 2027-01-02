@@ -2630,26 +2630,32 @@ class DriveRequestsFollowTheManifestUvloProbes(
 
     The same run reads the shared transient parser's reach off each of the
     17 requests, as ``OxideSafetyRequestsFollowTheManifestMeasCards`` does
-    for the oxide-safety pair. Calling the two builders in process under a
-    patched ``transient_analysis``, holding them to an exact call list and
-    reading the patch back off what they returned, left the writer that
-    serializes a builder's result and every emitted request outside it, so
-    a writer that assembled the same ``analysis`` off the manifest without
-    the parser passed every test. The sandbox's ``harness/klt_drive.py``
-    instead wraps the real parser to add ``PARSER_MARK`` to the
-    ``analysis`` it returns, and each request's ``analysis`` must be
-    ``WRAPPED``: the moved command under that field. A harmless ``let``
-    grading command stands first in each edited manifest, where the
-    committed ones carry the ``tran`` command first, so the output still
-    shows the local grading lines staying out of the ``analysis``.
+    for the oxide-safety pair: both stand on
+    ``EditedManifestSandbox._wrap_parser``. Calling the two builders in
+    process under a patched ``transient_analysis``, holding them to an
+    exact call list and reading the patch back off what they returned,
+    left the writer that serializes a builder's result and every emitted
+    request outside it, so a writer that assembled the same ``analysis``
+    off the manifest without the parser passed every test. The sandbox's
+    ``harness/klt_drive.py`` instead wraps the real parser to add
+    ``PARSER_MARK`` to the ``analysis`` it returns and to append a zero
+    start time to its ``args``, and each request's ``analysis`` must be
+    ``WRAPPED``: the moved command, zero start time and mark, under that
+    field. The marker alone still let a writer that kept the parser's
+    result but rebuilt its timing arguments off the manifest through,
+    marker and all; the zero start time is only the wrapper's, so that
+    writer's ``args`` fail here too. A harmless ``let`` grading command
+    stands first in each edited manifest, where the committed ones carry
+    the ``tran`` command first, so the output still shows the local
+    grading lines staying out of the ``analysis``.
     """
 
     #: The test-only field the sandbox's parser wrapper adds to the
     #: ``analysis`` it returns, and the ``analysis`` every request carries
     #: in the combined run: the edited manifests supply the kind and the
-    #: stop time, the wrapper its mark.
+    #: stop time, the wrapper the zero start time and its mark.
     PARSER_MARK = "_test_shared_parser"
-    WRAPPED = {**DriveTransientEdit.MOVED, PARSER_MARK: True}
+    WRAPPED = {"kind": "tran", "args": "0.1n 800n 0", PARSER_MARK: True}
     #: A grading line the local harness renders into every deck and a
     #: request leaves out of ``analysis``. It is put first in each edited
     #: manifest, ahead of the ``tran`` command the committed manifests
@@ -2760,29 +2766,6 @@ class DriveRequestsFollowTheManifestUvloProbes(
         tb["analyses"].insert(0, self.GRADING)
 
     @classmethod
-    def _wrap_parser(cls, sim: pathlib.Path) -> None:
-        """Wrap ``transient_analysis`` in the sandbox's ``harness/klt_drive.py``.
-
-        The wrapper calls the real parser and adds ``PARSER_MARK`` to the
-        ``analysis`` it returns, so a request whose ``analysis`` carries the
-        field took its command through that module's parser -- bound by
-        ``from harness.klt_drive import transient_analysis`` or read off the
-        module at the call, the wrapper being the name both resolve to once
-        the module has run -- and one whose ``analysis`` was assembled off
-        the manifest, or anywhere but that function, did not, its bytes
-        matching or not.
-        """
-        klt_drive = sim / "harness" / "klt_drive.py"
-        klt_drive.write_text(
-            klt_drive.read_text()
-            + "\n\n_transient_analysis = transient_analysis\n"
-            "\n\n"
-            "def transient_analysis(tb):\n"
-            "    analysis = _transient_analysis(tb)\n"
-            f"    return {{**analysis, {cls.PARSER_MARK!r}: True}}\n"
-        )
-
-    @classmethod
     def _probe_rows(cls, probes, at: str) -> dict:
         """The probe rows a request carries when its manifest samples at ``at``."""
         return {
@@ -2877,12 +2860,15 @@ class DriveRequestsFollowTheManifestUvloProbes(
         only change.
 
         The sandbox's ``harness/klt_drive.py`` wraps ``transient_analysis``
-        -- the real parser, its result given a test-only field -- and a
-        harmless ``let`` grading command stands first in each edited
-        manifest, ahead of the ``tran`` command. Every request's
-        ``analysis`` must be ``WRAPPED``, the moved command under that
-        field: one assembled off the manifest without the parser leaves the
-        field off, its bytes matching or not, and one that let a grading
+        -- the real parser, its result given a test-only field and a zero
+        start time on its ``args`` -- and a harmless ``let`` grading
+        command stands first in each edited manifest, ahead of the ``tran``
+        command. Every request's ``analysis`` must be ``WRAPPED``, the
+        moved command under that field: one assembled off the manifest
+        without the parser leaves the field off, its bytes matching or
+        not; one that kept the parser's result but rebuilt its timing
+        arguments off the manifest leaves the manifest's ``args``, without
+        the zero start time, marker and all; and one that let a grading
         line in shows it here.
 
         The sandbox stages those four generators alone -- ``GENERATORS``
@@ -2905,7 +2891,7 @@ class DriveRequestsFollowTheManifestUvloProbes(
             (self.UVLO, self._lengthen, self._extracted_sample, self._grade),
             scripts=scripts,
         )
-        self._wrap_parser(sim)
+        self._wrap_parser(sim, self.PARSER_MARK)
         for script in scripts:
             self._generate_ok(sim, script)
 
@@ -2930,9 +2916,10 @@ class DriveRequestsFollowTheManifestUvloProbes(
                     self.assertEqual(
                         regenerated["analysis"],
                         self.WRAPPED,
-                        "the request must take its command through "
-                        "harness/klt_drive's transient_analysis, which the "
-                        "sandbox wraps to mark the analysis it returns",
+                        "the request must take its command, timing arguments "
+                        "and all, through harness/klt_drive's "
+                        "transient_analysis, which the sandbox wraps to mark "
+                        "the analysis it returns and append a zero start time",
                     )
                     self.assertEqual(self._probes(regenerated), probes)
                     self.assertEqual(

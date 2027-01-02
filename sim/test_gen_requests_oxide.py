@@ -230,8 +230,11 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
 
     ``OxideTransientEdit`` is the ``tran`` command's half of this check, and
     this class's combined run reads the shared parser's reach off it: the
-    sandbox's ``harness/klt_drive.py`` wraps ``transient_analysis``, and both
-    requests' `wave` ``analysis`` must carry the wrapper's mark. The five
+    sandbox's ``harness/klt_drive.py`` wraps ``transient_analysis`` --
+    ``EditedManifestSandbox._wrap_parser``, which
+    ``DriveRequestsFollowTheManifestUvloProbes`` stands on for the 17 drive
+    requests -- to append a zero start time to the ``args`` it returns, and
+    both requests' `wave` ``analysis`` must carry it. The five
     cards that step carries beside it -- the two TRIG/TARG delays and the
     three ``FIND ... AT=`` samples -- are read by the generator off its
     manifest's ``meas tran`` lines behind ``t_plh``, ``t_phl``,
@@ -412,29 +415,6 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
             line for line in tb["analyses"] if line.startswith(f"let {name} =")
         )
         self._restated(tb, command, lines)
-
-    @staticmethod
-    def _wrap_parser(sim: pathlib.Path) -> None:
-        """Wrap ``transient_analysis`` in the sandbox's ``harness/klt_drive.py``.
-
-        The wrapper calls the real parser and appends a zero start time to
-        the arguments it returns, so a request whose `wave` ``analysis``
-        carries it took its command through that module's parser -- bound by
-        ``from harness.klt_drive import transient_analysis`` or read off the
-        module at the call, the wrapper being the name both resolve to once
-        the module has run -- and one whose command stops at the step and
-        stop times did not: a generator carrying a copy of the parser never
-        reaches the sandbox's.
-        """
-        klt_drive = sim / "harness" / "klt_drive.py"
-        klt_drive.write_text(
-            klt_drive.read_text()
-            + "\n\n_transient_analysis = transient_analysis\n"
-            "\n\n"
-            "def transient_analysis(tb):\n"
-            "    analysis = _transient_analysis(tb)\n"
-            '    return {**analysis, "args": analysis["args"] + " 0"}\n'
-        )
 
     def _move(self, tb) -> None:
         """Move the cards, aggregates and ratios, swap the peak probes,
