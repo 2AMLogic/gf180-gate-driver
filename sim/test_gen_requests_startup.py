@@ -11,8 +11,9 @@ and not the other, so the classes here read those parities off the committed
 startup requests and decks instead: the variant trip and response bodies
 rendered from the #457 pair, the twelve startup bodies of each grid, the
 measurement definitions, windows and stops the repeated stimuli share, the
-row and request names, and the 1k-flavour candidate's requests against the
-committed grid's. An edit goes into a sandbox input and the requests or
+row and request names, the 1k-flavour candidate's requests against the
+committed grid's, and each negative control's circuit against its
+candidate's. An edit goes into a sandbox input and the requests or
 decks are read back; a check reads what a path writes or renders, never how
 its source imports or spells a constant (the operator's ruling, #796). Each
 class's docstring carries its own rationale.
@@ -54,6 +55,7 @@ from gen_requests_testlib import (  # noqa: E402
     _grid_deck,
     _grid_twin,
     _install_above_entry_point,
+    _is_comment,
     _json_number,
     _load_harness,
     _parse_request,
@@ -2134,25 +2136,6 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
     # sandbox's script to a case name no committed file carries.
     RENAMED_DECK = "body-startup-hold-3v0-renamed.spice"
     RENAMED = "request-startup-hold-3v0-renamed.json"
-    # The MKICK-deleted negative control, which the rename must leave alone
-    # on each grid: its request still runs its committed deck, and that deck
-    # still includes the deleted-kick DUT -- of the ideal-resistor candidate,
-    # or of its 1k-flavour variant -- and not the candidate's.
-    CONTROL = "request-startup-deadinit-2v0-nokick.json"
-    CONTROL_DECK = "body-startup-deadinit-2v0-nokick.spice"
-    CONTROL_DUTS = (
-        ("", "uvlo_bandgap_ref.spice", "uvlo_bandgap_ref_nokick.spice"),
-        (
-            STARTUP_1K_INFIX,
-            "uvlo_bandgap_ref_pdk_r_1k.spice",
-            "uvlo_bandgap_ref_pdk_r_1k_nokick.spice",
-        ),
-        (
-            STARTUP_BIGMIRROR_INFIX,
-            "uvlo_bandgap_ref_pdk_r_bigmirror.spice",
-            "uvlo_bandgap_ref_pdk_r_bigmirror_nokick.spice",
-        ),
-    )
     # The grid rename (issue #1326): a derived grid's infix, rebound in the
     # sandbox's script to one no committed file carries.
     RENAMED_GRID = "renamed-grid"
@@ -2242,7 +2225,9 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
         request, deck and campaign keeps its committed bytes, and the deck
         is stated once, so no second typed copy of it stayed behind. On the
         two lists a deck renamed in one alone left both 3 V requests
-        written on decks that were not."""
+        written on decks that were not. Which circuit each control's
+        committed deck includes is ``NegativeControlDeletesTheKicker``'s to
+        hold (issue #2464); the bytes here carry it into the run."""
         occurrences = []
 
         def rename(tmp: pathlib.Path) -> None:
@@ -2301,20 +2286,6 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
             tmp, old, renamed,
             f"{self.THREE_VOLT} and its deck renamed on each grid",
         )
-
-        # The MKICK-deleted control is untouched on each grid: its request
-        # still runs its committed deck, which still includes the
-        # deleted-kick DUT and not the candidate's.
-        for infix, candidate, nokick in self.CONTROL_DUTS:
-            control = self._request(infix, self.CONTROL)
-            deck = self._deck(infix, self.CONTROL_DECK)
-            with self.subTest(control=control):
-                self.assertEqual(
-                    json.loads((klt / control).read_text())["netlist"], deck
-                )
-                cards = _deck_cards(klt / deck)
-                self.assertEqual(cards.count(f'.include "../{nokick}"'), 1)
-                self.assertNotIn(f'.include "../{candidate}"', cards)
 
     def test_a_grid_renamed_once_moves_its_decks_and_requests_together(
         self,
@@ -2448,31 +2419,121 @@ class StartupRequestsAreNamedForTheirDecks(unittest.TestCase):
                 self.assertEqual(name, f"request-{case}.json")
 
 
-class CandidateStartupGridParity:
+class NegativeControlDeletesTheKicker:
+    """The deletion a grid's negative control is held to, one definition for
+    the three circuits that have one (issue #2464).
+
+    ``INFIX`` names the grid -- the infix its decks carry between
+    ``startup-`` and the stimulus, empty for the committed grid -- and
+    ``VARIANT`` and ``CONTROL`` the grid's DUT and its no-kick twin.
+    ``KICK`` is the instance the control does without. The negative control
+    shows the gate-3 checks detect a circuit that cannot restart, and it
+    shows that only while the deck the control's request runs includes a
+    DUT the kicker is really gone from.
+
+    The check was in two places before, and neither reached the committed
+    pair's transistor. The rename check read each grid's control deck for
+    its include by file name, and the deletion was held on the 1k and
+    resized-mirror pairs alone: ``uvlo_bandgap_ref_nokick.spice`` could be
+    a byte-copy of the candidate, ``XMKICK`` and all, with every test here
+    green, and the control would then be the candidate under another name.
+    So one test follows each control from its committed request to the
+    deck and on to the DUT. The rename check keeps the byte comparison that
+    carries these committed files into its sandbox run.
+    """
+
+    KICK = "XMKICK"
+    # The 2.0 V dead-init negative control, as the committed grid files it.
+    CONTROL_REQUEST = "request-startup-deadinit-2v0-nokick.json"
+    # Whether the control explains the deletion in comments of its own
+    # below the marker. The bodies are then compared without their ordinary
+    # comments -- ``_is_comment``'s, so a ``*#`` command still counts.
+    ANNOTATED = False
+
+    def _dut_body(self, name: str) -> list[str]:
+        """The DUT's lines from its marker on, as the pair compares them."""
+        lines = _uvlo_dut_lines(self, name)
+        if not self.ANNOTATED:
+            return lines
+        return [line for line in lines if not _is_comment(line)]
+
+    def test_the_negative_control_is_the_variant_without_the_kicker(self) -> None:
+        """The grid's control request runs the deck filed under its own
+        name, that deck includes the control DUT once and the variant not at
+        all, and the control DUT is the variant with the single ``XMKICK``
+        instance and its continuation line deleted and nothing else."""
+        request = _grid_twin(self.CONTROL_REQUEST, self.INFIX)
+        deck = f"body-{request.removeprefix('request-').removesuffix('.json')}.spice"
+        self.assertEqual(
+            _parse_request((STARTUP_KLT / request).read_bytes())["netlist"],
+            deck,
+            f"{request} does not run the deck filed under its name",
+        )
+        cards = _deck_cards(STARTUP_KLT / deck)
+        self.assertEqual(
+            cards.count(f'.include "../{self.CONTROL}"'),
+            1,
+            f"{deck} should include the no-kick DUT {self.CONTROL} once",
+        )
+        self.assertNotIn(
+            f'.include "../{self.VARIANT}"',
+            cards,
+            f"{deck} includes {self.VARIANT}, whose kicker is intact",
+        )
+
+        variant = self._dut_body(self.VARIANT)
+        control = self._dut_body(self.CONTROL)
+        kicks = [i for i, line in enumerate(variant) if line.startswith(self.KICK)]
+        self.assertEqual(len(kicks), 1, f"{self.VARIANT} needs one {self.KICK}")
+        (kick,) = kicks
+        self.assertTrue(
+            any(line.startswith("+") for line in variant[kick + 1 : kick + 2]),
+            f"{self.VARIANT}'s {self.KICK} has no continuation line",
+        )
+        self.assertEqual(
+            control,
+            variant[:kick] + variant[kick + 2 :],
+            f"{self.CONTROL} is not {self.VARIANT} with {self.KICK} and its "
+            "continuation line deleted and nothing else",
+        )
+        self.assertFalse(any(line.startswith(self.KICK) for line in control))
+
+
+class TheCommittedControlIsTheCandidateWithoutTheKicker(
+    NegativeControlDeletesTheKicker, unittest.TestCase
+):
+    """The committed grid's negative control is the #457 candidate with the
+    kicker deleted, read off the committed files (issue #2464).
+
+    ``uvlo-reference-study/uvlo_bandgap_ref_nokick.spice`` is the circuit
+    decision record 0024 measured by hand with its core dead, and the study
+    states that its only delta from ``uvlo_bandgap_ref.spice`` is the
+    deleted ``XMKICK``. The two derived grids' controls were held to that
+    of their own variants; this one was not. Unlike theirs it says where
+    the instance stood, in two comment lines of its own, so the pair is
+    compared without ordinary comments: every card and every ``*#`` command
+    of the candidate but the kicker's two lines, in order.
+    """
+
+    INFIX = ""
+    VARIANT = "uvlo_bandgap_ref.spice"
+    CONTROL = "uvlo_bandgap_ref_nokick.spice"
+    ANNOTATED = True
+
+
+class CandidateStartupGridParity(NegativeControlDeletesTheKicker):
     """The parity a candidate's startup grid is held to, one definition for
     the two candidate classes that read it off the committed files.
 
     ``INFIX`` names the grid -- the infix its decks carry between
     ``startup-`` and the stimulus -- and ``VARIANT`` and ``CONTROL`` the
-    candidate's DUT and its no-kick twin. ``KICK`` is the instance the control
-    does without. ``_assert_dut_swap`` checks each deck against the original
-    stimulus with the candidate's DUT include. Each test class checks its
-    own variant's changes to the baseline and inherits the grid and
-    negative-control tests from this mixin.
+    candidate's DUT and its no-kick twin. ``_assert_dut_swap`` checks each
+    deck against the original stimulus with the candidate's DUT include.
+    Each test class checks its own variant's changes to the baseline and
+    inherits the grid test from this mixin and the negative-control test
+    from ``NegativeControlDeletesTheKicker``, which holds each variant's
+    control to its exact lines: neither adds a comment below the marker.
     """
-
-    KICK = "XMKICK"
-
-    def test_the_negative_control_is_the_variant_without_the_kicker(self) -> None:
-        """The grid's control DUT is the variant with the ``XMKICK`` instance
-        (and its continuation) deleted, as the committed control's is the
-        committed candidate's."""
-        variant = _uvlo_dut_lines(self, self.VARIANT)
-        control = _uvlo_dut_lines(self, self.CONTROL)
-        (kick,) = [i for i, line in enumerate(variant) if line.startswith(self.KICK)]
-        self.assertTrue(variant[kick + 1].startswith("+"), "the kicker has no continuation")
-        self.assertEqual(control, variant[:kick] + variant[kick + 2 :])
-        self.assertFalse(any(line.startswith(self.KICK) for line in control))
 
     def test_the_startup_grid_is_the_committed_grid_over_the_variant(self) -> None:
         """Twelve startup requests over the candidate, one per committed
