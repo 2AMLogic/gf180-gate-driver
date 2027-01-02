@@ -26,9 +26,9 @@ Top to bottom:
   manifest and regenerate;
 - ``_load_by_path`` for a fresh generator module and ``_load_harness`` for
   the harness module the tests patch;
-- the startup grids, observation window helpers, ``_retimed_trip`` for a
-  trip request under an edge edit, ``_is_comment``, ``_deck_cards``,
-  ``_uvlo_dut_lines`` and ``_assert_dut_swap``;
+- ``_seconds`` for SPICE times, the startup grids, observation window helpers,
+  ``_retimed_trip`` for a trip request under an edge edit, ``_is_comment``,
+  ``_deck_cards``, ``_uvlo_dut_lines`` and ``_assert_dut_swap``;
 - ``DriveTransientEdit`` and ``OxideTransientEdit``, the transient-edit
   fixtures the drive and oxide-safety classes apply.
 
@@ -1184,6 +1184,14 @@ def _load_harness(name: str):
     if str(SIM) not in sys.path:
         sys.path.insert(0, str(SIM))
     return importlib.import_module(f"harness.{name}")
+
+
+_TIME_EXPONENT = {"n": -9, "u": -6, "m": -3}
+
+
+def _seconds(literal: str) -> Decimal:
+    # Equivalent times such as 1100u and 1.1m must compare equal.
+    return Decimal(literal[:-1]).scaleb(_TIME_EXPONENT[literal[-1]])
 
 
 # A ``.meas`` observation window; the groups are its two endpoints.
