@@ -434,20 +434,29 @@ class OverrideStudyGenerator(unittest.TestCase):
                     self.assertAlmostEqual(float(literal.replace("n", "e-9")), value, delta=1e-15)
 
     def test_drive_requests_restate_the_item5_shards_on_both_arms(self) -> None:
-        rows = ("trise_s", "tfall_s", "tpdlh_s", "tpdhl_s", "ipeak_source_a", "ipeak_sink_a")
-        for arm in ARMS:
-            for shard in sorted((SIM / CORE_KLT).glob("request-*.json")):
-                stem = shard.name.removeprefix("request-").removesuffix(".json")
+        probe_nodes = {
+            "committed": {"uvlo_ok": "x3.uvlo_ok"},
+            "gated": {"uvlo_ok": "uvlo_ok", "n1s": "x2.n1s"},
+        }
+        for shard in sorted((SIM / CORE_KLT).glob("request-*.json")):
+            stem = shard.stem.removeprefix("request-")
+            item5 = json.loads(shard.read_text())
+            for arm in ARMS:
                 name = f"request-drive-{arm}-{stem}.json"
                 with self.subTest(arm=arm, shard=stem):
                     study = self.requests[name]
-                    item5 = json.loads(shard.read_text())
                     self.assertEqual(study["corners"], item5["corners"])
                     self.assertEqual(study["analysis"], item5["analysis"])
-                    study_rows = measurements(study)
-                    item5_rows = measurements(item5)
-                    for row in rows:
-                        self.assertEqual(study_rows[row], item5_rows[row])
+                    probes = [
+                        {
+                            "name": f"{signal}_{extreme}_v",
+                            "unit": "V",
+                            "expr": f"vec{extreme}(v({node}))",
+                        }
+                        for signal, node in probe_nodes[arm].items()
+                        for extreme in ("min", "max")
+                    ]
+                    self.assertCountEqual(study["measurements"], item5["measurements"] + probes)
                     self.assertEqual(study["netlist"], f"body-drive-{arm}.spice")
 
     def test_drive_requests_build_shards_once_and_isolate_arm_edits(self) -> None:
@@ -473,11 +482,6 @@ class OverrideStudyGenerator(unittest.TestCase):
         committed["batch"]["max_units_per_job"] = 1
         self.assertEqual(gated, original_gated)
         self.assertEqual(bases, original_bases)
-
-    def test_the_new_gate_nodes_are_probed_ungraded(self) -> None:
-        gated = measurements(self.requests["request-drive-gated-nominal-main.json"])
-        self.assertTrue({"uvlo_ok_max_v", "uvlo_ok_min_v", "n1s_max_v", "n1s_min_v"} <= gated.keys())
-        self.assertNotIn("limits", gated["n1s_max_v"])
 
     def test_requests_do_not_depend_on_the_output_directory(self) -> None:
         other = self.root / "nested" / "elsewhere"
