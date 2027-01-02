@@ -191,6 +191,34 @@ class ComposeDeckThreadPinTests(unittest.TestCase):
             with self.subTest(expected=expected):
                 self.assertIn(expected, deck_lines)
 
+    def test_shared_command_constant_is_the_literal_pin(self):
+        # Issue #2539: NGSPICE_SINGLE_THREAD_CMD is the one spelling both
+        # emitters read (here and script_helpers.control_preamble), so the
+        # constant itself is pinned to the literal -- a typo introduced
+        # while sharing it must fail here rather than propagate silently to
+        # every deck through the tests below that compare against it.
+        self.assertEqual(harness_runner.NGSPICE_SINGLE_THREAD_CMD, "set num_threads=1")
+
+    def test_pin_is_the_last_set_line_before_the_analyses(self):
+        # Issue #2539 left the other settings and their order alone: the pin
+        # is the last ``set`` line, right after ``set noaskquit`` and
+        # immediately before the first (indented) analysis line.
+        deck_lines = compose_deck(_TB, _PDK, _POINT).splitlines()
+        pin = deck_lines.index(harness_runner.NGSPICE_SINGLE_THREAD_CMD)
+        self.assertEqual(deck_lines[pin - 1], "set noaskquit")
+        self.assertEqual(deck_lines[pin + 1], "  op")
+
+    def test_deck_reads_the_shared_command_constant(self):
+        # A literal retyped into compose_deck would still compare equal to
+        # the constant today, which is precisely the drift being guarded, so
+        # the assertion is live: move the constant and the generated deck
+        # must move with it, with no stale copy of the old spelling left.
+        sentinel = "set num_threads=<shared>"
+        with mock.patch.object(harness_runner, "NGSPICE_SINGLE_THREAD_CMD", sentinel):
+            deck_lines = compose_deck(_TB, _PDK, _POINT).splitlines()
+        self.assertIn(sentinel, deck_lines)
+        self.assertNotIn("set num_threads=1", deck_lines)
+
 
 class ComposeDeckReltolDefaultTests(unittest.TestCase):
     """The generated deck must default to the tightened transient tolerance."""
