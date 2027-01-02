@@ -154,6 +154,10 @@ import klt_report  # noqa: E402  (path set above)
 from gen_gate_driver_core import (  # noqa: E402  (path set above)
     DEFAULT_PDK,
     HERE,
+    L_COMP,
+    L_DNWELL,
+    L_DUALGATE,
+    L_LVPWELL,
     L_METAL1,
     L_METAL2,
     L_METAL2_LABEL,
@@ -170,8 +174,6 @@ from gen_gate_driver_core import (  # noqa: E402  (path set above)
     parse_netlist_full,
 )
 
-L_DNWELL = (12, 0)
-L_COMP = (22, 0)
 L_POLY = (30, 0)
 DEFAULT_GDS = os.path.join(HERE, f"{TOP_CELL}.gds")
 
@@ -801,9 +803,9 @@ def check_voltage_domain(gds: str) -> dict:
         (layer["layer"], layer["datatype"]): layer for layer in response.get("layers", [])
     }
     marker_layers = {
-        "DNWELL": (12, 0),
-        "LVPWELL": (204, 0),
-        "Dualgate": (55, 0),
+        "DNWELL": L_DNWELL,
+        "LVPWELL": L_LVPWELL,
+        "Dualgate": L_DUALGATE,
     }
     drawn = {
         name: by_layer.get(key, {}).get("flattened_shapes")
