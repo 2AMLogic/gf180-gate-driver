@@ -1280,12 +1280,21 @@ class StartupBrownoutSandbox(unittest.TestCase):
     request's documents. Which edit a class applies, and what it reads back
     off them, stay the class's own -- each
     edit in a sandbox of its own, so neither class's can stand in for the
-    other's. A fixture, not a test: no ``test_*`` method is defined here.
+    other's. A class that edits one constant names it in ``COMMITTED`` and
+    ``PATCHED`` and passes ``_edit_constant``. A fixture, not a test: no
+    ``test_*`` method is defined here.
     """
 
     GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
     DIRECTORY = "uvlo-reference-study/klt"
     BROWNOUT = "request-startup-brownout.json"
+    COMMITTED: str
+    PATCHED: str
+
+    def _edit_constant(self, tmp: pathlib.Path) -> None:
+        """Replace the class's ``COMMITTED`` line, which the staged generator
+        must hold exactly once, with its ``PATCHED`` one."""
+        _replace_once(self, tmp / self.GENERATOR, self.COMMITTED, self.PATCHED)
 
     def _regenerate_brownout(
         self, edit: Callable[[pathlib.Path], None]
@@ -1522,10 +1531,7 @@ class StartupBrownoutSharesOneStop(StartupBrownoutSandbox):
         in all four brown-out pairs the transient stop, the recovery row, the
         deck's supply card and its header move together; the rest of each
         request and deck, and the remaining requests, keep their content."""
-        def shorten_stop(tmp: pathlib.Path) -> None:
-            _replace_once(self, tmp / self.GENERATOR, self.COMMITTED, self.PATCHED)
-
-        tmp, documents = self._regenerate_brownout(shorten_stop)
+        tmp, documents = self._regenerate_brownout(self._edit_constant)
         # All four brown-out pairs: the committed one and its three twins.
         self.assertEqual(len(documents), 4)
         for name, (before, request) in documents.items():
@@ -1595,10 +1601,7 @@ class StartupBrownoutReRampOnsetHasOneDefinition(StartupBrownoutSandbox):
         """The generator, run once with the onset at 112 us: the deck's
         re-ramp becomes 112..132 us and ``TD`` follows; nothing else in the
         request or the deck's cards moves."""
-        def delay_reramp(tmp: pathlib.Path) -> None:
-            _replace_once(self, tmp / self.GENERATOR, self.COMMITTED, self.PATCHED)
-
-        tmp, documents = self._regenerate_brownout(delay_reramp)
+        tmp, documents = self._regenerate_brownout(self._edit_constant)
         # All four brown-out pairs: the committed one and its three twins.
         for name, (before, request) in documents.items():
             with self.subTest(request=name):
