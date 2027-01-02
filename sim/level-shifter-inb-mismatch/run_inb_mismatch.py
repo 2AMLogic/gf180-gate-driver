@@ -238,11 +238,10 @@ def build_record_body(record, stamp, pdk, ngspice, tb, outcomes, n_samples, wall
         lambda o: (None, o.control_value(CLAIM_MEASUREMENT), reference_mq6(o.corner_id)),
     )
     lines.extend(rows)
-    # A `--smoke` run legitimately visits a corner the reference never did; a
-    # full run that cannot compare every point has skipped the cross-check it
-    # advertises, and must not report PASS on it (#442).
-    ref_note, ref_anomaly = campaign.reference_coverage(REFERENCE_RECORD, ref_compared, len(outcomes))
-    ref_ok = args.smoke or ref_anomaly is None
+    ref_note, ref_anomaly = campaign.reference_coverage(
+        REFERENCE_RECORD, ref_compared, len(outcomes), smoke=args.smoke
+    )
+    ref_ok = ref_anomaly is None
     add("")
 
     add("  ### `inb` peak under local mismatch (Exception 1's node)")

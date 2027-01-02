@@ -1119,23 +1119,26 @@ def distribution_table_rows(
 
 
 def reference_coverage(
-    reference_record: str, compared: int, total: int
+    reference_record: str, compared: int, total: int, *, smoke: bool
 ) -> tuple[str, str | None]:
     """`(note, anomaly)` for a reference cross-check's coverage of the grid.
 
     `("", None)` when all `total` points were compared (the record's own prose
     already states the residual). Otherwise `note` is a sentence -- leading
     space included, so it appends to that prose -- saying how much of the
-    cross-check did not run, so no record implies a comparison it never made,
-    and `anomaly` is the diagnostic it raises: a campaign that could not compare
-    every point against its committed reference has not run the check it
-    advertises, so the record must not read PASS on it (#442).
+    cross-check did not run, so no record implies a comparison it never made.
+
+    `anomaly` is the diagnostic an incomplete full run raises: a campaign that
+    could not compare every point against its committed reference has not run
+    the check it advertises, so the record must not read PASS on it (#442). A
+    `smoke` run legitimately visits a point the reference never did, so it
+    keeps the same `note` but raises no `anomaly`.
     """
     missing = total - compared
     if total <= 0 or missing <= 0:
         return "", None
     these = "point" if missing == 1 else "points"
-    anomaly = (
+    anomaly = None if smoke else (
         f"reference cross-check against `{reference_record}` did not run at "
         f"{missing} of {total} PVT {these} (no committed reference log found)"
     )
