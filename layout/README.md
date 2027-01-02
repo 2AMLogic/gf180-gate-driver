@@ -806,9 +806,7 @@ criterion's documented-provenance arm, and
 [`check_layout_provenance.py`](check_layout_provenance.py) (stdlib-only, run
 in CI's PDK-free signoff job) re-hashes the recorded pins — `layout`,
 `source_netlist`, `generator` and the generator's `generator_deps`
-closure — against the live tree on every CI run, and each block must name
-the one file it pins (`PINNED_INPUTS` in the checker) rather than whichever
-path the record happens to carry (#2451), so a generator edit merging without a provenance refresh fails loudly instead of
+closure — against the live tree on every CI run, so a generator edit merging without a provenance refresh fails loudly instead of
 rotting silently (exactly what PR #466's merge did to `generator.sha256`
 before this check existed). The `generator_deps` set is *derived* from
 the live generator's own `layout/common/` imports (transitively —

@@ -262,6 +262,12 @@ class GeneratorDepsPin(ScratchRepoTestCase):
         self.assertIn("klt_env", out)
         self.assertIn("klt_report", out)
 
+    def test_non_list_generator_deps_is_reported_as_malformed(self):
+        self.r.provenance(generator_deps={})
+        code, out = self.r.check(klt_runner=NO_KLT)
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("FAIL: generator_deps: records a non-list", out)
+
     def test_dep_hash_mismatch_names_the_file(self):
         # The pre-#528 gap: a klt_report edit changed what the generator runs
         # while every recorded hash still matched.
