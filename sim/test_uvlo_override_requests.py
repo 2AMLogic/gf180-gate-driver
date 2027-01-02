@@ -42,6 +42,7 @@ from gen_requests_testlib import (  # noqa: E402
     MOVED_DUT_MARKER,
     _expect_moved_dut,
     _load_by_path,
+    _seconds,
     _stage_moved_dut,
     run_output_generator,
 )
@@ -316,13 +317,24 @@ class OverrideStudyGenerator(unittest.TestCase):
                 pwl = step["alter"]["vsup_drv"]["pwl"]
                 with self.subTest(request=name, step=step["name"]):
                     times, levels = pwl[0::2], pwl[1::2]
-                    stop = float(step["analysis"]["args"].split()[1].rstrip("un"))
+                    stop = _seconds(step["analysis"]["args"].split()[1])
                     self.assertEqual(times, sorted(times))
-                    self.assertLess(times[-1], stop * 1e-6)
+                    self.assertAlmostEqual(times[-1], float(stop), delta=1e-15)
                     self.assertEqual(min(levels), 0.0)
                     self.assertLess(max(levels), 6.1)
                     self.assertTrue(step["reset"])
         self.assert_default_ramps(self.out, edge_s=20e-6, peak_v=5.5)
+
+    def assert_drive_pwl(self, body: str, pwl: list[float]) -> None:
+        card = next(line for line in cards(body) if line.startswith("vsup_drv "))
+        literals = card.split("pwl(")[1].removesuffix(")").split()
+        self.assertEqual(len(literals), len(pwl))
+        for i in range(0, len(pwl), 2):
+            time, volts = literals[i : i + 2]
+            # Both decks start at a bare zero and suffix the later times.
+            seconds = float(time) if i == 0 else float(_seconds(time))
+            self.assertAlmostEqual(seconds, pwl[i], delta=1e-15)
+            self.assertAlmostEqual(float(volts), pwl[i + 1], delta=1e-15)
 
     def assert_default_ramps(self, out: pathlib.Path, *, edge_s: float, peak_v: float) -> None:
         for arm in ARMS:
@@ -335,11 +347,7 @@ class OverrideStudyGenerator(unittest.TestCase):
 
                 body = (out / f"body-ramp-{arm}.spice").read_text()
                 self.assertIn(f"* VDD_DRV ramps 0 -> {peak_v} -> 0 V", body)
-                card = next(line for line in cards(body) if line.startswith("vsup_drv "))
-                literals = card.split("pwl(")[1].removesuffix(")").split()
-                self.assertEqual(len(literals), len(pwl))
-                for literal, value in zip(literals, pwl):
-                    self.assertAlmostEqual(float(literal.replace("u", "e-6")), value, delta=1e-15)
+                self.assert_drive_pwl(body, pwl)
 
     def test_ramp_decks_and_energies_follow_changed_ramps(self) -> None:
         study = _load_by_path(self.root / "sim" / SCRIPT, "uvlo_override_for_test")
@@ -427,11 +435,7 @@ class OverrideStudyGenerator(unittest.TestCase):
                 body = (out / f"body-response-{arm}.spice").read_text()
                 self.assertIn("to the rail over 1200n, holds to 2400n, then", body)
                 self.assertIn("steps down with a 2n edge", body)
-                card = next(line for line in cards(body) if line.startswith("vsup_drv "))
-                literals = card.split("pwl(")[1].removesuffix(")").split()
-                self.assertEqual(len(literals), len(pwl))
-                for literal, value in zip(literals, pwl):
-                    self.assertAlmostEqual(float(literal.replace("n", "e-9")), value, delta=1e-15)
+                self.assert_drive_pwl(body, pwl)
 
     def test_drive_requests_restate_the_item5_shards_on_both_arms(self) -> None:
         probe_nodes = {

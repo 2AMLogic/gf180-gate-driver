@@ -31,7 +31,6 @@ import pathlib
 import re
 import sys
 import unittest
-from decimal import Decimal
 
 SIM = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM))
@@ -40,6 +39,7 @@ from gen_requests_testlib import (  # noqa: E402
     _WINDOW,
     _load_by_path,
     _load_harness,
+    _seconds,
 )
 
 CLOSURE_KLT = SIM / "gate-driver-core-uvlo-closure-test" / "klt"
@@ -56,12 +56,6 @@ DEMO = {
 }
 _PWL = re.compile(r"pwl\((.*)\)")
 _AT = re.compile(r"AT=(\S+)")
-_TIME_EXPONENT = {"n": -9, "u": -6, "m": -3}
-
-
-def _seconds(literal: str) -> Decimal:
-    # Equivalent times such as 1100u and 1.1m must compare equal.
-    return Decimal(literal[:-1]).scaleb(_TIME_EXPONENT[literal[-1]])
 
 
 class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
