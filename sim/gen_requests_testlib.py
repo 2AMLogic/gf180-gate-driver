@@ -23,8 +23,7 @@ Top to bottom:
   moved-schematic case (``_stage_moved_dut``, ``_expect_moved_dut``);
 - ``EditedManifestSandbox``, the shared setup of the classes that edit a
   manifest and regenerate;
-- ``_load_by_path`` for a fresh generator module and ``_load_harness`` for
-  the harness module the tests patch;
+- ``_load_by_path`` for a fresh generator module;
 - the startup grids, observation window helpers, ``_retimed_trip`` for a
   trip request under an edge edit, ``_is_comment``, ``_deck_cards``,
   ``_uvlo_dut_lines`` and ``_assert_dut_swap``;
@@ -1145,20 +1144,6 @@ def _load_by_path(path: pathlib.Path, name: str):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def _load_harness(name: str):
-    """Import ``harness.<name>`` the way the entry points do.
-
-    Each inserts ``sim/`` into ``sys.path`` and imports the submodule, so
-    this is the ``sys.modules``-cached object the entry points' names were
-    bound from -- never a fresh copy -- and the one a test patches before
-    re-loading the dependents. Each is constants-only or stdlib-only, so
-    this stays a PDK-free test.
-    """
-    if str(SIM) not in sys.path:
-        sys.path.insert(0, str(SIM))
-    return importlib.import_module(f"harness.{name}")
 
 
 # A ``.meas`` observation window; the groups are its two endpoints.
