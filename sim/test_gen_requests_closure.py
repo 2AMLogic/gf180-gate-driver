@@ -220,44 +220,61 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         for (start, _), (end, _) in zip(points, points[1:]):
             self.assertLess(start, end)
 
-    def test_each_trip_leg_grades_a_settled_start_and_the_lockout_crossing(self) -> None:
-        for name, edge in ((FALLING, "RISE=1"), (RISING, "FALL=1")):
-            rows = self._rows(name)
-            with self.subTest(request=name):
-                self.assertEqual(
-                    rows["crossing_v"]["spice"],
-                    f".meas tran crossing_v FIND v(VDD_DRV) WHEN v(x3.lockout)={uvlo_levels.LOCKOUT_LEVEL_V:g} {edge}",
-                )
-                self.assertEqual(rows["crossing_v"]["limits"], {"min": self.gen.WINDOW_EDGE_V})
-                self.assertEqual(rows["crossing_v"]["on_unreached"], "null")
-                for row in ("lockout_start_pp", "out_start_pp"):
-                    self.assertEqual(rows[row]["limits"], {"max": 0.001}, row)
-                self.assertEqual(rows["ipd_hold_min_a"]["limits"], {"min": self.gen.IPD_MIN_A})
-                self.assertEqual(rows["out_hold_max_v"]["limits"], {"max": uvlo_levels.OUT_LOW_V})
-        falling, rising = self._rows(FALLING), self._rows(RISING)
-        self.assertEqual(falling["lockout_start_v"]["limits"], {"max": uvlo_levels.LOCKOUT_LEVEL_V})
-        self.assertEqual(falling["out_start_v"]["limits"], {"min": 4.5})
-        self.assertEqual(rising["lockout_start_v"]["limits"], {"min": uvlo_levels.LOCKOUT_LEVEL_V})
-        self.assertEqual(rising["out_start_v"]["limits"], {"max": uvlo_levels.OUT_LOW_V})
-        self.assertEqual(rising["ipd_start_a"]["limits"], {"min": self.gen.IPD_MIN_A})
-        self.assertNotIn("limits", falling["ipd_start_a"])
+    def test_each_trip_leg_grades_its_start_the_lockout_crossing_and_the_hold(self) -> None:
+        """Each leg's graded rows, whole, against decision record 0036.
 
-    def test_a_missing_assert_crossing_cannot_pass_on_a_released_start(self) -> None:
-        """A clamp already asserted at the start fails the start grade, and a
-        clamp that never asserts on the way down but reads locked at the hold
-        fails the hold rows: the crossing's skipped limit is never the only
-        thing standing between such a run and a pass."""
-        rows = self._rows(FALLING)
-        self.assertLessEqual(
-            rows["lockout_start_v"]["limits"]["max"], uvlo_levels.LOCKOUT_LEVEL_V
-        )
-        self.assertGreaterEqual(
-            rows["lockout_hold_min_v"]["limits"]["min"], uvlo_levels.LOCKOUT_LEVEL_V
-        )
-        self.assertEqual(
-            rows["lockout_hold_min_v"]["spice"],
-            ".meas tran lockout_hold_min_v MIN v(x3.lockout) FROM=30u TO=59u",
-        )
+        The limits and windows are stated here, not read off the generator,
+        so a regenerated request cannot bring its own expectation. The legs
+        share the settling and hold rows; they differ in the state they open
+        in and the direction the lockout node would cross its level.
+
+        An unreached crossing skips its limit, so the falling leg also has to
+        open released and read locked throughout the hold: a clamp asserted
+        from the start, or one that never asserts, fails one of those rows.
+        Its start current is reported, not graded: the clamp is released.
+        """
+        level, low = uvlo_levels.LOCKOUT_LEVEL_V, uvlo_levels.OUT_LOW_V
+        edge = uvlo_limits.FALLING_RANGE[0]
+        ipd = 45e-6
+        # The deck's first plateau ends at 20 us, its latest ramp at 26 us and
+        # the transient at 60 us.
+        at_start, start, hold = "AT=19u", "FROM=10u TO=19u", "FROM=30u TO=59u"
+        lockout, out, current = "v(x3.lockout)", "v(OUT)", "@m.x3.xmpd.m0[id]"
+
+        def row(name: str, unit: str, probe: str, limits: dict | None, **fields: str) -> dict:
+            graded = {} if limits is None else {"limits": limits}
+            spice = f".meas tran {name} {probe}"
+            return {"name": name, "unit": unit, "spice": spice, **graded, **fields}
+
+        uvlo = {"spec_row": "uvlo"}
+        shared = [
+            row("lockout_start_pp", "V", f"PP {lockout} {start}", {"max": 0.001}),
+            row("out_start_pp", "V", f"PP {out} {start}", {"max": 0.001}),
+            row("ipd_hold_min_a", "A", f"MIN {current} {hold}", {"min": ipd}, **uvlo),
+            row("out_hold_max_v", "V", f"MAX {out} {hold}", {"max": low}, **uvlo),
+            row("lockout_hold_min_v", "V", f"MIN {lockout} {hold}", {"min": level}, **uvlo),
+        ]
+        for request, lockout_start, out_start, ipd_start, direction in (
+            (FALLING, {"max": level}, {"min": 4.5}, None, "RISE=1"),
+            (RISING, {"min": level}, {"max": low}, {"min": ipd}, "FALL=1"),
+        ):
+            crossing = f"FIND v(VDD_DRV) WHEN {lockout}={level:g} {direction}"
+            expected = [
+                row("lockout_start_v", "V", f"FIND {lockout} {at_start}", lockout_start),
+                row("out_start_v", "V", f"FIND {out} {at_start}", out_start),
+                row("ipd_start_a", "A", f"FIND {current} {at_start}", ipd_start),
+                row("crossing_v", "V", crossing, {"min": edge}, on_unreached="null", **uvlo),
+                *shared,
+            ]
+            names = {entry["name"] for entry in expected}
+            # A row added with a limit is compared too, whatever its name.
+            actual = [
+                entry
+                for entry in self.requests[request]["measurements"]
+                if "limits" in entry or entry["name"] in names
+            ]
+            with self.subTest(request=request):
+                self.assertCountEqual(actual, expected)
 
     def test_the_demo_requests_are_the_staircase_and_its_control_at_one_corner(self) -> None:
         """Each is one unit -- the DUT and the control at the same corner over
