@@ -203,3 +203,13 @@ class EntryPointSandbox(unittest.TestCase):
         result.out, result.err = out.getvalue(), err.getvalue()
         result.calls = self.logged_calls()
         return result
+
+    def assert_not_stored(self, result: SimpleNamespace, *, preflight: bool = False) -> None:
+        """Check a broker failure or a preflight refusal before any tool ran."""
+        self.assertEqual((result.rc, result.exit), (None, signoff_store.EXIT_NOT_STORED))
+        self.assertEqual(result.out, "", "a summary names paths that were never stored")
+        if preflight:
+            self.assertEqual(result.calls, [])
+        else:
+            self.assertIn("SIGNOFF OUTPUT NOT STORED -- nothing committed (fail closed)",
+                          result.err)

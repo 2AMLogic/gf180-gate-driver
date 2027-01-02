@@ -58,7 +58,6 @@ sys.path.insert(0, str(REPO_ROOT / "layout" / "lvs"))
 
 import entry_point_sandbox as sandbox  # noqa: E402  (path set above)
 import run_pex_extract  # noqa: E402
-import signoff_store  # noqa: E402
 from entry_point_sandbox import RID  # noqa: E402
 
 BENCH = "layout-pex-gate_driver_core"
@@ -249,18 +248,13 @@ class FailClosedTest(EntryPoint):
 
     def test_store_failure_fails_closed_before_any_summary(self):
         r = self.run_runner(store_fail="broker_unreachable")
-        self.assertEqual((r.rc, r.exit), (None, signoff_store.EXIT_NOT_STORED))
-        self.assertEqual(r.out, "")
-        self.assertIn("SIGNOFF OUTPUT NOT STORED -- nothing committed (fail closed)",
-                      r.err)
+        self.assert_not_stored(r)
         self.assertFalse(self.manifest(BENCH).exists())
         self.assertIn(f"{RID}.pex-extract.json", r.stage_files, "staged bytes are kept")
 
     def test_preflight_failure_runs_nothing(self):
         r = self.run_runner(preflight_fail=True)
-        self.assertEqual((r.rc, r.exit), (None, signoff_store.EXIT_NOT_STORED))
-        self.assertEqual(r.calls, [])
-        self.assertEqual(r.out, "")
+        self.assert_not_stored(r, preflight=True)
 
 
 if __name__ == "__main__":
