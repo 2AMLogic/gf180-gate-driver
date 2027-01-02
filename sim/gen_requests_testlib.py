@@ -1250,11 +1250,6 @@ def _rewindowed(row: dict, start: str | None, stop: str | None) -> dict:
     return {**row, "spice": _WINDOW.sub(moved, row["spice"])}
 
 
-# A trip request's falling-search delay; the group is the time it waits for.
-# It is a token of its own: ngspice does not read the delay in ``RISE=1TD=20u``.
-_TRIP_DELAY = re.compile(r"(?<!\S)TD=(\S+)")
-
-
 def _retimed_trip(
     case: unittest.TestCase, baseline: dict, old_peak: str, peak: str, stop: str
 ) -> dict:
@@ -1269,26 +1264,58 @@ def _retimed_trip(
     follows its ramp fails the caller's comparison (issue #2380), and every
     other field, row, limit and corner is ``baseline``'s own.
 
-    ``baseline`` must carry one ``falling_trip_v`` row whose one ``TD`` is
-    ``old_peak``; a row that is missing, repeated, timed to another peak or
-    run together with the clause before its ``TD`` fails ``case``, since an
-    expectation built on it would say nothing about the edit. The document is
-    parsed JSON, ``json.loads``'s or ``_parse_request``'s alike. A caller that
-    also swaps the netlist does so on what this returns.
+    ``baseline`` must carry one ``falling_trip_v`` row and one
+    ``rising_trip_v`` row, each a card reading ``.meas tran <its own name>
+    FIND v(VDD_DRV) WHEN v(lockout)=<the shared level>`` and then its
+    crossing clause alone. The falling search takes ``RISE=1`` -- lockout
+    rises as the supply falls -- with ``TD=<old_peak>``, in either order; the
+    rising search takes ``FALL=1`` and nothing else. Two rows timing one
+    crossing read the same trip twice, meet their bounds and report no
+    hysteresis (issue #2479), so a row that is missing, repeated, labelled
+    apart from its name, timed to another peak, run together with the clause
+    before its ``TD`` or set to the other crossing fails ``case``: an
+    expectation built on it would say nothing about the edit, whether or not
+    the generator and its committed output agree. The document is parsed
+    JSON, ``json.loads``'s or ``_parse_request``'s alike. A caller that also
+    swaps the netlist does so on what this returns.
     """
     rows = baseline["measurements"]
     falling = [row for row in rows if row["name"] == "falling_trip_v"]
+    rising = [row for row in rows if row["name"] == "rising_trip_v"]
     case.assertEqual(len(falling), 1, "a trip request has one falling_trip_v row")
-    case.assertEqual(
-        _TRIP_DELAY.findall(falling[0]["spice"]),
-        [old_peak],
-        f"the falling search should wait for TD={old_peak}, and state it once",
+    case.assertEqual(len(rising), 1, "a trip request has one rising_trip_v row")
+    level = f"v(lockout)={_load_harness('uvlo_levels').LOCKOUT_LEVEL_V:g}"
+
+    def clause(row: dict) -> list[str]:
+        """A trip card's crossing clause: its tokens after ``.meas tran
+        <name> FIND v(VDD_DRV) WHEN <level>``, the label being the row's own
+        name."""
+        name = row["name"]
+        tokens = row["spice"].split()
+        head = [".meas", "tran", name, "FIND", "v(VDD_DRV)", "WHEN", level]
+        case.assertEqual(
+            tokens[: len(head)],
+            head,
+            f"{name} should read '.meas tran {name} FIND v(VDD_DRV) WHEN {level}'",
+        )
+        return tokens[len(head) :]
+
+    case.assertCountEqual(
+        clause(falling[0]),
+        ["RISE=1", f"TD={old_peak}"],
+        f"the falling search should wait for TD={old_peak} and time lockout's "
+        "rising crossing, each stated once",
+    )
+    case.assertCountEqual(
+        clause(rising[0]),
+        ["FALL=1"],
+        "the rising search should time lockout's falling crossing alone",
     )
     return {
         **baseline,
         "analysis": {"kind": "tran", "args": f"10n {stop}"},
         "measurements": [
-            {**row, "spice": _TRIP_DELAY.sub(f"TD={peak}", row["spice"])}
+            {**row, "spice": row["spice"].replace(f"TD={old_peak}", f"TD={peak}")}
             if row is falling[0]
             else row
             for row in rows
