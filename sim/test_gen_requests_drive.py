@@ -291,13 +291,14 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     """The post-layout drive requests carry their tb.json checks.
 
     Every applicable min and max of each facet's ``testbench/tb.json`` must
-    appear as a request limit at the tier-appropriate bound, the 45 nominal
-    and 15 stretch PVT points must be covered exactly once with the 6 V
-    stretch rows in their own request, and each request must name the body of
-    the DUT variant it grades. The bound policy is un-sharded on purpose: the
-    post-layout manifests carry no DR-0016 / DR-0020 exception, so the
-    stretch sink bound is 1 A even at ss/sf 125 C -- pinned here the same way
-    the PEX test above pins the schematic policy.
+    appear as a request limit at the tier-appropriate bound, on exactly one
+    row of that name, and the two IN extrema must carry no limit; the 45
+    nominal and 15 stretch PVT points must be covered exactly once with the
+    6 V stretch rows in their own request, and each request must name the
+    body of the DUT variant it grades. The bound policy is un-sharded on
+    purpose: the post-layout manifests carry no DR-0016 / DR-0020 exception,
+    so the stretch sink bound is 1 A even at ss/sf 125 C -- pinned here the
+    same way the PEX test above pins the schematic policy.
 
     The with-UVLO facet's three 200 ns probes are checked here too, off the
     committed requests alone: each of its four requests carries the plain
@@ -323,38 +324,49 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
                     f"{facet}: tb.json check count moved; re-derive the "
                     "request measurement set from the manifest",
                 )
-                for tier in ("nominal", "stretch"):
-                    for suffix in ("", "-rc"):
-                        req = self._request(facet, tier, suffix)
-                        limits = {
-                            m["name"]: m.get("limits")
-                            for m in req["measurements"]
-                        }
-                        self.assertEqual(
-                            set(limits),
-                            set(tb["checks"]) | {"vin_max_v", "vin_min_v"},
-                            f"{facet} request-{tier}{suffix}: measurement "
-                            "set must be the manifest checks plus the two "
-                            "ungraded vin columns",
+                # un-sharded policy: no DR-0020 or DR-0016 exception -- the
+                # 0.5 A source minimum at every nominal corner and the 1 A
+                # sink minimum at every stretch corner, ss/sf 125 C included.
+                for tier, floor in (
+                    ("nominal", ("ipeak_source_a", {"min": 0.5})),
+                    ("stretch", ("ipeak_sink_a", {"min": 1.0})),
+                ):
+                    expected = [("vin_max_v", None), ("vin_min_v", None)]
+                    for key, check in tb["checks"].items():
+                        override = (
+                            (check.get("stretch") or {})
+                            if tier == "stretch"
+                            else {}
                         )
-                        for key, check in tb["checks"].items():
-                            override = (
-                                (check.get("stretch") or {})
-                                if tier == "stretch"
-                                else {}
-                            )
-                            expected = {
-                                k: v
-                                for k, v in {**check, **override}.items()
-                                if k in ("min", "max") and v is not None
-                            }
-                            self.assertEqual(
-                                limits[key],
-                                expected or None,
-                                f"{facet} request-{tier}{suffix} {key}: "
-                                "effective bound must equal the tb.json "
-                                f"{tier} tier",
-                            )
+                        limits = {
+                            k: v
+                            for k, v in {**check, **override}.items()
+                            if k in ("min", "max") and v is not None
+                        }
+                        expected.append((key, limits or None))
+                    for suffix in ("", "-rc"):
+                        where = f"{facet} request-{tier}{suffix}"
+                        # Pairs, never a dict by name: a second row under a
+                        # graded name would replace the first there, and a
+                        # limit on either vin column would go unread.
+                        actual = [
+                            (m["name"], m.get("limits"))
+                            for m in self._request(facet, tier, suffix)[
+                                "measurements"
+                            ]
+                        ]
+                        self.assertCountEqual(
+                            actual,
+                            expected,
+                            f"{where}: the rows must be the manifest checks, "
+                            f"each once at its tb.json {tier} tier bound, "
+                            "plus the two ungraded vin columns",
+                        )
+                        self.assertIn(
+                            floor,
+                            actual,
+                            f"{where}: the {tier} peak-current floor moved",
+                        )
 
     def test_corner_axes_partition_the_60_point_grid_exactly_once(self) -> None:
         for facet, _ in POSTLAYOUT_DRIVE_FACETS:
@@ -393,18 +405,6 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
                     )
                     self.assertEqual(n_points, 45)
                     self.assertEqual(s_points, 15)
-                    # un-sharded policy: no DR-0016 exception -- 1 A sink
-                    # minimum at every stretch corner, ss/sf 125 C included.
-                    sink = {
-                        m["name"]: m.get("limits")
-                        for m in stretch["measurements"]
-                    }["ipeak_sink_a"]
-                    self.assertEqual(sink, {"min": 1.0})
-                    source = {
-                        m["name"]: m.get("limits")
-                        for m in nominal["measurements"]
-                    }["ipeak_source_a"]
-                    self.assertEqual(source, {"min": 0.5})
 
     def test_each_request_names_its_duts_body(self) -> None:
         for facet, _ in POSTLAYOUT_DRIVE_FACETS:
