@@ -76,6 +76,9 @@ reading append-only evidence that never changes.
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -315,6 +318,95 @@ class StatisticalConventionIsFixedTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             cli.build_parser().parse_args(["--statistical-convention", "N = 200 draws", "fake-tb"])
         self.assertEqual(raised.exception.code, 2)
+
+
+class CheckFailureOutputTests(unittest.TestCase):
+    """One recorded run reports each check failure twice: a ``CHECK FAIL``
+    line on the terminal and a verdict in the Markdown record. Issue #2530:
+    both take the bound label and observed value from
+    ``report.failure_detail``; these pin each output's exact wording around
+    them, through the CLI, with the PVT run and artifact store stubbed.
+    """
+
+    MANIFEST = {
+        "name": "fake-experiment",
+        "netlist": "fake_tb.spice",
+        "rails": {"vdrv": {"nominal_v": 5.0, "tolerance": 0.1, "extra_v": [6.0]}},
+        "stretch": True,
+        "corners": ["tt"],
+        "temperatures_c": [27],
+        "measure": {"ipeak_a": "i(vimeas)", "tdelay_s": "td", "voffset_v": "v(off)"},
+        "checks": {
+            "ipeak_a": {"min": 0.5, "stretch": {"min": 1.0}},
+            "tdelay_s": {"max": 50e-9},
+            # Every reading is zero, so the spread is undefined.
+            "voffset_v": {"max_spread_pct": 10.0},
+        },
+        "subset_reason": "unit test",
+    }
+
+    @staticmethod
+    def _run_grid(tb, pdk, points, *args, **kwargs):
+        ipeak = {4.5: 0.41234567, 5.0: 0.88, 5.5: 0.88, 6.0: 0.88}
+        return [
+            PointResult(
+                point=point,
+                status="ok",
+                measurements={
+                    "ipeak_a": ipeak[point.supplies["vdrv"]],
+                    "tdelay_s": 6e-8 if point.supplies["vdrv"] == 4.5 else 2e-8,
+                    "voffset_v": 0.0,
+                },
+            )
+            for point in points
+        ]
+
+    def test_terminal_and_record_wording(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
+            directory = Path(tmp) / "fake-experiment" / "testbench"
+            directory.mkdir(parents=True)
+            (directory / "fake_tb.spice").write_text("* fake netlist fragment\n")
+            (directory / "tb.json").write_text(json.dumps(self.MANIFEST))
+            stage = Path(tmp) / "stage"
+            for target, name, value in (
+                (cli, "find_pdk", mock.Mock(return_value=_PDK)),
+                (cli.runner, "ngspice_version", mock.Mock(return_value="ngspice-47")),
+                (cli.runner, "run_grid", self._run_grid),
+                (cli.evidence_store, "preflight_or_exit", mock.Mock()),
+                (cli.evidence_store, "stage_dir", mock.Mock(return_value=stage)),
+            ):
+                stack.enter_context(mock.patch.object(target, name, value))
+            commit_run = stack.enter_context(mock.patch.object(cli.evidence_store, "commit_run"))
+            stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+            stdout = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            status = cli.main([str(directory), "--quiet"])
+
+        self.assertEqual(status, cli.EXIT_CHECK_FAILED)
+        low, stretch = (
+            PvtPoint(corner=CORNERS["tt"], temp_c=27.0, supplies={"vdrv": volts}).corner_id
+            for volts in (4.5, 6.0)
+        )
+        self.assertEqual(
+            [line for line in stdout.getvalue().splitlines() if "CHECK FAIL" in line],
+            [
+                f"  CHECK FAIL ipeak_a min=0.5 got 0.412346 at {low}",
+                f"  CHECK FAIL ipeak_a min [stretch]=1 got 0.88 at {stretch}",
+                f"  CHECK FAIL tdelay_s max=5.000000e-08 got 6.000000e-08 at {low}",
+                "  CHECK FAIL voffset_v max_spread_pct=10 got n/a at grid",
+            ],
+        )
+        record_lines = commit_run.call_args.kwargs["record_text"].splitlines()
+        self.assertEqual(
+            [line for line in record_lines if "FAIL — " in line or "Grid-level" in line],
+            [
+                f"  | `{low}` | 0.412346 | 6.000000e-08 | 0 | FAIL — "
+                "ipeak_a min=0.5 (got 0.412346); "
+                "tdelay_s max=5.000000e-08 (got 6.000000e-08) |",
+                f"  | `{stretch}` | 0.88 | 2.000000e-08 | 0 | FAIL — "
+                "ipeak_a min [stretch]=1 (got 0.88) |",
+                "  Grid-level check failures: voffset_v max_spread_pct=10 (got n/a).",
+            ],
+        )
 
 
 class ComposeDeckMonteCarloTests(unittest.TestCase):
