@@ -1594,7 +1594,7 @@
                 "path": "layout/README.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:53d836eb62390bf83846840285b732e89034e641631ddb2dbdbf3206dda4793a",
+              "content_hash": "sha256:7efae0eb9771d71f60f1963c0201481529b254f8be72c6d51c0ccd9fcd18a043",
               "status": "verified"
             },
             {
@@ -1626,7 +1626,7 @@
                 "path": "verification/signoff/repo-hygiene.inventory.md",
                 "scope": "repo"
               },
-              "content_hash": "sha256:ff9bc1475629ca6a465a581db77f6425e3446cd2b74853bf6cab322b25b5603a",
+              "content_hash": "sha256:dc666d7d3c2a191684ce98d96408d519d7f9fea3e69aa67da2bd7a8dfa0f1337",
               "status": "verified"
             },
             {

@@ -37,12 +37,17 @@ and does not cover" for the full rationale):
    `klt lvs` run of the committed GDS.
 3. **NMOS body terminal -> the schematic's own GND_LOGIC/GND_DRV assignment
    (issue #2446).** ``device.b`` directly, as transform 4 does for PMOS.
-   `klt` 0.10.0 and later put the body of a ``Dualgate`` NMOS inside a
-   DNWELL on the net its own LVPWELL tap is strapped to (klayout-tools
-   #8337), so an extraction of this layout reads ``GND_DRV`` on the 1102
-   NMOS bodies of the 5 V/6 V group and ``GND_LOGIC`` on the 3 of the 3.3 V
-   group, which is the schematic's own split. `klt lvs` therefore checks the
-   ground-domain body wiring: one body on the other ground is a mismatch.
+   `klt` 0.10.0 and later give every NMOS inside one connected DNWELL a
+   single body net, named by the substrate taps inside that DNWELL
+   (klayout-tools #8337). This layout has one DNWELL, so its extraction
+   reads ``GND_DRV`` on the 1102 NMOS bodies of the 5 V/6 V group and
+   ``GND_LOGIC`` on the 3 of the 3.3 V group, which is the schematic's own
+   split. `klt lvs` compares that extracted net device by device: one
+   extracted body on the other ground is a mismatch.
+
+   A match is not proof that each device's own tap is connected. The 17
+   LVPWELL patches share the DNWELL's one body net, so the other taps hide
+   an open tap in any one patch (measured: ``layout/README.md``, "LVS").
 
    Before issue #2446 this transform wrote ``GND_LOGIC`` on every NMOS body,
    because older `klt` builds tied all of them to the deck's one global

@@ -58,13 +58,15 @@ class MakeReferenceTest(unittest.TestCase):
     def test_nfet_bodies_tie_to_the_schematics_own_ground_net(self) -> None:
         """NMOS bodies compare against GND_LOGIC/GND_DRV as the schematic splits them.
 
-        Issue #2446: `klt` 0.10.0 and later extract each NMOS body on the
-        net its own tap is strapped to (klayout-tools #8337), so the
-        reference states the schematic's own assignment and `klt lvs` checks
-        the ground-domain body wiring. The three 3.3 V NMOS named in
-        ``LOGIC_GROUND_NFETS`` sit on ``GND_LOGIC``; the other 1102 fingers
-        sit inside the 5 V/6 V DNWELL on ``GND_DRV``. Writing ``GND_LOGIC``
-        on all 1105, as this reference did before, fails here.
+        Issue #2446: `klt` 0.10.0 and later extract one NMOS body net per
+        connected DNWELL (klayout-tools #8337), so the reference states the
+        schematic's own assignment and `klt lvs` compares each device's
+        extracted body net with it. That does not prove each LVPWELL patch's
+        own tap is connected (``make_reference.py``, transform 3). The three
+        3.3 V NMOS named in ``LOGIC_GROUND_NFETS`` sit on ``GND_LOGIC``; the
+        other 1102 fingers sit inside the 5 V/6 V DNWELL on ``GND_DRV``.
+        Writing ``GND_LOGIC`` on all 1105, as this reference did before,
+        fails here.
         """
         nfet_lines = [
             line for line in self.text.splitlines() if line.startswith("M") and " nfet " in line

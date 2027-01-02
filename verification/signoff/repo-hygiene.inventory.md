@@ -41,7 +41,7 @@ re-audit of the links):
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
 | `sim/harness/README.md` | `sha256:ae1655010d6da675b4d38e123f99124efca6ca722bf3665b7260b4da0dc69ecb` |
-| `layout/README.md` | `sha256:53d836eb62390bf83846840285b732e89034e641631ddb2dbdbf3206dda4793a` |
+| `layout/README.md` | `sha256:7efae0eb9771d71f60f1963c0201481529b254f8be72c6d51c0ccd9fcd18a043` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
 ## Findings
@@ -2789,3 +2789,35 @@ scratch under klt `0.9.2.dev1029`, `0.10.0`, `0.10.11.dev116` and
 the three declared checks (re-run by the re-attestation itself) and
 `check_tier_report.py`, under the CI-pinned grader `8dd067e1`. No simulation
 was run and the GDS was not regenerated.
+
+## Re-audit for PR #2463 review (2027-01-02)
+
+One raw-byte member changed again: `layout/README.md`. The review found that
+it credited a passing LVS result with checking each NMOS's own body tap. klt
+extracts one NMOS body net per connected DNWELL, and all 17 `LVPWELL` patches
+share one DNWELL. Six passages now say that a match compares extracted body
+nets and can miss an open tap in one patch: the Status table's body-tie row,
+the NMOS bullet of "Body ties and guard ring", the issue #2446 passage of the
+LVS section (which gains a third table), "What the LVS verdict covers", the
+`erc.missing_tie` bullet of "Supply-island ERC", and the body-terminal bullet
+of "Known gaps". The NMOS bullet also now counts 3 and 17 NMOS devices where
+it gave the 4 and 31 of both polarities.
+
+I checked the new statements against their sources. The per-DNWELL body net
+is `substrate_isolation=(12, 0)` and the `connect_global` loop over its
+islands in klt `72919b52fe22`'s `extract.py`. The third table holds the
+results of `klt lvs` (`0.10.11.dev116`) and `klt erc` (`0.9.2.dev1029`) on
+three copies of the committed GDS, with 0, 7 and 229 tap contacts removed.
+The contact counts per patch (5 to 107) were read from the GDS, and the 3 and
+17 NMOS from the schematic netlist. Every in-page link and relative file link
+in the file resolves. No reproduction command, bound or spec limit moved. The
+findings above still hold, only that file's row in the tables above moved,
+and no item's grade changes.
+
+What was actually run for this re-audit: the scratch `klt lvs` and `klt erc`
+runs above; `layout/lvs/make_reference.py`, whose output is byte-identical to
+the committed reference; `scripts/run_tests.py`; `.github/scripts/lint.sh`;
+the three declared checks (re-run by the re-attestation itself),
+`check_tier_report.py` and `attest_item10_regressions.py`, under the CI-pinned
+grader `8dd067e1`. No simulation was run, and the GDS and the LVS and ERC
+records were not regenerated.

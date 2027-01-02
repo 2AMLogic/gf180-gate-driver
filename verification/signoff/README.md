@@ -970,9 +970,13 @@ responsibility for the two layout legs:
     `GND_LOGIC` on all 1,105. That one matches only under klt builds older
     than 0.10.0, and it still matches with every `GND_DRV` body moved to
     `GND_LOGIC`, so a `match` against it said nothing about which ground a
-    body is wired to (`layout/README.md`, "LVS", has the comparisons);
-  - `body_verification.status: "verified"` — body ties were part of the
-    compare, not assumed;
+    body extracts on (`layout/README.md`, "LVS", has the comparisons);
+  - `body_verification.status: "verified"` — every MOS body terminal
+    extracted on a real net and was part of the compare, not assumed. It
+    does not show that each `LVPWELL` patch's own tap is connected: klt
+    extracts one NMOS body net per connected DNWELL, all seventeen patches
+    share one DNWELL, and an open tap in one patch still reads `match` and
+    `verified` (`layout/README.md`, "LVS"; #2474);
   - `power_connectivity.status: "unchecked"`, reason: the reference is
     `plain-element`, whose netlist carries its own power/ground nets in the
     ordinary compare, so the per-standard-cell `power_connectivity` check
@@ -1000,7 +1004,9 @@ responsibility for the two layout legs:
   the well side: `ties_checked_by_well_assertion` names the
   native-substrate tie (`well_layer: null` + `well_boxes`, the
   klayout-tools#2255 form). Quote that list beside any `met` claim; the
-  item-4 disclosures above apply to the LVS half.
+  item-4 disclosures above apply to the LVS half. The declared ties do not
+  look at the contact layer, so this check also stays `clean` with a tap's
+  contacts missing (`layout/README.md`, "LVS"; #2474).
 
 ## Refresh procedure
 
