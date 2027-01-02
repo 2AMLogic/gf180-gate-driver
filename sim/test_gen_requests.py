@@ -28,7 +28,10 @@ and #624), and through them the shared scaffolding: each builds on
 byte comparison is also what pins that module, and through it
 ``harness/corners.py``, against the committed requests.
 ``GeneratorsReproduceCommittedRequests`` is the comparison itself, and states
-which committed files each generator is held to.
+which committed files each generator is held to. Its measurement check (issue
+#2493) reads every tracked request and campaign off the index and holds each
+scope -- the document and each of its analysis steps -- to naming each row
+once, and each row carrying a ``.meas`` card to opening it with its own name.
 ``RenderedDecksNameTheHarnessSchematic`` moves the schematic's path in the
 harness and reads two generators' decks back (issue #2325).
 
@@ -368,6 +371,66 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                         "deliberate and the evidence measured against the old body "
                         "must be re-run and re-cited.",
                     )
+
+    def test_each_request_s_measurements_are_uniquely_named_and_labelled_by_that_name(
+        self,
+    ) -> None:
+        """Off the committed files: every tracked request and campaign, and
+        each of its analysis steps, names each measurement once, and a row
+        that carries a ``.meas`` card opens it with its own ``name``.
+
+        ``harness/klt_request.measurement`` writes a row's SPICE label from
+        its name, so the two agree until one is typed apart from the other;
+        the committed files were held to that parity over the UVLO startup
+        and trip requests alone. The byte comparison holds each request to
+        what its generator writes today, so both of issue #2493's edits
+        regenerated through it with every test green: the input hysteresis
+        ramps named their falling crossing ``indrv_r`` as well as the rising
+        one -- each step losing the ``indrv_f`` its graded width still
+        reads -- and the logic-rail control's ``out_peak_v`` label was
+        respelled alone, the name ``excursions.py`` reads the peak by.
+
+        Read off the index (``_tracked_requests``, ``_tracked_campaigns``)
+        and reported by filename and step. Each ramp step reuses the names
+        its sibling steps do, so every scope -- the document and each of its
+        analysis steps -- starts a fresh set. Other benches report rows klt
+        evaluates from an expression or a crossing series rather than a
+        ``.meas`` card, so only a row carrying ``spice`` is held to its
+        label; the UVLO startup, trip and response requests, which carry
+        nothing else, are held to carrying it in
+        ``sim/test_gen_requests_uvlo.py``.
+        """
+        for listing in (_tracked_requests(), _tracked_campaigns()):
+            for files in listing.values():
+                for rel in files:
+                    document = json.loads((SIM / rel).read_text())
+                    for step, scope in (
+                        (None, document),
+                        *(
+                            (entry["name"], entry)
+                            for entry in document.get("analysis_steps", ())
+                        ),
+                    ):
+                        where = rel if step is None else f"{rel}, step {step}"
+                        with self.subTest(request=rel, step=step):
+                            seen = set()
+                            for row in scope["measurements"]:
+                                name = row["name"]
+                                self.assertNotIn(
+                                    name,
+                                    seen,
+                                    f"{where}: two rows named {name}; a row or "
+                                    "expression reading that name reaches one of "
+                                    "them, and the name the other was meant to "
+                                    "carry is gone",
+                                )
+                                seen.add(name)
+                                if "spice" in row:
+                                    self.assertTrue(
+                                        row["spice"].startswith(f".meas tran {name} "),
+                                        f"{where}: {name} is not its row's SPICE "
+                                        f"label: {row['spice']}",
+                                    )
 
     def test_a_body_tracked_beside_the_study_s_generator_is_one_it_must_render(
         self,

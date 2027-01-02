@@ -383,6 +383,12 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
         Start from each committed document so the response trigger, release
         and core-alive floors, and every unrelated field must stay put.
         The rail requests and 5 V dead-init requests stay unchanged.
+
+        Each startup, trip and response document is held, before its edit,
+        to carrying rows and a ``spice`` card on every one of them (issue
+        #2493): every such row is a ``.meas`` card, where the rail requests
+        read ``drive_rail_v`` from a vector. The label parity itself, over
+        the whole inventory, is ``sim/test_gen_requests.py``'s.
         """
         levels = _load_harness("uvlo_levels")
         old_lockout, old_out_low = levels.LOCKOUT_LEVEL_V, levels.OUT_LOW_V
@@ -415,6 +421,7 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
             for path in _tracked_startup_requests()
             for name in (path.name, *_twins(path.name))
         }
+        builders = UvloGeneratorsShareTheTripRequest
         for rel, actual in _uvlo_outputs(self, edit_levels).items():
             with self.subTest(request=rel):
                 path = SIM / rel
@@ -422,13 +429,21 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
                 rows = {row["name"]: row for row in expected["measurements"]}
                 self.assertEqual(len(rows), len(expected["measurements"]))
                 stimulus = startup.get(path)
+                if stimulus is not None or rel in (
+                    builders.TRIP_REQUESTS | builders.RESPONSE_REQUESTS
+                ):
+                    self.assertTrue(expected["measurements"], f"{rel} carries no measurement")
+                    for row in expected["measurements"]:
+                        self.assertIn(
+                            "spice", row, f"{rel}: {row['name']} carries no SPICE card"
+                        )
                 if stimulus is not None:
                     self.assertIn("limits", rows["nvref_settled"])
 
-                if rel in UvloGeneratorsShareTheTripRequest.TRIP_REQUESTS:
+                if rel in builders.TRIP_REQUESTS:
                     move_crossing(rows["falling_trip_v"])
                     move_crossing(rows["rising_trip_v"])
-                elif rel in UvloGeneratorsShareTheTripRequest.RESPONSE_REQUESTS:
+                elif rel in builders.RESPONSE_REQUESTS:
                     move_clause(
                         rows["response_s"],
                         f"TARG v(OUT) VAL={old_out_low:g} FALL=1",
@@ -1755,24 +1770,25 @@ class UvloBuildersReturnFreshContainers(unittest.TestCase):
 
 
 class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
-    """Each UVLO trip and response measurement's row name is its own SPICE label.
+    """Each UVLO trip request's rows are the two trips and their difference,
+    and a rename moves a row's name with its label.
 
     ``harness/klt_uvlo.py``'s trip builder and its response builder are
     built on ``harness/klt_request.measurement``, so each row's ``.meas``
     label is written from its JSON name, and the trip builder's two names
     are module constants the hysteresis expression reads too; the response
-    row's name is one as well. The byte comparison above holds each request
-    to what its
-    generator writes today, and the classes that read a trip or response
-    row read it by its JSON name, so a ``.meas`` label or a hysteresis
-    operand typed apart from that name could be edited, regenerated and
-    committed to leave a request whose rows no longer answer to their own
-    names with every test green: the falling-trip name changed at the one
-    argument would let both CLIs exit and keep the label and the operand on
-    the old name.
-
-    The parity off the committed requests, which survives a deliberate
-    re-pin, and the edit in a sandbox, which the bytes cannot show.
+    row's name is one as well. The byte comparison holds each request to
+    what its generator writes today, and the classes that read a trip or
+    response row read it by its JSON name, so a ``.meas`` label or a
+    hysteresis operand typed apart from that name could be edited,
+    regenerated and committed to leave a request whose rows no longer
+    answer to their own names with every test green: the falling-trip name
+    changed at the one argument would let both CLIs exit and keep the label
+    and the operand on the old name. The label parity off the committed
+    files, over every tracked request, is ``sim/test_gen_requests.py``'s
+    (issue #2493); here it is the edit in a sandbox, which the bytes cannot
+    show, beside each trip request's exact rows and hysteresis subtraction
+    off the committed files.
 
     The measurement renames run once per generator: the study generator
     takes the ``t_alive`` rename beside the trip and response renames, and
@@ -1784,26 +1800,16 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     mismatch campaigns too, which the trip rename must reach through the
     shared trip builder. Within a generator the edits name
     disjoint requests; the proof, per edit, that it leaves the other edits'
-    requests byte-identical is given up. ``StartupMeasurementsCarryOneName``'s
-    committed-file check stays its own; its sandbox run is this class's.
+    requests byte-identical is given up.
     """
 
     TRIP_GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
     STARTUP_GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    # The sign-off trip and the study's trip grids, controls, diagnostics
-    # and mismatch campaigns all use the shared trip builder.
+    # The sign-off generator's two requests, which its one run renames; the
+    # trip requests and the response requests of both generators, these
+    # among them, are ``UvloGeneratorsShareTheTripRequest``'s two sets.
     SIGNOFF_TRIP = "uvlo-trip-verification/klt/request-trip.json"
-    STUDY_TRIPS = tuple(
-        f"uvlo-reference-study/klt/{name}" for name in STUDY_TRIP_REQUESTS
-    )
-    TRIP_REQUESTS = frozenset((SIGNOFF_TRIP, *STUDY_TRIPS))
     RESPONSE_REQUEST = "uvlo-trip-verification/klt/request-response.json"
-    # Beside it, the requests ``harness/klt_uvlo.py``'s ``response()``
-    # builds for the study, one per ``Vbe``/``dVbe`` candidate.
-    RESPONSE_REQUESTS = frozenset(
-        {RESPONSE_REQUEST}
-        | {f"uvlo-reference-study/klt/{name}" for name in STUDY_RESPONSES}
-    )
     # The eight study stimuli that carry the report-only ``t_alive``
     # crossing: the 1 ns ramp, as its extra row, and the three dead-init
     # runs, on each of the two startup grids -- the committed one and the
@@ -1840,38 +1846,34 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         ),
     }
 
-    def test_every_row_is_labelled_by_its_own_name(self) -> None:
-        """Off the committed files: the trip requests and the response
-        requests each carry rows, and every one of them opens ``.meas tran``
-        with its own ``name``; each trip request's hysteresis row is the
-        rising trip minus the falling one, in that order, read by name."""
-        for rel in sorted(self.TRIP_REQUESTS | self.RESPONSE_REQUESTS):
+    def test_each_trip_request_s_rows_are_the_two_trips_and_their_difference(
+        self,
+    ) -> None:
+        """Off the committed files: each trip request's rows are exactly
+        its two graded trips and their difference -- the mirror-length
+        sweep's headroom request's two reported rows after them -- and the
+        difference is the rising trip minus the falling one, in that
+        order, read by name."""
+        builders = UvloGeneratorsShareTheTripRequest
+        for rel in sorted(builders.TRIP_REQUESTS):
             with self.subTest(request=rel):
                 rows = json.loads((SIM / rel).read_text())["measurements"]
-                self.assertTrue(rows, f"{rel} carries no measurement")
-                for row in rows:
-                    self.assertTrue(
-                        row["spice"].startswith(f".meas tran {row['name']} "),
-                        f"{rel}: {row['name']} is not its row's SPICE "
-                        f"label: {row['spice']}",
-                    )
-                if rel in self.TRIP_REQUESTS:
-                    falling, rising, hysteresis = self.TRIP_ROWS
-                    # The mirror-length sweep's headroom request (issue
-                    # #1219) is a trip request with two reported rows after
-                    # the graded ones; everywhere else the three trip rows
-                    # are the whole request.
-                    self.assertCountEqual(
-                        [row["name"] for row in rows],
-                        (*self.TRIP_ROWS, *self.REPORTED_BESIDE_THE_TRIPS.get(rel, ())),
-                    )
-                    # The whole card, so the order of the subtraction is
-                    # held too: the operands swapped report the hysteresis
-                    # with its sign reversed (issue #2417).
-                    self.assertEqual(
-                        [row["spice"] for row in rows if "PARAM=" in row["spice"]],
-                        [f".meas tran {hysteresis} PARAM='{rising}-{falling}'"],
-                    )
+                falling, rising, hysteresis = self.TRIP_ROWS
+                # The mirror-length sweep's headroom request (issue
+                # #1219) is a trip request with two reported rows after
+                # the graded ones; everywhere else the three trip rows
+                # are the whole request.
+                self.assertCountEqual(
+                    [row["name"] for row in rows],
+                    (*self.TRIP_ROWS, *self.REPORTED_BESIDE_THE_TRIPS.get(rel, ())),
+                )
+                # The whole card, so the order of the subtraction is
+                # held too: the operands swapped report the hysteresis
+                # with its sign reversed (issue #2417).
+                self.assertEqual(
+                    [row["spice"] for row in rows if "PARAM=" in row["spice"]],
+                    [f".meas tran {hysteresis} PARAM='{rising}-{falling}'"],
+                )
 
     def test_one_study_run_moves_the_startup_rows_and_the_trip_rows(self) -> None:
         """The study generator, run once with the ``t_alive`` row's name at
@@ -1909,7 +1911,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
             self._rename_falling_trip(tmp)
             self._rename_response(tmp)
 
-        trips = tuple(pathlib.Path(rel).name for rel in self.STUDY_TRIPS)
+        trips = tuple(STUDY_TRIP_REQUESTS)
         responses = tuple(STUDY_RESPONSES)
         documents = _regenerate_under_edit(
             self,
