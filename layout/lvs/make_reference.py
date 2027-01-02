@@ -35,50 +35,26 @@ and does not cover" for the full rationale):
    unrelated device class from the layout's plain ``nfet``, and the whole
    compare fails to find a single correspondence -- confirmed against a real
    `klt lvs` run of the committed GDS.
-3. **NMOS body terminal -> the deck's one global substrate identity, which
-   this design's own drawn tie geometry happens to name ``GND_LOGIC``
-   (issue #132, revised again for issue #221).** gf180mcu's curated
-   extraction deck draws no distinct p-substrate tap layer and -- confirmed
-   by reading `klayout-tools`' own `extract.py` -- ties *every* NMOS body,
-   in every layout, to one hardcoded global identity
-   (``ExtractionDeck.substrate_net``, internal name ``vsubs``, via KLayout's
-   ``connect_global``) regardless of which DNWELL/LVPWELL region a device's
-   diffusion sits in (klayout-tools #1128, filed upstream -- there is no way
-   to scope a drawn substrate tap to only one of this design's two domains).
-   That part of the limitation is real and permanent, and the body terminal
-   of every one of this layout's 1105 drawn NMOS devices (both domains)
-   still resolves to exactly one net, confirmed against a real extraction of
-   the issue #221-extended GDS.
+3. **NMOS body terminal -> the schematic's own GND_LOGIC/GND_DRV assignment
+   (issue #2446).** ``device.b`` directly, as transform 4 does for PMOS.
+   `klt` 0.10.0 and later put the body of a ``Dualgate`` NMOS inside a
+   DNWELL on the net its own LVPWELL tap is strapped to (klayout-tools
+   #8337), so an extraction of this layout reads ``GND_DRV`` on the 1102
+   NMOS bodies of the 5 V/6 V group and ``GND_LOGIC`` on the 3 of the 3.3 V
+   group, which is the schematic's own split. `klt lvs` therefore checks the
+   ground-domain body wiring: one body on the other ground is a mismatch.
 
-   **What changed (issue #221): that merged identity no longer also absorbs
-   `GND_DRV`.** An earlier revision of this transform (and of transform 5
-   below) additionally claimed the merged identity gets *named* after
-   whichever real metal directly straps a tap into it, and that both
-   `GND_LOGIC`'s (native-substrate) and `GND_DRV`'s (isolated-LVPWELL)
-   taps do so once `body_ties()` draws both -- producing one joined pin
-   `GND_DRV|GND_LOGIC`, confirmed at the time against a real extraction on
-   `klt` 0.2.0. Re-running that *exact, byte-identical, previously-clean*
-   GDS (``git show ec34094:layout/gate_driver_core.gds``) through the `klt`
-   now installed (0.3.0, a different `provenance.deck.content_hash`)
-   reproduces neither claim: the merged identity now surfaces under the
-   literal name ``GND_LOGIC`` alone, and ``GND_DRV`` extracts as its own,
-   separate, unmerged net on every terminal -- on both the pre-#221 GDS
-   *and* this issue's UVLO-extended one. This is exactly the generic
-   tool-gap `klayout-tools` issue #1149 already tracks upstream ("gf180mcu
-   deck: substrate/well-tap recognition behavior changed between deck
-   builds, silently invalidating previously-passing LVS evidence") -- filed
-   the same day the old evidence was recorded, and already closed there, so
-   this script adapts to the deck's current, real behavior rather than
-   re-filing a duplicate. Net effect for this transform: the reference
-   canonicalizes an NMOS body terminal to the literal string ``"GND_LOGIC"``
-   (:data:`BODY_NET`) regardless of which of the two the schematic names,
-   and no longer folds `GND_DRV` into it anywhere else (see transform 5,
-   removed). This still fully resolves `klt lvs`'s ``device.body_unverified``
-   finding for NMOS (a real `klt lvs` run against the current geometry
-   reports zero, on either flavor) -- only the *ordinary* d/g/s use of
-   `GND_DRV` stops being folded into that same identity.
+   Before issue #2446 this transform wrote ``GND_LOGIC`` on every NMOS body,
+   because older `klt` builds tied all of them to the deck's one global
+   substrate net (internal name ``vsubs``, which this layout's taps name
+   ``GND_LOGIC``) whatever the layout drew (klayout-tools #1128). A
+   reference written that way matches only an extraction with all 1105
+   bodies on ``GND_LOGIC``: it fails on a correct layout under `klt` 0.10.0
+   or later, and it still matches when every ``GND_DRV`` body is moved to
+   ``GND_LOGIC``. The last LVS report compared against that form is
+   ``20261222-030221-814ebc0`` (`klt` 0.9.2.dev1029).
 4. **PMOS body terminal -> the schematic's own VDD_LOGIC/VDD_DRV assignment
-   (issue #132).** Unlike #3, this *is* achievable: `klt`'s gf180mcu deck
+   (issue #132).** `klt`'s gf180mcu deck
    derives a genuine per-Nwell-island well tie from an Nplus-covered Comp
    shape inside Nwell (`decks/gf180mcu.py`'s `tap_nplus` field, klayout-tools
    issue #1084) -- confirmed by drawing exactly that
@@ -90,19 +66,21 @@ and does not cover" for the full rationale):
    PMOS device's Nwell island is geometrically independent (11 separate,
    non-touching islands, one per schematic instance -- no well-merge
    geometry across devices), each ties to its *own* device's real body net
-   with no cross-device or cross-domain merge risk, unlike #3. So this
-   transform now uses ``device.b`` directly instead of a per-instance
+   with no cross-device or cross-domain merge risk. So this
+   transform uses ``device.b`` directly instead of a per-instance
    anonymous placeholder.
 5. **(Removed by issue #221.) `GND_LOGIC` and `GND_DRV` are two genuinely
-   separate nets on every *ordinary* (non-body) terminal, and the reference
-   now states them as such.** An earlier revision of this transform folded
-   both names together everywhere a device used either one, reasoning that
-   real substrate-tie geometry for both domains made `connect_global` merge
-   them transitively on ordinary source/drain terminals too, not just on
-   body. Transform 3 above records why that no longer reproduces under the
-   currently-installed deck build (klayout-tools issue #1149): `GND_DRV`
-   does not merge with the body-terminal identity (or with `GND_LOGIC`) on
-   any terminal any more. Removing this transform is not just chasing the
+   separate nets, and the reference states them as such** -- on every
+   ordinary terminal since issue #221, and on the NMOS body terminal too
+   since issue #2446 (transform 3). An earlier revision of this transform
+   folded both names together everywhere a device used either one, reasoning
+   that real substrate-tie geometry for both domains made `connect_global`
+   merge them transitively on ordinary source/drain terminals too, not just
+   on body -- confirmed at the time against an extraction on `klt` 0.2.0.
+   Re-running that same GDS (``git show ec34094:layout/gate_driver_core.gds``)
+   on `klt` 0.3.0 did not reproduce the merge (klayout-tools issue #1149):
+   `GND_DRV` extracted as its own net on every ordinary terminal. Removing
+   this transform is not just chasing the
    tool's current behavior, though -- it also matches this block's own
    ratified architecture better than the old assumption did:
    `spec/decision-records/0001` (Decision 1) states the two grounds are "one
@@ -163,25 +141,15 @@ import gen_gate_driver_core as generator  # noqa: E402
 #: docstring above) back to this module finds the name defined somewhere.
 SUBSTRATE_NET = "vsubs"
 
-#: The two schematic net names that can appear as an NMOS body/resistor-
-#: substrate terminal, both of which canonicalize to :data:`BODY_NET`
-#: (transform 3) -- `body_ties()` draws real Pplus tie geometry for each,
-#: and the deck's global substrate identity (`connect_global`) ties every
-#: NMOS body to one node regardless of which of the two a given device's
-#: own tap happens to be strapped to.
-_BODY_NET_ALIASES = ("GND_DRV", "GND_LOGIC")
-
-#: The literal name the deck's merged global substrate identity currently
-#: surfaces under (issue #221 revision -- see transform 3's docstring entry
-#: for why this is `"GND_LOGIC"` alone rather than a `GND_DRV`-joined
-#: string, and klayout-tools issue #1149 for the upstream deck-behavior-
-#: drift this adapts to). Confirmed against a real extraction of this
-#: layout: every one of its 1105 drawn NMOS devices' body terminal reads
-#: exactly this, on both this issue's UVLO-extended GDS and the pre-#221
-#: one. **Not** used for `GND_DRV`/`GND_LOGIC` on any *other* (non-body)
-#: terminal -- those keep their own schematic name unchanged (transform 5,
-#: removed).
-BODY_NET = "GND_LOGIC"
+#: The net every ``ppolyf_u`` unit's third (bulk) terminal is written on
+#: (transform 7). The schematic's ``R`` elements have two terminals, so there
+#: is no schematic net to take it from. `klt extract` puts a resistor's bulk
+#: on the deck's global substrate net, which this layout's native-substrate
+#: taps name ``GND_LOGIC``: all 542 units read it in an extraction on `klt`
+#: 0.10.19. klayout-tools #8337 moved the NMOS bodies inside the DNWELL off
+#: that net and left the resistor bulk on it, so this is not an NMOS body
+#: net (transform 3).
+RESISTOR_BULK_NET = "GND_LOGIC"
 
 TOP = "gate_driver_core"
 
@@ -220,16 +188,6 @@ def mim_capacitance_f(width_um: float, length_um: float) -> float:
     )
 
 
-def _body_net(net: str) -> str:
-    """Apply transform 3: canonicalize an NMOS/resistor body terminal.
-
-    Only ever called on a *body* (or resistor-substrate) terminal -- an
-    ordinary d/g/s or resistor plus/minus terminal keeps its own schematic
-    name unchanged (transform 5, removed; see the module docstring).
-    """
-    return BODY_NET if net in _BODY_NET_ALIASES else net
-
-
 def build_reference() -> tuple[str, dict]:
     _top_ports, devices, passives, resistors = generator.parse_netlist_full(
         generator.NETLIST_PATH
@@ -241,15 +199,10 @@ def build_reference() -> tuple[str, dict]:
     named_nets: set[str] = set()
 
     for device in devices:
-        # d/g/s keep their own schematic name unchanged -- `GND_DRV` and
-        # `GND_LOGIC` are two genuinely separate nets on these terminals
-        # (transform 5, removed). Only the body terminal canonicalizes
-        # (transform 3): PMOS to its own real per-device Nwell-tie net
-        # (transform 4, already device.b -- `_body_net` is a no-op for a
-        # VDD_LOGIC/VDD_DRV value), NMOS to the deck's one global substrate
-        # identity, `BODY_NET`.
-        d, g, s = device.d, device.g, device.s
-        body = _body_net(device.b)
+        # All four terminals keep their own schematic name, the body
+        # included (transforms 3 and 4): `GND_DRV` and `GND_LOGIC` are two
+        # separate nets on every one of them (transform 5, removed).
+        d, g, s, body = device.d, device.g, device.s, device.b
         named_nets.update((d, g, s, body))
         counts[device.flavor] += device.fingers
         for finger in range(device.fingers):
@@ -295,10 +248,9 @@ def build_reference() -> tuple[str, dict]:
     # 3-terminal device of class `ppolyf_u` with an `R=` parameter, pairing
     # with `klt extract`'s own `ppolyf_u` devices. `plus`/`minus` are ordinary
     # two-terminal connections (one of R2's two is literally `GND_DRV`) and
-    # keep their own schematic name unchanged, exactly like a MOS d/g/s
-    # terminal; only the synthesized third terminal is the deck's global
-    # substrate identity every NMOS body also ties to, so it canonicalizes
-    # through `_body_net`. The `num - 1` interior nodes are synthesized here
+    # keep their own schematic name unchanged, exactly like a MOS terminal;
+    # only the third terminal has no schematic net and is written as
+    # `RESISTOR_BULK_NET`. The `num - 1` interior nodes are synthesized here
     # (the schematic states one ideal resistor, no internal nodes) but stay
     # unpromoted (never added to `named_nets`/pins, same as the MiM stack's
     # interior nodes) -- `klt extract` leaves the layout's own matching
@@ -310,12 +262,12 @@ def build_reference() -> tuple[str, dict]:
         unit_ohm = generator.resistor_ohms(1, length_um)
         nodes = [plus] + [f"{resistor.name}_n{i}" for i in range(1, num)] + [minus]
         used_nets.update(nodes)
-        used_nets.add(BODY_NET)
+        used_nets.add(RESISTOR_BULK_NET)
         counts["res"] += num
         for i in range(num):
             lines.append(
                 f"R{resistor.name}_{i} {nodes[i]} {nodes[i + 1]} "
-                f"{BODY_NET} ppolyf_u R={unit_ohm:.9g}"
+                f"{RESISTOR_BULK_NET} ppolyf_u R={unit_ohm:.9g}"
             )
 
     # Pins: every net named directly on a device terminal (`klt extract`
@@ -324,11 +276,9 @@ def build_reference() -> tuple[str, dict]:
     # `GND_DRV` are now both real, separate pins (transform 5 removed) --
     # confirmed against a real extraction of the issue #221-extended GDS: 18
     # named nets, no merge. No separate synthesized `vsubs` pin: both PMOS
-    # body (transform 4) and NMOS body (transform 3) resolve into a named net
-    # this set already carries, since real tie geometry wires the deck's
-    # global substrate identity directly to real labeled metal instead of
-    # leaving it an anonymous placeholder -- `vsubs` does not appear anywhere
-    # in a real extraction of this layout.
+    # body (transform 4) and NMOS body (transform 3) are a named net this set
+    # already carries, and the resistors' bulk is `GND_LOGIC` -- `vsubs` does
+    # not appear anywhere in a real extraction of this layout.
     #
     # The MiM stack's own interior nodes (``x1_nccomp1``..``3``) are
     # deliberately *not* pins and deliberately not labeled in the layout

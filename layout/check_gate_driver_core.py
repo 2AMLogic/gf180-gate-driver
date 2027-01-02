@@ -189,18 +189,16 @@ def _device_key(flavor: str, w_um: float, l_um: float, gate: str, ds: frozenset)
     the day, that merge propagated to every terminal wired to either rail --
     so comparing them verbatim would have failed on a correct layout.
 
-    Issue #221 re-ran the *byte-identical* pre-#221 GDS through the currently
-    installed `klt` and found that merge is gone (klayout-tools #1149, a deck
-    behavior drift): the global substrate identity now surfaces as
-    ``GND_LOGIC`` on the NMOS **body** terminal alone, and ``GND_DRV``
-    extracts as its own separate net everywhere else.  The canonicalization
-    was therefore removed rather than narrowed, because there is no body
-    terminal left in this key to narrow it *to*: klt writes a 4-terminal MOS
+    Issue #221 re-ran the *byte-identical* pre-#221 GDS through the `klt` of
+    the day and found that merge gone on every ordinary terminal
+    (klayout-tools #1149, a deck behavior drift).  The canonicalization was
+    therefore removed rather than narrowed, because there is no body
+    terminal in this key to narrow it *to*: klt writes a 4-terminal MOS
     as ``X<id> <t1> <gate> <t3> <bulk> <model>`` and :func:`parse_extraction`
     passes only ``<gate>`` and the ``{<t1>, <t3>}`` pair in here -- all of
-    them ordinary terminals.  ``lvs/make_reference.py``'s ``_body_net()``
-    holds the surviving, body-only form of the same transform, for `klt lvs`,
-    which *does* compare the bulk terminal.
+    them ordinary terminals.  The bulk terminal is `klt lvs`'s to compare,
+    and since issue #2446 ``lvs/make_reference.py`` writes the schematic's
+    own body net there as well, with no normalisation left.
 
     Keeping the collapse would have cost this check the one thing CLAUDE.md
     calls the design's central problem: a device wired to logic ground where
