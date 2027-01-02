@@ -12,7 +12,8 @@ Top to bottom:
   and ``SCRIPT_INPUTS``, every generator relative to ``sim/`` keyed to the
   files it reads that the harness does not carry, with the ``SCRIPTS``,
   ``SOURCE_DECKS`` and ``*_INPUTS`` listings derived from or standing beside
-  it;
+  it, and ``STUDY_RESPONSES``, the reference study's candidate response
+  requests keyed to each one's deck and DUT;
 - the tracked-tree readers (``_tracked_*``, ``_written_*``), the request
   comparison (``_parse_request``) and the sandbox staging and launching
   helpers (``_mirror_*``, ``_run_*``, ``run_output_generator``,
@@ -140,6 +141,27 @@ SCRIPTS = tuple(SCRIPT_INPUTS)
 # control over it, and a campaign spec that is the committed resized-mirror
 # campaign's with ``netlist`` changed.
 LMOS_CAMPAIGN_LENGTHS = (6, 8)
+
+# The reference study's candidate response requests (issue #2432), one per
+# ``Vbe``/``dVbe`` candidate and by file name beside the study's startup
+# grid: each keyed to the body it runs and the DUT that body includes in
+# place of the sign-off one. Typed here rather than read off the generator,
+# and typed once: the builder-marker check, the DUT comparison, the stop,
+# trigger and onset edits and the row renames all read these rows, so a
+# candidate cannot keep its place in one check and drop out of another. A
+# row left out fails the marker check in ``UvloGeneratorsShareTheTripRequest``,
+# which allows the response builder's marker on these requests and the
+# sign-off one alone.
+STUDY_RESPONSES = {
+    "request-bandgap-response.json": (
+        "body-bandgap-response.spice",
+        "../uvlo_bandgap_ref.spice",
+    ),
+    "request-bandgap-pdk-r-response.json": (
+        "body-bandgap-pdk-r-response.spice",
+        "../uvlo_bandgap_ref_pdk_r.spice",
+    ),
+}
 
 # The generators registered for deck comparison, keyed to the hand-written
 # source decks beside them, relative to sim/, that each reads and does not
