@@ -13,8 +13,10 @@ no "within target" count, that a lockout is told apart from a drive failure,
 and that the committed record still carries the script's output for the
 committed reports. Stdlib only; needs no PDK, ngspice or klt.
 """
+import json
 import math
 import pathlib
+import re
 import sys
 import unittest
 
@@ -273,54 +275,49 @@ class TheCommittedRecordCarriesTheScriptsOutput(unittest.TestCase):
     """Each committed Challenge rail report is restated by a record, verbatim.
 
     The record's per-point table, its per-rail counts and ranges, and its
-    two-point check are this script's output for the committed reports. Every
-    rendered line must still be in a record that cites the report, so neither
-    the record's figures nor the script's reading of a report can move
-    without the other.
+    two-point check are this script's output for the committed reports. Each
+    rendering must still stand whole and in order in every record that cites
+    the report, so neither the record's figures nor the script's reading of a
+    report can move without the other, and no row can stand in for another.
     """
 
-    GRID_SUFFIX = "-klt-sim-challenge5-rc.json"
-    CHECK_SUFFIX = "-klt-sim-challenge5-rc-crossings.json"
+    # Envelope name suffix of each report family -> the script's functions
+    # whose output for a report of that family a record restates.
+    RENDERERS = {
+        "-klt-sim-challenge5-rc.json": ("render", "render_table"),
+        "-klt-sim-challenge5-rc-crossings.json": ("render_crossings",),
+    }
 
-    def _citing_records(self, envelope):
-        records = [
-            path for path in _tracked(RECORDS, ".md") if envelope.name in path.read_text()
-        ]
-        self.assertTrue(records, f"no committed record cites {envelope.name}")
-        return records
-
-    def _assert_restated(self, envelope, lines):
-        import json
-
-        rendered = [line for line in lines(json.loads(envelope.read_text())) if line]
-        self.assertTrue(rendered)
-        for record in self._citing_records(envelope):
-            text = record.read_text()
-            missing = [line for line in rendered if line not in text]
-            self.assertEqual(
-                missing, [], f"{record.name} no longer restates {envelope.name}"
-            )
-
-    def test_the_grid_report_is_restated(self):
-        envelopes = _tracked(ENVELOPES, self.GRID_SUFFIX)
-        self.assertTrue(envelopes, "no committed Challenge rail grid report")
-        for envelope in envelopes:
-            with self.subTest(envelope=envelope.name):
-                self._assert_restated(envelope, timing.render)
-
-    def test_every_point_of_the_grid_report_is_tabulated(self):
-        envelopes = _tracked(ENVELOPES, self.GRID_SUFFIX)
-        self.assertTrue(envelopes, "no committed Challenge rail grid report")
-        for envelope in envelopes:
-            with self.subTest(envelope=envelope.name):
-                self._assert_restated(envelope, timing.render_table)
-
-    def test_the_two_point_check_is_restated(self):
-        envelopes = _tracked(ENVELOPES, self.CHECK_SUFFIX)
-        self.assertTrue(envelopes, "no committed Challenge rail crossing-check report")
-        for envelope in envelopes:
-            with self.subTest(envelope=envelope.name):
-                self._assert_restated(envelope, timing.render_crossings)
+    def test_each_rendering_is_one_block_of_every_citing_record(self):
+        envelopes = _tracked(ENVELOPES, ".json")
+        # A record nests the script's output in a list item, two spaces in.
+        records = {
+            path.name: re.sub(r"(?m)^  ", "", path.read_text())
+            for path in _tracked(RECORDS, ".md")
+        }
+        # One block: the rendered lines in order with nothing between them,
+        # and a blank line or the file's edge on both sides, so a rendering
+        # that lost a row at either end is not found inside the whole one.
+        for suffix, renderers in self.RENDERERS.items():
+            family = [path for path in envelopes if path.name.endswith(suffix)]
+            with self.subTest(family=suffix):
+                self.assertTrue(family, f"no committed *{suffix} report")
+            for envelope in family:
+                with self.subTest(envelope=envelope.name):
+                    citing = [name for name in records if envelope.name in records[name]]
+                    self.assertTrue(citing, f"no committed record cites {envelope.name}")
+                    report = json.loads(envelope.read_text())
+                    for renderer in renderers:
+                        lines = getattr(timing, renderer)(report)
+                        block = "\n".join(lines).strip("\n")
+                        for name in citing:
+                            with self.subTest(renderer=renderer, record=name):
+                                self.assertTrue(block, f"{renderer} printed nothing")
+                                self.assertTrue(
+                                    f"\n\n{block}\n\n" in f"\n\n{records[name]}\n\n",
+                                    f"{name} no longer restates {renderer} of "
+                                    f"{envelope.name} as one block",
+                                )
 
 
 if __name__ == "__main__":
