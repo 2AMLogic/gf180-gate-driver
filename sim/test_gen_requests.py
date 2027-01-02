@@ -54,8 +54,9 @@ package plus the generator scripts at their real relative paths, and the inputs
 ``SCRIPT_INPUTS`` names for each -- and runs them there as subprocesses. The
 byte comparison mirrors one generator at a time, holding the harness and that
 script alone (issue #750), so a generator that reaches into another
-testbench's ``klt/`` fails on its own merits. Nothing under ``sim/`` is
-written by this test.
+testbench's ``klt/`` fails on its own merits, and refuses before the launch a
+mirror that already holds a file the generator is about to be held to (issue
+#2455). Nothing under ``sim/`` is written by this test.
 """
 
 from __future__ import annotations
@@ -113,9 +114,10 @@ class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
     does run on its declared inputs alone is the byte comparison's, which
     launches each one in such a sandbox; the attribution generator, which no
     registry lists, has the three it shares with the PEX generator staged by
-    ``_mirror_attribution``. The study's generator is staged with none of
-    the bodies it renders: each one the byte comparison reads back was
-    written by the run from the source decks staged as its inputs.
+    ``_mirror_attribution``. What each generator's own sandbox holds before
+    its launch is the byte comparison's as well (issue #2455): the script
+    and the files ``SCRIPT_INPUTS`` names for it alone, none of them a file
+    the run is then held to have written.
     """
 
     #: The oxide-safety CLI, and the one file outside the harness it reads.
@@ -180,36 +182,6 @@ class GeneratorSandboxesStageTheirOwnInputs(unittest.TestCase):
         ]
         self.assertEqual(staged, sorted((self.OXIDE, self.OXIDE_MANIFEST)))
 
-    #: The study's generator: it renders its bodies from the files
-    #: ``SCRIPT_INPUTS`` stages for it, none of which is one of them.
-    STARTUP = "uvlo-reference-study/klt/gen_startup_requests.py"
-
-    def test_the_startup_sandbox_stages_no_body_the_generator_renders(
-        self,
-    ) -> None:
-        """The byte comparison's sandbox for the study's generator, before
-        its run: beside the harness it holds the script and the files
-        ``SCRIPT_INPUTS`` names for it alone -- so none of the bodies it
-        renders, the twelve startup decks included, is staged, and each one
-        the byte comparison reads back was written by the run from the
-        hand-kept source decks. A rendered body added to the script's
-        inputs would let a generator that only copied it pass. The bodies
-        are the index's (``_generated_bodies``, issue #1336) and the two
-        sources are named apart from ``SCRIPT_INPUTS``, so a rendered deck
-        added there is still one of the bodies and fails here."""
-        tmp = _stage_generator(self, self.STARTUP)
-        staged = [
-            rel for rel in _written_files(tmp) if not rel.startswith("harness/")
-        ]
-        self.assertEqual(
-            staged, sorted((self.STARTUP, *SCRIPT_INPUTS[self.STARTUP]))
-        )
-        self.assertEqual(
-            [rel for rel in _generated_bodies(self.STARTUP) if rel in staged],
-            [],
-            "a body the generator renders is staged as its own input",
-        )
-
 
 class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     """Every registered generator reproduces the files git tracks beside it.
@@ -233,6 +205,19 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     retired from the generator and left committed fails as not written,
     and one removed from Git but still rendered fails as not committed
     (``_written_bodies``).
+
+    No file of the three families is read back as a copy (issues #2232
+    and #2455). Before each launch the sandbox is checked as staged: it
+    holds no request, campaign spec or rendered body the generator is about
+    to be held to, and beside the harness exactly the script and the files
+    ``SCRIPT_INPUTS`` names for it. An output listed among its own
+    generator's inputs would be copied in ahead of the run and pass the
+    file-name and byte comparisons after the generator stopped writing it;
+    here it fails before the subprocess starts, naming the script and the
+    file. The bodies are the index's less the ``SOURCE_DECKS`` entry, typed
+    apart from ``SCRIPT_INPUTS``, so a rendered deck added to the inputs is
+    still one of the bodies and is refused rather than passing as a source.
+
     The PEX generator's sandbox holds no item-5 CLI: the schematic request
     builder and PEX probe filter it needs are ``harness/klt_drive.py``'s.
 
@@ -244,10 +229,9 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
     STARTUP = "uvlo-reference-study/klt/gen_startup_requests.py"
 
     def assert_writes_exactly_the_tracked_bodies(
-        self, tmp: pathlib.Path, script_rel: str
-    ) -> tuple[str, ...]:
+        self, tmp: pathlib.Path, script_rel: str, bodies: tuple[str, ...]
+    ) -> None:
         written = set(_written_bodies(tmp, script_rel))
-        bodies = _generated_bodies(script_rel)
         expected = set(bodies)
         self.assertEqual(
             written,
@@ -258,7 +242,6 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             "written. A committed request may name an uncommitted one as its "
             "netlist.",
         )
-        return bodies
 
     def assert_reproduces_committed_files(
         self,
@@ -321,16 +304,28 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
             with self.subTest(generator=script_rel):
                 outputs = tracked.get(directory, [])
                 specs = campaigns.get(directory, [])
+                bodies = _generated_bodies(script_rel)
 
-                def assert_no_staged_campaigns(tmp: pathlib.Path) -> None:
-                    for rel in specs:
+                def assert_stages_inputs_alone(tmp: pathlib.Path) -> None:
+                    for rel in (*outputs, *specs, *bodies):
                         self.assertFalse(
                             (tmp / rel).exists(),
                             f"{script_rel}'s sandbox was staged with {rel}, so a byte "
                             "comparison would read a copy and not what the generator wrote",
                         )
+                    staged = [
+                        rel
+                        for rel in _written_files(tmp)
+                        if not rel.startswith("harness/")
+                    ]
+                    self.assertEqual(
+                        staged,
+                        sorted((script_rel, *SCRIPT_INPUTS[script_rel])),
+                        f"{script_rel}'s sandbox does not hold, beside the harness, "
+                        "exactly the script and the files SCRIPT_INPUTS names for it",
+                    )
 
-                tmp = _run_in_sandbox(self, script_rel, edit=assert_no_staged_campaigns)
+                tmp = _run_in_sandbox(self, script_rel, edit=assert_stages_inputs_alone)
                 for kind, expected, listing in (
                     ("request-*.json", outputs, _written_requests(tmp)),
                     ("campaign-*.json", specs, _written_campaigns(tmp)),
@@ -359,10 +354,13 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
                     "and re-cited.",
                 )
                 if script_rel in SOURCE_DECKS:
+                    self.assert_writes_exactly_the_tracked_bodies(
+                        tmp, script_rel, bodies
+                    )
                     self.assert_reproduces_committed_files(
                         tmp,
                         script_rel,
-                        self.assert_writes_exactly_the_tracked_bodies(tmp, script_rel),
+                        bodies,
                         "The committed body is an input of cited, append-only "
                         "sign-off evidence, its sha256 recorded in the report that "
                         "measured it: either the generator regressed, or the "
@@ -423,14 +421,18 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
         removed = "input-pulldown-study/klt/body-driven-candidate.spice"
         tracked = gen_requests_testlib._tracked_paths
         tmp = _run_in_sandbox(self, script)
-        self.assert_writes_exactly_the_tracked_bodies(tmp, script)
+        self.assert_writes_exactly_the_tracked_bodies(
+            tmp, script, _generated_bodies(script)
+        )
         with mock.patch.object(
             gen_requests_testlib,
             "_tracked_paths",
             lambda pathspec: [rel for rel in tracked(pathspec) if rel != removed],
         ):
             with self.assertRaisesRegex(AssertionError, "body-driven-candidate"):
-                self.assert_writes_exactly_the_tracked_bodies(tmp, script)
+                self.assert_writes_exactly_the_tracked_bodies(
+                    tmp, script, _generated_bodies(script)
+                )
 
     def test_pex_requests_carry_the_unsharded_matrix(self) -> None:
         pex = CORE_KLT / "pex"
