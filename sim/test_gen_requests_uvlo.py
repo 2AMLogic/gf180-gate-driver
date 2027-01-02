@@ -37,7 +37,6 @@ import tempfile
 import unittest
 import uuid
 from collections.abc import Callable
-from copy import deepcopy
 from functools import partial
 from types import SimpleNamespace
 from typing import NamedTuple
@@ -382,6 +381,12 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
         Start from each committed document so the response trigger, release
         and core-alive floors, and every unrelated field must stay put.
         The rail requests and 5 V dead-init requests stay unchanged.
+
+        Each startup, trip and response document is held, before its edit,
+        to carrying rows and a ``spice`` card on every one of them (issue
+        #2493): every such row is a ``.meas`` card, where the rail requests
+        read ``drive_rail_v`` from a vector. The label parity itself, over
+        the whole inventory, is ``sim/test_gen_requests.py``'s.
         """
         old_lockout, old_out_low = uvlo_levels.LOCKOUT_LEVEL_V, uvlo_levels.OUT_LOW_V
         lockout, out_low = 1.2, 0.4
@@ -413,6 +418,7 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
             for path in _tracked_startup_requests()
             for name in (path.name, *_twins(path.name))
         }
+        builders = UvloGeneratorsShareTheTripRequest
         for rel, actual in _uvlo_outputs(self, edit_levels).items():
             with self.subTest(request=rel):
                 path = SIM / rel
@@ -420,13 +426,21 @@ class UvloMeasurementLevelsHaveOneDefinition(unittest.TestCase):
                 rows = {row["name"]: row for row in expected["measurements"]}
                 self.assertEqual(len(rows), len(expected["measurements"]))
                 stimulus = startup.get(path)
+                if stimulus is not None or rel in (
+                    builders.TRIP_REQUESTS | builders.RESPONSE_REQUESTS
+                ):
+                    self.assertTrue(expected["measurements"], f"{rel} carries no measurement")
+                    for row in expected["measurements"]:
+                        self.assertIn(
+                            "spice", row, f"{rel}: {row['name']} carries no SPICE card"
+                        )
                 if stimulus is not None:
                     self.assertIn("limits", rows["nvref_settled"])
 
-                if rel in UvloGeneratorsShareTheTripRequest.TRIP_REQUESTS:
+                if rel in builders.TRIP_REQUESTS:
                     move_crossing(rows["falling_trip_v"])
                     move_crossing(rows["rising_trip_v"])
-                elif rel in UvloGeneratorsShareTheTripRequest.RESPONSE_REQUESTS:
+                elif rel in builders.RESPONSE_REQUESTS:
                     move_clause(
                         rows["response_s"],
                         f"TARG v(OUT) VAL={old_out_low:g} FALL=1",
@@ -1743,24 +1757,25 @@ class UvloBuildersReturnFreshContainers(unittest.TestCase):
 
 
 class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
-    """Each UVLO trip and response measurement's row name is its own SPICE label.
+    """Each UVLO trip request's rows are the two trips and their difference,
+    and a rename moves a row's name with its label.
 
     ``harness/klt_uvlo.py``'s trip builder and its response builder are
     built on ``harness/klt_request.measurement``, so each row's ``.meas``
     label is written from its JSON name, and the trip builder's two names
     are module constants the hysteresis expression reads too; the response
-    row's name is one as well. The byte comparison above holds each request
-    to what its
-    generator writes today, and the classes that read a trip or response
-    row read it by its JSON name, so a ``.meas`` label or a hysteresis
-    operand typed apart from that name could be edited, regenerated and
-    committed to leave a request whose rows no longer answer to their own
-    names with every test green: the falling-trip name changed at the one
-    argument would let both CLIs exit and keep the label and the operand on
-    the old name.
-
-    The parity off the committed requests, which survives a deliberate
-    re-pin, and the edit in a sandbox, which the bytes cannot show.
+    row's name is one as well. The byte comparison holds each request to
+    what its generator writes today, and the classes that read a trip or
+    response row read it by its JSON name, so a ``.meas`` label or a
+    hysteresis operand typed apart from that name could be edited,
+    regenerated and committed to leave a request whose rows no longer
+    answer to their own names with every test green: the falling-trip name
+    changed at the one argument would let both CLIs exit and keep the label
+    and the operand on the old name. The label parity off the committed
+    files, over every tracked request, is ``sim/test_gen_requests.py``'s
+    (issue #2493); here it is the edit in a sandbox, which the bytes cannot
+    show, beside each trip request's exact rows and hysteresis subtraction
+    off the committed files.
 
     The measurement renames run once per generator: the study generator
     takes the ``t_alive`` rename beside the trip and response renames, and
@@ -1772,26 +1787,16 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     mismatch campaigns too, which the trip rename must reach through the
     shared trip builder. Within a generator the edits name
     disjoint requests; the proof, per edit, that it leaves the other edits'
-    requests byte-identical is given up. ``StartupMeasurementsCarryOneName``'s
-    committed-file check stays its own; its sandbox run is this class's.
+    requests byte-identical is given up.
     """
 
     TRIP_GENERATOR = "uvlo-trip-verification/klt/gen_requests.py"
     STARTUP_GENERATOR = "uvlo-reference-study/klt/gen_startup_requests.py"
-    # The sign-off trip and the study's trip grids, controls, diagnostics
-    # and mismatch campaigns all use the shared trip builder.
+    # The sign-off generator's two requests, which its one run renames; the
+    # trip requests and the response requests of both generators, these
+    # among them, are ``UvloGeneratorsShareTheTripRequest``'s two sets.
     SIGNOFF_TRIP = "uvlo-trip-verification/klt/request-trip.json"
-    STUDY_TRIPS = tuple(
-        f"uvlo-reference-study/klt/{name}" for name in STUDY_TRIP_REQUESTS
-    )
-    TRIP_REQUESTS = frozenset((SIGNOFF_TRIP, *STUDY_TRIPS))
     RESPONSE_REQUEST = "uvlo-trip-verification/klt/request-response.json"
-    # Beside it, the requests ``harness/klt_uvlo.py``'s ``response()``
-    # builds for the study, one per ``Vbe``/``dVbe`` candidate.
-    RESPONSE_REQUESTS = frozenset(
-        {RESPONSE_REQUEST}
-        | {f"uvlo-reference-study/klt/{name}" for name in STUDY_RESPONSES}
-    )
     # The eight study stimuli that carry the report-only ``t_alive``
     # crossing: the 1 ns ramp, as its extra row, and the three dead-init
     # runs, on each of the two startup grids -- the committed one and the
@@ -1828,38 +1833,34 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
         ),
     }
 
-    def test_every_row_is_labelled_by_its_own_name(self) -> None:
-        """Off the committed files: the trip requests and the response
-        requests each carry rows, and every one of them opens ``.meas tran``
-        with its own ``name``; each trip request's hysteresis row is the
-        rising trip minus the falling one, in that order, read by name."""
-        for rel in sorted(self.TRIP_REQUESTS | self.RESPONSE_REQUESTS):
+    def test_each_trip_request_s_rows_are_the_two_trips_and_their_difference(
+        self,
+    ) -> None:
+        """Off the committed files: each trip request's rows are exactly
+        its two graded trips and their difference -- the mirror-length
+        sweep's headroom request's two reported rows after them -- and the
+        difference is the rising trip minus the falling one, in that
+        order, read by name."""
+        builders = UvloGeneratorsShareTheTripRequest
+        for rel in sorted(builders.TRIP_REQUESTS):
             with self.subTest(request=rel):
                 rows = json.loads((SIM / rel).read_text())["measurements"]
-                self.assertTrue(rows, f"{rel} carries no measurement")
-                for row in rows:
-                    self.assertTrue(
-                        row["spice"].startswith(f".meas tran {row['name']} "),
-                        f"{rel}: {row['name']} is not its row's SPICE "
-                        f"label: {row['spice']}",
-                    )
-                if rel in self.TRIP_REQUESTS:
-                    falling, rising, hysteresis = self.TRIP_ROWS
-                    # The mirror-length sweep's headroom request (issue
-                    # #1219) is a trip request with two reported rows after
-                    # the graded ones; everywhere else the three trip rows
-                    # are the whole request.
-                    self.assertCountEqual(
-                        [row["name"] for row in rows],
-                        (*self.TRIP_ROWS, *self.REPORTED_BESIDE_THE_TRIPS.get(rel, ())),
-                    )
-                    # The whole card, so the order of the subtraction is
-                    # held too: the operands swapped report the hysteresis
-                    # with its sign reversed (issue #2417).
-                    self.assertEqual(
-                        [row["spice"] for row in rows if "PARAM=" in row["spice"]],
-                        [f".meas tran {hysteresis} PARAM='{rising}-{falling}'"],
-                    )
+                falling, rising, hysteresis = self.TRIP_ROWS
+                # The mirror-length sweep's headroom request (issue
+                # #1219) is a trip request with two reported rows after
+                # the graded ones; everywhere else the three trip rows
+                # are the whole request.
+                self.assertCountEqual(
+                    [row["name"] for row in rows],
+                    (*self.TRIP_ROWS, *self.REPORTED_BESIDE_THE_TRIPS.get(rel, ())),
+                )
+                # The whole card, so the order of the subtraction is
+                # held too: the operands swapped report the hysteresis
+                # with its sign reversed (issue #2417).
+                self.assertEqual(
+                    [row["spice"] for row in rows if "PARAM=" in row["spice"]],
+                    [f".meas tran {hysteresis} PARAM='{rising}-{falling}'"],
+                )
 
     def test_one_study_run_moves_the_startup_rows_and_the_trip_rows(self) -> None:
         """The study generator, run once with the ``t_alive`` row's name at
@@ -1897,7 +1898,7 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
             self._rename_falling_trip(tmp)
             self._rename_response(tmp)
 
-        trips = tuple(pathlib.Path(rel).name for rel in self.STUDY_TRIPS)
+        trips = tuple(STUDY_TRIP_REQUESTS)
         responses = tuple(STUDY_RESPONSES)
         documents = _regenerate_under_edit(
             self,
@@ -2062,7 +2063,6 @@ _PWL_RE = re.compile(
     r"pwl\(0 \{v_start\} (\S+) \{v_start\} (\S+) \{v_hold\} (\S+) \{v_hold\}\)"
 )
 _RAMP_RE = re.compile(r"\.param t_ramp=\{max\(abs\(v_hold-v_start\)/(\S+), (\S+)\)\}")
-_AT_RE = re.compile(r"AT=(\S+)")
 
 
 def _at_suffix(literal: str) -> float:
@@ -2094,8 +2094,9 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
     # What stands today, in ``corners.params`` row order: (v_start, v_hold).
     BELOW_WINDOW_CASES = [(2.0, 2.0), (2.0, 3.2), (5.0, 3.2)]
     RELEASED_CONTROL_CASES = [(5.0, 5.0)]
-    # The ramp crossings of the lockout level, reported alone.
-    CROSSINGS = (("release_v", "FALL=1"), ("assert_v", "RISE=1"))
+    # The record samples each plateau at the end of its settling window.
+    START_WINDOW = ("10u", "19u")
+    HOLD_WINDOW = ("30u", "59u")
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -2149,78 +2150,71 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         for start in starts:
             self.assertIn((start, start), flat)
 
+    def _assert_measurements(self, name: str, request: dict) -> None:
+        """Check each probe independently of the generator and the other request.
+        A ramp that never crosses the lockout level reports a null result.
+        """
+        released = name == GUARANTEED_OFF_RELEASED_CONTROL
+        level, low = uvlo_levels.LOCKOUT_LEVEL_V, uvlo_levels.OUT_LOW_V
+        start_from, at_start = self.START_WINDOW
+        hold_from, at_hold = self.HOLD_WINDOW
+        start = f"FROM={start_from} TO={at_start}"
+        hold = f"FROM={hold_from} TO={at_hold}"
+        crossing = f"FIND v(VDD_DRV) WHEN v(x3.lockout)={level:g}"
+        condition = {"limits": {"min": 3.299, "max": 3.301}}
+        settled = {"limits": {"max": 0.001}}
+
+        def grade(active: bool, **limits: float) -> dict:
+            return {"spec_row": "uvlo", "limits": limits} if active else {}
+
+        expected = {
+            "vlogic_at_hold_v": (f"FIND v(VDD_LOGIC) AT={at_hold}", condition),
+            "vin_at_hold_v": (f"FIND v(IN) AT={at_hold}", condition),
+            "vdrv_start_v": (f"FIND v(VDD_DRV) AT={at_start}", {}),
+            "lockout_start_v": (f"FIND v(x3.lockout) AT={at_start}", {}),
+            "out_start_v": (f"FIND v(OUT) AT={at_start}", {}),
+            "release_v": (f"{crossing} FALL=1", {"on_unreached": "null"}),
+            "assert_v": (f"{crossing} RISE=1", {"on_unreached": "null"}),
+            "lockout_start_pp": (f"PP v(x3.lockout) {start}", settled),
+            "out_start_pp": (f"PP v(OUT) {start}", settled),
+            "lockout_hold_min": (f"MIN v(x3.lockout) {hold}", grade(not released, min=level)),
+            "lockout_hold_max": (f"MAX v(x3.lockout) {hold}", grade(released, max=level)),
+            "lockout_hold_pp": (f"PP v(x3.lockout) {hold}", settled),
+            "out_hold_min": (f"MIN v(OUT) {hold}", grade(released, min=0.9 * 5.0)),
+            "out_hold_max": (f"MAX v(OUT) {hold}", grade(not released, max=low)),
+            "out_hold_pp": (f"PP v(OUT) {hold}", settled),
+            "vdrv_hold_v": (f"FIND v(VDD_DRV) AT={at_hold}", {}),
+            "lockout_hold_v": (f"FIND v(x3.lockout) AT={at_hold}", {}),
+            "out_hold_v": (f"FIND v(OUT) AT={at_hold}", {}),
+        }
+        rows = request["measurements"]
+        names = [row["name"] for row in rows]
+        self.assertCountEqual(names, expected)
+        self.assertLess(names.index("release_v"), names.index("assert_v"))
+        for row in rows:
+            label = row["name"]
+            probe, fields = expected[label]
+            card = f".meas tran {label} {probe}"
+            with self.subTest(row=label):
+                self.assertEqual(row, {"name": label, "unit": "V", "spice": card, **fields})
+
     def test_the_two_requests_are_one_bench_with_opposite_grades(self) -> None:
-        """Both requests run the same deck, corner, analysis and rows; only
-        the four settled-window state rows differ, each carrying the grade of
-        its side of the guaranteed-off claim at the ratified levels, on the
-        ``uvlo`` row -- and each grade reads the reduction and node its label
-        names (issue #2431), so a label cannot come to grade the other
-        signal while its limit stays put. With the grades and the separately
-        tested case axis taken out, the two documents are one, row for row:
-        no other difference can hide behind them."""
+        """Both requests share the row order and everything outside the
+        separately tested case axis and measurement contents."""
+
+        def bench(request: dict) -> dict:
+            return {
+                **request,
+                "corners": {k: v for k, v in request["corners"].items() if k != "params"},
+                "measurements": [row["name"] for row in request["measurements"]],
+            }
+
         below = self.committed[GUARANTEED_OFF_BELOW_WINDOW]
         self.assertEqual(below["netlist"], "body-guaranteed-off.spice")
-        stripped = {}
         for name, request in self.committed.items():
-            names = [row["name"] for row in request["measurements"]]
-            self.assertEqual(len(names), len(set(names)), name)
-            stripped[name] = deepcopy(request)
-        rows = {
-            name: {row["name"]: row for row in request["measurements"]}
-            for name, request in stripped.items()
-        }
-        grades = {
-            GUARANTEED_OFF_BELOW_WINDOW: {
-                "lockout_hold_min": ("MIN v(x3.lockout)", {"min": uvlo_levels.LOCKOUT_LEVEL_V}),
-                "out_hold_max": ("MAX v(OUT)", {"max": uvlo_levels.OUT_LOW_V}),
-            },
-            GUARANTEED_OFF_RELEASED_CONTROL: {
-                "lockout_hold_max": ("MAX v(x3.lockout)", {"max": uvlo_levels.LOCKOUT_LEVEL_V}),
-                "out_hold_min": ("MIN v(OUT)", {"min": 0.9 * 5.0}),
-            },
-        }
-        for graded_in, expected in grades.items():
-            for label, (probe, limits) in expected.items():
-                row = rows[graded_in][label]
-                card = f".meas tran {label} {probe} FROM=30u TO=59u"
-                with self.subTest(request=graded_in, row=label):
-                    self.assertEqual(row.get("limits"), limits)
-                    self.assertEqual(row.get("spec_row"), "uvlo")
-                row.pop("limits", None)
-                row.pop("spec_row", None)
-                for name in self.committed:
-                    with self.subTest(request=name, row=label, probe=probe):
-                        self.assertEqual(
-                            rows[name][label], {"name": label, "unit": "V", "spice": card}
-                        )
-        for request in stripped.values():
-            del request["corners"]["params"]
-        self.assertEqual(
-            stripped[GUARANTEED_OFF_BELOW_WINDOW], stripped[GUARANTEED_OFF_RELEASED_CONTROL]
-        )
-
-    def test_a_case_without_a_ramp_crossing_reports_it_as_data(self) -> None:
-        """The two lockout-level crossings are reported, never graded, and a
-        case whose ramp never crosses the level is ``not_reached`` data: a
-        control parked on one level, or a hold that keeps the clamp's state,
-        must not turn its corner into an error."""
-        level = f"v(x3.lockout)={uvlo_levels.LOCKOUT_LEVEL_V:g}"
-        for name, request in self.committed.items():
-            rows = {row["name"]: row for row in request["measurements"]}
-            for crossing, edge in self.CROSSINGS:
-                row = rows[crossing]
-                with self.subTest(request=name, row=crossing):
-                    self.assertEqual(
-                        row["spice"],
-                        f".meas tran {crossing} FIND v(VDD_DRV) WHEN {level} {edge}",
-                    )
-                    self.assertNotIn("limits", row)
-                    self.assertEqual(row["on_unreached"], "null")
-            self.assertEqual(
-                [name for name, row in rows.items() if "on_unreached" in row],
-                [crossing for crossing, _ in self.CROSSINGS],
-                name,
-            )
+            with self.subTest(request=name):
+                self._assert_measurements(name, request)
+        self.assertEqual(bench(below), bench(self.committed[GUARANTEED_OFF_RELEASED_CONTROL]))
 
     def test_every_window_lies_inside_a_plateau_of_the_decks_own_stimulus(self) -> None:
         """The deck states its supply history once, in ``vsup_drv``'s PWL and
@@ -2247,24 +2241,14 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         self.assertEqual(
             (_at_suffix(args[0]), _at_suffix(args[1])), (uvlo_transient.TRIP_STEP_S, stop)
         )
-        for name, request in self.committed.items():
-            for row in request["measurements"]:
-                opening = row["name"].endswith("_start_pp")
-                for window in _WINDOW.finditer(row["spice"]):
-                    start, end = map(_at_suffix, window.groups())
-                    with self.subTest(
-                        request=name, row=row["name"], window=window.group(0)
-                    ):
-                        self.assertGreaterEqual(start, 0 if opening else latest_ramp_end)
-                        self.assertLessEqual(end, plateau_end if opening else stop)
-                for sample in _AT_RE.findall(row["spice"]):
-                    at = _at_suffix(sample)
-                    with self.subTest(request=name, row=row["name"], at=sample):
-                        if row["name"].endswith("_start_v"):
-                            self.assertLess(at, plateau_end)
-                        else:
-                            self.assertGreaterEqual(at, latest_ramp_end)
-                            self.assertLessEqual(at, stop)
+        start, start_sample = map(_at_suffix, self.START_WINDOW)
+        hold, hold_sample = map(_at_suffix, self.HOLD_WINDOW)
+        self.assertGreaterEqual(start, 0)
+        self.assertLess(start, start_sample)
+        self.assertLess(start_sample, plateau_end)
+        self.assertGreaterEqual(hold, latest_ramp_end)
+        self.assertLess(hold, hold_sample)
+        self.assertLessEqual(hold_sample, stop)
 
     def test_the_grades_follow_the_shared_levels_and_the_floor_gates_the_cases(
         self,
@@ -2275,38 +2259,18 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         it refuses the below-window request, naming the case parked above the
         floor; with the floor raised it still writes the committed bytes."""
 
-        def by_name(request: dict) -> dict[str, dict]:
-            return {row["name"]: row for row in request["measurements"]}
-
         built = (self.gen.below_window(), self.gen.released_control())
         for request, name in zip(built, self.committed):
             self.assertEqual(request, self.committed[name], name)
 
-        moved_limits = {
-            GUARANTEED_OFF_BELOW_WINDOW: {
-                "lockout_hold_min": {"min": 1.2},
-                "out_hold_max": {"max": 0.4},
-            },
-            GUARANTEED_OFF_RELEASED_CONTROL: {"lockout_hold_max": {"max": 1.2}},
-        }
-        committed_level = f"v(x3.lockout)={uvlo_levels.LOCKOUT_LEVEL_V:g}"
         with mock.patch.multiple(uvlo_levels, LOCKOUT_LEVEL_V=1.2, OUT_LOW_V=0.4):
             moved = _load_guaranteed_off_generator()
             rewritten = (moved.below_window(), moved.released_control())
-        for name, before, after in zip(self.committed, built, rewritten):
-            was_rows, now_rows = by_name(before), by_name(after)
-            for row, was in was_rows.items():
-                now = now_rows[row]
-                with self.subTest(request=name, row=row):
-                    if row in dict(self.CROSSINGS):
-                        self.assertEqual(
-                            now["spice"],
-                            was["spice"].replace(committed_level, "v(x3.lockout)=1.2"),
-                        )
-                    elif row in moved_limits[name]:
-                        self.assertEqual(now, {**was, "limits": moved_limits[name][row]})
-                    else:
-                        self.assertEqual(now, was)
+            for name, after in zip(self.committed, rewritten):
+                with self.subTest(request=name):
+                    self._assert_measurements(name, after)
+                    before = self.committed[name]
+                    self.assertEqual({**after, "measurements": before["measurements"]}, before)
 
         with mock.patch.object(uvlo_limits, "FALLING_RANGE", (3.0, 3.9)):
             gated = _load_guaranteed_off_generator()

@@ -49,6 +49,7 @@ from gen_requests_testlib import (  # noqa: E402
     POSTLAYOUT_DRIVE_FACETS,
     SCHEMATIC_DUT,
     SCRIPTS,
+    UNSHARDED_DRIVE_CORNERS,
     DriveTransientEdit,
     EditedManifestSandbox,
     _expect_moved_dut,
@@ -371,41 +372,13 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
 
     def test_corner_axes_partition_the_60_point_grid_exactly_once(self) -> None:
         for facet, _ in POSTLAYOUT_DRIVE_FACETS:
-            with self.subTest(facet=facet):
+            for tier, corners in UNSHARDED_DRIVE_CORNERS.items():
                 for suffix in ("", "-rc"):
-                    nominal = self._request(facet, "nominal", suffix)
-                    stretch = self._request(facet, "stretch", suffix)
-                    for req, vlogic, vdrv in (
-                        (nominal, [2.97, 3.3, 3.63], [4.5, 5.0, 5.5]),
-                        (stretch, [3.3], [6.0]),
-                    ):
+                    with self.subTest(facet=facet, tier=tier, suffix=suffix):
                         self.assertEqual(
-                            [p["name"] for p in req["corners"]["process"]],
-                            ["tt", "ff", "ss", "fs", "sf"],
+                            self._request(facet, tier, suffix)["corners"],
+                            corners,
                         )
-                        self.assertEqual(
-                            req["corners"]["temperature_c"],
-                            [-40.0, 27.0, 125.0],
-                        )
-                        # the harness's tied two-rail grid: same index count
-                        # on both rails (swept together, never cross-producted)
-                        self.assertEqual(
-                            req["corners"]["supply_v"],
-                            {"vsup_logic": vlogic, "vsup_drv": vdrv},
-                        )
-                        self.assertEqual(len(vlogic), len(vdrv))
-                    n_points = (
-                        len(nominal["corners"]["process"])
-                        * len(nominal["corners"]["temperature_c"])
-                        * len(nominal["corners"]["supply_v"]["vsup_logic"])
-                    )
-                    s_points = (
-                        len(stretch["corners"]["process"])
-                        * len(stretch["corners"]["temperature_c"])
-                        * len(stretch["corners"]["supply_v"]["vsup_logic"])
-                    )
-                    self.assertEqual(n_points, 45)
-                    self.assertEqual(s_points, 15)
 
     def test_each_request_names_its_duts_body(self) -> None:
         for facet, _ in POSTLAYOUT_DRIVE_FACETS:

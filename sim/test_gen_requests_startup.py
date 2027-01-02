@@ -1898,47 +1898,6 @@ class StartupStuckRailHoldsShareOneTiming(unittest.TestCase):
                         )
 
 
-class StartupMeasurementsCarryOneName(unittest.TestCase):
-    """Each startup measurement's row name is its own SPICE label.
-
-    ``uvlo-reference-study/klt/gen_startup_requests.py`` builds every row
-    on ``harness/klt_request.measurement``, which the trip and response
-    rows build on too (``UvloTripAndResponseMeasurementsCarryOneName``):
-    the helper writes the ``.meas tran <name>`` prefix from the row's own
-    name, and each call site passes the rest of the line. The byte
-    comparison above holds each request to what its generator writes today,
-    so a row's name typed twice -- as the JSON ``name`` and again at the
-    head of the SPICE string -- could be edited at the one argument and
-    regenerated to leave the row's ``name`` disagreeing with its ``.meas``
-    label with every test green.
-
-    The parity off the committed requests, which survives a deliberate
-    re-pin, and the edit in a sandbox, which the bytes cannot show -- run by
-    ``UvloTripAndResponseMeasurementsCarryOneName``, which applies the
-    ``t_alive`` rename beside the falling-trip rename in the study
-    generator's one sandbox: the two name disjoint requests.
-    """
-
-    def test_every_row_is_labelled_by_its_own_name(self) -> None:
-        """Off the committed files: the twelve startup requests each carry
-        rows, and every one of them opens ``.meas tran`` with its own
-        ``name``. The trip requests are ``harness/klt_uvlo.py``'s
-        ``trip()`` and are read by
-        ``UvloTripAndResponseMeasurementsCarryOneName``, not here."""
-        requests = _tracked_startup_requests()
-        self.assertEqual(len(requests), 12)
-        for path in requests:
-            with self.subTest(request=path.name):
-                rows = json.loads(path.read_text())["measurements"]
-                self.assertTrue(rows, f"{path.name} carries no measurement")
-                for row in rows:
-                    self.assertTrue(
-                        row["spice"].startswith(f".meas tran {row['name']} "),
-                        f"{path.name}: {row['name']} is not its row's SPICE "
-                        f"label: {row['spice']}",
-                    )
-
-
 class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
     """The slow ramps' release and the brown-out's re-release are one card.
 

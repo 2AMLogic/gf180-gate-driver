@@ -12,8 +12,9 @@ Top to bottom:
   and ``SCRIPT_INPUTS``, every generator relative to ``sim/`` keyed to the
   files it reads that the harness does not carry, with the ``SCRIPTS``,
   ``SOURCE_DECKS`` and ``*_INPUTS`` listings derived from or standing beside
-  it, and ``STUDY_RESPONSES``, the reference study's candidate response
-  requests keyed to each one's deck and DUT;
+  it, ``STUDY_RESPONSES``, the reference study's candidate response
+  requests keyed to each one's deck and DUT, and ``UNSHARDED_DRIVE_CORNERS``,
+  the corner grid the PEX and post-layout drive requests are held to;
 - the tracked-tree readers (``_tracked_*``, ``_written_*``), the request
   comparison (``_parse_request``) and the sandbox staging and launching
   helpers (``_mirror_*``, ``_run_*``, ``run_output_generator``,
@@ -24,9 +25,9 @@ Top to bottom:
 - ``EditedManifestSandbox``, the shared setup of the classes that edit a
   manifest and regenerate;
 - ``_load_by_path`` for a fresh generator module;
-- the startup grids, observation window helpers, ``_retimed_trip`` for a
-  trip request under an edge edit, ``_is_comment``, ``_deck_cards``,
-  ``_uvlo_dut_lines`` and ``_assert_dut_swap``;
+- ``_seconds`` for SPICE times, the startup grids, observation window helpers,
+  ``_retimed_trip`` for a trip request under an edge edit, ``_is_comment``,
+  ``_deck_cards``, ``_uvlo_dut_lines`` and ``_assert_dut_swap``;
 - ``DriveTransientEdit`` and ``OxideTransientEdit``, the transient-edit
   fixtures the drive and oxide-safety classes apply.
 
@@ -59,6 +60,8 @@ GUARANTEED_OFF_KLT = SIM / "gate-driver-core-uvlo-guaranteed-off" / "klt"
 # Found from SIM, so a test module run directly from any cwd resolves it.
 sys.path.append(str(SIM.parent / "scripts"))
 from tracked_paths import tracked_paths  # noqa: E402
+
+from harness.corners import CORNERS  # noqa: E402
 
 # The schematic bench's files the two item-7 generators reach, relative to
 # sim/: its manifest, which builds the PEX requests and the attribution
@@ -221,6 +224,28 @@ POSTLAYOUT_DRIVE_FACETS = (
     ("gate-driver-core-drive-postlayout", 20),
     ("gate-driver-core-drive-with-uvlo-postlayout", 23),
 )
+
+# The whole ``corners`` object of every unsharded drive request, by tier: the
+# PEX pair and both facets above. Five processes, three temperatures and the
+# rails tied by index, so 45 nominal points and 15 stretch. Typed out on
+# purpose, with each process's model sections taken from the harness by name
+# and not from the request builder, so a request that runs other models under
+# a corner's name differs from this (issue #2497). A new sweep axis has to be
+# added here.
+UNSHARDED_DRIVE_CORNERS = {
+    tier: {
+        "process": [
+            {"name": name, "sections": list(CORNERS[name].sections)}
+            for name in ("tt", "ff", "ss", "fs", "sf")
+        ],
+        "temperature_c": [-40.0, 27.0, 125.0],
+        "supply_v": {"vsup_logic": vlogic, "vsup_drv": vdrv},
+    }
+    for tier, vlogic, vdrv in (
+        ("nominal", [2.97, 3.3, 3.63], [4.5, 5.0, 5.5]),
+        ("stretch", [3.3], [6.0]),
+    )
+}
 
 
 def _tracked_paths(pathspec: str) -> list[str]:
@@ -1144,6 +1169,14 @@ def _load_by_path(path: pathlib.Path, name: str):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+_TIME_EXPONENT = {"n": -9, "u": -6, "m": -3}
+
+
+def _seconds(literal: str) -> Decimal:
+    # Equivalent times such as 1100u and 1.1m must compare equal.
+    return Decimal(literal[:-1]).scaleb(_TIME_EXPONENT[literal[-1]])
 
 
 # A ``.meas`` observation window; the groups are its two endpoints.

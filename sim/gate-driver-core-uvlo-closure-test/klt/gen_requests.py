@@ -139,8 +139,6 @@ DEMO = (
 
 LOCKOUT = "v(x3.lockout)"
 XMPD_I = "@m.x3.xmpd.m0[id]"
-#: How the control holds the clamp off: one card, a 0 V source on `x3.lockout`.
-CONTROL_CARD = "vclamphold x3.lockout GND_DRV 0 dc 0"
 
 
 def _levels() -> list[float]:
@@ -284,13 +282,18 @@ def trip_deck() -> str:
     return header + _circuit(params, pwl)
 
 
-#: What the control's deck appends to the staircase deck: the note and the card.
+#: What the control's deck appends to the staircase deck: the note and the
+#: card, a 0 V source on `x3.lockout` that holds the clamp off. The card is
+#: spelled only here: `sim/test_gen_requests_closure.py` pins the deck's last
+#: line as a literal of its own (issue #2492), so a name shared with the test
+#: would let a change to this string move the expectation with it.
 CONTROL_BLOCK = (
     "* NEGATIVE CONTROL: the last card forces x3.lockout, the gate of the\n"
     "* OUT pull-down XMPD, to 0 V. XMPD is held off and every other device\n"
     "* stays connected: a driver whose output floats while its rail is in\n"
     "* the guaranteed-off window. It must fail the request's graded rows at\n"
-    "* every corner.\n" + CONTROL_CARD + "\n"
+    "* every corner.\n"
+    "vclamphold x3.lockout GND_DRV 0 dc 0\n"
 )
 
 

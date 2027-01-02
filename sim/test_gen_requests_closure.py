@@ -31,14 +31,15 @@ import pathlib
 import re
 import sys
 import unittest
-from decimal import Decimal
 
 SIM = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM))
 
 from gen_requests_testlib import (  # noqa: E402
     _WINDOW,
+    _is_comment,
     _load_by_path,
+    _seconds,
 )
 from harness import corners as harness_corners  # noqa: E402
 from harness import uvlo_levels, uvlo_limits  # noqa: E402
@@ -57,12 +58,6 @@ DEMO = {
 }
 _PWL = re.compile(r"pwl\((.*)\)")
 _AT = re.compile(r"AT=(\S+)")
-_TIME_EXPONENT = {"n": -9, "u": -6, "m": -3}
-
-
-def _seconds(literal: str) -> Decimal:
-    # Equivalent times such as 1100u and 1.1m must compare equal.
-    return Decimal(literal[:-1]).scaleb(_TIME_EXPONENT[literal[-1]])
 
 
 class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
@@ -88,14 +83,25 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         return {row["name"]: row for row in self.requests[name]["measurements"]}
 
     def test_the_control_is_the_dut_deck_and_the_one_card_holding_the_clamp_off(self) -> None:
+        """The card is pinned here as a literal, not read off the generator.
+
+        Until issue #2492 the expectation was the generator's own
+        ``CONTROL_CARD``, so a ``PULSE`` appended to that string reached the
+        control deck and passed every case: this equality compared the deck
+        to the mutated string, and the byte comparison regenerates from the
+        same source. Only what ngspice skips is filtered out, and that is
+        ``_is_comment``: ngspice runs a ``*#`` line as a command, in or out
+        of a control block, so a ``*#alter`` on the clamp source is an
+        executable card and must fail the one-line expectation here instead
+        of hiding behind ``startswith("*")``.
+        """
         dut = self.decks["body-closure-staircase.spice"].splitlines()
         control = self.decks["body-closure-staircase-control.spice"].splitlines()
         self.assertEqual(control[: len(dut)], dut)
         self.assertEqual(
-            [line for line in control[len(dut) :] if not line.startswith("*")],
-            [self.gen.CONTROL_CARD],
+            [line for line in control[len(dut) :] if not _is_comment(line)],
+            ["vclamphold x3.lockout GND_DRV 0 dc 0"],
         )
-        self.assertIn("vclamphold x3.lockout GND_DRV 0 dc 0", self.gen.CONTROL_CARD)
         self.assertEqual(self.requests[STAIRCASE]["netlist"], "body-closure-staircase.spice")
         self.assertEqual(
             self.requests[CONTROL]["netlist"], "body-closure-staircase-control.spice"

@@ -86,6 +86,7 @@ import check_gate_driver_core  # noqa: E402  (path set above)
 import check_layout_provenance  # noqa: E402  (path set above)
 from check_gate_driver_core import (  # noqa: E402  (path set above)
     check_dnwell_partition,
+    check_voltage_domain,
     devices_verdict,
     expected_devices,
     ground_rail_isolation_verdict,
@@ -957,6 +958,30 @@ class CommittedChecksReportTest(unittest.TestCase):
         self.assertNotIn("klt_voltage_domain_warnings", domain)
         for marker in ("DNWELL", "LVPWELL", "Dualgate"):
             self.assertGreater(domain["marker_shape_counts"][marker], 0)
+
+
+class VoltageDomainVerdictTest(unittest.TestCase):
+    @mock.patch.object(check_gate_driver_core.klt_report, "run_klt_json")
+    def test_missing_dualgate(self, run_klt_json):
+        """Use literal gf180mcu layer pairs so the fixture is independent of the generator."""
+        wells = [
+            {"layer": 12, "datatype": 0, "shapes": 1},
+            {"layer": 204, "datatype": 0, "shapes": 2, "flattened_shapes": 17},
+        ]
+        dualgate = {"layer": 55, "datatype": 0, "flattened_shapes": 3}
+        run_klt_json.return_value = {"layers": wells + [dualgate]}
+        verdict = check_voltage_domain("unused.gds")
+        self.assertTrue(verdict["passed"], verdict["failures"])
+        self.assertEqual(
+            verdict["marker_shape_counts"], {"DNWELL": 1, "LVPWELL": 17, "Dualgate": 3}
+        )
+
+        run_klt_json.return_value = {"layers": wells}
+        verdict = check_voltage_domain("unused.gds")
+        self.assertFalse(verdict["passed"])
+        self.assertEqual(
+            verdict["failures"], ["voltage-domain marker layer Dualgate carries no geometry"]
+        )
 
 
 class DnwellPartitionVerdictTest(unittest.TestCase):
