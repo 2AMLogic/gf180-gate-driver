@@ -925,21 +925,24 @@ class StartupDeadInitPairSharesOneRequestDefinition(unittest.TestCase):
     PATCHED = "5n"
 
     def test_the_pair_differs_only_in_its_dut_and_grid(self) -> None:
-        """Off the committed files: the same transient, measurements, limits
-        and initial condition; the netlist differs, and the control alone
-        names its single point -- the typical ``tt`` model at 27 C."""
+        """Off the committed files: the control is the whole graded case --
+        the same transient, measurements, limits and initial condition -- on
+        the no-kick deck at its single point, which the control alone names.
+
+        The point is the case's own ``tt`` entry, the typical model with
+        every section it selects, at 27 C, and those two axes are the whole
+        grid: a supply or parameter axis added to the control multiplies the
+        one point the README holds it to (issue #2447)."""
         case, control = (
-            json.loads((STARTUP_KLT / name).read_text()) for name in self.PAIR
+            _parse_request((STARTUP_KLT / name).read_bytes()) for name in self.PAIR
         )
-        differing = {
-            key for key in case.keys() | control.keys()
-            if case.get(key) != control.get(key)
-        }
-        self.assertEqual(differing, {"netlist", "corners"})
-        self.assertEqual([entry["name"] for entry in control["corners"]["process"]], ["tt"])
-        (only,) = control["corners"]["process"]
-        self.assertEqual(only["sections"][0], "typical")
-        self.assertEqual(control["corners"]["temperature_c"], [27.0])
+        (tt,) = [entry for entry in case["corners"]["process"] if entry["name"] == "tt"]
+        self.assertEqual(tt["sections"][0], "typical")
+        point = {"process": [tt], "temperature_c": [_json_number(27)]}
+        self.assertNotEqual(case["corners"], point)
+        decks = StartupGeneratorRendersTheStartupDecks
+        self.assertEqual(case["netlist"], decks.CASE)
+        self.assertEqual(control, {**case, "netlist": decks.CONTROL, "corners": point})
 
     def test_the_startup_grid_and_initial_conditions_reach_the_requests(self) -> None:
         """The study's optional axes, off the committed requests that carry
