@@ -1958,8 +1958,11 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
     The parity off the committed requests, which survives a deliberate
     re-pin, and the edit in a sandbox, which the bytes cannot show. The slow
     ramps' report-only ``assert_v`` crossing bounds the pre-assert interval
-    and stays ``ramp_slow()``'s own row; the fast ramps grade the settled
-    end state instead and carry no release row. The sandbox run and its
+    and stays ``ramp_slow()``'s own row, on the first rising edge: typed on
+    the falling one and regenerated, it reads the release twice with the
+    bytes and the release rows green (issue #2450), so the committed-file
+    check holds it to its edge too. The fast ramps grade the settled end
+    state instead and carry none of these rows. The sandbox run and its
     comparison are ``_regenerate_under_edit``'s; what the test reads back
     off the three documents the edit moves stays its own.
     """
@@ -1972,6 +1975,7 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
     CARRYING = RAMPS + (BROWNOUT,)
     RELEASE = "release_v"
     RERELEASE = "rerelease_v"
+    ASSERT = "assert_v"
     # The brown-out's time gate: the search starts at the re-ramp, past the
     # 1.5 V hold, so the crossing found is not the power-on's own release.
     GATE = "TD=110u"
@@ -1991,82 +1995,48 @@ class StartupReleaseCrossingsShareOneDefinition(unittest.TestCase):
         cls.levels = _load_harness("uvlo_levels")
         cls.limits = _load_harness("uvlo_limits")
 
-    def _release_rows(self) -> dict[tuple[str, str], dict]:
-        """The committed release rows, by (request, row name), off the
-        twelve startup requests -- having checked which of them carry one:
-        exactly one row in each of the two slow ramps and the brown-out, and
-        none anywhere else."""
-        requests = {
-            path.name: json.loads(path.read_text())
-            for path in _tracked_startup_requests()
-        }
-        self.assertEqual(len(requests), 12)
-        rows = {
-            (request, row["name"]): row
-            for request, req in requests.items()
-            for row in req["measurements"]
-            if row["name"] in (self.RELEASE, self.RERELEASE)
-        }
-        self.assertEqual(
-            sorted(rows),
-            [
-                (self.BROWNOUT, self.RERELEASE),
-                (self.HARNESS, self.RELEASE),
-                (self.SLOW, self.RELEASE),
-            ],
-        )
-        return rows
-
-    def _one_definition(self, row: dict) -> dict:
-        """A release row without what is its own -- the row's name, which is
-        its label, and the time gate -- leaving the card and the grade the
-        three rows must share."""
-        shared = {key: value for key, value in row.items() if key != "name"}
-        shared["spice"] = re.sub(
-            r" TD=\S+",
-            "",
-            row["spice"].replace(f".meas tran {row['name']} ", "", 1),
-        )
-        return shared
-
     def test_the_release_crossings_are_one_definition(self) -> None:
-        """Off the committed files: the two slow ramps carry exactly one
-        ``release_v`` row each, the brown-out exactly one ``rerelease_v``
-        row, and no other startup stimulus carries either. The three rows
-        are the same card and the same grade -- the graded release crossing
-        of the plan's item 1: ``VDD_DRV`` where ``lockout`` falls through
-        the harness's fixed level, in volts, on the ``uvlo`` row, minimum
-        limit at the falling-trip floor -- differing only in the label and
-        in the time gate, which the re-release alone carries."""
-        rows = self._release_rows()
-        gates = {
-            key: re.findall(r" TD=\S+", row["spice"])
-            for key, row in rows.items()
-        }
-        self.assertEqual(
-            gates,
-            {
-                (self.SLOW, self.RELEASE): [],
-                (self.HARNESS, self.RELEASE): [],
-                (self.BROWNOUT, self.RERELEASE): [f" {self.GATE}"],
-            },
-        )
-        reference = self._one_definition(rows[(self.SLOW, self.RELEASE)])
-        for key, row in rows.items():
-            with self.subTest(request=key[0]):
-                self.assertEqual(self._one_definition(row), reference)
-        self.assertEqual(
-            reference,
-            {
-                "unit": "V",
-                "spec_row": "uvlo",
-                "spice": (
-                    "FIND v(VDD_DRV) WHEN v(lockout)="
-                    f"{self.levels.LOCKOUT_LEVEL_V:g} {self.COMMITTED_EDGE}"
-                ),
-                "limits": {"min": self.limits.FALLING_RANGE[0]},
-            },
-        )
+        """Off the committed files, whole rows against ones built here from
+        the shared level and floor: the two slow ramps carry exactly one
+        ``release_v`` and one ``assert_v`` row each, the brown-out exactly
+        one ``rerelease_v`` row, and no other startup stimulus carries any.
+        The release rows are the same card and the same grade -- the graded
+        release crossing of the plan's item 1: ``VDD_DRV`` where ``lockout``
+        falls through the harness's fixed level, in volts, on the ``uvlo``
+        row, minimum limit at the falling-trip floor -- differing only in
+        the label and in the time gate, which the re-release alone carries,
+        once, on either side of the edge. ``assert_v`` is the same reading
+        where ``lockout`` first rises through that level, with no grade."""
+        requests = _tracked_startup_requests()
+        self.assertEqual(len(requests), 12)
+        actual = [
+            (path.name, row)
+            for path in requests
+            for row in json.loads(path.read_text())["measurements"]
+            if row["name"] in (self.RELEASE, self.ASSERT, self.RERELEASE)
+        ]
+        # The re-release without its time gate is the release card. The gate
+        # must be in the last two tokens: ngspice fails one before the WHEN.
+        for request, row in actual:
+            if row["name"] == self.RERELEASE:
+                card = row["spice"].split(" ")
+                tail = [self.GATE, self.COMMITTED_EDGE]
+                self.assertCountEqual(card[-2:], tail, f"{request}: {row['spice']}")
+                row["spice"] = " ".join([*card[:-2], self.COMMITTED_EDGE])
+
+        def crossing(name: str, edge: str, **grade) -> dict:
+            level = f"v(lockout)={self.levels.LOCKOUT_LEVEL_V:g}"
+            spice = f".meas tran {name} FIND v(VDD_DRV) WHEN {level} {edge}"
+            return {"name": name, "unit": "V", "spice": spice, **grade}
+
+        grade = {"spec_row": "uvlo", "limits": {"min": self.limits.FALLING_RANGE[0]}}
+        release = crossing(self.RELEASE, self.COMMITTED_EDGE, **grade)
+        assertion = crossing(self.ASSERT, "RISE=1")
+        rerelease = crossing(self.RERELEASE, self.COMMITTED_EDGE, **grade)
+        expected = [(ramp, row) for ramp in self.RAMPS for row in (release, assertion)]
+        # Uncapped: the default hides the differing rows and their requests.
+        self.maxDiff = None
+        self.assertCountEqual(actual, [*expected, (self.BROWNOUT, rerelease)])
 
     def test_a_single_crossing_edit_moves_all_three_release_rows(self) -> None:
         """The generator, run once with the release crossing taken at the
