@@ -404,12 +404,6 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         """
         return json.loads((root / self.KLT / f"request-{dut}.json").read_text())
 
-    @staticmethod
-    def _cards(request: dict) -> dict:
-        """The request's `wave` step cards: ``{step name: spice}``."""
-        step = request["analysis_steps"][0]
-        return {m["name"]: m["spice"] for m in step["measurements"] if "spice" in m}
-
     def _replace_waveform(self, name, lines, tb):
         command = next(
             line for line in tb["analyses"] if line.startswith(f"let {name} =")
@@ -438,30 +432,14 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
         self._generate_ok(sim, self.GENERATOR)
         for dut in self.DUTS:
             with self.subTest(request=dut):
-                regenerated = self._request(sim, dut)
-                self.assertEqual(
-                    self._wave(regenerated)["analysis"],
-                    self.WRAPPED,
-                    "the `wave` step must take its command through "
-                    "harness/klt_drive's transient_analysis, which the sandbox "
-                    "wraps to append a zero start time",
-                )
-                self.assertEqual(self._cards(regenerated), cards)
-                exprs = {
-                    m["name"]: m["expr"]
-                    for m in self._wave(regenerated)["measurements"]
-                    if "expr" in m
-                }
-                for name, expr in peaks.items():
-                    self.assertEqual(
-                        exprs[name],
-                        expr,
-                        f"the `wave` step's {name} must take its operand off "
-                        "the manifest command its measure alias names",
-                    )
                 expected_request = self._request(SIM, dut)
                 step = self._wave(expected_request)
                 step["analysis"] = self.WRAPPED
+                # the five cards are the committed step's whole spice inventory
+                self.assertEqual(
+                    {m["name"] for m in step["measurements"] if "spice" in m},
+                    cards.keys(),
+                )
                 rows = {row["name"]: row for row in step["measurements"]}
                 for name, card in cards.items():
                     rows[name]["spice"] = card
@@ -475,7 +453,7 @@ class OxideSafetyRequestsFollowTheManifestMeasCards(
                 columns = {row["name"]: row for row in expected_request["measurements"]}
                 for column, _, _, expression in self.RATIOS:
                     columns[column]["expr"] = expression
-                self.assertEqual(regenerated, expected_request)
+                self.assertEqual(self._request(sim, dut), expected_request)
 
         shutil.copy2(
             SIM / self.SLUG / "testbench" / "tb.json",
