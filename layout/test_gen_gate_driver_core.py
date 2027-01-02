@@ -790,6 +790,37 @@ class GroundRailIsolationVerdictTest(unittest.TestCase):
         self.assertFalse(verdict["passed"])
         self.assertIn("split across 2", " ".join(verdict["failures"]))
 
+    def test_unnamed_metal_is_counted_but_gets_no_row(self):
+        """Metal with no net label adds to the count, not to the table.
+
+        The committed stream has hundreds of such pieces (pads inside device
+        cells, links between resistor units).  One has no labels at all, the
+        other only a blank one, which the verdict drops the same way.
+        """
+        verdict = ground_rail_isolation_verdict(
+            self._response([[net] for net in self.NETS] + [[], [""]]), self.NETS
+        )
+        self.assertTrue(verdict["passed"], verdict["failures"])
+        self.assertEqual(verdict["component_count"], 6)
+        self.assertEqual(
+            [row["nets"] for row in verdict["components"]],
+            [[net] for net in self.NETS],
+        )
+
+    def test_unnamed_metal_does_not_hide_a_short(self):
+        """A shorted component always has names, so its row stays."""
+        verdict = ground_rail_isolation_verdict(
+            self._response([[], ["GND_DRV", "GND_LOGIC"], ["OUT"], [], ["VDD_DRV"]]),
+            self.NETS,
+        )
+        self.assertFalse(verdict["passed"])
+        self.assertIn("shorted", " ".join(verdict["failures"]))
+        self.assertEqual(verdict["component_count"], 5)
+        self.assertEqual(
+            [row["nets"] for row in verdict["components"]],
+            [["GND_DRV", "GND_LOGIC"], ["OUT"], ["VDD_DRV"]],
+        )
+
     def test_routed_nets_matches_the_generators_own_rail_set(self):
         """The expected-net list is the same {d, g, s} set the generator rails."""
         _ports, devices, _passives, _resistors = parse_netlist_full(NETLIST_PATH)
