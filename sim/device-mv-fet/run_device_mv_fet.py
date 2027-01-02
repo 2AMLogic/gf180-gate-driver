@@ -286,10 +286,8 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "others too). The `ff`/`ss`/`fs`/`sf` process **corners** this record "
         "also sweeps are a different thing entirely: deliberate, pessimistic "
         "timing-signoff skews (margin for a digital/analog design's worst "
-        "case), not a bound on real fabricated silicon -- and indeed this "
-        "sweep's own `ff`/-40C and `ss`/125C points land measurably outside "
-        "every published window below, exactly as expected for a corner "
-        "model. So: pass/fail against the PDK's published window is judged "
+        "case), not a bound on real fabricated silicon. So: pass/fail "
+        "against the PDK's published window is judged "
         "at the **`typical` process corner, 27C only** -- the one point that "
         "is actually a like-for-like comparison with the table -- while the "
         "full 15-point process x temperature grid is still measured, "
@@ -370,8 +368,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     add("")
     add(
         "Note: subthreshold leakage is strongly temperature- **and** "
-        "process-corner-dependent (this grid's own full range spans several "
-        "orders of magnitude at the `ff`/hot points, see the raw logs) -- the "
+        "process-corner-dependent -- the "
         "full grid is measured and recorded as design margin data (issue #6's "
         "quiescent-current budget should use the grid max, not the typical-"
         "corner figure), but only the `typical`/27C point is a like-for-like "
@@ -429,7 +426,7 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
         "27C -- the one point that is a like-for-like comparison with the PDK's published "
         "table, per the note above; the full 15-point process x temperature grid is measured "
         "and recorded for every quantity but is not scored against those tables, since the "
-        "`ff`/`ss` corners and temperature extremes are expected to fall outside a typical-"
+        "`ff`/`ss` corners and temperature extremes can fall outside a typical-"
         "silicon window by construction. Cgg/Cgd/Ron have no published window at all and are "
         "reported as measured data, not scored)")
     add("")
@@ -440,8 +437,8 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, dict]:
     add(f"  - Netlist snapshot: `sim/device-mv-fet/{SNAPSHOT_DIR}/{record}{SNAPSHOT_SUFFIX}`")
     add(f"  - Raw logs: `sim/device-mv-fet/{CORNERS_DIR}/{record}/`")
     add(f"  - PDK: {pdk.variant} ({pdk.path}), ngspice {ngspice}")
-    add(f"- **Timestamp / author**: {stamp:%Y-%m-%dT%H:%M:%SZ}, agent-builder (issue #5)")
-    add("- **Supersedes**: (none -- first record for this claim)")
+    add(f"- **Timestamp / author**: {stamp:%Y-%m-%dT%H:%M:%SZ}, agent-builder")
+    add("- **Supersedes**: (none)")
     add("")
     return "\n".join(lines), verdicts
 

@@ -234,9 +234,8 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, list[str]]:
         "substantiates that document's §5 flyback trade: the `pfet_06v0` "
         "`Ron·W` figures below are the synchronous-PMOS option's area cost, "
         "and the `diode_pd2nw_06v0` forward characteristic is the device "
-        "physics behind both diode options. Supersedes nothing in `sim/` — "
-        "decision record 0008's numbers remain valid evidence at the bias "
-        "points they were measured at."
+        "physics behind both diode options. Decision record 0008's numbers "
+        "remain valid evidence at the bias points they were measured at."
     )
     add(
         "- **Extraction method**: **Ron** — Id(Vds) swept 0…6.6 V (the 06v0 "
@@ -432,19 +431,6 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, list[str]]:
             f"| {'yes' if inside else 'NO'} |"
         )
     add("")
-    add(
-        "Issue #178's own cited spot-check (quoted in decision record 0008 § "
-        "\"Context\", typical corner, un-sourced to any `sim/` record) put "
-        "`nmos_6p0` at `Vgs` 5 V ≈ 2.25 Ω·mm and at `Vgs` 3.6 V ≈ 2.83 Ω·mm. "
-        "This record measures "
-        f"**{fixed(results[('tt', 27.0)]['ron_w_ohmmm']['n06'][5.0])} Ω·mm** "
-        "and "
-        f"**{fixed(results[('tt', 27.0)]['ron_w_ohmmm']['n06'][3.6])} Ω·mm** "
-        "at those exact points, `tt`/27 °C — the first purpose-built "
-        "measurement of them in this repo, and the first time the spot-check "
-        "can be compared like-for-like rather than by interpolation."
-    )
-    add("")
 
     # --- flyback diode ---
     add(
@@ -481,20 +467,12 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, list[str]]:
         )
     add("")
     add(
-        "**Caveats on these diode numbers, both load-bearing for how §5 uses "
-        "them.** (1) The model carries no self-heating and no "
+        "**Caveat on these diode numbers, load-bearing for how §5 uses "
+        "them.** The model carries no self-heating and no "
         "electromigration or current-density reliability limit, so this is an "
         "*electrical* drop only: the area a 1 A freewheel diode actually "
         "needs is set by thermal and EM rules (`spec/low-side-power-switch.md` "
-        "§3), not by this sweep. (2) At 1 A through 10⁴ µm² the diode is far "
-        "above the model's own high-injection knee (`ik` = 253800, i.e. "
-        "≈ 2.5 mA at this area), which is why the measured `Vf` moves only "
-        "≈ −1.0 mV/°C rather than the ≈ −2 mV/°C a low-injection junction "
-        "would show — the effective ideality roughly doubles in high "
-        "injection. That is model behaviour consistent with the physics, not "
-        "a deck error, but it means these figures should not be extrapolated "
-        "to a much larger (lower-injection) diode by scaling temperature "
-        "coefficients."
+        "§3), not by this sweep."
     )
     add("")
     add(
@@ -558,15 +536,8 @@ def build_record(record, stamp, pdk, ngspice, results) -> tuple[str, list[str]]:
         "`sim/device-mv-fet/records/20260808-023237-61e0c25.md`"
     )
     add(f"  - PDK: {pdk.variant} ({pdk.path}), ngspice {ngspice}")
-    add(f"- **Timestamp / author**: {stamp:%Y-%m-%dT%H:%M:%SZ}, agent-builder (issue #179)")
-    add(
-        "- **Supersedes**: (none — first record for this experiment. Decision "
-        "record 0008's stopgap `Ron·W` table is *not* superseded as evidence: "
-        "it re-expresses `sim/device-mv-fet`'s measurements at their own bias "
-        "points, which remain valid there. What this record supersedes is its "
-        "use as the facet's design baseline — see "
-        "`spec/low-side-power-switch.md` §2.1.)"
-    )
+    add(f"- **Timestamp / author**: {stamp:%Y-%m-%dT%H:%M:%SZ}, agent-builder")
+    add("- **Supersedes**: (none)")
     add("")
     return "\n".join(lines), anomalies
 
