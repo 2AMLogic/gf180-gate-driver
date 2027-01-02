@@ -25,6 +25,7 @@ comparison; the sandbox, loader and regression helpers are
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import pathlib
 import re
@@ -2140,12 +2141,25 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     harness default flipped to ``full``. This edits the *key* instead -- the
     one change that tells the two apart, with ``mos`` itself left exactly as
     committed -- and appends the temperature and rail edits, so that one
-    regeneration classifies every tracked request: one that takes the
-    default follows it, one that names its corners does not move, and the
-    unsharded drive requests -- the PEX pair, both post-layout facets and the
-    oxide-safety facet, which read the whole grid through
-    ``harness/klt_drive.py`` -- carry the edited temperature and supply axes
-    as well.
+    regeneration classifies every tracked request. One that takes the
+    default follows it on both axes: the nine processes and the edited
+    temperatures, so a generator that types the default temperatures out
+    fails here although its committed requests still match. One that names
+    its corners (``NAMES_ITS_CORNERS``) does not move. And the unsharded
+    drive requests -- the PEX pair, both post-layout facets, the
+    oxide-safety facet and the package-inductance requests, which read the
+    whole grid through ``harness/klt_drive.py`` -- carry the edited supply
+    axis as well.
+
+    The corners such a request names are not typed here: its committed file
+    is the expectation, and ``sim/test_gen_requests.py`` already holds that
+    file to its generator byte for byte (issue #2437).
+    A request that narrows its grid under a new name still fails until a
+    pattern admits it, with one exception taken on purpose: a new name that
+    matches one of the five wildcard patterns -- the rail-history extracted
+    and slow-ramp legs, the closure-test demonstrations, the logic-rail
+    absent-rail requests and the no-kick startup controls -- is admitted
+    with no edit here.
     """
 
     # ``corners.CORNER_SETS["full"]``, typed out on purpose: the expected axis
@@ -2154,110 +2168,54 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
     # One more temperature than the committed default, between two of its own.
     TEMPERATURES = [-40.0, 27.0, 85.0, 125.0]
 
-    # The generator directories, relative to sim/, whose requests name their
-    # corners and must not move: the item-5 schematic shards, whose builder
-    # (``harness.klt_drive.schematic_request``) the attribution point builds
-    # on with its own selection, and the guaranteed-off probe, which names
-    # its one process and temperature (issue #1196). Their committed bytes
-    # are the expectation. Everything else takes the default -- the PEX
-    # generator nested under the same klt/ since #731, and the oxide-safety
-    # generator since #755 moved it onto ``klt_drive``.
-    NAMES_ITS_CORNERS = frozenset(
-        {
-            "gate-driver-core-drive-with-uvlo/klt",
-            "gate-driver-core-uvlo-guaranteed-off/klt",
-        }
-    )
-    # These controls and sweeps pin process and temperature independently
-    # of the harness default used by the surrounding studies. A value is the
-    # one temperature, or the few, the request names.
-    FIXED_POINTS = {
-        "uvlo-reference-study/klt/request-startup-deadinit-2v0-nokick.json": (
-            ["tt"],
-            27.0,
-        ),
-        # The 1k-flavour candidate's control (issue #1234): the committed
-        # control with the deck swapped, its single point included.
-        "uvlo-reference-study/klt/request-startup-pdk-r-1k-deadinit-2v0-nokick.json": (
-            ["tt"],
-            27.0,
-        ),
-        # The resized-mirror variant's control (issue #1219), the same.
-        "uvlo-reference-study/klt/request-startup-pdk-r-bigmirror-deadinit-2v0-nokick.json": (
-            ["tt"],
-            27.0,
-        ),
-        "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json": (
-            ["ss"],
-            -40.0,
-        ),
-        "gate-driver-core-drive-with-uvlo-postlayout/klt/challenge5/"
-        "request-challenge5-rc-crossings.json": (["sf", "tt"], 27.0),
-        "input-pulldown-study/klt/request-hi-disc-tradeoff.json": (["tt"], 27.0),
-        "input-pulldown-study/klt/request-cin-sensitivity.json": (["tt"], 27.0),
-        "input-transfer-characteristic/klt/request-hysteresis-typical.json": (
-            ["tt"],
-            27.0,
-        ),
+    # The requests, relative to sim/, that name their own corners and must not
+    # move: ``fnmatchcase`` patterns, and between them exactly the tracked
+    # requests that do not carry the five default processes. Everything else
+    # takes the default -- the PEX generator nested under the item-5 klt/
+    # since #731, and the oxide-safety generator since #755 moved it onto
+    # ``klt_drive``. ``*`` crosses ``/``, so each pattern spells its directory
+    # out down to the ``request-`` prefix.
+    NAMES_ITS_CORNERS = (
+        # The item-5 schematic shards, whose builder
+        # (``harness.klt_drive.schematic_request``) the attribution point
+        # builds on with its own selection, and the guaranteed-off probe,
+        # which names its one process and temperature (issue #1196).
+        "gate-driver-core-drive-with-uvlo/klt/request-*.json",
+        "gate-driver-core-uvlo-guaranteed-off/klt/request-*.json",
+        # The rail-history rate controls and extracted legs (issue #1227) run
+        # at slow/slow alone; their grid requests follow the default.
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/request-extracted-*.json",
+        "gate-driver-core-drive-with-uvlo/klt/rail-history/request-slow-from-*.json",
         # The guaranteed-off closure test's demonstration set (issue #1387)
         # names its one process and one temperature per request; its grid
         # requests follow the default.
-        "gate-driver-core-uvlo-closure-test/klt/request-closure-demo-ff125c-dut.json": (
-            ["ff"],
-            125.0,
-        ),
-        "gate-driver-core-uvlo-closure-test/klt/request-closure-demo-ff125c-control.json": (
-            ["ff"],
-            125.0,
-        ),
-        "gate-driver-core-uvlo-closure-test/klt/request-closure-demo-tt27c-dut.json": (
-            ["tt"],
-            27.0,
-        ),
-        "gate-driver-core-uvlo-closure-test/klt/request-closure-demo-tt27c-control.json": (
-            ["tt"],
-            27.0,
-        ),
-        "gate-driver-logic-rail/klt/request-absent-fast.json": (["tt"], 27.0),
-        "gate-driver-logic-rail/klt/request-absent-slow.json": (["tt"], 27.0),
-        "gate-driver-logic-rail/klt/request-open.json": (["tt"], 27.0),
+        "gate-driver-core-uvlo-closure-test/klt/request-closure-demo-*.json",
         # The collapse sequence's 1 s hold (issue #1213) re-runs the
         # processes and temperatures at which the undriven latch node drifted.
-        "gate-driver-logic-rail/klt/request-collapse-low-hold.json": (
-            ["ff", "sf", "ss"],
-            [27.0, 125.0],
-        ),
-        # The rail-history rate controls and extracted leg (issue #1227) run
-        # at slow/slow alone; their grid requests follow the default.
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/request-slow-from-zero.json": (
-            ["ss"],
-            [-40.0, 27.0],
-        ),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/request-slow-from-stretch.json": (
-            ["ss"],
-            [-40.0, 27.0],
-        ),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-from-zero-ss-27c-low.json": (["ss"], 27.0),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-from-zero-ss-27c-mid.json": (["ss"], 27.0),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-from-zero-ss-m40c-mid.json": (["ss"], -40.0),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-from-zero-ss-m40c-high.json": (["ss"], -40.0),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-from-stretch-ss-27c-low.json": (["ss"], 27.0),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-from-stretch-ss-27c-mid.json": (["ss"], 27.0),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-from-stretch-ss-m40c-mid.json": (["ss"], -40.0),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-from-stretch-ss-m40c-high.json": (["ss"], -40.0),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-slow-from-zero-ss-27c-low.json": (["ss"], 27.0),
-        "gate-driver-core-drive-with-uvlo/klt/rail-history/"
-        "request-extracted-slow-from-zero-ss-m40c-mid.json": (["ss"], -40.0),
-    }
+        "gate-driver-logic-rail/klt/request-collapse-low-hold.json",
+        # The committed no-kick control and the two candidates' copies of it,
+        # the deck swapped and the single point kept (issues #1234 and #1219).
+        "uvlo-reference-study/klt/request-startup-*deadinit-2v0-nokick.json",
+        # The rest are controls and sweeps that pin process and temperature
+        # independently of the default the surrounding study takes.
+        "gate-driver-core-drive-with-uvlo-postlayout/klt/challenge5/"
+        "request-challenge5-rc-crossings.json",
+        "gate-driver-logic-rail/klt/request-absent-*.json",
+        "gate-driver-logic-rail/klt/request-open.json",
+        "input-pulldown-study/klt/request-cin-sensitivity.json",
+        "input-pulldown-study/klt/request-hi-disc-tradeoff.json",
+        "input-transfer-characteristic/klt/request-hysteresis-typical.json",
+        "uvlo-reference-study/klt/request-bandgap-pdk-r-mirror.json",
+    )
+    # The two of those that name their process and temperature but sweep the
+    # harness rails, so their supply axis follows the rail edit and the rest
+    # of the document does not.
+    SWEEPS_THE_HARNESS_RAILS = frozenset(
+        {
+            "input-pulldown-study/klt/request-cin-sensitivity.json",
+            "input-pulldown-study/klt/request-hi-disc-tradeoff.json",
+        }
+    )
     # The generator directories, relative to sim/, whose every request takes
     # the harness grid through ``harness/klt_drive.py``: the PEX pair, both
     # post-layout facets' nominal and stretch tiers, and the oxide-safety
@@ -2332,8 +2290,8 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
         request = json.loads(path.read_text())
         return [entry["name"] for entry in request["corners"]["process"]]
 
-    def _assert_grid_axes(self, tmp: pathlib.Path, rel: str) -> None:
-        """Hold one unsharded request's temperature and supply axes to the edit.
+    def _assert_grid_supply(self, tmp: pathlib.Path, rel: str) -> None:
+        """Hold one unsharded request's supply axis to the edit.
 
         The tier is per file for the PEX and post-layout requests --
         ``stretch`` where the file name says so, ``nominal`` otherwise -- and
@@ -2347,83 +2305,94 @@ class DefaultProcessSetHasOneDefinition(unittest.TestCase):
             tier = "stretch" if "request-stretch" in name else "nominal"
         axes = json.loads((tmp / rel).read_text())["corners"]
         self.assertEqual(
-            axes["temperature_c"],
-            self.TEMPERATURES,
-            f"{rel} takes the harness default temperatures and must follow "
-            "corners.DEFAULT_TEMPERATURES_C, but did not",
-        )
-        self.assertEqual(
             axes["supply_v"],
             self.SUPPLY_V[tier],
             f"{rel} takes the harness rails and must follow corners.DEFAULT_RAILS "
             f"at the {tier} tier, but did not",
         )
 
+    def _assert_kept(self, tmp: pathlib.Path, rel: str) -> None:
+        """Hold one request that names its corners to its committed file.
+
+        Byte for byte, but for the two in ``SWEEPS_THE_HARNESS_RAILS``: their
+        supply axis must have moved with the rails -- or the exemption is
+        stale -- and the rest of the document must not have.
+        """
+        regenerated, committed = (tmp / rel).read_bytes(), (SIM / rel).read_bytes()
+        if rel in self.SWEEPS_THE_HARNESS_RAILS:
+            regenerated = _parse_request(regenerated)
+            committed = _parse_request(committed)
+            self.assertNotEqual(
+                regenerated["corners"].pop("supply_v"),
+                committed["corners"].pop("supply_v"),
+                f"{rel} no longer follows the harness rails, so it must leave "
+                "SWEEPS_THE_HARNESS_RAILS and keep its committed bytes",
+            )
+        self.assertEqual(
+            regenerated,
+            committed,
+            f"{rel} names its own corners and must not follow the harness "
+            "default, but changed under it",
+        )
+
     def test_a_default_key_edit_moves_exactly_the_requests_that_take_it(self) -> None:
         """One regeneration under the edited harness grid
         classifies every request.
 
-        Each tracked request is read back off the one sandbox in one of three
+        Each tracked request is read back off the one sandbox in one of two
         groups, each under its own ``subTest``: a request that takes the
-        default carries the nine ``full`` processes, and a request of one of
-        the four unsharded generators also the edited temperatures and the
-        rail points of its tier; a schematic shard that names its corners
-        keeps its committed bytes; and the requests in FIXED_POINTS keep
-        their named processes and temperature or temperatures.
+        default carries the nine ``full`` processes and the edited
+        temperatures, and a request of one of the unsharded generators also
+        the rail points of its tier; a request that names its corners keeps
+        its committed file. Every pattern must own a tracked request, so one
+        left behind by a renamed or retired request fails rather than waits
+        to admit the next request of that name.
         """
         tracked = sorted(rel for files in _tracked_requests().values() for rel in files)
         tmp = self._regenerate_under_full()
         self.assertEqual(_written_requests(tmp), tracked)
-        moved = [
-            rel
-            for rel in tracked
-            if pathlib.Path(rel).parent.as_posix() not in self.NAMES_ITS_CORNERS
-            and rel not in self.FIXED_POINTS
-        ]
+        owned = {
+            pattern: [rel for rel in tracked if fnmatch.fnmatchcase(rel, pattern)]
+            for pattern in self.NAMES_ITS_CORNERS
+        }
+        for pattern, rels in owned.items():
+            with self.subTest(pattern=pattern):
+                self.assertTrue(rels, f"{pattern} matches no tracked request")
+        kept = {rel for rels in owned.values() for rel in rels}
+        self.assertEqual(
+            self.SWEEPS_THE_HARNESS_RAILS - kept,
+            set(),
+            "SWEEPS_THE_HARNESS_RAILS exempts a request no pattern matches",
+        )
+        moved = [rel for rel in tracked if rel not in kept]
         self.assertTrue(moved)
         grid = set()
         for rel in moved:
             with self.subTest(request=rel):
+                axes = json.loads((tmp / rel).read_text())["corners"]
                 self.assertEqual(
-                    self._process_names(tmp / rel),
-                    self.FULL,
-                    f"{rel} takes the harness default process set and must follow "
-                    "corners.DEFAULT_CORNER_SET, but did not",
+                    (
+                        [entry["name"] for entry in axes["process"]],
+                        axes["temperature_c"],
+                    ),
+                    (self.FULL, self.TEMPERATURES),
+                    f"{rel} takes the harness default processes and temperatures "
+                    "and must follow corners.DEFAULT_CORNER_SET and "
+                    "corners.DEFAULT_TEMPERATURES_C, but did not",
                 )
                 directory = pathlib.Path(rel).parent.as_posix()
                 if directory in self.GRID_DIRECTORIES:
                     grid.add(directory)
-                    self._assert_grid_axes(tmp, rel)
+                    self._assert_grid_supply(tmp, rel)
         self.assertEqual(
             grid,
             self.GRID_DIRECTORIES,
             "every unsharded generator directory must own a tracked request read "
             "back under the edited grid",
         )
-        kept = [
-            rel
-            for rel in tracked
-            if pathlib.Path(rel).parent.as_posix() in self.NAMES_ITS_CORNERS
-        ]
-        self.assertTrue(kept)
-        for rel in kept:
+        for rel in sorted(kept):
             with self.subTest(request=rel):
-                self.assertEqual(
-                    (tmp / rel).read_bytes(),
-                    (SIM / rel).read_bytes(),
-                    f"{rel} names its own corners and must not follow the harness "
-                    "default, but changed under it",
-                )
-        for rel, (processes, temperature) in self.FIXED_POINTS.items():
-            with self.subTest(request=rel):
-                axes = json.loads((tmp / rel).read_text())["corners"]
-                self.assertEqual(
-                    [entry["name"] for entry in axes["process"]], processes
-                )
-                self.assertEqual(
-                    axes["temperature_c"],
-                    [temperature] if isinstance(temperature, float) else temperature,
-                )
+                self._assert_kept(tmp, rel)
 
     def test_the_mirror_diagnostic_keeps_ss_when_the_default_omits_it(self) -> None:
         """The diagnostic names its process rather than filtering the default.
