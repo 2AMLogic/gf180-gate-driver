@@ -919,6 +919,73 @@ class UvloGeneratorsShareTheTripRequest(unittest.TestCase):
                 "400u",
             )
 
+    def test_a_retimed_trip_times_each_lockout_crossing_once(self) -> None:
+        """``_retimed_trip`` refuses two trip rows that time one crossing.
+
+        Lockout rises through the level on the falling supply ramp and falls
+        through it on the rising one, so each trip row is held to the clause
+        that selects its own crossing, and to the card and label before it.
+        A generator whose rising row reads ``RISE=1`` writes requests whose
+        two rows time the same crossing: both readings meet their bounds and
+        the hysteresis between them is zero, and every generator test passed
+        once those requests were committed (#2479), since each expectation
+        was derived from a baseline nobody read. The baseline alone is
+        edited here, so the refusal stands whether or not a generator
+        agrees with it.
+        """
+        signoff = _parse_request((UVLO_KLT / "request-trip.json").read_bytes())
+        falling, rising, *rest = signoff["measurements"]
+
+        def retyped(row: dict, old: str, new: str) -> dict:
+            self.assertEqual(row["spice"].count(old), 1, row["name"])
+            return {**row, "spice": row["spice"].replace(old, new)}
+
+        for name, rows, diagnostic in (
+            (
+                "the rising row on lockout's rising crossing",
+                [falling, retyped(rising, "FALL=1", "RISE=1"), *rest],
+                "the rising search should time lockout's falling crossing",
+            ),
+            (
+                "the falling row on lockout's falling crossing",
+                [retyped(falling, "RISE=1", "FALL=1"), rising, *rest],
+                "the falling search should wait for TD=20u",
+            ),
+            (
+                "the rising row waiting for a delay of its own",
+                [falling, retyped(rising, "FALL=1", "FALL=1 TD=20u"), *rest],
+                "the rising search should time lockout's falling crossing",
+            ),
+            (
+                "the rising row labelled apart from its name",
+                [
+                    falling,
+                    retyped(rising, "tran rising_trip_v ", "tran release_v "),
+                    *rest,
+                ],
+                r"rising_trip_v should read '\.meas tran rising_trip_v FIND",
+            ),
+            (
+                "no rising row",
+                [falling, *rest],
+                "a trip request has one rising_trip_v row",
+            ),
+            (
+                "the rising row twice",
+                [falling, rising, rising, *rest],
+                "a trip request has one rising_trip_v row",
+            ),
+        ):
+            with self.subTest(card=name):
+                with self.assertRaisesRegex(AssertionError, diagnostic):
+                    _retimed_trip(
+                        self,
+                        {**signoff, "measurements": rows},
+                        "20u",
+                        "200u",
+                        "400u",
+                    )
+
     def test_each_committed_campaign_is_the_trip_request_under_its_campaign_fields(
         self,
     ) -> None:
