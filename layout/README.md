@@ -470,11 +470,11 @@ rather than replaying how it was made. Its output is committed as
 
 | Check | What it does |
 |---|---|
-| `devices` | `klt extract --deck gf180mcu`, then compare every extracted transistor against the flattened netlist: a device with `nf=N m=M` must appear as `N*M` transistors of width `W/N` and the same L, whose gate net and unordered source/drain pair match. Passing means 1769/1769 with no missing and no unexpected device (up from 959/959 pre-#221; resistors are audited by `klt lvs` against `lvs/make_reference.py` instead of by this check — see that script's own module docstring). |
+| `devices` | `klt extract --deck gf180mcu`, then compare every extracted transistor against the flattened netlist: a device with `nf=N m=M` must appear as `N*M` transistors of the same model (`nfet_06v0`, `pfet_03v3`, …; #2469), width `W/N` and the same L, whose gate net and unordered source/drain pair match. The model is how this check tells a 5 V/6 V transistor from a 3.3 V one: see the `Dualgate` bullet of [Known gaps](#known-gaps). Passing means 1769/1769 with no missing and no unexpected device (up from 959/959 pre-#221; resistors are audited by `klt lvs` against `lvs/make_reference.py` instead of by this check — see that script's own module docstring). |
 | `mim_stack` | The same extraction, read for the four `XCCOMP*` MiM capacitors (#166). Asserts the count, each device's *extracted* `c_width`/`c_length` against the schematic's, that walking from the schematic chain's first node traverses every capacitor exactly once and lands on its last node (a *parallel* stack has the identical device count and plate geometry — only the walk tells them apart), and that every interior node touches exactly two capacitor terminals, no transistor terminal and no top-level pin. That last ruling is the mechanical form of "`nccomp1`..`3` are floating" — see [below](#why-mim_stack-exists-166). |
 | `dnwell_partition` | `klt components` with `DNWELL` declared *both* as a conductor and as the via joining it to `Comp`, so every active region a DNWELL polygon overlaps lands in the DNWELL's own component. It counts **gate-bearing** active (`Comp AND Poly`, one shape per finger, #362) so the verdict does not depend on how many body taps the generator and `klt gen mos_array` draw: asserts exactly 1765 gate regions inside (the fingers of the 31 5 V/6 V devices) and 4 outside (the 3.3 V devices'). |
 | `ground_rail_isolation` | `klt components` over the **routed metal only** — Metal1 (34/0) and Metal2 (36/0) as conductors, Via1 (35/0) as the sole bridge, net names from the Metal2 text layer (36/10). No deck, no device recognition, no substrate global. Asserts no component carries two distinct net names, every routed net resolves to exactly one component, and `GND_LOGIC`/`GND_DRV` land in different components — 25 nets, 25 components (up from 18/18 pre-#221's uvlo/resistor addition). See [why this check exists](#why-ground_rail_isolation-exists-132). |
-| `voltage_domain` | `klt layers --flattened` for the marker layers, plus the `voltage_domain_warnings` block `klt extract` returns — see the deck caveat below. |
+| `voltage_domain` | `klt layers --flattened` for the marker layers: `DNWELL`, `LVPWELL` and `Dualgate` must each carry geometry. It counts shapes only. Which transistors `Dualgate` covers is the `devices` check's ruling, through the extracted model name. |
 
 #### Why `ground_rail_isolation` exists (#132)
 
@@ -1562,27 +1562,60 @@ python3 layout/common/test_power_array_folded.py     # PDK-free unit tests
   same two failing corners, both on `ipeak_sink_a`'s stretch target. The
   deepest undershoot anywhere on the grid is `n5_min_v` at −0.0205 V against
   the −0.05 V limit (2.4x margin, was −0.0204 V).
-- **klt's gf180mcu deck does not model `Dualgate` scoping.** Every thick-oxide
-  device in this layout extracts against the **3.3 V** model
-  (`nfet_03v3`/`pfet_03v3`) and is DRC-checked against 3.3 V thresholds, even
-  though it is drawn entirely inside `Dualgate` — klt reports this itself in
-  `voltage_domain_warnings`, and its gf180mcu deck documents it as a known
-  gap. The checker therefore compares device *flavor* (n/p) and W/L, never the
-  extracted model name, and records klt's warning in the report so the gap is
-  visible rather than silently absorbed. This is the canary's medium-voltage
-  friction showing up exactly where CLAUDE.md predicts it would; filed
-  upstream per the friction protocol and still open as klayout-tools
-  [#1089](https://github.com/2AMLogic/klayout-tools/issues/1089).
+- **klt's curated DRC deck reads `Dualgate` for a few rules only.** It scopes
+  some rules to the marker (`DF.1a`/`DF.3a` COMP width and space were the
+  first, klayout-tools
+  [#1115](https://github.com/2AMLogic/klayout-tools/pull/1115)) and checks
+  every other rule against the 3.3 V thresholds, whatever `Dualgate` covers.
+  `klt drc` reports this itself in `coverage.voltage_domain_warnings`
+  ([What the DRC verdict covers](#what-the-drc-verdict-covers)). This is the
+  canary's medium-voltage friction showing up exactly where CLAUDE.md
+  predicts it would. klayout-tools
+  [#1089](https://github.com/2AMLogic/klayout-tools/issues/1089) tracked it
+  and closed on 2026-08-24, once those two rule pairs and the model binding
+  below had merged. The `_MV` columns the deck still lacks are the
+  `unmodeled_rules` of each DRC report.
 
-  It has a measured downstream consequence, not just a warning:
-  `klt extract --pdk gf180mcuD` binds **every** device in this layout to
-  `nfet_03v3`/`pfet_03v3` — all 299 NMOS and all 660 PMOS, including the 955
-  thick-oxide fingers drawn inside `Dualgate`. A netlist bound that way would
-  simulate 5 V/6 V devices on 3.3 V model cards, so the post-layout DUT
-  ([`lvs/mk_extracted_dut.py`](lvs/mk_extracted_dut.py), T2) deliberately does
-  **not** use `--pdk`: it re-binds by drawn L, which disjoint-identifies
-  flavor in this netlist (0.28 µm thin-oxide, 0.70 µm 6 V nfet, 0.55 µm 6 V
-  pfet). The body-terminal handling behind BA1/BA2 and behind
+  **Extraction no longer has this gap, and the checker compares model names
+  (#2469).** Before klt 0.3.0 every transistor in this layout extracted as a
+  3.3 V model, so the `devices` check compared n/p type and W/L and never
+  the model name. klt now binds a transistor drawn inside `Dualgate` to
+  `nfet_06v0`/`pfet_06v0` under `klt extract --pdk` (klayout-tools
+  [#1119](https://github.com/2AMLogic/klayout-tools/pull/1119)), and the
+  `devices` check compares the full model name. A 5 V/6 V device drawn
+  without its thick-oxide marker therefore fails it. LVS does not see that
+  fault: `klt lvs` compares every MOS as the base `nfet`/`pfet` class unless
+  the request sets `options.compare_mos_flavour`, which `run_lvs.py` does
+  not set and which needs a reference in another form (#2483).
+
+  Measured with klt `0.10.19.dev244` on the committed GDS and on a copy with
+  `Dualgate` cut away over `x2_XMN3`, the 33 µm 6 V NMOS:
+
+  | | Committed GDS | Copy without `Dualgate` over `x2_XMN3` |
+  |---|---|---|
+  | `nfet_06v0` / `nfet_03v3` extracted | 1102 / 3 | 1101 / 4 |
+  | `pfet_06v0` / `pfet_03v3` extracted | 663 / 1 | 663 / 1 |
+  | `devices` check before #2469 | pass | **pass** |
+  | `devices` check since #2469 | pass | fail: one `nfet_06v0 W=33.0u L=0.7u` missing, one `nfet_03v3` of the same size and nets unexpected |
+  | `klt lvs` against the committed reference | match, 2315/2315 | **match, 2315/2315** |
+
+  These are scratch comparisons made on 2027-01-02, not committed records.
+  The other four checks pass on both streams.
+
+  The post-layout DUT ([`lvs/mk_extracted_dut.py`](lvs/mk_extracted_dut.py),
+  T2) was written before klt bound the 6 V models and does not use the
+  binding. At that time `klt extract --pdk gf180mcuD` bound every device to
+  `nfet_03v3`/`pfet_03v3`, and a netlist bound that way would have simulated
+  5 V/6 V devices on 3.3 V model cards. So the DUT deliberately does **not**
+  use `--pdk`: it re-binds by drawn L, which disjoint-identifies flavor in
+  this netlist (0.28 µm thin-oxide, 0.70 µm 6 V nfet, 0.55 µm 6 V pfet). A
+  netlist bound by L names the 6 V model whether or not `Dualgate` is drawn
+  over the device, so post-layout simulation does not see a missing marker
+  either. The script's own T2 text still gives the old reason and cites the
+  `voltage_domain_warnings` field that #2469 removed from the check report.
+  That text is copied into the post-layout netlists, which committed
+  evidence cites by hash, so it stays until they are next regenerated. The
+  body-terminal handling behind BA1/BA2 and behind
   `make_reference.py`'s transforms 3/4/5 traces back to the same family of
   upstream deck gaps ([#281](https://github.com/2AMLogic/klayout-tools/issues/281),
   [#555](https://github.com/2AMLogic/klayout-tools/issues/555),

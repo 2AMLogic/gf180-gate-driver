@@ -24,17 +24,24 @@ and does not cover" for the full rationale):
    ``klt extract`` reads each drawn finger back as its own separate
    transistor, so the reference must too.
 2. **Device class: generic ``nfet``/``pfet``, not the schematic's
-   voltage-flavored model name.** `klt`'s gf180mcu extraction deck does not
-   distinguish `nfet_03v3` from `nfet_06v0` at the device-class level (every
-   thick-oxide MOS extracts against the deck's one generic MOS device class
-   regardless of the drawn ``Dualgate`` marker -- see
-   ``gate_driver_core.checks.json``'s ``voltage_domain_warnings`` and
-   ``layout/README.md``'s "klt's gf180mcu deck does not model `Dualgate`
-   scoping" gap, filed upstream). Using the schematic's own flavored model
-   name in the reference (e.g. ``nfet_06v0``) makes `klt lvs` see it as an
+   voltage-flavored model name.** `klt lvs` pairs every MOS on the deck's
+   base ``nfet``/``pfet`` device class, whatever ``Dualgate`` covers. The
+   voltage flavor is only in the model name `klt extract --pdk` writes
+   (``nfet_06v0`` inside the marker, ``nfet_03v3`` outside it, klayout-tools
+   #1119), not in the class. Using the schematic's own flavored model name
+   in the reference (e.g. ``nfet_06v0``) makes `klt lvs` see it as an
    unrelated device class from the layout's plain ``nfet``, and the whole
    compare fails to find a single correspondence -- confirmed against a real
-   `klt lvs` run of the committed GDS.
+   `klt lvs` run of the committed GDS (0 of 2315 devices matched, again on
+   `klt` 0.10.19).
+
+   **So this LVS does not compare voltage class.** A 5 V/6 V device drawn
+   without ``Dualgate`` over it still matches (measured:
+   ``layout/README.md``, "Known gaps"). The check that fails on it is
+   ``check_gate_driver_core.py``'s ``devices``, which compares the extracted
+   model name (issue #2469). `klt lvs` can compare flavors when the request
+   sets ``options.compare_mos_flavour``, but that needs a reference in the
+   ``subckt-call`` form, which this script does not write (#2483).
 3. **NMOS body terminal -> the schematic's own GND_LOGIC/GND_DRV assignment
    (issue #2446).** ``device.b`` directly, as transform 4 does for PMOS.
    `klt` 0.10.0 and later give every NMOS inside one connected DNWELL a

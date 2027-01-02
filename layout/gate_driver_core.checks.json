@@ -7,9 +7,9 @@
     "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
   },
   "provenance": {
-    "klt_version": "0.10.11.dev116+g72919b52fe22",
-    "klt_git_commit": "72919b52fe224268ca88fc8307cce7d5667628fd",
-    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@72919b52fe224268ca88fc8307cce7d5667628fd",
+    "klt_version": "0.10.19.dev244+g557ca43addf5",
+    "klt_git_commit": "557ca43addf55c15eb8f47adf80be140e7975fd9",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@557ca43addf55c15eb8f47adf80be140e7975fd9",
     "klayout_version": "0.30.14",
     "pdk": {
       "name": "gf180mcuD",
@@ -21,13 +21,13 @@
         "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
         "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
         "via": "artifact-broker",
-        "synced": "2026-11-23T06:49:35Z"
+        "synced": "2026-11-23T06:50:25Z"
       },
       "store_layout": "manager_family"
     },
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:51626a28a93bbd1af90cb9d1192bbff85cb3d090e713038301eed79ed408b334",
+      "content_hash": "sha256:01aea04ae9e055addf96fdc0a5f8caa67120381c9cb60773048829b1a4ebded2",
       "released": false,
       "options": {
         "metal_top": "9K",
@@ -6207,7 +6207,6 @@
         "LVPWELL": 17,
         "Dualgate": 1
       },
-      "klt_voltage_domain_warnings": [],
       "failures": []
     }
   ]
