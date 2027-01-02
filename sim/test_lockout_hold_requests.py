@@ -30,10 +30,17 @@ HOLD_US = re.compile(
     r"^\* (?:below\. Its IN pulse is replaced by a|IN held high for) (\S+) us\b",
     re.MULTILINE,
 )
+# The files the documented replay submits, each with the points it carries:
+# process, temperature in C, logic rail in V, drive rails in V.
+REPLAY = {
+    "request-ss-cold-low.json": ("ss", -40.0, 2.97, (4.5,)),
+    "request-tt-room.json": ("tt", 27.0, 3.3, (2.0, 5.0)),
+}
 
 sys.path.insert(0, str(SIM))
 from gen_requests_testlib import _load_by_path, run_output_generator  # noqa: E402
 from harness import klt_lockout_hold as bench  # noqa: E402
+from harness.corners import CORNERS  # noqa: E402
 from harness.schematic_deck import (  # noqa: E402
     DUT_INCLUDE,
     SWITCH_INCLUDE,
@@ -99,23 +106,23 @@ class LockoutHoldRequests(unittest.TestCase):
         )
 
     def test_requests_are_the_two_locked_cases_and_the_released_control(self) -> None:
-        corners = set()
-        for request in self.requests.values():
-            self.assertEqual(request["netlist"], BODY)
-            axes = request["corners"]
-            supply = axes["supply_v"]
-            for process in axes["process"]:
-                for temperature in axes["temperature_c"]:
-                    for rails in zip(supply["vsup_logic"], supply["vsup_drv"]):
-                        corners.add((process["name"], temperature, *rails))
-        self.assertEqual(
-            corners,
-            {
-                ("ss", -40.0, 2.97, 4.5),
-                ("tt", 27.0, 3.3, 2.0),
-                ("tt", 27.0, 3.3, 5.0),
-            },
-        )
+        self.assertEqual(set(self.requests), set(REPLAY))
+        for name, (process, temperature, logic, drives) in REPLAY.items():
+            with self.subTest(request=name):
+                request = self.requests[name]
+                self.assertEqual(request["netlist"], BODY)
+                axes = request["corners"]
+                self.assertEqual(set(axes), {"process", "temperature_c", "supply_v"})
+                self.assertEqual(
+                    axes["process"],
+                    [{"name": process, "sections": list(CORNERS[process].sections)}],
+                )
+                self.assertEqual(axes["temperature_c"], [temperature])
+                supply = axes["supply_v"]
+                self.assertEqual(set(supply), {"vsup_logic", "vsup_drv"})
+                # One logic voltage per file, so only the drive rails may reorder.
+                self.assertEqual(supply["vsup_logic"], [logic] * len(drives))
+                self.assertCountEqual(supply["vsup_drv"], drives)
 
     def test_windows_are_adjacent_within_each_input_state(self) -> None:
         self.assert_windows(self.out, bench.HOLD_HIGH_NS)
