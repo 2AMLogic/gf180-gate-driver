@@ -13,7 +13,11 @@ hashes the GDS alone. This script anchors the chain to the live tree instead:
    (``layout``, ``source_netlist``, ``generator``) and compare it with the
    recorded value. Any mismatch fails, naming the artifact that moved and
    the direction to repair it: either the tree changed without a provenance
-   refresh, or the tree is not the one attested. Since #528 a fourth arm
+   refresh, or the tree is not the one attested. Each block must also name
+   the one file it exists to pin (``PINNED_INPUTS``): the recorded path is
+   compared as text, so a record that points at another file -- or at the
+   right one through an absolute path or a ``../`` detour -- fails before
+   any hash is read (#2451). Since #528 a fourth arm
    pins the generator's ``layout/common/`` import closure
    (``generator_deps``): after PR #517 the generator's klt argv assembly
    (``common/klt_report.py``) and binary resolution (``common/klt_env.py``)
@@ -66,13 +70,14 @@ from harness import netlist_closure  # noqa: E402  (path set above)
 
 PROVENANCE = REPO_ROOT / "layout" / "gate_driver_core.provenance.json"
 
-# Which provenance blocks pin a live-tree input, and the human label for
-# each. Keys double as the failure prefix so a failing block names itself.
-PINNED_INPUTS = (
-    ("layout", "committed GDS"),
-    ("source_netlist", "source netlist"),
-    ("generator", "generator"),
-)
+# The three files this checker exists to check: provenance block -> the one
+# repo-relative path it may name. Keys double as the failure prefix so a
+# failing block names itself.
+PINNED_INPUTS = {
+    "layout": "layout/gate_driver_core.gds",
+    "source_netlist": "design/netlist/gate_driver_core.spice",
+    "generator": "layout/gen_gate_driver_core.py",
+}
 
 
 class KltVersionError(RuntimeError):
@@ -101,54 +106,46 @@ def klt_version(binary: str = "klt") -> str | None:
     return version or None
 
 
-def check_pinned_inputs(provenance: dict, repo_root: Path = REPO_ROOT) -> list[str]:
-    """Every pinned input hash matches the live tree.
+def pin_failures(key: str, entry: object, rel: str, repo_root: Path) -> list[str]:
+    """One recorded pin (``key``) checked against the live file ``rel``.
 
-    Returns human-readable failure messages (empty = pass). Paths are
-    repo-relative, exactly as the generator records them; an absolute or
-    escaping path is a failure, not something to resolve against the host.
+    ``key`` is a ``PINNED_INPUTS`` block or ``generator_deps[<module>]`` and
+    prefixes every failure. Checked in order: the entry exists, its ``path``
+    is exactly ``rel``, it records a sha256, the file exists, and the hash
+    matches. The path is compared as recorded text -- never resolved -- so
+    an absolute path, one outside the repo or one with a redundant ``./``
+    step fails the equality check and needs no guard of its own.
+
+    Returns human-readable failure messages (empty = pass).
     """
-    failures: list[str] = []
-    for block, label in PINNED_INPUTS:
-        entry = provenance.get(block)
-        if not isinstance(entry, dict):
-            failures.append(
-                f"{block}: provenance records no '{block}' object -- the {label} pin is missing"
-            )
-            continue
-        rel, recorded = entry.get("path"), entry.get("sha256")
-        if not isinstance(rel, str) or not rel:
-            failures.append(f"{block}: provenance '{block}' block names no path")
-            continue
-        if not isinstance(recorded, str) or not recorded:
-            failures.append(f"{block}: provenance '{block}' block records no sha256")
-            continue
-        if Path(rel).is_absolute():
-            failures.append(
-                f"{block}: pinned path {rel!r} is absolute -- provenance pins live-tree "
-                f"inputs with repo-relative paths"
-            )
-            continue
-        artifact = repo_root / rel
-        try:
-            artifact.resolve().relative_to(repo_root.resolve())
-        except ValueError:
-            failures.append(f"{block}: pinned path {rel!r} escapes the repository")
-            continue
-        if not artifact.is_file():
-            failures.append(
-                f"{block}: pinned {label} does not exist: {rel} -- the tree is not the "
-                f"one the provenance describes"
-            )
-            continue
-        actual = netlist_closure.sha256_file(artifact)
-        if actual != recorded.removeprefix("sha256:"):
-            failures.append(
-                f"{block}: stale pin -- provenance records sha256:{recorded.removeprefix('sha256:')} "
-                f"for {rel} but the live file is sha256:{actual}; either the {label} changed "
-                f"without a provenance refresh (re-derive it, #463) or restore the attested file"
-            )
-    return failures
+    if not isinstance(entry, dict):
+        return [
+            f"{key}: provenance records no pin for {rel} -- an unpinned input; "
+            "refresh the record (#463)"
+        ]
+    recorded = entry.get("sha256")
+    if entry.get("path") != rel:
+        return [
+            f"{key}: provenance names {entry.get('path')!r}, not the pinned file "
+            f"{rel!r} -- the record must pin that file by its repo-relative path"
+        ]
+    if not isinstance(recorded, str) or not recorded:
+        return [f"{key}: provenance records no sha256 for {rel}"]
+    artifact = repo_root / rel
+    if not artifact.is_file():
+        return [
+            f"{key}: pinned file does not exist: {rel} -- the tree is not the "
+            "one the provenance describes"
+        ]
+    actual = netlist_closure.sha256_file(artifact)
+    recorded = recorded.removeprefix("sha256:")
+    if actual != recorded:
+        return [
+            f"{key}: stale pin -- provenance records sha256:{recorded} for {rel} "
+            f"but the live file is sha256:{actual}; either {rel} changed without "
+            "a provenance refresh (re-derive it, #463) or restore the attested file"
+        ]
+    return []
 
 
 def check_generator_deps(
@@ -162,39 +159,25 @@ def check_generator_deps(
     change what the generator runs while every recorded hash still matched.
     The pinned set is derived from the live generator's imports and compared
     with the record in both directions, so the gap cannot reopen by a
-    hand-listed record quietly going small.
+    hand-listed record quietly going small. The walk starts from the real
+    generator (``PINNED_INPUTS``), never from the recorded path, so a record
+    that names another file cannot shrink the closure: the wrong path fails
+    the generator pin and every live import is still checked here.
 
     Returns ``(failures, closure_module_names)`` -- the second element feeds
     the anchor line so a pass names what was checked.
     """
-    gen = provenance.get("generator")
-    rel = gen.get("path") if isinstance(gen, dict) else None
-    if not isinstance(rel, str) or not rel or Path(rel).is_absolute():
-        # Malformed/absolute/escaping generator path: the generator pin above
-        # already named it; there is nothing to walk.
-        return [], []
-    generator = repo_root / rel
-    try:
-        generator.resolve().relative_to(repo_root.resolve())
-    except ValueError:
-        return [], []
+    generator = repo_root / PINNED_INPUTS["generator"]
     if not generator.is_file():
+        # The generator pin above already named it; there is nothing to walk.
         return [], []
 
     live = import_closure.common_import_closure(generator)
     failures: list[str] = []
     recorded = provenance.get("generator_deps")
     if recorded is None:
-        if live:
-            failures.append(
-                "generator_deps: provenance records no generator_deps while the live "
-                f"generator imports {', '.join(live)} from layout/common/ -- those "
-                "bytes co-determine the GDS (issue #528); refresh the record (a "
-                "GDS-neutral edit refreshes its pins with a same-klt comparison, "
-                "the PR #478/#517 pattern)"
-            )
-        return failures, list(live)
-    if not isinstance(recorded, list):
+        recorded = []
+    elif not isinstance(recorded, list):
         return ["generator_deps: records a non-list generator_deps block"], list(live)
 
     pinned: dict[str, dict] = {}
@@ -204,33 +187,12 @@ def check_generator_deps(
         else:
             failures.append(f"generator_deps[{i}]: entry names no module")
     for module, path in live.items():
-        rel_live = path.relative_to(repo_root).as_posix()
-        entry = pinned.get(module)
-        if entry is None:
-            failures.append(
-                f"generator_deps: the live generator imports {module} ({rel_live}) but "
-                "the record pins no hash for it -- an unpinned behavioural input, "
-                "the #528 gap"
-            )
-            continue
-        if entry.get("path") != rel_live:
-            failures.append(
-                f"generator_deps[{module}]: recorded path {entry.get('path')!r} is not "
-                f"the live import target {rel_live!r}"
-            )
-            continue
-        recorded_hash = entry.get("sha256")
-        if not isinstance(recorded_hash, str) or not recorded_hash:
-            failures.append(f"generator_deps[{module}]: records no sha256")
-            continue
-        actual = netlist_closure.sha256_file(path)
-        if actual != recorded_hash.removeprefix("sha256:"):
-            failures.append(
-                f"generator_deps[{module}]: stale pin -- provenance records "
-                f"sha256:{recorded_hash.removeprefix('sha256:')} for {rel_live} but the "
-                f"live file is sha256:{actual}; either the module changed without a "
-                "provenance refresh (re-derive it, #463/#528) or restore the attested file"
-            )
+        failures += pin_failures(
+            f"generator_deps[{module}]",
+            pinned.get(module),
+            path.relative_to(repo_root).as_posix(),
+            repo_root,
+        )
     for module in sorted(set(pinned) - set(live)):
         failures.append(
             f"generator_deps[{module}]: stale pin -- records "
@@ -283,7 +245,9 @@ def run_check(
     except (OSError, ValueError) as exc:
         return 1, f"FAIL: cannot read provenance {provenance_path}: {exc}\n"
 
-    failures = check_pinned_inputs(provenance, repo_root=repo_root)
+    failures: list[str] = []
+    for block, rel in PINNED_INPUTS.items():
+        failures += pin_failures(block, provenance.get(block), rel, repo_root)
     dep_failures, dep_names = check_generator_deps(provenance, repo_root=repo_root)
     failures += dep_failures
     dep_note = (
@@ -293,7 +257,7 @@ def run_check(
     )
     lines.append(
         f"pin anchor     : {len(PINNED_INPUTS)} pinned input(s) checked "
-        f"(layout, source_netlist, generator){dep_note}"
+        f"({', '.join(PINNED_INPUTS)}){dep_note}"
     )
 
     try:

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Regression tests for check_layout_provenance.py (issues #463, #528).
+"""Regression tests for check_layout_provenance.py (issues #463, #528, #2451).
 
 Stdlib only; builds throwaway repos under a temp dir, no klt, no PDK, no
 KLayout. Covers each pinned hash (layout / source netlist / generator)
 independently, the all-match pass, a missing artifact, missing and malformed
-provenance, malformed provenance blocks, the klt-version arm's advisory
-behaviour (drift, match, absent binary, failing ``--version``), the
-``generator_deps`` arm pinning the generator's ``layout/common/`` import
-closure (#528), and a smoke check of the committed tree.
+provenance, malformed provenance blocks, a block naming any path but the one
+file it pins (#2451), the klt-version arm's advisory behaviour (drift, match,
+absent binary, failing ``--version``), the ``generator_deps`` arm pinning the
+generator's ``layout/common/`` import closure (#528), and a smoke check of the
+committed tree.
 """
 
 from __future__ import annotations
@@ -164,13 +165,26 @@ class HashFreshness(ScratchRepoTestCase):
         self.assertNotEqual(code, 0)
         self.assertIn("source_netlist", out)
 
-    def test_absolute_pinned_path_is_rejected(self):
-        self.r.provenance(
-            generator={"path": "/etc/passwd", "sha256": sha(GEN_SRC)}
-        )
-        code, out = self.r.check(klt_runner=NO_KLT)
-        self.assertNotEqual(code, 0)
-        self.assertIn("generator", out)
+    def test_pinned_block_naming_any_path_but_its_own_is_rejected(self):
+        # #2451: each block is checked against the one file it exists to pin
+        # (PINNED_INPUTS), compared as recorded text. Every record here
+        # carries the correct hash for the file it names, so only the path
+        # can fail it.
+        for block, rel in c.PINNED_INPUTS.items():
+            self.assertIn(rel, ARTIFACTS)  # the scratch repo lays down every pinned file
+            other = next(p for p in ARTIFACTS if p != rel)
+            wrong_paths = {
+                "another file": (other, sha(ARTIFACTS[other])),
+                "that file, absolute": (str(self.r.root / other), sha(ARTIFACTS[other])),
+                "right file, absolute": (str(self.r.root / rel), sha(ARTIFACTS[rel])),
+                "right file via ../": (f"layout/../{rel}", sha(ARTIFACTS[rel])),
+            }
+            for label, (path, digest) in wrong_paths.items():
+                with self.subTest(block=block, case=label):
+                    self.r.provenance(**{block: {"path": path, "sha256": digest}})
+                    code, out = self.r.check(klt_runner=NO_KLT)
+                    self.assertNotEqual(code, 0, out)
+                    self.assertRegex(out, rf"(?m)^FAIL: {block}: ")
 
 
 class KltVersionArm(ScratchRepoTestCase):
@@ -247,6 +261,12 @@ class GeneratorDepsPin(ScratchRepoTestCase):
         self.assertIn("generator_deps", out)
         self.assertIn("klt_env", out)
         self.assertIn("klt_report", out)
+
+    def test_non_list_generator_deps_is_reported_as_malformed(self):
+        self.r.provenance(generator_deps={})
+        code, out = self.r.check(klt_runner=NO_KLT)
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("FAIL: generator_deps: records a non-list", out)
 
     def test_dep_hash_mismatch_names_the_file(self):
         # The pre-#528 gap: a klt_report edit changed what the generator runs
@@ -345,25 +365,25 @@ class GeneratorDepsPin(ScratchRepoTestCase):
         code, out = self.r.check(klt_runner=NO_KLT)
         self.assertNotEqual(code, 0)
         self.assertIn("generator_deps", out)
+        self.assertIn("klt_env", out)
 
-    def test_dep_recorded_under_the_wrong_path_fails(self):
+    def test_closure_is_walked_from_the_real_generator_not_the_recorded_path(self):
+        # #2451: a generator block naming another file used to make the
+        # checker walk *that* file's imports, so the real generator and its
+        # common/ closure went unchecked. The walk starts from the real
+        # generator, so its live imports are still demanded of the record.
         self.r.provenance(
-            generator_deps=[
-                {
-                    "module": "klt_env",
-                    "path": "layout/common/klt_report.py",
-                    "sha256": sha(KLT_REPORT_SRC),
-                },
-                {
-                    "module": "klt_report",
-                    "path": "layout/common/klt_report.py",
-                    "sha256": sha(KLT_REPORT_SRC),
-                },
-            ]
+            generator={
+                "path": "layout/gate_driver_core.gds",
+                "sha256": sha(ARTIFACTS["layout/gate_driver_core.gds"]),
+            },
+            generator_deps=[],
         )
         code, out = self.r.check(klt_runner=NO_KLT)
-        self.assertNotEqual(code, 0)
-        self.assertIn("klt_env", out)
+        self.assertNotEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^FAIL: generator: ")
+        self.assertRegex(out, r"(?m)^FAIL: generator_deps\[klt_env\]: ")
+        self.assertRegex(out, r"(?m)^FAIL: generator_deps\[klt_report\]: ")
 
 
 class CommittedTree(unittest.TestCase):
