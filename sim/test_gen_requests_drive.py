@@ -304,7 +304,8 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
     committed requests alone: each of its four requests carries the plain
     drive request's rows, for the same tier and DUT variant, then the probes
     in request order, each graded by the with-UVLO manifest and carrying its
-    limits.
+    limits. A probe row is compared whole, its limits aside, so its unit and
+    every field beside its command are held with the command (issue #2478).
     """
 
     def _request(self, facet, tier, suffix=""):
@@ -423,7 +424,14 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
 
         Each probe is the with-UVLO manifest's own 200 ns FIND command,
         graded by that manifest and carrying its limits; the plain drive's
-        manifest carries no probe, so its four requests carry none."""
+        manifest carries no probe, so its four requests carry none.
+
+        The probe rows are compared whole with the three typed out here,
+        their limits aside, so a voltage labelled in amperes or an
+        expression beside a probe's command fails like a moved sample time
+        (issue #2478); a field a probe row gains later has to be added
+        here. The bounds are
+        ``test_check_keys_and_effective_limits_match_tbjson``'s."""
         facet = "gate-driver-core-drive-with-uvlo-postlayout"
         drive = "gate-driver-core-drive-postlayout"
         probes = (
@@ -431,40 +439,23 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
             ("uvlo_vout_at_in_high_v", "OUT"),
             ("uvlo_vdrv_at_in_high_v", "VDD_DRV"),
         )
+        expected = [
+            {
+                "name": name,
+                "unit": "V",
+                "spice": f".meas tran {name} FIND v({node}) AT=200n",
+            }
+            for name, node in probes
+        ]
         checks = json.loads(
             (SIM / facet / "testbench" / "tb.json").read_text()
         )["checks"]
         for tier in ("nominal", "stretch"):
             for suffix in ("", "-rc"):
-                req = self._request(facet, tier, suffix)
+                measurements = self._request(facet, tier, suffix)[
+                    "measurements"
+                ]
                 where = f"{facet} request-{tier}{suffix}"
-                rows = {m["name"]: m for m in req["measurements"]}
-                forms = {
-                    name: m.get("spice", "") + m.get("expr", "")
-                    for name, m in rows.items()
-                }
-                for name, node in probes:
-                    self.assertIn(
-                        f"FIND v({node}) AT=200n",
-                        forms[name],
-                        f"{where}: {name} must stay a 200 ns FIND probe "
-                        "(crossing-free, so it returns a value at a "
-                        "UVLO-locked corner)",
-                    )
-                    self.assertIn(
-                        name,
-                        checks,
-                        f"{where}: {name} must be graded by the "
-                        "with-UVLO manifest",
-                    )
-                    self.assertIn(
-                        "limits",
-                        rows[name],
-                        f"{where}: {name} must carry the manifest's bounds",
-                    )
-                # the flat extracted taper-node names, not the schematic's
-                # dotted hierarchy
-                self.assertIn("v(x2_n1)", forms["n1_max_v"])
                 base = [
                     m["name"]
                     for m in self._request(drive, tier, suffix)["measurements"]
@@ -475,11 +466,48 @@ class PostlayoutDriveRequestsMatchTheirManifests(unittest.TestCase):
                     "manifest carries no uvlo probes",
                 )
                 self.assertEqual(
-                    [m["name"] for m in req["measurements"]],
-                    base + [name for name, _ in probes],
-                    f"{where}: the probes must follow the plain drive's rows "
-                    "in request order (lockout, OUT, VDD_DRV)",
+                    [m["name"] for m in measurements[: len(base)]],
+                    base,
+                    f"{where}: the plain drive's rows must come first, in "
+                    "its order",
                 )
+                # the flat extracted taper-node names, not the schematic's
+                # dotted hierarchy
+                self.assertEqual(
+                    [
+                        m.get("expr")
+                        for m in measurements
+                        if m["name"] == "n1_max_v"
+                    ],
+                    ["vecmax(v(x2_n1))"],
+                    f"{where}: n1_max_v must read the flat extracted node",
+                )
+                added = measurements[len(base) :]
+                self.assertEqual(
+                    [
+                        {k: v for k, v in row.items() if k != "limits"}
+                        for row in added
+                    ],
+                    expected,
+                    f"{where}: the rows after the plain drive's must be the "
+                    "three 200 ns FIND probes in request order (lockout, "
+                    "OUT, VDD_DRV), each a voltage and nothing but its "
+                    "command (crossing-free, so it returns a value at a "
+                    "UVLO-locked corner)",
+                )
+                for row in added:
+                    self.assertIn(
+                        row["name"],
+                        checks,
+                        f"{where}: {row['name']} must be graded by the "
+                        "with-UVLO manifest",
+                    )
+                    self.assertIn(
+                        "limits",
+                        row,
+                        f"{where}: {row['name']} must carry the manifest's "
+                        "bounds",
+                    )
 
 
 class PostlayoutDriveGeneratorsReadTheirManifests(
