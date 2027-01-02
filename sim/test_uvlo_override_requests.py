@@ -27,6 +27,14 @@ SCRIPT = STUDY / "gen_requests.py"
 CORE_KLT = pathlib.Path("gate-driver-core-drive-with-uvlo") / "klt"
 DUT = pathlib.Path("design/netlist/gate_driver_core.spice")
 ARMS = ("committed", "gated")
+# Each hold request's filename stem and the one (logic V, drive V) pair it runs at.
+HOLD_RAILS = {
+    "vdrv1p0": (3.3, 1.0),
+    "vdrv2p0": (3.3, 2.0),
+    "vdrv3p0": (3.3, 3.0),
+    "vdrv4p0": (3.3, 4.0),
+    "lowline": (2.97, 4.5),
+}
 
 sys.path.insert(0, str(SIM))
 from gen_requests_testlib import (  # noqa: E402
@@ -38,6 +46,7 @@ from gen_requests_testlib import (  # noqa: E402
     run_output_generator,
 )
 from harness import klt_lockout_hold as bench  # noqa: E402
+from harness.corners import CORNERS  # noqa: E402
 from harness.schematic_deck import cards, include_target  # noqa: E402
 
 # What the generator reads outside the harness, relative to sim/.
@@ -62,20 +71,6 @@ def mirror(root: pathlib.Path) -> None:
     dest = root / DUT
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(SIM.parent / DUT, dest)
-
-
-def corners(request: dict) -> set[tuple]:
-    axes = request["corners"]
-    supply = axes.get("supply_v", {})
-    found = set()
-    for process in axes["process"]:
-        for temperature in axes["temperature_c"]:
-            if supply:
-                for rails in zip(supply["vsup_logic"], supply["vsup_drv"]):
-                    found.add((process["name"], temperature, *rails))
-            else:
-                found.add((process["name"], temperature))
-    return found
 
 
 def measurements(request: dict) -> dict[str, dict]:
@@ -260,24 +255,33 @@ class OverrideStudyGenerator(unittest.TestCase):
         self.assertEqual((out / bleed).read_bytes(), (self.out / bleed).read_bytes())
 
     def test_the_hold_bench_runs_on_both_arms_over_the_fifteen_corners(self) -> None:
-        grid = {(process, temperature) for process in ("tt", "ff", "ss", "fs", "sf") for temperature in (-40.0, 27.0, 125.0)}
-        for arm in ARMS:
-            found = set()
-            for name, request in self.requests.items():
-                if name.startswith(f"request-hold-{arm}-"):
-                    self.assertEqual([step["name"] for step in request["analysis_steps"]], ["op_low", "op_high", "hold"])
-                    self.assertEqual(request["netlist"], f"body-hold-{arm}.spice")
-                    found |= corners(request)
-            self.assertEqual({(p, t) for p, t, *_ in found}, grid)
-            self.assertEqual(
-                sorted({tuple(rails) for _, _, *rails in found}),
-                [(2.97, 4.5), (3.3, 1.0), (3.3, 2.0), (3.3, 3.0), (3.3, 4.0)],
-            )
-        for stem in ("lowline", "vdrv1p0", "vdrv2p0", "vdrv3p0", "vdrv4p0"):
+        self.assertCountEqual(
+            [name for name in self.requests if name.startswith("request-hold-")],
+            [f"request-hold-{arm}-{stem}.json" for arm in ARMS for stem in HOLD_RAILS],
+        )
+        processes = [
+            {"name": name, "sections": list(CORNERS[name].sections)}
+            for name in ("tt", "ff", "ss", "fs", "sf")
+        ]
+        for stem, (logic, drive) in HOLD_RAILS.items():
             with self.subTest(rails=stem):
+                # Each rail's request carries the whole grid itself, so no other
+                # rail's request can supply a corner this one leaves out. Order
+                # within an axis is left to the generator.
+                committed = self.requests[f"request-hold-committed-{stem}.json"]
+                self.assertEqual(committed["netlist"], "body-hold-committed.spice")
+                self.assertEqual(
+                    [step["name"] for step in committed["analysis_steps"]],
+                    ["op_low", "op_high", "hold"],
+                )
+                axes = committed["corners"]
+                self.assertEqual(set(axes), {"process", "temperature_c", "supply_v"})
+                self.assertCountEqual(axes["process"], processes)
+                self.assertCountEqual(axes["temperature_c"], [-40.0, 27.0, 125.0])
+                self.assertEqual(axes["supply_v"], {"vsup_logic": [logic], "vsup_drv": [drive]})
                 # The gated request is the committed one on the gated body, reading
                 # uvlo_ok as the variant's top-level net, not as x3's internal node.
-                expected = deepcopy(self.requests[f"request-hold-committed-{stem}.json"])
+                expected = deepcopy(committed)
                 expected["netlist"] = "body-hold-gated.spice"
                 for step in expected["analysis_steps"]:
                     if step["name"] in ("op_low", "op_high"):
@@ -438,7 +442,7 @@ class OverrideStudyGenerator(unittest.TestCase):
                 with self.subTest(arm=arm, shard=stem):
                     study = self.requests[name]
                     item5 = json.loads(shard.read_text())
-                    self.assertEqual(corners(study), corners(item5))
+                    self.assertEqual(study["corners"], item5["corners"])
                     self.assertEqual(study["analysis"], item5["analysis"])
                     study_rows = measurements(study)
                     item5_rows = measurements(item5)
