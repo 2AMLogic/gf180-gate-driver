@@ -2735,16 +2735,12 @@ class CliDisclosureTests(_PatchedEnvCase):
             "abc1234 alone\n",
             out,
         )
+        self.assertEqual(out.count("is dirty"), 1)
         self.assertEqual(self.preflighted, [])
 
     def test_a_clean_input_tree_prints_no_warning(self):
         _, out = self._run("--no-write")
         self.assertNotIn("dirty", out)
-
-    def test_no_write_still_discloses(self):
-        self.dirty = True
-        _, out = self._run("--no-write")
-        self.assertIn("is dirty", out)
 
     def test_a_recording_run_discloses_too(self):
         self.dirty = True
@@ -2752,11 +2748,6 @@ class CliDisclosureTests(_PatchedEnvCase):
                               "--subset-reason", "test", "-j", "2")
         self.assertIn("is dirty", out)
         self.assertEqual(self.preflighted, [harness_cli.REPO_ROOT])
-
-    def test_the_warning_prints_once(self):
-        self.dirty = True
-        _, out = self._run("--no-write")
-        self.assertEqual(out.count("is dirty"), 1)
 
 
 if __name__ == "__main__":
