@@ -45,6 +45,18 @@ a corner it was asked for, whether a second row in the block or a second
 block. The checks write the edited summaries to a scratch report and hand it
 to both readers: the comparison by path, the tabulator through the same
 sandbox the compressed campaign is read in.
+
+One lookup selects a measurement by name (issue #2436)
+------------------------------------------------------
+
+The repeated-block half of that refusal is not particular to a campaign. A
+report states its measurements in lists, its own and each corner's, and the
+tabulator keyed two more of them by name in dictionaries that kept the last
+of two entries: the trips read at each corner, and the window recorded for
+each trip. ``measurements_by_name`` is that selection and its repeat check
+on their own, and ``monte_carlo_summaries`` takes its blocks through it with
+the refusal it always gave. The last class reads the lookup directly; what
+it stops in the tabulator is checked in ``test_trip_budget.py``.
 """
 
 from __future__ import annotations
@@ -62,7 +74,7 @@ from unittest import mock
 from test_mirror_budget import _load as _load_comparison
 from test_trip_budget import ENVELOPES, PROBE, _load_tabulator
 
-from harness.klt_report import monte_carlo_summaries
+from harness.klt_report import measurements_by_name, monte_carlo_summaries
 
 #: The #555 reference campaign: the one sample set ``trip_budget.py`` pins by
 #: name, and a campaign envelope like any other to ``mirror_budget.py``.
@@ -392,6 +404,88 @@ class TheLookupReturnsSelectedRowsByCornerAndName(unittest.TestCase):
         self.assertEqual(
             monte_carlo_summaries(self.report, ["rise"], [self.POINT]),
             {self.POINT: {"rise": self.rise[0]}},
+        )
+
+    def test_a_repeated_block_is_refused_before_any_row_is_read(self) -> None:
+        """A report with both faults is refused for the repeated block.
+
+        The blocks are selected by name first, so the second row in the
+        leading block is not reached. Either fault alone keeps its error.
+        """
+        self.fall.append(dict(self.fall[0]))
+        with self.assertRaisesRegex(
+            ValueError, f"^fall: duplicate Monte Carlo summary at {self.POINT}$"
+        ):
+            monte_carlo_summaries(self.report, self.NAMES, [self.POINT])
+        self.report["measurements"].append({"name": "fall"})
+        with self.assertRaisesRegex(
+            ValueError, "^fall: repeated Monte Carlo measurement$"
+        ):
+            monte_carlo_summaries(self.report, self.NAMES, [self.POINT])
+
+
+class TheLookupReturnsSelectedMeasurementsByName(unittest.TestCase):
+    """``measurements_by_name`` itself, over a list short enough to read."""
+
+    NAMES = ("fall", "rise")
+    REPEAT = "stated twice at the test corner"
+
+    def setUp(self) -> None:
+        """Two measurements to select, and one between them that is not."""
+        self.fall = {"name": "fall", "value": 3.5}
+        self.rise = {"name": "rise", "value": 4.0}
+        self.unread = {"name": "unread", "value": 0.5}
+        self.rows = [self.rise, self.unread, self.fall]
+
+    def test_each_selected_entry_is_returned_as_the_list_holds_it(self) -> None:
+        """By name, in the list's order. What was not asked for is not
+        returned, and what the list lacks is absent, not an error."""
+        selected = measurements_by_name(
+            self.rows, (*self.NAMES, "absent"), self.REPEAT
+        )
+        self.assertEqual(list(selected), ["rise", "fall"])
+        self.assertIs(selected["fall"], self.fall)
+        self.assertIs(selected["rise"], self.rise)
+
+    def test_names_and_measurements_may_be_any_iterable(self) -> None:
+        """A generator and a mapping's keys select what a tuple does."""
+        wanted = {"fall": "F", "rise": "R"}
+        self.assertEqual(
+            measurements_by_name(
+                (row for row in self.rows), (n for n in self.NAMES), self.REPEAT
+            ),
+            measurements_by_name(self.rows, wanted, self.REPEAT),
+        )
+
+    def test_a_second_entry_is_refused_in_the_callers_words(self) -> None:
+        """The error is the name and the caller's ``repeat``, whether the
+        second entry differs, agrees or is the first one again, and on
+        either side of it. The same list still reads for the other name."""
+        seconds = (
+            ("another value", {"name": "fall", "value": 3.3}),
+            ("an equal copy", dict(self.fall)),
+            ("the same entry", self.fall),
+        )
+        for label, second in seconds:
+            for first in (True, False):
+                with self.subTest(second=label, first=first):
+                    rows = _placed(self.rows, second, first=first)
+                    with self.assertRaisesRegex(
+                        ValueError, "^fall: stated twice at the test corner$"
+                    ):
+                        measurements_by_name(rows, self.NAMES, self.REPEAT)
+                    self.assertEqual(
+                        measurements_by_name(rows, ["rise"], self.REPEAT),
+                        {"rise": self.rise},
+                    )
+
+    def test_a_repeat_under_an_unselected_name_is_not_read(self) -> None:
+        """Only a name that was asked for has to be the only one. The
+        leading repeat has nothing but its name to open."""
+        rows = [{"name": "unread"}, *self.rows, dict(self.unread)]
+        self.assertEqual(
+            measurements_by_name(rows, self.NAMES, self.REPEAT),
+            {"fall": self.fall, "rise": self.rise},
         )
 
 
