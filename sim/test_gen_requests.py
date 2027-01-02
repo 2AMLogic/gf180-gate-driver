@@ -84,6 +84,7 @@ from gen_requests_testlib import (  # noqa: E402
     SCRIPT_INPUTS,
     SCRIPTS,
     SOURCE_DECKS,
+    UNSHARDED_DRIVE_CORNERS,
     EditedManifestSandbox,
     _expect_moved_dut,
     _generated_bodies,
@@ -436,23 +437,15 @@ class GeneratorsReproduceCommittedRequests(unittest.TestCase):
 
     def test_pex_requests_carry_the_unsharded_matrix(self) -> None:
         pex = CORE_KLT / "pex"
-        nominal = json.loads((pex / "request-nominal.json").read_text())
-        stretch = json.loads((pex / "request-stretch.json").read_text())
-
-        self.assertEqual(
-            [p["name"] for p in nominal["corners"]["process"]],
-            ["tt", "ff", "ss", "fs", "sf"],
-        )
-        self.assertEqual(nominal["corners"]["temperature_c"], [-40.0, 27.0, 125.0])
-        self.assertEqual([p["name"] for p in stretch["corners"]["process"]],
-                         ["tt", "ff", "ss", "fs", "sf"])
-        self.assertEqual(stretch["corners"]["temperature_c"], [-40.0, 27.0, 125.0])
-
-        # The hierarchical diagnostic probe has no equivalent in the flat
-        # extracted netlist and must stay dropped from the PEX requests.
-        for req in (nominal, stretch):
-            names = [m["name"] for m in req["measurements"]]
-            self.assertNotIn("uvlo_lockout_at_in_high", names)
+        for tier, corners in UNSHARDED_DRIVE_CORNERS.items():
+            with self.subTest(tier=tier):
+                req = json.loads((pex / f"request-{tier}.json").read_text())
+                self.assertEqual(req["corners"], corners)
+                # The hierarchical diagnostic probe has no equivalent in the
+                # flat extracted netlist and must stay dropped from the PEX
+                # requests.
+                names = [m["name"] for m in req["measurements"]]
+                self.assertNotIn("uvlo_lockout_at_in_high", names)
 
     def test_shard_and_pex_limits_follow_the_schematic_manifest(self) -> None:
         """The nine committed requests carry their manifest's bounds, the
