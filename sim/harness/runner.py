@@ -25,6 +25,27 @@ from .testbench import Testbench
 NGSPICE = "ngspice"
 DEFAULT_TIMEOUT_S = 300
 
+#: The ``.control`` command that pins one ngspice process to one thread
+#: (issue #146; sim/harness/README.md, "Writing a testbench").
+#:
+#: Not a numerical-accuracy knob. A locally built, OpenMP-enabled ngspice
+#: reads its own ``spinit`` (or a ``.spiceinit``) for a default thread count
+#: -- some hosts ship ``set num_threads=8`` -- which is pure oversubscription
+#: underneath a harness already running several PVT points in parallel
+#: (measured at ~2000x slower for byte-identical measurements). The harness
+#: decides the sweep's parallelism, so it also pins each invocation under it,
+#: independent of host ``spinit`` configuration.
+#:
+#: One spelling for every deck the harness emits (issue #2539):
+#: :func:`compose_deck` writes it into each generated ``.control`` block, and
+#: ``script_helpers.control_preamble`` -- the preamble
+#: ``script_helpers.run_corner_deck`` stages into every standalone
+#: ``sim/*/run_*.py`` deck -- reads it from here rather than retyping it. Each
+#: emitter keeps its own placement and neighbouring ``set`` lines; only the
+#: command is shared, so a change to it cannot reach one path and miss the
+#: other.
+NGSPICE_SINGLE_THREAD_CMD = "set num_threads=1"
+
 # The number in an ngspice scalar assignment -- the `<value>` of the
 # `<name> = <value>` line `print` emits for a length-1 vector -- has one home
 # (issue #752), so a correction to the grammar is made once for the harness's
@@ -193,7 +214,7 @@ def compose_deck(
         ".control",
         "set numdgt=10",
         "set noaskquit",
-        "set num_threads=1",
+        NGSPICE_SINGLE_THREAD_CMD,
     ]
     lines += [f"  {analysis}" for analysis in tb.analyses]
     for name, expr in tb.measure.items():

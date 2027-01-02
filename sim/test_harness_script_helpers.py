@@ -45,6 +45,7 @@ import mismatch_body_fixture as fixture  # noqa: E402
 
 from harness import campaign  # noqa: E402
 from harness import corners as harness_corners  # noqa: E402
+from harness import runner as harness_runner  # noqa: E402
 from harness import script_helpers  # noqa: E402
 
 LOG = """\
@@ -436,6 +437,22 @@ class TestRunCornerDeck(_TempDirCase):
             "set num_threads=1\nset width = 512\n"
             "set height = 100000\nset numdgt = 10\n",
         )
+
+    def test_preamble_opens_with_the_shared_runner_command(self):
+        # Issue #2539: control_preamble reads runner.NGSPICE_SINGLE_THREAD_CMD
+        # rather than retyping the pin, so a change to the command reaches
+        # the standalone decks and compose_deck's generated decks alike. A
+        # retyped literal would still compare equal today (the drift being
+        # guarded), so the assertion is live: move the constant and the
+        # preamble must move with it -- first line, newline-terminated, with
+        # the other three lines untouched.
+        sentinel = "set num_threads=<shared>"
+        with mock.patch.object(harness_runner, "NGSPICE_SINGLE_THREAD_CMD", sentinel):
+            self.assertEqual(
+                script_helpers.control_preamble(),
+                sentinel + "\nset width = 512\n"
+                "set height = 100000\nset numdgt = 10\n",
+            )
 
     def test_run_corner_deck_rejects_control_without_control_line(self):
         deck = self.tmp_path / "dut.spice"

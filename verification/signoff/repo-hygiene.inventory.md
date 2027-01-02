@@ -40,7 +40,7 @@ re-audit of the links):
 |---|---|
 | `design/README.md` | `sha256:57077ce9d683d9780c07559db7d28ffcc150d326c338942ad06160ddfc402b54` |
 | `sim/README.md` | `sha256:db6808aa02c5701d4db3237f6ee33e0f6c472d1d0a938d31cb4673412e5040b5` |
-| `sim/harness/README.md` | `sha256:ae1655010d6da675b4d38e123f99124efca6ca722bf3665b7260b4da0dc69ecb` |
+| `sim/harness/README.md` | `sha256:8647ef2b436456522368c18d0e09228317e1690ad94ec0954a90177363264d31` |
 | `layout/README.md` | `sha256:646003501cc039706b8506823b486fc9f556a75ad6925e46951b4628c7f16ee5` |
 | `design/gate-driver-characterization.md` | `sha256:022a884b445645db4790c89861103eeefa778a1e5bcb47bb96eccbfd20a64c4b` |
 
@@ -2863,3 +2863,33 @@ re-attestation itself), `check_tier_report.py` and
 `attest_item10_regressions.py`, under the CI-pinned grader `8dd067e1`. No
 simulation was run, and the GDS and the DRC, LVS and ERC records were not
 regenerated.
+
+## Re-audit for issue #2539 (2027-01-02)
+
+One raw-byte member changed: `sim/harness/README.md`, two paragraphs of the
+`set num_threads=1` note under "Writing a testbench". The note gains a
+paragraph naming `runner.NGSPICE_SINGLE_THREAD_CMD` as the one spelling both
+emitters read. Its paragraph on the standalone runners now says that
+`device-mv-fet`, `low-side-power-switch` and
+`low-side-power-switch-ronw-mismatch` all take the pin through
+`run_corner_deck()` and that none calls `control_preamble()` directly, where
+it had said scripts that stage their own decks call it directly. That matches
+the tree: the pin is one constant in `harness/runner.py`, which
+`compose_deck()` emits into every generated deck and
+`script_helpers.control_preamble()` reads as its first line, and no script
+outside `harness/` references `control_preamble()`. The three `*-mismatch`
+runners reach `compose_deck()` through `run_samples`. No reproduction command
+changed. The findings above still hold. Only that file's row in the tables
+above moved.
+
+What was actually run for this re-audit: `sim/test_harness_runner.py` (54
+tests) and `sim/test_harness_script_helpers.py` (38 tests); a byte comparison
+of the generated deck's control lines (a plain and a mismatch draw), the
+complete standalone preamble and the staged `control.spice` against the same
+artifacts captured at `f61601f9` before the change (identical by `cmp` and
+sha256); three mutation checks (either emitter retyping the literal, and a
+typo in the shared constant), each caught by the new tests;
+`scripts/run_tests.py`; `.github/scripts/lint.sh`; the three declared checks
+(re-run by the re-attestation itself), `check_tier_report.py` and
+`attest_item10_regressions.py`, under the CI-pinned grader `8dd067e1`. No
+simulation, netlisting or layout flow was run.

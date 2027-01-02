@@ -203,16 +203,19 @@ def control_preamble() -> str:
     locally built, OpenMP-enabled ngspice reads its own ``spinit`` for a
     default thread count, which is pure oversubscription underneath any
     parallel sweep -- measured at ~2000x slower for byte-identical results.
-    The ``width``/``height``/``numdgt`` trio sizes the batch-mode ASCII
-    tables the run scripts parse (one header, wide rows, 10 digits).
+    The command itself is ``runner.NGSPICE_SINGLE_THREAD_CMD``, the one
+    spelling ``runner.compose_deck`` also emits on every generated deck
+    (issue #2539); this preamble adds only the newline that makes it the
+    first line here. The ``width``/``height``/``numdgt`` trio sizes the
+    batch-mode ASCII tables the run scripts parse (one header, wide rows,
+    10 digits).
 
-    ``runner.compose_deck`` emits the pin on every generated deck, and
     ``run_corner_deck`` inserts this preamble into every staged
     ``control.spice`` -- the convention has one home, so a script cannot
     forget it (issue #515: device-mv-fet's hand-typed copy had already
     drifted into omitting the pin)."""
     return (
-        "set num_threads=1\n"
+        f"{harness_runner.NGSPICE_SINGLE_THREAD_CMD}\n"
         "set width = 512\n"
         "set height = 100000\n"
         "set numdgt = 10\n"

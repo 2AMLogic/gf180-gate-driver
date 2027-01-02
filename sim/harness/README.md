@@ -258,13 +258,24 @@ hours, for byte-identical measurements. The harness is what decides the
 sweep's parallelism, so it is also what pins each ngspice invocation to a
 single thread underneath it, independent of host `spinit` configuration.
 
+The pin has one spelling, `runner.NGSPICE_SINGLE_THREAD_CMD`, and every
+emitter reads it rather than retyping the command (issue #2539):
+`compose_deck()` writes it into each generated deck's `.control` block, and
+`harness/script_helpers.control_preamble()` — the four `set` lines that also
+carry the `width`/`height`/`numdgt` batch-table sizing the run scripts parse
+— puts that same command first, newline-terminated. A change to the command
+reaches both paths; each keeps its own placement and neighbouring lines.
+
 The standalone `sim/*/run_*.py` experiments that bypass `compose_deck()`
-inherit the same pin rather than carrying their own copies:
-`harness/script_helpers.control_preamble()` is the one home for it (plus the
-`width`/`height`/`numdgt` batch-table sizing), `run_corner_deck()` inserts it
-into every staged `control.spice`, and the scripts that stage their own decks
-call it directly — a hand-typed per-script copy had already drifted into
-omitting the pin once (issue #515), which is why it lives in the harness.
+inherit the pin through that preamble rather than carrying their own copies:
+`device-mv-fet`, `low-side-power-switch` and
+`low-side-power-switch-ronw-mismatch` all hand their `.control` block to
+`run_corner_deck()`, which stages it as `control.spice` with
+`control_preamble()` inserted right after the `.control` line — none calls
+`control_preamble()` directly. A hand-typed per-script copy had already
+drifted into omitting the pin once (issue #515), which is why it lives in
+the harness. (The `*-mismatch` runners go through `compose_deck()` and get
+the pin from the generated deck.)
 
 | Parameter | Value |
 |---|---|
