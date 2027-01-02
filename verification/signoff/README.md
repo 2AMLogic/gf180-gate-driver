@@ -954,15 +954,23 @@ responsibility for the two layout legs:
     id. The manifest's item 3 citation and its grade are unchanged, and the
     remaining fix is tracked in #1206. Read a `met` on item 3 as
     "clean under the curated deck" and nothing more.
-- **Item 4 (LVS, `20261222-030221-814ebc0.lvs.json`, klt
-  `0.9.2.dev1029+g76f47afa48f1`, deck `c3f2cce4…`, klayout module 0.30.14)** —
+- **Item 4 (LVS, `20270102-014701-e9d943f.lvs.json`, klt
+  `0.10.11.dev116+g72919b52fe22`, unreleased deck `51626a28…`, klayout module
+  0.30.14)** —
   `status: match`, 2315/2315 devices, 566/566 nets, 25/25 pins, and:
   - three **warning-only** findings (two `device.geometry_not_compared`
     notes for the capacitor and resistor classes, whose geometry parameters
     KLayout compares as secondary, and one topology note: "device class has no
     counterpart on the other side, but no devices of this class were extracted
-    either — not a real topology mismatch") — the same three as the #362 run
-    `20261024-090826-de97a29` and the pre-#362 run `20261024-075048-f4914d9`;
+    either — not a real topology mismatch") — the same three as the run it
+    supersedes, `20261222-030221-814ebc0` (klt `0.9.2.dev1029+g76f47afa48f1`);
+  - the reference it is compared against (`sha256:78de3bbc…`, issue #2446)
+    carries the schematic's own NMOS body nets: 1,102 on `GND_DRV` and 3 on
+    `GND_LOGIC`. The superseded report's reference (`88adadef…`) had
+    `GND_LOGIC` on all 1,105. That one matches only under klt builds older
+    than 0.10.0, and it still matches with every `GND_DRV` body moved to
+    `GND_LOGIC`, so a `match` against it said nothing about which ground a
+    body is wired to (`layout/README.md`, "LVS", has the comparisons);
   - `body_verification.status: "verified"` — body ties were part of the
     compare, not assumed;
   - `power_connectivity.status: "unchecked"`, reason: the reference is
@@ -976,10 +984,11 @@ responsibility for the two layout legs:
   klt `0.10.11.dev116+g72919b52fe22` for the resistor fix; against the #1204
   stream the device cells are geometrically identical and the interconnect
   differs only in the resistor column and its escape lanes -- see
-  `layout/README.md`, "Regenerating"). The item-4 report is made under the
-  same 0.9.2 build as the #1204 extraction record, because `klt lvs` under
-  the GDS's own 0.10.11 build pairs device classes case-sensitively and
-  cannot reach `match` on any layout (`layout/README.md`, "Regenerating").
+  `layout/README.md`, "Regenerating"). Since issue #2446 the item-4 report
+  is made under the GDS's own 0.10.11 build. An earlier version of this
+  paragraph said `klt lvs` could not reach `match` under that build on any
+  layout because it pairs device classes case-sensitively; the cause was the
+  reference's NMOS body nets (`layout/README.md`, "Regenerating").
 - **Item 11 (power delivery, structural, `20261222-030538-814ebc0.erc.json`,
   klt 0.9.2.dev1029+g76f47afa48f1)** — the one **compound** citation in the
   manifest (a list, because no single artifact proves this item): the `erc`
