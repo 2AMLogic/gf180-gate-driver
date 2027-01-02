@@ -781,7 +781,7 @@ def write_corner_log(
     return path
 
 
-def write_device_netlist_snapshot(snapshot_dir: Path, record: str, deck: Path) -> Path:
+def write_device_netlist_snapshot(snapshot_dir: Path, record: str, deck: Path) -> None:
     """Freeze ``deck`` as ``netlist-snapshots/<record-id>.spice``.
 
     A device testbench is a single self-contained file with no separate DUT to
@@ -789,4 +789,3 @@ def write_device_netlist_snapshot(snapshot_dir: Path, record: str, deck: Path) -
     """
     path = _snapshot_path(snapshot_dir, record)
     shutil.copyfile(deck, path)
-    return path
