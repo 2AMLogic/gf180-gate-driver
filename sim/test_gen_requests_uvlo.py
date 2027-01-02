@@ -29,7 +29,6 @@ comparison; the sandbox, loader and regression helpers are
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import pathlib
 import re
