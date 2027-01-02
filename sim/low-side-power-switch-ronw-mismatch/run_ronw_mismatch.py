@@ -408,11 +408,10 @@ def build_record_body(
     lines.extend(rows)
     if not control_ok:
         anomalies.append("negative control did not agree bit-for-bit at every PVT point")
-    # A `--smoke` run legitimately visits a corner the reference never did; a
-    # full run that cannot compare every point has skipped the cross-check it
-    # advertises, and must not report PASS on it (#442).
-    ref_note, ref_anomaly = campaign.reference_coverage(REFERENCE_RECORD, ref_compared, len(outcomes))
-    if ref_anomaly is not None and not args.smoke:
+    ref_note, ref_anomaly = campaign.reference_coverage(
+        REFERENCE_RECORD, ref_compared, len(outcomes), smoke=args.smoke
+    )
+    if ref_anomaly is not None:
         anomalies.append(ref_anomaly)
     add("")
 

@@ -1949,21 +1949,37 @@ class RecordSectionHelperTests(unittest.TestCase):
         self.assertIn("distribution_table_rows", campaign.__all__)
 
     def test_reference_coverage_is_silent_only_when_complete(self):
-        self.assertEqual(campaign.reference_coverage("rec", 3, 3), ("", None))
-        self.assertEqual(campaign.reference_coverage("rec", 0, 0), ("", None))
+        for smoke in (False, True):
+            with self.subTest(smoke=smoke):
+                self.assertEqual(
+                    campaign.reference_coverage("rec", 3, 3, smoke=smoke), ("", None)
+                )
+                self.assertEqual(
+                    campaign.reference_coverage("rec", 0, 0, smoke=smoke), ("", None)
+                )
 
     def test_reference_coverage_discloses_a_wholly_skipped_cross_check(self):
-        note, anomaly = campaign.reference_coverage("rec", 0, 3)
+        note, anomaly = campaign.reference_coverage("rec", 0, 3, smoke=False)
         self.assertIn("was **not performed**", note)
         self.assertIn("any of the 3 PVT points", note)
         self.assertIn("not zero residuals", note)
         self.assertIn("did not run at 3 of 3 PVT points", anomaly)
 
     def test_reference_coverage_discloses_a_partial_cross_check(self):
-        note, anomaly = campaign.reference_coverage("rec", 2, 3)
+        note, anomaly = campaign.reference_coverage("rec", 2, 3, smoke=False)
         self.assertIn("covers 2 of 3 PVT points only", note)
         self.assertIn("1 point had no reference log in `rec`", note)
         self.assertIn("did not run at 1 of 3 PVT point", anomaly)
+
+    def test_reference_coverage_on_a_smoke_run_keeps_the_note_without_an_anomaly(self):
+        for compared in (0, 1, 2):
+            with self.subTest(compared=compared):
+                note, _ = campaign.reference_coverage("rec", compared, 3, smoke=False)
+                self.assertNotEqual(note, "")
+                self.assertEqual(
+                    campaign.reference_coverage("rec", compared, 3, smoke=True),
+                    (note, None),
+                )
 
     def test_non_converged_section_lists_failed_draws(self):
         outcome = _outcome([5.1, 5.2], statuses=["ok", "failed"])
