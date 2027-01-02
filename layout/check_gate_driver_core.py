@@ -661,6 +661,13 @@ def ground_rail_isolation_verdict(response: dict, expected_nets: list[str]) -> d
     3. **``GND_LOGIC`` and ``GND_DRV`` are in different components**, stated
        explicitly so the failure names the two rails this check exists for
        even though ruling 1 already implies it.
+
+    The returned ``components`` table has one row per *named* component.  The
+    stream also holds metal that carries no net label -- pads inside device
+    cells, the links between a resistor's series units -- and each such piece
+    is a component of its own.  No ruling above can turn on one, and its row
+    would hold an id and three shape counts but no position to find it by, so
+    it is counted in ``component_count`` and left out of the table.
     """
     components = response.get("components", [])
     by_net: dict[str, list[str]] = collections.defaultdict(list)
@@ -669,6 +676,8 @@ def ground_rail_isolation_verdict(response: dict, expected_nets: list[str]) -> d
 
     for component in components:
         names = sorted({label for label in component.get("labels", []) if label})
+        if not names:
+            continue
         conductors = _shape_counts(component.get("conductors", []))
         vias = _shape_counts(component.get("vias", []))
         per_component.append(
