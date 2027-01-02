@@ -591,6 +591,21 @@ class LogBannerTests(unittest.TestCase):
 
 
 class EvidenceWriterTests(unittest.TestCase):
+    def test_device_snapshot_preserves_the_first_deck_verbatim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deck = Path(tmp) / "device.spice"
+            snapshots = Path(tmp) / "netlist-snapshots"
+            original = b"* device\r\n.end\n"
+            deck.write_bytes(original)
+
+            result = harness_report.write_device_netlist_snapshot(snapshots, "rec", deck)
+            self.assertIsNone(result)
+
+            deck.write_bytes(b"* replacement\n")
+            with self.assertRaises(harness_report.RecordExists):
+                harness_report.write_device_netlist_snapshot(snapshots, "rec", deck)
+            self.assertEqual((snapshots / "rec.spice").read_bytes(), original)
+
     def test_snapshot_hashes_and_renders_each_source_from_the_same_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             experiment = Path(tmp) / "repo" / "sim" / "bench"
