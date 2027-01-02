@@ -1825,6 +1825,8 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     # t_alive -> time_alive; the response row's, response_s -> out_low_s.
     ROW = "falling_trip_v"
     PATCHED = "falling_v"
+    # A trip request's own rows: the two graded trips, then their difference.
+    TRIP_ROWS = (ROW, "rising_trip_v", "hysteresis_v")
     STARTUP_ROW = "t_alive"
     STARTUP_PATCHED = "time_alive"
     RESPONSE_ROW = "response_s"
@@ -1842,8 +1844,8 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
     def test_every_row_is_labelled_by_its_own_name(self) -> None:
         """Off the committed files: the trip requests and the response
         requests each carry rows, and every one of them opens ``.meas tran``
-        with its own ``name``; each trip request's hysteresis row reads the
-        two other rows of its own request by name."""
+        with its own ``name``; each trip request's hysteresis row is the
+        rising trip minus the falling one, in that order, read by name."""
         for rel in sorted(self.TRIP_REQUESTS | self.RESPONSE_REQUESTS):
             with self.subTest(request=rel):
                 rows = json.loads((SIM / rel).read_text())["measurements"]
@@ -1855,27 +1857,21 @@ class UvloTripAndResponseMeasurementsCarryOneName(unittest.TestCase):
                         f"label: {row['spice']}",
                     )
                 if rel in self.TRIP_REQUESTS:
-                    (hysteresis,) = [row for row in rows if "PARAM='" in row["spice"]]
-                    operands = (
-                        hysteresis["spice"].split("PARAM='")[1].rstrip("'").split("-")
-                    )
-                    others = [row["name"] for row in rows if row is not hysteresis]
+                    falling, rising, hysteresis = self.TRIP_ROWS
                     # The mirror-length sweep's headroom request (issue
                     # #1219) is a trip request with two reported rows after
-                    # the graded ones; everywhere else the hysteresis reads
-                    # the request's two other rows.
+                    # the graded ones; everywhere else the three trip rows
+                    # are the whole request.
                     self.assertCountEqual(
-                        operands,
-                        [
-                            name
-                            for name in others
-                            if name not in self.REPORTED_BESIDE_THE_TRIPS.get(rel, ())
-                        ],
+                        [row["name"] for row in rows],
+                        (*self.TRIP_ROWS, *self.REPORTED_BESIDE_THE_TRIPS.get(rel, ())),
                     )
-                    self.assertTrue(
-                        set(self.REPORTED_BESIDE_THE_TRIPS.get(rel, ()))
-                        <= set(others),
-                        f"{rel}: a reported row named here is not in the request",
+                    # The whole card, so the order of the subtraction is
+                    # held too: the operands swapped report the hysteresis
+                    # with its sign reversed (issue #2417).
+                    self.assertEqual(
+                        [row["spice"] for row in rows if "PARAM=" in row["spice"]],
+                        [f".meas tran {hysteresis} PARAM='{rising}-{falling}'"],
                     )
 
     def test_one_study_run_moves_the_startup_rows_and_the_trip_rows(self) -> None:
