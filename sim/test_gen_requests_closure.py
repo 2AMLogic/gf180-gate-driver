@@ -18,7 +18,10 @@ cannot move a grade, a stimulus or a window on its own:
   must fail what the pull-down has to pass;
 * the rail visits every level from 0 V to the 3.3 V bound going up and coming
   down, every graded window lies inside the stimulus, and the two trip legs
-  grade the settled start state and the lockout crossing.
+  grade the settled start state and the lockout crossing;
+* the staircase, its control and each trip leg sweep one grid: the harness's
+  default corners and temperatures at each of the logic rail's three
+  voltages, a trip leg's start and hold listed once per voltage.
 """
 
 from __future__ import annotations
@@ -68,7 +71,6 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         cls.levels = _load_harness("uvlo_levels")
         cls.limits = _load_harness("uvlo_limits")
         cls.corners = _load_harness("corners")
-        cls.drive = _load_harness("klt_drive")
         cls.requests = {
             name: json.loads((CLOSURE_KLT / name).read_text())
             for name in (STAIRCASE, CONTROL, FALLING, RISING, *DEMO)
@@ -163,21 +165,36 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
         self.assertEqual(self.requests[STAIRCASE]["corners"], self.requests[CONTROL]["corners"])
 
     def test_every_request_runs_every_corner_and_the_logic_rail_s_own_points(self) -> None:
-        names = [entry["name"] for entry in self.requests[STAIRCASE]["corners"]["process"]]
-        self.assertEqual(names, list(self.corners.CORNER_SETS[self.corners.DEFAULT_CORNER_SET]))
-        vlogic = next(rail for rail in self.drive.DEFAULT_RAILS if rail.name == "vlogic")
-        rails = sorted(
-            round(vlogic.nominal_v * (1.0 + sign * vlogic.tolerance), 6)
-            for sign in (-1.0, 0.0, 1.0)
-        )
-        self.assertEqual(sorted(self.requests[STAIRCASE]["corners"]["params"]["v_logic"]), rails)
+        """The staircase, its control and each trip leg carry the whole grid.
+
+        ``corners.params`` lists are tied by index, one case per position, so
+        a leg that loses a logic voltage loses a third of its cases while
+        every list still has one length. Each request's whole ``corners``
+        object is compared: the ``v_logic`` points may come in any order, and
+        nothing else may differ."""
+        vlogic = next(rail for rail in self.corners.DEFAULT_RAILS if rail.name == "vlogic")
+        rails = self.corners.supply_points(vlogic.nominal_v, vlogic.tolerance)
         self.assertEqual(rails, [2.97, 3.3, 3.63])
-        for name in (STAIRCASE, CONTROL):
-            corners = self.requests[name]["corners"]
-            self.assertEqual(
-                corners["temperature_c"], list(self.corners.DEFAULT_TEMPERATURES_C)
-            )
-            self.assertNotIn("supply_v", corners)
+        grid = {
+            "process": [
+                {"name": corner.name, "sections": list(corner.sections)}
+                for corner in self.corners.resolve_corners(None)
+            ],
+            "temperature_c": list(self.corners.DEFAULT_TEMPERATURES_C),
+        }
+        hold = self.gen.WINDOW_EDGE_V
+        for name, fixed in (
+            (STAIRCASE, {}),
+            (CONTROL, {}),
+            (FALLING, {"v_start": 5.0, "v_hold": hold}),
+            (RISING, {"v_start": 2.0, "v_hold": hold}),
+        ):
+            with self.subTest(request=name):
+                corners = self.requests[name]["corners"]
+                v_logic = corners["params"]["v_logic"]
+                self.assertCountEqual(v_logic, rails)
+                params = {key: [volts] * len(rails) for key, volts in fixed.items()}
+                self.assertEqual(corners, {**grid, "params": {**params, "v_logic": v_logic}})
         self.assertIn("dc {v_logic}", self.decks["body-closure-staircase.spice"])
         self.assertEqual(
             self.decks["body-closure-staircase.spice"].count("dc {v_logic}"), 2
@@ -200,13 +217,9 @@ class ClosureTestGradesTheClampNotOnlyTheVoltage(unittest.TestCase):
             self.assertLess(start, end)
 
     def test_each_trip_leg_grades_a_settled_start_and_the_lockout_crossing(self) -> None:
-        for name, start, edge in ((FALLING, 5.0, "RISE=1"), (RISING, 2.0, "FALL=1")):
+        for name, edge in ((FALLING, "RISE=1"), (RISING, "FALL=1")):
             rows = self._rows(name)
-            params = self.requests[name]["corners"]["params"]
             with self.subTest(request=name):
-                self.assertEqual(set(params["v_start"]), {start})
-                self.assertEqual(set(params["v_hold"]), {self.gen.WINDOW_EDGE_V})
-                self.assertEqual(len(params["v_start"]), len(params["v_logic"]))
                 self.assertEqual(
                     rows["crossing_v"]["spice"],
                     f".meas tran crossing_v FIND v(VDD_DRV) WHEN v(x3.lockout)={self.levels.LOCKOUT_LEVEL_V:g} {edge}",
