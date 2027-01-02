@@ -864,18 +864,6 @@ class RecordBodyGoldenTests(unittest.TestCase):
             body += self.SMOKE_NOTE
         return body
 
-    def test_every_runner_scenario_matches_its_golden(self):
-        for key in fixture.RUNNERS:
-            for scenario in fixture.SCENARIOS:
-                for smoke in (False, True):
-                    if smoke and scenario != "mixed":
-                        continue
-                    with self.subTest(golden=f"{key}-{scenario}.md", smoke=smoke):
-                        self.assertEqual(
-                            fixture.render(key, scenario, smoke),
-                            self.pinned_body(key, scenario, smoke),
-                        )
-
     def test_table_runners_compute_each_point_sigma_once(self):
         # One call per eligible point, shared by the distribution table's row
         # and the narrative (issues #1496, #1718).
@@ -887,20 +875,37 @@ class RecordBodyGoldenTests(unittest.TestCase):
                     fixture.render(key, scenario, False)
                     self.assertEqual(stdev.call_count, calls)
 
-    def test_ronw_runner_scenarios_match_their_goldens(self):
-        for scenario, smoke in (
-            ("mixed", False),
-            ("clean", False),
-            ("error", False),
-            ("mixed", True),
-        ):
-            with self.subTest(golden=f"ronw-{scenario}.md", smoke=smoke):
-                self.assertEqual(
-                    fixture.render_ronw(scenario, smoke),
-                    self.pinned_body("ronw", scenario, smoke),
-                )
+    #: Every (scenario, smoke) pair each runner's body is rendered for.
+    CASES = (
+        *((scenario, False) for scenario in fixture.SCENARIOS),
+        ("mixed", True),
+    )
 
-    def test_ronw_body_states_the_per_family_mismatch_coverage(self):
+    def test_every_runner_body_matches_its_golden_and_its_claims(self):
+        # One render per case, shared by the golden comparison and the
+        # assertions on the rendered claims, so a new scenario reaches both
+        # (issue #2527). Each check is its own subtest: a golden mismatch does
+        # not hide a wrong claim, or the reverse.
+        for key in (*fixture.RUNNERS, "ronw"):
+            for scenario, smoke in self.CASES:
+                with self.subTest(key=key, scenario=scenario, smoke=smoke):
+                    if key == "ronw":
+                        body = fixture.render_ronw(scenario, smoke)
+                    else:
+                        body = fixture.render(key, scenario, smoke)
+                    with self.subTest(check="golden"):
+                        self.assertEqual(body, self.pinned_body(key, scenario, smoke))
+                    if key == "ronw":
+                        with self.subTest(check="device coverage"):
+                            self.assert_ronw_device_coverage(body)
+                        if (scenario, smoke) == ("mixed", False):
+                            with self.subTest(check="reference cross-check"):
+                                self.assert_ronw_reference_cross_check(body)
+                    elif key == "taper":
+                        with self.subTest(check="device coverage"):
+                            self.assert_taper_device_coverage(body)
+
+    def assert_ronw_device_coverage(self, body: str) -> None:
         # Issue #681: the coverage paragraph extended the thick-oxide nFET's
         # threshold-only exception to `pfet_06v0` ("for both families"), which
         # decision record 0017 contradicts (`par_k` 0.0000 for `nfet_06v0`,
@@ -908,55 +913,36 @@ class RecordBodyGoldenTests(unittest.TestCase):
         # faithfully pinned that wrong text, so this asserts the rendered
         # claim itself: it fails on the old joint claim even if the goldens
         # are updated to match it.
-        for scenario, smoke in (
-            ("clean", False),
-            ("mixed", False),
-            ("error", False),
-            ("mixed", True),
-        ):
-            with self.subTest(scenario=scenario, smoke=smoke):
-                body = fixture.render_ronw(scenario, smoke)
-                self.assertNotIn("for both families", body)
-                self.assertIsNone(
-                    re.search(
-                        r"`nfet_06v0`(?:/| and )`pfet_06v0`.*?threshold mismatch only",
-                        body,
-                    ),
-                    "threshold-only mismatch is attributed to both 6 V families jointly",
-                )
-                self.assertIn(
-                    "`nfet_06v0` gets **threshold mismatch only** "
-                    "(`par_k = 0.0000` in `.lib fets_mm`, hence `mulu0 ≡ 1` -- no β mismatch)",
-                    body,
-                )
-                self.assertIn(
-                    "`pfet_06v0` gets both threshold and β (current-factor) mismatch "
-                    "(`par_k = 0.00517`)",
-                    body,
-                )
+        self.assertNotIn("for both families", body)
+        self.assertIsNone(
+            re.search(
+                r"`nfet_06v0`(?:/| and )`pfet_06v0`.*?threshold mismatch only",
+                body,
+            ),
+            "threshold-only mismatch is attributed to both 6 V families jointly",
+        )
+        self.assertIn(
+            "`nfet_06v0` gets **threshold mismatch only** "
+            "(`par_k = 0.0000` in `.lib fets_mm`, hence `mulu0 ≡ 1` -- no β mismatch)",
+            body,
+        )
+        self.assertIn(
+            "`pfet_06v0` gets both threshold and β (current-factor) mismatch "
+            "(`par_k = 0.00517`)",
+            body,
+        )
 
-    def test_ronw_golden_actually_exercises_the_reference_cross_check(self):
+    def assert_ronw_reference_cross_check(self, body: str) -> None:
         # Guards the guard: a golden full of `n/a` rows would pin the *skipped*
         # path and silently stop protecting the compared one (#442).
-        body = fixture.render_ronw("mixed", False)
         self.assertNotIn("| n/a |", body)
         self.assertIn("cross-checked against the committed corner-matrix", body)
         self.assertNotIn("was **not performed**", body)
 
-    def test_taper_body_carries_one_accurate_device_coverage_claim(self):
-        for scenario, smoke in (
-            ("clean", False),
-            ("mixed", False),
-            ("error", False),
-            ("mixed", True),
-        ):
-            with self.subTest(scenario=scenario, smoke=smoke):
-                body = fixture.render("taper", scenario, smoke)
-                self.assertNotIn("carry threshold mismatch only", body)
-                self.assertIn(
-                    "`nfet_06v0` gets **no** β mismatch (`par_k = 0.0000`)", body
-                )
-                self.assertIn("`pfet_06v0` does (`par_k = 0.00517`)", body)
+    def assert_taper_device_coverage(self, body: str) -> None:
+        self.assertNotIn("carry threshold mismatch only", body)
+        self.assertIn("`nfet_06v0` gets **no** β mismatch (`par_k = 0.0000`)", body)
+        self.assertIn("`pfet_06v0` does (`par_k = 0.00517`)", body)
 
     def test_ronw_material_excursion_triggers_a_decision_record(self):
         module = fixture.load_runner("ronw")
@@ -1324,9 +1310,9 @@ class RonwNoConvergedDrawTests(unittest.TestCase):
     `build_record_body` used to raise `TypeError` here: the verdict block
     handled the zero-converged-draw state, but the narrative below it
     dereferenced the same `None` worst-excursion tuple unconditionally. The
-    `error` scenario in `test_ronw_runner_scenarios_match_their_goldens` pins
-    the whole record; these tests pin the specific claims it must *not* make,
-    and the one state the goldens cannot reach.
+    `error` scenario in `test_every_runner_body_matches_its_golden_and_its_claims`
+    pins the whole record; these tests pin the specific claims it must *not*
+    make, and the one state the goldens cannot reach.
     """
 
     def test_a_smoke_run_with_no_converged_draw_still_renders(self):
