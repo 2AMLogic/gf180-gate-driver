@@ -3,25 +3,35 @@
 Also pins that `verification/signoff/derive_ronw_bound.py` -- the fourth
 campaign's emitter, whose bound is per-PVT control-relative -- selects its rows
 through the same converter rather than a second copy of the rule (issue #427).
+
+`CommittedSampleSetsTest` ties both converters to the evidence: it regenerates
+T1 item 6's four committed sample sets from the committed CSVs and compares
+the bytes (issue #2454). The limits, spec rows, columns, names, units and
+target yield are pinned there, by the documents themselves, not retyped here.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from harness import script_helpers
-
 import mc_to_yield as m
+
+REPO = Path(__file__).resolve().parent.parent
+YIELD_DIR = REPO / "verification/signoff/yield"
+#: The Ron*W sample set is not named after its campaign, unlike the other three.
+RONW_SAMPLES = "ronw-nfet-06v0-mismatch.samples.json"
 
 
 def _load_derive():
     """Import the Ron*W emitter by path; it is not on `sys.path`."""
-    path = Path(__file__).resolve().parent.parent / "verification/signoff/derive_ronw_bound.py"
+    path = REPO / "verification/signoff/derive_ronw_bound.py"
     spec = importlib.util.spec_from_file_location("derive_ronw_bound", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -67,80 +77,6 @@ class ConvertTest(unittest.TestCase):
     def test_multi_column_measurement_takes_the_worst_node(self):
         samples, _ = m.read_draws(self.write("samples-p.csv"), ["n1_max_v", "n2_max_v"])
         self.assertEqual(samples, [6.20, None, 6.30])
-
-    def test_each_pvt_point_is_its_own_measurement_with_seed_and_n(self):
-        self.write("samples-ss_27c.csv")
-        self.write("samples-ff_27c.csv")
-        doc = m.build_sample_set("gate-driver-indrv-mismatch", self.dir)
-        names = [x["name"] for x in doc["measurements"]]
-        self.assertEqual(names, ["indrv_max_v@ff_27c", "indrv_max_v@ss_27c"])
-        first = doc["measurements"][0]
-        self.assertEqual(first["limits"], {"max": 6.01})
-        self.assertEqual(first["seeds"], {"first": 10, "last": 12, "n": 3})
-
-    def test_inb_limit_is_the_committed_3p67(self):
-        """Exception 1's limit, unpinned by any test until issue #477."""
-        path = self.dir / "samples-vlogic3p63v_tt_27c.csv"
-        path.write_text(
-            "sample,seed,sw_stat_mismatch,status,vinb_max_v\n"
-            "0,10,1,ok,3.641\n",
-        )
-        doc = m.build_sample_set("level-shifter-inb-mismatch", self.dir)
-        self.assertEqual(doc["measurements"][0]["limits"], {"max": 3.67})
-
-    def test_taper_limit_is_the_committed_6p175(self):
-        """Exception 2's limit, unpinned by any test until issue #477."""
-        path = self.dir / "samples-ss_125c.csv"
-        path.write_text(
-            "sample,seed,sw_stat_mismatch,status,"
-            "n1_max_v,n2_max_v,n3_max_v,n4_max_v,n5_max_v\n"
-            "0,10,1,ok,6.2,6.2,6.2,6.2,6.2\n",
-        )
-        doc = m.build_sample_set("output-stage-taper-mismatch", self.dir)
-        self.assertEqual(doc["measurements"][0]["limits"], {"max": 6.175})
-
-    def test_limits_and_spec_rows_are_the_committed_ratified_values(self):
-        """All three `spec_row` strings and limits, byte-exact against the
-        committed evidence (`verification/signoff/yield/*.samples.json`): a
-        loose `:g` interpolation would render the ceiling as `6`, not `6.0`,
-        and this pin is what would catch it (issue #477)."""
-        expected = {
-            "gate-driver-indrv-mismatch": (
-                6.01,
-                "spec/gate-driver.md section 5, Exception 3 "
-                "(IN_DRV <= 10 mV over the 6.0 V gate ceiling)",
-            ),
-            "level-shifter-inb-mismatch": (
-                3.67,
-                "spec/gate-driver.md section 5, Exception 1 "
-                "(inb <= 40 mV over VDD_LOGIC = 3.63 V)",
-            ),
-            "output-stage-taper-mismatch": (
-                6.175,
-                "spec/gate-driver.md section 5, Exception 2 "
-                "(taper nodes n1..n5 <= 175 mV over the 6.0 V gate ceiling)",
-            ),
-        }
-        for campaign, (limit, spec_row) in expected.items():
-            spec = m.CAMPAIGNS[campaign]
-            with self.subTest(campaign=campaign):
-                self.assertEqual(spec["max"], limit)
-                self.assertEqual(spec["spec_row"], spec_row)
-
-    def test_bounds_are_read_from_the_shared_home_not_retyped(self):
-        """Identity, not equality: a literal retyped back into this module
-        would still compare equal today -- that is the drift issue #477
-        guards (same assertion shape as
-        test_harness_script_helpers.TestRatifiedSpecValues)."""
-        for name in (
-            "GATE_CEILING_V",
-            "VDD_LOGIC_V",
-            "EXCEPTION1_BOUND_V",
-            "EXCEPTION2_BOUND_V",
-            "EXCEPTION3_BOUND_V",
-        ):
-            with self.subTest(constant=name):
-                self.assertIs(getattr(m, name), getattr(script_helpers, name))
 
     def test_missing_column_and_unknown_campaign_are_errors(self):
         path = self.dir / "samples-p.csv"
@@ -243,6 +179,58 @@ class RonwEmitterTest(unittest.TestCase):
 
     def test_emitter_reuses_the_converter_module_rather_than_a_second_copy(self):
         self.assertIs(derive.mc, m)
+
+
+class CommittedSampleSetsTest(unittest.TestCase):
+    """Issue #2454: T1 item 6's committed sample sets are what the documented
+    commands (verification/signoff/README.md, "To regenerate the yield
+    reports") write from the committed CSVs, byte for byte.
+
+    A failure means a converter and its sample set have drifted apart. If the
+    converter change is intended, regenerate the sample set and its yield
+    report with those commands; never edit a sample set to match.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.out = Path(self._tmp.name) / "out.samples.json"
+
+    def assert_regenerates(self, name: str, *command: str):
+        """Run `python3 COMMAND OUT` from the repo root; OUT must equal `name`."""
+        run = subprocess.run(
+            [sys.executable, *command, str(self.out)],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(
+            self.out.read_bytes(),
+            (YIELD_DIR / name).read_bytes(),
+            f"{name} is not what `python3 {' '.join(command)} OUT` writes",
+        )
+
+    def test_fixed_bound_sample_sets_regenerate_from_their_source_csvs(self):
+        for campaign in m.CAMPAIGNS:
+            name = f"{campaign}.samples.json"
+            with self.subTest(campaign=campaign):
+                # `source` is repo-relative, and the converter copies it into
+                # the document verbatim -- hence cwd=REPO above.
+                source = json.loads((YIELD_DIR / name).read_bytes())["source"]
+                self.assert_regenerates(name, "sim/mc_to_yield.py", campaign, source, "-o")
+
+    def test_ronw_sample_set_regenerates_in_isolated_mode(self):
+        """`-I` as decision record 0021 reproduces it: no PYTHONPATH."""
+        self.assert_regenerates(
+            RONW_SAMPLES, "-I", "verification/signoff/derive_ronw_bound.py", "--emit-samples"
+        )
+
+    def test_no_committed_sample_set_goes_unchecked(self):
+        """A campaign dropped from `CAMPAIGNS` would otherwise just shorten the
+        loop above and leave its committed sample set unchecked."""
+        self.assertEqual(
+            sorted(path.name for path in YIELD_DIR.glob("*.samples.json")),
+            sorted([RONW_SAMPLES, *(f"{c}.samples.json" for c in m.CAMPAIGNS)]),
+        )
 
 
 if __name__ == "__main__":

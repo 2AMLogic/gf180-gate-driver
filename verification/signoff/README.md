@@ -1279,3 +1279,10 @@ per-PVT `max` limits from decision record 0021), then the same `klt yield` step.
 Only the *limit* is computed there — the draws and the control come from
 `sim/mc_to_yield.py`, so the exception is in the bound, not in what counts as a
 sample.
+
+`sim/test_mc_to_yield.py` (`CommittedSampleSetsTest`) runs both `*.samples.json`
+commands into a temporary directory and compares the bytes with the four
+committed sample sets, taking each fixed-bound campaign's CSV directory from the
+committed file's own `source` field. A converter change that moves a sample set
+therefore fails CI until the set is regenerated. It covers that first step only:
+it does not run `klt yield`, so it says nothing about the `*.yield.json` reports.
