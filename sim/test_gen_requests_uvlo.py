@@ -38,6 +38,7 @@ import tempfile
 import unittest
 import uuid
 from collections.abc import Callable
+from copy import deepcopy
 from functools import partial
 from types import SimpleNamespace
 from typing import NamedTuple
@@ -2110,13 +2111,6 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
     # What stands today, in ``corners.params`` row order: (v_start, v_hold).
     BELOW_WINDOW_CASES = [(2.0, 2.0), (2.0, 3.2), (5.0, 3.2)]
     RELEASED_CONTROL_CASES = [(5.0, 5.0)]
-    # The settled-window rows a request's grade is written on.
-    STATE_ROWS = (
-        "lockout_hold_min",
-        "lockout_hold_max",
-        "out_hold_min",
-        "out_hold_max",
-    )
     # The ramp crossings of the lockout level, reported alone.
     CROSSINGS = (("release_v", "FALL=1"), ("assert_v", "RISE=1"))
 
@@ -2179,48 +2173,50 @@ class GuaranteedOffProbeApproachesOneHoldFromBothSides(unittest.TestCase):
         """Both requests run the same deck, corner, analysis and rows; only
         the four settled-window state rows differ, each carrying the grade of
         its side of the guaranteed-off claim at the ratified levels, on the
-        ``uvlo`` row."""
+        ``uvlo`` row -- and each grade reads the reduction and node its label
+        names (issue #2431), so a label cannot come to grade the other
+        signal while its limit stays put. With the grades and the separately
+        tested case axis taken out, the two documents are one, row for row:
+        no other difference can hide behind them."""
         below = self.committed[GUARANTEED_OFF_BELOW_WINDOW]
-        released = self.committed[GUARANTEED_OFF_RELEASED_CONTROL]
-        for field in ("netlist", "engine", "models", "batch", "analysis", "options"):
-            self.assertEqual(below[field], released[field], field)
         self.assertEqual(below["netlist"], "body-guaranteed-off.spice")
-        for axis in ("process", "temperature_c"):
-            self.assertEqual(below["corners"][axis], released["corners"][axis], axis)
-        rows = {}
+        stripped = {}
         for name, request in self.committed.items():
             names = [row["name"] for row in request["measurements"]]
             self.assertEqual(len(names), len(set(names)), name)
-            rows[name] = {row["name"]: row for row in request["measurements"]}
-        self.assertEqual(
-            list(rows[GUARANTEED_OFF_BELOW_WINDOW]),
-            list(rows[GUARANTEED_OFF_RELEASED_CONTROL]),
-        )
-
+            stripped[name] = deepcopy(request)
+        rows = {
+            name: {row["name"]: row for row in request["measurements"]}
+            for name, request in stripped.items()
+        }
         grades = {
             GUARANTEED_OFF_BELOW_WINDOW: {
-                "lockout_hold_min": {"min": self.levels.LOCKOUT_LEVEL_V},
-                "out_hold_max": {"max": self.levels.OUT_LOW_V},
+                "lockout_hold_min": ("MIN v(x3.lockout)", {"min": self.levels.LOCKOUT_LEVEL_V}),
+                "out_hold_max": ("MAX v(OUT)", {"max": self.levels.OUT_LOW_V}),
             },
             GUARANTEED_OFF_RELEASED_CONTROL: {
-                "lockout_hold_max": {"max": self.levels.LOCKOUT_LEVEL_V},
-                "out_hold_min": {"min": 0.9 * 5.0},
+                "lockout_hold_max": ("MAX v(x3.lockout)", {"max": self.levels.LOCKOUT_LEVEL_V}),
+                "out_hold_min": ("MIN v(OUT)", {"min": 0.9 * 5.0}),
             },
         }
-        for name in self.committed:
-            for row in self.STATE_ROWS:
-                expected = grades[name].get(row)
-                with self.subTest(request=name, row=row):
-                    self.assertEqual(rows[name][row].get("limits"), expected)
-                    self.assertEqual(
-                        rows[name][row].get("spec_row"), "uvlo" if expected else None
-                    )
-        others = [
-            name for name in rows[GUARANTEED_OFF_BELOW_WINDOW] if name not in self.STATE_ROWS
-        ]
+        for graded_in, expected in grades.items():
+            for label, (probe, limits) in expected.items():
+                row = rows[graded_in][label]
+                card = f".meas tran {label} {probe} FROM=30u TO=59u"
+                with self.subTest(request=graded_in, row=label):
+                    self.assertEqual(row.get("limits"), limits)
+                    self.assertEqual(row.get("spec_row"), "uvlo")
+                row.pop("limits", None)
+                row.pop("spec_row", None)
+                for name in self.committed:
+                    with self.subTest(request=name, row=label, probe=probe):
+                        self.assertEqual(
+                            rows[name][label], {"name": label, "unit": "V", "spice": card}
+                        )
+        for request in stripped.values():
+            del request["corners"]["params"]
         self.assertEqual(
-            {name: rows[GUARANTEED_OFF_BELOW_WINDOW][name] for name in others},
-            {name: rows[GUARANTEED_OFF_RELEASED_CONTROL][name] for name in others},
+            stripped[GUARANTEED_OFF_BELOW_WINDOW], stripped[GUARANTEED_OFF_RELEASED_CONTROL]
         )
 
     def test_a_case_without_a_ramp_crossing_reports_it_as_data(self) -> None:
