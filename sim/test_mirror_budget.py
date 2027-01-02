@@ -4,9 +4,9 @@
     python3 sim/test_mirror_budget.py
 
 Check the pre-run prediction, the threshold and mobility estimates, and
-the sweep against the committed device budget, and that the comparison pairs
-each estimate with the campaign summary at its own corner. The tests run
-without a PDK.
+the sweep against the committed device budget, that no corner lists a term
+twice, and that the comparison pairs each estimate with the campaign
+summary at its own corner. The tests run without a PDK.
 """
 
 from __future__ import annotations
@@ -29,6 +29,24 @@ SCRIPT = STUDY_KLT / "mirror_budget.py"
 ENVELOPES = STUDY_KLT.parent / "envelopes"
 STUDY4 = ENVELOPES / "20261221-bbe0897-klt-sim-uvlo-bandgap-pdk-r-bigpair-mc.json"
 TRIPS = ("F", "R")
+# The variant's model and drawn L and W (um): the mirror and load at 20 um and
+# study 4's input pair. Then gm/Id at 20 um over its value at 2 um, for the
+# mirror and for the load.
+PMOS, PAIR = ("pfet_06v0", 20, 5), ("nfet_06v0", 10, 50)
+MIRROR_GM_ID, LOAD_GM_ID = 0.2843, 0.3075
+#: Each resized term's geometry and the factor on its budget slope: the gm/Id
+#: ratio for a PMOS threshold, one for mobility and for the input pair. Listed
+#: term by term and not derived from the script's device groups, so that a
+#: device the script puts in the wrong group disagrees with this table.
+RESIZED_TERMS = {
+    ("MP1", "delvto"): (PMOS, MIRROR_GM_ID), ("MP1", "mulu0"): (PMOS, 1.0),
+    ("MP2", "delvto"): (PMOS, MIRROR_GM_ID), ("MP2", "mulu0"): (PMOS, 1.0),
+    ("MP3", "delvto"): (PMOS, MIRROR_GM_ID), ("MP3", "mulu0"): (PMOS, 1.0),
+    ("MALP1", "delvto"): (PMOS, LOAD_GM_ID), ("MALP1", "mulu0"): (PMOS, 1.0),
+    ("MALP2", "delvto"): (PMOS, LOAD_GM_ID), ("MALP2", "mulu0"): (PMOS, 1.0),
+    ("MAMP1", "delvto"): (PAIR, 1.0),
+    ("MAMP2", "delvto"): (PAIR, 1.0),
+}
 
 
 def _load():
@@ -51,52 +69,42 @@ class PredictionReadsTheCommittedBudget(unittest.TestCase):
         for got, want in zip(row["groups"]["mirror"], (0.041, 0.044)):
             self.assertAlmostEqual(got, want, places=3)
 
-    def test_mirror_and_load_scale_threshold_and_mobility_separately(self) -> None:
-        corner = self.budget.rows()[("tt", 27)]
-        terms = {(r["device"], r["parameter"]): r for r in corner}
-        ratios = {
-            "MP1": 0.2843, "MP2": 0.2843, "MP3": 0.2843,
-            "MALP1": 0.3075, "MALP2": 0.3075,
-        }
-        for device, threshold_ratio in ratios.items():
-            for mechanism, ratio in (("delvto", threshold_ratio), ("mulu0", 1.0)):
-                with self.subTest(device=device, mechanism=mechanism):
-                    term = terms[device, mechanism]
-                    prediction = self.budget.terms([term])
-                    sigma = self.budget.model_sigma("pfet_06v0", 20, 5, mechanism)
-                    for i, trip in enumerate(TRIPS):
-                        area_term = abs(float(term[f"slope_{trip}"])) * sigma
-                        self.assertAlmostEqual(prediction["predicted"][i], area_term * ratio)
-                        self.assertAlmostEqual(prediction["area"][i], area_term)
+    def _assert_matches(self, got, want, what) -> None:
+        """``got`` is ``want`` to rounding, whatever its size: the resized
+        terms' slopes span six decades."""
+        self.assertAlmostEqual(got, want, delta=want * 1e-9, msg=what)
 
-    def test_corrected_total_includes_the_pair_and_unresized_devices(self) -> None:
+    def test_every_corner_lists_no_term_twice_and_rescales_the_resized_ones(self) -> None:
+        """At each of the 15 corners the budget lists no term twice, every
+        resized term is there and takes its own sigma and slope factor, and
+        the area and corrected totals are the root-sum-square of those terms
+        and the other devices' recorded ones."""
         for (process, temp), corner in self.budget.rows().items():
-            variances = [0.0, 0.0]
-            for row in corner:
-                device, mechanism = row["device"], row["parameter"]
+            with self.subTest(corner=f"{process}/{temp}C"):
+                by_term = {(row["device"], row["parameter"]): row for row in corner}
+                self.assertEqual(len(by_term), len(corner), "a term is listed twice")
+                area, corrected = [0.0, 0.0], [0.0, 0.0]
+                for term, (geometry, slope_factor) in RESIZED_TERMS.items():
+                    self.assertIn(term, by_term.keys())
+                    row = by_term.pop(term)
+                    sigma = self.budget.model_sigma(*geometry, term[1])
+                    alone = self.budget.terms([row])
+                    for i, trip in enumerate(TRIPS):
+                        resized = abs(float(row[f"slope_{trip}"])) * sigma
+                        self._assert_matches(alone["area"][i], resized, (*term, trip))
+                        self._assert_matches(
+                            alone["predicted"][i], resized * slope_factor, (*term, trip)
+                        )
+                        area[i] += resized**2
+                        corrected[i] += (resized * slope_factor) ** 2
+                # What is left in by_term is every device the variant keeps.
+                total = self.budget.terms(corner)
                 for i, trip in enumerate(TRIPS):
-                    slope = float(row[f"slope_{trip}"])
-                    if device in ("MAMP1", "MAMP2"):
-                        term = slope * self.budget.model_sigma("nfet_06v0", 10, 50, mechanism)
-                    elif device in ("MP1", "MP2", "MP3", "MALP1", "MALP2"):
-                        term = slope * self.budget.model_sigma("pfet_06v0", 20, 5, mechanism)
-                        if mechanism == "delvto":
-                            term *= 0.3075 if device.startswith("MALP") else 0.2843
-                    else:
-                        term = float(row[f"sigma_{trip}_V"])
-                    variances[i] += term**2
-            got = self.budget.terms(corner)["predicted"]
-            for value, variance in zip(got, variances):
-                self.assertAlmostEqual(value, math.sqrt(variance), msg=f"{process}/{temp}")
-
-    def test_every_corner_contains_both_pmos_mechanisms_and_the_input_pair(self) -> None:
-        for corner in self.budget.rows().values():
-            seen = {(row["device"], row["parameter"]) for row in corner}
-            for device in ("MP1", "MP2", "MP3", "MALP1", "MALP2"):
-                self.assertIn((device, "delvto"), seen)
-                self.assertIn((device, "mulu0"), seen)
-            for device in ("MAMP1", "MAMP2"):
-                self.assertIn((device, "delvto"), seen)
+                    kept = sum(float(row[f"sigma_{trip}_V"]) ** 2 for row in by_term.values())
+                    self._assert_matches(total["area"][i], math.sqrt(area[i] + kept), trip)
+                    self._assert_matches(
+                        total["predicted"][i], math.sqrt(corrected[i] + kept), trip
+                    )
 
     def test_area_alone_holds_slopes_fixed(self) -> None:
         corner = self.budget.rows()[("tt", 27)]

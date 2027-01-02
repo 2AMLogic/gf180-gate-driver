@@ -1,8 +1,13 @@
-"""Issue #2402: a device runner's closing line must follow its verdict.
+"""A device runner's record must say only what its own run found.
 
-Both device runners compute the `Overall` word but used to follow it with a
-fixed sentence saying the checks held, so a `FAIL` record contradicted
-itself -- and records are append-only, so that could not be edited out.
+Issue #2402: both device runners compute the `Overall` word but used to
+follow it with a fixed sentence saying the checks held, so a `FAIL` record
+contradicted itself -- and records are append-only, so that could not be
+edited out.
+
+Issue #2480: the rest of their fixed text did the same thing on every rerun.
+It called the record the first one, credited the run to the issue that wrote
+the script, and stated results nothing in the run computed.
 
 PDK- and ngspice-free: `build_record` only reads the results mapping.
 """
@@ -12,7 +17,6 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import importlib.util
-import re
 import sys
 import unittest
 from pathlib import Path
@@ -20,6 +24,8 @@ from types import SimpleNamespace
 
 SIM_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SIM_DIR))
+
+from harness import evidence_lint  # noqa: E402
 
 STAMP = dt.datetime(2026, 1, 2, 3, 4, 5, tzinfo=dt.timezone.utc)
 PDK = SimpleNamespace(variant="gf180mcuD", path="/nonexistent/gf180mcuD")
@@ -189,6 +195,89 @@ class MvFetOverallLine(unittest.TestCase):
         results[("ff", -40.0)]["vt"]["n06"] = MV_FET.DEVICES["n06"]["vt"][0] - 0.2
         line, _ = _overall(MV_FET, results)
         self.assertTrue(line.startswith("- **Overall: PASS** ("), line)
+
+
+def _body(module, results):
+    """The record `module` renders for `results`."""
+    body, _ = module.build_record(
+        "20260102-030405-abcdef0", STAMP, PDK, "ngspice-47 : fake", results
+    )
+    return body
+
+
+class RecordsSayOnlyWhatTheRunFound(unittest.TestCase):
+    """Issue #2480: no fixed sentence may describe a result, or call the
+    record the first one. Each grid below contradicts the sentence that used
+    to be printed whatever the run measured."""
+
+    def _bodies(self):
+        return (
+            ("low-side-power-switch", _body(LOW_SIDE, _low_side_results())),
+            ("device-mv-fet", _body(MV_FET, _mv_fet_results())),
+        )
+
+    def test_the_trailer_claims_no_history_for_the_run(self):
+        for name, body in self._bodies():
+            with self.subTest(runner=name):
+                fields, duplicates = evidence_lint.parse_fields(body)
+                self.assertEqual(duplicates, [])
+                self.assertEqual(
+                    [f for f in evidence_lint.REQUIRED_FIELDS if f not in fields], []
+                )
+                # The harness default (`report.render_record`): nothing is
+                # declared superseded unless whoever commits the rerun says so.
+                self.assertEqual(fields["Supersedes"].value, "(none)")
+                # No issue number: a rerun is not the work of the issue that
+                # first wrote the script.
+                self.assertEqual(
+                    fields["Timestamp / author"].value,
+                    "2026-01-02T03:04:05Z, agent-builder",
+                )
+
+    def test_no_record_calls_itself_the_first(self):
+        for name, body in self._bodies():
+            with self.subTest(runner=name):
+                self.assertNotRegex(body, r"(?i)\bfirst\b")
+                self.assertNotRegex(body, r"(?i)\bsupersedes nothing\b")
+
+    def test_mv_fet_does_not_say_where_the_off_typical_points_landed(self):
+        # Every reading here, `ff`/-40C and `ss`/125C included, is the
+        # published typical -- inside every window, and the same leakage at
+        # every point.
+        body = _body(MV_FET, _mv_fet_results())
+        for stale in (
+            "measurably outside", "orders of magnitude", "expected to fall outside"
+        ):
+            self.assertNotIn(stale, body)
+        self.assertIn(
+            "temperature extremes can fall outside a typical-silicon window", body
+        )
+
+    def test_low_side_states_no_diode_temperature_coefficient(self):
+        # Vf here is identical at all three temperatures, so any slope the
+        # record printed would be one the run did not measure.
+        results = _low_side_results()
+        for current in LOW_SIDE.FB_CURRENTS_A:
+            self.assertEqual(
+                len({results[("tt", t)]["fb_vf_v"][current] for t in LOW_SIDE.TEMPS}), 1
+            )
+        body = _body(LOW_SIDE, results)
+        self.assertNotIn("mV/°C", body)
+        # The caveat that does not depend on the run stays.
+        self.assertIn("The model carries no self-heating", body)
+
+    def test_low_side_does_not_compare_against_the_unsourced_spot_check(self):
+        body = _body(LOW_SIDE, _low_side_results())
+        self.assertNotIn("spot-check", body)
+        # The two readings that paragraph quoted are still in the `nfet_06v0`
+        # Ron.W table, whose rows come first: `Vgs`, then `tt` at -40/27/125C.
+        ron = _low_side_results()[("tt", 27.0)]["ron_w_ohmmm"]["n06"]
+        for vgs, label in ((5.0, "fresh cell"), (3.6, "end of discharge")):
+            row = next(
+                line for line in body.splitlines()
+                if line.startswith(f"| {vgs:g} V ({label}) |")
+            )
+            self.assertEqual(row.split("|")[3].strip(), f"{ron[vgs]:.4f}")
 
 
 if __name__ == "__main__":
