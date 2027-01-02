@@ -1404,6 +1404,29 @@ class MimReferenceCapacitanceTest(unittest.TestCase):
         self.assertLess(series, 14e-15)
 
 
+def _strip_interconnect(model: str) -> Interconnect:
+    """A constructor-built ``Interconnect`` over one synthetic 20 x 10 um strip.
+
+    ``model`` picks the strip's voltage domain the way the generator does
+    (``Device.is_mv``), and ``GND_LOGIC`` is the strip's only net, so
+    ``__init__`` derives the ground rail, the jumper band and the shape
+    bookkeeping itself instead of the tests seeding them by hand.
+    """
+    device = Device(
+        name="M",
+        model=model,
+        w_um=20.0,
+        l_um=0.6,
+        fingers=1,
+        d="D",
+        g="G",
+        s="S",
+        b="GND_LOGIC",
+    )
+    strip = SimpleNamespace(device=device, x0=0.0, y0=0.0, x1=20.0, y1=10.0)
+    return Interconnect([strip], ["GND_LOGIC"])
+
+
 class GuardRingStrokeCountTest(unittest.TestCase):
     """``guard_ring()`` draws ``GUARD_RING_STROKE_COUNT`` Comp strokes (#454).
 
@@ -1419,18 +1442,8 @@ class GuardRingStrokeCountTest(unittest.TestCase):
 
     @staticmethod
     def _ring():
-        """Run ``guard_ring()`` over one MV device; return the drawn shapes."""
-        obj = Interconnect.__new__(Interconnect)
-        obj.shapes = []
-        obj._landings = {}
-        obj.substrate_net = "GND_LOGIC"
-        obj.left_rail_x = {"GND_LOGIC": -10.0}
-        obj.jumper_y = {}
-        obj.north_edge_y = 0.0
-        mv = type("D", (), {"is_mv": True})()
-        obj.placements = [
-            type("P", (), {"device": mv, "x0": 0.0, "y0": 0.0, "x1": 20.0, "y1": 10.0})()
-        ]
+        """Run ``guard_ring()`` over one MV strip; return the drawn shapes."""
+        obj = _strip_interconnect("nfet_06v0")
         Interconnect.guard_ring(obj)
         return obj.shapes
 
@@ -1479,12 +1492,7 @@ class GuardRingStrokeCountTest(unittest.TestCase):
             )
 
     def test_a_ring_without_mv_devices_draws_nothing(self):
-        obj = Interconnect.__new__(Interconnect)
-        obj.shapes = []
-        lv = type("D", (), {"is_mv": False})()
-        obj.placements = [
-            type("P", (), {"device": lv, "x0": 0.0, "y0": 0.0, "x1": 1.0, "y1": 1.0})()
-        ]
+        obj = _strip_interconnect("nfet_03v3")
         Interconnect.guard_ring(obj)
         self.assertEqual(obj.shapes, [])
 
@@ -1505,17 +1513,7 @@ class MediumVoltageWellRuleTest(unittest.TestCase):
     @staticmethod
     def _markers():
         """``DNWELL_DRV`` + ``DUALGATE_DRV`` + the ring over one MV nfet strip."""
-        obj = Interconnect.__new__(Interconnect)
-        obj.shapes = []
-        obj._landings = {}
-        obj.substrate_net = "GND_LOGIC"
-        obj.left_rail_x = {"GND_LOGIC": -10.0}
-        obj.jumper_y = {}
-        obj.north_edge_y = 0.0
-        mv = type("D", (), {"is_mv": True, "flavor": "nfet", "name": "M"})()
-        obj.placements = [
-            type("P", (), {"device": mv, "x0": 0.0, "y0": 0.0, "x1": 20.0, "y1": 10.0})()
-        ]
+        obj = _strip_interconnect("nfet_06v0")
         Interconnect.voltage_domain_markers(obj)
         Interconnect.guard_ring(obj)
         return obj.shapes
